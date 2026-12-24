@@ -5,6 +5,39 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.78.4] — 2026-12-24
+
+With `workflows-core` 1.142.0; nothing stops where one side lags. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.
+
+### Changed
+
+- **`/design` reads a repository you name by its path, also where its `origin` has another name or is missing.** Where a repository can neither be refreshed nor read as it stands, `/design` asks its question on missing repositories again for that one (E1-10, E6-6).
+
+### Fixed
+
+- **The page of `/upgrade` says that the bare name reaches Claude Code's own command.** Type `/dev-workflows:upgrade` (E6-14).
+- The environment page says that a scan can switch a clean clone to its default branch, pull it and leave it there. It called the default of `$REPOS_PATH` safe because nothing was ever written (E10-8).
+
+`workflows-core` 1.142.0 also changes `/implement`, `/upgrade`, `/vuln` and `/fix`: a branch name `origin` has counts as taken. Its changelog says how.
+
+## [4.78.3] — 2026-12-24
+
+With `workflows-core` 1.141.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **A switch or a fast-forward `/implement`, `/fix`, `/upgrade` or `/vuln` makes in your code repository no longer writes over a file the repository ignores.** A branch that had stopped tracking a local settings file, left for one that still tracks it, lost your copy without a word. git now refuses and names the file, and the run stops as on any refused switch.
+- A push names its branch in full, `refs/heads/<name>`, since git refuses the short name beside a tag of it, and so does the fetch of a unit's own branch, which brought the tag. HEAD's branch is read with `git branch --show-current`: beside a tag of its name, `/fix` and the commit step took a release branch for one named `heads/<name>`.
+- `/conformance` and `/implement` print commands that keep an ignored file and name the branch in full. `/design` takes the commit a scan read from the branch, never from a tag of its name.
+
+## [4.78.2] — 2026-12-24
+
+With `workflows-core` 1.139.0; nothing breaks where one side lags.
+
+### Changed
+
+- `/design`, `/implement`, `/ready`, `/upgrade` and `/vuln`: its start's text says that it also asks before it moves the specs checkout, where it goes on after a pause and another command of the session is open on that branch. `workflows-core` asks it.
+
 ## [4.78.1] — 2026-12-24
 
 With `workflows-core` 1.137.0; nothing breaks where one side lags.

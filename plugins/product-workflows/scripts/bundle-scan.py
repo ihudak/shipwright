@@ -59,7 +59,8 @@ each is). The specs repository is read through git-read.py, the copy beside this
 citations: runs the bundle-packaging reference's section 6 over an assembled bundle. Documents
 partition on the key each bundled name begins with, resolved against --key and --prereq-key, never
 parsed out; an unkeyed document, and a --copied-key no document answers to, are dead. Each
-partition's corpora -- the inventory and the defect log by their tables' id column, the grounding
+partition's corpora -- the inventory, the coverage ledger (which keeps the row of a requirement moved to another slice)
+and the defect log by their tables' id column, the grounding
 files, the decision register and the code-defect log by their records' id keys, padding tolerated --
 give the ids its references resolve against: relation 1 (every [PREFIX#n] resolves in its own
 partition, save another BRD's key before it, a section 6.2 structured field, [SR#n] and a
@@ -755,14 +756,14 @@ WIKILINK_RE = re.compile(r"!?\[\[([^\[\]]+)\]\](?!\()")
 # Which corpus file each identifier class resolves against (section 6.1's table), by the working
 # basename the file's bundled name carries after its key.
 CORPUS_FILES = {
-    "BR": ("brd-inventory.md",),
+    "BR": ("brd-inventory.md", "coverage-ledger.md"),
     "DEF": ("brd-defect-log.md",),
     "CG": ("code-grounding.md", "design-grounding.md"),
     "DG": ("code-grounding.md", "design-grounding.md"),
     "VD": ("decisions.md",), "CD": ("decisions.md",), "AS": ("decisions.md",),
     "CDF": ("code-defect-log.md",),
 }
-TABLE_CORPORA = {"brd-inventory.md", "brd-defect-log.md"}
+TABLE_CORPORA = {"brd-inventory.md", "coverage-ledger.md", "brd-defect-log.md"}
 GROUNDING = ("code-grounding.md", "design-grounding.md")
 RECORD_ID_RE = re.compile(r"^\s*-?\s*id\s*:\s*(\S.*?)\s*$")
 MARKER_RE = re.compile(r"^\s*(Reopened|Reverted|Withdrawn|Superseded) [0-9]{8}:")
@@ -1149,7 +1150,6 @@ def citations(bundle, key, prereq_keys=(), copied_keys=(), captured=(), captured
         in_prereq = k != key
         defect_table = working == "brd-defect-log.md"
         evidence = _evidence_lines(text) if working in GROUNDING else set()
-        inventory = corpus.get(k, {}).get("BR", set())
         found = {i: _locators(line, captured, captured_paths) for i, line in enumerate(lines)}
 
         def span_at(i, a):
@@ -1177,13 +1177,8 @@ def citations(bundle, key, prereq_keys=(), copied_keys=(), captured=(), captured
             for i, tok, why in _unrendered(lines, lambda i, a: span_at(i, a)[0], working in GROUNDING):
                 out["unrendered"].append({"file": name, "line": i + 1, "token": tok, "reason": why})
         for i, line in enumerate(lines):
-            row = rows.get(i)
             defect_row = defect_table and line.lstrip().startswith("|") and not SEPARATOR_RE.match(line)
             discharged_cells = []
-            if row and row[0] == "ledger" and len(row[1]) == 5:
-                idcell = row[1][0]
-                if idcell[2].strip() not in inventory and "BR" not in unchecked.get(k, ()):
-                    discharged_cells.append((idcell[0], idcell[1]))  # an orphan row's own id
             if defect_row:
                 cells = _cells(line)
                 if len(cells) >= 4:
@@ -1420,15 +1415,24 @@ def citations_selftest(check):
     r = run({"K-1-coverage-ledger.md": led, "K-1-brd-inventory.md": inv,
              "K-1-brd-defect-log.md": "| id | class | raised on | names | reason | resolution |\n|---|---|---|---|---|---|\n"
                                       "| [DEF#1] | duplicate | [BR#30] | [BR#31] | r | customer-amended K-1 20261020 |\n"})
-    fixture("rejected:", "rejected: its own key resolved; orphan rows of any disposition are discharged",
+    fixture("rejected:", "rejected: its own key resolved; an orphan row of any disposition resolves by its own id",
             [h["token"] for h in r["dead"]] == ["[CD#9]"])
     fixture("superseded-by:", "superseded-by: its [BR#n] is discharged",
-            r["discharged"] == 6)
+            r["discharged"] == 3)
     fixture("customer-amended", "customer-amended carries no id: its line yields no entry of any kind",
             not any(h["line"] == 3 and h["file"] == "K-1-brd-defect-log.md"
                     for lst in ("dead", "unqualified", "unknown_key", "customer") for h in r[lst]))
     fixture("a defect entry is raised against", "the parent defect log's raised-on and names cells are discharged",
             not any(h["token"] in ("[BR#30]", "[BR#31]") for h in r["dead"]))
+    moved = led + "| [BR#7] | re-cut to a sibling | covered-by: K-3 | | |\n"
+    r = run({"K-1-coverage-ledger.md": moved, "K-1-brd-inventory.md": inv,
+             "K-1-code-grounding.md": "- id: [CG#1]\n  claim: [BR#7] — x\n- id: [CG#2]\n  claim: [BR#70] — y\n",
+             "K-1-customer-questions.md": "## Round 1, question 2\n\nIs [BR#7] monthly, and [BR#70]?\n",
+             "K-1-decisions.md": "id: [CD#9]\nstatement: [BR#7] can wait, and [BR#70] too\n"})
+    check("a claim, a question and a statement naming a row only the slice's own ledger still holds resolve; a requirement in "
+          "neither file is dead",
+          sorted((h["file"], h["token"]) for h in r["dead"] if "BR#" in h["token"]) == [("K-1-code-grounding.md", "[BR#70]"),
+              ("K-1-customer-questions.md", "[BR#70]"), ("K-1-decisions.md", "[BR#70]")])
     r = run({"K-1-x.md": "resolved-by: K-1/[CD#9]\nresolved-by: [CG#4]\nprose P-2/[CD#5]\n"},
             prereq_keys=["P-2"])
     fixture("resolved-by:", "resolved-by: its own key resolved, a bare one reported; a slash form in prose is reported",
@@ -1599,8 +1603,9 @@ def citations_selftest(check):
     led = "| id | text | disposition | defects | evidence |\n|---|---|---|---|---|\n| [BR#1] | a | covered-here | | |\n"
     r = run({"P-2-brd-inventory.md": "| id | text | source_anchor | defects |\n|---|---|---|---|\n| BR-1 | a | 2. x | |\n",
              "P-2-coverage-ledger.md": led}, prereq_keys=["P-2"], copied_keys=["P-2"])
-    check("a ledger row's id over an unreadable inventory is unchecked, never an orphan row's discharged id",
-          r["discharged"] == 0 and r.get("unchecked") == 1 and r["prerequisite_dead"] == [])
+    check("a ledger row's id over an unreadable inventory resolves in the ledger, and the inventory is still named",
+          r["resolved"] == 1 and r.get("unchecked") == 0 and r["prerequisite_dead"] == []
+          and [h["file"] for h in r["prerequisite_unreadable"]] == ["P-2-brd-inventory.md"])
     r = run({"P-2-decisions.md": "id: CD-2\nargumentation: |\n  the customer's [BR#9]\n", "P-2-brd-inventory.md": inv,
              "P-2-q.md": "see [BR#8]\n"}, prereq_keys=["P-2"], copied_keys=["P-2"])
     check("a dead reference inside a copied corpus file whose records do not parse is marked unparsed; one elsewhere is not",
@@ -1923,7 +1928,7 @@ def _held(name, text):
     """The records of one corpus document, by the parsers citations and relation 1 read it with, each with the status,
     verdict, disposition or resolution it carries: what a rendered copy must hold exactly as its source does
     (relation 5)."""
-    if name in TABLE_CORPORA or name == "coverage-ledger.md":
+    if name in TABLE_CORPORA:
         return _rows(text)
     if name == "customer-questions.md":
         return [m.group(1) for m in map(QUESTION_RE.match, text.split("\n")) if m]

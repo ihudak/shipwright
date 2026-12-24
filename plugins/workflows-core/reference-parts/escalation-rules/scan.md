@@ -191,6 +191,8 @@ In every *Repo unresolved (zero matches)* variant, and in *Repo missing (after r
 path, which the citing command takes as that repo's clone the way its own text after the array says;
 a path that is not a directory is asked for again.
 
+**The path is that repository's clone on the person's word.** Its `origin` can bear another name, as after a rename or on a fork, or be missing, which is often why no clone matched. So every dispatch that takes such a path leaves `repo_url_slug` out, and the agent trusts `repo_path` as given; handed the slug, it would return `REPO_MISSING` for that path every time. Say once which clone was taken: `<repo>: read from <path>, as you named it — its origin is <slug>`, `<slug>` read as `workflows-core:components` §1 reads one, or `— it has no origin`.
+
 ## Repo unresolved (zero matches) — /document
 
 `choices: ["Skip and continue without its refs", "I'll clone it — wait", "Cancel", "Specify a different absolute path for this repo (you'll be prompted)"]`
@@ -275,12 +277,14 @@ into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2
 1. **Stash under a name no other run shares**, reading the stash ref on both sides of it:
    `git -C "<repo>" rev-parse -q --verify refs/stash` (empty where there is none), then
    `git -C "<repo>" stash push -u -m "<command> <KEY>: <why> <UTC timestamp>"`, untracked files
-   included, since `status --porcelain` counts them, then the same `rev-parse` again. A caller that names a pathspec appends it to that push after `--`, so the stash takes only the paths it names: `/docs-workflows:docs-write`, `/docs-workflows:docs-verify` and `/docs-workflows:docs-capture` name `. ':(exclude).dev-workflows/unfinished'`, so that a stash never takes the files of a unit an earlier run did not commit. **Where the run's own redaction rewrote a docs profile in `<repo>`** (`docs-workflows`' `docs-profile-schema.md`, *Redact before reading*), the push also leaves it out, `':(exclude).dev-workflows/docs-profile.yml'` appended after the caller's pathspec, or after `-- .` where the caller names none, so that the profile keeps its redacted form and no stash holds it.
+   included, since `status --porcelain` counts them, then the same `rev-parse` again. A caller that names a pathspec appends it to that push after `--`, so the stash takes only the paths it names: `/docs-workflows:docs-write`, `/docs-workflows:docs-verify` and `/docs-workflows:docs-capture` name `. ':(exclude).dev-workflows/unfinished'`, so that a stash never takes the files of a unit an earlier run did not commit. **A caller may leave out the same way a file that a run takes up again where it stands uncommitted**, one `':(exclude)<path>'` for each file or folder, as many as it names: the seven documentation commands above, once their own texts say so, add `.dev-workflows/walkthroughs` and `.dev-workflows/records`, since each uncommitted walkthrough and capture record there holds a person's work that no other copy has, and the unit it belongs to takes it up again. A file so left out is no change left behind: a read of the tree that comes after leaves the same paths out, and where nothing else had changed the ref does not change, so nothing was stashed. **Where the run's own redaction rewrote a docs profile in `<repo>`** (`docs-workflows`' `docs-profile-schema.md`, *Redact before reading*), the push also leaves it out, `':(exclude).dev-workflows/docs-profile.yml'` appended after the caller's pathspec, or after `-- .` where the caller names none, so that the profile keeps its redacted form and no stash holds it. **Where `.dev-workflows` is a symbolic link** (`test -L '<repo>/.dev-workflows'`), git refuses an exclusion under it, once it has recorded the entry, so each is written with the folder the link leads to: what `git -C '<repo>/.dev-workflows' rev-parse --show-prefix` prints in place of `.dev-workflows/`, or, where `git -C '<repo>/.dev-workflows' rev-parse --show-toplevel` does not print `<repo>`'s own top level, no exclusion at all, since the repository then holds the link and none of those files.
    `<KEY>` is the run's key, or its command name alone where it has none. Never a bare `git stash`. **Where the
    ref did not change, nothing was stashed** — git prints `No local changes to save` and exits 0 on
    a clean tree — so record nothing and say so. Where the choice was § *Dirty working tree*'s, present that choice again rather than re-dispatching: what stash cannot take (changed content inside a submodule) keeps the tree dirty, and a re-dispatch would only return `DIRTY_TREE` again. Anywhere else, go on as the choice says. **Where the push exits
    non-zero** (`You do not have the initial commit yet` on a repository with no commit), report
-   git's message and present the choice that led here again.
+   git's message and present the choice that led here again. Where the ref changed all the same, git recorded an entry before it
+   stopped, and the working tree may hold the same changes still: carry steps 2 and 4 out for it, saying so, and say beside the
+   choice that another *Stash* records another entry.
 2. **Record it at once**: its commit — the entry `git -C "<repo>" stash list --no-show-signature --format='%H %gs'`
    lists with this run's message, which no other run shares, where `stash@{0}` may already be
    another session's — and where HEAD stood when the run reached the choice — `git -C "<repo>" branch --show-current`, or, where that prints nothing (a detached HEAD) or a name outside `read-only-repos.md` §3's *Branch names* class, which counts as detached, `git -C "<repo>" rev-parse HEAD`. A caller that has already moved HEAD records
@@ -290,7 +294,7 @@ into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2
 4. **Name it wherever the run ends** — its final report, or the stop message of a run that ends
    early, a later repository's *Cancel* included; a run inside another (`/docs-profile --inline`
    inside `/document`) hands the record back, and the outer run names it — by its message, with the
-   commands that restore it: `git -C "<repo>" switch <branch>` (`switch --detach <commit>` where HEAD was detached), then
+   commands that restore it: `git -C "<repo>" switch --no-overwrite-ignore <branch>` (`switch --detach --no-overwrite-ignore <commit>` where HEAD was detached), then
    `git -C "<repo>" stash apply <stash commit>`, and once the result is checked,
    `git -C "<repo>" stash drop <ref>`, `<ref>` being the `stash@{<n>}` that
    `git -C "<repo>" stash list --no-show-signature --format='%gd %H'` pairs with that commit. **By commit, never by
@@ -340,7 +344,15 @@ Used in `/document` Phase 5 when a diff-summarizer returns `REFRESH_BLOCKED`. `/
 `/docs-audit`, `/docs-write`, `/docs-verify`, `/docs-capture`, `/release-notes` and `/implement` (Phase 1.7) cite this rule by name without
 reproducing the list, so per the "Choice lists are presented verbatim" convention they use the
 list written under this heading; `/epics` (Phase 5) and `/specify` (Phase 4) reproduce the same list
-inline. **`/docs-audit`, `/docs-write` (Phase 4), `/docs-verify` (Phase 5) and `/docs-capture` (Phase 5) reproduce a list without *Continue with current local state* after a read by ref of the session's own repository — `/docs-write`, `/docs-verify` and `/docs-capture` after one of the documentation repository each commits to, too**, and each says why: a coverage denominator, a page, or a process's skeleton is a claim about the product as it ships, which that checkout's branch is not (`workflows-core:scan-refresh` §6 lets a fixed-policy caller leave it out). A new citer that reproduces a list inline states which one it uses.
+inline. **`/docs-audit`, `/docs-write` (Phase 4), `/docs-verify` (Phase 5) and `/docs-capture` (Phase 5) reproduce a list without *Continue with current local state* after a read by ref of the session's own repository or of the documentation repository, and after the second dispatch that choice makes there (below), and `/docs-audit` also on a read-only mount that refuses, where that dispatch would be refused again**, and each says why: a coverage denominator, a page, or a process's skeleton is a claim about the product as it ships, which that checkout's branch is not (`workflows-core:scan-refresh` §6 lets a fixed-policy caller leave it out). A new citer that reproduces a list inline states which one it uses.
+
+**Each choice does what § *Dirty working tree* says of its own, and the answer holds for the rest of the run, as there:**
+
+- **Continue with current local state** — re-dispatch the agent for this repo with its refresh off, as that section's *Use the checkout as it stands* does, so that it reads what the clone already holds. The final report's line for the repository is the one that choice gives, with `the refresh failed: <the reason in prep.refresh_note>` after it. **That line, and a document the run writes, say `with uncommitted changes` only where that section's `changes` read of the repository prints something**, since a refresh is mostly refused on a clean tree; where that read exits other than 0, they say `git could not tell whether it holds uncommitted changes` in its place. **Where that dispatch is refused too** — on a read-only mount whose default branch cannot be told, or whose files git cannot read — nothing is asked again: the run prints `<repo>: not read — <that reason>` at once and goes on without the repository, as at *Skip this repo*, its report repeating the line; `/design` returns to its Phase 3 gate for it instead. After a read by ref it does what `workflows-core:scan-refresh` §6 says instead.
+- **Skip this repo** — the run goes on without it, and its report names the repository skipped, and why.
+- **Cancel** — the run ends, naming any stash it took.
+
+`/docs-audit`, `/docs-write`, `/docs-verify` and `/docs-capture` give *Continue with current local state* a meaning of their own, a read by ref: what each writes is a claim about the product as it ships.
 
 ## Read-only mount — ref stale or diverged
 
@@ -348,6 +360,6 @@ inline. **`/docs-audit`, `/docs-write` (Phase 4), `/docs-verify` (Phase 5) and `
 
 Used when `code-scanner` or `diff-summarizer` returns `prep.read_only: true` **and** either `prep.ref_committed_at` is more than 14 days old or `prep.head_divergence.ahead > 0`, per `${CLAUDE_PLUGIN_ROOT}/references/read-only-repos.md` §5. Present per affected repo. Neither agent accepts a parameter that points a read-only mount's scan at its working tree or at a branch — `code-scanner`'s `refresh.read_default_by_ref` reads only the default ref, and changes nothing on a read-only mount — so a user who genuinely needs the unmerged working tree says so through the harness's free-text option (§0), because scanning an unmerged tree is what caused this feature's original defect: released behavior cited from unreleased code.
 
-A read-only mount is not a failure and does not use the `Refresh blocked` list: the scan proceeds at `prep.scanned_ref`. This prompt exists only because the container cannot fetch, so refreshing the clone is an action only the user can take on the host.
+A read-only mount is not a failure: the scan proceeds at `prep.scanned_ref` and does not use the `Refresh blocked` list, save where the mount's default branch cannot be told or git cannot read its files. This prompt exists only because the container cannot fetch, so refreshing the clone is an action only the user can take on the host.
 
 The condition gates the prompt, so the `(Recommended — <why>)` reason annotation is well-formed under *The `(Recommended)` marker is unconditional*.

@@ -7,8 +7,9 @@ This is the single source of truth for the mechanics; Phase 6.5 cites it and
 stays lean. Read every path, command, and port from the resolved `profile` — do
 not hard-code example-docs specifics.
 
-"Affected pages" = every file in Phase 6.3's `files_written` — never a build
-config its *Regenerate* rewrote, which is no page.
+"Affected files" = every file Phase 6.3 wrote inside the docs repository, and
+"affected pages" = the pages among them, as its *What the checks read* tells them
+from an image, a snippet and a configuration — never a build config its *Regenerate* rewrote.
 
 ## 1. Build vs boot
 
@@ -21,14 +22,21 @@ Resolve the builds to run, most specific first — the precedence `/docs-serve -
    of them would pass a page the other cannot build.
 2. **Otherwise, per space** — `profile.commands.per_space.<space>.build` when the profile declares
    one for that space, else the flat `profile.commands.build`, run for every space in the
-   **verification set** defined in §2 — every space whose `content_root` holds at least one affected
-   page. For example-docs the two commands are `pnpm cloud:build` and `pnpm self-hosted:build` — both
+   **verification set** defined in §2 — every space whose `content_root` or `snippet_root` holds at
+   least one affected file. For example-docs the two commands are `pnpm cloud:build` and `pnpm self-hosted:build` — both
    exist, and an earlier version of this file wrongly claimed the repo had only `commands.lint` and
    the `*:start` servers, which disabled this gate entirely.
 
 Every build runs from `<docs_repo_path>` — the docs repository's git top level (`/document` Phase 0
 step 2), which is where every command the profile records runs (`docs-profile-schema.md`, **Where
-the profile lives**) — and so does every dev-server command §2 boots.
+the profile lives**) — and so does every dev-server command §2 boots. A build is one Bash call,
+`( builtin cd -- '<docs_repo_path>' >/dev/null && <command> )`, with a timeout of 600000 ms, since the
+Bash tool otherwise ends a call at two minutes. A build that timeout ends has not run: that is an
+environmental failure, never a content one.
+
+**A build answers for the files as they stood when it ran.** `/document` can edit pages after Phase
+6.5 — its review's fixer, its maintenance agents — so its Phase 8 (*Build again*) runs once more each
+build that ran, where a file was edited after it, and that run's result is the one recorded.
 
 **Each build is recorded on its own**, named by its `builds[]` `id` — or, at rung 2, by its space —
 with its command, its exit code and, where it failed, its output. A failure therefore names the build
@@ -40,7 +48,11 @@ Phase 6.5 does NOT re-run the prose linter — that is Phase 6.4's `docs-style-c
 The **dev-server boot becomes the build proof** — a server that boots and serves HTTP 200s proves
 that what its build compiles compiled — in two cases, and only there. One is a repo that genuinely
 declares **no** build command at any of the three levels — no `builds[]`, no
-`commands.per_space.<space>.build`, no `commands.build` — where every server §2 boots stands in.
+`commands.per_space.<space>.build`, no `commands.build` — where every server §2 boots stands in. Where
+such a repo records no dev server either for a space of the verification set that holds an affected
+page, nothing can be built
+or booted: `build_check` is `NOT_APPLICABLE`, no question is asked, and §5's table is what the run
+leaves.
 The other is a build that will not run for an environmental reason — its tool missing, a missing
 `.docstack` shim — while the tools its boot needs are present: the smoke check's own, which §2's
 tool check names (`bash`, `curl`, and off Linux `ps`), and the tool of the command of one of **that
@@ -62,16 +74,17 @@ servers need the same `pnpm` as its builds.
 
 `profile.dev_servers.concurrent: false` means one server at a time.
 
-**The verification set — which spaces to build and boot.** Match every affected page against each
+**The verification set — which spaces to build and boot.** Match every affected file against each
 `profile.spaces[].content_root`/`snippet_root` prefix; the set is the spaces those matches name. Each
-root, and each page's path relative to the repository's top level, is compared written with every
+root, and each file's path relative to the repository's top level, is compared written with every
 empty and `.` segment dropped — `.` where none is left — so that a root `./docs/` is `docs` and
-matches `docs/guide.md`, and a root `.` matches every page; a page matches a root whose segments its
+matches `docs/guide.md`, and a root `.` matches every file; a file matches a root whose segments its
 own path opens with, never a root that is a string prefix alone, so `docs` does not match
 `docs-extra/a.md`. A
 repo declaring one content root always yields one space; a repo declaring several yields only the
-ones this run actually wrote into. A space that owns no affected page is neither built nor booted —
-nothing changed in it.
+ones this run actually wrote into. A space that owns no affected file is neither built nor booted —
+nothing changed in it — and one whose affected files are all images or snippets is built and not
+booted, since the check below has no page of it to request.
 
 This set governs **both** gates: §1's build check, on a profile that records no `builds[]`, runs each
 of its spaces' build commands (with `builds[]` it runs every entry, since they all render the one
@@ -100,7 +113,9 @@ that space's `id`:
   Record "smoke-check skipped for `<space>`: `<n>` servers share it and nothing tells them apart" and
   use the manual table for that space.
 - **No entry** — record "smoke-check skipped for `<space>`: no dev server is recorded for it" and use
-  the manual table for that space.
+  the manual table for that space. **Where that is so of every space that holds an affected page**, the
+  check is not offered at all: `render_smoke_check` is `NOT_APPLICABLE`, "no dev server", the builds,
+  where there are any, stand as the proof, and §5's table is emitted as ever.
 
 Then boot the chosen servers one at a time — the verification set's spaces in order and, within a
 space, its public server before its internal one — skipping any server no affected page was assigned
@@ -132,7 +147,9 @@ Phase 5). Where the listening read cannot be made at all — off Linux with
 no `lsof` installed, which never ends this check on its own — the probe alone decides, as before.
 
 Every **GET** below — step 3's readiness poll and step 4's page requests — is
-`command curl -sL -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 <url>`, read by the status it
+`command curl -g -sL -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 '<url>'`, the URL
+percent-encoded (§3) and in single quotes, each `'` in it written `'\''`, since it holds a page's own
+name, and `-g` keeping curl from reading a `[` or a `{` as a pattern of its own — read by the status it
 prints: the last response's, since `-L` follows a redirect — `mkdocs serve`, for one, answers §3's
 route, which carries no trailing slash, with a 302 to the same path with one — and `000` where no
 response came. **Every request this check makes carries `--noproxy '*'`**, because each is meant
@@ -193,15 +210,16 @@ yet checked goes to the manual table. For each server:
    process group of its own**, with this one Bash call:
 
    ```
-   command bash -c 'set -m; (cd <docs_repo_path> && <command>) > <log> 2>&1 & echo $!'
+   command bash -c 'set -m; (cd -- "$1" && <command>) > "$2" 2>&1 & echo $!' bash '<docs_repo_path>' '<log>'
    ```
 
    `<command>` is the server's `command` with every `{port}` in it replaced by that server's
    configured `port` — never run with the token unsubstituted, and never rewritten anywhere else
    (`docs-profile-schema.md`'s field rule for `dev_servers.servers[].command`) — and `<log>` is a
    file outside every repository tree (`command mktemp -t dw-smoke-XXXXXX` names one), where a server
-   that fails to boot leaves its output. Inside the single-quoted script, write each `'` that
-   `<command>`, `<docs_repo_path>` or `<log>` carries as `'\''`. **The line runs under an explicit
+   that fails to boot leaves its output. The two paths are handed to the script as its arguments,
+   never written into it, so that nothing in a folder's name splits or runs; write each `'` that
+   `<command>` or a path carries as `'\''`. **The line runs under an explicit
    `command bash -c`, whatever shell the Bash tool itself uses** — Claude Code runs that tool in
    bash or in zsh, zsh on a default macOS — so job control, `$!` and step 5's group signals are
    bash's semantics everywhere; `/bin/bash` ships with macOS (3.2), which has all three. `set -m`
@@ -221,7 +239,8 @@ yet checked goes to the manual table. For each server:
    hold the pid alone, and step 5 stops it by its path for a server without a group.
 3. Readiness poll: GET `http://localhost:<port><base_path>/`, that server's own, until HTTP 200 or
    `profile.dev_servers.readiness_timeout_seconds` seconds elapse (fall back to **120** when the
-   field is absent). **At every interval at which the GET gets no response** — it prints `000` —
+   field is absent), in calls of at most 60 seconds each, since a Bash call ends at 120 seconds and
+   one cut off reports nothing. **At every interval at which the GET gets no response** — it prints `000` —
    **test the group too**, where step 2 holds a `<pgid>`, by step 5's test for a gone group: the
    process table names no member of it, or every member it names is a zombie — never a failing
    `kill -0` on its own, which a group this user may not signal also produces. **A gone group
@@ -300,7 +319,7 @@ yet checked goes to the manual table. For each server:
    **A server's `<log>` goes once the server is confirmed stopped.** Wherever step 5's two things
    are confirmed — after its pages, after a readiness timeout, or after step 3 found its group gone
    — and wherever a server without a group of its own is stopped with its port quiet and no timeout
-   behind it, remove its log with `command rm -f -- "<log>"`, once any record has quoted what it
+   behind it, remove its log with `command rm -f -- '<log>'`, each `'` in it written `'\''`, once any record has quoted what it
    needs from it: nothing else would remove it, and `command` keeps an `rm` alias or function of the
    user's out of it (**Portability**). A server the check cannot show stopped — one it leaves
    running, one without a group of its own that timed out, or one it signalled when `curl` could not
@@ -334,8 +353,10 @@ On every one of them, every page not yet checked falls back to the manual table 
 them blocks the run.
 
 **Portability.** The shell semantics above are bash's, by step 2's and step 5's explicit `command bash -c`.
+`<pid>`, `<pgid>` and `<port>` in these forms are digits alone: a caller that reads one from a file
+holds it to that first, as `/docs-serve` Phase 7 does.
 `curl -s -o /dev/null --noproxy '*' --max-time 2`, the GET's
-`curl -sL -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10`, `awk -v`, and `mktemp -t` —
+`curl -g -sL -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10`, `awk -v`, and `mktemp -t` —
 which BSD reads as a prefix rather than a template and which still names a fresh file, and whose
 template ends in `XXXXXX`, the only ending BusyBox's accepts — are called in forms BSD's and
 BusyBox's tools document as well as GNU's.
@@ -424,7 +445,9 @@ The page URL is `http://localhost:<port><base_path>/<route>`, where `<port>` and
 `<base_path>` come from the `dev_servers.servers[]` entry §2 chose for the page
 (no `<base_path>` where that entry records none) and `<route>` is
 the page path relative to its space's `content_root`, both written as §2 compares
-them, with a trailing `index.md` or `.md` removed. Example: `cloud/_content/setup/foo/index.md` in the `cloud`
+them, with a trailing `index.md` or `.md` removed, and percent-encoded, its `/` aside, by
+`python3 -I -X utf8 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1]))' '<route>'`: unencoded,
+a `#` in a page's name ends the address, and a space or a bracket stops curl before it asks. Example: `cloud/_content/setup/foo/index.md` in the `cloud`
 space (`base_path: /docs`, port 4000) → `http://localhost:4000/docs/setup/foo`.
 
 This is best-effort, so a 404 cannot tell a wrong route from a missing page. A
@@ -453,14 +476,18 @@ of the four blocks the run either.
 A 404 and a 5xx on an affected page are both surfaced, never silently dropped,
 and each has exactly one disposition:
 
-- **404** — ❌ with its URL, and the page stays on the manual table. It is
+- **404**, and any other status but a 200 and a 5xx, `000`, no answer within
+  10 seconds, among them — ❌ with its URL, and the page stays on the manual table. It is
   **never a content failure by itself** and never dispatches `doc-fixer`: §3's
   route is best-effort, so a 404 cannot tell a wrong route from a missing page,
   and §1's build check — which runs every build that compiles an affected page —
   owns compile failures.
 - **5xx** — a render defect: a content failure, handled exactly as a build's
   content failure (`/document` Phase 6.5 Step 1), because a server error is not
-  a routing question.
+  a routing question: one `doc-fixer` pass, and then the page's server is booted
+  once more, by §2, and the page asked for again, whose answer is the one
+  recorded. A page still at a 5xx, or whose server does not come up again, stays
+  ❌.
 
 The **pages-to-visit table** is always emitted, one row per affected page: its
 URL on the server §2 chose for it (§3) and what to verify ("confirm the page

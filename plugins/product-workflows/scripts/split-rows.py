@@ -1888,7 +1888,7 @@ def case_reworded_compares_two_copies_of_one_inventory(tmp):
 def _git(root, *args):
     env = {"PATH": os.environ.get("PATH", ""), "HOME": root, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
            "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
-    subprocess.run(("git", "-C", root, "-c", "gc.auto=0") + args, check=True, env=env, stdin=subprocess.DEVNULL,
+    subprocess.run(("git", "-C", root, "-c", "gc.auto=0", "-c", "maintenance.auto=false") + args, check=True, env=env, stdin=subprocess.DEVNULL,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

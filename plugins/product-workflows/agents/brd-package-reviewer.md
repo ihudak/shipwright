@@ -52,6 +52,7 @@ package:
   defects:          <path to code-defect-log.md, when the folder holds one>
   questions:        <path to the [C] question set held for the customer>
   prior_reviews:    <paths to earlier self-review-<date>.md, when this is a re-package>
+settled:    <each requirement the prompt lists as settled by the customer, or puts as they corrected it, as "[BR#n] — dropped | put off | agreed | corrected — [CD#n]", the record left out where none reads `decided`; or none>
 reword:     <the file holding your findings' words, and each hit found in it, when they cannot ship as they stand>
 ```
 
@@ -104,7 +105,11 @@ deliberately, in this order, and record the class on every finding.
    spends the customer's authority the moment they answer. Look especially at questions that are
    phrased in business vocabulary but whose answer only changes something the delivery team builds,
    and at compound questions (`interview-tagging.md` §4) routed to the customer whole because one
-   clause of them is genuinely a `[C]`.
+   clause of them is genuinely a `[C]`. A question that asks the customer again for what a record in
+   `settled` already answers — to drop the requirement, to put it off, to leave it unbuilt, or to
+   word it as that record does — asks for an answer already on record, and is a finding. A question
+   that only touches such a requirement is none, nor is the held question on one `settled` names with
+   no record. An entry of `settled` whose record does not say what the entry claims is a finding.
 
 3. **An assumption presented as a fact.** Two shapes. An `[AS#n]` whose `statement` reads like a
    settled finding, or whose `evidence` field does not actually account for why no evidence exists
@@ -127,7 +132,10 @@ deliberately, in this order, and record the class on every finding.
    contradict in one sentence from that knowledge? Which `argumentation` fails the sufficiency test
    `decision-register-format.md` §2 sets — apply it as written there, against every decision the
    package is defending. A position that reads as arbitrary loses the argument whether or not it was
-   right, and it is far cheaper to lose it here.
+   right, and it is far cheaper to lose it here. A `[VD#n]` reading `decided` whose `argumentation` carries
+   a `Reopened` paragraph naming a `[CD#n]` that rejects it is put back to the customer by the prompt itself
+   until they have answered, beside their words and with our reason: that they rejected it is no finding, and a reason that does not
+   answer what they wrote is one.
 
 6. **An argumentation that asserts a defect nothing holds.** For every `[VD#n]`, `[CD#n]` and
    `[AS#n]`, read the `argumentation` for a claim that a defect in the code **is recorded**, has been

@@ -90,16 +90,19 @@ second positional token is refused (Phase 0 step 1, `SPECIFY_ONE_ADDRESS`).
      offers name itself, a run that takes no ledger test, so it prints no such sentence: it prints
      instead, once beside its offers, since this remedy reads no slice's specification,
      `That run revises a specification already on the default branch, and stops with UPDATE_SPEC_NO_BASE on a slice holding none there — on a specs tree that is no git repository, on every slice — or, where only the slice's Epics hold theirs, with UPDATE_SPEC_EPIC_SPECS_ONLY, naming each.` Do **not** name
-     `/product-workflows:brd-split <BRD-KEY>`: the slices exist, and on a parent whose ledger is fully
-     allocated that run carves nothing (`commands/brd-split.md` Phase 0 step 10).
+     `/product-workflows:brd-split <BRD-KEY>`: the slices exist, and on a parent whose ledger is
+     fully allocated that run carves only what the parent or one of its slices put off
+     (`commands/brd-split.md` Phase 0 step 9a).
    - **No slice at all** — `/product-workflows:brd-split <BRD-KEY> "<how to cut it>"` is the run that
      carves one, walking every row still `unallocated` and always confirming at least one slice (its
      Phase 2). **Two conditions travel with that offer**, in its own text, because this command holds
      neither answer: the slicing instruction is not optional there — a root is never ground, so that
      run has no findings to cluster candidate slices from and stops with
      `BRD_SPLIT_NEEDS_INSTRUCTION` where it has rows to place and was given none; and **where this
-     BRD's ledger leaves no row `unallocated` that run is a no-op** (its Phase 0 step 10) and carves
-     nothing, since no command but the `/brd-intake` re-run below moves a terminal row back to
+     BRD's ledger leaves no row `unallocated`, that run carves only from rows reading
+     `deferred-to: <this BRD>`** (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md`
+     §3.2), its instruction naming them, **and is a no-op where there is none** (its Phase 0 step
+     10), since no command but the `/brd-intake` re-run below moves a terminal row back to
      `unallocated` (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3). Say what the
      operator does then rather than leaving the offer to fail silently. There are two ways to reach
      it and **both are leaveable** — one by a decision, one by a repair. Either the one slice the
@@ -107,9 +110,11 @@ second positional token is refused (Phase 0 step 1, `SPECIFY_ONE_ADDRESS`).
      `deferred-to`, `rejected` or `superseded-by`, every row is legal and terminal, and nothing is
      owed to anybody: that is an **ending rather than a failure**, and no command decides otherwise,
      because un-deferring a requirement is a decision taken with the customer. Name no command for
-     the decision — and say, rather than implying the state is sealed, that once it is taken it is
-     carried out by the same two repairs the other way below names, in the same order: hand-edit the
-     one row that is now to be built back to `unallocated`, after which
+     the decision — and say, rather than implying the state is sealed, that once it is taken,
+     `/product-workflows:brd-split <BRD-KEY> "<what to carve>"` carves a slice from a row reading
+     `deferred-to: <this BRD>`, and a `rejected` or `superseded-by` row is reopened by the same two
+     repairs the other way below names, in the same order: hand-edit the one row that is now to be
+     built back to `unallocated`, after which
      `/product-workflows:brd-split <BRD-KEY> "<how to cut it>"` has a row to walk and carves the
      slice; or re-run `/product-workflows:brd-intake <BRD-KEY> @<brd-file>`, which, wherever its
      read finds a requirement, reopens **every** row and discards every deferral and rejection
@@ -121,8 +126,8 @@ second positional token is refused (Phase 0 step 1, `SPECIFY_ONE_ADDRESS`).
      `coverage-ledger.md`, leaving every other row untouched — to `deferred-to: <this BRD>`,
      `rejected: [DEF#n]` or `superseded-by: [BR#n]` where the requirement is not to be built here,
      which makes the ledger legal and lands on the ending above; or back to `unallocated` where it
-     is, after which `/product-workflows:brd-split <BRD-KEY>` has a row to walk, confirms a slice,
-     and that slice's own walk takes the row to `covered-here`, the one level at which
+     is, after which `/product-workflows:brd-split <BRD-KEY> "<how to cut it>"` has a row to walk,
+     confirms a slice, and that slice's own walk takes the row to `covered-here`, the one level at which
      `covered-here` is legal. §3's *no command moves a row back to `unallocated`, save one* binds
      the commands; this is a hand repair of a value no command wrote, and §5 already names hand
      editing as how this state arises. **Offer the `/brd-intake` re-run second, and only where the
@@ -256,7 +261,7 @@ nothing in the checkout — its `locate` call asks `origin` for its branches its
        this step already resolved, and its gates are that PRD's `prd.md` (its Phase 0, *Gate the
        PRD*), `<PRD-dir>/specification.md` and the PRD-level ARD, none of which this run has written.
        Where that `prd.md` is not on the default branch, the `/epics` run stops on it first and names
-       its landing, as this run's own *Gate the PRD* below would.
+       its landing, or, on a draft, `/product-workflows:create-prd`, as this run's own Phase 0 below would.
      - `focus_key` null → the item is a **PRD** for which the broad-PRD-spec choice is made
        (Phase 2, Step A) → `specifications/<PRD>-<vslug>/specification.md` — flat at the PRD-dir level, no
        per-Epic subfolder; the feature folder is the PRD dir itself. **This is now the only
@@ -287,8 +292,8 @@ nothing in the checkout — its `locate` call asks `origin` for its branches its
 
    **Deciding it on the resolved folder alone was a silent contract loss, and the plugin recommends the
    address that triggered it.** `/epics` ends by offering `/product-workflows:specify <EPIC>`; taken on a
-   slice-derived Epic, that run skipped the whole BRD-route block — the implementation-altitude `[VD#n]`
-   and `[CD#n]` the customer signed did not constrain the spec, the freeze rule did not apply, and every
+   slice-derived Epic, that run skipped the whole BRD-route block — the register's implementation-altitude
+   `[VD#n]` and `[CD#n]` did not constrain the spec, the freeze rule did not apply, and every
    one of those decisions stayed `consumed_by: none` forever. The same Epic reached through
    `/specify <SLICE-KEY>` and the picker kept all of it. `workflows-core:prd-format` forbids implementation detail in
    the PRD, so the parent `prd.md` carries none of it and nothing else recovers the loss.
@@ -335,7 +340,7 @@ an absolute `$SPECS_PATH`-rooted directory, so it does not require cwd to be ins
 **Specs-repo preflight** — run once step 1's resolution returns `status: found`, with the run key
 set fixed in the paragraph after step 1, before step 0's refusal, step 1's placement or any later step reads the
 folder. Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")` and execute its `specs-preflight` entry point (§3) inline: flush any leftover session artifacts from an earlier
-run, retry an artifact commit that failed to push, and settle the branch. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if
+run, retry an artifact commit that failed to push, and settle the branch. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*) or, where it goes on after a pause, before it moves the checkout (*A re-run asks before it moves*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if
 it returns `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run — the terminal
 `commit-artifacts` step skips on it.
 
@@ -389,6 +394,11 @@ SPECIFY_BRD_NOT_ELIGIBLE: <path>[ and <path>] <is | are> in <SLICE-KEY>'s folder
 
 **A resume takes these tests too, and so does a slice whose `prd.md` or `specification.md` is on the default branch.** The tests are taken on every run on a slice — on a resume as on a fresh run, on a folder already holding a `specification.md` that Phase 5 would archive and rewrite, and on a slice whose `prd.md` is landed as on one holding none — since this command does not author a specification for a slice that holds no requirement of its own: a slice a later customer round left with no `covered-here` row, or one whose documents were written before this command applied the tests and whose ledger fails them, stops here and is told where its requirements went. `/product-workflows:update-spec`, which runs *Gate the PRD*, *Gate the decision register* and *Gate the Epic* by citation and not this section (its Phase 0 step 6), takes no ledger test, and `/product-workflows:update-prd` and `/product-workflows:epics` take no such stop: each applies the tests only where it already does, to name the remedy of its own Phase 0 stop for a folder holding no PRD (`commands/epics.md` Phase 0 step 1b, `commands/update-prd.md` Phase 0 step 4).
 
+**First, a draft PRD — on every route, tested before the gate below is executed.** On a specs tree that is a git repository whose `<default-ref>` exists, and not on `prd_outside`, where the PRD folder — the resolved folder, or, on an Epic address, the one above it — holds a `prd.md` whose frontmatter carries no `upstreams:`, read it by `workflows-core:epic-picker`'s *Finished, or a draft* test (`Skill(skill: "workflows-core:reference", args: "epic-picker")`). Where it is a draft, do not execute the gate, whose stops name the commands that land the file, and stop with neither `SPECIFY_PRD_NOT_HANDED_OFF` form below but this one, `<path>` the `prd.md`'s path:
+```
+SPECIFY_PRD_NOT_HANDED_OFF: <PRD>'s prd.md at <path> carries no lineage record: a /create-prd run stopped before it finished the file, or a person or a product-workflows release before 3.72.0 wrote it. This run read none of it and wrote nothing. Do not land what a stopped run left: start it again with '/product-workflows:create-prd <PRD>', which goes on from the ids of a PRD the default branch holds, and merge its handoff, then re-run '/product-workflows:specify <ADDRESS>'. Only a PRD you know to be finished is committed and merged as it stands, or taken through '/product-workflows:update-prd <PRD>', which asks and then hands it off; to keep the PRD <default> holds instead, where it holds one, move this copy out of the folder and restore that one. Ignored, every /create-ard, /specify and /epics run on this folder stops here while this copy stands.
+```
+
 **Gate the PRD — on every route, with no branch.** The folder gated is **the PRD folder this run resolved**: the resolved folder itself when the address named a `PRD-` folder, its parent when the address named an `EPIC-` folder, and — on the BRD route — the resolved `PRD-` slice folder, which *is* that route's PRD folder (§4.1). One rule, one path expression, no route test in what is gated; the route decides only what `absent` and `unmanaged` mean, in the list below. On `prd_outside` (*A PRD folder outside the specs repository's work tree*, above), do not execute the gate: take its return as `unmanaged`. Otherwise execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against the PRD file in that folder (written below as `specifications/<PRD>-<vslug>/` for brevity; the folder on disk carries its kind prefix — `PRD-<PRD>-<vslug>/` on a current tree, the unprefixed form only through `workflows-core:addressing` §5's legacy fallback — and it is always the folder Phase 0 resolved, never a path re-derived here) — that file is `prd.md`, a constant. `/create-prd` and `/update-prd` write no other canonical name — the only other PRD file either writes is the dated copy `/update-prd` archives under `revisions/`, which is no PRD this gate could mean — and `workflows-core:addressing` §5 fixes the boundary: the legacy fallback resolves a folder name and nothing inside it, so a pre-rename tree renames its artifacts rather than being resolved for. **A key-globbed filename was gated here once, and is not restored.** The pre-rename `<KEY>_<slug>.md` form matches nothing in a current repo — so the gate returned `absent` for every PRD that was present and the rows D/E stop could never fire — and on the one tree it was written for it also matches the pre-rename ARD `<KEY>_ARD.md`, so it can gate the wrong artifact entirely. Gating the constant is correct on both trees: on a current one it names the file that is there, and on a pre-rename one it reports `absent`, which is what §5 now tells that operator to fix. Map its §3.7 return value by `stopped` first, never by `on_main` alone. Any stopping state → stop per §4.4. Otherwise (`stopped: false`): on `pass`/`pass_amending`, proceed — Phase 2 still reads the resolved folder exactly as it does without this gate; the merged PRD is a grounding confirmation, not a new content source; on `absent` and on `unmanaged` — the latter reachable here even after step 2's own `$SPECS_PATH` check, since that check only rejects an unset value, never an invalid path or a non-git directory — split the return on two tests the gate cannot make: whether a `prd.md` is in the PRD folder on disk, and the route, read off that same folder, which on an Epic address is the one above the Epic — a slice where it carries a `brd-link.md`, the idea route where it carries none, as step 0 and step 3's *Look one level up* detect it:
 - **`absent`, and a `prd.md` in the PRD folder — on either route** → it was written and never handed off: stop with `SPECIFY_PRD_NOT_HANDED_OFF`, in the form the HEAD test selects — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<path>" 2>/dev/null`, `<path>` the `prd.md`'s path relative to `$SPECS_PATH` — the gate's own `path` input, written `./<path>` so that git reads it from `$SPECS_PATH` — whatever form the stop later prints the path in, the read printing a line where HEAD holds the file and nothing where it does not. Where HEAD does not hold it — an untracked file, or one staged and never committed — take the uncommitted form below; where HEAD holds it, the committed form.
 - **`absent`, no `prd.md` in the PRD folder, on the idea route** → the PRD was never produced: stop with `SPECIFY_NEEDS_PRD`. Where the folder holds the PRD under its pre-rename file name — a top-level `.md` file whose name is the resolved key followed by `_`, other than `<KEY>_ARD.md`, the key being `<PRD>`, on an Epic address as on a PRD address — take the rename form, so the run never sends the operator to author a second PRD; otherwise the plain form, a folder holding only `<KEY>_ARD.md` among them.
@@ -399,31 +409,31 @@ SPECIFY_BRD_NOT_ELIGIBLE: <path>[ and <path>] <is | are> in <SLICE-KEY>'s folder
 
 **On `prd_outside`** (*A PRD folder outside the specs repository's work tree*, above) the gate's return is `unmanaged` (row H), and the three `unmanaged` bullets above decide by the PRD folder's own `prd.md` and its route. `SPECIFY_NEEDS_PRD` takes its forms for an unmanaged tree (below), `<path>` in them the PRD folder's absolute path, and the rename form's `mv` names that path itself, `'mv -- "<path>/<name>" "<path>/prd.md"'`, in place of `"<SPECS_PATH>/<path>/…"`; in the plain form the sentence naming `/product-workflows:create-prd <PRD>` is followed by the sentence *A PRD folder outside the specs repository's work tree* gives.
 
-All four forms carry §4.4's four parts, in order:
+All four forms below carry §4.4's four parts, in order:
 ```
 SPECIFY_NEEDS_PRD: <PRD> has no prd.md — none on the default branch or a branch this plugin hands off, and none in <path>. This run read nothing further and wrote nothing: a specification states how a PRD's requirements behave, and there is no PRD here to specify. Run '/product-workflows:create-prd <PRD>' and merge its handoff, then re-run '/product-workflows:specify <ADDRESS>'. Ignored, /create-ard, /specify and /epics each stop on this folder until it holds a merged PRD.
 ```
 ```
 SPECIFY_NEEDS_PRD: <PRD>'s PRD is <path>/<name>, written before the artifact filenames lost their keys, and this command reads prd.md alone. This run read nothing further and wrote nothing. Rename it to prd.md, give it the frontmatter fields kind: prd and key: <PRD>, which no file written under the old name carries (workflows-core:addressing §5), and commit the rename — the old name's removal and prd.md together — and land it on <default>, by running these:
 
-git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
+git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
 git -C "<SPECS_PATH>" mv -- "<path>/<name>" "<path>/prd.md"
 
 Add kind: prd and key: <PRD> to prd.md's frontmatter now, then run these:
 
 git -C "<SPECS_PATH>" add -f -- "<path>/prd.md"
 git -C "<SPECS_PATH>" commit -m "<PRD> prd" -- "<path>/<name>" "<path>/prd.md"
-git -C "<SPECS_PATH>" push -u origin <new-branch>
+git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
 
 Then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:specify <ADDRESS>'. Ignored, /create-ard, /specify and /epics each stop on this folder until it holds a merged prd.md.
 ```
 ```
 SPECIFY_PRD_NOT_HANDED_OFF: <PRD>'s prd.md is written at <path> but is on no branch this plugin hands off, so nothing is missing but the commit — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run read none of it and wrote nothing. Commit and merge it to the specs repo's default branch by running these; do not re-run /product-workflows:create-prd, which would rewrite the PRD rather than land the one on disk:
 
-git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
+git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
 git -C "<SPECS_PATH>" add -f -- "<path>"
 git -C "<SPECS_PATH>" commit -m "<PRD> prd" -- "<path>"
-git -C "<SPECS_PATH>" push -u origin <new-branch>
+git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
 
 Then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:specify <ADDRESS>'. Ignored, every /create-ard, /specify and /epics run on this folder stops here until prd.md is on <default>.
 ```
@@ -434,13 +444,13 @@ SPECIFY_PRD_NOT_HANDED_OFF: <PRD>'s prd.md at <path> is committed on <branch>, a
 
 Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:specify <ADDRESS>'. Ignored, every /create-ard, /specify and /epics run on this folder stops here until prd.md is on <default>.
 ```
-`<PRD>` is the PRD folder's key (step 1) — on an Epic address the folder above the Epic, never the Epic's own. In the two `SPECIFY_NEEDS_PRD` forms `<path>` is the PRD folder's path and `<name>` the pre-rename file's name; in the two `SPECIFY_PRD_NOT_HANDED_OFF` forms `<path>` is the `prd.md`'s path. In the uncommitted form and the rename form `<new-branch>` is `prd/` and the PRD folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. Where the specs repository has no `origin`, the push line and pull request of the uncommitted form and the rename form give way to `git -C "<SPECS_PATH>" switch <default>` then `git -C "<SPECS_PATH>" merge <new-branch>`. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. On a read-only specs mount (§3.6) every command a stop prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging a pull request is the forge's to do, so it is worded in prose.
+`<PRD>` is the PRD folder's key (step 1) — on an Epic address the folder above the Epic, never the Epic's own. In the two `SPECIFY_NEEDS_PRD` forms `<path>` is the PRD folder's path and `<name>` the pre-rename file's name; in every `SPECIFY_PRD_NOT_HANDED_OFF` form `<path>` is the `prd.md`'s path. In the uncommitted form and the rename form `<new-branch>` is `prd/` and the PRD folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. Where the specs repository has no `origin`, the push line and pull request of the uncommitted form and the rename form give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. On a read-only specs mount (§3.6) every command a stop prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging a pull request is the forge's to do, so it is worded in prose.
 
-**On a slice, the uncommitted form tests the register too.** `/product-workflows:create-prd`'s handoff on the BRD route lands the slice's `decisions.md` beside `prd.md` — its `consumed_by` stamps, and any `[AS#n]` it adds — so a declined one can leave both unlanded, and the re-run that landing `prd.md` alone leads to then stops at *Gate the decision register*. Where the PRD folder is a slice, the stop tests that `decisions.md` before it prints, `<register>` being its path relative to `$SPECS_PATH`: it is unlanded where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<register>" 2>/dev/null` prints it — untracked, as a register written and never landed is — save where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<register>" 2>/dev/null` prints it, `test -h "$SPECS_PATH/<register>"` exits non-zero and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<register>" 2>/dev/null` prints what `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<register>" 2>/dev/null` prints, an untracked copy identical to the one `<default-ref>` holds, which the re-run's register gate passes — or where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- "./<register>" 2>/dev/null` and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<register>" 2>/dev/null` both exit 1 — an uncommitted change, staged or not, which the printed `switch` carries onto `<new-branch>` where git can, to a copy `<default-ref>` does not hold. A copy that differs from `<default-ref>`'s only by what HEAD's branch committed is not unlanded here: where `<default-ref>` holds a copy, the `switch` replaces it with that one, and the re-run's register gate passes; where it holds none — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<register>" 2>/dev/null` prints nothing — the `switch` takes it out of the working tree, so `This slice's decisions.md is committed on <branch> and not on <default>; the switch below takes it out of the working tree, so the re-run goes on without it unless <branch> is landed too.` comes before the sentence opening `Ignored`, `<branch>` being the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints. Where it is unlanded, the first sentence reads without `, so nothing is missing but the commit`, and `This slice's decisions.md is not on <default> as it stands either; the re-run stops on it next and names its commands.` comes before the sentence opening `Ignored`. Where git could not make one of these reads, `Whether this slice's decisions.md is on <default> could not be read here.` comes there instead, and nothing else changes. The commands stay `prd.md`'s alone: the stop cannot tell a change `/create-prd` made from one made by hand, and the register's own stop names what lands it.
+**On a slice, the uncommitted form tests the register too.** `/product-workflows:create-prd`'s handoff on the BRD route lands the slice's `decisions.md` beside `prd.md` — its `consumed_by` stamps, and any `[AS#n]` it adds — so a declined one can leave both unlanded, and the re-run that landing `prd.md` alone leads to then stops at *Gate the decision register*. Where the PRD folder is a slice, the stop tests that `decisions.md` before it prints, `<register>` being its path relative to `$SPECS_PATH`: it is unlanded where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<register>" 2>/dev/null` prints it — untracked, as a register written and never landed is — save where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<register>" 2>/dev/null` prints it, `test -h "$SPECS_PATH/<register>"` exits non-zero and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<register>" 2>/dev/null` prints what `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<register>" 2>/dev/null` prints, an untracked copy identical to the one `<default-ref>` holds, which the re-run's register gate passes — or where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- "./<register>" 2>/dev/null` and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<register>" 2>/dev/null` both exit 1 — an uncommitted change, staged or not, which the printed `switch` carries onto `<new-branch>` where git can, to a copy `<default-ref>` does not hold. A copy that differs from `<default-ref>`'s only by what HEAD's branch committed is not unlanded here: where `<default-ref>` holds a copy, the `switch` replaces it with that one, and the re-run's register gate passes; where it holds none — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<register>" 2>/dev/null` prints nothing — the `switch` takes it out of the working tree, so `This slice's decisions.md is committed on <branch> and not on <default>; the switch below takes it out of the working tree, so the re-run goes on without it unless <branch> is landed too.` comes before the sentence opening `Ignored`, `<branch>` being the branch `git -C "$SPECS_PATH" branch --show-current` prints. Where it is unlanded, the first sentence reads without `, so nothing is missing but the commit`, and `This slice's decisions.md is not on <default> as it stands either; the re-run stops on it next and names its commands.` comes before the sentence opening `Ignored`. Where git could not make one of these reads, `Whether this slice's decisions.md is on <default> could not be read here.` comes there instead, and nothing else changes. The commands stay `prd.md`'s alone: the stop cannot tell a change `/create-prd` made from one made by hand, and the register's own stop names what lands it.
 
 **Before the rename form is taken, `<name>` and each component of `<path>` below `specifications/` are held to `workflows-core:addressing` §2's class**, as §4.1's *The rename* holds them — each checked as text for a `'`, then with §2's program — before the `ls-files` test below or any other command names them. Where one is outside it, no command is printed and no name either: the stop reads `SPECIFY_NEEDS_PRD: ` followed by §4.1's *Where a name is outside the class* sentence, `<KEY>` being `<PRD>` and `<the way on>` `re-run '/product-workflows:specify <ADDRESS>'`. The rename form names `mv -- "<SPECS_PATH>/<path>/<name>" "<SPECS_PATH>/<path>/prd.md"`, `<path>` relative to `<SPECS_PATH>` in that form, in place of `git mv` where git does not track the file — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --error-unmatch -- "<path>/<name>" >/dev/null 2>&1` exits 1 — since `git mv` refuses an untracked file, and a bare `mv` reads a path from the shell's own directory, not from `<SPECS_PATH>`; and, since git holds no old name to remove and refuses a path it does not know, its commit names `"<path>/prd.md"` alone and the message drops ` — the old name's removal and prd.md together —`. **On an unmanaged tree** (`$SPECS_PATH` no git repository, row H) there is no ref, handoff or merge to name, so the `SPECIFY_NEEDS_PRD` forms name none: the plain form's first sentence reads `<PRD> has no prd.md in <path>.`, its command sentence reads `Run '/product-workflows:create-prd <PRD>', then re-run '/product-workflows:specify <ADDRESS>'.`, and its last ends `until it holds a prd.md.`; in the rename form everything from `Rename it` to the re-run gives way to `Rename it to prd.md ('mv -- "<SPECS_PATH>/<path>/<name>" "<SPECS_PATH>/<path>/prd.md"') and give it the frontmatter fields kind: prd and key: <PRD>, which no file written under the old name carries (workflows-core:addressing §5), then re-run '/product-workflows:specify <ADDRESS>'.`, `<SPECS_PATH>` there being the specs directory itself, with no commands beneath it, since there is nothing to commit or land, and its last sentence ends `until it holds a prd.md.`
 
-In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<PRD>'s prd.md at <path> is committed on your local <default> and not pushed.`, and the closing reads `Then re-run '/product-workflows:specify <ADDRESS>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the closing is `Then re-run '/product-workflows:specify <ADDRESS>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its warning not to re-run `/product-workflows:create-prd`.
+In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" branch --show-current` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<PRD>'s prd.md at <path> is committed on your local <default> and not pushed.`, and the closing reads `Then re-run '/product-workflows:specify <ADDRESS>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the closing is `Then re-run '/product-workflows:specify <ADDRESS>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its warning not to re-run `/product-workflows:create-prd`.
 
 Neither stop is a plugin gap, so neither `emit-block`s.
 
@@ -495,10 +505,10 @@ SPECIFY_REGISTER_NOT_ON_MAIN: <SLICE-KEY>'s decision register <path> changed on 
 ```
 SPECIFY_REGISTER_NOT_HANDED_OFF: <SLICE-KEY>'s decision register is written at <path> but is on no branch this plugin hands off — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run read none of it and wrote nothing. Commit and merge decisions.md to the specs repo's default branch by running these:
 
-git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
+git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
 git -C "<SPECS_PATH>" add -f -- "<path>"
 git -C "<SPECS_PATH>" commit -m "<SLICE-KEY> decision register" -- "<path>"
-git -C "<SPECS_PATH>" push -u origin <new-branch>
+git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
 
 Then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:specify <ADDRESS>'. Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, that reaches this register's gate stops here until the register is on <default>; once it is committed on a branch and not landed, such a run meets the stop for a register on a branch where a plugin prefix names that branch, and, run from that branch, this stop's committed form where no plugin prefix names it.
 ```
@@ -509,9 +519,9 @@ SPECIFY_REGISTER_NOT_HANDED_OFF: <SLICE-KEY>'s decision register at <path> is co
 
 Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:specify <ADDRESS>'. Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, that reaches this register's gate from <branch> stops here the same way until the register is on <default>; one from a branch that does not hold the register finds none in the folder and goes on without it.
 ```
-`<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is decisions.md's path. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch <default>` then `git -C "<SPECS_PATH>" merge <new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+`<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is decisions.md's path. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
-In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<SLICE-KEY>'s decision register at <path> is committed on your local <default> and not pushed.`, and the one opening `Then` reads `Then re-run '/product-workflows:specify <ADDRESS>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:specify <ADDRESS>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
+In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" branch --show-current` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<SLICE-KEY>'s decision register at <path> is committed on your local <default> and not pushed.`, and the one opening `Then` reads `Then re-run '/product-workflows:specify <ADDRESS>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:specify <ADDRESS>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
 
 Where `/product-workflows:update-spec` applies this section (its Phase 0 step 6), with the stops named `UPDATE_SPEC_` in place of `SPECIFY_`, every re-run a form of either stop names is `'/product-workflows:update-spec <ADDRESS>'` in place of `'/product-workflows:specify <ADDRESS>'`, since that is the run that stopped and the one to re-run, and each *Ignored* clause names `/update-spec` runs beside the `/specify` runs it names.
 Neither is a plugin gap, so neither `emit-block`s.
@@ -710,7 +720,7 @@ says, `<P>` the PRD folder's path (`workflows-core:epic-picker` step 1).
 **Then check the listing against the default branch**, every time this step lists them, and again where
 Phase 7's *Next Epic* is taken: list the `EPIC-` folders `<default-ref>` holds under the PRD folder
 as `workflows-core:components` §3's `epics_at` lists them —
-`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -d --name-only "<default-ref>" -- "./<P>/" 2>/dev/null`,
+`n=$(printenv GIT_CONFIG_COUNT); n=${n:-0}; env "GIT_CONFIG_COUNT=$((n + 1))" "GIT_CONFIG_KEY_$n=core.quotePath" "GIT_CONFIG_VALUE_$n=false" python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -d --name-only "<default-ref>" -- "./<P>/" 2>/dev/null`,
 `<P>` here relative to `$SPECS_PATH`, a line counting only where it is, whole, `<P>/` followed by one
 path component, that component held to the same class before it is used. **A folder that listing
 holds and the working tree does not stops the run**, before the branch below, every such folder
@@ -725,7 +735,7 @@ Then re-run '/product-workflows:specify <ADDRESS>'.
 One line per such folder. Each folder's `<cause>` and `<command>` are the first of these that holds, a case whose read git did not make passed over, the cause then ending `, as far as git could read here`:
 - **HEAD holds it** — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<P>/<folder>" 2>/dev/null` prints it → `removed in the working tree and not committed`, and `restore it ('git -C "$SPECS_PATH" restore --source=HEAD --staged --worktree -- "./<P>/<folder>"'), or commit its removal and land it`;
 - **HEAD is detached, or on a branch whose name is outside `workflows-core:specs-repo-git` §3.2's
-  safe class** — the states its G0 blocks, `git -C "$SPECS_PATH" symbolic-ref --short HEAD` printing
+  safe class** — the states its G0 blocks, `git -C "$SPECS_PATH" branch --show-current` printing
   nothing or a name outside that class → `not in the commit this checkout stands on, which no branch
   the run can name holds`, and `<keep>switch to <default> (<switch>), whose preflight brings it up to date`,
   `<keep>` reading `keep this HEAD's commits on a branch first ('git -C "$SPECS_PATH" switch -c <rescue>'), then `
@@ -737,12 +747,12 @@ One line per such folder. Each folder's `<cause>` and `<command>` are the first 
   reading `switch to <default> (<switch>)`, or, where `<branch>` is `<default>`, `restore it ('git -C "$SPECS_PATH" restore --source=<default-ref> --staged --worktree -- "./<P>/<folder>"')`;
 - **HEAD is `<default>`** → `added on the default branch since this checkout's <default> was last brought up to date`,
   and, where `git -C "$SPECS_PATH" merge-base --is-ancestor HEAD "<default-ref>"` exits 0,
-  `bring it up to date ('git -C "$SPECS_PATH" pull --ff-only --no-rebase origin <default>')`, the
+  `bring it up to date ('git -C "$SPECS_PATH" fetch origin "+refs/heads/<default>:refs/remotes/origin/<default>" && git -C "$SPECS_PATH" merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>')`, the
   catch-up `workflows-core:specs-repo-git` §3.4 names; where it does not, `<default>` holds commits
   a fast-forward cannot carry, and the pull would fail, so the cause goes on `, and <n> commit(s)
   committed on your local <default> and not pushed`, `<n>` what
   `git -C "$SPECS_PATH" rev-list --count "<default-ref>..HEAD"` prints, and the command is
-  `move them onto a branch of their own, then put <default> where the default branch is ('git -C "$SPECS_PATH" switch -c <rescue>', then 'git -C "$SPECS_PATH" branch -f <default> <default-ref>', then 'git -C "$SPECS_PATH" switch <default>'), and land <rescue> as any branch is landed`
+  `move them onto a branch of their own, then put <default> where the default branch is ('git -C "$SPECS_PATH" switch -c <rescue>', then 'git -C "$SPECS_PATH" branch -f <default> <default-ref>', then 'git -C "$SPECS_PATH" switch --no-overwrite-ignore <default>'), and land <rescue> as any branch is landed`
   — never the rebase git's own hint on the failed pull offers, which would rewrite those commits
   under a run that never saw them. With no `origin`, `<default-ref>` is that local `<default>` itself (its
   §3.2), so the first case has already taken every such folder;
@@ -750,12 +760,12 @@ One line per such folder. Each folder's `<cause>` and `<command>` are the first 
   as `workflows-core:phase-handoff` §6.1 words its stop for a branch a run builds nothing on.
 
 `<P>` here is the PRD folder's path relative to `$SPECS_PATH`; `<branch>` is what
-`git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, a name in the safe class wherever a case
+`git -C "$SPECS_PATH" branch --show-current` prints, a name in the safe class wherever a case
 after the second prints it; `<rescue>` is `rescue/<YYYY-MM-DD>`, `<YYYY-MM-DD>` today's date, where
 `git -C "$SPECS_PATH" show-ref --verify --quiet "refs/heads/rescue/<YYYY-MM-DD>"` exits non-zero,
 and otherwise `rescue/<YYYY-MM-DD>-<m>`, `<m>` the lowest from 2 that the same read, of `refs/heads/rescue/<YYYY-MM-DD>-<m>`, finds free —
 reads the stop makes before it prints, since `switch -c` refuses a name already taken, and the
-commands after it, on that refusal, have nothing to run on; `<switch>` is `'git -C "$SPECS_PATH" switch <default>'` in the form
+commands after it, on that refusal, have nothing to run on; `<switch>` is `'git -C "$SPECS_PATH" switch --no-overwrite-ignore <default>'` in the form
 `workflows-core:phase-handoff` §3.3's *A switch onto `<default>` that a stop names* selects; and
 `<ADDRESS>` is the address as typed. The opening's first form is for the run's first rendering, and
 its second for Phase 7's *Next Epic*, where Epics this run specified earlier have already
@@ -1006,6 +1016,15 @@ be consumed downstream while open (§3) and reach the spec as `- [ ]` items unde
 chosen here, because the depths differ per stage and heading depth alone is what places an
 open-questions heading under its story or its criterion, so a gap written at the wrong one reads as
 the neighbouring criterion's. Placing them there is also what keeps the header's `- **Open questions**: N` count honest.
+**A `decided` `[CD#n]` that rejects an `implementation` `[VD#n]` — one its `Reopened` paragraph names,
+the record that replaced that one, or one whose `statement` names the `[VD#n]` and whose `chosen` is
+`not as the package states` — is no input on its own.** While that
+`[VD#n]` reads `reopened`, name both in one open question. Once the team has decided it again, and the
+rejection still stands against what it now holds
+(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, `options_considered`), the two are
+a contradiction Phase 5 records by both ids and settles neither way: neither grounds a statement, and
+neither is stamped `consumed_by`. Where the new decision meets the rejection, the `[VD#n]` is the
+input, and the `[CD#n]` is drawn on with it.
 Carry each `decided` record's `altitude` with it: only `implementation` ones have a home here, and a
 `product` or `architecture` decision is read for context and **left for the command that authors at
 its altitude** —
@@ -1014,6 +1033,13 @@ filter it by `altitude` exactly as this phase does, so the channel that carries 
 itself and never a seed file (`prd-seed.md` and `ard-seed.md` are created by nothing on this route).
 That is what the altitude partition exists
 for (D5), and it is not discarded by being skipped.
+
+**Where the slice holds no `prd.md`, the customer's word on a requirement frames this run all the
+same**, `product` as its altitude is: each `decided` `[CD#n]` whose `statement` drops, puts off,
+corrects or extends a `[BR#n]`, or opens `A requirement the package left out: `. A requirement it drops
+or puts off is out of scope: a finding on it seeds no theme and grounds nothing. One it corrects or
+extends is read as amended, and a finding on it is cited as made on the earlier words. One the package
+left out is in scope. The final report names each.
 
 ### grounding — read wherever `prd_dir` holds it, on either route
 
@@ -1038,7 +1064,9 @@ command did before this feature — grounding is optional to this command and no
 
 **A finding with no verifier outcome is not evidence** (`workflows-core:grounding-format` §8) and may neither
 ground a spec statement nor be marked `consumed_by` anything. Carry only findings that hold one, and
-name any offered that was dropped for want of an outcome.
+name any offered that was dropped for want of an outcome. One whose `outcome` is `unprovable` is
+carried as inconclusive, and said to be so wherever it is cited: its second check settled nothing,
+so nothing is fixed on it alone.
 
 **A `will-change` finding names a prerequisite decision that overturns it, where one is recorded**
 (`workflows-core:grounding-format` §5). Record it as a `- [ ]` open question naming the finding. **On
@@ -1049,7 +1077,7 @@ and the specific decision. A `DEPENDENCY`-classed derivation-matrix row is the s
 data element, wherever the matrix exists, and is recorded the same way.
 
 **Extract capability themes.** **Where `prd_dir` holds verified `[CG#n]`/`[DG#n]` grounding
-— on either route — seed the theme set from those findings before falling back to the themes Step B
+— on either route — seed the theme set from those findings, less any put out of scope above, before falling back to the themes Step B
 extracted from the PRD/Epic text**: a finding whose verdict says a capability is absent is a theme
 worth scanning, since that is where the work still needs doing; one whose verdict says it is present
 names the code that already implements it, so the scan is directed at it rather than searching blind
@@ -1140,7 +1168,7 @@ For each repo in the batch:
   > "Scan this repo for the brief:
   >
   > repo_path:     <resolved absolute path for this repo from Phase 3>
-  > repo_url_slug: <repo slug, e.g. "cluster">
+  > repo_url_slug: <repo slug, e.g. "cluster"; left out for a path the person named>
   > capability_themes:
   >   [paste the themes array from the folder read]
   > context: |
@@ -1169,7 +1197,7 @@ Handle per-repo status after the batch returns:
   ```
   choices: ["Stash changes and retry this repo", "Use the checkout as it stands — no fetch, switch or pull", "Skip this repo", "Cancel"]
   ```
-- `REFRESH_BLOCKED` — escalate:
+- `REFRESH_BLOCKED` — escalate per the `Refresh blocked` rule in `workflows-core:escalation-rules`, which says what each choice does, the question's own text naming the repository and giving the reason in `prep.refresh_note`:
   ```
   choices: ["Continue with current local state", "Skip this repo", "Cancel"]
   ```
@@ -1249,8 +1277,8 @@ As each decision settles, append it to `_session.md` (which opens with its `## R
 
 ### the BRD route — where the seed lands, and the grill is restricted to gaps
 
-**Where the seed's content lands.** `spec-seed.md` and the implementation-altitude `decided` records
-supply the raw material the PRD supplies on the other route: the problem frame and scope
+**Where the seed's content lands.** `spec-seed.md` and the implementation-altitude records Phase 2's
+partition took as inputs supply the raw material the PRD supplies on the other route: the problem frame and scope
 boundary, the behaviours that become `[U01]…` user stories, and the settled choices those stories must
 honour. **Derivation-matrix rows are behaviour, not prose to paste**: an `EXISTS` or `DERIVED` row is
 a fact the acceptance criteria can rely on; a `NEW-CAPTURE` or `NEW-CONFIG` row is work this spec must
@@ -1262,9 +1290,9 @@ or `DEPENDENCY` row is an open question with its prerequisite named. Naming the 
 naming a physical column is not licence to write a table name into a user story.
 
 **The grill may fill anything the seed does not settle. It may not reopen a `[VD#n]` or a `[CD#n]`**
-(D3). Those decisions arrive carrying customer sign-off in writing, and a grill that re-litigates one
-manufactures a contradiction between this specification and a document the customer has already agreed
-to. Three things make that a guarantee rather than an instruction:
+(D3). Those decisions are the delivery team's or the customer's own, on a record the customer reads,
+and a grill that re-litigates one manufactures a contradiction between this specification and that
+record. Three things make that a guarantee rather than an instruction:
 
 1. **The question set is a subtraction, not a sweep.** Phase 2's partition already sorted the register
    into inputs, terminal records and gaps; the grill's questions come from the gaps and from what
@@ -1619,7 +1647,8 @@ granularity, the same way `spec-seed.md`'s is below.
 `parent:` key, the slice above the Epic where `focus_key` is set, and the `(prd, epic)` pair Phase
 2.5 passed to `workflows-core:ard-resolution` with the `status` it returned; which of `spec-seed.md`
 and `decisions.md` were present; every `[VD#n]`/`[CD#n]`/`[AS#n]`
-carried in as a gap rather than an input, by id and status; every contradiction Phase 5 recorded
+carried in as a gap rather than an input, by id and status; each requirement a decision of the
+customer's changed or added, where the slice holds no `prd.md`, with that `[CD#n]`; every contradiction Phase 5 recorded
 rather than decided, with the reopening route named for each; `spec-seed.md`'s
 consumption at file granularity; and any product- or
 architecture-altitude content the grill surfaced and left for the command that authors at that
@@ -1629,7 +1658,7 @@ was not, why.
 
 ### Next step
 
-End the report with a `### Next step` recommendation per `Skill(skill: "workflows-core:reference", args: "next-phase-offer pe")`, the *PE — breakdown & specification* lane (guidance only — never auto-invoked). On `prd_outside` (Phase 0) each command it names by a key is followed by the sentence Phase 0's *A PRD folder outside the specs repository's work tree* gives, since that command finds its folder by its key in `$SPECS_PATH`. `<SPEC-KEY>`, used below, is the key of the folder this run's `specification.md` landed in: `focus_key` where it is set, `<PRD>` (the resolved PRD folder's own key, never a typed `@<path>`) where it is null. **On a run the *Next Epic* loop took past its first Epic**, name the Epic-level recommendation's `/dev-workflows:design` route once for each Epic the run specified, naming that Epic's key, with its `<merge-clause>` resolved from that Epic's own `Phase handoff:` line, so the offer names every branch or pull request the run opened. **Epic-level spec** (`focus_key` is set — the address resolved an `EPIC-` folder, or Step A chose one under a PRD address, by its single-Epic auto-select or its picker) → hand to Dev → `/dev-workflows:design <EPIC>` `<merge-clause>`, which will not start until this spec is on the default branch — on every path, since `workflows-core:phase-handoff` §3.4's `/design` row is a stop even for a spec that reached no branch — and the **Epic fan-out** `/product-workflows:specify <SIBLING-EPIC>` for a sibling Epic (breadth), which waits on nothing this run produced and carries no clause; **PRD-level spec** (`focus_key` is null — a broad spec of the `PRD-` folder itself) → `/product-workflows:epics <PRD>` (PE) `<merge-clause>`, which stops rather than skipping wherever this spec reached a branch (§3.3 rows D/E) and, wherever it reached none, skips exactly as it did before (§3.4's `/epics` row for the PRD-level `specification.md`) — save on a multi-component PRD, where `/epics` Phase 2.7 asks for that spec instead, offering to split without it (`workflows-core:components` §6) — and, to design this spec whole rather than through Epics, `/dev-workflows:design <PRD>` (Dev) `<merge-clause>`, which `/dev-workflows:design`'s Phase 0 takes as one design of the flat `specification.md`, gating this spec, hence the clause; on a multi-component PRD it does so only as its *Design across components anyway* override and only where the PRD folder holds no Epic folder — with Epics there it designs them instead, so name it there as designing the Epics, not this spec, as `/dev-workflows:design <PRD>` (Dev) with **no `<merge-clause>`**, since it gates the Epic's own merged `specification.md` and never waits on this run's pull request, and say that the Epic's specification predates this PRD-level one, which `/product-workflows:epics <PRD>` folds into the Epics, so a design started now starts from the older Epic specification; and name it only where an Epic's `specification.md` is on the default branch, since `/dev-workflows:design` stops without one: on the PRD's address its Phase 0 step 4 stops with the excluded-count report, naming, for each Epic whose `specification.md` is not on the default branch, what that Epic needs first, as that step words it (the *PE — breakdown & specification* lane); where no Epic's is, name no `/dev-workflows:design <PRD>` at all. If the run BLOCKED or left open `- [ ]` items, recommend resolving those first, and say how: before this specification merges, answer them in this session, the header's `Open questions` set with them, then run `/product-workflows:specify <SPEC-KEY>` again, which offers to hand the edited file off; once it has merged, run `/product-workflows:update-spec <SPEC-KEY>`, which offers each one. After the *Next Epic* loop only the last Epic's can be answered before the merge, since this checkout may no longer hold an earlier one's file: an earlier Epic's questions wait for its merge and `/product-workflows:update-spec <EPIC>`. On `prd_outside`, or a specs tree that is no git repository, answering them in this session is the only way, with no run to name.
+End the report with a `### Next step` recommendation per `Skill(skill: "workflows-core:reference", args: "next-phase-offer pe")`, the *PE — breakdown & specification* lane (guidance only — never auto-invoked). On `prd_outside` (Phase 0) each command it names by a key is followed by the sentence Phase 0's *A PRD folder outside the specs repository's work tree* gives, since that command finds its folder by its key in `$SPECS_PATH`. `<SPEC-KEY>`, used below, is the key of the folder this run's `specification.md` landed in: `focus_key` where it is set, `<PRD>` (the resolved PRD folder's own key, never a typed `@<path>`) where it is null. **On a run the *Next Epic* loop took past its first Epic**, name the Epic-level recommendation's `/dev-workflows:design` route once for each Epic the run specified, naming that Epic's key, with its `<merge-clause>` resolved from that Epic's own `Phase handoff:` line, so the offer names every branch or pull request the run opened. **Epic-level spec** (`focus_key` is set — the address resolved an `EPIC-` folder, or Step A chose one under a PRD address, by its single-Epic auto-select or its picker) → hand to Dev → `/dev-workflows:design <EPIC>` `<merge-clause>`, which will not start until this spec is on the default branch — on every path, since `workflows-core:phase-handoff` §3.4's `/design` row is a stop even for a spec that reached no branch — and the **Epic fan-out** `/product-workflows:specify <SIBLING-EPIC>` for a sibling Epic (breadth), which waits on nothing this run produced and carries no clause; **PRD-level spec** (`focus_key` is null — a broad spec of the `PRD-` folder itself) → `/product-workflows:epics <PRD>` (PE) `<merge-clause>`, or, where the folder holds Epics, `/product-workflows:epics <EPIC>` (PE) `<merge-clause>` for each — either of which stops rather than skipping wherever this spec reached a branch (§3.3 rows D/E) and, wherever it reached none, skips exactly as it did before (§3.4's `/epics` row for the PRD-level `specification.md`) — save on a multi-component PRD, where `/epics` Phase 2.7 asks for that spec instead, offering to split without it (`workflows-core:components` §6) — and, to design this spec whole rather than through Epics, `/dev-workflows:design <PRD>` (Dev) `<merge-clause>`, which `/dev-workflows:design`'s Phase 0 takes as one design of the flat `specification.md`, gating this spec, hence the clause; on a multi-component PRD it does so only as its *Design across components anyway* override and only where the PRD folder holds no Epic folder — with Epics there it designs them instead, so name it there as designing the Epics, not this spec, as `/dev-workflows:design <PRD>` (Dev) with **no `<merge-clause>`**, since it gates the Epic's own merged `specification.md` and never waits on this run's pull request, and say that the Epic's specification predates this PRD-level one, which `/product-workflows:epics <EPIC>`, run on that Epic, folds into it, so a design started now starts from the older Epic specification; and name it only where an Epic's `specification.md` is on the default branch, since `/dev-workflows:design` stops without one: on the PRD's address its Phase 0 step 4 stops with the excluded-count report, naming, for each Epic whose `specification.md` is not on the default branch, what that Epic needs first, as that step words it (the *PE — breakdown & specification* lane); where no Epic's is, name no `/dev-workflows:design <PRD>` at all. If the run BLOCKED or left open `- [ ]` items, recommend resolving those first, and say how: before this specification merges, answer them in this session, the header's `Open questions` set with them, then run `/product-workflows:specify <SPEC-KEY>` again, which offers to hand the edited file off; once it has merged, run `/product-workflows:update-spec <SPEC-KEY>`, which offers each one. After the *Next Epic* loop only the last Epic's can be answered before the merge, since this checkout may no longer hold an earlier one's file: an earlier Epic's questions wait for its merge and `/product-workflows:update-spec <EPIC>`. On `prd_outside`, or a specs tree that is no git repository, answering them in this session is the only way, with no run to name.
 
 **One precondition governs every `/product-workflows:epics` option above, and only a slice, or a `prd.md` asserting no `kind: prd`, can fail it.** `/epics` accepts
 a folder holding a `prd.md` that asserts `kind: prd` and refuses one that does not
@@ -1640,7 +1669,7 @@ it held one on no branch this plugin hands off — but on the BRD route this run
 the PRD*, on its slice branch, specifies from the resolved folder, and `/product-workflows:create-prd` is not a
 prerequisite at all there — so a slice it just wrote a specification into may legitimately hold no PRD.
 **This precondition, and the command that replaces `/epics` below, apply to a PRD-level spec only** (`focus_key` null), the one whose recommendation names `/epics`; a per-Epic spec names `/dev-workflows:design <SPEC-KEY>` and the sibling fan-out and nothing in their place. **Test the resolved folder for an authored `prd.md`** before
-rendering the recommendation — the `PRD-` folder the address named, which Phase 0's PRD gate tested. Where there is one, name `/product-workflows:epics <PRD>`; where the folder
+rendering the recommendation — the `PRD-` folder the address named, which Phase 0's PRD gate tested. Where there is one and the folder holds no Epic, name `/product-workflows:epics <PRD>`; where it holds Epics, name `/product-workflows:epics <EPIC>` for each, which folds this specification into it, since a run on the PRD changes no finished Epic; where the folder
 holds no `prd.md` — a slice — name **`/product-workflows:create-prd <PRD>`** instead — the folder's own key, never an Epic's, which `/create-prd` refuses (its step 5b, `CREATE_PRD_EPIC_FOLDER`). Offering `/epics` there would name a run that stops on arrival, and
 naming `/create-prd` on a slice whose ledger tests fail would do the same thing one command further
 on — which no run of this command does, since Phase 0's *The slice's ledger tests* stopped every such
@@ -1686,7 +1715,7 @@ the same folder, this run has just written into:
   folder holds Epics, where it designs an Epic from that Epic's own merged specification and is
   named, as the opening paragraph says, with no `<merge-clause>` and with its sentence on the older
   Epic specification.
-- **`/product-workflows:epics <PRD>`**, on a PRD-level spec only (`focus_key` null), as on the idea route — it gates the PRD-level `specification.md` this run
+- **`/product-workflows:epics <PRD>`**, or `/product-workflows:epics <EPIC>` for each Epic the folder holds, on a PRD-level spec only (`focus_key` null), as on the idea route — it gates the PRD-level `specification.md` this run
   wrote (`require-on-main`, `/product-workflows:epics` Phase 2.6), so it carries `<merge-clause>` on the
   terms the opening paragraph gives; it is subject to the `prd.md` precondition above, which is the
   same test on both routes and not a BRD-route qualification. **Its replacement is not**: only a

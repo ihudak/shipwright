@@ -131,7 +131,7 @@ reconstruct it.
    **A rerun is the one exception.** When the branch already exists and points at HEAD itself
    (`git rev-parse '<branch>'` prints what `git rev-parse HEAD` prints) — an earlier run's `BUILD_FAILED`
    left it in place and empty, and a rerun with `--allow-install-scripts` is the ordinary way back — run
-   `git switch '<branch>'` in place of `git checkout --no-track -b`. A switch that fails returns `status: BLOCKED`
+   `git switch --no-overwrite-ignore '<branch>'` in place of `git checkout --no-track -b`. A switch that fails returns `status: BLOCKED`
    with git's error, and changes nothing else.
 
    **On a collision, stop — do not improvise.** If the branch already exists and points anywhere

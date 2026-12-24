@@ -405,11 +405,12 @@ READS = frozenset((
     "check-attr", "check-ignore", "rev-parse", "rev-list", "merge-base", "merge-tree", "for-each-ref", "show-ref",
     "cherry", "patch-id", "hash-object", "reflog"))
 # The writes, the fetches and the calls that run nothing: plain git. read-tree and write-tree on a scratch index are
-# inert all the same (_command); read-tree stands here for the one that moves the checkout.
+# inert all the same (_command); read-tree stands here for the one that moves the checkout. pull is in neither: git's own
+# writes over a file the repository ignores, so git_bounded makes one by its two halves (_pulled).
 PLAIN = frozenset((
     "config", "remote", "symbolic-ref", "check-ref-format", "worktree", "merge-file", "branch", "update-ref",
-    "update-index", "add", "commit", "commit-tree", "restore", "switch", "fetch", "pull", "push", "ls-remote",
-    "read-tree"))
+    "update-index", "add", "commit", "commit-tree", "restore", "switch", "fetch", "merge", "push", "ls-remote",
+    "read-tree", "submodule"))
 
 # One inert read per repository and environment: the environment decides what the configuration holds. An entry here
 # and in _PARTIAL holds until this process may have changed what the configuration says -- the checkout's branch, an
@@ -513,12 +514,12 @@ def _fetch_command(root):
 
 
 def _move_from(root, args):
-    """What `git <args>` starts from, where it is a switch or a pull: (HEAD's commit, the ref HEAD names or None, the
+    """What `git <args>` starts from, where it is a switch, a merge or a pull: (HEAD's commit, the ref HEAD names or None, the
     paths to leave alone, whatever becomes of them: those changed, missing or untracked before it, an ignored file and one
     in an ignored folder too, each by itself, those the index hides from git status, assume-unchanged or skip-worktree,
     and submodules, how each of these hidden ones and submodules stands on disk, _stands'); None for any other call, on a HEAD with no commit, and where one of these cannot be read, so that
     _move_ended then puts nothing back."""
-    if args[0] not in ("switch", "pull") or not os.path.isdir(root):
+    if args[0] not in ("switch", "merge", "pull") or not os.path.isdir(root):
         return None
     try:
         head = rev(root, "HEAD")
@@ -549,8 +550,8 @@ def _head_ref(root):
 
 
 def _move_ended(root, args, before, r):
-    """A switch or a pull that ended other than 0, or by a signal (<r> None): its CompletedProcess. A switch whose hook
-    failed after HEAD had moved went through, so it is 0. Else HEAD stands where it was, and git can have stopped part-way:
+    """A switch, a merge or a pull that ended other than 0, or by a signal (<r> None): its CompletedProcess. A switch
+    whose hook failed after HEAD had moved went through, so it is 0, and so is a fast-forward merge ended after that. Else HEAD stands where it was, and git can have stopped part-way:
     in a partial clone it removes the files the commit it goes to lacks and only then fetches those that commit adds; and
     a required filter that fails, or a folder it cannot write, stops it after it wrote others (measured on git 2.56.1). A
     commit of the session files could take a file so lost for deleted. So of the paths the two commits hold otherwise --
@@ -562,9 +563,13 @@ def _move_ended(root, args, before, r):
         return r
     head, ref, leave, unseen = before
     until = time.monotonic() + WRITE_BACK
-    name = args[-1] if args[0] == "pull" or args[-2:-1] != ("-c",) else None
+    name = args[-1] if args[0] != "switch" or args[-2:-1] != ("-c",) else None
     if args[0] == "pull":
         to = rev(root, "refs/remotes/origin/" + re.sub("^refs/heads/", "", name))  # the scripts' own names it in full
+    elif args[0] == "merge":
+        to = rev(root, name)
+        if to and head != to == rev(root, "HEAD"):
+            return r and subprocess.CompletedProcess(r.args, 0, r.stdout, r.stderr)
     else:
         onto = "refs/heads/" + (args[args.index("-c") + 1] if "-c" in args else name)
         if ref != onto == _head_ref(root):
@@ -2980,15 +2985,38 @@ def bring_changed(root, seconds, refs):
 
 
 def git_bounded(root, seconds, *args, bring=False, settings=()):
-    """_git_bounded's call; what a pull that ended other than 0 left, at the cap or by a signal too, is put back
-    (_move_ended)."""
+    """_git_bounded's call, or, for `pull --ff-only --no-rebase origin <branch>`, the pull's two halves (_pulled); what a
+    pull or a merge that ended other than 0 left, at the cap or by a signal too, is put back (_move_ended)."""
     before = _move_from(root, args)
     try:
-        r = _git_bounded(root, seconds, *args, bring=bring, settings=settings)
+        r = (_pulled(root, seconds, args[-1]) if args[0] == "pull"
+             else _git_bounded(root, seconds, *args, bring=bring, settings=settings))
     except NotRun:
         _move_ended(root, args, before, None)
         raise
     return _move_ended(root, args, before, r)
+
+
+def _pulled(root, seconds, name):
+    """A fast-forward pull of origin's <name>, capped at <seconds> as one call: the fetch, then the merge, since `git pull`
+    writes over a file the repository ignores without a word and takes no option that keeps it, where the merge refuses and
+    names the file. With merge.autoStash set, git would stash an uncommitted change origin's commits touch too, merge, and
+    leave its conflict in the file, exit 0; the setting, which an older git ignores where it refuses --no-autostash, has it
+    refuse that as well. A <name> in full is fetched into the ref it is then merged from, so no other fetch of this clone can
+    come between the two; a plain one is merged as FETCH_HEAD has it. No tag comes along, as none comes with `git pull origin
+    <name>`: one named like the branch would stand here from then on. The CompletedProcess of the half that ended it."""
+    ref = re.sub("^refs/heads/", "refs/remotes/origin/", name)
+    until = time.monotonic() + seconds
+    try:
+        r = _git_bounded(root, seconds, "fetch", "--no-tags", "origin", name if ref == name else "+%s:%s" % (name, ref))
+        if r.returncode == 0:
+            r = _git_bounded(root, max(0.0, until - time.monotonic()), "merge", "--ff-only", "--no-overwrite-ignore",
+                             "FETCH_HEAD" if ref == name else ref, settings=("-c", "merge.autoStash=false"))
+        if r.returncode == 0 and config(root, "submodule.recurse", as_bool=True) == "true":  # as git pull does then
+            r = _git_bounded(root, max(0.0, until - time.monotonic()), "submodule", "update", "--recursive", "--checkout")
+    except NotRun as e:
+        raise NotRun(re.sub("^git (?:fetch|merge|submodule) ", "git pull ", str(e))) from None
+    return r
 
 
 def _git_bounded(root, seconds, *args, bring=False, settings=()):

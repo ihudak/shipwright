@@ -5,6 +5,138 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.62.0] — 2026-12-24
+
+Install with `workflows-core` 1.142.0, and on every machine that works on one documentation repository with you. All eleven commands change. From the full review of `docs-workflows`; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository, and D1 to D16 are the maintainer's answers listed there.
+
+**None of this has been run live.** Command lines were taken out of the texts and run on scratch repositories, with no agent taking part, and not on macOS.
+
+### Security
+
+- **SECURITY: a commit reference written by hand into a backlog no longer runs a command** when `/docs-audit` reviews that file. It is checked and quoted (E7-7).
+- **SECURITY: `/docs-serve` checks what its state file says before it uses it.** A file somebody had committed could run a command. A value that is not the plain number it should be counts as not recorded, and the report names it (E8-13).
+- **SECURITY: the name of a screenshot, a page, a logo or a folder no longer runs what it holds** in `/document`, `/docs-brand`, `/docs-init` and `/docs-profile` (E2-6, E2-29, E8-13, E8-33).
+- **SECURITY: a text that quotes a PRD, a page or an agent's report can no longer end a command early.** Commit messages, pull-request texts, a page's brief and fix reports are written with the Write tool, or through an end mark drawn for each file (E2-13, E5-5, review of the join).
+
+### Changed
+
+- **If `/docs-init` made your site, take the new check on `internal/` links by hand.** Copy the step named `Gate 2 — nothing internal in the public build` over the one of that name in your `.github/workflows/docs.yml`, from §6 of `plugins/docs-workflows/references/docs-workflow/visibility.md` in this repository. A site scaffolded with `--public-only` has no such step and needs none. The scaffold said that the strict build stops a public page that links into `internal/`. MkDocs never did; this step does. A new scaffold has it, and also fails on a link to a section or a file that does not exist (E8-1, E8-14).
+- **A backlog that holds a block twice, or a line of one unit twice, stops every command that reads it**, as after a merge that kept both sides. The stop names the line. Keep one of the two and commit. Most commands used to go on, and a refresh kept one of the two without a word (E9-6, D13, review of the join).
+- **Small style findings no longer stop a run with a question** in `/document`, `/docs-write` and `/docs-verify`. The report names each one under *Style findings left*. You are still asked about a major one (E2-1, E4-7, E5-1, D1).
+- **`/docs-write`, `/docs-verify` and `/docs-capture` recommend a new branch where the unit you work on has been merged**, even if your branch holds other work. Going on ended in a pull request that could not be merged, or lost a discarded capture without a word (review of the join).
+- **After a revert, or where the default branch and yours both changed the unit, they say so and recommend neither answer** (review of the join).
+- **A branch name that `origin` has counts as taken.** The run's own name then gets a suffix, and a taken name you type is asked for again. No command pushes onto a branch of the same name that a colleague made (review of the join).
+- **`/document` and `/release-notes` ask `origin` before they say that a PRD is nowhere.** They find one on a branch a colleague has just pushed, and tell you to merge that branch. They used to send you to write a second PRD. They no longer print the commands that land another branch (PRD-REF-LIMITS, PLACEMENT-STOP-REF).
+- **`/document` and `/release-notes` give the command that pushes a PRD's branch where only your clone has it** (review of the join).
+- `/release-notes` offers to draft from the PRD's own branch even where a newer branch holds the PRD too (review of the join).
+- **Nine commands ask which repository you mean where a folder looks like documentation only because of a script named like `web:build`.** They used to take a product's own repository without a word. The question is not asked again once the repository has a docs profile (E1-7, D4).
+- **`/document` checks what it writes against code that holds the work it read.** A clone left on an old branch no longer makes finished features look missing. Where the clone does not hold the work, the run reads a temporary copy of the right commit and moves nothing. A `Code check:` line in the report names the commit, and says where the run could not tell. `/release-notes` checks its claims the same way (E1-1, E6-1).
+- **`/document` says what *Document as actual (code)* writes.** Where the code has no wording for a claim, the claim is left out; where it has several, you are asked which (E1-2).
+- **`/document` brings the documentation repository to its default branch before it plans the pages**, not after (E1-4).
+- **`/document`'s recommended *fetch only* no longer asks to stash your changes**, and a fetch ends after a minute. The answer that switches your code clones now says so, and the report gives the way back (E1-11, E1-12, E1-19).
+- **`/document @…/prd.md` documents that PRD.** It used to run a one-off edit with the PRD as its instructions (E1-13).
+- **`/document` no longer offers design frames, the customer's files or old revisions as screenshots**, nor another Epic's images. To use such an image, type its path (E1-3).
+- **`/document`: *Cancel* at the push question pushes nothing and still gives you the report** (E2-8, D2).
+- **`/document` offers the smoke check only where the profile records a dev server for the pages.** With a build and no server, the build is the proof. With neither, you are asked nothing, and the report and the pull request say that nothing was built (E2-10, D3).
+- **`/document` waits for you at *Let me fix manually***, then checks once more (E2-14).
+- **`/release-notes`: a developer's note filed under a release marks the product manager's early note for the same PRD as superseded.** Its text stays. To keep the early note for a later release, delete the line above it (E6-2, D5).
+- **`/release-notes` asks whether a new note replaces the one a release already holds** for the same PRD or Epic. *Replace it* is recommended; the old text stays, marked (E6-3, D6).
+- **`/release-notes` no longer promises a link to the documentation.** Its report tells you to add one when you publish the note (E6-9, D7).
+- **`/docs-capture` and `/docs-verify` let you leave out single screenshots** at the question whether they may be published, and go on with the rest. In a capture, a picture left out comes back only by `--discard` and a new capture. One already uploaded stays at its address until you remove it there (E3-5, E4-17, D8).
+- **Where a page ends with a click, `/docs-verify` asks you to press the button.** It used to ask whether the button was there. The act is really carried out in the environment you walk in, so verify a page by hand whose last act must not be. An account that ends with a click keeps it too (E3-2, E4-20, D9).
+- **`/docs-verify` marks a page as blocked where a claim rests on something it never reads**: a link, a submodule, a file above 1 MiB, a file under the documentation, or a repository above its limits. Correct the page's evidence, then clear the mark. `--next` used to offer the same page again every time (E4-1, D10).
+- **A refresh ranks a page again when its code has moved, unless you edited its priority or its reason.** It never did. A backlog from before this release keeps its priorities until you delete a page's `priority_reason` line (E7-1, D11).
+- **Mark a page you do not want `blocked_by: [not-planned]`.** It then counts neither as missing nor as done, and the report says how many there are. A page you delete comes back at the next refresh (E7-6, D12).
+- **`/docs-audit` keeps a surface that a scan passed over while one of its files still shows it**, and the report names it. Take it out of the backlog yourself when the product no longer has it (E7-22).
+- **A clone at a recorded path is read only where it is a clone of the recorded `origin`.** In a fork, or after a rename, `/docs-audit`, `/docs-write`, `/docs-verify` and `/docs-capture` ask, and *Use the clone at …* takes it with one answer. To end the question, correct `origin` in the profile (E7-23, review of the join).
+- **Where a repository cannot be refreshed, *Continue with current local state* reads its default branch** in the four commands above, never the branch you have checked out (E5-4, E7-2).
+- **Your answers in a walk or a capture you have not finished are never put into a stash**, whichever page the next run is about. The report names each such file. If an earlier release stashed them, apply that stash before you run the command again (E3-3, E4-2).
+- **`/docs-init` without a path asks before it writes into a folder that holds files** (E8-6, D15).
+- **`/docs-init` in a repository with no commit makes an empty first one on `main`**, and *Push* sends `main` first. Without that, no pull request could be opened (E8-3, D14).
+- **`/docs-init` needs MkDocs with the Material theme and tests for it.** Install it with `uv tool install mkdocs --with mkdocs-material`, or `pip install mkdocs-material` in a virtual environment (E8-2).
+- **`/docs-init` never writes over a file you have**, save a logo the branding question names, and stops where an earlier scaffold was never merged or your clone had not pulled it yet (E8-7, E8-8).
+- **`/docs-profile` shows you the lines for `CLAUDE.md` before it writes them**, on a first run too, also when `/document` starts it. You can write the profile alone (E8-26).
+- **`/docs-init`, `/docs-brand` and `/docs-profile` ask for a branch prefix where they find none**: `docs/`, or your initials (E8-28).
+- **`/docs-brand` no longer asks about the two shades it made itself.** Their contrast is in the report (E8-17, D16).
+- **The changelog reminder asks for no owner, and for no changelog entry on a page of the documentation backlog.** Its list of owners is a file of the plugin that holds a stand-in alone, which no page should carry; an edit to it does not outlast an update (E6-18, E8-30).
+- **Run `/document`, `/docs-capture`, `/docs-write` and `/docs-verify` in a session with a large context window, about 1M tokens.** They do not fit one of 200K, and their pages now say so (E3-7).
+
+### Fixed
+
+- **`/docs-capture` with a folder works on macOS and Alpine**, where it always refused the folder's path. On a Linux without a locale it no longer takes up to a minute (E3-1).
+- **`--next` no longer passes a page over because of a branch that has landed**, by a merge, a squash or a rebase. You need not delete such branches. It also sees an open branch that drafts the page in a clone with hundreds of old ones (E9-1, E9-2).
+- **`/docs-write` writes and reviews a page from the files of the commit it scanned**, never from the branch your clone stands on, and records no file as evidence that was gone by then (E5-2, E5-3).
+- A page with only small style findings no longer ends uncommitted (E5-1).
+- `/docs-verify` lets you say that a reading is wrong, change an answer during the walk, and go on after a run that was cut off. It never tells you to commit a half-made page (E4-3, E4-5, E4-12).
+- An agent's answer with a formal slip is asked for once more before the page ends (E4-8).
+- A build that fails at a page the run did not write is named, not mended, and a build has ten minutes (E2-20, E4-4, E5-7).
+- `--next` says why there is nothing to do, and names each page it passed over (E4-6).
+- **`/document` builds the site again after the review's fixes**, so the pull request gives the result for the pages you merge (E2-4).
+- `/document`'s warning *do not merge* appears only where a page describes something the code does not do yet (E2-5).
+- A commit your hook refuses in the middle of a `/document` run no longer costs you the pull request (E2-7).
+- **The style check keeps what Vale found.** One spelling error could make it report that Vale had not run. It also finds a markdownlint configuration in YAML, or for the newer client (E2-3, E2-26).
+- `/document` checks and renders its pages alone, not the gaps draft or the screenshots (E2-2).
+- The reviewer knows what you decided about each difference, and no longer calls a claim you left out a blocker (E2-9).
+- A one-off edit checks the repository that holds the page, wherever the file with your description is kept (E2-11).
+- `/document` uses the branch pattern your docs profile records, says where your clone stands when you cancel, and gives one command that takes you back (E2-12, E2-15).
+- The page of `/document` lists every question a run asks (E1-17, E2-28).
+- **A clone you name by its path is read, also where its `origin` has another name or is missing** (E1-10, E6-7).
+- **In `/document` and `/release-notes`, *Continue with current local state* reads what your clone holds**, where a repository could not be refreshed. It used to drop the repository, as *Skip this repo* does (E1-5, E6-6).
+- `/document` and `/release-notes` read a long specification whole, from a copy in a file. Printed, it could come back cut (E1-15).
+- A documentation repository is recognised by `mkdocs.yaml`, by any `docusaurus.config` file and by its own profile. A profile a colleague has merged is no longer written over by one made on an old clone (E1-6, E1-18).
+- **`/release-notes` on an Epic reads the PRD above it**, so a deprecation or a later release stated there reaches the note (E6-4).
+- `/release-notes`' report lists each style finding that stands, says when the style check failed, and names commits without a record, TODO markers to fill in and an earlier note for the same key (E6-5, E6-11, E6-16, review of the join).
+- A squash-merged pull request no longer raises a conformance warning that running again could not clear (E6-10).
+- `/release-notes` no longer sends a shipped PRD back to `/create-ard` or `/epics` (E6-13).
+- The page of `/release-notes` says that the bare name reaches Claude Code's own command: type `/docs-workflows:release-notes` (E6-14).
+- `/docs-audit` no longer switches, pulls or stashes the documentation repository when the product's code lies in it too (E7-2).
+- **`/docs-audit`, `/docs-init` and `/docs-brand` no longer offer the specs repository as product code.** Where they find no repository, they ask for paths (E7-3, E7-4, E8-4).
+- A new page never takes an id that an old page still carries (E7-5).
+- A refresh follows a page you moved, keeps a line you added to a unit, and merges with a backlog somebody changed meanwhile (E7-8, E7-9, E7-10, E7-24).
+- An image folder reached through a link, or one git ignores, is reported at the start of a capture, not after its last question (E3-4).
+- In a capture, the role question and the content-root question can be cancelled, and a missing repository is asked about once (E3-8, E3-12).
+- `/docs-profile` recognises ordinary MkDocs, Docusaurus and VitePress sites, keeps the names you gave, and runs no formatter that would rewrite the whole repository (E8-10, E8-25, E8-27).
+- `/docs-brand` keeps a site's light and dark switch, reviews only what it wrote, and builds the site before the commit (E8-5, E8-11, E8-12).
+- `/docs-brand` finds colours in more set-ups, names a logo that is over the size limit, and copies it as `logo.<ext>` (E8-19, E8-21).
+- A second `/docs-init`, `/docs-brand` or `/docs-profile` starts from the default branch where the first was merged (E8-9).
+- `/docs-init` says which hosts run its workflow; GitLab and Bitbucket do not (E8-15).
+- `/docs-write` stops on a release-notes file that holds the marks of an unfinished merge, and on text that would be on no page. The first went onto the *What's new* page (E9-5, E9-7).
+- A path written as `""` counts as empty, a file saved on Windows with a byte order mark is read, a missing comma inside brackets is named, and the backlog commands work where git shows no difference for the backlog (E9-3, E9-4, E9-6, E9-8).
+- No command stops any more because it miscounted your backlog's pages (E9-9).
+- The page on the backlog says how to edit it by hand, and what each word of a stop means (E9-10).
+- Every command works in a folder whose path holds a space (UNQUOTED-PATHS).
+- Links to a section use the page's own path, unless your profile names another form (E8-14).
+- The first pages say what each command asks, runs and needs, in lists and tables (E8-32, E10-1 to E10-12).
+- Each step of a walk answers sooner: the program behind it starts in less than half the time (E9-13).
+- **With git's `merge.autoStash` set, no documentation command goes on over a conflict in your file any more.** git put your uncommitted change away, brought the default branch in and left conflict markers in the file, and the run took that for a success. Now git refuses, and the run asks, as for any pull that git refuses.
+- **`/docs-init` in an empty clone whose `origin` has commits by now brings the clone up to it first**, and writes over none of your files, not even one the repository ignores: git refuses and names it.
+- Where `/docs-write`, `/docs-verify` or `/docs-capture` names a merge, a switch or a pull of the default branch for you to make, it also names each file your repository ignores that git would write over.
+- `/document` and `/release-notes` name the PRD's own branch, to be merged first, where a newer branch holds the PRD too. They give the commands that land a PRD you committed on your default branch and never pushed, and those that bring back a PRD a commit of yours removed.
+- A tag or a branch of yours named `origin/<name>`, or a tag named as your default branch, misleads no documentation command in a repository it documents or scans.
+
+### Left
+
+- The branch question does not see a merged step that changed the backlog alone, nor work that was merged and reverted where your branch has new work since (LANDED-UNIT-READ in `docs/superpowers/to-fix.md`).
+- `/docs-verify` still finds out after the walk that the site does not build (E4-4).
+- A repository's own lint script is still run as it is, also where it rewrites files.
+- Where the documentation lies in the product's own repository, `/docs-audit` can still record a documentation page as evidence of the product. `/docs-verify` then blocks that page, and a later refresh can record the path again after you took it out (AUDIT-READS-PAGES).
+
+## [1.61.4] — 2026-12-24
+
+With `workflows-core` 1.141.0; nothing breaks where one side lags.
+
+### Fixed
+
+- The switches a run names for you, back to the branch you started on or onto a new one, and those `/document` and `/release-notes` print for the specs repository, keep a file the repository ignores: git refuses and names it, where it wrote over it without a word. A push names its branch in full, which git needs beside a tag of its name. HEAD's branch is read with `git branch --show-current`, which such a tag does not change.
+
+## [1.61.3] — 2026-12-24
+
+With `workflows-core` 1.139.0; nothing breaks where one side lags.
+
+### Changed
+
+- Nine commands, all but `/docs-serve` and `/docs-profile`: each one's start text says that it also asks before it moves the specs checkout, where it goes on after a pause and another command of the session is open on that branch. `workflows-core` asks it.
+
 ## [1.61.2] — 2026-12-24
 
 Pages only; no run changes. Needs nothing from the other plugins' releases.

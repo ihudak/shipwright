@@ -164,8 +164,8 @@ against the same pins, at the cost of one row's grounding. The donor's decisions
 a `[VD#n]` or a frozen `[CD#n]` about deferring the row records *the donor's refusal to build it*, which the
 move acts on rather than reverses. The run **reports** every decision in the donor's register whose
 `evidence` touches the moved row, by `id` and `statement`, resolved in two hops — a decision's `evidence`
-names findings, and a finding's `claim` names the `[BR#n]` it was derived against — and a donor holding none
-is reported as holding none rather than omitted. The donor's register, its round records — those the default
+names findings, and a finding's `claim` names the `[BR#n]` it was derived against — and each decision of the customer's that
+names the row, which cites no finding. A donor holding none is reported as holding none rather than omitted. The donor's register, its round records — those the default
 branch holds — and its grounding files are read as the default branch holds them, with a `Landed copy:` line for one your
 working tree holds differently or alone. Nothing here edits a decision, a register or a grounding
 file.
@@ -626,7 +626,8 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   the ordinary walk's opening set is empty. Each candidate is presented one at a time, quoting the
   row's `id` and `text` from **this BRD's own** inventory, the donor's key, **both** dispositions
   quoted from the two ledgers rather than asserted, the receiver Phase 2 fixed, and every decision in
-  the donor's register whose `evidence` touches the row. Where this BRD deferred the row itself, it is
+  the donor's register whose `evidence` touches the row or in which the customer speaks of it. Where the
+  customer put the row off themselves, the question says so in their words and recommends nothing. Where this BRD deferred the row itself, it is
   the donor: there is one disposition to quote, and no decision, since a root is never interviewed. The picker is two options — re-point, or
   leave it with the donor — and an answer the step cannot use falls to the second, the answer that
   writes least and changes nothing. The allocation gate does **not** bear on any of this: a candidate

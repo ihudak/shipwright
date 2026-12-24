@@ -186,12 +186,14 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   [`/brd-reconcile`](brd-reconcile.md) record, of any date, of a slice under the parent or of a
   slice under another parent that this slice's `depends-on:` names — read as it
   is in the folder, not gated on the default branch — may flag one of its entries for a human: the
-  reconciliation moved a decision the entry rests on and may not rewrite it. Each flag no interview
+  reconciliation moved a decision the entry rests on, or, in this slice's own record, the customer's
+  review disputes the entry, and a reconciliation may not rewrite it. Each flag no interview
   round has answered is listed, and you are asked once: stop with `BRD_PACKAGE_FLAGGED_DEFECTS` and
   run [`/brd-interview`](brd-interview.md), which opens a round for the flags, or ship anyway, with
   the flags named in the final report and nowhere the customer sees. The answer is not remembered;
   the next run asks again while a flag stays unanswered. A reconciliation record that cannot be read
-  stops with `BRD_PACKAGE_RECONCILIATION_UNREADABLE`. The round record whose answer clears a flag,
+  stops with `BRD_PACKAGE_RECONCILIATION_UNREADABLE`; so does one of this slice's own, whether or not
+  it holds a code-defect log, since what the customer has settled is read there. The round record whose answer clears a flag,
   unlike the reconciliation records, is gated on the default branch: a round that only answered flags
   is named by no register record and no held question, so this gate checks it itself, and one on no
   branch this plugin hands off stops with `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN`, whose commands land it as
@@ -311,12 +313,23 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 3 | Documents to review | the manifest, by its bundled filename, then every other document the bundle admits, by the bundled filename it carries — the names the manifest lists |
 | 4 | Code baselines and the verification procedure | `baselines.md`, with the three pin commands written out |
 | 5 | The single most important claim to verify first | the live finding most standing decisions rest on, else the most-relied-on open assumption, else the finding most held `[C]` questions bear on — or a statement that there is none |
-| 6 | Review scope | the ledger's dispositions — the rows this slice answers for, each orphan row (a claim the parent withdrew) as another BRD's, `<PARENT-KEY> [BR#n]`, not for review — plus every `in-scope` `[CDF#n]` |
-| 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` question set — strategic questions first, then proposals as a table, then the rest; every open `[AS#n]`; every escalated `[SR#n]` |
+| 6 | Review scope | the ledger's rows this slice answers for, and every `in-scope` `[CDF#n]`; listed, not for review: an orphan row (one the parent withdrew), `<PARENT-KEY> [BR#n]`, and what is settled or waits for you |
+| 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` question set; each decision of yours they rejected and you have decided again since; every open `[AS#n]`; every escalated `[SR#n]` |
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its exact name, and the inlined schema | the one-new-file rule, the `Package reviewed` line section 1 repeats, and the rendered schema |
 | 11 | What this session cannot settle | the ledger, the prerequisites, the review's own limits, every `out-of-scope` `[CDF#n]`, and every picture nobody checked or no file holds |
+
+**Part 6 asks nothing about a requirement your customer has settled.** One they dropped or put off is
+listed with the date and their own words, or with the contract document that did it. One you rejected is put to
+them until they agree, then listed too; a review asks about it once, by the question part 7 holds on it
+where there is one, and in section 4 where there is none. One they corrected is put as corrected, and their agent compares
+it with the correction. One they want after all is named as waiting for your team's answer, and nothing
+is asked about it. Where you will build one, set its row in the slice's
+`coverage-ledger.md` to `covered-here` by hand and land it, and the next package puts it in scope, as
+they asked. Where you will not, tell them: no file records that yet, so each package names it as waiting
+until they agree. Where their words name a file or an id the package does not hold, and so could
+stop it, the line leaves the words out and the final report names it.
 
 **Parts 8 and 9 are the two that are easy to lose and expensive to omit.** A package that names its
 own weak points gets a review worth having; one that does not gets a rubber stamp. And a customer
@@ -338,7 +351,8 @@ first, each answer to a question applied forward to the questions it decides and
 review's decision log as applied from the question whose answer it follows — never an answer to an
 assumption or a finding, whose bearing is asked about — the applied answers shown at the end of
 each sitting, and proposed answers to the questions that are not strategic, and confirmed
-requirement readings, put as tables. Then come the
+requirement readings, for the requirements the package puts for review and never one it lists as
+settled, put as tables. Then come the
 held `[C]` questions, each headed `Question <round>/<position>`, the address the review's decision
 log cites, under three sub-headings: the strategic questions, each with why it is asked, the
 questions its answer settles and the answer your team proposes; then the questions carrying a
@@ -355,6 +369,14 @@ carries a `Reopened` paragraph, even where your team proposed it again since. Th
 strategic question, with the answer its plan recommended; the final report names each, and where
 the bundled question set still shows the proposal, the prompt says it is withdrawn, and that the
 prompt governs wherever the two differ.
+
+**Part 7 also puts back each decision of yours the customer rejected and you have decided again since.**
+Each stands beside their own words and the date, with the decision as it now reads and your reason, as
+kept or as changed, and asks one thing: whether they accept it, answered in the review's section 6. One
+you kept is put in each package until they answer, and so is one you changed that gives them less than they asked, or
+may: the item then closes on *It does not give you:* and what that is. One changed so that it
+gives all they asked is put once. One they have accepted since is not listed. Read the reason `/brd-interview` recorded
+as the customer will: it goes to them as it stands.
 
 **Part 8 also names every position applied from another BRD's decision** — a sibling slice's or a
 prerequisite's — because it moves if that decision moves. The customer is told so and asked for no
@@ -598,9 +620,11 @@ mark on it.
   this run rendered is its own rendering unfinished: it finishes the copy and checks again — the file
   of a review you got back earlier is written *your review of 12 October 2026*, since the bundle does not
   hold it. Any other reference that resolves to nothing stops with
-  `BRD_PACKAGE_DEAD_CITATION`. A requirement this slice does not claim, cited bare in a question, a held
+  `BRD_PACKAGE_DEAD_CITATION`. One naming a requirement a re-cut moved from this slice to another is
+  followed to the row this slice's ledger keeps of it, and stops nothing. A requirement this slice never
+  held, cited bare in a question, a held
   entry or a register record, is such a reference — the package carries
-  this slice's inventory alone, and the interview, the PRD's
+  this slice's own files alone, and the interview, the PRD's
   assumptions, the reconciliation and this command's prompt write such a row `<PARENT-KEY> [BR#n]` —
   so where the stop names one, qualify that id by hand in that form, with this slice's `parent:` as
   the key, and change nothing else in the sentence. One that resolves to the wrong requirement stops
@@ -630,7 +654,7 @@ mark on it.
   **Each is narrower than its obvious form, and every narrowing was measured against assembled
   packages or says why it was reasoned instead** — the review-scope part renders prose rather than identifiers, save its `in-scope`
   defect entries, which it names by id and the check tests, and the requirements it names as another
-  BRD's, which the check leaves to review; a part writes `[AS#1]`–`[AS#4]` as a
+  BRD's, as settled by the customer, as corrected, or as waiting for your answer, which the check leaves to review; a part writes `[AS#1]`–`[AS#4]` as a
   range rather than naming each; a manifest writes filenames with or without the extension and names
   images only sometimes; and a delivery note abbreviates its commits, against a baselines document
   that records one entry per repository *per run* and so may hold the same commit twice; and a commit

@@ -7,10 +7,11 @@ The input and output contract for `docs-auditor`, read by the agent itself. `ia-
 ## Input
 
 ```yaml
-repos:                                 # one entry per scanned repository, as code-scanner returned it but for `repo`, the repository's recorded name
+repos:                                 # one entry per repository of the audited set, as code-scanner returned it but for `repo`, the repository's recorded name, and `commit`
   - repo:       <repo name>
     repo_path:  <absolute path>
-    status:     OK | PARTIAL | REPO_MISSING | DIRTY_TREE | REFRESH_BLOCKED | EMPTY
+    status:     OK | PARTIAL | REPO_MISSING | DIRTY_TREE | REFRESH_BLOCKED | EMPTY | LEFT_OUT   # LEFT_OUT is the caller's: it went on without this repository, excluded or skipped, and the entry holds `repo` and `status` alone
+    commit:     <sha>                  # the commit the scan read, as the caller resolved prep.scanned_ref when the scan returned; every read is made at it
     prep:                              # code-scanner's prep block, carried through unchanged
       read_only:        true | false
       scanned_ref:      <ref name, e.g. "origin/main">
@@ -20,7 +21,7 @@ repos:                                 # one entry per scanned repository, as co
       - theme:          <the capability_themes[] entry, verbatim>
         classification: present | partial | absent | error
         evidence:
-          - { path: <relative to repo root, at scanned_ref>, lines: [<optional>], symbols: [<optional>], note: <one line> }
+          - { path: <relative to repo root, at commit>, lines: [<optional>], symbols: [<optional>], note: <one line> }
         gap_summary: <present when classification is partial or absent>
         error:       <present when classification is error>
 
@@ -55,10 +56,10 @@ Refuse to run without `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/coverage-mode
 
 ## `volatility` — the window and the buckets, fixed here and nowhere else
 
-Measured per surface, at the ref, over all of that surface's evidence paths in one invocation, so a commit touching several of them counts once, by the call your agent file's *`volatility`* gives with the window filled in, `<plugin root>` the root its script's path opens with:
+Measured per surface, at the commit, over all of that surface's evidence paths in one invocation, so a commit touching several of them counts once, by the call your agent file's *`volatility`* gives with the window filled in, `<plugin root>` the root its script's path opens with:
 
 ```bash
-l=$(GIT_LITERAL_PATHSPECS=1 python3 '<plugin root>/scripts/git-read.py' -C '<repo_path>' log '<prep.scanned_ref>' --since=90.days --format=%H -- <that repo's evidence paths for this surface, each single-quoted> 2>/dev/null) && { printf '%s' "$l" | grep -c . || :; } || echo failed
+l=$(GIT_LITERAL_PATHSPECS=1 python3 '<plugin root>/scripts/git-read.py' -C '<repo_path>' log '<commit>' --since=90.days --format=%H -- <that repo's evidence paths for this surface, each single-quoted> 2>/dev/null) && { printf '%s' "$l" | grep -c . || :; } || echo failed
 ```
 
 | Commits in the window | `volatility` |
@@ -66,15 +67,15 @@ l=$(GIT_LITERAL_PATHSPECS=1 python3 '<plugin root>/scripts/git-read.py' -C '<rep
 | 10 or more | `high` |
 | 3 to 9 | `medium` |
 | 2 or fewer | `low` |
-| `failed`: git failed, which a bare count would show as 0; or no output, the call cut off | `unknown` |
+| `failed`: git failed, which a bare count would show as 0; or no output, the call cut off; or, in a shallow clone, any count below 10 | `unknown` |
 
 **The window is one quarter**, which is long enough that a single week's burst does not decide the bucket and short enough that a rewrite two years ago does not. The thresholds sit where a surface touched more often than weekly is `high` and one touched about monthly is `medium`. They are written **once**, here, because two agents disagreeing about what `high` means is how a signal stops meaning anything — `ia-planner` reads the bucket and never re-measures.
 
-**A `decision` or `release` surface is measured in the specs tree**, so `<repo_path>` is `specs_inventory.specs_path` and the ref is `specs_inventory.ref`; a `null` ref yields `unknown` with no invocation made, since that is the caller saying the tree is no git work tree.
+**A `decision` or `release` surface is measured in the specs tree**, so `<repo_path>` is `specs_inventory.specs_path` and `<commit>` is `specs_inventory.ref`; a `null` ref yields `unknown` with no invocation made, since that is the caller saying the tree is no git work tree.
 
-**A surface with evidence in more than one repository takes the highest bucket any of them produced**, because a surface is as volatile as its most-churned part and an average would let a stable front end hide an API that changes weekly. Where one of them printed `failed`, the surface is `high` if another is, and `unknown` otherwise.
+**A surface with evidence in more than one repository takes the highest bucket any of them produced**, because a surface is as volatile as its most-churned part and an average would let a stable front end hide an API that changes weekly. Where one of them is `failed`, the surface is `high` if another is, and `unknown` otherwise.
 
-**`unknown` is the one value in this block outside the three `backlog-format.md` §1 fixes for `surfaces[].volatility`, and the caller owes it a resolution.** A read-only mount alone is not a cause — `git log` works there — so `unknown` means the invocation genuinely failed: a partial clone that lacks the folders of older commits, which this read does not fetch, a ref that will not resolve, or a directory that is no git work tree, which is the realistic case for a `specs_inventory` path. Because §1 admits only `high|medium|low`, `/docs-audit` writes `medium` into the file for such a surface and names the surface, with the reason, in its own report: the file stays schema-legal and the substitution is visible where a person reads it. `ia-planner` reads **this** block rather than the file, so it sees `unknown`, ranks it as `medium` and never churn-adapts on it — which is what stops a measurement nobody made from reading as a measurement.
+**`unknown` is the one value in this block outside the three `backlog-format.md` §1 fixes for `surfaces[].volatility`, and the caller owes it a resolution.** A read-only mount alone is not a cause — `git log` works there — so `unknown` means that nobody could measure it: a partial clone that lacks the folders of older commits, which this read does not fetch, a shallow clone, one made with `--depth`, that lacks the older commits and shows fewer than 10, a commit that will not resolve, or a directory that is no git work tree, which is the realistic case for a `specs_inventory` path. Because §1 admits only `high|medium|low`, `/docs-audit` writes `medium` into the file for such a surface and names the surface, with the reason, in its own report: the file stays schema-legal and the substitution is visible where a person reads it. `ia-planner` reads **this** block rather than the file, so it sees `unknown`, ranks it as `medium` and never churn-adapts on it — which is what stops a measurement nobody made from reading as a measurement.
 
 ## Output
 
@@ -100,7 +101,7 @@ kinds:                                 # one row per surface kind, all seven, ev
 unresolved:                            # a theme the scan could not settle — named, never flattened into a gap.
                                        # Every `unresolved_themes[]` entry the caller supplied appears here verbatim, beside this agent's own findings.
   - kind:   role                       # the surface kind this theme was asked about, so no reader parses it out of the theme text
-    theme:  <the capability_themes[] entry, verbatim — or, for a `specs_inventory` entry with a path this clone could not read, its `title` or `version`>
+    theme:  <the capability_themes[] entry, verbatim — or, for a `specs_inventory` entry with a path this clone could not read, its `title` or `version`; or the kind's name, where no repository came with a map>
     source: <repo name; "specs"; or several repo names, where the caller supplied a mutually-deferred theme>
     reason: <one line — the scanner's `error`, the repo status that voided its map, files this clone cannot read at the ref, or the caller's own reason>
 
