@@ -733,7 +733,10 @@ block-scalar, unclosed-quote, unclosed-flow and continuation -- holds anywhere, 
 reading cannot bound, since a key past it may replace the run's list unseen: a document marker, --- or ... at column 0,
 but a lone --- as its first line, spaces and a comment after it or none; a flow collection left open, a value the read
 refuses, a ? key, a tag or an anchor before a key, a multi-line quoted key, a tab in an indent, a line not strict UTF-8,
-or one holding a break YAML reads in it, a CR not before its \n, U+0085, U+2028 or U+2029; changed, under every row,
+or one holding a break YAML reads in it, a CR not before its \n, U+0085, U+2028 or U+2029 -- a flow collection spread
+over lines, as Prettier leaves a long one, or standing on the line below its key, being read as if it stood on one line,
+each of its lines a construct's, save one that holds a comment, or whose lines but its closing bracket's stand no deeper
+than its key, which is left open --; changed, under every row,
 where a mapping of the copy holds a key twice, since YAML keeps the last of two equal keys and drops what the first
 holds -- two key lines at one column under one parent, a key after a line's "- " opening a new item's mapping and a
 shallower line closing each deeper one, a quoted key compared as the scalar it reads as, and any two plain keys of a
@@ -7226,28 +7229,24 @@ def _nav_scan(s):
     return bad, n
 
 
-def _nav_line_state(n, t, ind):
-    """The state a structural line of a YAML copy leaves (C1), its value read by this script's own value read, _value
-    -- block-scalar, unclosed-quote, unclosed-flow and continuation, the backlog's line reasons. It is ("block", c)
-    for a block scalar, ("quote", q, c) for a quoted scalar left open, ("plain", c) for any other value on the line, or
-    a tag or an alias, which a line indented deeper than c continues, c the column of the key the value is under, or
-    of the dash; ("empty", c) for a key, or an entry, whose value is on the lines below, c the key's column or the
-    dash's; or "open" for anything else the value read refuses, a flow collection left open among it, which leaves
-    every line after it inside."""
+def _nav_node_at(t, ind):
+    """(state, c, v, j) of a structural line of a YAML copy: c the column of the key its value is under, or of the dash;
+    v where _value reads that value from, and j where its node begins, past spaces, a tag and an anchor -- or, where the
+    line leaves no value to read there, state, _nav_line_state's answer for it, None otherwise, and j None."""
     pos, col = ind, ind
     while t[pos:pos + 2] == "- " or t[pos:] == "-":
         col = pos
         if t[pos:] == "-":
-            return "empty", col
+            return ("empty", col), col, len(t), None
         pos += 2
         while t[pos:pos + 1] == " ":
             pos += 1
     if pos == len(t) or t[pos] == "#":
-        return "empty", col
+        return ("empty", col), col, pos, None
     v = pos
     key = _nav_key_at(t, pos)
     if key is False:
-        return "quote", t[pos], col
+        return ("quote", t[pos], col), col, None, None
     if key is not None:
         col, v = pos, key
     while True:  # a tag or an anchor before the node; v stays before the spaces, as _value reads a comment
@@ -7258,10 +7257,22 @@ def _nav_line_state(n, t, ind):
             break
         sp = t.find(" ", j)
         if sp < 0:
-            return "plain", col
+            return ("plain", col), col, None, None
         v = sp
-    if t[j:j + 1] == "*":
-        return "plain", col
+    return (("plain", col), col, None, None) if t[j:j + 1] == "*" else (None, col, v, j)
+
+
+def _nav_line_state(n, t, ind):
+    """The state a structural line of a YAML copy leaves (C1), its value read by this script's own value read, _value
+    -- block-scalar, unclosed-quote, unclosed-flow and continuation, the backlog's line reasons. It is ("block", c)
+    for a block scalar, ("quote", q, c) for a quoted scalar left open, ("plain", c) for any other value on the line, or
+    a tag or an alias, which a line indented deeper than c continues, c the column of the key the value is under, or
+    of the dash; ("empty", c) for a key, or an entry, whose value is on the lines below, c the key's column or the
+    dash's; or "open" for anything else the value read refuses, a flow collection left open among it, which leaves
+    every line after it inside."""
+    state, col, v, j = _nav_node_at(t, ind)
+    if state is not None:
+        return state
     try:
         val = _value(n, t, v)
     except Out as e:
@@ -7295,8 +7306,49 @@ def _nav_opens_node(t, ind):
     return t[ind:ind + 2] == "- " or t[ind:] == "-" or bool(_nav_key_at(t, ind))
 
 
+def _nav_flow(lines, k, text, c, work):
+    """(a flow collection on one line, the index of the first line past it): `text`, from its bracket on, and those of a
+    YAML copy's `lines` from k on that it is spread over, as Prettier leaves one that is long. walk-mend's _continued
+    joins them, behind a key of this function's own, since it reads the backlog's keys alone. A line belongs to it that is
+    indented deeper than c, the column of the key or the dash it is under, or that opens with its closing bracket at c, as
+    a hand writes one; a blank line in it is passed over, but not in a quoted scalar. None where it does not close, a
+    comment inside it among the causes, or more than a comment follows it, or where `work`, a list of the one count the
+    copy's collections share, passes MEND_WORK characters read."""
+    text = "k: " + text
+    while k < len(lines):
+        t = _nav_text_of(lines[k])
+        if t is None or NAV_BREAK_RE.search(t) is not None:
+            break
+        work[0] += len(text)
+        if work[0] > MEND_WORK:
+            return None
+        body = t.strip(" ")
+        if not body:
+            try:
+                _value(0, text, 2)
+                break
+            except Out as o:
+                if o.reason != "unclosed-flow":
+                    break
+            k += 1
+            continue
+        ind = len(t) - len(t.lstrip(" "))
+        if body[0] == "\t" or not (ind > c or (ind == c and body[0] in "]}")):
+            break
+        more = _continued(text, 0, " " + body)
+        if more is None:
+            break
+        text, k = more, k + 1
+    try:
+        _value(0, text, 2)
+    except Out:
+        return None
+    return text[3:], k
+
+
 class _NavLex:
-    """A YAML copy, lexed a line at a time (C1): texts, each line's text or None; struct, whether it is structural --
+    """A YAML copy, lexed a line at a time (C1): texts, each line's text or None, that of a line whose value is a flow
+    collection spread over lines, or on the line below, with that collection on it; struct, whether it is structural --
     it begins outside every multi-line construct and is neither blank nor a comment; inside, whether it lies inside
     one; indent; after, the state after it, _nav_line_state's, carried over the lines the construct holds; top, for
     each k, the last structural line before line k (0-based) at column 0 that opens no sequence entry, or None; stop,
@@ -7357,7 +7409,9 @@ def _nav_lex(lines):
     _nav_line_state calls open. After a key, or an entry, whose value is on the lines below, the next line that is
     neither blank nor a comment, where it lies deeper than the key's column and opens no entry and no key, opens that
     value, a scalar, and it and every later line deeper than the key's column are inside (M1), "open" where the line
-    reads as no value. A block scalar holds each line after its header that is blank or indented deeper than its
+    reads as no value. A flow collection that a value opens, on its line or on the next, and does not close there, is
+    joined with the lines after it (_nav_flow) and read as if it stood on the first line, the others inside; one that
+    cannot be joined is open. A block scalar holds each line after its header that is blank or indented deeper than its
     column; a plain value each later line indented deeper than its column, blank lines and comments kept within; a
     quoted scalar each line up to the one its quote closes on, after which nothing may stand but a comment. Each
     structural line's key (_nav_key_read) joins a mapping on a stack of the mappings open: a structural line first pops
@@ -7369,13 +7423,17 @@ def _nav_lex(lines):
     n = len(lines)
     lx.texts, lx.struct, lx.inside, lx.indent, lx.after = [None] * n, [False] * n, [False] * n, [0] * n, [None] * n
     lx.top, lx.dup, lx.odd = [None] * (n + 1), None, None
-    state, top, maps = None, None, []
+    state, top, maps, work = None, None, [], [0]
+    opener, past = None, 0  # the line whose value is on the lines below, and where it reads from; the joined lines' end
     for i, raw in enumerate(lines):
         lx.top[i] = top
         t = _nav_text_of(raw)
         if i == 0 and t is not None and t.startswith(NAV_BOM):
             t = t[1:]
         lx.texts[i] = t
+        if i < past:  # joined to a line above it
+            lx.inside[i], lx.after[i] = True, state
+            continue
         if state != "open" and (t is None or NAV_BREAK_RE.search(t) is not None):
             state = "open"
         if state == "open":
@@ -7399,6 +7457,13 @@ def _nav_lex(lines):
         if state is not None and state[0] == "empty":  # the line after a key whose value is on the lines below
             if blank or body.startswith("#"):
                 lx.after[i] = state
+                continue
+            flow = _nav_flow(lines, i + 1, body, state[1], work) if ind > state[1] and body[0] in "[{" else None
+            if flow is not None:
+                k, v = opener
+                lx.texts[k] = lx.texts[k][:v].rstrip(" ") + " " + flow[0]
+                state, past = ("plain", state[1]), flow[1]
+                lx.inside[i], lx.after[i] = True, state
                 continue
             if ind > state[1] and body[0] != "\t" and not _nav_opens_node(t, ind):  # the value opens: a scalar (M1)
                 got = _nav_line_state(i + 1, t, ind)
@@ -7428,6 +7493,12 @@ def _nav_lex(lines):
             lx.after[i] = state
             continue
         lx.struct[i] = True
+        _, c, v, j = _nav_node_at(t, ind)
+        flow = _nav_flow(lines, i + 1, t[j:], c, work) if j is not None and t[j:j + 1] in ("[", "{") else None
+        if flow is not None and flow[1] > i + 1:
+            t, past = t[:j] + flow[0], flow[1]
+            lx.texts[i] = t
+        opener = i, v
         if ind == 0 and not (t.startswith("- ") or t == "-"):
             top = i
         while maps and maps[-1][0] > ind:
@@ -21111,8 +21182,8 @@ def case_nav_added_changed_or_yaml_refused(tmp):
     in a block's or a value's text -- a value on the line after its key among them (M1) -- before a block's line that
     reads as a comment, or adopting a child, beside a sibling's shape, a copy line YAML breaks at a raw CR, a document
     marker, --- | as nav-config's first line (N2), or a multi-line quoted key; a copy the lexer stops in after the run
-    (rule 3), a second nav: past a multi-line flow, a tag, an anchor or a ? key, or past a .pages file's multi-line
-    hide:; an & inside a key, or between quotes that open no node (M5), a tag, an anchor, an alias, a line at the item's
+    (rule 3), a second nav: past a spread flow that holds a comment, a tag, an anchor or a ? key, or past a .pages file's
+    hide: left open; an & inside a key, or between quotes that open no node (M5), a tag, an anchor, an alias, a line at the item's
     indent not opening - , a raw CR, a tab, a blank line, an open quote, a comment, a NAV_MARKS character, or a quote
     opening no node hiding a tag; two items, a run whose own entry holds a key twice or an escaped key (N3), or a TOML
     file; and "a!b", the ! inside quotes, is held."""
@@ -21271,9 +21342,10 @@ def case_nav_added_changed_or_yaml_refused(tmp):
             "rules 1 and 2: a second nav: quoted, escaped or an alias: %r" % old)
     hid = ("mkdocs.yml", "nav-config", "site_name: x\nnav:\n  - Home: index.md\n  - A: a.md\n", "  - New: new.md\n")
     for file, row, old, run, tail in (
-            hid + ("extra_css: [\n  a.css]\nnav:\n  - B: about.md\n",), hid + ("!!str nav:\n  - B: about.md\n",),
+            hid + ("extra_css: [\n  a.css, # x\n  b.css]\nnav:\n  - B: about.md\n",),
+            hid + ("!!str nav:\n  - B: about.md\n",),
             hid + ("&n nav:\n  - B: about.md\n",), hid + ("? x\n: y\nnav:\n  - B: about.md\n",),
-            ("docs/.pages", "pages", "nav:\n  - a.md\n", "  - new.md\n", "hide: [\n  x]\nnav:\n  - about.md\n")):
+            ("docs/.pages", "pages", "nav:\n  - a.md\n", "  - new.md\n", "hide: [\n  x\nnav:\n  - about.md\n")):
         _eq(_nav_added(top, tmp, file, old + tail, old + run + tail, "docs/new.md", "docs", row), _not_held("yaml"),
             "rule 3: a second nav: the lexer cannot see: %r" % tail)
     for file, row, old in (("docs/.pages", "pages", "nav:\n  - a.md\ntitle: X\nnav:\n  - about.md\n"),
@@ -21369,6 +21441,72 @@ def case_nav_added_continuation_lines(tmp):
         "shallower than its item")
     _eq(_nav_added(top, tmp, args[0], deep, deep + "  - title: New\n    url: /new/\n", *args[1:]), _held(4, 5),
         "deeper than its item")
+
+
+# case_nav_added_spread_flows' forms: a line of an mkdocs.yml, or more, whose flow collection Prettier 3.10.3 spread over
+# lines, and the same on one line. The last four are a hand's.
+NAV_SPREADS = (
+    ("theme:\n  {\n    name: material,\n    features:\n      [\n        navigation.instant,\n        content.code.copy,\n"
+     "      ],\n  }\n", "theme: { name: material, features: [navigation.instant, content.code.copy] }\n"),
+    ("markdown_extensions:\n  - toc:\n      {\n        permalink: true,\n      }\n  - pymdownx.tasklist:\n      {\n"
+     "        custom_checkbox: true,\n        other: \"a value\",\n      }\n", "markdown_extensions:\n"
+     "  - toc: { permalink: true }\n  - pymdownx.tasklist: { custom_checkbox: true, other: \"a value\" }\n"),
+    ('"extra css":\n  [\n    a.css,\n    "b, }.css",\n  ]\n', '"extra css": [a.css, "b, }.css"]\n'),
+    ("my key:\n  {\n    long:\n      \"a quoted value that a formatter\n      folds, over two lines\",\n    b: 2,\n  }\n",
+     'my key: { long: "a quoted value that a formatter folds, over two lines", b: 2 }\n'),
+    ("plugins:\n  - {\n      name: an item of its own,\n      more: [a, b],\n    }\n  - [\n      first.of.a.list,\n"
+     "      second,\n    ]\n", "plugins:\n  - { name: an item of its own, more: [a, b] }\n  - [first.of.a.list, second]\n"),
+    ("theme: !!map {\n    name: x\n  }\n", "theme: !!map { name: x }\n"),
+    ("extra_css: [\n  a.css,\n\n  b.css\n] # ours\n", "extra_css: [a.css, b.css] # ours\n"),
+    ("theme: # ours\n  # and why\n\n  { name: x,\n    b: c }\n", "theme: { name: x, b: c } # ours\n"),
+    ("a:\n  -\n    [\n      x ]\n", "a:\n  - [x]\n"))
+
+
+def case_nav_added_spread_flows(tmp):
+    """A flow collection spread over lines, as Prettier leaves one that is long, is read as if it stood on one line,
+    and so is one on the line below its key: before the run or after it, the file and its one-line form get one answer,
+    held, or changed where a second nav: follows -- under a plain key, a dotted one, a quoted one, one with a space and a
+    list item. An entry inside such a collection is refused, and so is every entry where nav: is one. One that does not
+    close, that holds a comment or a tag, whose line stands no deeper than its key, or that is longer than the read's cap
+    leaves the file as unread as before, yaml."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    nav, run = "site_name: x\nnav:\n  - Home: index.md\n", "  - New: new.md\n"
+
+    def told(old, new, file="mkdocs.yml", row="nav-config"):
+        return _nav_added(top, tmp, file, old, new, "docs/new.md", "docs", row)
+    for pair in NAV_SPREADS:
+        for eol in ("\n", "\r\n"):
+            for name, before, after, want in (("above", True, "", None), ("below", False, "", None),
+                                              ("a second nav:", False, "nav:\n  - B: about.md\n", "changed")):
+                for text in pair:
+                    old = (text if before else "") + nav + ("" if before else text) + after
+                    new = old.replace(nav, nav + run)
+                    at = old[:old.index(nav)].count("\n") + 4
+                    _eq(told(old.replace("\n", eol), new.replace("\n", eol)), _held(at, at) if want is None else
+                        _not_held(want), "%s: %r" % (name, text))
+    for text, one in NAV_SPREADS:  # inside it, at every line and as deep as the line there
+        lines = text.split("\n")[:-1]
+        for k in range(1, len(lines)):
+            if not lines[k].strip().startswith("- "):
+                new = lines[:k] + [" " * (len(lines[k]) - len(lines[k].lstrip())) + "- New: new.md"] + lines[k:]
+                _eq(told(nav + text, nav + "\n".join(new) + "\n")["held"], False, "inside: %r" % new)
+    old = "- x: [\n    b ]\n- a.md\n"  # beside a sibling, at its indent, and yet inside
+    _eq(told(old, old.replace("    b", "- new.md\n    b"), "docs/nav.yml", "profile"), _not_held("yaml"), "inside, at 0")
+    for nav_in, one in (("nav:\n  [\n    index.md,\n    a.md,\n  ]\n", "nav: [index.md, a.md]\n"),
+                        ("nav:\n  [index.md, a.md]\n", "nav: [index.md, a.md]\n"),
+                        ("nav: [\n  index.md,\n  a.md ]\n", "nav: [index.md, a.md]\n")):
+        for add in ("  - New: new.md\n", "- New: new.md\n", "    - New: new.md\n"):
+            _eq([told(old, old + add) for old in (nav_in, one)], [_not_held("changed")] * 2, "nav: is a flow: %r" % nav_in)
+            _eq([told(old, old + add.replace("New: ", ""), "docs/.pages", "pages")["held"] for old in (nav_in, one)],
+                [False] * 2, "a .pages file's nav: is a flow: %r" % nav_in)
+    for text in ("theme:\n  {\n    name: x,\n", "theme:\n  {\n    name: x, # ours\n    b: c,\n  }\n",
+                 "theme:\n  {\n    # ours\n    name: x,\n  }\n", "theme:\n  {\n    name: !ENV x,\n  }\n",
+                 "theme: {\nname: x\n}\n", "plugins:\n  - a: [\n    b\n  ]\n", "theme:\n  {\n    name: x,\n  } y\n",
+                 "theme:\n  {\n    a: \"b\n\n      c\",\n  }\n", "theme:\n  {\n    \tname: x,\n  }\n",
+                 "theme:\n  {\n    name: x\x85y,\n  }\n", "theme:\n  {\n    a: 1,\n  }: b\n"):
+        _eq(told(text + nav, text + nav + run), _not_held("yaml"), "left unread: %r" % text)
+    text = NAV_SPREADS[0][0]
+    _eq(_with("MEND_WORK", 100, lambda: told(text + nav, text + nav + run)), _not_held("yaml"), "past MEND_WORK")
 
 
 def case_nav_added_run_too_long_refused(tmp):
@@ -23658,7 +23796,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_nav_test_index_never_sibling, case_nav_test_whole_token, case_nav_test_internal_visibility,
          case_nav_test_implicit_listing, case_nav_test_json_whole, case_nav_test_json_objects_no_sibling,
          case_nav_test_json_string_alone, case_nav_added_one_run_held, case_nav_added_trailing_comma_held,
-         case_nav_added_json_whole, case_nav_added_changed_or_yaml_refused, case_nav_added_continuation_lines,
+         case_nav_added_json_whole, case_nav_added_changed_or_yaml_refused, case_nav_added_continuation_lines, case_nav_added_spread_flows,
          case_nav_added_run_too_long_refused, case_nav_added_two_runs_refused, case_nav_added_no_reference_refused,
          case_nav_added_crlf_held,
          case_release_drafts_listing, case_release_drafts_accented_folder, case_release_drafts_title_index,
