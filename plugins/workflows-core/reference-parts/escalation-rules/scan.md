@@ -309,8 +309,8 @@ The question's own text names the repository and each dirty path, one line each 
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' changes` (`workflows-core:read-only-repos` §9), read by the run itself since `DIRTY_TREE` carries no paths, with, beside a path whose line ends `(in doubt: …)`, that a filter such as git-lfs covers it and it may hold nothing new, which one `git status` there settles; where that read exits other than 0, the text says that git could not read which paths they are: every choice turns on them
 (`${CLAUDE_PLUGIN_ROOT}/references/epic-picker.md`'s *The cap*).
 
-**A walkthrough or a capture record is no change this question is about**: a path under
-`.dev-workflows/walkthroughs/` or `.dev-workflows/records/`, in a clone that also holds the documentation,
+**A walkthrough or a capture record is no change this question is about**: the folder
+`.dev-workflows/walkthroughs/` or `.dev-workflows/records/`, or a path under either, in a clone that also holds the documentation,
 is what a person answered in `/docs-workflows:docs-verify` or `/docs-workflows:docs-capture`, and a stash
 would hide it from the run that takes it up. `code-scanner` and `diff-summarizer` return no
 `DIRTY_TREE` for one, the question names none, and where that read lists one beside other paths, the

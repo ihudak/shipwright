@@ -56,8 +56,8 @@ import urllib.parse
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[1:-1])
-    except (OSError, TypeError, ValueError):
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -136,10 +136,11 @@ def origin(root):
         r = git(root, *ask)
         url = r.stdout.decode("utf-8", "replace").strip() if r and r.returncode == 0 else ""
         first = url if first is None else first
-        m = re.match(r"^(https?|ssh)://(?:[^/@]*@)?([^/:@]+)(?::(\d+))?/(.+)$", url, re.I) or re.match(r"^()(?:[^/@:]+@)?([^/:@]+)()(?<!\\):(?!//)([^\\].*)$", url)
-        if m and not re.match(r"^[A-Za-z]:[\\/]", url) and "@" not in m.group(4):
-            path = re.sub(r"[?#].*", "", m.group(4)) if m.group(1)[:4].lower() == "http" else m.group(4)  # a query can hold a token
-            return url, m.group(2), re.sub(r"\.git$", "", path.strip("/")), m.group(3) or None
+        # A web URL's query can hold a token, and one with an @ after its ? names no host safely; <transport>::<address> names none.
+        at = re.sub(r"[?#].*", "", url) if re.match(r"https?://", url, re.I) else url
+        m = re.match(r"^(https?|ssh)://(?:[^/@]*@)?([^/:@]+)(?::(\d+))?/(.+)$", at, re.I) or re.match(r"^()(?:[^/@:]+@)?([^/:@]+)()(?<!\\):(?!//|:)([^\\].*)$", at)
+        if m and not re.match(r"^[A-Za-z]:[\\/]", url) and "@" not in m.group(4) + url[len(at):]:
+            return url, m.group(2), re.sub(r"\.git$", "", m.group(4).strip("/")), m.group(3) or None
     return first, None, None, None
 
 
@@ -552,6 +553,8 @@ def selftest():
         kind = lambda url: (sh(w, "remote", "set-url", "origin", url, env=env), run("which", "--repo", w).get("forge"))[1]
         check(kind("https://gitlab.com/acme/shop.git?private_token=FAKE/TOKEN") == "gitlab" and run("which", "--repo", w)["slug"] == "acme/shop",
               "a token in origin's query is no part of the repository's name: %r" % run("which", "--repo", w))
+        for url in ("https://gitlab.com?private_token=FAKE/TOKEN", "x::https://gitlab.com/a/b.git?t=FAKETOKEN", "https://u?FAKE@gitlab.com/a/TOKEN", "https://gitlab.com/a/b?t=FAKE@x/TOKEN"):
+            check(kind(url) == "other" and not re.search("FAKE|TOKEN", json.dumps(run("which", "--repo", w))), "a token in %s: %r" % (url, run("which", "--repo", w)))
         for url, want in (("git@github.com:acme/shop.git", "github"), ("https://github.com/acme/shop", "github"), ("git@git.example.com:acme/shop.git", "gitlab"), ("ssh://git@git.example.com:2222/a/b/shop.git", "gitlab"),
                           ("https://gitlab.com/acme/shop.git", "gitlab"), ("git@gitlab.nowhere.example:acme/shop.git", "other"), ("https://u:tok@forge.example/acme/shop.git", "other"), ("/srv/shop.git", "other")):
             check(kind(url) == want, "%s is %s: %r" % (url, want, kind(url)))

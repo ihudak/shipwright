@@ -30,7 +30,7 @@ prose that writes a lower-case python and then a lone dash is taken for one: rew
 
 A script is run by its path with neither flag, from over nine hundred places, and Python before 3.15 decodes its arguments
 by the locale's codec: under one that is not UTF-8, a name that is not ASCII never equals the same name read from a file or
-from git. So each script in a plugin's scripts/ folder that has an `if __name__ == "__main__":` holds START, character for
+from git. So each script in a plugin's scripts/ folder that opens with a #! line or has an `if __name__ == "__main__":` holds START, character for
 character, once, after its docstring and its imports and before anything else: under such a codec it starts itself again
 under -X utf8, with the bytes its arguments came in. Decoding sys.argv again would not do: open() encodes a path by the
 same codec. Nor would sys.orig_argv, which some codecs (GBK, Big5, EUC-JP, EUC-KR) cannot turn back into the bytes;
@@ -67,8 +67,8 @@ START = '''\
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\\0")[1:-1])
-    except (OSError, TypeError, ValueError):
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 '''
 
@@ -148,7 +148,7 @@ def scripts(root):
                 if name.endswith(".py"):
                     with open(path, encoding="utf-8") as fh:
                         text = fh.read()
-                    if re.search(r"""(?m)^if __name__ == ["']__main__["']""", text):
+                    if text.startswith("#!") or re.search(r"""(?m)^if __name__\s*==\s*["']__main__["']""", text):
                         yield os.path.relpath(path, root), _start(text)
 
 
@@ -325,6 +325,10 @@ def selftest():
         put("plugins/a/scripts/x.py", ('"""class A"""\nimport os\nimport sys\n\n%s\nif __name__ == "__main__":\n'
                                        '    print("python3 -c 1")\n' % START).encode())
         put("plugins/a/scripts/module.py", b"def f():\n    pass\n")
+        for name, text in (("guard", b'if __name__=="__main__":\n    pass\n'), ("shebang", b"#!/usr/bin/env python3\nprint(1)\n")):
+            put("plugins/a/scripts/%s.py" % name, text)
+            expect("a script known by its %s" % name, said()[1][1:-1], ["plugins/a/scripts/%s.py: holds the start in UTF-8 mode nowhere" % name])
+            os.remove(os.path.join(tmp, "plugins", "a", "scripts", name + ".py"))
         expect("one led program and one script that starts in UTF-8 mode", said(),
                (0, [led, "check-inline-python: 1 scripts, 0 without the start in UTF-8 mode"]))
         where = ["plugins/a/%s" % n for n in ("README.md", "agents/a.md", "commands/deep/c.md", "docs/d.md", "hooks/h.sh",

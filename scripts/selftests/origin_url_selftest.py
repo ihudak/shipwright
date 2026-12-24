@@ -6,11 +6,16 @@ git prints origin's URL whole, and it can hold a token: in its user part, or in 
 `git remote get-url origin` with its output shown; it pipes it into a program that prints a part of it alone. Each such
 program is taken out of its text and run on URLs that hold a made-up token in each place, on this machine's own sed.
 
-What it reads: each markdown file of each plugin but CHANGELOG.md, for `remote get-url origin` followed on its line by a
-pipe, and for what stands behind the pipe: a sed, which is run; `python3 -I -X utf8 -c`, whose one program,
-/product-workflows:prd-ground's, prints a digest alone; or specs-git.py's redact-url, which has a self-test of its own.
-Anything else fails: teach it here. What it cannot see: a command that keeps the URL in a shell variable first, as
-workflows-core:phase-handoff section 2.6.1's rule does, which specs-git.py's owner-repo carries out.
+What it reads: each markdown file of each plugin but CHANGELOG.md, a line that ends in a backslash joined to the next, for
+each call that reads the URL, `remote get-url origin` or `config --get remote.origin.url` with its git options before it.
+Each is one of these, and anything else fails: teach it here.
+  - piped into a sed, which is run; into `python3 -I -X utf8 -c`, whose one program, /product-workflows:prd-ground's, prints
+    a digest alone; or into specs-git.py's redact-url, which has a self-test of its own
+  - its output thrown away, or read by `test -n "$(...)"` alone
+  - kept in a shell variable by `url=$(...)`, as the rule of workflows-core:phase-handoff section 2.6.1 does, which
+    specs-git.py's owner-repo carries out: what is done with the variable this test cannot see
+  - named in a sentence: bare, with no option, where the sentence says not to run it, or as *piped in the same command into*
+    components section 1's
 
 A site that keeps an older form of the slug's command would give a clone another slug than the other texts do, so each is
 held to one form; docs-workflows' key-discovery.py derives it in Python, and its own --selftest holds it to that form.
@@ -25,7 +30,7 @@ import subprocess
 import sys
 
 ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-PIPED = re.compile(r"remote get-url origin(?: 2>/dev/null)? \| *(.*)")
+READS = re.compile(r"""git((?: -[cC] (?:'[^']*'|"[^"]*"|\S+))*) (?:remote get-url origin|config --get remote\.origin\.url)(.*)""")
 SED = re.compile(r"sed -E -n '([^']*)'")
 KNOWN = re.compile(r"""python3 -I -X utf8 -c '|python3 "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/specs-git\.py" redact-url""")
 SLUG = "s#.*[/:@]##; p"  # how the slug's command ends, in any form it has had
@@ -53,18 +58,22 @@ def main():
         if os.path.basename(path) == "CHANGELOG.md":
             continue
         with open(path, encoding="utf-8") as fh:
-            for n, line in enumerate(fh, 1):
-                for m in PIPED.finditer(line):
-                    where = "%s:%d" % (os.path.relpath(path, ROOT), n)
-                    # the match runs to the line's end, so a second command on it is read from there
-                    for rest in re.split(r"remote get-url origin(?: 2>/dev/null)? \| *", m[0])[1:]:
-                        sed = SED.match(rest)
-                        if sed:
-                            seds.setdefault(sed[1], []).append(where)
-                        elif KNOWN.match(rest):
-                            others += 1
-                        else:
-                            wrong.append("%s: pipes origin's URL into a program this test does not know: %s" % (where, rest[:80]))
+            text = re.sub(r" *\\\n *", " ", fh.read())  # a command broken over lines is one, so a line number can come out low
+            for n, line in enumerate(text.split("\n"), 1):
+                at = 0
+                while m := READS.search(line, at):
+                    at, where = m.start(2), "%s:%d" % (os.path.relpath(path, ROOT), n)
+                    before, rest = line[:m.start()], m[2]
+                    pipe = re.match(r"(?: 2>/dev/null)? \| *", rest)
+                    sed = SED.match(rest[pipe.end():]) if pipe else None
+                    if sed:
+                        seds.setdefault(sed[1], []).append(where)
+                    elif pipe and KNOWN.match(rest[pipe.end():]):
+                        others += 1
+                    elif not (re.match(r" ?>/dev/null| > /dev/null", rest) or before.endswith(('test -n "$(', "url=$("))
+                              or not m[1] and rest[:1] == "`"
+                              or rest.startswith("`, piped in the same command into `workflows-core:components` ")):
+                        wrong.append("%s: reads origin's URL in a way this test does not know: %s" % (where, m[0][:120]))
     with open(os.path.join(ROOT, "plugins", "workflows-core", "references", "components.md"), encoding="utf-8") as fh:
         own = SED.findall(fh.read().split("\n## 2.", 1)[0])
     if len(own) != 1:

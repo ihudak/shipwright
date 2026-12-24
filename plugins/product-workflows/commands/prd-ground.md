@@ -1059,7 +1059,7 @@ the manual path:
    question: step 4's escalation is the answer.
 2. **Build a slug→clone map**, as `/epics` Phase 4 does, over `$REPOS_PATH` alone: for each top-level directory
    under each entry of `$REPOS_PATH` where `test -e '<dir>/.git'` succeeds — tested before any git call names the directory, and `<dir>` single-quoted in both commands, each `'` it holds written `'\''` (`workflows-core:read-only-repos` §0) — run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 5 git -c safe.bareRepository=explicit -C '<dir>' remote get-url origin 2>/dev/null | sed -E -n '$!q; \,^[^/]*[Tt][Pp][Ss]?://,{\,[?#].*@,q; s,[?#].*,,;}; s#/+$##; s#\.git$##; s#.*[/:@]##; p'` (`workflows-core:bounded-run`),
-   one command, so origin's URL never reaches the run's output: it prints that clone's slug, `workflows-core:components` §1's — the URL's last path segment, what follows its last `/`, `:` or `@` once a query, a trailing `/` and then `.git` are stripped. Skip directories with no `.git` or where it prints nothing — no `origin`, a call that fails or times out, or a URL holding a line break. **Never
+   one command, so origin's URL never reaches the run's output: it prints that clone's slug, `workflows-core:components` §1's — the URL's last path segment, what follows its last `/`, `:` or `@` once a query, a trailing `/` and then `.git` are stripped. Skip directories with no `.git` or where it prints nothing — no `origin`, a call that fails or times out, or a URL holding a line break, or an `@` after a `?` or `#`. **Never
    assume a `<base>/<slug>` directory name** — resolution is always by remote slug.
    Where a slug has more than one clone, *One repository or two* (after step 4) says which of them are
    one repository; the slug never does.

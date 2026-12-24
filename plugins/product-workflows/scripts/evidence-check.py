@@ -105,8 +105,8 @@ import unicodedata
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[1:-1])
-    except (OSError, TypeError, ValueError):
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
 ID_RE = re.compile(r"\[(CG|DG)#[1-9][0-9]*\]")
