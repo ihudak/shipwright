@@ -134,6 +134,11 @@ ARD (role separation: the ARD is the architect's) — a line:
 and surfaces it in the run's final report. A reviewer treats a violating artifact **with** a matching
 deviation record as *allowed-but-flagged* (the architect adjudicates), **without** one as a **BLOCKER**.
 
+**A departure is a person's choice, never the run's.** In `/design`, `/specify` and `/update-spec`, one nobody has chosen
+yet, a review's finding among them, is put to the user, the question's own text quoting the Rule and what departs from it:
+`choices: ["Keep the Rule (Recommended)", "Depart from it — recorded for the architect (you'll be prompted for why)"]`
+Only the second answer writes the line; on the first, the artifact is changed to keep the Rule.
+
 ## Consumers (informative)
 
 - `/create-ard` — reads the inherited PRD-level ARD on an Epic-level run (`epic: null` maps to PRD-level-only); `AD#N` = the invariants the newly-authored Epic-level `AD#N` must not contradict; `ard-reviewer` checks non-contradiction directly against the drafted file — no separate deviation-record path.
