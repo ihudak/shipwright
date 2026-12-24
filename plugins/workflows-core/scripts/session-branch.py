@@ -405,10 +405,11 @@ READS = frozenset((
     "check-attr", "check-ignore", "rev-parse", "rev-list", "merge-base", "merge-tree", "for-each-ref", "show-ref",
     "cherry", "patch-id", "hash-object", "reflog"))
 # The writes, the fetches and the calls that run nothing: plain git. read-tree and write-tree on a scratch index are
-# inert all the same (_command); read-tree stands here for the one that moves the checkout.
+# inert all the same (_command); read-tree stands here for the one that moves the checkout. pull is in neither: git's own
+# writes over a file the repository ignores, so git_bounded makes one by its two halves (_pulled).
 PLAIN = frozenset((
     "config", "remote", "symbolic-ref", "check-ref-format", "worktree", "merge-file", "branch", "update-ref",
-    "update-index", "add", "commit", "commit-tree", "restore", "switch", "fetch", "pull", "push", "ls-remote",
+    "update-index", "add", "commit", "commit-tree", "restore", "switch", "fetch", "merge", "push", "ls-remote",
     "read-tree"))
 
 # One inert read per repository and environment: the environment decides what the configuration holds. An entry here
@@ -2980,15 +2981,33 @@ def bring_changed(root, seconds, refs):
 
 
 def git_bounded(root, seconds, *args, bring=False, settings=()):
-    """_git_bounded's call; what a pull that ended other than 0 left, at the cap or by a signal too, is put back
-    (_move_ended)."""
+    """_git_bounded's call, or, for `pull --ff-only --no-rebase origin <branch>`, the pull's two halves (_pulled); what a
+    pull that ended other than 0 left, at the cap or by a signal too, is put back (_move_ended)."""
     before = _move_from(root, args)
     try:
-        r = _git_bounded(root, seconds, *args, bring=bring, settings=settings)
+        r = (_pulled(root, seconds, args[-1]) if args[0] == "pull"
+             else _git_bounded(root, seconds, *args, bring=bring, settings=settings))
     except NotRun:
         _move_ended(root, args, before, None)
         raise
     return _move_ended(root, args, before, r)
+
+
+def _pulled(root, seconds, name):
+    """A fast-forward pull of origin's <name>, capped at <seconds> as one call: the fetch, then the merge, since `git pull`
+    writes over a file the repository ignores without a word and takes no option that keeps it, where the merge refuses and
+    names the file. A <name> in full is fetched into the ref it is then merged from, so no other fetch of this clone can
+    come between the two; a plain one is merged as FETCH_HEAD has it. The CompletedProcess of the half that ended it."""
+    ref = re.sub("^refs/heads/", "refs/remotes/origin/", name)
+    until = time.monotonic() + seconds
+    try:
+        r = _git_bounded(root, seconds, "fetch", "origin", name if ref == name else "+%s:%s" % (name, ref))
+        if r.returncode == 0:
+            r = _git_bounded(root, max(0.0, until - time.monotonic()), "merge", "--ff-only", "--no-overwrite-ignore",
+                             "FETCH_HEAD" if ref == name else ref)
+    except NotRun as e:
+        raise NotRun(re.sub("^git (?:fetch|merge) ", "git pull ", str(e))) from None
+    return r
 
 
 def _git_bounded(root, seconds, *args, bring=False, settings=()):
