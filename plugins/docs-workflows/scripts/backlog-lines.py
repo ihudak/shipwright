@@ -10331,7 +10331,7 @@ def case_formatter_form_told(tmp):
 def case_formatter_stops_pinned(tmp):
     """The three commands whose Phase 0 step 9 reads check give its out-of-shape answer one line, the same but for its
     name, which turns on formatter; and /docs-audit, whose write their line sends the operator to, tests that write by
-    check, its shape and its unprotected keys."""
+    check, its shape, its unprotected keys and the ids it holds twice."""
     got = []
     for path, name in ((DW_PATH, "DOCS_WRITE"), (DV_PATH, "DOCS_VERIFY"), (DC_PATH, "DOCS_CAPTURE")):
         with open(path, encoding="utf-8") as fh:
@@ -10345,7 +10345,7 @@ def case_formatter_stops_pinned(tmp):
     with open(DA_PATH, encoding="utf-8") as fh:
         phase = fh.read().split("\n## Phase 5 ", 1)[1].split("\n## Phase 5.5 ", 1)[0]
     _eq(phase.count("backlog-lines.py\" check --repo '<top>'"), 1, "/docs-audit's Phase 5 runs check, once")
-    for word in ('`"shape": "ok"`', "`unprotected` empty", "`%s`" % IGNORE_LINE, "carry each comment Phase 0 held",
+    for word in ('`"shape": "ok"`', "`duplicates` empty", "`duplicates_outside_class` 0", "`unprotected` empty", "`%s`" % IGNORE_LINE, "carry each comment Phase 0 held",
                  "where `units` is another number"):
         _true(word in phase, "/docs-audit's Phase 5 names " + word)
 
@@ -14993,12 +14993,15 @@ def case_slot_comment_pinned(tmp):
     # Commit E's re-review's: an inline image whose ref holds a space is replaced whole, through its closing
     # parenthesis, its caption kept; <main/x.png> on the line after a lone [l]: is its destination, no HTML block
     # start; and a fence-like line indented five columns there is its destination too. And Commit F's check: a ) in
-    # a quoted title of such an image does not close it, and a quote never closed leaves its markup at ![alt].
+    # a quoted title of such an image does not close it, and a quote never closed leaves its markup at ![alt]. And lane
+    # WV's: a reference opening with / is a path from the site's root, and names a file of the static folder.
     program = dv[start + len(INLINE_LEAD):end]
     top = os.path.join(tmp, "top")
     os.makedirs(os.path.join(top, "docs"))
     os.makedirs(os.path.join(top, "assets"))
+    os.makedirs(os.path.join(top, "static", "img"))
     for made in (os.path.join(top, "assets", "x.png"), os.path.join(top, "docs", "b.png"),
+                 os.path.join(top, "static", "img", "a.png"),
                  os.path.join(tmp, "outside.png"), os.path.join(top, "docs", "f((1)).png")):
         with open(made, "wb") as fh:
             fh.write(b"\x89PNG")
@@ -15038,7 +15041,8 @@ def case_slot_comment_pinned(tmp):
                  + SLOT_COMMENT + "zd -->\n![a][d5] caption\n"
                  + SLOT_COMMENT + "ze -->\n![e1](a b.png) caption\n" + SLOT_COMMENT + "zf -->\n![a][e2]\n"
                  + SLOT_COMMENT + "zg -->\n![a][e3]\n" + SLOT_COMMENT + "zh -->\n![g](a b \"ti)tle\") cap\n"
-                 + SLOT_COMMENT + "zi -->\n![g](a b \"title) cap\n\n"
+                 + SLOT_COMMENT + "zi -->\n![g](a b \"title) cap\n"
+                 + SLOT_COMMENT + "zj -->\n![a](/img/a.png)\n" + SLOT_COMMENT + "zk -->\n![a](/img/none.png)\n\n"
                  + "[t]:" + " " * 130000 + "(\n\n<!--\n[hc]: b.png\n-->\n\n> [bq]: b.png\n\n[nl]:\n  TODO\n\n"
                  + "[d1]:\n```\n[x]: b.png\n```\n\n```\n> ```\n[d2]: b.png\n```\n\n"
                  + "<pre>" + "x" * 4100 + "\n\n[d3]: b.png\n</pre>\n\n- [d4]: TODO\n\n- a\n  - b\n\n    > [d5]: b.png\n\n"
@@ -15048,7 +15052,7 @@ def case_slot_comment_pinned(tmp):
     got = {}
     for slot in ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t",
                  "u", "v", "w", "x", "y", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z9", "za", "zb", "zc", "zd",
-                 "ze", "zf", "zg", "zh", "zi"):
+                 "ze", "zf", "zg", "zh", "zi", "zj", "zk"):
         ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, page, slot, top, "docs/slots.md", "docs"],
                              capture_output=True, timeout=30)
         got[slot] = (ran.returncode, ran.stdout.decode("utf-8", "replace").strip())
@@ -15061,15 +15065,15 @@ def case_slot_comment_pinned(tmp):
               "o": rep(30, "![TODO](TODO)", "TODO"), "p": rep(32, "![a](link.png)", "link.png"), "q": (0, "filled"),
               "r": (0, "filled"), "s": rep(38, "![a](../../outside.png)", "../../outside.png"),
               "t": rep(40, "![TODO](TODO)", "TODO"), "u": rep(42, '<img\n  src="TODO"\n  alt="x">', "TODO", 44),
-              "v": rep(46, "![a][lonely]{ width=3 }", "TODO", definition=[134, 134]),
+              "v": rep(46, "![a][lonely]{ width=3 }", "TODO", definition=[138, 138]),
               "w": rep(48, "![a][shared]", "TODO"), "x": (0, "filled"), "y": rep(53, "![a][incode]", None),
               "z1": (0, "filled"), "z2": (0, "filled"), "z3": (0, "filled"), "z4": rep(64, "![a][hc]", None),
-              "z5": (0, "filled"), "z6": rep(68, "![a][nl]", "TODO", definition=[102, 103]), "z7": (0, "1"),
+              "z5": (0, "filled"), "z6": rep(68, "![a][nl]", "TODO", definition=[106, 107]), "z7": (0, "1"),
               "z9": rep(74, "![a][d1]", None), "za": rep(76, "![a][d2]", None), "zb": rep(78, "![a][d3]", None),
               "zc": rep(80, "![a][d4]", "TODO"), "zd": rep(82, "![a][d5]", None),
-              "ze": rep(84, "![e1](a b.png)", None), "zf": rep(86, "![a][e2]", "main/x.png", definition=[127, 128]),
-              "zg": rep(88, "![a][e3]", "```b.png", definition=[130, 131]), "zh": rep(90, '![g](a b "ti)tle")', None),
-              "zi": rep(92, "![g]", None)},
+              "ze": rep(84, "![e1](a b.png)", None), "zf": rep(86, "![a][e2]", "main/x.png", definition=[131, 132]),
+              "zg": rep(88, "![a][e3]", "```b.png", definition=[134, 135]), "zh": rep(90, '![g](a b "ti)tle")', None),
+              "zi": rep(92, "![g]", None), "zj": (0, "filled"), "zk": rep(96, "![a](/img/none.png)", "/img/none.png")},
         "indented, tab-led, CRLF and column-0 comments match; text beside one, or none, prints 0; two of one prints 2;"
         " a resolving image opening the next line that is not blank prints filled, indented, CRLF, a blank line"
         " between, text after it, an <img> URL, a decoded reference and a reference-style image too; a placeholder,"
@@ -15080,7 +15084,7 @@ def case_slot_comment_pinned(tmp):
         " defined in a comment, and an <img> reaching another slot's comment, 1; a next-line definition, both lines;"
         " a reference-style image with no definition the reader finds, replaced, its ref null; a listed definition kept;"
         " an unparsed inline image replaced whole, a ) in its quoted title skipped, an unclosed quote leaving ![alt];"
-        " <main/x.png> and an indented fence-like line, destinations")
+        " <main/x.png> and an indented fence-like line, destinations; a path from the site's root, one of its static folder")
     for path in (DW_PATH, BR_PATH):
         with open(path, encoding="utf-8") as fh:
             _eq(fh.read().count(literal), 0, "%s holds the literal nowhere" % os.path.basename(path))
@@ -18741,6 +18745,7 @@ def case_image_save_link_fallback(tmp):
 # A line of each program that stands once in docs-capture.md, by which _dc_program finds the program holding it.
 DC_CONTENT = 'got = got if got == ("jpeg"'
 DC_HELD = 'KINDS = ("missing-note"'
+DC_HANDOFF = "at = [i for i, x in enumerate(ls) if re.match("
 DC_SHAPE = 'print(json.dumps({"hash": hashlib.sha256(raw).hexdigest(), "empty": empty}))'
 DC_CHANGE = 'cr = b"\\r" if x.endswith'
 DC_RETURN = 'def vals(s): return ([s["target"]]'
@@ -18944,7 +18949,8 @@ def case_image_content_sniffed(tmp):
     """docs-capture.md's content test, run from the command's own bytes under in-repo on eight copies: a PNG, a JPEG,
     a GIF87a, a GIF89a and a WebP header each read as its format and handed over; a text file named .png, an SVG,
     and a JPEG named .png each read as none, not handed over, in not_read -- the SVG's why svg, the others' content.
-    handed.json holds the three sets it prints."""
+    A ninth image, numbered in the folder and not taken, so with no copy, is no image of the capture, and is in not_read
+    and, by its name in the folder, in not_taken: no agent looked at it. handed.json holds the three sets it prints."""
     walk, idir = tempfile.mkdtemp(dir=tmp), tempfile.mkdtemp(dir=tmp)
     shots = [("01.png", "01-a.png", "png"), ("02.jpg", "02-b.jpg", "jpeg"), ("03.gif", "03-c.gif", "gif87a"),
              ("04.gif", "04-d.gif", "gif89a"), ("05.webp", "05-e.webp", "webp"), ("06.png", "06-x.png", "text"),
@@ -18955,7 +18961,7 @@ def case_image_content_sniffed(tmp):
     with open(os.path.join(walk, "folder.json"), "w", encoding="utf-8") as fh:
         json.dump({"account": None, "form": "notes", "dev": 1, "ino": 2,
                    "images": [{"number": int(n.split(".")[0]), "name": n, "file": f, "hint": None}
-                              for n, f, _ in shots]}, fh)
+                              for n, f, _ in shots + [("09.png", "09-i.png", None)]]}, fh)
     code, obj = _dc_run(DC_CONTENT, os.path.join(walk, "folder.json"), idir, "in-repo",
                         os.path.join(walk, "handed.json"))
     _eq(code, 0, "the content test ran")
@@ -18966,8 +18972,40 @@ def case_image_content_sniffed(tmp):
     with open(os.path.join(walk, "handed.json"), encoding="utf-8") as fh:
         hj = json.load(fh)
     _eq((hj["handed"], hj["not_read"], len(hj["capture"])),
-        (["01.png", "02.jpg", "03.gif", "04.gif", "05.webp"], [6, 7, 8], 8), "the three sets")
+        (["01.png", "02.jpg", "03.gif", "04.gif", "05.webp"], [6, 7, 8, 9], 8), "the three sets")
+    _eq(obj["not_taken"], ["09-i.png"], "the image with no copy")
     _eq({k: obj[k] for k in ("capture", "handed", "not_read")}, hj, "printed as handed.json holds them")
+
+
+def case_capture_handoff_spec(tmp):
+    """docs-capture.md's handoff program, run from the command's own bytes, adds walkthrough_spec to the planner's handoff
+    as its last key, a literal block scalar that reads back as evidence-contract's section 4, line for line, whether or
+    not the file ends in a line feed, and prints its count of lines. A second run, a handoff that is not there, and a
+    reference without section 5's heading write nothing, and exit 1, 2 and 1."""
+    with open(EC_PATH, encoding="utf-8") as fh:
+        ec = fh.read()
+    spec = ec[ec.index("\n## 4. ") + 1:ec.index("\n## 5. ") + 1]
+    path = os.path.join(tmp, "handoff.yml")
+    for head in ("unit: { id: U-1 }\ncanary: { count: 2 }\n", "unit: { id: U-1 }"):
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(head)
+        _eq(_dc_run(DC_HANDOFF, EC_PATH, path), (0, spec.count("\n")), "the count of its lines")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        kept, key, block = text.partition("walkthrough_spec: |\n")
+        _eq((kept, key != ""), (head.rstrip("\n") + "\n", True), "after the lines it held")
+        _true(all(ln.startswith("  ") or ln == "" for ln in block.split("\n")), "each line in the scalar")
+        _eq(re.sub("(?m)^  ", "", block), spec, "read back")
+        _eq(_dc_run(DC_HANDOFF, EC_PATH, path), (1, None), "a second run")
+        with open(path, encoding="utf-8") as fh:
+            _eq(fh.read(), text, "writes nothing")
+    _eq(_dc_run(DC_HANDOFF, EC_PATH, os.path.join(tmp, "absent.yml")), (2, None), "no handoff")
+    _true(not os.path.exists(os.path.join(tmp, "absent.yml")), "and none made")
+    short, bare = os.path.join(tmp, "ec.md"), os.path.join(tmp, "bare.yml")
+    for p, text in ((short, ec[:ec.index("\n## 5. ") + 1]), (bare, "unit: x\n")):
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    _eq((_dc_run(DC_HANDOFF, short, bare), _bytes_of(bare)), ((1, None), b"unit: x\n"), "a reference with no section 5")
 
 
 def case_capture_reader_slices_merged(tmp):
@@ -24753,7 +24791,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_image_save_hash_mismatch, case_image_save_link_fallback,
          case_capture_reader_draft_held, case_capture_reader_check_held, case_capture_reader_text_class,
          case_notes_draft_shape, case_notes_change_line, case_image_content_sniffed,
-         case_capture_reader_slices_merged, case_capture_reader_none_handed, case_capture_return_notes_held,
+         case_capture_handoff_spec, case_capture_reader_slices_merged, case_capture_reader_none_handed, case_capture_return_notes_held,
          case_quotes_settled,
          case_page_marker_wrapped, case_claim_marker_as_formatted, case_page_marker_removed,
          case_align_wizard, case_align_tie_break_left_latest, case_align_fixed_choice,
