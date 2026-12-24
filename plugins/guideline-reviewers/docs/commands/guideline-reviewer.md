@@ -19,7 +19,7 @@ Accessibility findings are reported in a machine-checkable vocabulary: each rule
 ## What it needs
 
 - One or more file or component paths (or a description of what to review).
-- **`python3` 3.11 on your `PATH`.** Before its review passes, the subagent runs this plugin's own heuristic scanner, `references/guidelines/check_guidelines.py`, over the code it reviews; its findings come from the bundled guidelines, not from your repository's tooling.
+- **`python3` 3.11 on your `PATH`.** Before its review passes, the subagent runs this plugin's own heuristic scanner, `references/guidelines/check_guidelines.py`, over the code it reviews; it checks against the bundled guidelines, not with your repository's tooling, and the subagent reports a line of it only once it has confirmed it in the code.
 - Nothing else — no `$SPECS_PATH`, no branch, no specs-repo preflight.
 
 The accessibility tooling below is **optional**. Nothing is installed, and a repo that configures none of it is reviewed exactly as if the step were not there.
