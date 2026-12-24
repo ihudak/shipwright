@@ -30,8 +30,8 @@ questions it held, are what this command gates on and packages.
 - **`--depends-on <BRD-KEY>`** (optional, repeatable) — declares a prerequisite BRD. Persisted
   additively to `brd-link.md`, never replacing what is already there. Any key at any level is
   admissible as the value, so a slice depending on a source-owning BRD and a slice depending on a
-  sibling express identically; the declarer is always the slice being packaged. Each resolved prerequisite's own files are copied into the bundle and marked *not
-  for re-review*, and each one whose decisions are not yet customer-reviewed is named to the
+  sibling express identically; the declarer is always the slice being packaged, whose own key is dropped with a warning. Each resolved prerequisite's own files are copied into the bundle, from the latest package of its that the default branch holds, and marked *not
+  for re-review* — the run stops with `BRD_PACKAGE_PREREQ_BUNDLE_CHANGED` where your checkout's copy of that package differs, with the command that puts it back — and each one whose decisions are not yet customer-reviewed is named to the
   customer under *what could still move* — the test read off its register as the default branch
   holds it, so a customer decision only your working tree holds does not count.
 
@@ -228,7 +228,8 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
 - **No repository, and no `$REPOS_PATH`.** Every commit this package cites was pinned and proven
   clean by `/prd-ground`; the repo→SHA table is read from that run's `baselines.md`, and the three
   pin-verification commands are handed to the customer's reviewer to run rather than re-run here.
-- **`python3`** — for one bundled script, standard library only: `scripts/bundle-scan.py`, which runs
+- **`python3`** — for the bundled scripts, standard library only: `scripts/git-read.py`, which makes the
+  run's reads of the specs repository from Phase 0 on, and `scripts/bundle-scan.py`, which checks the self-review's words in Phase 3, runs
   the plugin-free scan in Phases 6, 7 and 8 and the citation-resolution and set-resolution checks in Phase 8, and makes and names the bundle's copies in Phase 8 and lists its files for the handoff. Without it the run stops at its start, having written
   nothing, before any of the three checks.
 
@@ -304,7 +305,7 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 2 | What each package in the bundle is for | this BRD, plus each prerequisite package, marked *not for re-review*, and any prerequisite of one that this bundle does not hold, named as context not included |
 | 3 | Documents to review | the manifest, by its bundled filename, then every other document the bundle admits, by the bundled filename it carries — the names the manifest lists |
 | 4 | Code baselines and the verification procedure | `baselines.md`, with the three pin commands written out |
-| 5 | The single most important claim to verify first | the finding the most decisions rest on, else the most-relied-on open assumption, else the finding the most held `[C]` questions bear on — or a statement that none rests on one |
+| 5 | The single most important claim to verify first | the finding the most standing decisions rest on, never a superseded one, else the most-relied-on open assumption, else the finding the most held `[C]` questions bear on — or a statement that none rests on one |
 | 6 | Review scope | the ledger's dispositions — the rows this slice answers for, each orphan row (a claim the parent withdrew) as another BRD's, `<PARENT-KEY> [BR#n]`, not for review — plus every `in-scope` `[CDF#n]` |
 | 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` question set — strategic questions first, then proposals as a table, then the rest; every open `[AS#n]`; every escalated `[SR#n]` |
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
@@ -528,8 +529,9 @@ mark on it.
   identifiers of its own; whether each one actually lands is what the citation-resolution check
   below verifies.
 - **Phase 7 — the delivery note's 200-word ceiling.** A ceiling, not a target. Over it, the note is
-  shortened and re-rendered; the two facts that are never trimmed are which file is the prompt and
-  which file comes back.
+  shortened and re-rendered; the two facts that are never trimmed are which file is the prompt, by its
+  name in the bundle, and which file comes back. On the repository route the note gives the specs
+  repository's address with any credential in it left out.
 - **Phase 7 — the review comes back the way the bundle went out.** On the repository route the note
   asks the customer to commit their review beside the bundle, under the exact name the prompt gives
   it, on a branch of their own with a pull request — changing nothing else, since a change they want

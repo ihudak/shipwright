@@ -752,7 +752,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    `brd/`, never a run assumed to have written them; and, where it holds neither,
    `Run '/product-workflows:prd-ground <BRD-KEY>', which writes the grounding, and merge its
    handoff`. The directory is removed, `command rm -rf --
-   "<the path mktemp printed>"`, where Phase 8 removes its working directory, and by every stop after
+   "<the path mktemp printed>"`, once the *Final report* is printed, and by every stop after
    this step, before it reports.
 9. **Do not re-gate allocation.** Read `coverage-ledger.md`'s landed copy (step 8a) for the review-scope part of the prompt
    and for the final report's ledger line, but do not gate on it: `/brd-interview` already refused to
@@ -956,7 +956,17 @@ For every declared prerequisite (this run's plus any already on file):
    `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), so such a `[CD#n]` on file is the
    only evidence a review actually came back. One taken `contract` records an answer the customer gave in a contract document before any package (§10 there), which reviewed none of that folder's positions, so a register whose only `[CD#n]` records are taken `contract` is not customer-reviewed. Anything less — an open round, a package that was sent
    and not answered, a folder with `[VD#n]` records only — is **not** customer-reviewed.
-3. Found → look for its own most recent `bundle-<YYYYMMDD>/`. Present → its own files are copied
+3. Found → look for its own most recent `bundle-<YYYYMMDD>/`, **as landed**: the latest of that form
+   among the names `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<its folder>/" 2>/dev/null`
+   prints, `<its folder>` relative to `$SPECS_PATH` — on a specs tree that is no git repository, the
+   latest its folder holds. Where the folder holds a later one, or one where that ref holds none, print `Landed copy:
+   <path> is not on the default branch — not copied in; merge it first for this package to carry it`.
+   Its files are copied from the folder, so the folder has to hold that bundle as the ref does: where
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --name-only --no-renames "<default-ref>" -- "./<path>" 2>/dev/null`
+   (*Git reads* settles a file a filter covers) or the same script's `ls-files --others -- "./<path>/<PREREQ-KEY>-*"` prints a file, `<path>` the bundle's, stop:
+   `BRD_PACKAGE_PREREQ_BUNDLE_CHANGED: <PREREQ-KEY>'s <path> is not, in this checkout, the package the default branch holds, and a package is copied in as it was built. Move any file you added or changed there out of that folder, put the default branch's copy back with the command beneath this message, then re-run '/product-workflows:brd-package <BRD-KEY>'. No package was built.`,
+   and beneath it `git -C "<SPECS_PATH>" restore --source=<default-ref> --staged --worktree -- "<path>"`.
+   Present → its own files are copied
    into this bundle by the *Assemble the bundle* phase (rule 5) and marked **not for re-review**. Absent → record
    `<PREREQ-KEY> — no package on file; nothing to copy in`, and say so in the prompt's part naming
    what each package in the bundle is for, rather than referring the customer to a package they were
@@ -1348,7 +1358,7 @@ so does each part's own text below.
 |---|---|---|
 | 1 | Setup | the tier; the fixed capability line, locating instruction and OS note below |
 | 2 | What each package in the bundle is for | this BRD, plus each prerequisite package copied in, marked *not for re-review*, and, beside one whose own package rested on a prerequisite this bundle does not hold, that prerequisite named as context not included (*Assemble the bundle* rule 5) |
-| 3 | Documents to review | the manifest, by its bundled filename, then every other document `bundle-packaging.md` §1.1 admits **except the rendered prompt itself** — §1.1's first row, which is the document the reviewer is reading and not one it sends them to — each by the bundled filename *Assemble the bundle* rule 1 gives it. The manifest still lists the prompt, because it maps what the bundle carries; the two therefore differ by exactly that one entry, by design. **No check reaches that difference** — `bundle-packaging.md` §7's relation 1 is scoped to parts restated from identified records and relation 2 compares the manifest with the bundle, so neither compares this part with the manifest — which is why the rule is written here rather than left for a gate to catch |
+| 3 | Documents to review | the manifest, by its bundled filename, then every other document `bundle-packaging.md` §1.1 admits **except the rendered prompt itself** — §1.1's first row, which is the document the reviewer is reading and not one it sends them to — each by the bundled filename *Assemble the bundle* rule 1 gives it. The manifest still lists the prompt, because it maps what the bundle carries, and does not list itself; the two therefore differ by exactly those two entries, by design. **No check reaches that difference** — `bundle-packaging.md` §7's relation 1 is scoped to parts restated from identified records and relation 2 compares the manifest with the bundle, so neither compares this part with the manifest — which is why the rule is written here rather than left for a gate to catch |
 | 4 | Code baselines and the verification procedure | `grounding/baselines.md`, with the three commands written out |
 | 5 | The single most important claim to verify first | the register, the findings and the held `[C]` entries, by the rule below |
 | 6 | Review scope | `coverage-ledger.md` dispositions, `brd/brd-inventory.md`, and every `in-scope` `[CDF#n]` |
@@ -1471,11 +1481,14 @@ better section 1 than one who is told nothing.
 
 **Part 5 — the single most important claim to verify first.** Exactly one, chosen mechanically:
 the `[CG#n]`/`[DG#n]` finding cited in the `evidence` list of the greatest number of `[VD#n]`
-records; ties broken in favour of the finding whose falsity would reopen the most `[BR#n]` rows, and
-then by lowest id so the choice is reproducible. Where the register cites no finding at all, the
+records reading `open`, `decided` or `reopened`. **A cited finding reading `SUPERSEDED` is never
+named**: it counts for each live finding of its kind whose `claim` names the same requirement, or for
+nothing where there is none, here and in the held entries' branch below, since its lines were read at
+a commit part 4 may no longer pin. Ties are broken in favour of the finding whose falsity would reopen the most `[BR#n]` rows, and
+then by lowest id so the choice is reproducible. Where that counts no finding at all, the
 most-depended-on open `[AS#n]` takes the slot, marked as an assumption rather than a finding. Where
-it holds no `[VD#n]` citing a finding and no open `[AS#n]` — a register holding only its header
-line, whose package carries `[C]` questions alone — the finding named on the greatest number of held
+the register gives neither — one holding only its header
+line, whose package carries `[C]` questions alone, among them — the finding named on the greatest number of held
 `[C]` entries' `- **Findings:**` lines in `interview/customer-questions.md` takes the slot
 (`/product-workflows:brd-interview`, *Hold every `[C]`*, which pins that line so this branch can be
 worked mechanically; an entry written before 3.7.0 carries none, and its findings are read from its
@@ -1987,9 +2000,10 @@ body. **It is not part of the bundle** (`bundle-packaging.md` §4): it is the em
 document, and a copy of it inside the bundle would be a second, divergent statement of what was
 sent. The *Assemble the bundle* phase does not copy it in, and the manifest does not list it.
 
-It states only: which BRD this is; **how the customer gets the bundle**, shaped by the route just settled (`bundle-packaging.md` §4) — on the **repository** route, the repository to pull, the committed `bundle-<YYYYMMDD>/` directory by path, and the instruction to open the prompt file there and paste it; on the **archive** route, what is attached. This is the one document that names a delivery route, and the only one that may: it is written to a customer whose situation the operator knows, where the prompt is handed on to a reader the run cannot see (§5); which repositories, at which commits — one clause per repository, written ``the `<repo>` repository at commit `<commit>` ``, `<repo>` the repository's slug exactly as its baselines entry records it — never a path — and `<commit>` that entry's commit, whole or abbreviated to seven characters or more, which *Assemble the bundle* rule 9 pairs with the bundle's baselines (`bundle-packaging.md` §7.1, relation 3); **which
-file is the prompt** — the one file to paste; **which file comes back** — the one file to send,
-named exactly, and, on the **repository** route, where it goes: committed into the folder that holds `bundle-<YYYYMMDD>/`, under exactly that name, on a branch of the customer's own with a pull request against the default branch, changing nothing else — a correction the customer wants made to the package goes in the review's section 12, never into the bundle — or, where they cannot push, sent back instead (`bundle-packaging.md` §5, *The review comes back the way the bundle went out*); any prerequisite whose decisions are still provisional and that positions and assumptions resting on
+It states only: which BRD this is; **how the customer gets the bundle**, shaped by the route just settled (`bundle-packaging.md` §4) — on the **repository** route, the repository to pull — as `Skill(skill: "workflows-core:origin-url", args: "<$SPECS_PATH's value>")` prints it, never as git does, since that URL can carry a credential, or, where it prints `none` or `unknown`, by its folder's name — the committed `bundle-<YYYYMMDD>/` directory by path, and the instruction to open the prompt file there and paste it; on the **archive** route, what is attached. This is the one document that names a delivery route, and the only one that may: it is written to a customer whose situation the operator knows, where the prompt is handed on to a reader the run cannot see (§5); which repositories, at which commits — one clause per repository, written ``the `<repo>` repository at commit `<commit>` ``, `<repo>` the repository's slug exactly as its baselines entry records it — never a path — and `<commit>` that entry's commit, whole or abbreviated to seven characters or more, which *Assemble the bundle* rule 9 pairs with the bundle's baselines (`bundle-packaging.md` §7.1, relation 3); **which
+file is the prompt** — the one file to paste, by the name it carries in the bundle,
+`<BRD-KEY>-customer-review-prompt-<YYYYMMDD>.md`; **which file comes back** — the one file to send,
+named exactly as part 10 of the prompt names it, and, on the **repository** route, where it goes: committed into the folder that holds `bundle-<YYYYMMDD>/`, under exactly that name, on a branch of the customer's own with a pull request against the default branch, changing nothing else — a correction the customer wants made to the package goes in the review's section 12, never into the bundle — or, where they cannot push, sent back instead (`bundle-packaging.md` §5, *The review comes back the way the bundle went out*); any prerequisite whose decisions are still provisional and that positions and assumptions resting on
 it could move (D20); and anything else that must not sit buried inside a document. The two bolded
 items are bolded in the rendered note too — the repository route's return instruction is part of that item and is not trimmed either — because the single most common failure of this loop is a
 reviewer who reads the documents, forms a view, and writes it into an email of their own devising —
@@ -2516,8 +2530,9 @@ the path now exists, and otherwise naming `mkdir`'s error.
 Otherwise move every entry of the working directory into the target — `command mv -- "<the path
 mktemp printed>"/* "<BRD-dir>/bundle-<YYYYMMDD>"/`, every bundled name starting with its key, so the
 glob misses none, and the glob handing `mv` each name as an argument, never as text the shell reads
-again, so a name holding `$(` is moved as it stands — and remove the now-empty working directory,
-the `place` call's plan directory and record, and Phase 0 step 8a's landed-copy directory. Where the move fails, remove
+again, so a name holding `$(` is moved as it stands — and remove the now-empty working directory and
+the `place` call's plan directory and record; Phase 0 step 8a's landed copies stay, for the Final
+report. Where the move fails, remove
 `<BRD-dir>/bundle-<YYYYMMDD>`, which this run's own `mkdir` created, so nothing of another run's is
 in it, and the working directory, and stop, naming the error: a move between file systems copies
 before it deletes, and a copy cut off part-way is the partial bundle this order exists to prevent.
@@ -2883,3 +2898,5 @@ resolves a parent's delegated rows, so on a slice this line also reads the paren
 `coverage-ledger.md`. So a slice's line reports zero delegated only when its parent withdrew none of
 its claims — provisional, committed, or settled here before the parent re-allocated it, the three
 routes to an orphan row (§2) — never as a property of being a slice.
+
+Then remove Phase 0 step 8a's landed copies, as that step says.
