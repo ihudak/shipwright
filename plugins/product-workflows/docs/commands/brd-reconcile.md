@@ -456,7 +456,7 @@ Each answers one of six things, and is matched against what is on file for it.
 | a `[C]` question, by its round and position | the `[C]` question set `/brd-interview` held |
 | an `[AS#n]` | every open assumption in the register |
 | an `[SR#n]` | a self-review finding `/brd-package` disposed `escalated-to-customer` |
-| a `[BR#n]` the slice claims | a row saying what the customer wants of it: section 4's `corrected` and `withdrawn`, or any other |
+| a `[BR#n]` the slice claims | a row saying what the customer wants of it: section 4's `corrected` and `withdrawn`, or any other; on one your package says you will still not build, `confirmed` too, which is their agreement; and a row that rejects your decision not to build it |
 | a `[VD#n]` | a row that rejects or amends one of your decisions, or accepts one you have decided again since |
 | a missing requirement | section 4's `missing` rows, and any other row that says the package left one out |
 
