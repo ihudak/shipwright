@@ -1018,7 +1018,7 @@ open-questions heading under its story or its criterion, so a gap written at the
 the neighbouring criterion's. Placing them there is also what keeps the header's `- **Open questions**: N` count honest.
 **A `decided` record whose `chosen` is `the finding stands` or `still not built`
 (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1) decides nothing to build**: it is read
-for context, and is no input, no statement of the specification and no entry in a list of what is unconsumed; a requirement we answered `still not built` is out of scope. **A `decided` `[CD#n]` that rejects an `implementation` `[VD#n]` — one its `Reopened` paragraph names,
+for context, and is no input, no statement of the specification and no entry in a list of what is unconsumed; a requirement we answered `still not built` is out of scope, and one we answered `build it` is in. **A `decided` `[CD#n]` that rejects an `implementation` `[VD#n]` — one its `Reopened` paragraph names,
 the record that replaced that one, or one whose `statement` names the `[VD#n]` and whose `chosen` is
 `not as the package states` — is no input on its own.** While that
 `[VD#n]` reads `reopened`, name both in one open question. Once the team has decided it again, and the
@@ -1068,7 +1068,7 @@ command did before this feature — grounding is optional to this command and no
 ground a spec statement nor be marked `consumed_by` anything. Carry only findings that hold one, and
 name any offered that was dropped for want of an outcome. One whose `outcome` is `unprovable` is
 carried as inconclusive, and said to be so wherever it is cited: its second check settled nothing,
-so nothing is fixed on it alone. **A finding that a `decided` `[VD#n]` of any altitude says does not hold**, by a `statement` that opens `Finding [CG#n] does not hold`, or `[DG#n]` in its place (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), **is cited only with what that record says holds instead**; so is the one that replaced it, while it reads the same.
+so nothing is fixed on it alone. **A finding that a `decided` `[VD#n]` of any altitude says does not hold**, by a `statement` that opens `Finding [CG#n] does not hold`, or `[DG#n]` in its place (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), **is cited only with what that record says holds instead**; so is the one that replaced it, while it reads the same. That record is settled, and it is no statement of its own: it grounds one as a finding does, and takes this command's `consumed_by` where it is cited and of this command's altitude.
 
 **A `will-change` finding names a prerequisite decision that overturns it, where one is recorded**
 (`workflows-core:grounding-format` §5). Record it as a `- [ ]` open question naming the finding. **On
