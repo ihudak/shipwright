@@ -1878,8 +1878,8 @@ changed finding is, and raised in the next round opened, once every round is clo
   on a customer decision that answered none (`decision-register-format.md` §1), asks whether the
   requirement or the position holds as the package states it, saying how it states it, or, for a
   requirement the package left out, whether they still want it, with the record's own pair as the
-  options — and **is put against the current findings**: every finding of its `evidence` that does not read
-  `SUPERSEDED`, as it stands, and every successor of one that does (*A superseded finding's
+  options, each said beside it in words — and **is put against the current findings**: every finding
+  of its `evidence` that does not read `SUPERSEDED`, as it stands, and every successor of one that does (*A superseded finding's
   successors*, above), each with its verdict and horizon. For a `[C]` those are its
   `- **Findings:**` line;
 - **quotes every `Reopened <YYYYMMDD>:` paragraph on the record** as context, with what the record
