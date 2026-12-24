@@ -15,7 +15,7 @@ Known defects, batch K5. With `workflows-core` 1.144.1; nothing stops where one 
 
 ### Fixed
 
-- **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: a requirement's row, a question or a decision with such a name could then not be found, or the script ended with an error. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
+- **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: the look at a package, a split, a proposal or a promotion then ended with an error on such a name. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
 
 ## [3.111.1] — 2026-12-24
 
