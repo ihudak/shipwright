@@ -504,10 +504,12 @@ def _check_lines(plan):
 
     for key, names in plan["looked"]["repos"].items():
         if names and not _code(plan, key):
+            away = [name for name in names if name != plan["here"]]  # where this run has not looked for them
+            where = "a checkout of " + _and(away) if away != names else "a checkout of each" if away[1:] else \
+                "that repository's checkout"
             out.append("The code of %s is in %s: no pull request of it is recorded here, so its checks, conformance and the "
-                       "security scan, were not looked at.%s" % (
-                           key, _and(names), "" if left(key) else " Run %s %s in %s to look for its branches." % (
-                               COMMAND, key, "that repository's checkout" if len(names) == 1 else "a checkout of each")))
+                       "security scan, were not looked at.%s" % (key, _and(names), "" if left(key) or not away else
+                                                                 " Run %s %s in %s to look for its branches." % (COMMAND, key, where)))
     return out
 
 
