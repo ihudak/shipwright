@@ -115,8 +115,9 @@ def _repo(tmp, data, name="top", branch="main"):
     return top
 
 
-def _branch_with(top, name, data, start="main"):
-    """A branch `name` cut from `start` whose one commit sets the backlog to `data` (None removes it); HEAD stays."""
+def _branch_with(top, name, data, start="main", date=None):
+    """A branch `name` cut from `start` whose one commit, dated `date` where one is given, sets the backlog to `data`
+    (None removes it); HEAD stays."""
     head = _fx(top, "symbolic-ref", "--short", "HEAD").strip()
     _fx(top, "switch", "-q", "-c", name, start)
     if data is None:
@@ -124,7 +125,7 @@ def _branch_with(top, name, data, start="main"):
     else:
         _put(top, data)
         _fx(top, "add", "-A")
-    _fx(top, "commit", "-qm", "backlog on a branch")
+    _fx(top, "commit", "-qm", "backlog on a branch", date=date)
     _fx(top, "switch", "-q", head)
 
 
@@ -645,14 +646,23 @@ def case_moved_on_branch(tmp):
 
 
 def case_ref_name_outside_class(tmp):
+    """A ref whose short name is outside the branch class, docs/#12-orders among them, is read as any ref is, and named
+    by OUTSIDE_NAME alone wherever it moved a unit or cannot be read, each time its own entry; names_outside_class
+    still counts it."""
     top = _repo(tmp, MINI)
-    _branch_with(top, "x$(id)", DRAFTED)
-    code, out, err = _moved(top, "U-001")
-    _eq((code, err), (0, ""))
-    _eq(_obj(out), {"moved": {}, "unreadable": [], "base": {"moved": {}, "unreadable": [], "presumed": {}, "why": {},
-                                                            "dropped": []},
-                    "read": 0, "more": 0, "names_outside_class": 1})
-    _true("$(" not in out + err and "x$" not in out + err, "the name is printed nowhere")
+    _branch_with(top, "x$(id)", DRAFTED, date=1700000000)
+    _branch_with(top, "docs/#12-orders", DRAFTED, date=1700000100)
+    _branch_with(top, "docs/named", DRAFTED, date=1700000200)
+    base = {"moved": {}, "unreadable": [], "presumed": {}, "why": {}, "dropped": []}
+    for own in (False, True):
+        code, out, err = _moved(top, "U-001", own_moves=own)
+        _eq((code, err), (0, ""))
+        _eq(_obj(out), {"moved": {"U-001": ["docs/named", OUTSIDE_NAME, OUTSIDE_NAME]}, "unreadable": [], "base": base,
+                        "read": 3, "more": 0, "names_outside_class": 2})
+        _true(not any(s in out + err for s in ("$(", "x$", "#12")), "the names are printed nowhere")
+    _branch_with(top, "bad(shape)", MINI.replace("status: missing", "status: Drafted!"), date=1700000300)
+    got = _obj(_moved(top, "U-001")[1])
+    _eq((got["unreadable"], got["names_outside_class"]), ([OUTSIDE_NAME], 3), "one that cannot be read")
 
 
 def case_ref_unreadable(tmp):
@@ -1783,7 +1793,7 @@ def case_moved_past_landed_refs(tmp):
 def case_own_moves_unchanged_without_flag(tmp):
     """Without --own-moves, moved prints what it printed before the flag existed, byte for byte, with the `base` member
     B48 added and its presumed, why and dropped, which F2 added: every key, a moved unit, an unreadable ref and a name
-    outside the class, pinned to a literal."""
+    outside the class, its ref read as any other and here moving nothing, pinned to a literal."""
     top = _open_draft_repo(tmp)
     _branch_with(top, "bad-shape", DRAFTED.replace("    roles: [customer]\n", "    roles: |\n"))
     _branch_with(top, "x$(id)", DRAFTED)
@@ -1808,7 +1818,7 @@ def case_own_moves_unchanged_without_flag(tmp):
              '    "why": {},\n'
              '    "dropped": []\n'
              '  },\n'
-             '  "read": 3,\n'
+             '  "read": 4,\n'
              '  "more": 0,\n'
              '  "names_outside_class": 1\n'
              '}\n', "stdout, byte for byte")
@@ -4380,6 +4390,44 @@ def case_walk_new_canonical(tmp):
     code, out, err = _wcall("walk-new", top, "--from", _json_file(tmp, spec, "none.json"), wid="U-002")
     _eq((code, err), (0, ""), "no preconditions")
     _true(_prot("preconditions: []\nsteps:\n") in _wget(top, "U-002").decode("utf-8"), "preconditions: []")
+
+
+def case_walk_new_no_hard_link(tmp):
+    """On a file system that makes no hard link, exFAT or some shared folders, walk-new creates the walkthrough
+    exclusively instead: created, its bytes the canonical file's, nothing left beside it, whichever error the link
+    gives; a second one is refused, exists, and so is a file another hand placed before the create, which stands. A
+    link failing otherwise is exit 2, nothing written, and so is a write of that create that fails."""
+    top = os.path.join(tmp, "top")
+    os.makedirs(os.path.join(top, BACKLOG_DIR))
+    src = _json_file(tmp, NEW_SPEC)
+    folder = os.path.join(top, BACKLOG_DIR, WALK_DIR)
+
+    def new(wid, link):
+        return _with("link", link, lambda: _wcall("walk-new", top, "--from", src, wid=wid), module=os)
+    codes = ("EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV")  # by name, never by the set under test
+    for k, name in enumerate(codes, 1):
+        wid, code = "U-00%d" % k, getattr(errno, name)
+        got, out, err = new(wid, _link_raising(code))
+        _eq((got, err), (0, ""), name)
+        _eq(_obj(out), {"created": True, "steps": [1, 2, 3]})
+        _eq(_wget(top, wid).decode("utf-8"), NEW_TEXT.replace("U-001", wid, 1), "the canonical file")
+        _eq(_obj(new(wid, _link_raising(code))[1]), {"refused": "exists", "line": None, "reason": None})
+    names = ["U-00%d.yml" % k for k in range(1, len(codes) + 1)]
+    _eq(sorted(os.listdir(folder)), names, "no file left beside them")
+
+    def place():
+        with open(os.path.join(folder, "U-009.yml"), "wb") as fh:
+            fh.write(b"theirs\n")
+    got, out, err = new("U-009", _link_raising(errno.EPERM, place))
+    _eq((got, _obj(out)), (3, {"refused": "exists", "line": None, "reason": None}), "another hand's file")
+    _eq(_wget(top, "U-009"), b"theirs\n", "it stands")
+    os.unlink(os.path.join(folder, "U-009.yml"))
+    _eq(new("U-009", _link_raising(errno.EIO))[0], 2, "a link failing otherwise")
+
+    def failing(fd, data):
+        raise OSError(errno.ENOSPC, "no space")
+    _eq(_with("_rd_write", failing, lambda: new("U-009", _link_raising(errno.EPERM)))[0], 2, "the write failing")
+    _eq(sorted(os.listdir(folder)), names, "nothing left")
 
 
 def case_walk_new_from_refused(tmp):
@@ -8517,6 +8565,55 @@ def _link_raising(code, before=None):
     return link
 
 
+def _place_in(top, rel, copy, state, link=None):
+    """The image program's place, run in this process from backlog-run.md's bytes, os.link replaced by `link` where one
+    is given: its exit."""
+    real, argv = os.link, sys.argv
+    try:
+        os.link, sys.argv = link or real, ["-c", "place", top, rel, copy, state]
+        exec(compile(_image_program(), BR_PATH, "exec"), {"__name__": "__main__"})
+    except SystemExit as e:
+        return e.code
+    finally:
+        os.link, sys.argv = real, argv
+
+
+def case_image_place_link_fallback(tmp):
+    """place puts a new image at its path, making the folders on the way: linked there, or, where the file system
+    makes no hard link, created there exclusively instead. Exit 0, the copy's bytes at the path, nothing left beside it.
+    A file another hand placed before the create stands, exit 1; and a link failing otherwise places nothing, exit 1, nor
+    does a create that cannot be finished, the disk full: the half-written image is removed."""
+    copy = os.path.join(tmp, "img-1")
+    with open(copy, "wb") as fh:
+        fh.write(b"\x89PNG\r\n\x1a\n" * 9000)  # more than one block
+    for k, code in enumerate([None] + sorted(NO_HARD_LINK)):
+        top = os.path.join(tmp, "top-%d" % k)
+        os.makedirs(top)
+        what = "a link" if code is None else errno.errorcode[code]
+        _eq(_place_in(top, "docs/assets/U-1/a.png", copy, "absent", None if code is None else _link_raising(code)), 0, what)
+        folder = os.path.join(top, "docs", "assets", "U-1")
+        _eq((_bytes_of(os.path.join(folder, "a.png")), os.listdir(folder)), (_bytes_of(copy), ["a.png"]), what)
+    theirs = os.path.join(folder, "b.png")
+
+    def hand():
+        with open(theirs, "wb") as fh:
+            fh.write(b"theirs")
+    _eq(_place_in(top, "docs/assets/U-1/b.png", copy, "absent", _link_raising(errno.EPERM, hand)), 1, "another hand's")
+    _eq((_bytes_of(theirs), sorted(os.listdir(folder))), (b"theirs", ["a.png", "b.png"]), "it stands")
+    _eq(_place_in(top, "docs/assets/U-1/c.png", copy, "absent", _link_raising(errno.EIO)), 1, "a link failing otherwise")
+    _eq(sorted(os.listdir(folder)), ["a.png", "b.png"], "nothing placed")
+    real, calls = os.fsync, []
+
+    def full(fd):
+        calls.append(fd)
+        if len(calls) == 2:  # the first is the file made beside the path, the second the image created at it
+            raise OSError(errno.ENOSPC, "no space")
+        return real(fd)
+    _eq(_with("fsync", full, lambda: _place_in(top, "docs/assets/U-1/d.png", copy, "absent", _link_raising(errno.EPERM)),
+              module=os), 1, "the create not finished")
+    _eq((len(calls), sorted(os.listdir(folder))), (2, ["a.png", "b.png"]), "no half-written image left")
+
+
 def _save_left(folder):
     """The folder's names besides its screenshots, in order."""
     return sorted(n for n in os.listdir(folder) if n not in SHOTS)
@@ -8619,7 +8716,7 @@ def case_image_save_hash_mismatch(tmp):
 def case_image_save_link_fallback(tmp):
     """Where the file system takes no hard link, save creates notes.md exclusively instead. Run in this process from
     backlog-run.md's bytes, os.link raising EPERM, EOPNOTSUPP, ENOTSUP -- EOPNOTSUPP's value on Linux, its own on
-    macOS -- or EXDEV: saved, exit 0, the bytes equal, no .dc-notes- file left. A notes.md placed meanwhile, before
+    macOS --, ENOSYS or EXDEV: saved, exit 0, the bytes equal, no .dc-notes- file left. A notes.md placed meanwhile, before
     the create: exists, exit 1, its bytes unchanged. After a good link, a temporary file already gone when save
     removes it is no failure: saved. The read-back made to see other bytes -- another writer renaming a file over
     notes.md after the fallback's create, and after a real link -- exits 3, printing nothing, notes.md left as it
@@ -8640,7 +8737,7 @@ def case_image_save_link_fallback(tmp):
         return _save_fixture(sub)
 
     for name, code in (("EPERM", errno.EPERM), ("EOPNOTSUPP", errno.EOPNOTSUPP), ("ENOTSUP", errno.ENOTSUP),
-                       ("EXDEV", errno.EXDEV)):
+                       ("ENOSYS", errno.ENOSYS), ("EXDEV", errno.EXDEV)):
         folder, draft, devino, digest = fixture()
         _eq(_save_in(folder, draft, devino, digest, link=_link_raising(code)), (0, "saved\n"), name)
         _eq(_bytes_of(os.path.join(folder, "notes.md")), _bytes_of(draft), "the bytes equal")
@@ -14762,7 +14859,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_walk_record_escapes, case_walk_record_markup_is_text, case_walk_record_replaces_block_result,
          case_walk_record_multiline_refused, case_walk_record_missing_observed_refused,
          case_walk_record_note_on_confirmed_refused, case_walk_record_step_absent, case_walk_new_canonical,
-         case_walk_new_from_refused, case_walk_append_after_last, case_walk_append_no_steps,
+         case_walk_new_no_hard_link, case_walk_new_from_refused, case_walk_append_after_last, case_walk_append_no_steps,
          case_walk_symlink_refused, case_walk_bad_args, case_walk_changed_while_reading,
          case_walk_changed_after_write, case_walk_counts, case_id_class_matches_walkthrough_flag,
          case_id_class_bad_args, case_walk_stamp_page_bounded, case_walk_flow_duplicate_key_out,
@@ -14793,7 +14890,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_walk_check_no_image_unchanged, case_walk_new_from_record, case_walk_new_record_step_refused,
          case_walk_new_record_absent, case_walk_new_record_out_of_form, case_walk_new_unchanged_without_new_keys,
          case_walk_ec_captured_example_in_shape, case_walk_capture_keys_pinned, case_capture_image_path_pinned,
-         case_image_save_writes, case_image_save_refuses_existing, case_image_save_refuses_moved_folder,
+         case_image_place_link_fallback, case_image_save_writes, case_image_save_refuses_existing, case_image_save_refuses_moved_folder,
          case_image_save_hash_mismatch, case_image_save_link_fallback,
          case_capture_reader_draft_held, case_capture_reader_check_held, case_capture_reader_text_class,
          case_notes_draft_shape, case_notes_change_line, case_image_content_sniffed,
