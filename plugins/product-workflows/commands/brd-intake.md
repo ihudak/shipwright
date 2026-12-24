@@ -51,6 +51,7 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
 3. **Reject a PDF — do not convert it.** If the resolved source does not end in `.md`/`.markdown`
    (a PDF, a Word document, a slide deck, any non-markdown source), **stop**:
    `BRD_INTAKE_NEEDS_MARKDOWN: the source must be markdown — convert it first, and check the conversion. It becomes the immutable record every [BR#n] anchors into.`
+   For a Word document (`.docx`) print beneath the message `For a Word document, the command below, run in its folder, converts it and keeps its pictures:` and, on a line of its own, `pandoc './<name>.docx' -t gfm --extract-media=. -o './<name>.md'`, `<name>` the document's own name without its extension, each `'` in it written `'\''`.
    The reason this is a hard stop rather than a best-effort conversion: once intaken, `brd/source/`
    is never edited again (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1), and every `[BR#n]`
    locates itself inside that text by `source_anchor`. An unchecked machine conversion — a dropped
