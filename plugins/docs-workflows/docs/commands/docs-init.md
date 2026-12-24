@@ -59,7 +59,7 @@ flowchart TD
 | 0 — Resolve and validate | Strip flags; resolve the target and report the rung; run the specs-repo preflight; establish a writable git work tree or offer to create one; refuse a directory carrying a docs signal. |
 | 1 — Model routing | Classify MODERATE and record the routing block. The review model is pinned to the Opus chain regardless (unless `--enforce-model` pins another). |
 | 2 — Source repos and toolchain preflight | Confirm the portal's code repositories — recorded at Phase 6 as `source_repos[]`, read by `/docs-audit`, `/docs-brand`, `/docs-drift` and the backlog runs — plus product name, version and toolchain. |
-| 2.5 — Branch | Bring the default branch up to date, test again for a docs signal, and create the branch, **before the scaffold writes anything**, behind a clean-tree check that is only meaningful ahead of the first write. |
+| 2.5 — Branch | Check for uncommitted changes, bring the default branch up to date, test again for a docs signal, and create the branch, **before the scaffold writes anything**. |
 | 3 — Scaffold | Write the tree, the stubs, the generated navigation, both build configs, the visibility markers, and the CI workflow, resolving every substitution including the pinned Vale release. |
 | 4 — Vale | Create `.gitignore` or append the lines an existing one lacks; write `requirements-docs.txt` and `.vale.ini`, run `vale sync`, and seed the vocabulary with the product name and stub words. |
 | 5 — Branding | Run `/docs-brand --inline` on the new repo unless `--no-brand`. Its diff and contrast finding join this run's review and PR; if it cannot brand, the run continues as if `--no-brand` and says why. |
