@@ -95,17 +95,19 @@ Its JSON: where `stopped` is true, the run ends before its work, as your command
 ### `locate`
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "${SPECS_PATH-}" locate --command /<name> --key <K> …
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "${SPECS_PATH-}" locate --command /<name> <--key <K> | --path='<path>'> …
 ```
 
 - `--command /<name>` — as *The call* gives it.
-- `--key <K>` — the key your stop's text names, as `read-key` read it.
+- `--key <K>` — the key your command's text names, as `read-key` read it; or
+- `--path='<path>'` — the file its text names, relative to `$SPECS_PATH`, in place of a key.
+- `--create` — only where your command's text passes it: your run creates what is not found, and the call then prints nothing where every branch was read and none holds it.
 - `--kind <kind>` — `brd`, `prd` or `epic`, only where your stop's text names one.
 - `--started <stamp>` — only where your stop's text says to pass it, since your run's start came before the stop: the `started` field of your last `start` JSON. A stop before your start passes none.
 - `--no-fetch` — only where your stop's text says so: the call then fetches nothing.
 - `--misrooted-stdin` — as above.
 
-It needs no session id, writes nothing but its fetch of `<default>`, asks nothing and moves nothing. Its JSON: `where` — `head`, `default`, `branch` or `none`; `folder`, the folder relative to `$SPECS_PATH`; `branch` and `pr`, the branch it found the folder on and the pull request open from it; `fetched`, whether its fetch ran and succeeded; `unread`, the refs it could not read; and `print`, the lines to print, each in order. Your stop reads `where` and `unread`: where `where` is not `none`, or `unread` is not empty, it names no run that authors the folder, as `workflows-core:addressing` §3 says. On an exit 2 that is not a usage error, print that line and take your stop as your command writes it where `locate` finds none: no by-hand path serves it.
+It needs no session id, writes nothing but its fetch of the branches this clone lacks, asks nothing and moves nothing. Its JSON: `where` — `head`, `default`, `branch` or `none`; `folder`, the folder, or the file, relative to `$SPECS_PATH`; `branch` and `pr`, the branch it found the folder on and the pull request open from it; `fetched`, whether origin answered and this clone holds every branch it named; `unread`, the refs it could not read; and `print`, the lines to print, each in order. Your stop reads `where` and `unread`: where `where` is not `none`, or `unread` is not empty, it names no run that authors the folder or the file, and a run that would create it stops, as `workflows-core:addressing` §3 says. On an exit 2 that is not a usage error, print that line and take your stop, or, under `--create`, go on, as your command writes it where `locate` finds none: no by-hand path serves it.
 
 ### `ignored`
 
@@ -196,7 +198,7 @@ Any other exit with no JSON — neither 0 nor 2, and not the harness stopping th
 - **`declined`**: print `Declined paths not recorded (specs-git.py exited <N>: <reason>); this run's end takes them instead.` and go on.
 - **`require-on-main`, `branch-check`, an answer call of either, or `ignored`**: print `<the entry point> runs by hand (specs-git.py exited <N>: <reason>).` as your next output, `<the entry point>` the one the call ran, and run it by hand as *Gates* says of its exit 2.
 - **A `handoff` call**: an `act` call a signal ended, 128 or more, stopped part-way, and any `pr` exit gives §2.6's line (*Handoff*); otherwise print `Phase handoff: NOT handed off — specs-git.py exited <N>: <reason>` as the handoff's line, labelled as the call was, its by-hand steps calling this script too.
-- **`locate`**: print `locate did not run (specs-git.py exited <N>: <reason>), so this stop is as its command writes it.` as your next output, and take your stop as your command writes it where `locate` finds none, as on its exit 2.
+- **`locate`**: print `locate did not run (specs-git.py exited <N>: <reason>), so this stop is as its command writes it.` as your next output — or, in a run that creates what is not found, `locate did not run (specs-git.py exited <N>: <reason>), so no other branch was read for it, and this run goes on.` — and take your stop, or go on, as your command writes it where `locate` finds none, as on its exit 2.
 
 ## Citations
 
