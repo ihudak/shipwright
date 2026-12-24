@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.136.0] — 2026-12-24
 
-With `dev-workflows` 4.78.0, `docs-workflows` 1.62.0, `product-workflows` 3.108.2 and `security-workflows` 0.13.33. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.78.0, `docs-workflows` 1.62.0, `product-workflows` 3.108.3 and `security-workflows` 0.13.34. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
@@ -32,6 +32,14 @@ With `dev-workflows` 4.78.0, `docs-workflows` 1.62.0, `product-workflows` 3.108.
 
 - **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
 - **SECURITY: where a push to a GitLab fails, the reason names no command of your configuration any more.** It could quote a credential helper's whole command, with a password on it. It holds git's own words alone now, and none of a hook's or a shell's beside them.
+
+## [1.135.2] — 2026-12-24
+
+Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **The self-tests of `git-read.py` and `specs-git.py` can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while a test copied the repository, or between the two listings that show that a call wrote nothing. The self-tests' git no longer starts that clean-up; nor does the self-test of `forge.py`, `lineage.py`, `run-folder.py`, `session-branch.py`, `sibling-epics.py`, `tree-snapshot.py` or `weakness-classes.py`.
 
 ## [1.135.1] — 2026-12-24
 

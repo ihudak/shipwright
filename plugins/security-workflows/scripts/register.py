@@ -1571,7 +1571,7 @@ def rebuild(specs, slug):
 # ---- selftest ----
 
 def _g(repo, *args, env=None):
-    r = subprocess.run(["git", "-C", repo] + list(args), capture_output=True, text=True, env=env)
+    r = subprocess.run(["git", "-C", repo, "-c", "maintenance.auto=false"] + list(args), capture_output=True, text=True, env=env)
     assert r.returncode == 0, r.stderr
     return r.stdout.strip()
 
@@ -1586,6 +1586,7 @@ def _repo(tmp):
     _g(repo, "init", "-q", "-b", "main")
     _g(repo, "config", "user.email", "t@example.invalid")
     _g(repo, "config", "user.name", "T")
+    _g(repo, "config", "maintenance.auto", "false")  # a push starts git's own clean-up here, whatever _g gives the pushing git
     _wf(repo, "src/a.py", "".join("line %d\n" % i for i in range(1, 41)))
     _wf(repo, "src/b.py", "x = 1\n")
     _wf(repo, "srcx/a.py", "y = 1\n")

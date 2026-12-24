@@ -711,7 +711,7 @@ class _Lab:
         return subprocess.run(command, env=self.env if env is None else env, **kw)
 
     def git(self, repo, *args, check=True, **kw):
-        r = self.start(["git", "-C", self.path(repo), *args], **kw)
+        r = self.start(["git", "-C", self.path(repo), "-c", "maintenance.auto=false", *args], **kw)
         if check and r.returncode:
             raise RuntimeError("git %s: %r" % (" ".join(args), r.stderr))
         return r

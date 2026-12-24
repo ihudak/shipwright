@@ -32943,6 +32943,11 @@ exit 3
 
     def scenarios():
         with tempfile.TemporaryDirectory() as tmp:
+            # Every git here reads it, the far end of a push too: git's own clean-up runs on beside a scenario, and its
+            # lock file is gone from one of two listings.
+            os.environ["GIT_CONFIG_GLOBAL"] = os.path.join(tmp, "gitconfig")
+            with open(os.environ["GIT_CONFIG_GLOBAL"], "w") as fh:
+                fh.write("[maintenance]\n\tauto = false\n")
             for name, run in GROUPS:
                 if groups is None or name in groups:
                     run(tmp)

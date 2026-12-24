@@ -635,9 +635,9 @@ def selftest():
         # a branch pushed since the last fetch, and an origin that cannot be reached
         x = World(tmp, "fetch", ME)
         far = os.path.join(tmp, "fetch-origin.git")
-        subprocess.run(["git", "clone", "-q", "--bare", x.root, far], check=True)
+        subprocess.run(["git", "clone", "-q", "--bare", "-c", "maintenance.auto=false", x.root, far], check=True)
         y = os.path.join(tmp, "fetch-other")
-        subprocess.run(["git", "clone", "-q", far, y], check=True)
+        subprocess.run(["git", "clone", "-q", "-c", "maintenance.auto=false", far, y], check=True)
         x.git("remote", "add", "origin", far)
         os.makedirs(os.path.join(y, folder("05")))
         with open(os.path.join(y, folder("05"), "design.md"), "w", encoding="utf-8") as fh:

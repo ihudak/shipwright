@@ -5,13 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.108.2] — 2026-12-24
+## [3.108.3] — 2026-12-24
 
 With `workflows-core` 1.136.0; nothing breaks where one side lags.
 
 ### Changed
 
 - **Each command that pushes a branch for you to merge now prints `After you merge, run /workflows-core:after-merge.`** near its end, a line that comes from `workflows-core`. That command checks the merge, brings your checkout back to the default branch, deletes the merged branch and names the next step. The pages say where it fits, and `/init-architecture`'s next step names it beside pulling by hand.
+
+## [3.108.2] — 2026-12-24
+
+Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **The self-tests of `proposal-record.py` and `git-read.py` can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while a test deleted or copied the repository. The self-tests' git no longer starts that clean-up; nor does the self-test of `architecture-harvest.py`, `architecture-init.py`, `evidence-check.py`, `promotion-signals.py`, `run-folder.py` or `tree-snapshot.py`.
+- **`architecture-harvest.py`'s self-test passes with Apple's git**, which calls a new repository's first branch `main`; the test then made a second `main` and stopped.
 
 ## [3.108.1] — 2026-12-24
 

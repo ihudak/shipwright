@@ -2666,9 +2666,12 @@ def raises(exc, fn, *args):
 
 
 def _env(home):
-    """A child's environment: its own HOME, no GIT_ variable of the caller's and none of the user's git config."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(HOME=home, XDG_CONFIG_HOME=home, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+    """A child's environment: its own HOME, no GIT_ variable of the caller's and none of the user's git config. git's own
+    clean-up is off, at the far end of a push too: it runs on beside the test, and its lock file comes and goes."""
+    env, settings = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, os.path.join(home, ".gitconfig")
+    if not os.path.exists(settings):
+        _write(settings, "[maintenance]\n\tauto = false\n")
+    env.update(HOME=home, XDG_CONFIG_HOME=home, GIT_CONFIG_GLOBAL=settings, GIT_CONFIG_NOSYSTEM="1",
                GIT_AUTHOR_NAME="Tester", GIT_AUTHOR_EMAIL="tester@example.invalid", GIT_COMMITTER_NAME="Tester",
                GIT_COMMITTER_EMAIL="tester@example.invalid", CLAUDE_CODE_SESSION_ID="session-1",
                PATH=os.path.join(home, "bin") + os.pathsep + env.get("PATH", os.defpath), GIT_SSH_VARIANT="ssh",

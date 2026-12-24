@@ -3586,6 +3586,7 @@ def selftest():
             self.git("config", "user.email", "t@example.invalid")
             self.git("config", "user.name", "t")
             self.git("config", "commit.gpgsign", "false")
+            self.git("config", "maintenance.auto", "false")
 
         def write(self, rel, body, append=False):
             full = os.path.join(self.path, rel)
@@ -3661,7 +3662,7 @@ def selftest():
         seed.write(FB, SEED)
         seed.commit_all("base")
         remote = os.path.join(tmp, "remote.git")
-        subprocess.run(["git", "clone", "-q", "--bare", seed.path, remote], check=True, stdout=devnull, stderr=devnull)
+        subprocess.run(["git", "clone", "-q", "--bare", "-c", "maintenance.auto=false", seed.path, remote], check=True, stdout=devnull, stderr=devnull)
         hook = os.path.join(remote, "hooks", "pre-receive")
         with open(hook, "w") as fh:
             fh.write('#!/bin/sh\nwhile read o n r; do\n'
@@ -5307,7 +5308,7 @@ def selftest():
             write_register(seed, [RUN1])
             seed.commit_all("base")
             remote = os.path.join(tmp, "remote.git")
-            subprocess.run(["git", "clone", "-q", "--bare", seed.path, remote], check=True, stdout=devnull, stderr=devnull)
+            subprocess.run(["git", "clone", "-q", "--bare", "-c", "maintenance.auto=false", seed.path, remote], check=True, stdout=devnull, stderr=devnull)
             clones = []
             for name in ("a", "b"):
                 r = Repo(os.path.join(tmp, name))

@@ -324,10 +324,6 @@ Found by the follow-ups' review of their sixth merge of `origin/main`, `d30ff116
 
 Found by the follow-ups' review of their seventh merge of `origin/main`, `35d16ba52` (2026-12-23), its Minor M2, and filed under the controller's ruling rather than fixed there, for PUSH-FETCH-ORDER's reasons. The text is `main`'s own: PR #285 (`workflows-core` 1.120.0) wrote it, and it stood on `main` at `31f72402e` before the merge brought it in. It lies outside the three items the maintainer decided for the follow-ups, and a fix there would have moved the code head.
 
-## From the macOS self-tests — any machine
-
-- **HARVEST-SELFTEST-MAIN — `architecture-harvest.py --selftest` ends in a traceback on a Mac with Apple's git.** Owner: `product-workflows`: `scripts/architecture-harvest.py`, the self-test's squash-merged branch in a clone that lacks its tree. The case makes a repository with a plain `git init` and then runs `git checkout --orphan main`. Apple's git ships `init.defaultBranch=main` in its own configuration, so `main` is there already, and git stops with 128. Measured on 2026-12-23 with git 2.54.0 (Apple Git-157), on `main` at `72465a5e3`; with `init.defaultBranch` set to `master` it passes, as it does on GitHub's runners. For whom: whoever runs the self-test on such a Mac. What would fix it: `git init -b <another name>` for that repository, as for every one whose branches a self-test names.
-
 ## From `/workflows-core:after-merge`'s final review (2026-12-23) — any machine
 
 - **AFTER-MERGE-SELFTEST — more than half of `after-merge.py` is its selftest, installed with every plugin.** Owner: `workflows-core`: `scripts/after-merge.py`. `specs-git.py` moved its own to `scripts/selftests/`, outside the plugin, with groups and mutants. What would fix it: the same move, `--selftest` still the command that runs it. No user notices either way.

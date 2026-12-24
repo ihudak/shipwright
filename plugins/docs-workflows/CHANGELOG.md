@@ -13,6 +13,14 @@ Install with `workflows-core` 1.136.0. Beside an older one the documentation bra
 
 - **After the push, `/document`, `/docs-init`, `/docs-brand`, `/docs-profile`, `/docs-write`, `/docs-verify` and `/docs-capture` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`**, on every host. That command checks that the pull request merged, brings the documentation checkout back to an up-to-date default branch, deletes the merged branch and names the next step.
 
+## [1.61.1] — 2026-12-24
+
+Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **The self-tests of `drift-compare.py`, `key-discovery.py` and `git-read.py` can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while a test deleted or copied the repository. The self-tests' git no longer starts that clean-up; nor does the self-test of `backlog-lines.py` or `tree-snapshot.py`.
+
 ## [1.61.0] — 2026-12-24
 
 With `workflows-core` 1.134.0 or later; nothing breaks where one side lags. In an ordinary clone, with no filter such as git-lfs and nothing left out by `--filter`, a run answers as before.

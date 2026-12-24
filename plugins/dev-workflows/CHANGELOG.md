@@ -13,6 +13,14 @@ Install with `workflows-core` 1.136.0. Beside an older one your code is committe
 
 - **After the push, `/implement`, `/fix`, `/upgrade` and `/vuln` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`** That command checks that the pull request merged, brings your checkout back to an up-to-date default branch, deletes the merged branch and, for work under a key, names the next step. The branch is recorded on every host, also where you chose to push without a pull request. The specs branches of `/design`, `/ready` and `/conformance` are recorded by `workflows-core` itself.
 
+## [4.77.3] — 2026-12-24
+
+Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **`review-diff.py`'s self-test no longer fails at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while the test deleted the repository: seen on macOS on 2026-12-24. The self-test's git no longer starts that clean-up; nor does the self-test of `run-state.py`, `secret-scan.py`, `git-read.py`, `run-folder.py` or `tree-snapshot.py`.
+
 ## [4.77.2] — 2026-12-24
 
 With `workflows-core` 1.135.0; nothing breaks where one side lags.

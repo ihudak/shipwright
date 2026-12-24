@@ -511,7 +511,7 @@ def selftest():
                 fh.write(body)
             os.chmod(os.path.join(bin_, name), 0o755)
         env = {"PATH": bin_ + os.pathsep + os.environ["PATH"], "SSH_LOG": log, "HOME": tmp, "GIT_CONFIG_GLOBAL": os.path.join(tmp, "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1"}
-        for k, v in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false"), ("init.defaultBranch", "main")):
+        for k, v in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false"), ("init.defaultBranch", "main"), ("maintenance.auto", "false")):
             subprocess.run(["git", "config", "--file", env["GIT_CONFIG_GLOBAL"], k, v], check=True)
 
         with open(os.path.join(bin_, "glab"), "w") as fh:
