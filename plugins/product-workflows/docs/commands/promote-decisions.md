@@ -68,7 +68,9 @@ Each of these stops the run before anything is written:
 - an earlier `kb/` branch is unmerged, or records under `architecture/` are uncommitted;
 - a session not on Opus, Fable or Mythos, unless you override.
 
-A failing repository test, or a mark the script refuses, stops it before the commit, on the run's branch: the stop names it and how to go on. No secret scanner ships with product-workflows, and the final report says so.
+**A decision test of the repository that fails already**, on the default branch, is named before anything is compared or proposed, and the run asks whether to go on. Stopping is recommended: such a test cannot check what the run drafts. Where you go on, the report and the pull request name it.
+
+A test that fails only once the drafts are in, or a mark the script refuses, stops it before the commit, on the run's branch: the stop names it and how to go on. No secret scanner ships with product-workflows, and the final report says so.
 
 Every stop still ends with the run's terminal commit of the specs repository, which commits what an earlier run left there and prints the `Specs repo:` line, save a stop at the run's start where `python3` cannot run the specs-repository script, which makes no commit. A stopped run runs no session maintenance and writes no feedback.
 

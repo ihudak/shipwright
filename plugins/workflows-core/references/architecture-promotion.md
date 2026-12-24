@@ -31,7 +31,7 @@ The run stops, writing nothing, at the first of these that holds. Each stop name
 
    Otherwise stop, naming the dirty paths or the branch — one outside that class as *Branch names* says, never by its name. The command never stashes or pulls the user's clone, and switches it only to its own branch and back (§11.1).
 
-   Then `git -C '<root>' fetch --quiet --prune origin '+refs/heads/*:refs/remotes/origin/*' >/dev/null 2>&1; printf 'fetch exit %s\n' "$?"`, which brings every branch, into a single-branch clone too, and drops each that origin no longer has. Any exit but 0 stops nothing: origin is then read as last fetched. Its output is discarded — where the server refuses a credential that origin's URL carries in its user part, git prints that credential whole, and the command this reference runs for ships no redaction of git's text (`workflows-core:session-hygiene` §7, *Git's own output from a call that reaches a remote*). Compare the checkout with `origin/<branch>` where that exists:
+   Then `git -C '<root>' fetch --quiet --prune origin '+refs/heads/*:refs/remotes/origin/*' >/dev/null 2>&1; printf 'fetch exit %s\n' "$?"`, which brings every branch, into a single-branch clone too. It drops this clone's tracking refs of branches origin no longer has, and those alone: no branch of the clone's own and no tag goes (§8 says what becomes of a number such a branch held). Any exit but 0 stops nothing: origin is then read as last fetched. Its output is discarded — where the server refuses a credential that origin's URL carries in its user part, git prints that credential whole, and the command this reference runs for ships no redaction of git's text (`workflows-core:session-hygiene` §7, *Git's own output from a call that reaches a remote*). Compare the checkout with `origin/<branch>` where that exists:
    - **Ahead** — `git -C <root> rev-list --count origin/<branch>..HEAD` above 0 → stop: `the default branch carries <N> local commits origin does not have — push or drop them first: the run's pull request would carry them.`
    - **Behind** — `git -C <root> rev-list --count HEAD..origin/<branch>` above 0 → `the architecture repository is <N> commits behind origin/<branch> — pull it before drafting: the pull request is cut from this checkout, and can conflict in the catalog and the table of ADRs`, and ask: `choices: ["Continue", "Stop — I'll pull first"]`.
 
@@ -117,6 +117,8 @@ On any output but `pass`, make no call. The run then holds no class, and its lin
 **Nothing to promote.** No record with `candidate: true`, no artifact with friction, no ADR asked for in an `/product-workflows:apply-decisions` run and no class held → report `Nothing to promote: <n> live records, every one decided.` — `<m> waiting for their ADR` in place of `every one decided` where `<m>` of them are still `proposed` — and go to §11.2 with only §4's marks, or stop if there are none. No architecture branch is cut. A run that holds a class goes on to §6 even with no candidate: the scout still compares the classes, and §6 and §7 say what is shown.
 
 ## 6. Comparison — `dispatch-promotion-scout`
+
+**First, on a run that can draft** — a candidate, an artifact with friction or an ADR asked for brought it here, not a weakness class alone — execute `tests-before` (§10.1): the scout is the run's first agent.
 
 ```
 → Agent (subagent_type: "workflows-core:promotion-scout", model: <review_model — §2 Opus chain; under §10, run_flags.enforced_model>):
@@ -208,7 +210,7 @@ Only when the answer drafts at least one ADR. Before the first write, cut the br
 - a number in a clone that has pushed neither its branch nor its marks, one in a fork, and one pushed after the fetch;
 - where there is an `origin` and the fetch failed, a branch pushed since the last fetch that worked. The report then says: `origin could not be fetched, so the numbers rest on its branches as last fetched`;
 - a branch in `unread`, which the report names as not looked at;
-- a proposal closed without merging, once its branch is deleted and its records are cleared (§4): its number, which never reached the default branch, is given again.
+- a proposal closed without merging, once origin has deleted its branch and its records, where it names any, are cleared (§4): its number never reached the default branch, and is given again. Until both are so, or while this clone has a branch of its own that holds it, it counts as taken; a proposal opened again afterwards can meet the new one.
 
 **So two proposals can still meet under one number.** Neither run tells the other. Where the repository keeps a catalog or a table of ADRs, the conflict there shows it to whoever merges second; where it keeps neither, both merge, and the next run reports `duplicate-id` (§4). The one that merged second then takes the next free number: in its file's name, its `id`, its title line, its catalog entry and its row, whichever of these there are. Its records need nothing: §4 finds it by its Origin line (§2), and gives them its new id.
 
@@ -249,8 +251,18 @@ A drafted ADR is checked against §2: given records, its Context opens with the 
   ```
 
   adding a `--with` for each third-party module they import. Where there are none, report `no decision tests found`.
-- **On a failure,** show it, fix what the run wrote, and run again once. A second failure stops the run before §11, leaving the branch for the architect, with the failing test named.
+- **On a failure** other than one §10.1 step 3 lets stand, show it, fix what the run wrote, and run again once. A second failure stops the run before §11, leaving the branch for the architect, with the failing test named.
 - **Without `uv`, or offline,** report `decision tests not run — <reason>`. Never report a pass that did not run.
+
+### 10.1 Before anything is changed — `tests-before`
+
+`/product-workflows:promote-decisions` (§6), `/product-workflows:apply-decisions` (`workflows-core:architecture-chapters` §3 step 4) and `/product-workflows:init-architecture`, where it adds to a repository that is set up, run this before their first agent, approval or write. A test that fails already does so for a reason that is not the run's, and met only after the edits it would stop the run with every approval given. A repository that is only being set up has no tests of its own yet: nothing is run there, and nothing asked.
+
+1. **Run once, on the checkout as it stands, the tests the command runs after its edits:** the decision tests above, or, for the other two commands, all of them (`workflows-core:architecture-chapters` §8 step 1). Where none fails, go on. Where they cannot be run, go on too, and the test line says so; a call whose output names no test ran none.
+2. **Where one fails,** name each with the first line of what it says, say that this run does not mend them and that, if it goes on, they check none of its edits, and ask: `choices: ["Stop — I'll mend it first (Recommended)", "Go on — the report and the pull request name the failing tests"]`. The first stops the run: `ARCHITECTURE_TESTS_FAILING: <test>[, …] fail on <default branch> as it stands — mend what they name there, and run again. Where that is an ADR's status, it has to read the same in its file, in its catalog entry and in its row of the ADR table.` On the second, keep the names and what each said.
+3. **After the edits,** a test that failed here and fails still stops nothing and is not mended, unless what it says now names something this run wrote: that is fixed as any other failure is. The test line names each, `failing since before this run, so no check of its edits: <test>[, …]`, beside what the others gave: a test ends at its first fault, and can hide one this run made.
+
+**They run again only once the run has changed a file of the repository**, and after each correction of one. A run that writes nothing there has this result as its test line.
 
 ## 11. Hand off
 

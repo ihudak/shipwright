@@ -77,7 +77,7 @@ Each of these stops the run before anything is written, and says what to do:
 - `INIT_NEEDS_ORIGIN` — the remote has another name than `origin`;
 - a session not on Opus, Fable or Mythos, unless you override.
 
-A repository that holds other files, such as code, asks first and recommends a new one. A failing test stops the run on its branch, with the parts already committed left there, and says how to finish or drop them; a file of your own in the repository is never among what it tells you to delete. The reviewer's `BLOCK` takes one round of fixes; whatever it still finds is shown before you are asked to push.
+A repository that holds other files, such as code, asks first and recommends a new one. When you add standards to a repository that is set up, its own tests run first. One that fails already is named, and the run asks whether to go on, stopping recommended: such a test cannot check the new standards. A test that fails once the run has written something stops it on its branch, with the parts already committed left there, and says how to finish or drop them; a file of your own in the repository is never among what it tells you to delete. The reviewer's `BLOCK` takes one round of fixes; whatever it still finds is shown before you are asked to push.
 
 ## Example
 
