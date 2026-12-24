@@ -2747,7 +2747,7 @@ Phase 5, *Phase 7's set and batches*).
   >   [… every finding of this batch, in the order *Batches* (above) gives them within their group]
   > Write no file but the one at result_path, where you are given one, and its temporary file — none in the session's scratchpad, /tmp or any other directory, not even one you remove before replying."
 
-**The derive dispatch carries the question and never the answer.** It names no finding's `verdict`, `evidence`, `control` or `cites`, and no path under `$SPECS_PATH` other than `frame_set_dir`. This replaces a contract that handed the verifier the whole record and relied on it not to read the answer until it had derived its own; four of eight dispatches in one live run reported, unprompted, that they could not honour that, since nothing in an agent's context can be un-read. The agent refuses a derive dispatch carrying any of those fields, or naming a claim-list file that holds more than claims (`INPUT_UNBLIND`, below), so a slip here stops the run instead of passing as a verification.
+**The derive dispatch carries the question and never the answer.** It names no finding's `verdict`, `evidence`, `control` or `cites`, and no path under `$SPECS_PATH` other than `frame_set_dir`. Nothing in an agent's context can be un-read, so the agent refuses a derive dispatch carrying any of those fields, or naming a claim-list file that holds more than claims (`INPUT_UNBLIND`, below), so a slip here stops the run instead of passing as a verification.
 
 → Agent (subagent_type: "product-workflows:grounding-verifier", model: `<review_model — as the derive dispatch>`):
   > "mode: compare
@@ -2780,7 +2780,7 @@ batch holding it either names more than one commit, which the agent refuses as b
 `INPUT_MISSING`, or, alone in its batch, fails `baseline-integrity` as `COMMIT_MISMATCH` — a stop
 either way, and the `--rebaseline` re-run a `COMMIT_MISMATCH` stop names would dispatch the same
 finding again and stop the same way; and any other re-derivation returns a live verdict, which the
-reconciliation below normalises to `contradict` against `SUPERSEDED` and the `contradict` branch
+reconciliation below can normalise to `contradict` against `SUPERSEDED` and the `contradict` branch
 would write — a retired finding brought back to life beside its successor, its `prior_verdict` left
 on a block whose verdict is no longer `SUPERSEDED`, where §2.1 forbids it. The class-4 sweep below
 excludes, for the same reason, any finding this phase has itself marked `SUPERSEDED`.
@@ -2851,10 +2851,7 @@ re-grounding every claim that repository had already answered and the pre-existi
 from an earlier invocation stand as they were, now being re-checked rather than regenerated.
 **That bullet fires on a plain re-run and on a `--rebaseline` pass alike** — it is keyed on the pin still
 matching, not on the flag — so a plain re-run against an unmoved repository inherits exactly as a
-`--rebaseline` pass over one does. Illustrating only the flagged case would read as though the flag
-were what made a finding `inherited`; the rule is the origin, and the flag never enters it. Phrasing
-the rule by origin rather than by phase number is deliberate: it is immune to a future renumbering
-the way a phase-keyed rule is not. `workflows-core:grounding-format` §8 defines an inherited finding
+`--rebaseline` pass over one does. `workflows-core:grounding-format` §8 defines an inherited finding
 as one from "another team's report, or from an earlier run of this workflow", and a finding
 surviving from before this invocation, unreproduced, is the second of those, regardless of how
 confident its write-up reads. **`provenance` is this phase's own bookkeeping, and it is never sent
@@ -2919,15 +2916,17 @@ gate depends on — it counts findings carrying no outcome and refuses to split 
 a run that wrote one would deadlock the route rather than merely leave a gap.
 
 **Reconcile `outcome` against `own_verdict` before acting on either.** The agent returns its
-re-derived verdict on **every** outcome, and `workflows-core:grounding-format` §8 defines `agree` as
-reaching *the same* verdict and `extend` as the claim *holding* — so either arriving with an
-`own_verdict` that differs from the finding's `verdict` is a return whose two halves contradict each
-other, and the label is the half to disbelieve. **Normalise the outcome to `contradict`** and act on
-that branch below, the one that believes the re-derivation. **Never normalise `unprovable`**: its
-`own_verdict` is `NOT-PROVABLE`, so it differs from the finding's by definition, while the outcome
-means only that the verifier's own search settled nothing — normalising it would rewrite every
-inconclusive finding into a contradiction nobody reached. `contradict` already disagrees and is left
-alone.
+re-derived verdict on **every** outcome, and the two verdicts decide the outcome
+(`workflows-core:grounding-format` §8): where the label says otherwise, it is the half to disbelieve.
+**Normalise the outcome by the first of these that fits**, and act on that branch below:
+
+- `unprovable` returned on two equal verdicts → `agree`, `NOT-PROVABLE` on both sides included.
+- `own_verdict` is `NOT-PROVABLE` and the finding's `verdict` another → `unprovable`, a returned
+  `contradict` included: the verifier's own search settled nothing, which is not the finding being
+  wrong, so the finding stands.
+- The two differ in any other way → `contradict`.
+
+A `contradict` returned on two equal verdicts is left alone.
 
 **A `control_outcome` of `missing` — or of `failed` on a finding whose verdict rests on the absence —
 is a second, independent route to `contradict`.** The verifier decides first whether the finding
@@ -2949,7 +2948,7 @@ one of them.
   on the page that told the truth about its own search.
 
 Where the control route forces `contradict` it is recorded and counted as the `own_verdict` route below is, whether this phase normalised the outcome or the verifier returned `contradict` on that ground itself (*Record every route that forced an outcome*, below),
-and it is the only route that can also apply to a returned `unprovable` — the control establishes that
+and it overrides the reconciliation above, an `unprovable` included — the control establishes that
 the **original** search was incapable, which is a different and stronger fact than the verifier's own
 search having settled nothing.
 
@@ -2963,8 +2962,7 @@ instead:
 
 - **Which entries are disputable.** A compare entry that disputes its blind result — `blind_disputed: true`, a `blind_false_evidence` entry reading `rests_on: true`, or a list flagging every entry of its `own_evidence` — whose outcome,
   after the two normalisations above, is `contradict` because its `own_verdict` differs from the
-  finding's `verdict` — returned as `contradict`, or an `agree` or `extend` the `own_verdict`
-  reconciliation normalised. **A `contradict` the control normalisation forces is never
+  finding's `verdict` — returned so, or made so by the `own_verdict` reconciliation. **A `contradict` the control normalisation forces is never
   disputable, even where its `own_verdict` also differs** — a `control_outcome` of `missing`, or of
   `failed` on a verdict other than `NOT-PROVABLE`. The control route takes precedence: it rests on
   the original's own search, which no second blind derivation repairs, and it is deterministic, the
@@ -3000,7 +2998,7 @@ instead:
 **Record every route that forced an outcome — read off the return's own fields whichever side normalised it, the evidence-check route alone off the check's result — and report the count.** Read each route but the evidence-check route from every compare entry this phase acted on or settled — the one whose outcome it acted on, and, where a dispute went to *Settling*, the first pass's or the class-4 sweep's entry that raised it as well as the second opinion's — never from whether this phase changed its label: the verifier itself returns `contradict` on a `missing` control, and on a `failed` one beside a verdict other than `NOT-PROVABLE` (`agents/grounding-verifier.md`, step 5a), so counting this phase's changes reads a run whose every forced outcome came back `contradict` as one where the verifier and the findings agreed; and where a dispute goes to *Settling*, an `own_verdict`-route normalisation of the entry that raised it lies on an entry whose outcome this phase never acts on, so reading only the entries acted on would drop it. An entry a retry replaced is none of these; one whose retry serves as its second opinion was weighed, never replaced (*Retry once*, above), and is the entry that raised its dispute. Each route counts a finding once in each verification pass in which it fired on any of those entries.
 
 - **The control route** fires on every such entry, save a second opinion's (on which the control normalisation forces nothing, *The second opinion*, above), whose `control_outcome` reads `missing`, or `failed` on a finding whose `verdict` is not `NOT-PROVABLE` — returned `contradict` or normalised to it here alike.
-- **The `own_verdict` route** fires on every such entry returned `agree` or `extend` whose `own_verdict` differs from the finding's `verdict`. A `contradict` returned with a differing `own_verdict` is not a normalisation: it is a verdict split, which the Final report counts with the contradicts by cause.
+- **The `own_verdict` route** fires on every such entry returned with another outcome than *Reconcile `outcome` against `own_verdict`* gives it, save a `contradict` the control route fires on too. A `contradict` that stands on a differing `own_verdict` is not a normalisation: it is a verdict split, which the Final report counts with the contradicts by cause.
 - **The dispute route** fires on every dispute settled `unprovable`: every disputed `contradict` *Settling* normalised to `unprovable`, and every all-flagged result no second opinion weighs that *Retry once* settled `unprovable` after its retry.
 - **The evidence-check route** fires on every `contradict` and `extend` Phase 8 settles `unprovable` because not one place its block cites is there (Phase 8, point 5) — an own-run `contradict` the control route forced, which Phase 8 writes `NOT-PROVABLE`, among them, and never an on-file one it leaves not verified by this run — the one route read off that check's result rather than off a return's fields, which carry nothing of it — and counts in the pass whose outcome it settles.
 
@@ -3040,9 +3038,8 @@ Act on `outcome`:
   added here, already covers. Where nothing is left to add, the
   finding keeps its `evidence` as it stands and the Final report records *extend, nothing new to add* for it — save one whose block Phase 8 settles `unprovable` because not one place it cites is there, which is reported under that flag alone (Phase 8, point 5);
   record the outcome.
-- **`unprovable`** — keep the finding's verdict unchanged (the verifier's own search settling
-  nothing either way is not the same as it being wrong); record the outcome and flag the finding
-  in the report as verification-inconclusive — on one a dispute settled `unprovable`, under the flag the rule that settled it gives: *Settling*'s (above) **two
+- **`unprovable`** — keep the finding as written; record the outcome and flag the finding
+  in the report as verification-inconclusive, with the verdict it keeps — on one a dispute settled `unprovable`, under the flag the rule that settled it gives: *Settling*'s (above) **two
   blind re-derivations disagreed**, naming both blind verdicts, or **every entry of the second blind re-derivation's evidence was found false**, naming the verdict both reached; and *Retry once*'s (above) **every entry of the blind re-derivation's evidence was found false**, naming the retry's blind verdict; and on a `contradict` or an `extend` Phase 8 settles `unprovable`, under its flag, **every place the blind re-derivation cited is missing at the commit**, worded for a design finding as it says, naming the blind verdict (Phase 8, point 5). An own-run `contradict` the control route forced whose block Phase 8 finds so is not this branch's: Phase 8 writes it `NOT-PROVABLE`, under the flag it gives (Phase 8, point 5).
 - **`contradict`** — **what it writes turns on whether the finding is already on file, never on
   which phase produced it.** An **own-run finding** is one this invocation produced
@@ -3894,7 +3891,7 @@ partly true, `REWRITTEN` materially wrong, `FALSE-FRIEND` a decoy, `NOT-PROVABLE
 the repository, `SUPERSEDED` a finding a later one replaced — and the verdicts §3 gives an absent mechanism, `NOT-PROVABLE`, `REWRITTEN`, and `AMENDED` for a rule that only restricts or conditions a surface the commit lacks, are what this route's greenfield case lands on, the case
 the `## Final report` section below already has its own `route: idea` headline for, rather than a
 reason to revise anything. **`<N>` counts distinct requirement claims, not findings.** Read the
-requirement id off each `CONFIRMED` finding's own `claim` field — the field
+requirement id off the `claim` field of each `CONFIRMED` finding whose `outcome` is not `unprovable` — the field
 `workflows-core:grounding-format` §2 defines, which both grounders' own output contracts fill with
 the requirement id as given, ahead of the text — and count the **distinct ids**, so one claim confirmed
 in two repositories, or by a `[CG#n]` and a `[DG#n]` both, counts once. **A `CONFIRMED` finding whose
@@ -4330,10 +4327,10 @@ after its retry (Phase 7, *Retry once*) — which wrote nothing and leaves that 
 verified by this run** — say so of it by id, beside the `outcome` an earlier run left on it (on an
 own-run finding the same return stops the run instead, with `PRD_GROUND_VERIFY_INCOMPLETE`); and a `contradict` Phase 8 did not write because not one place its block cites is there (Phase 8, point 5) — an own-run finding restored to what it held, or written `NOT-PROVABLE` where the control route forced it, and an on-file finding superseded by nothing, or, where the control route forced it, left with every field it held and **not verified by this run** — by id, under the flag point 5 gives it;
 then every `contradict` the tally counts **by cause**, each group with its count and finding ids and the groups summing to the tally's `contradict` figure, each `contradict` in the first group whose test it meets, in this order: **control-forced** — the control route forced it, read as Phase 7's *Record every route that forced an outcome* reads it — split into missing and failed; **verdict split** — the blind verdict Phase 7 acted on differs from the finding's verdict — one group for each pair, written `<the finding's verdict> → <the blind verdict>` (`NOT-PROVABLE → AMENDED`), a disputed `contradict` its second opinion upheld among them; and **other** — every `contradict` left: no control forced it, and the blind verdict Phase 7 acted on is the finding's own — or an explicit "none" where the tally counts no `contradict`; so a cause that dominates reads as one line, not as a total to take apart batch by batch;
-every `agree`/`extend`/`unprovable` that proceeded after its retry with the blind verdict's own
+every other finding Phase 7 settled `unprovable`, by id, as **verification inconclusive**, with the verdict it keeps; every `agree`/`extend`/`unprovable` that proceeded after its retry with the blind verdict's own
 control still missing, by id; every blind evidence entry Phase 7 left out of what a `contradict` or an `extend` wrote because its comparison found it false (Phase 7, *Blind evidence the comparison found false*), by finding id and by path and lines, or an explicit "none";
 **and, separately, every outcome a route forced, read off the return's own fields whichever side normalised it, the evidence-check route's off the check's result** (Phase 7, *Record every route that forced an outcome*) — a `contradict` the verifier returned on a missing or failed control counting as one Phase 7 normalised — first the count on each route, then each entry a route fired on, grouped as every per-finding list is (above) — naming the finding by id and the entry as the first pass's, the class-4 sweep's or a second opinion's, the dispute route's line naming the entry that raised the dispute, or, for an all-flagged result *Retry once* settled, its retry's, and the evidence-check route's the entry whose outcome Phase 8 settled — with that entry's outcome
-as returned, the finding's verdict and that entry's blind verdict, and which route or routes of the four forced it (a differing `own_verdict` on a returned `agree` or `extend`; a
+as returned, the finding's verdict and that entry's blind verdict, and which route or routes of the four forced it (a returned outcome other than its two verdicts give; a
 `control_outcome` of `missing`, or of `failed` on a finding whose verdict rests on the absence; a
 dispute settled `unprovable` — a disputed `contradict` *Settling* normalised, or an all-flagged result *Retry once* settled after its retry; or a `contradict` or an `extend` Phase 8 settled `unprovable`, or wrote `NOT-PROVABLE`, because not one place its block cites is there, read off that check's result), or an explicit "none" where no route forced any outcome, so a clean run reads as checked rather than as unchecked; the class-4 sweep's result in every state it reached — every `[DG#n]` re-derived, every one
 re-checked and left standing, and, where it did nothing, which of the three reasons applied: an

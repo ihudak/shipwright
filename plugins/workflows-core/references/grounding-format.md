@@ -1064,8 +1064,8 @@ outcome can never become evidence by the rule below.
 |---|---|
 | `agree` | Independent re-derivation reaches the same verdict |
 | `extend` | The claim holds, but the blind re-derivation surfaces evidence the original finding missed |
-| `contradict` | Independent re-derivation reaches a different verdict. The caller rewrites an own-run finding in place and supersedes an on-file one (below) |
-| `unprovable` | The verifier could not settle the claim either way, independent of what the original finding concluded |
+| `contradict` | Independent re-derivation reaches a different verdict, and not `NOT-PROVABLE`, or the control route (below) forces it. The caller rewrites an own-run finding in place and supersedes an on-file one (below) |
+| `unprovable` | The re-derivation could not settle a claim the finding settled — it reaches `NOT-PROVABLE`, and the finding another verdict — or a rule below settles it so. The finding stands, marked inconclusive |
 
 **What a `contradict` writes turns on whether the finding is already on file.** An **own-run
 finding** — produced by the run verifying it and not yet written — is cited by nothing outside that
@@ -1108,20 +1108,15 @@ there, and where the two disagree, the outcome is `unprovable`, the finding keep
 its notes record why rather than either comparison's argument.
 `product-workflows:prd-ground`'s *Verify* phase holds the procedure.
 
-**`agree` and `extend` both assert the verdict holds, so a differing re-derived verdict falsifies the
-outcome rather than qualifying it.** The verifier returns its own re-derived verdict alongside every
-outcome, `agree` included. Where that verdict differs from the finding's while the outcome reads
-`agree` or `extend`, the two halves of the return contradict each other — this table defines `agree`
-as reaching *the same verdict* and `extend` as the claim *holding* — and the caller **normalises the
-outcome to `contradict`** and acts on that branch, which is the one that believes the re-derivation.
-The normalisation is recorded, never silent. **`unprovable` is never normalised on this ground**:
-its re-derived verdict is `NOT-PROVABLE` and therefore differs from the finding's by definition,
-while the outcome means only that the verifier's own search settled nothing — which is not the same
-as the finding being wrong, and normalising it would rewrite every inconclusive finding into a
-contradiction nobody reached. The control route below is the one exception, and it is not this rule
-bending: there the verifier has established that the **original** search was incapable, which is a
-fact about that search rather than about the verifier's own, and an inconclusive re-derivation does
-not rescue an absence that rested on nothing.
+**The two verdicts decide the outcome, never its label.** The verifier returns its own re-derived
+verdict alongside every outcome, `agree` included. Where the two are the same, `NOT-PROVABLE` on both
+sides included, the outcome is `agree`, or `extend` where evidence is added; where the re-derived one
+is `NOT-PROVABLE` and the finding's another, it is `unprovable`, since the verifier's own search
+settled nothing, which is not the finding being wrong; any other difference is `contradict`. Where a
+return's label says otherwise, the caller **normalises it** to what the verdicts give, recorded, never
+silent, save a `contradict` returned on two equal verdicts, which it acts on as it stands. The control route below is the one exception: there the verifier has established that the
+**original** search was incapable, and an inconclusive re-derivation does not rescue an absence that
+rested on nothing.
 
 **The control is a second, independent route to `contradict`, and it opens only after owed-ness is
 settled.** The verifier decides first whether this finding owes a control at all — §2.2's closed-set
