@@ -180,7 +180,9 @@ print(json.dumps({"clones": [d for d in C if best[os.path.realpath(d)] == d], "u
 s=1; for c in $(git -C '<top>' rev-list --first-parent -n 200 'refs/heads/<branch>..refs/heads/<base>') 'refs/heads/<base>'; do m=$(python3 '<plugin root>/scripts/git-read.py' -C '<top>' merge-tree --write-tree "$c" 'refs/heads/<branch>' 2>/dev/null) && [ "$m" = "$(git -C '<top>' rev-parse "$c^{tree}")" ] && { s=0; break; }; done; printf 'adds nothing exit %s\n' "$s"
 ```
 
-`0` means that `<base>` held all of the branch's work at some commit since the two parted, merged, squashed or rebased, whatever `<base>` has changed since. Any other number means that the branch **adds work**. So does what the test cannot see: a merge more than 200 commits back, or one that settled a conflict on `<base>` itself.
+One Bash call a branch, with a timeout of 600000 ms. A call that prints no such line has found nothing out, and the branch counts as one that adds work.
 
-- **`/docs-profile` and `/docs-brand`** go on with the first branch of the list that adds work, since its pull request may be open. Where none does, they cut a new one from `<base>`, under `<name>` where no branch has it and with §3's suffix otherwise.
+`0` means that `<base>` held all of the branch's work at some commit since the two parted, merged, squashed or rebased, whatever `<base>` has changed since. Any other number means that the branch **adds work**. So does what the test cannot see: a merge more than 200 commits back, one that settled a conflict on `<base>` itself, or a squash of a pull request that got commits on the host this clone never had.
+
+- **`/docs-profile` and `/docs-brand`** go on with the first branch of the list that adds work, since its pull request may be open. Where none does, they cut a new one from `<base>`, under `<name>` where no branch has it and with §3's suffix otherwise. Whichever it is, that branch is the command's `<name>` from there on: the one it commits on, pushes and reports.
 - **`/docs-init`** stops where one adds work: that is a scaffold nobody has merged yet.

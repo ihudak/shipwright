@@ -82,7 +82,7 @@ so a page missing from the nav, a link to a page or a section that does not exis
 
 - **There is a build to look at**: `site/index.html` exists. Without this one, a search over nothing passes.
 - **No marker.** Every file under `docs/internal/` and every snippet intended for internal pages carries the §5 marker, and it appears nowhere under `site/`. This is what catches the snippet-level leakage §3 describes, which paths and links both miss.
-- **No link into the tree.** No page of `site/` holds a link, an image or a nav entry whose address has a folder named `internal/` in it; an address that opens with a scheme, `https://…`, is another site's and passes. No public page lies in such a folder, since `exclude_docs: internal/` drops one at any depth — and none may be named `internal.md`, which MkDocs would build into one. It reads `href` and `src` alone, which is all that Markdown writes. In raw HTML it does not see a tag that holds a `>` in an attribute before its address, or spaces around the `=`; and a code block that names no language and shows such a tag over several lines is taken for a link.
+- **No link into the tree.** No page of `site/` holds a link, an image or a nav entry whose address has a folder named `internal/` in it; an address that opens with a scheme, `https://…`, is another site's and passes. No public page lies in such a folder, since `exclude_docs: internal/` drops one at any depth — and none may be named `internal.md`, which MkDocs would build into one. It reads `href` and `src` alone, which is all that Markdown writes. In raw HTML it does not see a tag that holds a `>` in an attribute before its address, or spaces around the `=`; in Markdown, an image whose text wraps with a `<` before a letter on its last line, and no `>` after it there; and a code block that names no language and shows such a tag over several lines, or a line that opens with such an address, is taken for a link.
 
 Gate 2 is the same technique as verifying a history rewrite by grepping the resulting blobs: **assert on the artefact, not on the intent.**
 
@@ -156,7 +156,7 @@ jobs:
             echo "::error::internal content reached the public build"
             exit 1
           fi
-          if grep -rnoiE --include='*.html' "(^(([^<>&]|&(gt|[a-z0-9#]{3,});|&lt;[^a-z/!])*[[:space:]])?(href|src)=[\"']|<[a-z][^<>]*[[:space:]](href|src)=[\"']?)([^\"'<> :]*/)?internal(/|[\"'#?>[:space:]])" site/; then
+          if grep -rnoiE --include='*.html' "(^(([^<>&]|&(gt|[a-z0-9#]{3,});|&lt;[^a-z/!]|&lt;[^<>&]*&gt;)*[[:space:]])?(href|src)=[\"']|<[a-z][^<>]*[[:space:]](href|src)=[\"']?)([^\"'<> :]*/)?internal(/|[\"'#?>[:space:]])" site/; then
             echo "::error::a public page links into internal/"
             exit 1
           fi
