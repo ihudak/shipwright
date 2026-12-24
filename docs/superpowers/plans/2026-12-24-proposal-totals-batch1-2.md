@@ -776,30 +776,38 @@ Every figure is a string: one decimal at most, `.0` dropped, so nothing rounds i
 
 ### Task 7: A proposal an earlier release wrote
 
-**Files:** Modify `references/proposal-format.md` §4.1 (its last paragraph) and §12; `commands/prd-proposal.md` Phase 4 (after Task 4a's paragraphs); `docs/reference/proposal-format.md` *Knowing when one is out of date*.
+**Files:** Modify `references/proposal-format.md` §4.1 (its last paragraph), §7 and §12; `commands/prd-proposal.md` Phase 4 (after Task 4a's paragraphs); `docs/reference/proposal-format.md` *Knowing when one is out of date*.
 
 **Interfaces:** Takes `figures`, §4.1, *the anchor*. Gives Tasks 11 and 12 the rule they cite for the umbrella.
 
-- [ ] **Step 1: §4.1 ends with:**
+- [x] **Step 1: §4.1 ends with:**
 
-  > **A proposal written before these forms were fixed is read as it stands.** `figures` names under `unread` each table it cannot read, and with the line. No run rewrites such a file in place. Re-pricing the folder writes the tables anew; where only the form is at fault, such as a total row not marked `**Total**` or a frontmatter without `readiness_tier`, a person may put it right by hand and merge that edit instead: no input moved, so its record stays current.
-- [ ] **Step 2: Phase 4**, after "Where the anchor carries no record …" (Task 4a):
+  > **A proposal written before these forms were fixed is read as it stands.** `figures` names under `unread` each table it cannot read, with the line. No run rewrites such a file in place. Re-pricing the folder writes the tables anew; where only the form is at fault, such as a total row not marked `**Total**` or a frontmatter without `readiness_tier`, a person may put it right by hand and merge that edit instead: no input moved, so its record stays current.
+- [x] **Step 2: Phase 4**, after "Where the anchor carries no record …" (Task 4a):
 
-  > **An anchor an earlier release wrote** (§4.1) has the same standing. Run `figures` on it — on the merged copy with `--specs "$SPECS_PATH" --ref "<default-ref>"` — and take from it what it reads; read any other figure from the page, by its words. Its ids and its Expected hours carry forward as any anchor's do. A total that changes only because the figures under it are now added as printed is a re-estimate whose cause is *rounding*. A proposal that carries no frontmatter gives its tier in its header.
-- [ ] **Step 3: §12** gains, after the two classes: "- **a change of form alone**, no figure and no statement with it, is one row at the end, `The tables were brought into a fixed form; no figure changed by it`, and neither of the two."
-- [ ] **Step 4: The page**: "A proposal written by an earlier release is still read. Where a table is in a form the script cannot read, the run names the table and the line; pricing the folder again writes it anew."
-- [ ] **Step 5: Trace.**
+  > **An anchor an earlier release wrote** (§4.1) has the same standing. Run `figures` on it, with `--specs "$SPECS_PATH" --ref "<the commit Phase 0 step 6's land printed>"` where it is the default branch's copy, and take from it what it reads; read any other figure from the page, by its words. A proposal that carries no frontmatter gives its tier in its header. Its ids and its Expected hours carry forward as any anchor's do. **What today's rules alone change is no change of an input**, and §12 says how the changelog names it: a Low, a High or a total that only rounds otherwise; a total that had been added wrong; a tier the same inputs no longer give, with the grades and ranges under it; and a driver whose finding is `unprovable`, which is marked `Withdrawn`, its hours staying in its packages as part of the rest (§8).
+
+  And §7, after "Epics are never required.", with one clause of the command's step 2 that points to it: "**On a revision the anchor's packages stand** (§8): an Epic written since is matched to the packages that hold its requirements, and seeds a new one only for what none of them holds." Without it a run over October's proposal takes the two Epics written since as a new clustering: eight packages withdrawn and new ones in their place, for the same work.
+- [x] **Step 3: §12.** Its first sentence gains "save where a class below gathers them,", and after the two classes:
+
+  > - **what the rules of this format alone changed**, the inputs being the same — a total that had been added wrong, a tier they no longer give, with the grades and ranges under it, or a driver withdrawn because its evidence was never settled — is a **correction**: the previous revision told the customer otherwise;
+  > - **a Low or a High that only rounds otherwise**, its package keeping its Expected hours, its grade and its band, and a total that moves by such alone, are one row together: a re-estimate whose cause is *rounding*, giving each figure before and after and saying that no hours changed;
+  > - **a change of form or of wording alone**, no figure and no statement with it, is one row at the end, `The tables were brought into a fixed form and some sentences reworded; no figure and no statement changed by it.`, and neither of the two.
+- [x] **Step 4: The page**: "A proposal written by an earlier release is still read. Where a table is in a form the script cannot read, the run names the table and the line; pricing the folder again writes it anew, and one row of the changelog says that only the form and some wording changed."
+- [x] **Step 5: Trace.**
 
   | An older proposal | `/prd-proposal`, run again | `/brd-proposal` (Task 11) |
   |---|---|---|
-  | October's: the drivers' total row not marked, the profile without a `share` | the anchor; ten ids and 215 hours kept unless an input moved; `share` asked for once, for each of its two part-time roles; the bridge rendered; section 21 with its key. The weeks move, with the profile's `share` as their cause; a week the prior revision called possible and this one does not is a **correction** | *Re-price it*, naming `drivers` and the line |
+  | October's: the drivers' total row not marked, the profile without a `share` | the anchor; ten ids and 215 hours kept unless an input moved; `share` asked for once, for each of its two part-time roles; the bridge rendered; section 21 with its key. The weeks move, with the profile's `share` as their cause; a week the prior revision called possible and this one does not is a **correction**. Its two Epics are matched to the ten packages; `decisions.md` and the grounding moved by their `consumed_by` stamps alone, which feed no figure | *Re-price it*, naming `drivers` and the line |
   | that, priced again and not merged | the question which version the customer has | *Land it*, without *Include it as it stands* |
   | the same with that row marked by hand and merged | as above | read; its line is 38, 82, 45, 50, 215, 173.8, 297.5, `High 35, Medium 180`, 3 |
-  | ranges in whole hours | the new ones carry a decimal; the cause of a moved total is *rounding* | read, no mismatch |
+  | ranges in whole hours (before 3.39.0) | the new ones carry a decimal; one row, *rounding*, names each Low, High and total that moved by it, and says that no hours changed | read, no mismatch |
   | a sum that is wrong | put right; a **correction** where the total the customer was told changes | *Re-price it*, naming the figure |
   | no `readiness_tier` in a frontmatter | taken from the header | *Re-price it*, naming `tier`; a hand edit that adds it and is merged does too |
+  | no record and no fixed table at all (3.3.3 to 3.26) | read from the page: ids, hours, the tier in the header; the revision's tables read clean, and a second run moves nothing | the time rule, then *Re-price it* |
+  | tier 2 given without an interview round (before 3.39.0) | tier 1: every package Low, the ranges wider, no brief; a **correction**, since no input moved | as its tables read |
   | an Epic of the folder has a merged specification | reads out of date once, `EPIC-…/specification.md` added | the same, by its record |
-- [ ] **Step 6: Checks, then commit**: `feat(prd-proposal): a proposal an earlier release wrote is read, and priced again in the fixed form`.
+- [x] **Step 6: Checks, then commit**: `feat(prd-proposal): a proposal an earlier release wrote is read, and priced again in the fixed form`.
 
 ### Task 8: What waits on an open branch (P10-8; P10-17's first half) — after question A
 

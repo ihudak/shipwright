@@ -659,18 +659,29 @@ landed copy. A figure moves only where one of these changes feeds it, and that c
 changelog (§8, §12). Where the anchor carries no record, or git no longer holds the blob, say so and
 judge by the landed copies alone.
 
+**An anchor an earlier release wrote** (§4.1) has the same standing. Run `figures` on it, with
+`--specs "$SPECS_PATH" --ref "<the commit Phase 0 step 6's land printed>"` where it is the default
+branch's copy, and take from it what it reads; read any other figure from the page, by its words. A
+proposal that carries no frontmatter gives its tier in its header. Its ids and its Expected hours carry
+forward as any anchor's do. **What today's rules alone change is no change of an input**, and §12 says
+how the changelog names it: a Low, a High or a total that only rounds otherwise; a total that had been
+added wrong; a tier the same inputs no longer give, with the grades and ranges under it; and a driver
+whose finding is `unprovable`, which is marked `Withdrawn`, its hours staying in its packages as part of
+the rest (§8).
+
 Execute `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §7. Give each package its `[WP#n]` (§3) from the
 resolved folder's requirement set — its live requirements only, since one marked `Superseded by` or `Withdrawn` is history, not product content (`workflows-core:prd-format` § Changing a requirement) — and record for each package the delivery seam §7 clusters on —
 what can be built, tested and accepted independently.
 
 1. **The two fixed packages** — a discovery-and-design package first and a test/UAT/release package
    last (§7).
-2. **The middle packages.** Where the landed copies hold an `EPIC-` folder's `epic.md` (Phase 0
-   step 6), those Epics seed the clustering — each name a listing of the copies' folders prints held to `workflows-core:addressing` §2's
-   class before its `epic.md` is read or any command is built from it, and a folder outside it that
-   may be an Epic folder seeding nothing, named by its position, with its remedy, in one line, as §2's
-   *A folder refused by its name* says, `<P>` the resolved folder's path; where they do not, nothing is missing and the document says nothing about it. Epics are
-   never required.
+2. **The middle packages.** Where the landed copies hold an `EPIC-` folder's `epic.md` (Phase 0 step 6),
+   those Epics seed the clustering — each name a listing of the copies' folders prints held to
+   `workflows-core:addressing` §2's class before its `epic.md` is read or any command is built from it,
+   and a folder outside it that may be an Epic folder seeding nothing, named by its position, with its
+   remedy, in one line, as §2's *A folder refused by its name* says, `<P>` the resolved folder's path;
+   where they do not, nothing is missing and the document says nothing about it. Epics are never
+   required. On a revision the anchor's packages stand, as §7 says.
 3. **The defect sweep.** §7 fixes the three sources, what each one admits, and which of them need
    operator confirmation; sweep and union all three, each from its landed copy, reading that policy
    there rather than from here.
