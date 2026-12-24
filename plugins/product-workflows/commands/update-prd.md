@@ -47,7 +47,9 @@ Usage: `/update-prd <KEY> [<what should change>] [@transcript-or-notes ...] [--n
 
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: prd`; a stop it makes ends the run here.
 
-4. **Resolve the base PRD.** It is the `prd.md` in the folder step 3 resolved — the only current copy there is (earlier revisions are archived under `revisions/` and never read as the base), and therefore authoritative without a test.
+4. **Resolve the base PRD.** It is the `prd.md` in the folder step 3 resolved — the only current copy there is (earlier revisions are archived under `revisions/` and never read as the base), and therefore authoritative, save a draft.
+
+   **A draft is no base.** Where that `prd.md`'s frontmatter carries no `upstreams:`, read it by `workflows-core:epic-picker`'s *Finished, or a draft* test (`Skill(skill: "workflows-core:reference", args: "epic-picker")`). Where it is a draft, say that it carries no lineage record and that the default branch does not hold it as it stands, as a stopped `/create-prd` run leaves one, and as a person or a release before 3.72.0 does, and ask: `choices: ["Stop; start it again with /product-workflows:create-prd <ADDRESS> (Recommended)", "It is a finished PRD — update it", "Cancel"]`. On a specs tree that is no git repository there is no default branch to say that of, and a finished PRD of such a release reads the same, so nothing is recommended: `choices: ["Stop; start it again with /product-workflows:create-prd <ADDRESS>", "It is a finished PRD — update it", "Cancel"]`. *Stop* prints that command for the user to type; it and *Cancel* end the run, as *Ending early* ends one, with nothing written.
 
    **Present but unreadable → stop before any write.** A `prd.md` that exists but cannot be read is
    no base to refresh and no file Phase 3 could archive, so stop here, before the grill:
