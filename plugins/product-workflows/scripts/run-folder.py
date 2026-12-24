@@ -45,10 +45,11 @@ In every state open also returns a delimiter, drawn anew by each call: DELIMITER
 word that ends each here-document the session hands a text in (run-folder.md section 1). A fixed word is public, so a
 line of another author's text could be it, and the shell would run the lines after it. One delimiter serves the whole
 session, and no other call returns one: an author whose text the run reads sees nothing of the session, and the
-delimiter is kept in no file of the folder and, by that section, put in no file, prompt or printed line, so no text the
-run reads later can hold it. What could still learn it is a process that reads the session's transcript or its command
-lines on this machine, and it would learn a next one as soon, since a call returns it before the text it is for is
-passed; and a batch makes its calls at once, so none could wait for another's.
+delimiter is kept in no file of the folder and, by that section, put in no file, prompt or printed line. What could
+still learn it is a process that reads the session's transcript or its command lines on this machine, a misled agent
+among them; only a word drawn after that agent ended is safe from it. None is drawn then: it would cost the run one more
+call after each Agent message, and an agent that can be brought to read the transcript and quote a word out of it can
+do worse without one.
 The owner is CLAUDE_CODE_SESSION_ID (null where unset or empty); a writing call from another session, both
 non-null, exits 9 and writes nothing. resume --args records the arguments given now in place of the run's.
 discard and close refuse a path that is not a direct child of the runs root holding a run.json; both wait for
@@ -542,7 +543,7 @@ def other_runs(root, command, workdir, own_folder, own_args):
 
 
 def new_delimiter():
-    """The word that ends this session's here-documents: one no text the run is handed can hold (the docstring above)."""
+    """The word that ends this session's here-documents (the docstring above)."""
     return DELIMITER_STEM + secrets.token_hex(8)
 
 
