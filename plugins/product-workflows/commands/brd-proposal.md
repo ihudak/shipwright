@@ -1,6 +1,6 @@
 ---
 name: brd-proposal
-description: "Writes the programme effort proposal for a BRD container by rolling up its slices' own proposals, first saying whether the umbrella on disk is still current: walks each slice to a recommendation (price it, exclude and disclose it, re-run a stale one, include a current one), adds cross-slice effort no slice priced, flags work two slices priced from one finding, and takes peak concurrency from the schedule rather than summing FTE. Optional and ungated, BRD route only; carries no money for human hours, and nothing on the build ladder reads it."
+description: "Writes the programme effort proposal for a BRD container by rolling up its slices' own proposals, first saying whether the umbrella on disk is still current: walks each slice to a recommendation (price it, exclude and disclose it, re-run a stale one, include a current one), adds the work across slices, asks about work two slices both priced, counts what became of every requirement, and lets a script add up the total. Optional and ungated, BRD route only; carries no money for human hours, and nothing on the build ladder reads it."
 allowed-tools: Read Edit Write Bash Glob Grep Task Skill
 disable-model-invocation: true
 ---
@@ -15,7 +15,7 @@ These shared references load by part — `escalation-rules`, `finding-triage`, `
 
 `/brd-proposal` is the **programme effort-proposal step** (PM phase) — it takes one `BRD-` container and
 writes the document a vendor sends a customer for the whole programme, by rolling each slice's own
-`proposal.md` into one. It prices nothing itself: every slice's hours were computed by
+`proposal.md` into one. It prices no slice itself: every slice's hours were computed by
 `/product-workflows:prd-proposal` on that slice, and this run reads them. The canonical shape of both
 artifacts — their section sets, the two identifier namespaces, the readiness tiers, the confidence
 grades, the closed evidence set, and §14's umbrella rules — is
@@ -64,10 +64,10 @@ rendering.
 **This command takes no `--no-docs` and does no documentation grounding at all. That is a decision,
 not an omission.** `docs-grounder` retrieves shipped product-documentation pages, which bear on how a
 feature is described and not at all on what it costs to build — and this run's inputs are narrower
-still: the slice proposals, the root ledger and the profile. There is no flag to turn off, no
+still: the slice proposals, the coverage ledgers and the profile. There is no flag to turn off, no
 `resolve-docs-grounding` call, and no `docs grounding:` line in this command's report.
 
-**Ending early.** Every stop this run takes — each `BRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `BRD_PROPOSAL_NO_SLICES`, `BRD_PROPOSAL_SLICE_NAME` and `BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT` — which Phase 5 takes again where the default branch moved mid-run — Phase 4's `BRD_PROPOSAL_SLICE_NOT_HANDED_OFF`, Phase 5's `BRD_PROPOSAL_NEEDS_PROFILE`, and `BRD_PROPOSAL_RECORD_FAILED` wherever a script fails), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of Phase 4's `require-on-main` sweep), the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 10 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 13's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer, no follow-ups and no maintenance or feedback step. Three ends keep the route their own text names — the whole emitter tail, as a completed run takes it: Phase 2's **Stop — the umbrella is current**, Phase 3's "Price the slice first", "Re-price it first" and "Land it first", and Phase 6's *End the run* answer. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 13's capture-at-block rule names the cause of `BRD_PROPOSAL_RECORD_FAILED` that does. A stopped run's output is the stop message, then the cost line, then the `Specs repo:` line — with one line between those two where the run stops after the handoff's first option was recorded as its answer and before the handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop after Phase 8 leaves `proposal.md` written and uncommitted: the tail commits only the bookkeeping paths. Every end the run takes once Phase 3 or Phase 5 has made the landed copies' directory — a stop, or one of the three ends above — removes that directory before it reports, so no copy outlives the run. Phase 11's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, and the run goes on through Phases 12 and 13.
+**Ending early.** Every stop this run takes — each `BRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `BRD_PROPOSAL_NO_SLICES`, `BRD_PROPOSAL_SLICE_NAME` and `BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT` — which Phase 5 takes again where the default branch moved mid-run — Phase 3's and Phase 6's `BRD_PROPOSAL_NO_SLICE_INCLUDED`, Phase 4's `BRD_PROPOSAL_SLICE_NOT_HANDED_OFF`, Phase 5's `BRD_PROPOSAL_NEEDS_PROFILE`, and `BRD_PROPOSAL_RECORD_FAILED` wherever the copy to archive cannot be read or `proposal-record.py` fails, save where a step gives that failure a meaning of its own), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of Phase 4's `require-on-main` sweep), the one the *Git reads* paragraph above words, Phase 10 step 2's on a review with no verdict, the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 10 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 13's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer, no follow-ups and no maintenance or feedback step. Three ends keep the route their own text names — the whole emitter tail, as a completed run takes it: Phase 2's **Stop — the umbrella is current**, Phase 3's "Price the slice first", "Re-price it first", "Land it first" and "End the run", and Phase 6's *End the run* answer, which Phase 10 can put again. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 13's capture-at-block rule names the cause of `BRD_PROPOSAL_RECORD_FAILED` that does. A stopped run's output is the stop message, then the cost line, then the `Specs repo:` line — with one line between those two where the run stops after the handoff's first option was recorded as its answer and before the handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop, or an *End the run*, from Phase 8 on leaves what that phase and Phase 9 have written by then — `proposal.md` and the brief, each marked `draft: true` (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §4), an archived revision — uncommitted: the tail commits only the bookkeeping paths, and a later run finds them there, and asks which version the customer has before it overwrites them (Phase 6). Every end the run takes before its handoff — a stop, or one of the three ends above — removes, before it reports, what the run made for itself: the landed copies' directory, once Phase 3 or Phase 5 has made it, so no copy outlives the run; the profile Phase 2 brought in, unless it was corrected or grilled again; and, on a specs tree that is no git repository, the record file Phase 5 made and the coverage beside it. Phase 11's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, a profile that was only brought in aside, and the run goes on through Phases 12 and 13.
 
 ---
 
@@ -170,12 +170,11 @@ not work: a flag is a token, so `--redo` would arrive as the address.
 
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: brd`; a stop it makes ends the run here.
 
-5. **Note whether this run is a revision**, last: whether `proposal.md` already exists in the
-   resolved folder. Where it does, Phase 6 treats it as the anchor (§8) unless `--redo` was given,
-   Phase 8 archives it (§2), and §4's section 23 renders (§12). **A `proposal-brief.md` standing
-   without a `proposal.md` makes no revision** — the anchor, the proposal archive and the changelog
-   all need a prior proposal — and is archived by Phase 9, as any prior brief is, only where this run
-   renders one.
+5. **Note whether `proposal.md` already exists in the resolved folder**, last. Phase 2 says whether that
+   umbrella is current, and Phase 6 settles what this run revises: it, the default branch's copy, or
+   neither. **A `proposal-brief.md` where neither holds a `proposal.md` makes no revision** — the anchor,
+   the proposal archive and the changelog all need a prior proposal — and is archived by Phase 9, as any
+   prior brief is, only where this run renders one.
 
 **Nothing gates on `prd.md`, `ard.md` or `specification.md` here, and there is nothing at this
 altitude for such a gate to find**: a `BRD-` container holds none of the three — they are authored in
@@ -213,7 +212,7 @@ programme, assembled from several slices' own documents, and
 plausible number with a defensible-looking argument is more dangerous than an obviously rough one. An
 umbrella compounds that, because a reader who checks it is checking a roll-up rather than a
 derivation. Escalate to `HIGH-RISK` where the programme's own state warrants it — a slice excluded
-that a reader will expect to be there, a de-duplication flag the operator resolved against the
+that a reader will expect to be there, a group of shared work the operator ruled on against the
 obvious reading.
 
 **Unless `run_flags.enforced_model` is set (`workflows-core:model-routing/classification` §10 — then no gate fires): Tiered HARD model gate.** For `SIGNIFICANT` / `HIGH-RISK`, require an Opus session — if
@@ -251,8 +250,7 @@ BRD_PROPOSAL_SLICE_NAME: a folder directly under <BRD-KEY>'s folder is named out
 BRD folder's path. One outside the class that may not be a slice is passed over, as a folder holding no
 `brd-link.md` is.
 
-Record, per slice: its key, its folder, whether `proposal.md` and `proposal-brief.md` are present,
-and, where `proposal.md` is, whether it is current, the basis that decided it and, where the slice's
+Record, per slice: its key, its folder, whether `<default-ref>` holds its `proposal.md` — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<slice>/proposal.md" 2>/dev/null` prints it — or only the working tree does, and, where either does, whether it is current, the basis that decided it and, where the slice's
 `check` below prints one, its `working_copy` — Phase 3 walks that record and decides nothing here. Every path below is relative to `$SPECS_PATH`, and every git call
 names that repository, `-C "$SPECS_PATH"`, so the run reads the specs repository wherever it was started.
 `<default-ref>` is the ref `workflows-core:specs-repo-git` §3.2 names.
@@ -329,6 +327,48 @@ Any other failure — any non-zero exit — stops the run with `BRD_PROPOSAL_REC
 Phase 5's `land` and `record` settle the walk's two sets again, at the commit they read, for a
 default branch that moved while the run asked.
 
+**Bring in the proposal profile, where this checkout holds none.** The runs that priced the slices wrote
+it, and a second grill would write a second file that conflicts with it; and each `check` below reads the
+profile where it stands, so that without it every slice would read as stale. So on a git tree where no
+`.dev-workflows/proposal-profile.yml` stands, run `require-on-main`
+(`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) on that path,
+with no repair offer on row C, to learn where one does. **No row stops this run here**: print what §3.7
+has such a site print, and take `<ref>` by the return's `row`:
+
+- **D or E**, naming a `branch` that the `finding` does not say `origin` has no longer:
+  `refs/remotes/origin/<branch>`, or, where this clone has no such ref, `refs/heads/<branch>`, always in
+  full, since a tag may bear a branch's name;
+- **a row that finds it on the default branch** (A, B, B′, C, C′ or C″): `<default-ref>`;
+- **any other**: none for this run to read, one on a branch that was given up among them. Print the row's
+  `finding`, where it has one, and go on: Phase 5 asks for a profile.
+
+Then write that copy's bytes to the file:
+
+```bash
+command mkdir -p -- "$SPECS_PATH/.dev-workflows" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null > "$SPECS_PATH/.dev-workflows/proposal-profile.yml"
+```
+
+Where it exits 0, print `Proposal profile: read from <branch>, where it waits to be merged.`, or, for
+`<default-ref>`, `Proposal profile: read from the default branch, since this checkout holds none.` Phase
+5 shows it back as any profile that was there, and the handoff adds the same bytes that branch adds, so
+the two merge in either order. Where it exits otherwise, remove the file it opened, print
+`Proposal profile: <branch, or the default branch> holds one that could not be read here. A new one is asked for, and git will stop on the file when both are merged.`,
+and go on without one. **An end of the run before the handoff removes a profile brought in here**, and so
+does a handoff that was declined or committed nothing, unless it was corrected or grilled again: the
+branch it came from holds it.
+
+**Where it was read from a branch and another waits with a different one, say so.** Ask `origin` first
+which branches it has (`workflows-core:addressing` §3, *A scan for an open branch asks first*):
+`Skill(skill: "workflows-core:specs-git", args: "ask-origin")` with `--prefix prd` and `--prefix brd`,
+printing every line of its `print`. Then list
+`git -C "$SPECS_PATH" for-each-ref --format='%(refname)' refs/remotes/origin/prd refs/remotes/origin/brd refs/heads/prd refs/heads/brd`,
+less each ref its `gone` lists, whose branch `origin` has no longer, and where another branch among
+them, its name in `workflows-core:specs-repo-git` §3.2's safe class, holds the file under another id
+(`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null`,
+which exits 1 and prints nothing where that branch does not hold the file: that is its answer, and that
+branch holds no profile), print too:
+`<that branch> holds another profile. The slices are priced under two until one of them is corrected.`
+
 **Basis `content` first** (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.5):
 
 ```bash
@@ -343,14 +383,17 @@ Phase 5 rolls up, whose record the script reads, never the working copy's — en
 `priced-against` record, and the script has compared every input that slice's proposal priced with
 the copy `<default-ref>` holds — `ard.md`, `specification.md`, the interview records, the defect sources and the Epics as well
 as `prd.md`, `decisions.md` and `grounding/` — and the profile where it stands: `current: true` is current, and `current: false` is
-stale, every path it lists `changed`, `added` or `removed` being why. `working_copy` says where the
+stale, every path it lists `changed`, `added` or `removed` being why, or `draft: true`: the run that
+wrote it ended before its review did (§4). An `EPIC-…/specification.md` that is `added` on a proposal with
+no `readiness_tier` in its frontmatter is an input the earlier release that wrote it did not record, and
+is printed as that. `working_copy` says where the
 slice's working copy of `proposal.md` stands against that copy, by the worktree test `land`'s
 `differs` applies (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.3): `same`; `current` — it differs, and its own record reads current at
 `<default-ref>`: a re-priced proposal not yet landed, which landing would make the one rolled up;
 `unread` — git-lfs or another filter covers it and no filter is run here, so whether it differs could
-not be told, and its record shows no re-pricing, which the walk's picture says; or `other`. A proposal that reconciled
-against a baseline this machine cannot compare — outside the specs repository, or not on this
-machine — also returns it under `unverifiable`: say so in the walk's picture, since that
+not be told, and its record shows no re-pricing, which the walk's picture says; or `other`, the
+draft of a re-pricing (§4) among them. A proposal that reconciled against a baseline this machine cannot
+compare — outside the specs repository, or not on this machine — also returns it under `unverifiable`: say so in the walk's picture, since that
 reconciliation is not checked. **What landed counts, and a working copy no merge carried does
 not**: a re-run prices what the default branch holds (`/product-workflows:prd-proposal` Phase 0
 step 6), so a working copy that moved and has not landed moves no verdict — a slice re-priced on a
@@ -358,12 +401,13 @@ branch nobody has merged is judged by the proposal the default branch holds — 
 landed reads as one even where the working tree still holds the older copy. **Never compute or compare an id
 yourself.** A script that fails — any non-zero exit — stops the run
 with the cause after the colon:
-`BRD_PROPOSAL_RECORD_FAILED: <the cause> — a proposal's currency cannot be decided without the record script. Fix the cause and re-run.`
+`BRD_PROPOSAL_RECORD_FAILED: <the cause> — without the plugin's scripts this run can neither tell what is current nor add a figure up. Fix the cause and re-run.`
 
 **Where it returns `basis: none`** — a proposal written before the record existed, or one
 `<default-ref>` does not hold (`reason: no-record` for either), or one whose record does not parse (`reason: unreadable`, its `detail` printed in the
 walk's picture) — the proposal's time against those of `prd.md`, `decisions.md` and `grounding/`
-decides, with the basis each was taken on. Times are seconds since the epoch, compared as numbers.
+decides, with the basis each was taken on, save that one with `draft: true` beside it is stale whatever
+its times. Times are seconds since the epoch, compared as numbers.
 
 - **Basis `commit`** — on a specs tree that is a git repository, every time is a commit time on
   `<default-ref>`'s history, since a re-run prices what landed: for a file, the last commit there that
@@ -396,59 +440,80 @@ BRD_PROPOSAL_NO_SLICES: <BRD-KEY> at <path> has no slices — nothing has been c
   Carve them first: /product-workflows:brd-split <BRD-KEY> "<how to cut it>"
 ```
 
-**Then say whether the umbrella on disk is current** — only where the resolved folder already holds a
-`proposal.md`; a first run has no umbrella to ask about (§15.5):
+**Then say whether the umbrella is current** (§15.5). Where the folder holds a `proposal.md`, that copy
+first, `--ref` left out on a specs tree that is no git repository:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --brd-key <BRD-KEY> --ref "<default-ref>" --working-copy
 ```
 
-**`--working-copy` reads the umbrella's own record from the copy on disk** — the umbrella this
-command wrote, the one this check is about, whose standing in git the **Current** branch below prints
-beside the verdict — while every input it compares, each included slice's own record among them, is
-read as `<default-ref>` holds it.
+**`--working-copy` reads the umbrella's own record from the copy on disk** — the umbrella this command
+wrote, the one this check is about — while every input it compares, each included slice's own record
+among them, is read as `<default-ref>` holds it.
 
-**It is current** where that returns `basis: content` and `current: true` — which the script already
+**Then, on a git tree, the copy `<default-ref>` holds**, whether or not the folder holds one:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --brd-key <BRD-KEY> --ref "<default-ref>"
+```
+
+Where the folder holds none, and that call prints `no-record` with no `working_copy`, there is no umbrella
+to ask about, and the run goes on into the walk; so it does on a specs tree that is no git repository
+whose folder holds none, where neither call is made. Where the folder holds one, the second call's
+`working_copy` says how the two stand to each other (§15.3). Print that beside the verdict:
+
+| `working_copy` | Printed |
+|---|---|
+| `same` | *the default branch holds this umbrella as it stands* |
+| `current`, `other` | *the default branch holds a different umbrella — the one on disk is not merged* |
+| `unread` | *whether the default branch holds this umbrella as it stands could not be told, since git-lfs or another filter covers it* |
+| none in the result | *the default branch holds no umbrella* |
+
+Where the folder holds none, print *the default branch holds this umbrella, and this checkout does not*;
+on a specs tree that is no git repository, *not under git*.
+
+**A copy is current** where its call returns `basis: content` and `current: true` — which the script already
 makes false while any slice in its `included` list has a record of its own that reads stale, listing
 each under `stale_slices` with why — **and** every slice under `unrecorded_slices`, an included slice
 whose proposal carries no readable record, is current by the time rule above, `undecidable` counting
-as not current. Print the verdict and every reason: each path the script lists `changed`, `added`
+as not current. Print the verdict and every reason: for `draft: true`, that the run that wrote this copy
+ended before its review did (§4); each path the script lists `changed`, `added`
 or `removed` — a slice's `brd-link.md` added is a slice carved since and one removed a slice gone,
-its `proposal.md` changed is a slice re-priced since, a `proposal.md` added under a slice in the
-`excluded` list is a slice excluded then and priced since, a path under an excluded unpriced slice
+its `proposal.md` changed is a slice re-priced since, its `coverage-ledger.md` changed is a
+requirement decided since, or added, an umbrella written before the slices' ledgers were counted, a
+`proposal.md` added under a slice in the `excluded` list is a slice excluded then whose proposal the
+default branch holds since, a path under an excluded unpriced slice
 (the record watches its own inputs, §15.1) is a slice excluded as not yet estimable whose inputs have
 moved, so the walk may now recommend pricing it, and the profile, the root ledger or the container's
 own defect sources changed is named as itself — every slice under `stale_slices` with its reasons,
-and every slice under `unrecorded_slices` the time rule finds not current, with its basis. A failure
+`draft` for one that is a draft, and every slice under `unrecorded_slices` the time rule finds not current, with its basis. A failure
 — any non-zero exit — stops the run with `BRD_PROPOSAL_RECORD_FAILED`, as above.
 
-- **Current** — **then say where that umbrella stands in git**, with three of `require-on-main`'s
-  read-only primitives and never the gate itself — this is a
-  read, so nothing here prompts, switches a branch or stops. `<default-ref>` is resolved as
-  `workflows-core:specs-repo-git` §3.2 resolves it, and `<path>` is the umbrella's `proposal.md`
-  relative to `$SPECS_PATH`. Where `$SPECS_PATH` is not a git repository, print *not under git*. Else
-  run `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` — non-zero prints *the
-  default branch cannot be resolved* — then `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<path>" 2>/dev/null` — a run that prints nothing prints *the default branch holds no umbrella* —
-  then the worktree test: where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<path>" 2>/dev/null` prints
-  nothing, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>" 2>/dev/null`, and where it prints the
-  path — an untracked copy, which `diff` reads as deleted whatever its bytes — `test -h
-  "$SPECS_PATH/<path>"`, then, where that exits non-zero, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<path>" 2>/dev/null` beside `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>" 2>/dev/null`. A
-  `diff` exiting 0, or `test -h` exiting non-zero and the two exiting 0 and printing one id, prints *the default
-  branch holds this umbrella as it stands*; a `diff` exiting 1, `test -h` exiting 0, or the two exiting 0 and printing two ids, *the default branch holds a different
-  umbrella — the one on disk is not merged*; and a read git did not make, anywhere in this chain, *git could not read here whether the default branch holds this umbrella*. Print the result beside the verdict, and where it is anything but
-  the one that holds this umbrella as it stands, say that **Stop** leaves it so: current is a
-  statement about its content, not about whether anyone has received it. Print, too, every slice
-  under `unverifiable_slices` with what it lists — a slice whose baseline this machine cannot
-  compare, so its section 22 was not checked. Then ask, printing the recommendation beside the array:
+**Where a copy is current, see that its tables add up**, since a hand edit can have left a figure wrong
+and `check` reads none. `--specs` and `--ref` are left out for the copy on disk:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --umbrella --proposal "<the resolved folder's absolute path>/proposal.md" --specs "$SPECS_PATH" --ref "<default-ref>"
+```
+
+Any non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED`, as above.
+
+- **Current**, with `readable` true and `mismatches` empty — where the current one is the copy on disk, and
+  the default branch does not hold it as it stands, say that **Stop** leaves it so: current is a statement
+  about its content, not about whether anyone has received it. Print, too, every slice under
+  `unverifiable_slices` with what it lists — a slice whose baseline this machine cannot compare, so its
+  section 22 was not checked. Then ask, printing the recommendation beside the array:
   `choices: ["Stop — the umbrella is current (Recommended)", "Re-price it anyway"]`.
-  **Stop** ends the run here and writes no artifact. It is an operator's finished decision rather
-  than a refusal, so it carries no stop id and runs the emitter tail (Phase 13) on the way out,
-  exactly as a completed run does. **Re-price it anyway** continues into the walk. **`--redo` and
-  `--profile` skip the question** — each already asks for a re-price — and the run prints the verdict
-  and continues.
-- **Not current, or `basis: none`** — print the reasons, or *no priced-against record — re-price once
-  to enable this check* (with the script's `detail` where the reason is `unreadable`), and continue
-  into the walk without a question.
+  **Stop** ends the run here and writes no artifact. It is an operator's finished decision rather than a
+  refusal, so it carries no stop id and runs the emitter tail (Phase 13) on the way out, exactly as a
+  completed run does. **Re-price it anyway** continues into the walk. **`--redo` and `--profile` skip the
+  question** — each already asks for a re-price — and the run prints the verdict and continues.
+- **Not current, `basis: none`, or its figures do not pass that test** — print the reasons, or *no
+  priced-against record — re-price once to enable this check* (with the script's `detail` where the
+  reason is `unreadable`), or each entry of `unread` and `mismatches`. Where the second call finds the
+  default branch's copy current all the same, and its figures pass, take **Current** for that copy,
+  saying that the file on disk is another one, and a draft where the first call printed `draft: true`;
+  otherwise continue into the walk without a question.
 
 **This check decides only whether the run goes on**: every slice still gets its own row and
 recommendation in the walk below.
@@ -457,25 +522,84 @@ recommendation in the walk below.
 
 ## Phase 3 — The readiness walk
 
+**Learn first which proposals wait on a branch.** On a git tree, for each slice whose `proposal.md`
+`<default-ref>` does not hold, run `require-on-main`
+(`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) on that file,
+with no repair offer on row C. **No row stops this run here**: print what §3.7 has such a site print. On
+row D or E the slice is priced and its proposal waits on that branch, a colleague's pushed a moment ago
+among them; where `origin` did not answer, the call's offline line stands beside it. **Save where the
+`finding` says that `origin` has that branch no longer**: nothing waits there. The other rows of the
+table place that slice as if no branch held its proposal, and beside its recommendation stand the finding
+and the commands of the return's `remedy`: its `push` brings the branch back, where that proposal is
+still wanted; a `branch -d` or `branch -D` among them deletes it here, where it was given up. Where the
+call finds the file on the default branch by now, take Phase 2's `check` of that slice again. On any
+other row the other rows of the table below place the slice, and the row's `finding`, where it has one,
+is printed.
+
+**Then read each slice's figures.** For each slice holding a `proposal.md`, on `<default-ref>` or only
+in the working tree:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --specs "$SPECS_PATH" --proposal "$SPECS_PATH/<slice>/proposal.md" --ref "<default-ref>"
+```
+
+Any non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Where `unread` names
+`proposal`, the default branch holds none, and the slice is on the **Land it** row for a proposal that
+waits on a branch, below, on the row for a draft in the working tree, or on the one for a time that
+cannot be ordered.
+
+**Then look for a newer version on a branch.** The gate answers from the default branch where that holds
+the file. So where a slice would be on the **Re-price it** or the **Re-run it** row below, look for
+another version of its proposal, on a git tree. Before the first such look of a run ask `origin` which
+branches it has, unless this run has made this call already (`workflows-core:addressing` §3, *A scan for
+an open branch asks first*): `Skill(skill: "workflows-core:specs-git", args: "ask-origin")` with
+`--prefix prd` and `--prefix brd`, printing every line of its `print`. Then list
+
+```bash
+git -C "$SPECS_PATH" for-each-ref --format='%(refname)' refs/remotes/origin/prd refs/heads/prd
+```
+
+and, for each ref listed, save one the call's `gone` names, whose branch `origin` has no longer, and one
+whose name is outside `workflows-core:specs-repo-git` §3.2's safe class, make these two reads,
+`<slice>/proposal.md` being the path Phase 2 gives, `<branch>` the ref's name after `refs/heads/` or
+`refs/remotes/origin/`, and `<id>` what the first prints, which exits 1 and prints nothing where that branch does not
+hold the file: that is its answer, and nothing waits there:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<ref>:./<slice>/proposal.md" 2>/dev/null
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log -1 --format=%H --find-object="<id>" "<default-ref>" -- "./<slice>/proposal.md" 2>/dev/null
+```
+
+**A version waits there** where the first prints an id, and the second exits 0 and prints nothing, so that
+the default branch never held it. In a shallow clone, whose history may not reach back far enough, the run
+says so.
+
 Walk every slice Phase 2 enumerated, one at a time, and **carry a computed recommendation for each —
-the decision stays the operator's**. Six states — two with no `proposal.md` and four with one, so
-every slice is in exactly one — and the recommendation each one computes to:
+the decision stays the operator's**. A slice is in the first of these states that fits, *no
+`proposal.md`* meaning none on `<default-ref>`, none on an open branch and none in the working tree; on a
+specs tree that is no git repository the files as they stand are what `<default-ref>` holds:
 
 | Slice state | Recommendation |
 |---|---|
+| no `proposal.md`, and `<default-ref>` holds no `prd.md` for it | **Exclude, and disclose.** It cannot be priced yet. Print what it needs first: where the working tree holds a `prd.md`, that it be finished and merged; else the `<remedy>` for this folder, from the table of remedies of `${CLAUDE_PLUGIN_ROOT}/commands/prd-proposal.md` Phase 0 step 5, whose first column is *The resolved folder*, read in that file and never from memory |
 | no `proposal.md`, and the slice grades tier ≥ 2 | **Stop.** Run `/product-workflows:prd-proposal <SLICE-KEY>` first — the slice is estimable, and excluding it understates the programme |
-| no `proposal.md`, and the slice grades tier 1 or holds no `prd.md` | **Exclude, and disclose.** Nothing better is available today, and stopping buys nothing |
+| no `proposal.md`, and the slice grades tier 1 | **Exclude, and disclose.** Nothing better is available today, and stopping buys nothing |
+| `proposal.md` on `<default-ref>` stale, unreadable or holding a figure that disagrees, and another version of it waiting on a branch, by the look above | **Land it.** Print `Another version of its proposal waits on <branch>: merge it rather than price it again. Whether that one is current shows once it is merged; if it was given up, close it and delete the branch.` |
+| `proposal.md` present on `<default-ref>`, its `working_copy` anything but `current`, and a draft (§4), or `readable` false or `mismatches` not empty, whatever its currency | **Re-price it.** Print each entry of `unread` and `mismatches`, and of a draft: the run that wrote it ended before its review did; a person who has read it and lets it stand takes the line out and merges that. Its line cannot be read, would carry a wrong figure to the customer, or was reviewed by nobody; where only the form is at fault, a hand edit that is merged does too (§4.1) |
 | `proposal.md` present and stale — basis `content`: an input it priced changed, added or removed; a time basis: older than its own `prd.md`, `decisions.md` or grounding files — and its `working_copy` anything but `current` | **Re-run it.** The common case, and the easiest to miss |
-| `proposal.md` present and stale at `<default-ref>`, and its `working_copy` `current` — re-priced, and not landed | **Land it.** Land the handoff of that slice's proposal — merge its pull request — then re-run the umbrella: re-pricing it would repeat a pricing run already done |
-| `proposal.md` present with no readable record, and its time cannot be ordered against its inputs' (Phase 2 basis `undecidable`) | **Include, and say why the times cannot tell** — a tie, a shallow clone, or a proposal `<default-ref>` does not hold, which Phase 4's gate then stops on until it lands. The **Re-run it** row's array below, with this recommendation printed beside it: the operator, who knows what the proposal priced, decides |
+| `proposal.md` waiting on a branch, as above, and not on `<default-ref>` | **Land it.** The slice is priced. Print the row's `finding`, which names the branch and its pull request: that is to be merged, or opened and merged, then the umbrella re-run |
+| `proposal.md` present and stale, unreadable or holding a figure that disagrees at `<default-ref>`, and its `working_copy` `current` — re-priced, or put right by hand, and not landed | **Land it.** Land the handoff of that slice's proposal — merge its pull request, opened first where it has none — then re-run the umbrella: re-pricing it would repeat a pricing run already done |
+| `proposal.md` in the working tree alone, and a draft: Phase 2's `check` of it, made again with `--working-copy`, prints `draft: true` | **Price it again.** The run that wrote it ended before its review did (§4), so there is nothing to land yet |
+| `proposal.md` present with no readable record, and its time cannot be ordered against its inputs' (Phase 2 basis `undecidable`) | **Include, and say why the times cannot tell** — a tie, a shallow clone, or a proposal only the working tree holds, which Phase 4's gate then stops on until it lands. The **Re-run it** row's array below, with this recommendation printed beside it: the operator, who knows what the proposal priced, decides |
 | `proposal.md` present and current — basis `content`: every input it priced unchanged; a time basis: older than none of them | **Include.** The slice is priced and current, so there is nothing to decide: the walk asks no question for it and records it as included |
 
 Grade a slice's tier against `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §5's ladder, over
-that slice's landed copies — the same grading `/prd-proposal` Phase 3 performs, on what landed, applied
-here only to decide which of the two no-`proposal.md` rows a slice is in; a slice with a `proposal.md` is placed by
+that slice's landed copies — the same grading `/prd-proposal` Phase 3 performs, on what landed,
+applied here only to decide which of the second and third rows a slice is in; a slice with a
+`proposal.md` is placed by
 the basis Phase 2 recorded, and the walk's picture names that basis beside it — `by content` with
-every input that moved, or `by commit`, `by file time` or `undecidable` with its reason and the note
-that re-pricing the slice once moves it to basis `content` — and its tier is the one its proposal
+every input that moved, and that it is a draft where it is one, or `by commit`, `by file time` or
+`undecidable` with its reason and the note that re-pricing the slice once moves it to basis `content` — and its tier is the one its proposal
 already carries.
 
 **Make the landed copies before the first grade.** A slice holding no `proposal.md` is graded as
@@ -522,7 +646,7 @@ giving it an option is what gives it one, and that row says so where it does it.
 choices: ["Include it as it stands", "Re-price it first — /product-workflows:prd-proposal <SLICE-KEY>, then re-run the umbrella", "Exclude it, and disclose the exclusion in the coverage statement"]
 ```
 
-**The middle option is this row's own computed recommendation, and it is an option rather than only a
+**The middle option is that row's own computed recommendation, and it is an option rather than only a
 printed line** because a stale proposal is the one row where the run's judgement is *"re-run it"* and
 the operator has no way to say yes. Without it the free-text option is where that answer would land,
 and a typed *"re-run it"* reaches no defined path. It ends the run on exactly the path
@@ -530,45 +654,80 @@ and a typed *"re-run it"* reaches no defined path. It ends the run on exactly th
 price — because re-pricing and first-pricing leave the umbrella in the same state: waiting on a slice
 run. Nothing is excluded by it and no membership is recorded for that slice.
 
-For a slice on the **Land it** row — stale as the default branch holds it, re-priced in the working
-tree — *Include it as it stands* includes the default branch's copy, the one Phase 5 rolls up:
+For a slice on the **Re-price it** row, or on the one for a draft in the working tree, nothing can be
+included as it stands, so the array has two options:
+
+```
+choices: ["Re-price it first — /product-workflows:prd-proposal <SLICE-KEY>, then re-run the umbrella", "Exclude it, and disclose the exclusion in the coverage statement"]
+```
+
+For a slice on a **Land it** row whose proposal the default branch holds too — stale there, and another
+version of it on a branch or in the working tree — *Include it as it stands* includes the default branch's
+copy, the one Phase 5 rolls up:
 
 ```
 choices: ["Include it as it stands", "Land it first — merge the handoff of <SLICE-KEY>'s proposal, then re-run the umbrella", "Exclude it, and disclose the exclusion in the coverage statement"]
 ```
 
-Its middle option, **"Land it first"**, is the **Land it** row's own recommendation, an option for the
+Its middle option, **"Land it first"**, is that row's own recommendation, an option for the
 same reason, and ends the run on the same path: the umbrella then waits on a merge rather than on a
-slice run.
+slice run. **Where the default branch holds no copy**, as where the only one waits on a branch, **or one
+that is a draft, unreadable or holds a figure that disagrees**, there is none to include, and the array is:
 
-For a slice holding **no `proposal.md` at all** — the first two rows above — the array differs, and it
-differs for one reason: there is nothing to include, so an option offering to include it is one the
-run cannot honour. The recommendation printed beside it is what tells the two rows apart:
+```
+choices: ["Land it first — merge the handoff of <SLICE-KEY>'s proposal, then re-run the umbrella", "Exclude it, and disclose the exclusion in the coverage statement"]
+```
+
+For a slice with no `prd.md` on the default branch — the first row — there is no pricing run to send it
+to yet:
+
+```
+choices: ["End the run — <SLICE-KEY> needs what is named above first", "Exclude it, and disclose the exclusion in the coverage statement"]
+```
+
+For the other slices holding **no `proposal.md` at all** — the second and third rows — there is
+nothing to include either, so an option offering to include one is one the run cannot honour. The
+recommendation printed beside it is what tells the two rows apart:
 
 ```
 choices: ["Price the slice first — /product-workflows:prd-proposal <SLICE-KEY>, then re-run the umbrella", "Exclude it, and disclose the exclusion in the coverage statement"]
 ```
 
-**"Price the slice first", "Re-price it first" and "Land it first" all end the run**, on one path.
-They are the three answers in this walk that are not membership decisions, so none is recorded as
-one: finish the walk so the operator sees the whole picture, then end before Phase 4, naming **every**
-slice still to price and every slice proposal still to land, and writing no artifact at all — no
+**Every answer that ends the run does so on one path**: *Price the slice first*, *Re-price it
+first*, *Land it first* and *End the run*. None is a membership decision, so none is recorded as
+one: finish the walk so the operator sees the whole picture, then end before Phase 4, naming
+**every** slice still to price, every slice proposal still to land and what each slice without a
+merged PRD needs first, and writing no artifact at all — no
 `proposal.md`, no brief, no archive, no handoff. None excludes anything. This is an operator's finished decision rather than a refusal, so it carries no stop id and
 runs the emitter tail (Phase 13) on the way out, exactly as a completed run does; the final report
 says which slices it is waiting on. Treating it as an exclusion would produce the understated umbrella
-this row's **Stop** recommendation exists to prevent, and would record the operator as having chosen
+the **Stop** recommendation exists to prevent, and would record the operator as having chosen
 an exclusion they did not choose.
 
 No array's wording is adjusted per slice: `<SLICE-KEY>` is a substitution, and the row's own
 recommendation is printed beside the array (`workflows-core:escalation-rules`, *Choice lists are
 presented verbatim*). An operator who excludes a slice the walk recommended pricing is making a
-decision the document must record: **every exclusion, and every inclusion taken against the walk's
-recommendation, is named in the final report and enumerated in the coverage statement** (Phase 7).
+decision the document must record: **every exclusion is named in the final report and in the
+coverage statement** (Phase 7); an inclusion taken against the walk's recommendation is named in the
+final report alone, and the document says beside that slice's line which of its inputs moved since
+it was priced (§14 rule 1).
 
-**Nothing here re-prices a slice, re-derives its hours, lands or edits its proposal**, the three
+**Nothing here re-prices a slice, re-derives its hours, lands or edits its proposal**, the
 run-ending answers included: each of those ends the run and leaves the re-pricing to a
 `/product-workflows:prd-proposal` run, and the landing to a merge, the operator starts. Every other answer this walk takes is a
 membership decision and nothing else.
+
+**Where the walk leaves no slice included, stop** (§14 rule 6), the landed copies' directory removed
+first. A walk that an answer ending the run has ended takes that end; this stop is for one whose every
+answer left a slice out:
+
+```
+BRD_PROPOSAL_NO_SLICE_INCLUDED: every slice of <BRD-KEY> is left out, so there is no programme to price. This run wrote no umbrella.
+  <SLICE-KEY> — <what it needs, as the walk or Phase 6 printed it>
+Re-run once a slice has a proposal on <default> that this command can read. Ignored, every /brd-proposal run on this BRD stops here.
+```
+
+One line for each slice. It is a user halt, so `emit-block` does not fire.
 
 ---
 
@@ -642,8 +801,8 @@ this run reads it rather than defining a second one.
 
 **How the profile is obtained, in three states** — the same three, for the same reasons:
 
-- **Absent** — grill it into existence (`workflows-core:grilling-technique`), field by field, clear
-  its confirmation gate, and write it. **The depth is relentless**: no cap and no `Q<n>/<cap>` numbering — the grill is done
+- **Absent** — Phase 2 found none to bring in: grill it into existence
+  (`workflows-core:grilling-technique`), field by field, clear its confirmation gate, and write it. **The depth is relentless**: no cap and no `Q<n>/<cap>` numbering — the grill is done
   when every field of the profile `/prd-proposal` Phase 2 defines has been asked and none is left as a recorded gap, and it cannot
   close while `roles`, `productivity` or `calendar` lacks an answer — a proposal cannot state a
   team, a schedule or a productivity basis without them. A field only the operator holds, with no
@@ -656,7 +815,9 @@ this run reads it rather than defining a second one.
   basis captured once and never revisited silently mis-scales every later proposal, which is the
   second of the two limits `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §13 states:
   `choices: ["Use it as shown (Recommended)", "Correct a field (you'll be prompted)", "Re-grill the whole profile"]`, *Use it as shown* carrying a `description` naming each field of the profile with its value, so the basis the proposal prices against is named in the dialog whether or not it was printed (`workflows-core:epic-picker` *The cap*) —
-  *Correct a field* asks in plain text which field to correct and its new value.
+  *Correct a field* asks in plain text which field to correct and its new value. A role marked
+  `part_time` with no `share`, and an `id` the tables cannot hold, are asked for first, as
+  `/product-workflows:prd-proposal` Phase 2 says.
 - **`--profile`** — re-grill it in full regardless of what is on disk, then continue the run.
 
 **`engagement_model` is a closed vocabulary here too, and for a stronger reason: this run reads the
@@ -676,7 +837,10 @@ stops:
 `hours_per_developer_day`, `calendar.hours_per_week` — **say so and do not re-derive their hours**:
 this run never re-prices a slice (§14). Name the affected slices in the report and recommend
 re-running `/product-workflows:prd-proposal` on each; the umbrella's own figures use the corrected
-profile from here on.
+profile from here on. **Any change to the profile**, a `share` added among them, makes every
+proposal priced under the old one read as stale (§15.1): say so, naming the field. Where Phase 2 read the
+profile from a branch that waits to be merged, say too that git will stop on the file when the second of
+the two branches is merged, and name that branch.
 
 **The profile is committed by this run's handoff, not by `commit-artifacts`**, as in
 `/prd-proposal` Phase 2: it is not one of `workflows-core:specs-repo-git` §2.1's bookkeeping paths,
@@ -689,10 +853,11 @@ the value is not read.
 
 **Make the landed copies of what the roll-up reads**, once the walk has settled which slices are
 excluded and the profile is settled, and before Phase 6 reads a slice's figures. **Every read of the
-umbrella's inputs from here on — each included slice's `proposal.md` (Phase 6 steps 1 and 4) and
-its `prd.md`'s `depends_on` (Phase 6 step 5), the container's own defect sources (Phase 6 step 3),
-the root ledger (Phase 7) and `proposal-reviewer`'s (Phase 10) — is of its landed copy, never of the
-working copy**, and one with no landed copy is read nowhere and rolled up nowhere. The included
+umbrella's inputs from here on — each included slice's `proposal.md` and `prd.md` (Phases 6 and 7),
+the container's own defect sources (Phase 6 step 3), the root ledger and every slice's (Phases 6 and
+7) and `proposal-reviewer`'s (Phase 10) — is of its landed copy, never of the working copy**, save
+the `prd.md` a slice's proposal priced, which the script of Phase 6 step 1 reads by the id in that
+proposal's record, and one with no landed copy is read nowhere and rolled up nowhere. The included
 slices' `proposal.md`s are no exception: Phase 4's gate decides whether the run goes on, and on row B
 it goes on rolling up the default branch's copy. **On a specs tree that is no git repository** there
 is no other copy: each is read where it stands, and no directory is made. **On a git tree**, into the
@@ -711,10 +876,12 @@ folder. For each path it lists that Phase 3 did not already print, print, under 
 this umbrella to carry it`, under `not_regular` `Landed copy: the default branch holds <path> as a
 symbolic link or a submodule, which is never priced (proposal format §15.1) — commit the file itself
 for this umbrella to carry it`, and under `differs` `Landed copy: <path> differs from the default
-branch's copy — the default branch's copy is read and rolled up; merge the working copy first for
-this umbrella to carry it`, under `unread` `Landed copy: whether your working copy of <path> differs from the default branch's could not be told, since git-lfs or another filter covers it and no filter is run here — the default branch's copy is read and rolled up`, and under `unrecordable` `Landed copy: the default branch or the working
+branch's copy — the default branch's copy is read and rolled up; merge the working copy first for this umbrella to carry it` — save, for a path of an excluded slice other than its `coverage-ledger.md`, `Landed copy: <path> differs from the default branch's copy — that slice is left out, so neither is rolled up` — under `unread` `Landed copy: whether your working copy of <path> differs from the default branch's could not be told, since git-lfs or another filter covers it and no filter is run here — the default branch's copy is read and rolled up`, and under `unrecordable` `Landed copy: the default branch or the working
 tree holds <path>, whose name no proposal can record on every system (proposal format §15.1) — never
-rolled up; rename it for this umbrella to carry it`.
+rolled up; rename it for this umbrella to carry it`. **A draft is not to be merged**: where the path is a
+slice's `proposal.md` and the working copy's frontmatter reads `draft: true` (§4), the first and the third
+of these lines end, in place of their advice to merge,
+`it is a draft, whose run ended before its review did: price that slice again for this umbrella to carry it`.
 **A cause beginning `slices not checked out:` is Phase 2's stop**, reached here only where the default
 branch moved after Phase 2 settled the walk's slices: remove the directory, then stop with
 `BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT`, worded as Phase 2 words it, the cause printed whole after the
@@ -730,51 +897,117 @@ offer included, since a re-review reads these copies too — and by every end af
 that `land` printed:
 
 ```bash
-rec=$(command mktemp -t proposal-record-XXXXXX) && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" record --specs "$SPECS_PATH" --folder "<the resolved folder's absolute path>" --brd-key <BRD-KEY> --included <slice-dir>,<slice-dir> --excluded <slice-dir>,<slice-dir> --ref "<commit>" > "$rec" && echo "$rec"
+rec="<the directory>/.proposal-record" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" record --specs "$SPECS_PATH" --folder "<the resolved folder's absolute path>" --brd-key <BRD-KEY> --included <slice-dir>,<slice-dir> --excluded <slice-dir>,<slice-dir> --ref "<commit>" > "$rec" && echo "$rec"
 ```
 
-`--included` names every slice folder the walk included, by directory name, comma-separated —
-`--included ""` where it included none — and `--excluded` every one it excluded, omitted where it
-excluded none. The script refuses a slice the commit or the working tree holds that neither names,
+`--included` names every slice folder the walk included, by directory name, comma-separated, and
+`--excluded` every one it excluded, omitted where it excluded none. The script refuses a slice the
+commit or the working tree holds that neither names,
 or that both name, so no slice is recorded as included that the walk did not include. The record
 marks the excluded slices, so a later run knows which ones this umbrella
 included, and so the record watches each excluded slice holding no `proposal.md` through its own
-inputs (§15.1). The command prints the record file's path — a temp file, never inside a repository.
-**Note that path and write it out wherever a later phase names the record file**: a shell variable
+inputs (§15.1). The command prints the record file's path, inside the landed copies' directory,
+which goes with that directory. On a specs tree that is no git repository, where no such directory
+was made, the line opens `rec=$(command mktemp -t proposal-record-XXXXXX)` instead, and Phase 11
+removes the file. **Note that path and write it out wherever a later phase names the record file**:
+a shell variable
 does not survive from one tool call to the next. Phase 8 stamps that file and Phase 10 re-stamps it.
-**Never compute, copy or edit an id yourself.** A failure — any non-zero exit —
+**A slice left out whose `brd-link.md` `land` listed under `not_landed` has no line in the record**:
+it was carved here and never merged. Phases 8 and 10 leave it out of `stamp`'s `--excluded`, which
+refuses a name the record does not hold, and the final report names it. **Never compute, copy or
+edit an id yourself.** A failure — any non-zero exit —
 stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
 ---
 
-## Phase 6 — The roll-up and its three adjustments
+## Phase 6 — The roll-up
 
-Execute `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14, which owns the umbrella's row set,
-**how §7's two always-present packages and its defect sweep read at programme altitude**, the three
-adjustments, the tier rule, the range rule and the de-duplication check with its disclosed limit.
-This phase performs all of them; it does not re-express any of them.
+Execute `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14, which owns the umbrella's six
+rules, its tables, the tier rule and the range rule. This phase performs them; it does not
+re-express any of them.
 
-1. **Build the row set** — one row per included slice, carrying that slice's hours, its range, its
-   tier and its confidence, read from the landed copy of that slice's own `proposal.md` (Phase 5)
-   and **never re-derived** (§14).
-   A figure this run cannot read out of a slice proposal is a stop-shaped defect in that proposal,
-   not a number to reconstruct. **It is not this phase's to settle either**: excluding the slice here
-   would reverse the membership decision Phase 3 reserved to the operator and would reach the
-   coverage statement Phase 7 computes, so put the two outcomes to them, quoting what could not be
-   read and from where:
+**Settle what this run revises first**, by `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §2
+(*The predecessor is the copy the customer has*), which says which copy is **the anchor** and holds
+the question to put where two differ. On a git tree it goes by:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --brd-key <BRD-KEY> --ref "<the commit Phase 5's land printed>"
+```
+
+Any non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+
+**Then open the anchor**, where there is one: from the folder, or from its `revisions/` where it is a
+copy an earlier run archived, or, where it is the default branch's and the file on disk is another, or
+gone, with
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 5's land printed>:./<path>/proposal.md" 2>/dev/null`,
+`<path>` the BRD folder's path relative to `$SPECS_PATH`; the question's own text takes that copy's
+date and hours from the same read. **Keep its ids** (§3): a package of the umbrella's own that is
+still there keeps its `[WP#n]`, a new one takes the next number after the highest the anchor holds,
+one marked `Withdrawn` counted, and one that is gone stays in its tables as `Withdrawn` with the
+cause (§4.1). What moved since it was priced is what the call above lists, or, where the anchor is a
+file on disk and not that copy, what the same call lists with `--working-copy`, `--proposal` naming that
+file, in `revisions/` where it stands there; on a specs tree that is no git repository, what it lists
+with neither `--ref` nor that option.
+
+1. **The slices' lines** (§14 rule 1) — one for each included slice, copied from what `figures`
+   prints for its landed `proposal.md`, §4.1's decimal added, never worked out or rounded again:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the directory>/<slice-dir>/proposal.md"
+   ```
+
+   `<the directory>` is the landed copies', or the BRD folder on a specs tree that is no git
+   repository. The walk has read the same figures. Where `readable` is false or a figure disagrees
+   here all the same, because the default branch moved since, **it is not this phase's to settle**:
+   excluding the slice here would reverse the membership decision Phase 3 reserved to the operator
+   and would reach the coverage statement Phase 7 computes, so put the two outcomes to them, quoting
+   the entries:
    `choices: ["Exclude it, and disclose the exclusion in the coverage statement", "End the run — re-price it with /product-workflows:prd-proposal <SLICE-KEY>, then re-run the umbrella"]`
-   The second answer ends the run on the same path Phase 3's three run-ending answers take: finish
+   The second answer ends the run on the same path Phase 3's run-ending answers take: finish
    nothing, write no artifact, name the slice in the report. The first is an exclusion like any
-   other, and Phase 3's rule applies to it unchanged — it is named in the final report and
-   enumerated in the coverage statement, together with the reason it was excluded here rather than
-   in the walk.
-2. **The umbrella's own work packages** — §7's two always-present packages read at programme altitude
-   (§14), and §14's first adjustment, the umbrella effort, beside them. §14 fixes which is which;
-   this step mints all of their `[WP#n]`s in the umbrella's own contiguous series (§3), grades each
-   one's confidence per §6 with a stated reason, and carries the drivers behind them as the
-   umbrella's own `[ED#n]`s under §8's closed evidence set. **A discovery-and-design package is
-   present here as it is in every proposal** (§7), and rendering §4 section 6 without one is the
-   defect this step exists to prevent.
+   other, and Phase 3's rule applies to it unchanged — it is named in the final report and in the
+   coverage statement, together with the reason it was excluded here rather than in the walk. Where
+   it leaves no slice included, stop with `BRD_PROPOSAL_NO_SLICE_INCLUDED` (Phase 3), its second sentence
+   reading `The umbrella this run wrote is not finished, and stays uncommitted.` where Phase 8 has written
+   one.
+
+   **Beside a line whose slice Phase 2 found stale, note which inputs moved** (§14 rule 1). **Then have
+   the script say which lines still hold hours for what their slice no longer builds as it was priced**,
+   and, for Phase 7, what became of each requirement:
+
+   ```bash
+   cov="<the record file Phase 5 printed>.coverage.json" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" coverage --specs "$SPECS_PATH" --landed "<the directory>" --brd-key <BRD-KEY> --excluded <slice-dir>,<slice-dir> > "$cov" && echo "$cov"
+   ```
+
+   `--excluded` names every slice left out so far, less one whose `brd-link.md` did not land (Phase 5),
+   and is omitted where that leaves none. **Run it again wherever a slice is left out after this**, so
+   that the file follows the run's own list. Any non-zero exit stops the run with
+   `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Read the file it printed, and note its path as Phase 5 notes
+   the record's. It stands beside the record file and goes where that goes: with the landed copies'
+   directory, or, on a specs tree that is no git repository, in Phase 11. **Where a later phase does not
+   find it, run the command again**, which reads the same copies and gives the same answer. A new run
+   takes over nothing of one that was cut off: it lands its own copies and writes its own file.
+
+   Each entry of a slice's `notes` is one note under the table. One with an `id` names the requirement,
+   by id and `text`, says in §11's words what became of it, and that its hours are still in the line.
+   What became of it is `now`: the ledger's word, the container's where that no longer gives it to the
+   slice; `null`, where the container's ledger holds no row for it; or `covered-here`, where the slice's
+   PRD alone changed, and the requirement's own entry under `rows` gives the `reason`. One with a `story`
+   names that story, by id and `text`, with `replaced_by` where it is not null, and says the same of its
+   hours. Where a slice's `untold` is not null, a note says of that slice, once, that whether its line
+   holds more such hours could not be told (§14 rule 1), and the report gives `untold`.
+
+   Print each note. Where `ledger` is `read`, no entry of `rows` names a slice under `taken_on_by`, and an
+   included slice has a `priced` of 0 and no row under `undecided`, ask:
+   `choices: ["Keep it — its hours stay in the total, with the notes", "Exclude it, and disclose the exclusion in the coverage statement"]`
+   The second is an exclusion as above.
+2. **The umbrella's own work packages** — §14 rule 3's, in its order: running the programme, the
+   discovery and design across the slices, joining them, and testing them together with one release
+   across them, each saying what it rests on. Give each its `[WP#n]` in the umbrella's own
+   contiguous series (§3), an anchor's own ids kept, and a grade with its reason (§6), and no
+   `[ED#n]`. **None of them prices what a slice's line holds**: a slice's own discovery, test and
+   release stay there. **A discovery-and-design package is present here as it is in every proposal**
+   (§7), and rendering §4 section 6 without one is the defect this step exists to prevent.
 3. **The defect sweep, over the container and no further** (§14, §7). Sweep §7's three sources as
    they exist at *this* level — the container's own records, each from its landed copy — and confirm each candidate §7 marks as
    needing it, one at a time, quoting the record's own text so the operator rules on it rather than
@@ -782,66 +1015,127 @@ This phase performs all of them; it does not re-express any of them.
    `choices: ["Confirm — an unrepaired code defect this engagement would repair", "Reject — already repaired, or not the vendor's to repair"]`
    A confirmed defect takes its own `[WP#n]` and never renders in §4's section 18 (§7). **A slice's
    sources are not swept again** — §14 says why, and each slice's confirmed defects are already
-   priced inside its row. **Report what the sweep found either way**, including that it found
+   priced inside its line. **Report what the sweep found either way**, including that it found
    nothing, which is the ordinary outcome: a container normally holds no `grounding/`, no
    `code-defect-log.md` and no packaged self-review, because all three are slice-level artifacts.
-4. **De-duplication** — §14's second adjustment, and the one with an operator decision in it. Read
-   every included slice's `[ED#n]` table, in its landed `proposal.md`, index the evidence identifiers it cites, and flag every
-   identifier claimed by more than one included slice. Present each flag with both slices' driver rows
-   quoted verbatim, so the operator rules on the record rather than on a summary of it:
-   `choices: ["Genuinely two pieces of work — keep both", "One piece of work priced twice — deduct it; the umbrella names the deduction"]`
-   §14 fixes what a deduction is and what the document must disclose about the check's own limit;
-   render both.
-5. **Sequencing** — §14's third adjustment. Compute peak concurrency from the programme schedule,
-   taking slice order from `depends_on` in the frontmatter of each included slice's landed `prd.md`
-   (Phase 5).
+4. **Shared work** (§14 rule 4). Set the included slices' package rows and driver rows side by side,
+   from their landed proposals, and find each piece of work that two or more of them seem to build,
+   by what the rows say and never by their numbers: `[CG#3]` in two slices is two findings. A record
+   two of them cite by its qualified form, `<BRD-KEY>/<id>`, comes first, and with it a requirement
+   step 1 found priced in one slice that another included slice prices too. On a revision take a
+   ruling the anchor lists wherever §14 rule 4 lets it stand, and print each one taken over, saying
+   that `--redo` asks about it again. **Where a copy that is not the anchor rules on a group, and
+   the anchor does not, or rules otherwise**, that ruling is not taken over and the group is asked
+   about: the question names it, with its hours and its reason, where it gives them, and the date of
+   its copy. On *Neither* and on *None* that is every copy. For each group left, ask once, quoting
+   its rows whole with their hours, and saying what each answer takes off and what a ruling already
+   given takes off the same package:
+   `choices: ["Separate pieces of work — keep all", "One piece of work — count it once; the umbrella names what comes off", "Partly the same (you'll be prompted for the hours and the reason)"]`
+   The hours are typed as §4.1 writes a figure; 0, and hours above the smallest row's, are asked for
+   again. Of two rows with equal hours the first slice's stays.
+
+   **No row gives up more than it holds**: where two groups together would take more off one
+   package, or off one driver's part of it, than its hours, name the package, its hours and both
+   groups, and ask which ruling stands, with one such option for each group that meets there:
+   `choices: ["<the first piece of work> comes off this package — the other group takes nothing off it", "<the second piece of work> comes off this package — the other group takes nothing off it"]`
+   What takes nothing off for that reason is listed as giving way (§14 rule 4).
+
+   Then take the lines from the script, one call for each slice something comes off, with one
+   `--deduct` for each line, and copy them, §4.1's decimal added:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the directory>/<slice-dir>/proposal.md" --deduct '[WP#n]=<hours>' [--deduct '[WP#n]=<hours>']...
+   ```
+
+   Hours of a *Partly the same* that it calls too few to divide are asked for again; any other
+   non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Where no group is found,
+   the document says that the run looked and found none.
+5. **Sequencing** (§14). Compute peak concurrency from the programme schedule, taking slice order
+   from `depends_on` in the frontmatter of each included slice's landed `prd.md` (Phase 5).
 6. **The umbrella's tier** is §14's minimum-and-print-the-mix rule; every package this phase minted
    of its own (steps 2 and 3) is capped by §5's ceiling for that minimum tier.
 7. **Re-estimate gates for the umbrella's own packages** — §4's section 8, derived here and not
    anywhere else. §6 makes a declared gate **mandatory** at Low, and step 6's ceiling makes Low the
    common outcome rather than an edge: the umbrella's tier is the minimum of its included slices',
-   so a single tier-1 slice caps every package this phase minted at Low. Give each such package a
+   so a single tier-1 slice caps every package this phase minted at Low. A package of 0 hours takes no
+   question; its gate names what would give it hours, which with one included slice is the pricing of a
+   second. Give each such package a
    gate naming its trigger event, and offer the no-hours commitment **per gate, never by default**,
    exactly as `/product-workflows:prd-proposal` Phase 6 step 5 does at slice altitude:
    `choices: ["Declare the gate only — a re-estimate promise", "Add the no-implementation-hours-before-the-gate commitment"]`
    **At tier 1 the document-level gate is the umbrella's own** (§5, §14): its trigger is §5's — what
    capped each of them — applied per included slice whose tier set the minimum and named by key
    rather than left as "the slice", because the umbrella grades no folder of its own. A slice's own
-   gates stay inside that slice's row and are not restated here (§14) — this step declares gates only
+   gates stay inside that slice's line and are not restated here (§14) — this step declares gates only
    for the `[WP#n]`s steps 2 and 3 minted.
-8. **Sum the ranges and state them as summed** (§14).
-9. **Apply §8's stability rule** on a re-run, against the prior revision Phase 0 noted; §12's
+8. **Add it up** (§14 rule 5): its five tables, each total the sum of the figures as printed (§4.1),
+   worked out with `decimal`. The ranges are summed, and stated as summed.
+9. **Apply §8's stability rule** on a re-run, against the anchor; §12's
    changelog then names the cause of every figure that moved — including a figure that moved only
-   because a slice was re-priced beneath it, which is a cause and is named as one. **`--redo`
-   discards the anchor** — say so in the report when it was given, because a run that discarded the
-   anchor and a run that never had one are otherwise indistinguishable in the output.
+   because a slice was re-priced beneath it, which is a cause and is named as one, in the class the
+   slice's own changelog gives it. **`--redo`
+   frees every figure this phase works out and the rulings on shared work, and nothing else**: the ids,
+   the archive and the changelog stand,
+   and each figure that moved for no other cause is listed as
+   `worked out again by <the vendor>, which held the earlier figure to be wrong`.
+   Say in the report that it was given.
+
+   **A prior umbrella of an earlier release** (§4.1) holds drivers of its own, a check of finding
+   ids and a coverage proportion. Its `[WP#n]` go on. Its `[ED#n]` are gone, with one row of the
+   changelog that says the slices' largest drivers stand in their place. Where it called a
+   requirement priced that this run counts otherwise, the customer having decided nothing on it since,
+   or priced one release campaign over the slices' own, that is a statement withdrawn: a **correction**
+   (§12), in the customer's words.
 
 **No money for human hours, at any tier, under any flag** (§1). Every figure this phase produces is
 hours.
 
 ---
 
-## Phase 7 — Coverage from the root ledger
+## Phase 7 — Coverage from the ledgers
 
-Execute §14's coverage statement over the landed copy of the resolved BRD's own `coverage-ledger.md`
-(Phase 5): classify every
-row into §14's four classes, reading each row's disposition per
-`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3, then state the proportion covered
-and enumerate the remainder by identifier. §14 owns what each class means and why the enumeration is
-by identifier rather than by slice name; this phase performs the classification and renders the
-result.
+Phase 6 step 1's `coverage` has carried out §14 rule 2 over the landed copies, for the slices this run
+includes. **Take the statement from the file it wrote**: `n` and `replaced`, the seven `counts`, each
+entry of `rows` whose `count` is `replaced`, with the requirement its `disposition` names, and each
+entry under another count than the first, with its `id`, its `text` and its `reason`. Under each row name
+every entry of its `parts`, a story by its id and `title`, and of its `questions`. Say of each included slice whose `traced` is false that *priced* means *taken on by it*,
+and name each slice left out with what it needs first, which Phase 3 and Phase 6 know and the script
+does not: of one whose proposal waits on a branch, that it is priced and that proposal not released yet.
 
-**Which slices count as included is this run's own input to that**, and it is the operator's
-decision rather than the ledger's: a row `covered-by` a slice the run excluded is unpriced however the
-ledger reads. Carry the membership list **as Phase 3 and Phase 6 step 1 left it** into the
-classification — a slice excluded at Phase 6 step 1, because its figures could not be read, is
-excluded here exactly as one the walk excluded, the list `--excluded` passes to Phase 8's `stamp` —
-and report the row counts per class beside the statement.
+**Five things are this run's to settle, from the landed copies:**
 
-**Where the resolved folder holds no landed `coverage-ledger.md` at all** — a root ledger only the
-working tree holds has none, and its `Landed copy:` line names it — §14 says the document claims no
-proportion; say so in the report as well, so the operator knows the number was withheld rather than
-computed as zero.
+- **Each id under `undecided`** is in no count. Its `why` names the file that is not in the form the
+  script reads, with the line where there is one. Read that file as it stands (a ledger by
+  `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.3), count the row by §14 rule 2, one whose
+  ledger's row cannot be read being *not readable*, and add it to its count and to N, or to the number
+  replaced.
+- **An entry of `parts` that names a `story` and whose `whole` is false** is a line of section 20 that
+  does not open with the story's id and title. Where it names no part of the story, as one of a
+  proposal written before §4.1 fixed the form may, it leaves the story out whole. Where no other story
+  under the row's `stories` has a package then, the row is *not priced*, for that line's reason, and
+  leaves the first count.
+- **An entry of a row's `loose`** is an open question that holds the row's id in another place than §14 rule
+  2 reads. Read it. Where it asks about the requirement, it stands under the row as its other questions do,
+  and a row that no story carries is then *not priced*, with the question as its reason, and leaves its
+  count.
+- **The words.** A `reason` or a part that is a line of section 20 as it stands is cut to the reason, or
+  to the part and its reason, in §11's words.
+- **Where `ledger` is `unread`**, `why` says what the script could not split: count every row so.
+
+Check that the seven counts add up to N before writing them. Report the counts beside the statement, each
+row settled here with why, and each row counted *not yet placed* that names a `slice` and whose
+`disposition` is `covered-here`, by id: the slice's PRD and its ledger disagree.
+`/product-workflows:update-prd` on that slice brings the requirement into the PRD; the ledger's row
+moves only by a decision of the customer's that `/product-workflows:brd-reconcile` takes in.
+
+**Where a row names a slice under `taken_on_by`**, the container's ledger reads it `unallocated` and that
+slice's `covered-here`: say so in the report first, by id. `/product-workflows:brd-split <BRD-KEY>`
+places them, and until then the statement counts them as not yet placed.
+
+**Where `ledger` is `none`**, the resolved folder holds no landed `coverage-ledger.md` — a root ledger
+only the working tree holds has none, and its `Landed copy:` line names it — and §14 says the document
+claims no count; say so in the report as well, so the operator knows the counts were withheld rather
+than computed as zero.
 
 ---
 
@@ -853,32 +1147,45 @@ links reach down into the slice folders, which is where the priced detail lives.
 
 **Archive the predecessor before overwriting it**, exactly as §2 fixes it: the path under
 `revisions/`, the first free name it falls to wherever the dated one is taken, and the `revision_of:` the new canonical records are all §2's, and
-Phase 11 hands off the paths it produced.
+Phase 11 hands off the paths it produced. Where the anchor is the default branch's copy and the file on
+disk is another, or gone, the archive is that copy's bytes, `revisions/` made first where it is missing:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 5's land printed>:./<path>/proposal.md" 2>/dev/null > "<the resolved folder's absolute path>/revisions/<the name §2 gives>"
+```
+
+The file on disk is then overwritten and archived nowhere. Where that `show` fails, remove the file it
+opened and stop with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Whichever copy was archived, see then
+whether `revisions/` held its bytes already, as §2 says. Where there is no anchor, or it is a copy an
+earlier run archived, nothing is archived.
 
 **Render §4's twenty-three-row section set, in its order, at umbrella altitude** — §14 fixes what
 each section carries at this altitude and what it does not. Two sections are conditional — section 22
 never renders here, this command taking no `--baseline`, and section 23 renders only on a revision
 (§12) — and **every other section renders, a section with nothing to say saying so rather than being
 omitted**. The header block carries the umbrella's readiness tier beside the date, and the mix behind
-that tier (§14), so a reader is never handed a programme number without being told what grade of
-evidence stands behind it (§2), and it carries the `engagement_model` from the profile.
+that tier (§14), with §11's sentence on *slice* and *PRD*, so a reader is never handed a programme
+number without being told what grade of evidence stands behind it (§2), and it carries the
+`engagement_model` from the profile. The frontmatter holds `draft: true` (§4), which Phase 11 takes out.
 
 **Detail stays in the slice proposals**, and §14 fixes what that leaves the umbrella carrying: the
-row set, its own umbrella `[WP#n]`s and `[ED#n]`s, aggregated roles, one team, one schedule, the
-cross-slice dependency graph, and the coverage statement Phase 7 computed.
+slices' lines with their notes, its own `[WP#n]`s, what comes off, the list of shared work,
+aggregated roles, one team, one schedule, the cross-slice dependency graph, and the coverage
+statement Phase 7 computed.
 
 Three things the section list makes easy to get wrong at this altitude, each stated because §4 names
 them and this run executes them:
 
 - **Section 15 is not section 20** — §9 states what separates them and what conflating them costs.
-  At umbrella altitude section 15 additionally carries the de-duplication limit (§14) and every
+  At umbrella altitude section 15 additionally says what §14 rule 4 cannot find, and carries every
   slice-level condition that would move the programme band.
 - **Section 11's indicative schedule carries peak concurrency, never a sum of FTEs** (§4), which is
-  Phase 6's sequencing adjustment rendered.
-- **Section 21 cites a requirement in the form the source artifact carries it** (§11), because a
-  proposal is read by the **customer**, who wrote those identifiers in their own document in their
-  own form. The `[WP#n]` and `[ED#n]` namespaces this run mints are the plugin's own and stay
-  bracketed. A conversion in either direction is the defect the reviewer looks for.
+  Phase 6 step 5 rendered.
+- **Section 21 holds the coverage statement** (Phase 7) and cites a requirement with its words, in
+  the form its source carries (§11).
+
+**Both artifacts are written for the customer** (§11): no command, no `§`, none of the plugin's own words
+for its steps.
 
 **Attribute every decision to the side that made it** (§8): a `[VD#n]` is the delivery team's and a
 `[CD#n]` the customer's (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md`), so no
@@ -896,9 +1203,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS
 
 `--working-copy` reads the record from the `proposal.md` this run just stamped, which no merge has
 carried yet; every input, each included slice's own record among them, is still read as
-`<default-ref>` holds it. `--excluded` names every slice this run excluded — in the walk, and in Phase 6 step 1 where a slice's
-figures could not be read — and is omitted where it excluded none: it sets the marks Phase 5
-recorded, so a slice Phase 6 excluded is not recorded as included.
+`<default-ref>` holds it. Its `draft: true` is the line this phase wrote, which makes `current` false by
+itself; a result without it says that the line is missing: write it. `--excluded` names every slice this run excluded — in the walk, and in Phase 6
+step 1 — less one the record holds no line for (Phase 5), and is omitted where
+that leaves none: it sets the marks Phase 5 recorded, so a slice Phase 6 excluded is not recorded as
+included.
 The record holds the ids Phase 5 took, so where `check` lists any path `changed`, `added` or `removed`,
 an input moved while this run was rolling up — a slice re-priced, carved or removed, the
 root ledger, a defect source or the profile changed: name each path in the final report, and say that
@@ -921,16 +1230,26 @@ two reasons applied**, in the report — a brief withheld by the tier and a brie
 are different facts about the run.
 
 Otherwise write `<folder>/proposal-brief.md` from **the same resolved data set as the umbrella, never
-re-authored from it**, rendering §10's six-row section set. Row 3 does not render here (no
-`--baseline`), and rows 2 and 4–6 are drawn from the umbrella and from the slices it included. **A
-spine-only brief is a defect, not a shorter brief** (§10): every item in rows 2–6 that the umbrella
+re-authored from it**, rendering §10's six-row section set. Its frontmatter holds `draft: true` too
+(§4). Its header carries §11's sentence on *slice* and *PRD*, since this document is read first. Its first section gives the four rows of the
+table *Programme* — the slices, the programme's own packages, what comes off and the total, that total
+with its Low and High, called a credible range and no ceiling — and then argues from section 4's lines:
+what the slices take at face value, what their drivers add, and what each slice's largest is, in words.
+Row 3 does not render here (no `--baseline`), and rows 2 and 4–6 are drawn from the umbrella and from the
+slices it included. **A spine-only brief is a defect, not a shorter brief** (§10): every item in its rows that the umbrella
 carries reaches the brief, and every figure the brief repeats matches the umbrella.
 
 **Archive the prior brief only where this run renders one** (§2) — the prior `proposal-brief.md`
-moves to `<folder>/revisions/<KEY>_proposal-brief_<YYYYMMDD>.md` under §2's first-free rule.
-Archiving is tied to overwriting, so a run that renders no brief archives none. Where a prior brief
-is therefore left standing beside a newly written umbrella, **say so plainly in the final report**:
-that file describes the archived revision and not this one.
+is copied to `<folder>/revisions/<KEY>_proposal-brief_<YYYYMMDD>.md` under §2's first-free rule.
+Archiving is tied to overwriting, so a run that renders no brief archives none. **It comes from where the
+anchor came from** (Phase 6): where that is the default branch's copy, the brief archived is the one that
+branch holds, written by Phase 8's command over `./<path>/proposal-brief.md`, and none where
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<the commit Phase 5's land printed>" -- "./<path>/proposal-brief.md" 2>/dev/null`
+prints nothing; where that is a copy an earlier run archived, §2 says which brief is its (*A brief goes
+with its proposal*); and where an answer there left no anchor, the brief on disk was never sent either, and is
+overwritten and archived nowhere. Where a prior brief
+is left standing beside a newly written umbrella, **say so plainly in the final report**:
+that file describes an earlier umbrella and not this one.
 
 ---
 
@@ -940,8 +1259,9 @@ that file describes the archived revision and not this one.
 
 1. **Structural pre-lint.** Run the deterministic checks in
    `Skill(skill: "workflows-core:reference", args: "pre-lint")` against both artifacts this run wrote:
-   its **Universal checks**, **identifier integrity** over the umbrella's own `[WP#n]` and `[ED#n]`
-   series, and **required-section presence** against §4's and §10's section sets. **Its *Auto-link
+   its **Universal checks**, **identifier integrity** over the umbrella's own `[WP#n]` series, a
+   `<SLICE-KEY>/[ED#n]` being that slice's, and **required-section presence** against §4's and §10's
+   section sets. **Its *Auto-link
    collision* check does not run here**, that section being scoped to PRD, ARD, threat-model and Epic files, and
    `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §11 records why the exclusion is deliberate
    rather than an oversight to be corrected. Advisory — surface every finding, inline-fix the
@@ -952,12 +1272,76 @@ that file describes the archived revision and not this one.
    checked here too** (§8): for every `[VD#n]` and `[CD#n]` either artifact cites, read the sentence
    citing it, and inline-fix any that names the customer as the decider of a `[VD#n]` or the delivery
    team as the decider of a `[CD#n]`.
-2. **The review gate.** Dispatch `proposal-reviewer` (Opus, frontmatter-pinned; recorded as `review_model`, no override unless §10 enforces a model). **It is the same reviewer the sibling dispatches, unchanged** — its
-   check 9 (Coverage) applies on this run and is `N/A` on a slice's, its check 2 carries an
-   umbrella-totals relation for the same reason, its check 6 reads the included slices' tiers in
-   place of a ladder that grades no umbrella (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md`
-   §5, §14), and its check 10's success-measure trace is `N/A` here; nothing else in that agent
-   narrows a check to an umbrella:
+
+   **The tables are added up here too** (§14 rule 5):
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --umbrella --proposal "<the resolved folder's absolute path>/proposal.md" --slices "<the directory>"
+   ```
+
+   `<the directory>` is Phase 6 step 1's. An entry of `unread` is a table that is not in its form:
+   write it so. An entry of `mismatches` is put right in this order, and the script run again after
+   each step, until both lists are empty:
+
+   - **An entry in column *Slice*** is settled by the run's own list of slices, as Phase 3 and Phase
+     6 step 1 left it, and never by the record alone. A slice on the list gets the line a table
+     lacks, one that is not loses its lines, and where the tables follow the list and the record
+     does not, the record is stamped again with the right `--excluded` and no line is touched. Where
+     the script says that no line can be held to a slice, see first that `<the directory>` is the
+     one Phase 5 landed, and whole; where it is, this document is not at fault, and the slice takes
+     the two outcomes of Phase 6 step 1, the entry quoted, an exclusion there taking the run back to
+     that step; on *End the run* the `proposal.md` and the archived revision stay, uncommitted, and the
+     report says so in place of its sentence that none was written.
+   - **A line of the slices' table, or of the baselines, is never put right here**: it is copied
+     again from what `figures` prints for that slice, *Hours by grade*, *Drivers* and *Largest
+     driver* with it. A role a slice carries and the tables have no column for gets its column in
+     all of them.
+   - **A deduction** whose *From* names no slice or no live package, or whose hours its other
+     figures do not bear out, takes what its ruling names, its figures from `--deduct` again.
+     Deductions above a slice's line, or above what a package holds, are first held to the list of
+     shared work: a line that is no ruling's own goes, and where two rulings meet there, the
+     question is which stands (Phase 6 step 4). Where *Less shared work* takes hours off and no
+     table of deductions was read, the table is written in its form, each line from `--deduct`, and
+     the row is 0 only where no ruling takes anything off.
+   - **The umbrella's own packages and every total**: a figure is put right in the total, never in a
+     cell it adds up; a Low, a High, a range or a tier that is not what the figures it rests on give
+     takes the `computed` one, §4.1's decimal added; an entry that names a row comes before a
+     `Total`, and the table *Programme* last. An entry whose `computed` is null gives no figure to
+     copy, and its `what` says which two things disagree.
+
+   An entry of `deviations` needs its reason in section 7, and one that is `narrower_than_allowed`
+   is graded lower or widened, save a High package whose reason says that it is time-boxed. A figure
+   put right is put right wherever either artifact repeats it. This is no advisory finding: **the
+   run does not go on to the review, nor hand off, while either list holds an entry.** The call
+   failing — any non-zero exit — stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+
+   **The statement and the notes are held to the script here too.** Read the file Phase 6 step 1
+   printed last, and hold the document to it: the slices it gives as `included` are those of the
+   slices' table, or the command is run again; N, the number replaced, each of those with the one in its
+   place, the seven counts, each requirement under its count with its reason, each part and each question
+   under its row, and under each line a note for each entry of its slice's `notes` and for its `untold`,
+   and no other note that says hours are still in a line. The note that names a stale slice's moved
+   inputs (Phase 6 step 1) is not the file's: it stays. What differs is put right from the file, save
+   what Phase 7 settled by hand, and the run does not go on to the review, nor hand off, while anything
+   differs.
+
+   **What the customer must not meet is looked for here too** (§11):
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens "<the resolved folder's absolute path>/proposal.md"
+   ```
+
+   with the brief's path after it where this run rendered one. Read the groups of six classes,
+   `slash-command`, `section-sign`, `reference-citation`, `plugin-root-path`, `agent-or-skill` and
+   `plugin-name`, less those whose `lines` all lie in the `priced-against` record: reword each sentence,
+   an uncertain one only where it does name a command or an agent of the plugin. Leave the other classes:
+   a dependency numbered D3 reads there as a decision row. It finds none of §11's words, no reference
+   file named without its folder and no self-review's file name, so read both artifacts for those as
+   well. Advisory: where the call fails, say in the final report that the words were read and not
+   scanned. Run it again after the last inline edit.
+2. **The review gate.** Dispatch `proposal-reviewer` (Opus, frontmatter-pinned; recorded as `review_model`, no override unless §10 enforces a model). **It is the same reviewer the sibling
+   dispatches, unchanged**; a check that reads an umbrella otherwise says so itself, and the agent's hard rule
+   on check 9 names each such place (§14):
 
    → Agent (subagent_type: "product-workflows:proposal-reviewer", model: `<review_model — §2 Opus chain, equal to proposal-reviewer's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
      > "Review the effort proposal:
@@ -966,8 +1350,14 @@ that file describes the archived revision and not this one.
      > Brief path: [absolute path to proposal-brief.md, or 'none — <the reason Phase 9 recorded>']
      > Profile path: [absolute path to proposal-profile.yml]
      > Readiness tier: [1 · Indicative | 2 · Grounded | 3 · Architected | 4 · Specified], capped by [the slice that set the minimum]
-     > Anchor revision: [absolute path to the archived prior revision, or 'none — first revision' or 'discarded by --redo']
-     > Sources: [absolute path of the landed copies' directory (Phase 5), or of the resolved folder on a specs tree that is no git repository]"
+     > Anchor revision: [absolute path to the archived prior revision, with ' — --redo' after it where that flag was given, or 'none — first revision']
+     > Sources: [absolute path of the landed copies' directory (Phase 5), or of the resolved folder on a specs tree that is no git repository]
+     > Coverage: [absolute path of the file Phase 6 step 1 printed last] — settled by hand: [each requirement Phase 7 counted otherwise than that file or that it left undecided, by id, with its count and why, or 'none']
+     > Included stale: [each included slice with inputs that have moved since it was priced (Phase 6 step 1), by key, those inputs beside it, or 'none']"
+
+   A reply that carries no `verdict` is no review: the line `draft: true` stays, and the run stops as
+   *Ending early* ends a stop, `The reviewer could not read <what it named>, so this proposal was not reviewed.`,
+   or, where it named nothing, `The reviewer gave no verdict, so this proposal was not reviewed.`
 
 3. **Triage before anything is edited.** Invoke `Skill(skill: "workflows-core:reference", args: "finding-triage re-review")`
    and follow it over the reviewer's findings — that part holds `triage` as well, so the re-review below
@@ -1006,8 +1396,12 @@ that file describes the archived revision and not this one.
 
 **After the last inline edit to `proposal.md` — a triage fix, or an edit a later prompt asked for —
 run Phase 8's `stamp` once more** with the same record file and `--excluded`, so no edit carries a damaged record into the
-handoff; `{"written": true}` there is reported beside the edit that caused it. **After the last
-inline edit to either artifact — `proposal.md` or `proposal-brief.md` — re-run step 1's
+handoff; `{"written": true}` there is reported beside the edit that caused it. **After that stamp run
+step 1's `figures` once more, by the same rule**, since it reads the record: a figure an edit left wrong
+is put right, `stamp` run again after it, and named in the final report, and Phase 11 is not reached
+while one disagrees. **Where an edit touched section 21, or a note under the slices' table, hold both to the
+script's file again**, as step 1 does. **After the last inline
+edit to either artifact — `proposal.md` or `proposal-brief.md` — re-run step 1's
 decision-attribution check too**, over every sentence an inline edit wrote or changed in either
 artifact — an edit made after the review is read by no reviewer, so this is the only check it gets.
 
@@ -1025,18 +1419,23 @@ less.
 
 **Every re-review this phase dispatches — after a `BLOCK`'s fix cycle, or taken at the unspent
 re-review offer before the handoff — is dispatched as step 2 dispatches the review, with the same
-`Sources:` line**, so it reads the copies the first review read, and so does every edit a review
-leads to. The landed copies' directory therefore stands until that offer is settled; Phase 11
-removes it.
+`Sources:`, `Coverage:` and `Included stale:` lines**, so it reads the copies the first review read, and so does every
+edit a review leads to. The landed copies' directory therefore stands until that offer is settled;
+Phase 11 removes it.
 
 ---
 
 ## Phase 11 — Handoff
 
 **First — once the unspent re-review offer Phase 10 names is settled, taken, declined or never made,
-any re-review it dispatched triaged, and every edit Phase 10's reviews led to applied — remove the
-landed copies' directory** (Phases 3 and 5), `command rm -rf -- "<the directory>"`: no step from here
-on reads a copy. On a specs tree that is no git repository neither phase made one.
+any re-review it dispatched triaged, and every edit Phase 10's reviews led to applied — the review has
+ended: take the line `draft: true` out of the frontmatter of `proposal.md`, and of the brief where this
+run rendered one (§4), and remove the landed copies' directory** (Phases 3 and 5), `command rm -rf -- "<the directory>"`: no step from here
+on reads a copy. On a specs tree that is no git repository neither phase made one: there, remove the
+record file Phase 5 made and the coverage beside it, `command rm -f -- "<the path it printed>" "<the path it printed>.coverage.json"`.
+Then run Phase 8's `check` once more, and the same call with `--proposal` naming the brief where this run
+rendered one: a `draft` in either result says that the line still stands, and it goes before the handoff; a
+path the first lists that Phase 8 did not is named in the final report as that phase names one.
 
 Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
 
@@ -1051,8 +1450,8 @@ Phase 6 step 9 anchors the re-run's figures on it (§8), so a later run of `/brd
 this one writes. That is the same relation §4.0 classes `customer-review-<YYYYMMDD>.md` advisory on.
 Nothing runs `require-on-main` on an umbrella's `proposal.md` — §3.4's `/brd-proposal` row targets a
 **slice's** — so §4.0's gated test fails, which rules out *gated* and settles nothing else.
-`proposal-brief.md` and the archived revisions are `unread` in their own right (§4.0), but a
-`deliverable_paths` set spanning classes takes the strongest class in it, and here that is advisory.
+`proposal-brief.md`, the archived revisions and the profile are advisory as well (§4.0), so the whole
+`deliverable_paths` set is of the one class.
 
 On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, §2) with `prefix: brd`
 (§2.9's table — the shared prefix every `/brd-*` command uses; the prefixes §1 rule 3 fixes are
@@ -1060,16 +1459,21 @@ not extended, and nothing about an umbrella makes it a phase of its own), `featu
 Phase 0, `deliverable_paths` = `proposal.md`, `proposal-brief.md` where this run rendered one,
 `.dev-workflows/proposal-profile.yml` (Phase 5 — repo-relative, outside the folder, and declared on
 every run), and, on
-a revision, the archived prior under `revisions/` at the name §2's first-free rule actually wrote —
-`<KEY>_proposal_<YYYYMMDD>.md`, or the first free `-2`, `-3` form where that was taken — and the brief
-archived beside it, where one was, at the name the same rule wrote for it — and, on any run, a
+a revision, the archived prior under `revisions/` at the name `revision_of:` gives, whichever run wrote
+it (§2) — `<KEY>_proposal_<YYYYMMDD>.md`, or the first free `-2`, `-3` form where that was taken — and the
+brief archived beside it, where one was, at its own name there — and, on any run, a
 revision or not, a brief Phase 9 archived that stood without a `proposal.md` (Phase 0 step 5), at the
 name that rule wrote for it —
 `title: <BRD-KEY> Programme effort proposal <YYYYMMDD>`, `inputs_read` = the files Phase 0 step 3's
 *Record what the run reads* noted, and `body_facts` = the slices included and
 the slices excluded, each by key; the umbrella tier with the slice that set it and the tier mix; the
-`[WP#n]` count and the total expected hours with its summed range; every named adjustment and what it
-came to; the coverage proportion and the count of requirements left unpriced; the `proposal-reviewer` verdict with its version line and every finding left open (`workflows-core:escalation-rules`, *A recorded verdict names the version it was taken against*); and whether a rationale brief was rendered. Emit its §4.1 outcome line in the final report.
+`[WP#n]` count and the total expected hours with its summed range; the slices' total, the programme's own hours and what came off, with each group of shared work and its ruling; the seven coverage counts; the `proposal-reviewer` verdict with its version line and every finding left open (`workflows-core:escalation-rules`, *A recorded verdict names the version it was taken against*); and whether a rationale brief was rendered. Emit its §4.1 outcome line in the final report.
+
+**Where the choice was the second or the third, or the handoff committed nothing, remove a profile Phase
+2 brought in**, `command rm -f -- "$SPECS_PATH/.dev-workflows/proposal-profile.yml"`, unless it was
+corrected or grilled again: the branch it came from holds it, and left here, untracked, it would keep a
+later run from bringing this checkout up to date. On a decline do so before the answer is recorded, and
+leave its path out of that record.
 
 ---
 
@@ -1092,11 +1496,10 @@ the build ladder, so there is no next phase to wait on a merge. `<SLICE-KEY>` an
 substitutions, not rewordings (`workflows-core:escalation-rules`, *Choice lists are presented
 verbatim*).
 
-**`<SLICE-KEY>` is never a slice on Phase 3's *Land it* row**: for each such slice print, beside
-the array, `<its KEY>'s re-priced proposal is not on the default branch yet — land its handoff, then
-re-run the umbrella`, so no pricing run is repeated. **Drop the second option where the readiness
-walk flagged nothing else** — no slice excluded, none stale but those to land, none the walk
-recommended pricing first. Two options remain, which is the minimum `AskUserQuestion`
+**`<SLICE-KEY>` is never a slice on one of Phase 3's *Land it* rows**: for each such slice print, beside
+the array, `<its KEY>'s new proposal is not on the default branch yet — land its handoff, then re-run the umbrella`,
+so no pricing run is repeated. **Drop the second option where the readiness walk flagged nothing else** —
+those to land aside, no slice left out that holds a merged `prd.md`, none stale or unreadable, none the walk recommended pricing first. A slice without a merged `prd.md` is none for this option: print beside the array what it needs first, as the walk did. Two options remain, which is the minimum `AskUserQuestion`
 requires, and the third then reads as the standing re-run offer it is: the umbrella is recomputed
 from whatever the slices hold on the day it is run. Nothing is ever added beyond the three above, and
 no option's wording is adjusted.
@@ -1108,8 +1511,8 @@ Guidance only — never auto-invokes another command. Per `Skill(skill: "workflo
 The resume pointer is written in the terminal cost phase (Phase 13), per
 `workflows-core:session-hygiene` §1 — this block prints the guidance only.
 
-- **Re-running the umbrella once a re-priced slice lands?** → run **`/compact`**; the slice row set
-  and the coverage classification are still worth keeping.
+- **Re-running the umbrella once a re-priced slice lands?** → run **`/compact`**; the slices' lines,
+  the rulings on shared work and the coverage counts are still worth keeping.
 - **Moving to another BRD?** → run **`/clear`**; both artifacts are on disk and the next run reads
   them from the specs repo, not from this session.
 - Consider **`/rename <BRD-KEY>-<slug>-pm`** so you can find this session later.
@@ -1129,7 +1532,7 @@ gap, `emit-block` (per `workflows-core:feedback-emission`) fires at that halt **
 **None of this command's own stops qualifies**, and that is the point of naming them here:
 `BRD_PROPOSAL_NEEDS_KEY`, `BRD_PROPOSAL_NOT_FOUND`, `BRD_PROPOSAL_NOT_A_CONTAINER`,
 `BRD_PROPOSAL_EPIC_FOLDER`, `BRD_PROPOSAL_NO_SLICES`, `BRD_PROPOSAL_SLICE_NAME`,
-`BRD_PROPOSAL_SLICE_NOT_HANDED_OFF`, `BRD_PROPOSAL_NEEDS_PROFILE`,
+`BRD_PROPOSAL_SLICE_NOT_HANDED_OFF`, `BRD_PROPOSAL_NEEDS_PROFILE`, `BRD_PROPOSAL_NO_SLICE_INCLUDED`,
 `BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT` and an unset `$SPECS_PATH` each report the state of the operator's own
 argument list, tree or environment — not a capability this plugin lacks. **`BRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: where the script's stderr, or the shell's, names the operator's tree or environment — a file it cannot read or a name it cannot record, a folder the commit holds named outside `workflows-core:addressing` §2's class, a `<default-ref>` that names no commit, a missing `git` (the last the image exception below) — it is one of these; where it names something this run produced — a record file that no longer parses, an argument the run built — it is a plugin defect, and `emit-block` fires before the stop. A review BLOCK is not one
 either: that is the gate working. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
@@ -1138,9 +1541,11 @@ either: that is the gate working. The one exception is a halt on a tool the ai-c
 
 1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model:
    `<detection_model — §2.1 Sonnet chain>`) with a compact handoff: command `/brd-proposal`; what was
-   produced (the umbrella, the brief or the reason there is none, the archived prior); key events (the
-   slices included and excluded with the walk's recommendation for each, what the container-level defect
-   sweep found, de-duplication flags and how the operator resolved them, the umbrella tier and the
+   produced (the umbrella, the brief or the reason there is none, the archived prior — or which of the
+   ends of *Ending early* the run took, and what was written by then); key events (the
+   slices included and excluded with the walk's recommendation for each, which copy was the anchor where
+   the operator was asked, where a profile was brought in from, what the container-level defect
+   sweep found, each group of shared work and its ruling, the umbrella tier and the
    slice that set it, BLOCK reviews — or 'none'); workarounds; the `proposal-reviewer` verdict; test result N/A; project root = the resolved
    folder.
 2. **Persist plugin feedback (automatic).** Invoke `Skill(skill: "workflows-core:reference", args: "feedback-emission emit-auto")`
@@ -1150,8 +1555,10 @@ either: that is the gate working. The one exception is a halt on a tool the ai-c
 3. **Emit follow-up tasks.** Invoke `Skill(skill: "workflows-core:reference", args: "followup-emission")`
    and execute its steps inline over this run's qualifying follow-ups — every slice the walk
    recommended pricing or re-running, every slice the walk recommended landing, the slice a Phase 6
-   *End the run* answer ended the run over, every slice excluded from the roll-up, and every de-duplication
-   flag the operator left as two pieces of work against the run's own reading, each of which is work
+   *End the run* answer ended the run over, what each slice without a merged `prd.md` needs first,
+   every slice excluded from the roll-up, every row Phase 7 found taken on by a slice whose PRD leaves it
+   out, or that the container's ledger has yet to place, and, on a run Phase 2's *Stop* ended, the merge
+   of a current umbrella that is not merged, each of which is work
    somebody has to do outside this run. Filter with the reference's §6 predicate, resolve the write
    target via its §2 ladder, dedupe per §5, and preview + confirm per §7. ADDITIVE: the same items
    also stay in the final report.
@@ -1186,22 +1593,24 @@ so an inclusion taken against a **Stop** recommendation is visible rather than i
 **On a run Phase 2 ended** — the operator answered *Stop — the umbrella is current* — the report is
 the umbrella check's verdict and its basis, where the umbrella stands in git, every slice Phase 2
 enumerated with the basis that decided it, and that no artifact was written.
-**On a run the walk ended** — the operator answered "Price the slice first", "Re-price it first" or
-"Land it first" — the report is that walk plus the list of slices still to price and of slice
-proposals still to land, and it says plainly that no artifact
+**On a run the walk ended** — the operator answered "Price the slice first", "Re-price it first",
+"Land it first" or "End the run" — the report is that walk plus the list of slices still to price,
+of slice proposals still to land and of what each slice without a merged PRD needs first, and it
+says plainly that no artifact
 was written and that answer excluded nothing.
 **On a run Phase 6 ended** — the operator answered *End the run* at Phase 6 step 1, over a slice
 whose figure could not be read — the report is the walk, as this section's first sentence lists
-it; the umbrella check's verdict at Phase 2 with every reason it printed, or that the folder held
-no umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for
+it; the umbrella check's verdict at Phase 2 with every reason it printed, or that neither the folder nor
+the default branch held an umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for
 each included slice; the profile's `engagement_model`, whether the profile was read back, corrected,
-re-grilled, or grilled because none was on disk, and any correction that moved a field the included slices were priced under, with
-the slices it affects; every slice step 1 excluded before that answer, with what could not be read
-and from where; and the slice the run ended over, quoting what could not be read and from where,
+re-grilled, or grilled because there was none, where Phase 2 brought it in from, where it did, and any correction that moved a field the included slices were priced under, with
+the slices it affects; every slice step 1 excluded before that answer, and why, with what could not be
+read and from where; and the slice the run ended over, quoting what could not be read and from where,
 with the re-pricing run the answer named. It says
-plainly that no umbrella artifact was written — no `proposal.md`, no brief, no archive, no handoff —
-and, where Phase 5 wrote the profile, that it stays written and uncommitted, since this run commits
-it only in Phase 11's handoff, which an ended run never reaches.
+plainly that no umbrella artifact was written — no `proposal.md`, no brief, no archive, no handoff — or,
+where Phase 10 put the question again, names what Phases 8 and 9 had written, which stays there
+uncommitted and was not reviewed to its end — and, where Phase 5 wrote the profile, that it stays written and uncommitted, since this run commits
+it only in Phase 11's handoff, which an ended run never reaches; one Phase 2 only brought in is removed.
 The rest of this list describes a run that reached Phase 8.
 Every run that prints this report, an ended one included, carries at the end of this list the
 resolved model routing, with any Opus gate override or degradation, or
@@ -1210,26 +1619,30 @@ is set; the `Run flags: …` line, repeated, whenever Phase 0 printed one during
 (`workflows-core:run-flags` §6); and the emitter tail's lines — the feedback, follow-up and cost
 paths, or their skip lines, and the `Specs repo:` line.
 Otherwise:
-the umbrella check's verdict at Phase 2 with every reason it printed, or that the folder held no
-umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for each included slice; **the umbrella's readiness tier, the slice that
-set it, and the full tier mix**, with the confidence ceiling that tier sets; the row set's totals and
-**the programme's expected hours with its summed low and high** (hours, never money), each named
-adjustment shown separately rather than absorbed — umbrella effort, every de-duplication deduction
-with the finding identifier that produced it, and the sequencing result with its peak concurrency;
-every de-duplication flag the operator kept as two pieces of work, with the reason; **what the
+the umbrella check's verdict at Phase 2 with every reason it printed, or that neither the folder nor the
+default branch held an umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for each included slice; **the umbrella's readiness tier, the slice that
+set it, and the full tier mix**, with the confidence ceiling that tier sets; the slices' lines and
+their total, the programme's own packages, what came off, and **the programme's expected hours with
+its summed low and high** (hours, never money); every group of shared work with its ruling, those
+taken over from the prior revision apart, or that none was found; peak concurrency; that `figures`
+found nothing in disagreement on its last run, and each figure it had put right before; every
+inclusion taken against the walk's recommendation, each slice kept though no requirement of it counts
+as priced, and every note a line carries; **what the
 container-level defect sweep found** — every candidate confirmed and every one rejected, or that it
-found nothing, which is the ordinary outcome; **the coverage
-proportion and the count of requirements the umbrella does not cover, by class** — excluded slice,
-still `unallocated`, or terminal — with the enumeration itself in §4's coverage statement; whether the
-resolved folder held a root ledger at all, and, where it did not, that no proportion is claimed; the
+found nothing, which is the ordinary outcome; **the seven coverage counts**, each row counted *not
+priced* with its reason, each row the script left open and how it was settled, each slice whose notes
+could not all be told, and each row whose slice's ledger and PRD disagree; every slice left out,
+with what it needs first — for one that has not landed, the merge of its split; whether the resolved
+folder held a root ledger at all, and, where it did not, that no count is claimed; the
 umbrella `[WP#n]` set with each package's confidence grade, and every band that deviates from §6's
 default for its grade with its direction and recorded reason; **whether a rationale brief was rendered
 and, when it was not, which of the two reasons applied** — the tier, or `--no-brief` — and, where a
-prior brief is left standing beside a newly written umbrella, that it describes the archived revision
-and not this one; whether this run was a revision, the archived paths, and whether `--redo` discarded
-the anchor; the `priced-against` record — stamped, with every input Phase 8's `check` found moved
+prior brief is left standing beside a newly written umbrella, that it describes an earlier umbrella
+and not this one; whether this run was a revision, the archived paths, which copy was the anchor and
+whether the operator named it, each file earlier runs left in `revisions/` that no run hands off (§2),
+and whether `--redo` was given; the `priced-against` record — stamped, with every input Phase 8's `check` found moved
 during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the profile's `engagement_model`, whether the profile was read back, corrected,
-re-grilled, or grilled because none was on disk, and any correction that moved a field the included slices were priced under, with the
+re-grilled, or grilled because there was none, where Phase 2 brought it in from, where it did, and any correction that moved a field the included slices were priced under, with the
 slices it affects; the pre-lint findings; the `proposal-reviewer` verdict with the triage line per
 `workflows-core:finding-triage` § Reporting — the counts, survivors, unverified findings, every
 dismissal with its reason and any settle prompt's answer — and every survivor whose location was a

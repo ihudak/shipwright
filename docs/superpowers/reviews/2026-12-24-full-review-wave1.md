@@ -4,15 +4,15 @@
 
 **How to read a line.** The id, the severity, what is wrong, and what became of it. The severity is the one an independent check left; where that check moved it, the first one stands in brackets. A second reader checked every BLOCKER and MAJOR and many of the rest. None was refuted; 14 findings changed their severity, and many a proposed fix was replaced. How the fixes were checked is in `docs/superpowers/verification/2026-12-24-full-review-wave1.md` and, for `security-workflows` and `guideline-reviewers`, in `2026-12-24-full-review-scan-and-guidelines.md` beside it.
 
-**Where the 392 stand:** 358 fixed, 1 fixed in part, 31 that wait for a design, a later release or the work a question allows, 2 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
+**Where the 392 stand:** 387 fixed, 1 fixed in part, 2 left as their lines say (P6-8, S1-11), 2 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
 
 When a finding that waits is fixed, change its line here in the same commit.
 
-**The ids of the changelogs that are not in the list.** `final review`: found by the last review of the whole branch, before its pull request. `HEREDOC`: a text another author wrote, put into a command between two marks, where the closing mark was a fixed word; found by the review of the `/brd-intake` fixes. `review of <slice>`: found by the review of that slice's fixes. `CD-1` and `CD-2` (Gradle and Maven stop at the first failing module; skipped tests counted as passing) and `CE1-1` (the other places Claude Security lists under a flaw were read by nobody) were found by the second readers: the first two are fixed in `dev-workflows` 4.78.0, the third in `security-workflows` 0.14.0. `CE2-1` (a release campaign priced twice in `/brd-proposal`) waits for design B, `CE3-1` (LINEAGE-CODE-BLOCK) is fixed in `workflows-core` 1.141.0, and `CE5-1` (uv can allow one package to build) is fixed in `dev-workflows` 4.79.0. `design A` and `question N`: built from that design or answer, with no finding of its own. `review of the join`: found by the reviewers who read the demo route's pieces as one.
+**The ids of the changelogs that are not in the list.** `final review`: found by the last review of the whole branch, before its pull request. `HEREDOC`: a text another author wrote, put into a command between two marks, where the closing mark was a fixed word; found by the review of the `/brd-intake` fixes. `review of <slice>`, or of a finding: found by the review of its fixes. `CD-1` and `CD-2` (Gradle and Maven stop at the first failing module; skipped tests counted as passing) and `CE1-1` (the other places Claude Security lists under a flaw were read by nobody) were found by the second readers: the first two are fixed in `dev-workflows` 4.78.0, the third in `security-workflows` 0.14.0. `CE2-1` (a release campaign priced twice in `/brd-proposal`) is fixed in `product-workflows` 3.113.0, `CE3-1` (LINEAGE-CODE-BLOCK) is fixed in `workflows-core` 1.141.0, and `CE5-1` (uv can allow one package to build) is fixed in `dev-workflows` 4.79.0. `design A` and `question N`: built from that design or answer, with no finding of its own. `review of the join`: found by the reviewers who read the demo route's pieces as one.
 
 ## What the questions and the designs decide
 
-Put to the maintainer on 2026-12-24, who answered yes to every question and to both designs on the same day. A line that still says *waits for question N* waits for the work that answer allows. **Design A** carries a customer's corrections and the requirements themselves into the PRD (`docs/superpowers/specs/2026-12-24-brd-carry-design.md`): its batches 1 and 2 are in `product-workflows` 3.111.0, and batches 3 and 4 are BRD-CARRY-LATER in `to-fix.md`. **Design B** says how a proposal's totals are made, and is not on `main` yet.
+Put to the maintainer on 2026-12-24, who answered yes to every question and to both designs on the same day. **Design A** carries a customer's corrections and the requirements themselves into the PRD (`docs/superpowers/specs/2026-12-24-brd-carry-design.md`): its batches 1 and 2 are in `product-workflows` 3.111.0, and batches 3 and 4 are BRD-CARRY-LATER in `to-fix.md`. **Design B** says how a proposal's totals are made (`docs/superpowers/specs/2026-12-24-proposal-totals-design.md`), and is in `product-workflows` 3.113.0.
 
 1. Whether `/brd-intake` may recommend a stop where the document refers to pictures it cannot read.
 2. "not checked" as a recorded answer for a picture nobody could read.
@@ -246,35 +246,35 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 
 ## P10 — `/prd-proposal`, `/brd-proposal`
 
-- **P10-1** BLOCKER — The umbrella tells the customer that requirements its slices deferred or rejected are priced. *Waits for design B.*
-- **P10-2** MAJOR — De-duplication compares finding ids that each slice numbers from 1, so it flags unrelated work and never finds shared work. *Waits for design B.*
-- **P10-3** MAJOR — "Deduct it" has no amount, and nothing says what a deduction does to Low, High and the role columns. *Waits for design B.*
-- **P10-4** MAJOR — An umbrella's own cost driver can cite nothing its reviewer is able to open, and the umbrella has no rule for its naive baseline. *Waits for design B.*
-- **P10-5** MAJOR — The umbrella reads a slice-level confidence that no slice proposal carries. *Waits for design B.*
-- **P10-6** MAJOR — Every slice excluded still produces an umbrella: a programme total over nothing. *Waits for design B.*
-- **P10-7** MAJOR — Excluding a slice that is carved but not yet merged stops the run in Phase 8, after the umbrella is written. *Waits for design B.*
-- **P10-8** MAJOR — Pricing the next slice before the first pull request merges asks for the whole profile again, and then makes the first proposal stale. *Waits for design B.*
-- **P10-9** MAJOR — Nothing keeps the plugin's own vocabulary out of the customer's document, and two instructions put it in. *Waits for design B.*
-- **P10-10** MAJOR — The anchor is whatever `proposal.md` is on disk, so a blocked draft or a hand edit becomes "the previous revision" the customer is told about. *Waits for question 33.*
-- **P10-11** MAJOR — A re-run mints packages, drivers and ids before it opens the anchor, and has no rule for one that goes away. *Waits for design B.*
-- **P10-12** MAJOR — The next-step offer sends an ordinary re-price to `--redo`, which discards the anchor and leaves the changelog nothing to diff. *Waits for design B.*
-- **P10-13** MAJOR — No rule says how a package's hours are reached, the document need not show it, and the operator never sees the grid before the reviewer does. *Waits for question 32.*
-- **P10-14** MINOR (first MAJOR) — The schedule has no computation, and the reviewer's FTE test contradicts the peak-concurrency rule. *Waits for design B.*
-- **P10-15** MAJOR — The remainder is listed by `[BR#n]`, which the format calls the customer's own identifier and the customer never wrote. *Waits for design B.*
-- **P10-16** MAJOR — A PRD worked Epic by Epic never reaches tier 4, and tier 3 keeps recommending the step that cannot raise it. *Waits for question 34.*
-- **P10-17** MAJOR — A slice priced on an open pull request, or landed but not in this checkout, is walked as never priced. *Waits for design B.*
-- **P10-18** MINOR — The brief for the reviewer's obligations check points at the wrong file, so an unanswered customer question can go missing unseen. *Waits for design B.*
-- **P10-19** MINOR — No rule says totals are the sum of the rendered figures, and the rounding of a half is open, so a correct grid can fail the sum check by 0.1 h. *Waits for design B.*
-- **P10-20** MINOR — A slice with no PRD is offered "Price the slice first", a run that stops. *Waits for design B.*
-- **P10-21** NIT (first MINOR) — The grill asks for the vendor's name, a footer note and the client's name, and no section uses them. *Waits for design B.*
-- **P10-22** MINOR — Check 2 asks for role totals of Low and High, which the grid does not have. *Waits for design B.*
-- **P10-23** MINOR — "Narrower than the default of the grade one step above" does not say on which side, and has no answer for High. *Waits for design B.*
-- **P10-24** MINOR — A confirmed self-review finding sends the customer to the one file the family keeps from them. *Waits for design B.*
-- **P10-25** MINOR — An inclusion taken against the walk's advice is to be "enumerated in the coverage statement", which the customer reads. *Waits for design B.*
-- **P10-26** MINOR — At tier 1 the run says nothing raises the tier, on a slice where two commands do. *Waits for design B.*
-- **P10-27** MINOR — The command page leaves out a question each Low package brings. *Waits for design B.*
-- **P10-28** NIT — `stamp` rewrites the proposal in place, so a failed write leaves it cut short. *Waits for design B.*
-- **P10-29** NIT — The record's temporary file is never removed. *Waits for design B.*
+- **P10-1** BLOCKER — The umbrella tells the customer that requirements its slices deferred or rejected are priced. *Fixed: `product-workflows` 3.113.0.*
+- **P10-2** MAJOR — De-duplication compares finding ids that each slice numbers from 1, so it flags unrelated work and never finds shared work. *Fixed: `product-workflows` 3.113.0.*
+- **P10-3** MAJOR — "Deduct it" has no amount, and nothing says what a deduction does to Low, High and the role columns. *Fixed: `product-workflows` 3.113.0.*
+- **P10-4** MAJOR — An umbrella's own cost driver can cite nothing its reviewer is able to open, and the umbrella has no rule for its naive baseline. *Fixed: `product-workflows` 3.113.0.*
+- **P10-5** MAJOR — The umbrella reads a slice-level confidence that no slice proposal carries. *Fixed: `product-workflows` 3.113.0.*
+- **P10-6** MAJOR — Every slice excluded still produces an umbrella: a programme total over nothing. *Fixed: `product-workflows` 3.113.0.*
+- **P10-7** MAJOR — Excluding a slice that is carved but not yet merged stops the run in Phase 8, after the umbrella is written. *Fixed: `product-workflows` 3.113.0.*
+- **P10-8** MAJOR — Pricing the next slice before the first pull request merges asks for the whole profile again, and then makes the first proposal stale. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.148.0.*
+- **P10-9** MAJOR — Nothing keeps the plugin's own vocabulary out of the customer's document, and two instructions put it in. *Fixed: `product-workflows` 3.113.0.*
+- **P10-10** MAJOR — The anchor is whatever `proposal.md` is on disk, so a blocked draft or a hand edit becomes "the previous revision" the customer is told about. *Fixed: `product-workflows` 3.113.0.*
+- **P10-11** MAJOR — A re-run mints packages, drivers and ids before it opens the anchor, and has no rule for one that goes away. *Fixed: `product-workflows` 3.113.0.*
+- **P10-12** MAJOR — The next-step offer sends an ordinary re-price to `--redo`, which discards the anchor and leaves the changelog nothing to diff. *Fixed: `product-workflows` 3.113.0.*
+- **P10-13** MAJOR — No rule says how a package's hours are reached, the document need not show it, and the operator never sees the grid before the reviewer does. *Fixed: `product-workflows` 3.113.0.*
+- **P10-14** MINOR (first MAJOR) — The schedule has no computation, and the reviewer's FTE test contradicts the peak-concurrency rule. *Fixed: `product-workflows` 3.113.0.*
+- **P10-15** MAJOR — The remainder is listed by `[BR#n]`, which the format calls the customer's own identifier and the customer never wrote. *Fixed: `product-workflows` 3.113.0.*
+- **P10-16** MAJOR — A PRD worked Epic by Epic never reaches tier 4, and tier 3 keeps recommending the step that cannot raise it. *Fixed: `product-workflows` 3.113.0.*
+- **P10-17** MAJOR — A slice priced on an open pull request, or landed but not in this checkout, is walked as never priced. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.148.0.*
+- **P10-18** MINOR — The brief for the reviewer's obligations check points at the wrong file, so an unanswered customer question can go missing unseen. *Fixed: `product-workflows` 3.113.0.*
+- **P10-19** MINOR — No rule says totals are the sum of the rendered figures, and the rounding of a half is open, so a correct grid can fail the sum check by 0.1 h. *Fixed: `product-workflows` 3.113.0.*
+- **P10-20** MINOR — A slice with no PRD is offered "Price the slice first", a run that stops. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.148.0.*
+- **P10-21** NIT (first MINOR) — The grill asks for the vendor's name, a footer note and the client's name, and no section uses them. *Fixed: `product-workflows` 3.113.0.*
+- **P10-22** MINOR — Check 2 asks for role totals of Low and High, which the grid does not have. *Fixed: `product-workflows` 3.113.0.*
+- **P10-23** MINOR — "Narrower than the default of the grade one step above" does not say on which side, and has no answer for High. *Fixed: `product-workflows` 3.113.0.*
+- **P10-24** MINOR — A confirmed self-review finding sends the customer to the one file the family keeps from them. *Fixed: `product-workflows` 3.113.0.*
+- **P10-25** MINOR — An inclusion taken against the walk's advice is to be "enumerated in the coverage statement", which the customer reads. *Fixed: `product-workflows` 3.113.0.*
+- **P10-26** MINOR — At tier 1 the run says nothing raises the tier, on a slice where two commands do. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.148.0.*
+- **P10-27** MINOR — The command page leaves out a question each Low package brings. *Fixed: `product-workflows` 3.113.0.*
+- **P10-28** NIT — `stamp` rewrites the proposal in place, so a failed write leaves it cut short. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.148.0.*
+- **P10-29** NIT — The record's temporary file is never removed. *Fixed: `product-workflows` 3.113.0.*
 
 ## P11 — `/init-architecture`, `/harvest-decisions`, `/promote-decisions`, `/apply-decisions`
 

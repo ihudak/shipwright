@@ -16,7 +16,7 @@ The orchestrator writes a **handoff file** (a temp file) and passes its absolute
 
 - `folder_read`
 - `code_scanner_outputs` (when code scan ran; else empty)
-- `scope` — the in-scope / out-of-scope decisions of `/epics`' approved plan (its Phase 3.2, or its Phase 5.5's redrawn list), each planned net-new Epic with its key (by its Phase 1 key-minting rule), its target and the requirement ids it takes, and any keep-whole decision with the operator's reason
+- `scope` — the in-scope / out-of-scope decisions of `/epics`' approved plan (its Phase 3.2, or its Phase 5.5's redrawn list), each planned net-new Epic with its key (by its Phase 1 key-minting rule), its target and the requirement ids it takes, any keep-whole decision with the operator's reason, and, on a dispatch made after its Phase 6.1 asked, each `[AD#N]` Rule the user kept and the departure they refused (*ARD conformance*)
 - `existing_epics` — for non-duplication
 - `prd_dir` — the resolved PRD folder; each Epic is written to its own `EPIC-<PRD-KEY>-NN-<eslug>/` inside it
 - `prd_goal`, `key`
@@ -161,7 +161,7 @@ When `mode` is `refine` or `both`, treat each Epic in `refinement_targets[]` —
 
 - **Iterate, don't regenerate.** Read the target's `current_body_path` (that Epic's existing draft) first. Preserve any real scope/acceptance content already there; fill the gaps and improve — never blow away existing substance. Keep a target's `kept_whole:` line as it stands (*Sizing / sequencing*), and every other frontmatter key you did not write — its `accepted:` lineage block (`workflows-core:document-lineage` §1) and any key of the user's own — in place and unchanged, save its `upstreams:` block, which you leave out: `/epics` stamps it again before its handoff, and until then the file reads as the draft it is.
 - **Keyless filename, keyed folder.** Write each Epic to `EPIC-<key>-<eslug>/epic.md`, refined and net-new alike — the folder carries the key and the filename carries the kind (`workflows-core:addressing` §2). Never `<key>.md` (e.g. `PROJ-12573.md`), and **never `<slug>.md`**: `/epics` mints a key for every Epic it confirms (its Phase 1 key-minting step), so a net-new Epic that has no key yet is a state nothing here reaches — save a size split's slices — a first-pass split's (*Sizing / sequencing*) or `/epics` Phase 6 step 4's — which you key yourself: each but the first takes the next unused two-digit segment under the PRD, in slice order, unused as *Sizing / sequencing* says, and every split is listed in `size_splits`, and a slug-named file dropped in the PRD folder is invisible to every `EPIC-` enumeration downstream — `/epics`'s own listing of the Epics under the PRD, `/ready`'s per-Epic inventory, and the Epic picker `/specify`, `/design` and `/implement` share.
-- **Keep the partition.** The refined Epic's `## Covers` keeps the requirements it covered, save those that move to an Epic this run drafts beside it (a split, or `mode: both`'s net-new Epics); no two Epics of this run claim one requirement silently, and a requirement the refined Epic drops is covered by another Epic or left as a `❌ gap` row in `_coverage.md`, never lost. **An id `replaced` names is not kept**: a superseded one gives way to its replacement, one withdrawn or dropped goes, and the scope, criteria, stories and Contract lines that rested on either are re-drafted to match, each named in `notes`.
+- **Keep the partition.** The refined Epic's `## Covers` keeps the requirements it covered, save those that move to an Epic this run drafts beside it (a split, or `mode: both`'s net-new Epics); no two Epics of this run claim one requirement silently, and a requirement the refined Epic drops is covered by another Epic or left as a `❌ gap` row in `_coverage.md`, never lost. **An id `replaced` names is not kept**: a superseded one gives way to its replacement — save in an `- ARD deviation:` line, which goes (*ARD conformance*) — one withdrawn or dropped goes, and the scope, criteria, stories and Contract lines that rested on either are re-drafted to match, each named in `notes`.
 - **Undrawable boundaries** → a `[NEEDS CLARIFICATION]` marker in the affected Epic + a `clarifications_needed[]` entry (subject to the ≤3-per-Epic cap).
 - **A marker the current body already carries is an open question an earlier run left** — one its user chose to leave unresolved at the clarification gate, or a decision its review found and nobody took (`workflows-core:escalation-rules`, *A finding left open that needs a decision is recorded in the artifact*). Keep it where it stands — on a split by size, in the slice its text moves to — and record it in `clarifications_needed[]` like one you insert, under the key of the Epic that now carries it, with your best-guess `suggested_answer`, unless the handoff's sources now settle it, in which case write the answer in its place and say so in `notes`.
 
@@ -212,9 +212,21 @@ The rules are `workflows-core:components`'s; what follows is how they shape a dr
 ## ARD conformance (only when `applicable_ard` is present)
 
 Keep each Epic's scope + acceptance criteria consistent with the PRD-level `AD#N`
-invariants and `guidance_summary`. When an Epic MUST deviate from an `AD#N`,
-record — in that Epic draft, NEVER in the ARD — a line:
-`- ARD deviation: [<AD#N id>] — <what deviates> — <why> — flag: architect`
+invariants and `guidance_summary`. **Whether an Epic departs from an `[AD#N]` Rule is
+the user's choice, which `/epics` asks for (its Phase 6.1), so never write an
+`- ARD deviation:` line yourself.** Where an Epic cannot keep a Rule and still do
+what `scope` gives it, draft it as its requirements have it and return the departure in
+`ard_departures` (*Output*): one entry for one departure, naming every Epic that
+makes it. A departure a refinement target's current body already makes with no
+line is one too.
+
+A line that body does hold is a departure somebody chose: keep it as it stands —
+on a split, in the slice that departs — and return no entry for it. Where the
+Epic no longer departs that way, drop the line and say so in `notes`. Drop it too
+where `replaced` names its `[AD#N]`: never re-point it to the replacement, and return a
+departure from the replacement as a new one. A Rule `scope` says the user kept is kept:
+draft within it, and leave what it rules out unwritten, named in `notes`.
+
 When `applicable_ard` is absent, do nothing here.
 
 ## Output
@@ -226,6 +238,7 @@ Write Epic files only — **never branch, never commit** (still true — this ag
 - `coverage_file: <absolute path of _coverage.md>`
 - `clarifications_needed: [{epic, section, question, suggested_answer}]`  # empty list when none
 - `size_splits: [{from: <the key the split Epic carried — a planned Epic's from `scope`, or `split_by_size`'s>, into: [<every resulting key, in slice order, `from` first>]}]`  # every split by size this dispatch made, first-pass or `split_by_size`; empty list when none
+- `ard_departures: [{epics: [<the key of each Epic that makes it>], rule: <AD#N id>, what: <what deviates>, why: <why the Epic cannot keep the Rule>, keeping: <what keeping it would change, and each requirement no Epic could then meet>}]`  # each departure no line records (*ARD conformance*); empty list when none
 - `notes: [dedup notes, any Epic skipped as duplicate, each id `replaced` changed, coverage roll-up, requirements_source]`
 
 <!-- untrusted-content:begin -->
