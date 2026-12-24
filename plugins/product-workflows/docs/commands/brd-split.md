@@ -73,7 +73,8 @@ recommends deferring every other row when the walk asks about it.
 
 **Phase 2 shows the slices and then every row no slice carries**, so nothing is left out unseen; *Edit*
 moves a row into a slice. **Where slices already stand**, each proposed group names the slice its rows
-go to: the one that already claims them, or a new one, and which rows another slice would lose. So a
+go to: the one that already claims them, or a new one, whether that slice has been interviewed or has a
+PRD, and which rows another slice would lose. So a
 run after a cancelled walk, or after a revised document, gives each slice its own rows back rather
 than keying new slices beside them.
 
@@ -144,6 +145,9 @@ holds exactly one orphan row for it and stays standing on its other claims, whic
 you would name. Where the requirement is genuinely that child's to build, the two routes that work are
 Phase 4.5's removal repair, which returns the requirement to the parent's own live obligations, and a
 **new sibling**, which holds no row for anything and is eligible for every candidate by construction.
+**A run cut off part way is the exception**: a slice it seeded still claims the rows it had not moved yet,
+each `unallocated` in its own ledger, so the same instruction, typed again, goes on into that slice. A bare
+run there asks before it takes those rows off the slice for good.
 
 Phase 0 step 9a reports both sets before
 anything else runs, names the children it excluded and why — including, per candidate row, which of the two
@@ -245,7 +249,7 @@ allocated ledger satisfies the front of two of them and only one is the run the 
   it pushes then, or unless that branch is already on `origin`, holding the run's files unmerged, and no pull request was ever opened for that push, when Phase 6 opens one. A child is **in step** where its `brd-link.md` `claims:`, the rows of
   its `brd/brd-inventory.md`, and the parent's rows reading `covered-by: <that child>` name the same
   `[BR#n]` ids — the same test [`/prd-ground`](prd-ground.md) applies before grounding a slice — and its
-  inventory gives each of them as the parent's does. A
+  inventory gives each of them as the parent's does and names the same document. A
   child missing its inventory or ledger, or holding a ledger, an inventory or a `claims:` list the
   bundled row script refuses — the extent the coverage-ledger-format reference defines as
   unreconcilable — is not out of step: it is reported, never reconciled, since re-seeding a lost ledger would overwrite
@@ -262,7 +266,8 @@ allocated ledger satisfies the front of two of them and only one is the run the 
   carve cancelled after it re-pointed a row onto an empty child, and before it reconciled that child,
   leaves the parent naming a child that claims nothing, and reconciling it gives the child its claim
   back rather than offering it for removal. A slice holding a requirement in words a revised document
-  has since changed takes the new wording here, in its inventory and its ledger row; its disposition,
+  has since changed takes the new wording here, in its inventory and its ledger row, and the document's
+  new name where it has one; its disposition,
   its findings and its decisions stand, and the report names each such row. This path keeps a child kept empty by an earlier run
   reachable by the one command that can remove it, and a child an interrupted carve left out of
   step reachable by the one command that writes a slice's claims.
@@ -420,8 +425,11 @@ reads was already independently verified by `/prd-ground`'s own agents.
   file name from before the artifact filenames lost their keys, the stop prints the rename of that file to `prd.md` — the commands, and the frontmatter fields it then takes, with the ARD's own rename where that file is under its old name too — in place of `/create-prd`, which reads `prd.md` alone and would write a second PRD.
   An intake you stopped while it asked about defects has written the inventory and not the ledger; a
   re-intake stopped there leaves the old ledger with no row for a new requirement. Either stops the
-  run with `BRD_SPLIT_INTAKE_UNFINISHED`, naming the requirements that have no row and the
-  `/brd-intake` run to resume.
+  run with `BRD_SPLIT_INTAKE_UNFINISHED`, naming the requirements that have no row, or the ones the
+  ledger still words as the earlier document did while the new inventory is in no commit, and the
+  `/brd-intake` run to resume. A ledger that is gone from the folder while git still holds it is a lost
+  file, not an unfinished intake: `BRD_SPLIT_LEDGER_LOST` prints the command that restores it, since a
+  new intake would set every requirement back to `unallocated`.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
 - **`python3`** — for three bundled scripts, standard library only. `scripts/git-read.py` reads the specs repository without running a program its git configuration names. `scripts/split-rows.py` makes
   every table row and `claims:` entry the run writes and, after its opening checks, every read of a
@@ -620,7 +628,7 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   the donor: there is one disposition to quote, and no decision, since a root is never interviewed. The picker is two options — re-point, or
   leave it with the donor — and an answer the step cannot use falls to the second, the answer that
   writes least and changes nothing. The allocation gate does **not** bear on any of this: a candidate
-  already carries a terminal disposition on both ledgers, so a run that ends with every candidate left
+  already carries a terminal disposition, so a run that ends with every candidate left
   where it was is a complete run rather than a stalled one. **There is no no-receiver stop, and adding
   one would be wrong.** A candidate set with no eligible child standing is not a failure — Phase 3 can
   always key a new slice — and a proposal you read and declined is an answer, not an error: Step 2R
@@ -640,7 +648,12 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   re-litigated, and removal stays reachable. **Where the folder holds anything else** — grounding,
   decisions, a round, a package, a PRD, design screens — the run names each before it asks, with every
   file no commit holds as it stands and every document elsewhere that cites the slice, and recommends
-  keeping it. A removal then takes the whole folder, and the pull request carries every file it takes. A reason recorded before that child was given a row and
+  keeping it. What a colleague has merged into the folder counts too, as this clone last fetched the
+  default branch: where your branch has not taken those files yet, or that branch cannot be read, the
+  slice stays, no question is put, and the report says why. A removal takes the whole folder, session
+  files and their cost entries included, which the question counts, and the pull request carries the
+  deletion of every file git held. One an earlier run was cut off from handing over is named in the
+  report, with how to commit it or undo it. A reason recorded before that child was given a row and
   emptied again is printed with a note saying so, because it was answered about a different
   situation. Such a child's ledger is not necessarily empty — it
   keeps one terminal orphan row per withdrawn claim — but its `claims:` list is, which is what every
