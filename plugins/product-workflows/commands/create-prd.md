@@ -402,12 +402,10 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
    that row chooses by the parent's own ledger. The missing-ledger row names
    `/product-workflows:prd-ground <SLICE-KEY>`, by §5.2: a run that stops there by design and names
    the repair, so it is named in the message and never offered. In the
-   **first** case **no command is offered at all, and the stop says why rather than going quiet**: re-running
+   **first** case **no command is offered, save the one below where the customer asks for the requirement, and the stop says why rather than going quiet**: re-running
    `/product-workflows:brd-split <SLICE-KEY>` on a ledger with no `unallocated` row is a no-op that
    changes nothing (§4), `/product-workflows:brd-reconcile` never allocates, and no row is ever moved
-   back to `unallocated` (§3) — so nothing in this plugin turns a `deferred-to` row into a
-   `covered-here` one. Un-deferring a requirement is a decision the operator takes with the customer,
-   not a command — and the re-cut does not weaken that, because it acts **on** such a decision already written down, moving a row the parent or a *sibling* recorded `deferred-to` against onto a slice that will build it, never reversing one this slice is still committed to (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2); naming a command here would send the reader into a run that does nothing. Per the
+   back to `unallocated` (§3) — so one command alone turns a settled row into a `covered-here` one, and only on the customer's word: `/product-workflows:brd-interview <SLICE-KEY>`, where their latest `decided` word in the slice's register asks to have the requirement built and the team answers `build it`. Name it there. Un-deferring a requirement they have not asked for is a decision the operator takes with the customer, not a command — and the re-cut does not weaken that, because it acts **on** such a decision already written down, moving a row the parent or a *sibling* recorded `deferred-to` against onto a slice that will build it, never reversing one this slice is still committed to (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2); naming any other command here would send the reader into a run that does nothing. Per the
    *When no option is safe to recommend* guidance in
    `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`, nothing on that stop is marked
    `(Recommended)`.
@@ -630,7 +628,9 @@ both. A run with **no `decisions.md`** is likewise not a stop; report which of `
 | `reopened` | Was reopened upstream under §4 and is not yet re-decided — handled exactly as `open` |
 | `[AS#n]` (open) | An assumption, not a choice (§7). Same treatment as `open`, and it keeps its `[AS#n]` id in the PRD so the reader can find the record that admits its own groundlessness |
 
-**Which decision bears on which row is yours to read**, since no field of a record names a row: take every `decided` `product` record against the rows, and state each row as those records amend it. A customer decision that bears on no `[BR#n]`, such as a requirement the package left out, is stated too. One on a `[BR#n]` that is not among these rows, named by its id or only in words the inventory holds, is not, since this slice does not build it: where it asks for that requirement to be built, name it in an open-question line by its id and the row's, or, on a `--lean` PRD, in the final report — as built in the slice its ledger row's `covered-by` names, or else as open, because the ledger reads the row as not built and a person settles that; otherwise leave it. One that rejects a `[VD#n]` is named by its id in that record's open-question line while the record reads `reopened`; once the team has decided it again and the rejection still stands against the new decision (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, `options_considered`), the two are a contradiction Phase 3 records, by both ids, and by that of each row they leave open, and settles neither way.
+**Our own answers to the customer are read by what they answered** (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, the two closed pairs). One whose `chosen` is `the finding stands` or `still not built` decides nothing to build: it is read for context, and is no input and no entry in a list of what is unconsumed. A `build it` says that a row is this slice's to build: the story that delivers the requirement states it. `the customer is right` says what holds in the code or the design in place of the finding: it is an input only as far as this PRD says what the product does today.
+
+**Which decision bears on which row is yours to read**, since no field of a record names a row: take every `decided` `product` record against the rows, and state each row as those records amend it. A customer decision that bears on no `[BR#n]`, such as a requirement the package left out, is stated too. One on a `[BR#n]` that is not among these rows, named by its id or only in words the inventory holds, is not, since this slice does not build it: where it asks for that requirement to be built, name it in an open-question line by its id and the row's, or, on a `--lean` PRD, in the final report — as built in the slice its ledger row's `covered-by` names, or else as open, because the ledger reads the row as not built: with the `[VD#n]` that answers them where the team has decided that it is still not, as waiting for its row where they have decided to build it and the row does not say so yet, else as waiting for the team; otherwise leave it. One that rejects a `[VD#n]` is named by its id in that record's open-question line while the record reads `reopened`; once the team has decided it again and the rejection still stands against the new decision (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, `options_considered`), the two are a contradiction Phase 3 records, by both ids, and by that of each row they leave open, and settles neither way.
 
 Carry each `decided` record's `altitude` with it: only `product` ones have a product-altitude home
 here. An `architecture` or `implementation` decision is read for context and **left for the command
@@ -754,11 +754,12 @@ when the first two are forgotten:**
    `reopened`, open `[AS#n]`). The grill's questions are derived from the gaps and from what
    the rows and any `prd-seed.md` leave unstated — a settled `chosen` is never a question, so there is nothing for
    the interview to walk it back through.
-2. **This run cannot satisfy either cause that would license a reopening.**
-   `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §4 admits exactly two, and
-   `/create-prd` produces neither: it runs no grounding at all — it is cwd-agnostic and mounts no
-   repos, so it can mint no new finding — and it receives no customer review, which reaches the
-   register only through `/product-workflows:brd-reconcile`. A grill answer is neither of the two, whatever
+2. **This run can satisfy no cause that would license a reopening.**
+   `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §4 names the causes, and
+   `/create-prd` produces none of them: it runs no grounding at all — it is cwd-agnostic and mounts no
+   repos, so it can mint no new finding — it receives no customer review, which reaches the
+   register only through `/product-workflows:brd-reconcile`, and it takes no challenge of a finding, which
+   `/product-workflows:brd-interview` puts to the team. A grill answer is none of them, whatever
    it says.
 3. **On a record that already exists, the only field this command may write is `consumed_by`**
    (Phase 5). **Every other field `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1
@@ -786,8 +787,8 @@ useful information, not something to suppress. Do not decide it and do not softe
 the PRD's prose. Record it under `## Assumptions & open questions` — or, on a kept `--lean` where
 that cluster does not exist, in the final report alone — naming the `[VD#n]` or `[CD#n]` it
 contradicts and what the run believes contradicts it, and say which of the two routes may act on it.
-**Neither route is this command**, and both are exactly `decision-register-format.md` §4's two
-causes rather than a third one invented here: a `[VD#n]` needs a **new grounding finding** first,
+**Neither route is this command**, and both are `decision-register-format.md` §4's own
+causes and none invented here: a `[VD#n]` needs a **new grounding finding** first,
 which only `/product-workflows:prd-ground <SLICE-KEY>` mints — with `--rebaseline` where the pinned
 code has moved — and `/product-workflows:brd-interview <SLICE-KEY>` then re-decides against; a
 `[CD#n]` needs the **customer**, through `/product-workflows:brd-package <SLICE-KEY>` and then
@@ -967,7 +968,8 @@ tracking* section (§7.3) has every finding and decision record a `consumed_by`,
 lost" is checkable rather than hoped for. Add `PRD` to the `consumed_by` of each product-altitude
 `decided` record in `decisions.md` this PRD actually took content from — and on nothing else: a
 record this run read for context and did not use is still `none`, and marking it consumed would
-report a routing that never happened. This is the only write this command makes onto a
+report a routing that never happened. A `build it` is taken by the story that delivers its
+requirement, whether or not that story's line names it. This is the only write this command makes onto a
 record that already exists in `decisions.md`, and it is not a `status` change. **The run makes one
 other write into that file** — a new `[AS#n]` for a customer-authority gap, Phase 3's or Phase 4's for a review finding left open — which creates a
 record rather than editing one, which is why the write guarantee above is stated over existing
@@ -1095,7 +1097,7 @@ gap**, by id and statement, each followed by the two runs that carry it to the c
 (`/product-workflows:brd-package <SLICE-KEY>`, then `/product-workflows:brd-reconcile <SLICE-KEY>
 @<review-file>`) — or an explicit "none", so a run that surfaced no such gap reads as triaged rather
 than as having skipped the triage; every customer decision the operator reported from outside the register (Phase 3), with the disposition taken, and every outcome already carried out in production under a `Customer must be told:` line — or an explicit "none"; every other surviving gap with the route its authority test named; every product-altitude item still `consumed_by: none`, by
-id, per the design's *Consumption tracking* section (§7.3) — **the set here is `decisions.md`'s records and nothing else**, because Phase 2 reads no `grounding/` file, so no `[CG#n]`/`[DG#n]` is in it and neither finding exclusion the architecture and implementation altitudes apply has a subject at this one: not the baseline findings, and not the findings a re-cut leaves behind on a slice whose own `coverage-ledger.md` now shows their `[BR#n]` as `covered-by` (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.1, §3.2) — say that, so an empty list reads as an empty set rather than as an unrun check; a decision this slice took about a row it has since given up is **not** excluded either, because it records this slice's own refusal to build it, which the re-cut leaves standing (§3.2), so it is reported like any other; and, in two lists, what is below
+id, per the design's *Consumption tracking* section (§7.3), less each `[VD#n]` that reads `the finding stands` or `still not built` — **the set here is `decisions.md`'s records and nothing else**, because Phase 2 reads no `grounding/` file, so no `[CG#n]`/`[DG#n]` is in it and neither finding exclusion the architecture and implementation altitudes apply has a subject at this one: not the baseline findings, and not the findings a re-cut leaves behind on a slice whose own `coverage-ledger.md` now shows their `[BR#n]` as `covered-by` (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.1, §3.2) — say that, so an empty list reads as an empty set rather than as an unrun check; a decision this slice took about a row it has since given up is **not** excluded either, because it records this slice's own refusal to build it, which the re-cut leaves standing (§3.2), so it is reported like any other; and, in two lists, what is below
 product altitude (D4): each architecture or implementation decision the register holds, which
 `/product-workflows:create-ard` or `/product-workflows:specify` reads there; and, in full, each
 detail the grill surfaced, which no file holds, with the one of the two commands to give it to — or

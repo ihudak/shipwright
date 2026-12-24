@@ -102,7 +102,9 @@ confirmed code defect (`[CDF#n]`, or a §7-confirmed finding from either other s
 every citation against the record that owns its class rather than trusting that it exists**: open
 the grounding file the id names and confirm it carries a verifier `outcome` other than
 `unprovable` (`workflows-core:grounding-format` §8 — a finding without one is not evidence, and
-`unprovable` marks one the second check could not settle). **Not its `verdict`:**
+`unprovable` marks one the second check could not settle), and that no `decided` `[VD#n]` of
+`decisions.md` says that it does not hold, by a `statement` that opens `Finding [CG#n] does not hold`,
+which leaves it no evidence (§8). **Not its `verdict`:**
 that is a §2 field the grounder writes on every finding, so a check reading it passes an unverified
 finding as class-1 evidence, which is exactly what `workflows-core:grounding-format` §8 forbids;
 open `decisions.md`

@@ -128,7 +128,7 @@ does not read `covered-by: <A>` here to begin with. That is what makes this the 
 working tree or on the specs repo's default branch — either one showing an interview disqualifies
 it — and missing neither its inventory nor its ledger — or a slice this same run carves, which has none of these
 by construction. A register that exists and holds decisions is closed to added scope, since adding
-scope is neither of the two causes that may reopen a decision; and a child missing
+scope is none of the causes that may reopen a decision; and a child missing
 a file is never reconciled, so it could never take the row. Being interviewed disqualifies a
 **receiver** and never a **donor**, so an uninterviewed donor stays eligible for every other row; what
 excludes it is a per-row clause instead — **a row's own donor is never that row's receiver**, so a standing
@@ -778,7 +778,7 @@ Phase 7's offer depends on the mode. An offer marked *after the merge* says what
 - The `addressing` reference (shipped in `workflows-core`, listed on its References page) — the `<BRD-KEY>` grammar and folder
   resolution this command uses, including how a slice
   nests inside its parent and why that nesting — and only the nesting — is capped at one level.
-- [References](../reference/references.md) — the plugin's own formats this command applies: the coverage ledger format (the authority for the ledger row shape, the six dispositions, the allocation gate this command enforces, the PRD-eligibility rule a slice's `covered-here` rows satisfy, and the re-cut: what makes a row movable, which rows change and in what order, who may receive one, and what the mechanism does not relax) and the decision register format (the two causes for reopening a decision, which is why a sibling holding decisions cannot receive a re-pointed row).
+- [References](../reference/references.md) — the plugin's own formats this command applies: the coverage ledger format (the authority for the ledger row shape, the six dispositions, the allocation gate this command enforces, the PRD-eligibility rule a slice's `covered-here` rows satisfy, and the re-cut: what makes a row movable, which rows change and in what order, who may receive one, and what the mechanism does not relax) and the decision register format (the causes for reopening a decision, which is why a sibling holding decisions cannot receive a re-pointed row).
 - The `grounding-format` reference (shipped in `workflows-core`, listed on its References page) — the four verification outcomes,
   which this command's Phase 0 gate depends on.
 - [Agents](../reference/agents.md) — `impl-maintenance`'s full contract.

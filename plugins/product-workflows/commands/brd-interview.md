@@ -4986,8 +4986,7 @@ prerequisite, with the successor still `will-change` and the prerequisite it nam
 for a finding on a reworded requirement, with each superseded one still owed a successor and the run
 that brings it; every customer decision on a requirement a revised document reworded, with that
 requirement and the reply that would take it back;
-and every plain record whose successors confirmed it, which raised nothing; the count of decisions and assumptions still `consumed_by: none`
-(`decision-register-format.md` §1); whether the round closed or stays open, and what it is waiting on;
+and every plain record whose successors confirmed it, which raised nothing; the count of decisions and assumptions still `consumed_by: none` (`decision-register-format.md` §1), less each `[VD#n]` that reads `the finding stands` or `still not built`; whether the round closed or stays open, and what it is waiting on;
 the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line) and cost path (or, under `--skip-costs`, the `Session cost: …` line); the `Phase handoff:` outcome line (`workflows-core:phase-handoff` §4.1); the
 `Specs repo:` outcome line (`workflows-core:specs-repo-git` §6); the next-step recommendation; and end with the
 ledger line, read from `coverage-ledger.md`'s landed copy (*Resolve inputs and gate the grounded

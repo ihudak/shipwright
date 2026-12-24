@@ -311,7 +311,7 @@ question names it no such way. Where
 the answer bears on any of the three without replacing it, the record keeps its status and is named,
 with the constraining `[CD#n]`, under what still needs a human. `superseded` and `reopened` are
 both statuses the register already defines for `[VD#n]` *and* `[CD#n]`, and an incoming customer decision is one of
-the two causes that may reopen anything. The case this exists for is the corrected resend the
+the causes that may reopen anything. The case this exists for is the corrected resend the
 canonicalisation step calls ordinary — without it, two `decided` answers to one question sit in the
 register with nothing to adjudicate between them. A resend's answer that re-affirms the question's live
 record never gets that far: Phase 4 records it and freezes nothing (below).
@@ -908,7 +908,7 @@ proposal or its brief (a slice's or the umbrella's, archived revisions included)
 customer's own captured files, it becomes `needs-a-human` instead: each of those is fixed by a rule
 the sweep does not own — allocation belongs to [`/brd-split`](brd-split.md)'s walk, an inventory row
 mirrors an immutable source, a decision moves only through this command's own freeze, the four sweep
-dispositions or the two reopening causes — and its `consumed_by` through the stamp
+dispositions or the reopening causes — and its `consumed_by` through the stamp
 [`/create-prd`](create-prd.md), [`/update-prd`](update-prd.md), [`/create-ard`](create-ard.md) or
 [`/specify`](specify.md) writes on a record it drew on — every code-defect disposition is the
 operator's, a transcription records what the customer's image shows, which no decision changes, a proposal moves only by a revision —
@@ -1117,7 +1117,7 @@ short and every option on it names something this run genuinely left.
 - [Workflow overview](../workflow.md) — the whole plugin on one diagram, the BRD route beside the idea route.
 - [Roles and phases](../roles-and-phases.md) — what the `pm` role owns and hands off.
 - [Model routing](../reference/model-routing.md) — the classification rules this command applies.
-- [References](../reference/references.md) — the plugin's own formats this command applies: the customer review schema (the twelve sections the returned review carries, and the one-new-file rule that makes section 12 the only channel for a change to a package document), the decision register format (the `[CD#n]` record, the mandatory `argumentation`, the two causes that may reopen a decision, `conditional_on`, and the will-change rule the freeze applies to a `[CD#n]`), interview tagging (the `[C]` tag and the round vocabulary whose terminal disposition *answered by the customer* this command writes), the coverage ledger format (the dispositions, and the roll-up behind the ledger line every run ends with), the BRD format (the four defect resolutions, all of which this command writes — `customer-amended <SLICE-KEY> <date>`, `withdrawn`, and `resolved-by: <SLICE-KEY>/[CD#n]` for a defect whose question the customer answered, the first and the last qualified by the slice's key because each slice keeps its own reviews and numbers its own decisions, and `open` only back over a `withdrawn` it puts back — and the slice's one-hop inheritance of its parent's defect log) and bundle packaging (why the committed bundle is the permanent record, and therefore why nothing inside it is bannered).
+- [References](../reference/references.md) — the plugin's own formats this command applies: the customer review schema (the twelve sections the returned review carries, and the one-new-file rule that makes section 12 the only channel for a change to a package document), the decision register format (the `[CD#n]` record, the mandatory `argumentation`, the causes that may reopen a decision, `conditional_on`, and the will-change rule the freeze applies to a `[CD#n]`), interview tagging (the `[C]` tag and the round vocabulary whose terminal disposition *answered by the customer* this command writes), the coverage ledger format (the dispositions, and the roll-up behind the ledger line every run ends with), the BRD format (the four defect resolutions, all of which this command writes — `customer-amended <SLICE-KEY> <date>`, `withdrawn`, and `resolved-by: <SLICE-KEY>/[CD#n]` for a defect whose question the customer answered, the first and the last qualified by the slice's key because each slice keeps its own reviews and numbers its own decisions, and `open` only back over a `withdrawn` it puts back — and the slice's one-hop inheritance of its parent's defect log) and bundle packaging (why the committed bundle is the permanent record, and therefore why nothing inside it is bannered).
 - The `document-lineage` reference (shipped in `workflows-core`, listed on its References page) — the lineage record the register carries, and the upstream
   check run on the grounding files.
 - The `run-folder` reference (shipped in `workflows-core`, listed on its References page) — the run folder this command keeps while you confirm a review's decisions.
