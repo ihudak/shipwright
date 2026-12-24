@@ -7426,6 +7426,7 @@ case "${LANGUAGE:-$lang}" in de*) ;; *) exec %s "$@";; esac
 said=$(mktemp "%s/said.XXXXXX"); %s "$@" 2> "$said"; code=$?
 sed 's/^fatal: /Schwerwiegend: /; s/^error: /Fehler: /' "$said" >&2; rm -f "$said"; exit $code
 """ % (real, real, tmp, real), 0o755)
+    kinds = ("CTYPE", "COLLATE", "NUMERIC", "TIME")
     locales = ({"LC_ALL": "de_DE.UTF-8"}, {"LANG": "de_DE.UTF-8"}, {"LC_MESSAGES": "de_DE.UTF-8", "LANG": "en_US.UTF-8"},
                {"LC_ALL": "de_DE.UTF-8", "LANGUAGE": "de:en"})
     r = subprocess.run([own, "-C", tmp, "log"], env=dict(_env(tmp), LC_ALL="de_DE.UTF-8"), capture_output=True, text=True)
@@ -7452,16 +7453,16 @@ sed 's/^fatal: /Schwerwiegend: /; s/^error: /Fehler: /' "$said" >&2; rm -f "$sai
                 os.unlink(log)
             os.utime(os.path.join(repo, "x.bin"), ns=(10 ** 18 + 1, 10 ** 18 + 1))  # so that git asks no filter first
             _git(tmp, repo, "status")
-            _git(tmp, repo, "config", "filter.turn.smudge", "locale > '%s'; exit 1" % log)
+            _git(tmp, repo, "config", "filter.turn.smudge", "for x in %s; do eval \"echo \\${LC_ALL:-\\${LC_$x:-\\$LANG}}\"; done > '%s'; "
+                 "exit 1" % (" ".join(kinds), log))
             _git(tmp, repo, "config", "filter.turn.required", "true")
-            clear = dict.fromkeys(("LC_ALL", "LANG", "LANGUAGE", "LC_CTYPE", "LC_COLLATE", "LC_MESSAGES"), "")
-            entry = _settle(tmp, _planning(repo, head, loose=False), **dict(clear, **locale))["repos"][0]
+            # Where this machine lacks the locale, as most lack a German one, Python would put another character set in its place.
+            clear = dict.fromkeys(("LC_ALL", "LANG", "LANGUAGE", "LC_MESSAGES", *("LC_" + x for x in kinds)), "")
+            entry = _settle(tmp, _planning(repo, head, loose=False), **dict(clear, PYTHONCOERCECLOCALE="0", **locale))["repos"][0]
             why = (entry["stayed"] or "") + (entry["pull_error"] or "")
             check("smudge filter turn failed" in why, "%s, from %s: git's reason is there: %s" % (locale, on, why))
-            want = subprocess.run(["locale"], env=dict(_env(tmp), **dict(clear, **locale)), capture_output=True, text=True).stdout
-            pick = lambda text: [x for x in text.splitlines() if x.startswith(("LC_CTYPE", "LC_COLLATE", "LC_NUMERIC", "LC_TIME"))]
-            _same([x.replace('"', "") for x in pick(_read(log))], [x.replace('"', "") for x in pick(want)], "%s, from %s: and a "
-                  "filter has the character set and the sort order it had" % (locale, on))
+            _same(_read(log).split(), [locale.get("LC_ALL") or locale["LANG"]] * len(kinds), "%s, from %s: and a filter has the "
+                  "character set and the sort order it had" % (locale, on))
 
 
 def group_settle_trouble(tmp):
