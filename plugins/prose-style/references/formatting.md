@@ -243,5 +243,5 @@ See `accessibility.md` for the full WCAG rules. In brief:
   inconsistently, translate poorly, and are read aloud verbatim by screen readers.
 - Emoji in changelogs, READMEs, or internal notes are an organization's call — an
   overlay decision, not a baseline one.
-- Do not use ASCII art, arrows made of characters (`-->`), or `<` `>` for navigation
-  in prose; write "go to A, then B" or use a real separator.
+- Do not use ASCII art or arrows made of characters (`-->`) for navigation in prose;
+  write "go to A, then B" or use a real separator.

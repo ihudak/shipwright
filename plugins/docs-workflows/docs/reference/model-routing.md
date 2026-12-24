@@ -14,7 +14,7 @@ Ten of this plugin's eleven commands classify their own task before doing real w
 | [`/docs-brand`](../commands/docs-brand.md) | `MODERATE` | `docs-scaffold-reviewer`, on the standalone path only |
 | [`/docs-audit`](../commands/docs-audit.md) | `SIGNIFICANT` | `ia-planner` and `docs-audit-reviewer`, by their frontmatter |
 | [`/docs-write`](../commands/docs-write.md) | `MODERATE`, per unit | `doc-writer`, pinned to the Opus chain by the dispatch; `doc-reviewer`, by its own frontmatter |
-| [`/docs-capture`](../commands/docs-capture.md) | `MODERATE` | `skeleton-planner`, `walkthrough-composer` — in the session, only where a step differs — and, for numbered screenshots, `capture-reader`, pinned to the Opus chain by the dispatch; no reviewer |
+| [`/docs-capture`](../commands/docs-capture.md) | `MODERATE`; `SIMPLE` with `--discard`, which dispatches none of these | `skeleton-planner`, `walkthrough-composer` — in the session, only where a step differs — and, for numbered screenshots, `capture-reader`, pinned to the Opus chain by the dispatch; no reviewer |
 | [`/docs-verify`](../commands/docs-verify.md) | `MODERATE`, per unit | `walkthrough-composer` or `claim-reader`, and `doc-writer`, pinned to the Opus chain by the dispatch; `doc-reviewer`, by its own frontmatter; with `--prepare`, the composer alone |
 | [`/docs-drift`](../commands/docs-drift.md) | `MODERATE` | `drift-reader`, pinned to the Opus chain by the dispatch, once for each changed page it reads, 20 at most, and once more where an answer does not hold; no reviewer |
 

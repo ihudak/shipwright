@@ -15,7 +15,8 @@ The folder is a repository whose configuration names a file-system monitor, a fi
 and gpg, each a program that notes its name; its page is tracked and changed, and its last commit signed. Plain git, asked
 first, runs each of them. Last, docs-workflows' changelog reminder is run on a page in each state a tool call can leave it
 in, with a filter and without: it speaks where a plain git status, which runs the filter, says a page git holds was
-changed, and where only the filter could tell.
+changed, and where only the filter could tell. And on a changed page, over each ordinary way its frontmatter and the
+docs profile are written.
 
 It lives outside the plugins, so it never ships in a user's plugin cache. Standard library only, Python 3.11 or newer.
 Usage: python3 scripts/selftests/hook_isolation_selftest.py [<repository>]   -- exit 0 when every case passes.
@@ -138,6 +139,16 @@ def reminded(tmp, env, check):
             check("changelog reminder, %s, filter %s" % (state, clean), r.returncode == 0 and (b"changelog: newest" in r.stdout) == (
                 want or only_the_filter) and (want or only_the_filter or not r.stdout), "%r, plain git says %r" % (r.stdout, listed))
             shutil.rmtree(top)
+    # the list of owners the plugin ships names a stand-in alone, which the reminder never asks for: the cases on owners run
+    # beside a list a team has put a name of its own in
+    shipped, plugin = plugin, os.path.join(tmp, "plugin-with-owners")
+    for part in ("hooks", os.path.join("references", "docs-profiles")):
+        shutil.copytree(os.path.join(shipped, part), os.path.join(plugin, part))
+    os.mkdir(os.path.join(plugin, "scripts"))
+    shutil.copy(os.path.join(shipped, "scripts", "git-read.py"), os.path.join(plugin, "scripts"))
+    ids = ["docs-team", "docs-leads"]
+    with open(os.path.join(plugin, "references", "docs-profiles", "default-owners.txt"), "a", encoding="utf-8") as fh:
+        fh.write("\n".join(ids) + "\n")
     # where git gives no answer, the changelog is passed over, and the page's owners are still asked for
     top = tempfile.mkdtemp(dir=tmp)
     page = os.path.join(top, "docs", "page.md")
@@ -153,7 +164,56 @@ def reminded(tmp, env, check):
         r = subprocess.run(["bash", os.path.join(plugin, "hooks", "changelog-owners-reminder.sh")], env={**env, "CLAUDE_PLUGIN_ROOT": plugin},
                            input=json.dumps({"tool_input": {"file_path": page}}).encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         check("owners reminder, git configuration %s" % ("damaged" if text else "whole"),
-              r.returncode == 0 and b"owners: add" in r.stdout and b"changelog" not in r.stdout, r.stdout)
+              r.returncode == 0 and b"with docs-team, docs-leads" in r.stdout and b"changelog" not in r.stdout, r.stdout)
+    r = subprocess.run(["bash", os.path.join(shipped, "hooks", "changelog-owners-reminder.sh")], env={**env, "CLAUDE_PLUGIN_ROOT": shipped},
+                       input=json.dumps({"tool_input": {"file_path": page}}).encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    check("owners reminder, the list as the plugin ships it", r.returncode == 0 and not r.stdout, r.stdout)
+    # the ordinary ways a page and a profile are written, and the two pages that take no changelog entry: a page git holds,
+    # changed, each time. (name, the profile's text, the page's path, its frontmatter, whether an entry of today and
+    # whether an owner is asked for)
+    day = datetime.date.today().isoformat()
+    block = "spaces:\n  - id: a\n    content_root: docs\n    snippet_root: docs/_snippets\n"
+    owned = "frontmatter:\n  owners_spaces: [a]\n"
+    for name, profile, at, front, entry, owner in (
+            ("an entry in double quotes", block, "docs/p.md", 'changelog:\n  - "%s Renamed: A is now B."\n' % day, False, False),
+            ("an entry in single quotes", block, "docs/p.md", "changelog:\n  - '%s Renamed: A is now B.'\n" % day, False, False),
+            ("an old entry in quotes", block, "docs/p.md", 'changelog:\n  - "2020-01-02 Renamed: A is now B."\n', True, False),
+            ("a comment after the key", block, "docs/p.md", "changelog: # newest first\n  - %s x\n" % day, False, False),
+            ("a comment on a line of its own", block, "docs/p.md", "changelog:\n  # newest first\n  - %s x\n" % day, False, False),
+            ("a space on one line", "spaces:\n  - {id: a, content_root: docs, snippet_root: docs/_snippets, base_path: /}\n",
+             "docs/p.md", "title: x\n", True, False),
+            ("a space on one line, its values in quotes", "spaces:  # one\n  - {id: 'a', content_root: \"my docs\"}\n" + owned, "my docs/p.md",
+             "title: x\n", True, True),
+            ("a space whose id comes after its root, then a list", "spaces:\n  - content_root: docs\n    id: a\n    audiences:\n      - id: b\n" + owned,
+             "docs/p.md", "title: x\n", True, True),
+            ("a space with a list at the column of its keys", "spaces:\n  - id: a\n    content_root: docs\n    languages:\n    - id: en\n" + owned,
+             "docs/p.md", "title: x\n", True, True),
+            ("the spaces with owners under a comment, one with its own", block + "frontmatter:\n  owners_spaces: # ids\n    - 'a' # main\n",
+             "docs/p.md", "changelog:\n  - %s x\n" % day, False, True),
+            ("entries on one line", block, "docs/p.md", 'changelog: ["%s Renamed: A is now B.", 2020-01-02 x]\n' % day, False, False),
+            ("an old entry on one line", block, "docs/p.md", "changelog: [2020-01-02 x]\n", True, False),
+            ("owners on one line", block + owned, "docs/p.md", "changelog:\n  - %s x\nowners: [%s]\n" % (day, ", ".join(ids)), False, False),
+            ("owners in quotes, after a comment", block + owned, "docs/p.md",
+             "changelog:\n  - %s x\nowners:  # the team\n%s" % (day, "".join('  - "%s"\n' % i for i in ids)), False, False),
+            ("other owners on one line", block + owned, "docs/p.md", "changelog:\n  - %s x\nowners: [nobody]\n" % day, False, True),
+            ("a snippet", block + owned, "docs/_snippets/s.md", "title: x\n", False, False),
+            ("a snippet of a space on one line", "spaces:\n  - {id: a, content_root: ./docs/, snippet_root: ./docs/_snippets/}\n",
+             "docs/_snippets/deep/s.md", "title: x\n", False, False),
+            ("a page where the snippets are kept beside the pages", block.replace("docs/_snippets", ".").replace("docs", "./"), "docs/p.md", "title: x\n", True, False),
+            ("a page of the documentation backlog", block, "docs/p.md", "unit: install-guide\ntitle: x\n", False, False),
+            ("a page of the documentation backlog, its owners", block + owned, "docs/p.md", "unit: install-guide\n", False, True)):
+        top = tempfile.mkdtemp(dir=tmp)
+        for path, text in ((".dev-workflows/docs-profile.yml", profile), (at, "---\n%s---\n" % front)):
+            os.makedirs(os.path.dirname(os.path.join(top, path)), exist_ok=True)
+            with open(os.path.join(top, path), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        for args in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "x")):
+            subprocess.run(["git", "-C", top, *args], env=env, check=True)
+        with open(os.path.join(top, at), "a", encoding="utf-8") as fh:
+            fh.write("more\n")
+        r = subprocess.run(["bash", os.path.join(plugin, "hooks", "changelog-owners-reminder.sh")], env={**env, "CLAUDE_PLUGIN_ROOT": plugin},
+                           input=json.dumps({"tool_input": {"file_path": os.path.join(top, at)}}).encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        check("docs reminder, %s" % name, r.returncode == 0 and (b"changelog: newest" in r.stdout, b"owners: add" in r.stdout) == (entry, owner), r.stdout)
 
 
 def main():

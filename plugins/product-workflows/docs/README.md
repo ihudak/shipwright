@@ -32,7 +32,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 
 ## Commands
 
-- [`/prd-ground`](commands/prd-ground.md) — pin every mounted repository, ground a slice's `[BR#n]` requirements on the BRD route or a PRD's own `[AC#n]`/`[FR#n]` rows on the idea route (optional and ungated there), and independently re-derive every live finding on Opus.
+- [`/prd-ground`](commands/prd-ground.md) — pin every repository you name, ground a slice's `[BR#n]` requirements on the BRD route or a PRD's own `[AC#n]`/`[FR#n]` rows on the idea route (optional and ungated there), and independently re-derive every live finding on Opus.
 - [`/brd-intake`](commands/brd-intake.md) — intake a customer BRD verbatim, with the files it links, extract its requirement inventory, and write a coverage ledger with every row unallocated.
 - [`/brd-interview`](commands/brd-interview.md) — tag every open question `[G]`/`[V]`/`[C]` before it is asked, answer the `[G]`s from the findings, and record the delivery team's decisions.
 - [`/brd-package`](commands/brd-package.md) — attack the decided package, then render a plugin-free customer prompt and a de-Obsidianised bundle for a reviewer with nothing installed.
@@ -50,7 +50,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [`/prd-proposal`](commands/prd-proposal.md) — author an effort proposal for one PRD folder: work packages, hours by package and role, and a range whose width comes from per-package confidence, with every cost driver citing a record on the specs repository's default branch.
 - [`/specify`](commands/specify.md) — author an org-standard specification for one item through a relentless grill.
 - [`/update-prd`](commands/update-prd.md) — refresh an existing Product Requirements Document.
-- [`/update-spec`](commands/update-spec.md) — revise a merged specification in place: what moved upstream, what is wrong, and the notes other commands left, its IDs kept.
+- [`/update-spec`](commands/update-spec.md) — revise a merged specification in place: what moved upstream, what is wrong, and its own open questions and notes, its IDs kept.
 
 ## Reference
 

@@ -49,7 +49,8 @@ The file at `input_path` holds one JSON object:
   on a question read back from the registry, `state` and its fields (`into`, `reason`, `decision`,
   `applied_from`, `answer`, `proposed`, `sitting`, `original_tag`). A question is **open** where its
   `state` is `open` or absent; one in any other state is closed, and is read only as what the run
-  has already settled.
+  has already settled. A question's `rows` and `findings`, wherever this file reads them, are its own
+  and those of every question whose `state` is `merged` and whose `into` names it.
 - `decisions` — the decisions on file (rulebook §8, *What is on file*), one outside the slice by its
   cross-BRD id.
 - `findings` — the grounding the questions cite, as the grounding files record it: each finding's
@@ -103,7 +104,9 @@ word.
      question's, its round and position (§5).
    - Where an open question fails the value test's first part (§2) — whichever way it was answered,
      neither what gets built, nor what the customer is asked, nor a recorded decision would change —
-     propose a drop, the reason saying concretely why. A question that might matter is kept.
+     propose a drop, the reason saying concretely why. A question that might matter is kept, and so is
+     a `[C]` asking what the customer's own document means or whether they accept that a requirement
+     is not built: only the customer can answer it, and the caller records no such drop.
    - A question in `applied` takes part in no merge and no drop, and a question a merge takes `from`
      or a drop names gets no proposal.
 

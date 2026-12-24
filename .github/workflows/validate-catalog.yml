@@ -203,6 +203,16 @@ jobs:
         # /implement splits its review by the design's pieces, and /design checks the design's section, whoever wrote it, through this script.
         run: python3 plugins/dev-workflows/scripts/pieces.py --selftest
 
+      - name: Self-test the test-report reader
+        # The test baseline of /implement, /fix, /upgrade and /vuln takes a Maven or Gradle suite's results from it. Its
+        # failure mode is silent: an earlier run's report read as this run's shows a test passing that never ran.
+        run: python3 plugins/dev-workflows/scripts/test-reports.py --selftest
+
+      - name: Self-test the UI guideline scanner
+        # /guideline-reviewer runs it before its review. Its failure mode is silent: a tag that ends too early is a
+        # violation reported on correct code, or a real one missed.
+        run: python3 plugins/guideline-reviewers/references/guidelines/check_guidelines.py --selftest
+
       - name: Self-test the architecture harvest
         # /product-workflows:harvest-decisions writes the team knowledge base with it. Its
         # failure mode is silent: a rule that stopped matching harvests nothing, or a

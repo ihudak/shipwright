@@ -71,8 +71,9 @@ changelog:
 - Applies to changed pages under `self-hosted/_content/**` only.
 - Ensure every ID in `default-owners.txt` is present in the page's `owners:`
   list. **Union only — never remove existing owners.**
-- `default-owners.txt` ships a placeholder ID as part of the built-in worked
-  example. Both consumers — the `changelog-owners-reminder` hook and the
+- `default-owners.txt` ships a stand-in, `docs-owner-placeholder`, as part of
+  the built-in worked example. It is nobody's ID: the hook never asks for it, and
+  the skill never writes it to a page. Both consumers — the `changelog-owners-reminder` hook and the
   `docs-frontmatter` skill — read that bundled file directly, under
   `${CLAUDE_PLUGIN_ROOT}`; a profile's `frontmatter.default_owners` names that
   same bundled file — the value both of its writers, `/docs-profile` and

@@ -24,7 +24,7 @@ reopened counting as the re-run's own, and any of those writes a freeze cut off 
 make written by the re-run. Its handoff carries that pass's `reconciliation-<date>.md`, whatever its date, and what the stopped run wrote in the files it hands off anyway — the register, the round records and question set, the ledger and the parent's defect log — as its own; a file the stopped run bannered only where every banner in it is one that run's pass, or the re-run's own, records writing over the default branch's copy, and nothing else changed it — or, where that pass records no banner, as a pass a release before 3.96.0 left records none, only where its one banner is byte for byte the one the re-run would write; and never what the stopped run wrote into another slice's register or into an artifact a correction changed — not even where the re-run's own correction lands in that artifact too — each of which the re-run names for you to land, since staged whole it would carry whatever else is uncommitted there. It takes the corrections the stopped run disposed without asking again
 where the review was read in schema mode; read in free-text mode, it shows you that run's
 dispositions beside each correction to match. Where a pass records none of this, the re-run asks you to check what its
-interrupted freeze wrote. The re-run looks for an unfinished pass before any gate, so name the review when you re-run — `@` with its copy in the slice's folder, or the file the customer sent, byte for byte the same; a review the customer answered from material `--sent` admitted needs no `--sent` again, since the stopped run's pass names the folder it copied that material into, and the re-run reads that folder without checking it against a package landed since. Given `--sent` again, it must name the same material, or the run stops with `BRD_RECONCILE_SENT_CONFLICT` before writing anything: re-run without it. A re-run naming no review stops there with `BRD_RECONCILE_INTERRUPTED_PASS`, naming the one re-run that finishes the pass; one naming a *different* review stops too, and is re-run after that one. The stopped run's own writes then do not stop the re-run's gates where they are all that changed a file and the branch you stand on holds the default branch's copy of it, whatever became of the review's handoff: the banners its pass records writing on the package's prompt, wherever in the file each sits, and the defect-log cells its pass records writing in the parent's defect log — a `resolved-by`, a `customer-amended` or a `withdrawn` alike, and a defect it put back to open, with any resolution it then recorded — each the last cell the pass records for that defect, or an earlier one where the run stopped before writing the later — whichever slice's row the defect is raised on. Anything else there stops the gate, which names the first change it could not tie to the stopped run — an edit by hand above all: read those and land them yourself, then re-run. A pass a release before 3.96.0 left records none of its banners or resolutions, so its banners and its `withdrawn` and `customer-amended` resolutions still stop the gate, as they did before that release, its `resolved-by` resolutions being taken by the answers it froze; a review it answered from `--sent` material still needs `--sent` on the re-run; to sweep a dependent it could
+interrupted freeze wrote. A run lost at its last question, the handoff, had finished its pass, and no re-run adopts it. Re-run the command on the same review, or naming none: it offers that handoff again with every file the lost run wrote, then gives its next steps, and reconciles nothing else — whatever has become of the review's own pull request. A run over another review says first that the finished one is waiting, and its own handoff carries those files too. The re-run looks for an unfinished pass before any gate, so name the review when you re-run — `@` with its copy in the slice's folder, or the file the customer sent, byte for byte the same; a review the customer answered from material `--sent` admitted needs no `--sent` again, since the stopped run's pass names the folder it copied that material into, and the re-run reads that folder without checking it against a package landed since. Given `--sent` again, it must name the same material, or the run stops with `BRD_RECONCILE_SENT_CONFLICT` before writing anything: re-run without it. A re-run naming no review stops there with `BRD_RECONCILE_INTERRUPTED_PASS`, naming the one re-run that finishes the pass; one naming a *different* review stops too, and is re-run after that one. The stopped run's own writes then do not stop the re-run's gates where they are all that changed a file and the branch you stand on holds the default branch's copy of it, whatever became of the review's handoff: the banners its pass records writing on the package's prompt, wherever in the file each sits, and the defect-log cells its pass records writing in the parent's defect log — a `resolved-by`, a `customer-amended` or a `withdrawn` alike, and a defect it put back to open, with any resolution it then recorded — each the last cell the pass records for that defect, or an earlier one where the run stopped before writing the later — whichever slice's row the defect is raised on. Anything else there stops the gate, which names the first change it could not tie to the stopped run — an edit by hand above all: read those and land them yourself, then re-run. A pass a release before 3.96.0 left records none of its banners or resolutions, so its banners and its `withdrawn` and `customer-amended` resolutions still stop the gate, as they did before that release, its `resolved-by` resolutions being taken by the answers it froze; a review it answered from `--sent` material still needs `--sent` on the re-run; to sweep a dependent it could
 only record, once that dependent has its own register on the default branch, against the changed ids
 the earlier pass recorded; and, on a slice whose reconciliation left questions held that were
 raised only about the defects of a requirement the customer withdrew, to close them.
@@ -39,7 +39,7 @@ raised only about the defects of a requirement the customer withdrew, to close t
 - **`<BRD-KEY>`** (mandatory) — the slice this review answers. `resolve-address` searches every
   level it bounds (three) — a root, a slice, an idea-route PRD folder or an Epic folder alike — because a root has to resolve before it can be refused by name;
   format-validated only, never checked against a tracker. **Only a slice is reconciled**: a resolved
-  root stops with `BRD_RECONCILE_ROOT_LEVEL`, naming [`/brd-split`](brd-split.md) as the way to carve one, and an idea-route PRD folder — a `PRD-`
+  root stops with `BRD_RECONCILE_ROOT_LEVEL`, naming the slices it is carved into, or [`/brd-split`](brd-split.md) as the way to carve one where it has none, and an idea-route PRD folder — a `PRD-`
   folder no BRD carved, carrying no `brd-link.md` — stops with `BRD_RECONCILE_NOT_A_SLICE`, naming
   [`/create-ard`](create-ard.md) and [`/specify`](specify.md) as the way that route goes on, once its PRD is on the default branch wherever the specs tree is a git repository — after [`/create-prd`](create-prd.md), its handoff merged, where the folder holds none yet. An `EPIC-` folder stops with `BRD_RECONCILE_EPIC_LEVEL`, naming the slice the Epic sits in where it sits in one — or, where that slice's `brd-link.md` names no `parent:`, the run stops with `BRD_RECONCILE_BRD_LINK_NO_PARENT` on that slice instead. `--sent`
   does not lift it.
@@ -59,13 +59,14 @@ raised only about the defects of a requirement the customer withdrew, to close t
   merged, and a branch whose name holds a character other than ASCII letters, digits and `. _ / @ + -`,
   or begins with one other than a letter, a digit or `_`, is not searched, the stop saying how many such branches it left out. Either way you say which file is
   the review — by naming it, or by confirming the one found — and a committed review is moved to its
-  canonical name rather than copied, so the folder holds it once. `--sent` needs the path.
+  canonical name rather than copied, so the folder holds it once. `--sent` needs the path (`BRD_RECONCILE_SENT_NEEDS_REVIEW`).
 - **`--free-text`** (optional) — you are telling the run the review is prose, so the reader reads it
   in free-text mode rather than detecting the mode. It never forces a schema parse. It is the
   remedy `BRD_RECONCILE_EMPTY_DIGEST` names for a prose review the schema pass could not see.
 - **`--sent <path>`** (optional, repeatable) — the material the customer was *actually* sent, for a
   review that answers a package this plugin did not build: one authored by hand outside this route,
-  or sent out of band. Each path may be a file or a directory and may sit anywhere. The
+  or sent out of band. Each path may be a file or a directory and may sit anywhere; one that cannot be read stops
+  the run with `BRD_RECONCILE_SENT_NOT_READABLE`. The
   run copies every path verbatim into the BRD folder's **customer-sent-`<YYYYMMDD>`/** and commits
   it beside the review, before anything reads either.
 
@@ -83,7 +84,7 @@ raised only about the defects of a requirement the customer withdrew, to close t
   file. A slice never interviewed is admitted too. It holds no question set and, unless
   [`/create-prd`](create-prd.md) recorded an assumption there, no `decisions.md`, so the run creates
   the register — its header line alone — and a candidate there can answer only such an `[AS#n]`;
-  any other goes to a human rather than being frozen. The run refuses the flag where a handed-off
+  any other goes to a human rather than being frozen. The run refuses the flag (`BRD_RECONCILE_SENT_REDUNDANT`) where a handed-off
   package already exists, rather than admitting a second answer to what the customer saw.
 
 - **`--contract`** (optional) — contract mode: record an answer the customer already gave in a contract document — a tender and its conditions, a contract or statement of work, a signed scope workbook — to a question held for them, with no package sent and no review returned. It reads no returned review, so it takes no `--sent` and no `--free-text` (`BRD_RECONCILE_CONTRACT_FLAGS`). With it, an `@` file names a **contract-answers-`<date>`.md** record an earlier contract-mode run left in the slice's folder, which the run adopts and finishes; anything else stops with `BRD_RECONCILE_CONTRACT_RECORD`. See [An answer already given in a contract document](#an-answer-already-given-in-a-contract-document).
@@ -151,7 +152,7 @@ In contract mode Phases 2, 3 and 4 give way to the contract walk, after Phase 1:
 `customer-review-reader` is dispatched once, on the detection chain. `workflows-core:impl-maintenance` runs in the
 terminal phase for session lessons-learned — replaced by `defect-reporter` under `--skip-feedback`/`WORKFLOWS_SKIP_FEEDBACK`. No other subagent is dispatched.
 
-**The register keeps its lineage record**: the run never re-stamps `decisions.md`. It freezes the customer's answers and never re-reads a decision against the grounding, so the record `/brd-interview` wrote — naming the grounding those decisions were taken against — stands, and a register this run creates stays unrecorded until `/brd-interview` stamps it. Before the customer-review reader runs, the run checks the grounding up its chain, as `/brd-interview` does, and asks where it moved, recording your answer in the register.
+**The register keeps its lineage record**: the run never re-stamps `decisions.md`. It freezes the customer's answers and never re-reads a decision against the grounding, so the record `/brd-interview` wrote — naming the grounding those decisions were taken against — stands, and a register this run creates stays unrecorded until `/brd-interview` stamps it. Before the customer-review reader runs, the run checks the grounding up its chain, as `/brd-interview` does, and asks where it moved, recording your answer in the register; stopping there ends the run with `BRD_RECONCILE_UPSTREAM_STALE`, and a check that cannot be made ends it with `BRD_RECONCILE_LINEAGE_FAILED`, nothing written in either case.
 
 ## What it needs
 
@@ -171,8 +172,8 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   folder's asserted `kind:`. An `EPIC-` folder stops with `BRD_RECONCILE_EPIC_LEVEL` before any gate runs: an Epic holds none of what this command reads, so the stop names `/brd-reconcile <SLICE-KEY>` on the slice above it where there is one — a `PRD-` folder carrying a `brd-link.md`, whatever its `parent:` says, the run stopping with `BRD_RECONCILE_BRD_LINK_NO_PARENT` on that slice instead where it names none — and no command where there is none. A `PRD-` folder carrying no `brd-link.md` was never carved from a BRD
   and stops with `BRD_RECONCILE_NOT_A_SLICE` before any gate runs: it has no package, ledger or inventory for a returned review to land in, and `--sent` does not lift it, so the stop sends it on along the
   idea route — `/create-ard` or `/specify`, or, where the folder holds a `prd.md`, [`/update-prd`](update-prd.md) to revise that PRD from what the review says — or, on a `--contract` run, what the contract document says, the stop saying there that the folder holds no question set for a contract answer to close. A resolved root stops with
-  `BRD_RECONCILE_ROOT_LEVEL`, naming `/brd-split <BRD-KEY> "<how to cut it>"` to carve a slice and
-  then `/brd-reconcile <SLICE-KEY> @<review-file>` on it — `/brd-reconcile <SLICE-KEY> --contract` on a `--contract` run; where the root already carries
+  `BRD_RECONCILE_ROOT_LEVEL`, naming the slices it is carved into and `/brd-reconcile <SLICE-KEY> @<review-file>`
+  for the one to reconcile — `/brd-reconcile <SLICE-KEY> --contract` on a `--contract` run — or, where it has none, `/brd-split <BRD-KEY> "<how to cut it>"` to carve one first; where the root already carries
   reconciliation artifacts, the stop names those files and leaves them in place, unread.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level
   `resolve-address` bounds (three below `specifications/`) — stops with `BRD_RECONCILE_NOT_FOUND` — where the folder is elsewhere in this clone (in your checkout's last commit, on another branch, or on the default branch at origin), or the clone could not be read to tell, saying which and what to do, and otherwise naming both ways a folder comes to
@@ -283,7 +284,7 @@ Under the BRD folder:
 | Artifact | What it is |
 |---|---|
 | `customer-review-<date>.md` | The returned review, copied in byte for byte and committed **before** anything reads it. Stamped with the **customer's** date, not the run's; a second review of that date takes a `-<suffix>` |
-| `reconciliation-<date>.md` | What changed, why, which ids, and what still needs a human. Stamped with the run's date; a same-day pass appends. Each pass opens before the first freeze, listing what it freezes |
+| `reconciliation-<date>.md` | What changed, why, which ids, and what still needs a human. Stamped with the run's date; a same-day pass appends. Each pass, under `## Pass <n> — <the file it is over>`, opens before the first freeze |
 | `contract-answers-<date>.md` | Contract mode only: each answer you confirmed — its question, document, version or date, place, passage, option and statement — written before the freeze, handed off, never edited |
 
 A **customer decision that overturns an earlier customer decision** is handled like any other
@@ -388,9 +389,9 @@ one that made it, whether or not anything was recorded beside it. A row rejected
 side, by hand or by an older release is no withdrawal: it is left as it reads, with any defect it
 cites, and named for you once, while the other defects are put back. Where you put back every
 defect and the row by hand, the run closes that withdrawal on a line of its own, writing nothing, so
-a later withdrawal of the requirement starts afresh. A defect it puts back that no
-answer settles, on a question whose own answer was withdrawn, is named for you too: that question
-takes no new answer. A requirement left withdrawn because of a stop is named again on every run
+a later withdrawal of the requirement starts afresh. An open defect that a question of this slice names, and that no held question and no answer on file
+carries any more — one it puts back, one whose answer a sweep withdrew, or one an older release left
+out of its answer — is named for you too, on every run: no command asks it again. A requirement left withdrawn because of a stop is named again on every run
 until you change the row or the defect. Where this run's answers, or its propagation sweep, move an
 answer another slice's recorded withdrawal rests on, and no other answer of that slice still holds
 it — an answer only that slice's own run can read again, one an earlier release froze or a sweep
@@ -482,14 +483,14 @@ command removes none of them; the next `/brd-interview` run does.
 
 A question held for the customer may already be answered in a document the customer issued or signed: a tender's conditions settle who owns a piece of work, a signed scope workbook settles what is in scope. Sending such a question in the next package asks the customer to repeat a term they have already committed to, and buries the questions still open. `--contract` records the answer instead, with no package sent and no review returned. A document your own side wrote, the minutes of a conversation and your team's own principles are not contract documents: none is an answer the customer gave. Nor is the customer's BRD itself, whose sentences are what the questions ask about.
 
-**What it takes.** A held `[C]` question whose last state is *held for the customer*, carrying no re-tag line, no `Re-puts:` line — an answer to a question that puts a record again stays with a returned review — and no answer already frozen against it, and whose requirement defects, where it has any, are not all withdrawn. It also takes, to correct it, a question an earlier contract answer closed, where that answer is still the question's live record: the new answer supersedes it — even where it changes only the document or the place the passage came from — and the walk shows the record it replaces. A correction is taken even where the misread answer withdrew the question's requirement — the misreading that does most harm — and where no other answer still withdraws the requirement, the run puts back what that withdrawal wrote ([It puts back a withdrawal no answer still stands on](#it-puts-back-a-withdrawal-no-answer-still-stands-on)); where it cannot, it names each withdrawn defect and the rejected row under *what still needs a human*, with why. The run prints how many held questions qualify and how many each test turns away, with the qualifying addresses round by round, and stops with `BRD_RECONCILE_CONTRACT_NOTHING_HELD` where none does.
+**What it takes.** A held `[C]` question whose last state is *held for the customer*, carrying no re-tag line, no `Re-puts:` line — an answer to a question that puts a record again stays with a returned review — and no answer already frozen against it, and whose requirement defects, where it has any, are not all withdrawn, or that still asks about another requirement. It also takes, to correct it, a question an earlier contract answer closed, where that answer is still the question's live record: the new answer supersedes it — even where it changes only the document or the place the passage came from — and the walk shows the record it replaces. A correction is taken even where the misread answer withdrew the question's requirement — the misreading that does most harm — and where no other answer still withdraws the requirement, the run puts back what that withdrawal wrote ([It puts back a withdrawal no answer still stands on](#it-puts-back-a-withdrawal-no-answer-still-stands-on)); where it cannot, it names each withdrawn defect and the rejected row under *what still needs a human*, with why. The run prints how many held questions qualify and how many each test turns away, with the qualifying addresses round by round, and stops with `BRD_RECONCILE_CONTRACT_NOTHING_HELD` where none does.
 
 **What you do, one answer at a time.**
 
 1. Name the question by its `<round>/<position>`, or type `done` where there are no more, or `cancel` to stop. An address that does not qualify is answered with the test it fails, and asked again.
 2. Give the document — its title, and a path to the file where it is in the specs tree, on the default branch — its version or date where it has one, the place in it (a section, clause, page or row, in your own words, written `section 3.1` rather than with a section sign, and naming no `[BR#n]` or other identifier, since it ships in the register as the package's own words), and the passage, word for word — the whole clause, sentence, row or cell, at least six words long, or twelve characters in a language written without spaces; a shorter one is taken where you confirm it is a whole row, cell or clause, and the record shown back says so. Where the document is a text file in the specs tree, the run checks the passage occurs in it, whitespace and quote marks normalised, and asks again if it does not; that is all the check proves — not that the passage sits at the place you gave — and the record says `Quote checked: yes — the passage occurs in the file, whitespace and quote marks normalised`. A spreadsheet, a PDF or a document given by its title cannot be checked, and the run says so.
 3. Say which of the question's options the passage chooses, or that it answers outside them.
-4. Read the record as it will be written — the passage, where it came from, the option, the one-sentence statement, the findings, defects, altitude, round and requirement defect it copies from the question, and the status it takes once the will-change rule has been tested on it — and choose *Confirm*, *Correct it* (re-enter whichever item is wrong, then see the record again; a corrected question is resolved again, and everything the record takes from the question — the option, asked again, and the findings, defects, altitude, round, statement and status — is taken again from the new one) or *Drop it* (record nothing for this answer; the question stays as it stands — held, or closed by the answer a correction would have replaced). A typed answer is read as one of the three or the question is asked again, because this is a picker through which the customer's authority enters the register. No option is recommended, and the question says so.
+4. Read the record as it will be written — the passage, where it came from, the option, the one-sentence statement, the findings, defects, altitude, round and every requirement defect it copies from the question, and the status it takes once the will-change rule has been tested on it — and choose *Confirm*, *Correct it* (re-enter whichever item is wrong, then see the record again; a corrected question is resolved again, and everything the record takes from the question — the option, asked again, and the findings, defects, altitude, round, statement and status — is taken again from the new one) or *Drop it* (record nothing for this answer; the question stays as it stands — held, or closed by the answer a correction would have replaced). A typed answer is read as one of the three or the question is asked again, because this is a picker through which the customer's authority enters the register. No option is recommended, and the question says so.
 5. Record another, or finish; once every qualifying question is answered, the walk finishes by itself.
 
 Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRACT_ABORTED`, nothing written; every question says so. Nothing is written until the walk finishes with at least one answer confirmed, and finishing with none confirmed stops with `BRD_RECONCILE_CONTRACT_NONE`. The run then writes **contract-answers-`<date>`.md** — the run's date, taking `-2`, `-3` and on where a record of that date is already there — offers to hand it off as it offers a returned review, and runs the rest of the command — the freeze, the defect resolutions, the ledger, both sweeps, the reconciliation record and the handoff — on what you confirmed.
@@ -510,8 +511,8 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   copy of either rule would eventually disagree with the first.
 - **Phase 2 — the date is derived from the review, not from the package.** The ladder reads the
   review's own section 1 date first, then a `<YYYYMMDD>` in the review's filename, supplied or found, then prompts. The
-  filename rung is **rejected when its date equals the packaging date** of the prompt this run gated
-  on: the two matching is the signature of a reviewer echoing the stamp already printed in the
+  filename rung is **rejected when its date equals the packaging date** of any prompt in the folder,
+  since a review may answer an earlier package: the two matching is the signature of a reviewer echoing the stamp already printed in the
   package rather than dating their own work, and a date that records when the package was *sent*
   is no more the review's date than today's is.
 - **Phase 2 — a returned review is never overwritten, and a second one that day is not refused.** A
@@ -533,7 +534,9 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   none). A row asking to change a coverage-ledger `disposition`, an inventory row's
   `id`/`text`/`source_anchor`, **any field of a register record** — all sixteen of them,
   `argumentation` among them —
-  `brd-link.md`'s `parent:`/`claims:`, any field of a `[CDF#n]` in the code-defect log, or any line
+  `brd-link.md`'s `parent:`/`claims:`, any field of a `[CDF#n]` in the code-defect log, any line
+  of a dated file — the prompt, a self-review, a round record, the bundle's manifest; a row naming a
+  bundled document is taken on the working document it was copied from — or any line
   of an effort proposal or of an archived revision of one is **`refused-with-reason`** — each is
   fixed by a rule this command does not own, and the customer cannot be expected to know which; a
   proposal moves only by a revision, which archives the prior and classifies what moved, so it is
@@ -561,7 +564,7 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   row goes to *what still needs a human*. A later intake keeps the corrected transcription for as
   long as the image's bytes are unchanged.
 - **Phase 4 — the confirmation gate.** No `[CD#n]` is written while any decision the reader returned
-  is unconfirmed. The four values are `confirm`, `correct`, `reject` and `ask-the-customer`, and a
+  is unconfirmed (`BRD_RECONCILE_UNCONFIRMED`). The four values are `confirm`, `correct`, `reject` and `ask-the-customer`, and a
   candidate answering no question the package put takes one of two instead — recorded for a human,
   quoting the customer, or rejected — and is never frozen on that form, save that a free-text answer
   naming the question it does answer re-points it onto the options its target takes; the four-option picker carries no bulk
@@ -574,9 +577,9 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   below where the question has stopped applying.
   The family's shared question rules name this picker for that reason:
   the prompt's free-text option is supplied by the harness and no picker can decline it, so a picker through which customer authority enters the register — this one, the missing-reason picker, the conflicting-answer picker, the propagation sweep's and contract mode's confirmation picker — is protected by what the run does with
-  the answer rather than by what the array leaves out. Aborting the walk stops the run with **nothing
-  frozen**: no record exists until the freeze phase, so an aborted walk loses its confirmations and
-  a re-run re-offers every candidate.
+  the answer rather than by what the array leaves out. Typing `cancel` at any question of the walk stops the run with **nothing
+  frozen** (`BRD_RECONCILE_WALK_ABORTED`) — save where a missing reason is asked about, whose own *Cancel* goes back to the candidate — and each question says so. No record exists until the freeze phase, so an aborted walk loses its confirmations and
+  a re-run re-offers every candidate; the stop names that re-run, on the review's copy in the slice's folder.
 - **Phase 4 — a resumed run never re-asks what it already settled.** Every target is first
   resolved to its question's **live record**: the earliest record frozen against it — the one its
   first answer names, an answer frozen `open` for want of its reason on a question still held, the
@@ -602,7 +605,8 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   naming the withdrawal, so its round can close and no later package carries it. **A held question
   whose requirement defects are all withdrawn closes too**, once this run has resolved the defects:
   every `Requirement defect` line on it names a defect the parent's defect log now resolves
-  `withdrawn` — by an earlier run, or by this one, on a decision it froze, completed or re-decided — and the question has no
+  `withdrawn` — by an earlier run, or by this one, on a decision it froze, completed or re-decided — the question asks about
+  no requirement those defects do not touch, as one that another question was merged into can, and it has no
   record of its own: none frozen against it, by this run or an earlier one, and no `Re-puts:` line.
   Such a question closes *answered by the customer — nothing frozen*, naming the withdrawn defects
   and, where this run withdrew them, the decision that did, whichever order the walk took the
@@ -610,11 +614,11 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   customer again, its round open again, and the next package puts it. The `answered by the customer — nothing frozen` line is never read as the question's own record, so a later answer
   cannot supersede the other question's withdrawal through it. A reply — a decline included — is kept,
   with the customer's condition for asking again, under *what still needs a human*. One defect still
-  standing keeps the question held, and a withdrawal frozen `open` withdraws nothing yet. A question
+  standing, or one other requirement asked about, keeps the question held, and a withdrawal frozen `open` withdraws nothing yet. A question
   that does carry a record — an answer frozen `open` for its reason, say — stays held, is named under
   *what still needs a human*, and a later answer to it is walked against that record — one that
   completes or replaces it with a reason closes the question. Where the
-  defects were already withdrawn before this review and the question has no record of its own, the
+  defects were already withdrawn before this review and the question asks about no other requirement and has no record of its own, the
   walk offers such a reply the two record-or-reject options only — save where every answer that
   withdrawal still stands on is one this same review answers too: the reply then takes the full
   confirmation picker, since freezing those answers may put the defects back, and the walk names the
@@ -744,7 +748,8 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   terminal does not move again; one held `open`, which cannot be reopened, is named for a human. A
   record this run's own answers replace takes that instead.
 - **Phase 6 — the correction gate.** Every section-12 row takes `applied`,
-  `applied-with-deviation`, `refused-with-reason` or `deferred-to-next-round`.
+  `applied-with-deviation`, `refused-with-reason` or `deferred-to-next-round`
+  (`BRD_RECONCILE_UNDISPOSED_CORRECTION`).
 - **Phase 7 — dated snapshots are bannered, never rewritten.** A banner is prepended; nothing beneath
   it changes. Rewriting a dated prompt or self-review to match a later position falsifies the record
   the customer's review responds to, and every quotation in that review then points at a sentence
@@ -761,8 +766,13 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   Recording never stops the run: letting
   a dependent's open pull request block the prerequisite's own customer loop would let any downstream
   BRD stall the BRD its own positions rest on.
+- **Phase 10 — a folder it may not name.** Where a dependent's or a sibling slice's folder is named
+  outside the folder-name class ([*The two sweeps*](#the-two-sweeps) gives it), the run stops with
+  `BRD_RECONCILE_DEPENDENT_NAME` before the propagation sweep writes anything, and names the folder by
+  its position in a listing. What the run froze stays: rename the folder or move it out, then re-run on
+  the same review, which finishes the pass.
 - **Phase 10 — the sweep gate.** Every position the propagation sweep reaches takes
-  `inherited-unchanged`, `reverted`, `reopened` or `withdrawn`, and an `inherited-unchanged` row is
+  `inherited-unchanged`, `reverted`, `reopened` or `withdrawn` (`BRD_RECONCILE_UNSWEPT`), and an `inherited-unchanged` row is
   written too: an item checked and found unaffected and an item never reached are different facts.
   Two of the four are withheld where the format cannot carry them; the item takes one of the others,
   and where the withheld one is what it would have taken, it is also named for a human: `reopened` on an assumption, whose status vocabulary admits only `open`, `superseded` and
@@ -809,7 +819,14 @@ that slice's next
 [`/brd-interview`](brd-interview.md) puts it again; and a `reopened` or `withdrawn` write any pass
 makes reaches the decisions of that register applied from the one it moves the same way. A decision
 of yet another register applied from one this sweep moves is left to that register's next
-interview, which reads the basis as it then stands. A dependent whose
+interview, which reads the basis as it then stands. Last come
+the decisions and assumptions whose text names a changed id. Every slice numbers its own decisions
+from 1, so a bare `[CD#3]` in another slice's register is that slice's own and never matches: only
+one written with this slice's key does, there and in the sweep below. Requirement and defect ids are
+the parent's, and match in every slice under it, bare, or with the parent's key or that of any slice under it. The
+one bare decision id that does match is in the `prerequisite` of a grounding finding, which always
+names another BRD's decision: where that finding's BRD declares this slice in `depends-on:`, it is
+named for you, since the id does not say whose decision it is. A dependent whose
 own register is in flight — off the default branch, or holding changes nobody committed — is **recorded, never written**, so nothing overwrites somebody else's open
 pull request or lands their uncommitted work, and no downstream BRD can stall the prerequisite's customer loop. Every id a sweep
 write names carries the key of the BRD whose numbering it is, always in prose as `<BRD-KEY> [CD#n]`
@@ -923,10 +940,10 @@ a returned review routinely arrives under a name with spaces in it — the same 
 send back. Unquoted, `Customer`, `Review` and `20260422.md` are three further positional tokens and
 the path the run resolves is not the file the customer sent.
 
-The date in the name is the reviewer's own — `ACME-001-01` was **packaged** on 15 April and the
-review came back finished on the 22nd — which is what makes the filename rung usable here. Had the
-reviewer returned the file still carrying the packaging date, the run would have rejected that rung
-and asked.
+The run takes the review's date from its own section 1, and from the name only where section 1 states
+none. This name would serve: `ACME-001-01` was **packaged** on 15 April and the review came back
+finished on the 22nd. Had it still carried the packaging date, with no date in section 1 either, the
+run would have asked.
 
 The run gates on the package being merged — the ordinary path, where a review answering a
 hand-authored package takes `--sent` instead — copies the file to `customer-review-20260422.md` and
@@ -987,8 +1004,8 @@ precondition the offered command actually enforces:
 | [`/specify <SLICE-KEY>`](specify.md) (PE) | **On a slice**, on the same two conditions as `/create-ard` | The same reasons, read out of its own Phase 0 rather than assumed symmetric with `/create-ard`'s |
 
 **A root BRD never reaches this phase.** `/brd-reconcile` refuses one at its own Phase 0, with
-`BRD_RECONCILE_ROOT_LEVEL`, naming `/brd-split <BRD-KEY> "<how to cut it>"` as the way to carve a
-slice first. `prd.md`, `ard.md` and `specification.md` are authored in the `PRD-` slice folders
+`BRD_RECONCILE_ROOT_LEVEL`, naming the slices it is carved into, or, where it has none,
+`/brd-split <BRD-KEY> "<how to cut it>"` as the way to carve one first. `prd.md`, `ard.md` and `specification.md` are authored in the `PRD-` slice folders
 under a BRD, one of each per slice, and every one of the three also refuses a `BRD-` folder in its
 own Phase 0 (`CREATE_PRD_BRD_NOT_SLICED`, `CREATE_ARD_BRD_NOT_SLICED`, `SPECIFY_BRD_NOT_SLICED`) —
 so by the time Phase 14 makes this offer, the level question has already been settled twice over,
@@ -1026,7 +1043,7 @@ own register on the default branch — or, where the check of the branch the spe
 **Advancing and re-entering are two lists, and a run gets exactly one of them.** Phase 14 decides
 whether the slice can advance from what the run left behind — any reopened decision, any `[C]` still held for the
 customer, any finding the review left to re-derive, any dependent it could only record, any round left open on a
-question the package would refuse — and where
+question the package would refuse, or, in contract mode, any answer no package has carried — and where
 any of those is true the three BRD-route options are **dropped**, not annotated. That is a
 refusal this phase can make and their own Phase 0s cannot — `/brd-interview` makes the same split for a slice that needs no customer review — unlike the level refusal and the slice's ledger tests above, which each of the three makes
 for itself, and the wait for a landed `prd.md`, which `/create-ard`'s and `/specify`'s PRD gate makes: `/create-ard` on the BRD route and `/specify` on the BRD route run no gate

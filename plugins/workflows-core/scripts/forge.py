@@ -398,7 +398,7 @@ def push_request(root, branch, target, title, body_file, draft=False):
     def go(options):
         """(git's exit status, or None where the call was ended; what it said)"""
         try:
-            r = core.sb.git_bounded(root, PUSH_CAP, "push", "-u", "origin", branch, *[x for o in options for x in ("-o", o)])
+            r = core.sb.git_bounded(root, PUSH_CAP, "push", "-u", "origin", "refs/heads/" + branch, *[x for o in options for x in ("-o", o)])
         except core.NotRun as e:
             return None, _line(str(e)) or "git push was ended"
         said = (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace")

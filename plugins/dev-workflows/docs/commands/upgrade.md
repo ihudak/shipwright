@@ -4,12 +4,14 @@ Upgrades libraries, frameworks, runtimes, or build tools to specified or latest 
 
 ## Who runs it
 
+**Claude Code ships its own built-in `/upgrade` command.** The bare `/upgrade` always resolves to that built-in, never to this one — **always type the qualified form, `/dev-workflows:upgrade`.**
+
 `/upgrade` runs **outside the PRD pipeline** — it has no cost-attribution phase and no role. It emits **no cost attribution at all**: it has no Product Requirements Document to attribute spend to, and the family's shared cost rules record that exemption by name rather than passing over it in silence. The `phase:` values it does pass to `upgrade-planner` and `upgrade-executor` — `full`, `verify-resume`, `regression-resume` — belong to a completely different vocabulary: the model-routing **resume protocol**, saying how much of a single component's own re-entered work must be redone after a review or a failed test, not where a run sits in the product lifecycle. The two vocabularies share the field name `phase` and nothing else — see [Roles and phases](../roles-and-phases.md#cost-attribution-phases) for the fuller distinction.
 
 ## Synopsis
 
 ```
-/upgrade <component[:exact|:minor|:latest|:lts]> [<component…>] [--no-commit] [--skip-feedback] [--enforce-model=<model>] [--allow-install-scripts <name>[,<name>…]]
+/dev-workflows:upgrade <component[:exact|:minor|:latest|:lts]> [<component…>] [--no-commit] [--skip-feedback] [--enforce-model=<model>] [--allow-install-scripts <name>[,<name>…]]
 ```
 
 Each token is a bare `component` (highest version compatible with everything else already in the repo) or `component:1.2.3` (exact), `component:minor` (latest patch on the current minor), `component:latest` (latest stable), or `component:lts` (latest LTS, resolved from the technology's official release feed where it has one, otherwise from endoflife.date; asked of the user on lookup failure). A component can be a library, a framework, a language runtime, a build tool, or a path like `.github/workflows`. Multiple components upgrade in one run, planned together so cross-component conflicts surface before anything is written.

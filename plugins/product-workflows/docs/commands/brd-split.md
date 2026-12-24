@@ -405,7 +405,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   that turns a re-run into the idea-route refusal above. Where that folder holds its PRD under its
   file name from before the artifact filenames lost their keys, the stop prints the rename of that file to `prd.md` — the commands, and the frontmatter fields it then takes, with the ARD's own rename where that file is under its old name too — in place of `/create-prd`, which reads `prd.md` alone and would write a second PRD.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
-- **`python3`** — for two bundled scripts, standard library only. `scripts/split-rows.py` makes
+- **`python3`** — for three bundled scripts, standard library only. `scripts/git-read.py` reads the specs repository without running a program its git configuration names. `scripts/split-rows.py` makes
   every table row and `claims:` entry the run writes and, after its opening checks, every read of a
   ledger or inventory row it shows you or works from — those checks' reads of dispositions, claims
   and ids are the run's own: a new slice's three files, each ledger `disposition` it sets — refusing a

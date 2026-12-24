@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.136.0] — 2026-12-24
+## [1.143.0] — 2026-12-24
 
-With `dev-workflows` 4.78.0, `docs-workflows` 1.62.0, `product-workflows` 3.108.3 and `security-workflows` 0.13.34. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.79.0, `docs-workflows` 1.63.0, `product-workflows` 3.110.5 and `security-workflows` 0.14.3. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
@@ -32,6 +32,151 @@ With `dev-workflows` 4.78.0, `docs-workflows` 1.62.0, `product-workflows` 3.108.
 
 - **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
 - **SECURITY: where a push to a GitLab fails, the reason names no command of your configuration any more.** It could quote a credential helper's whole command, with a password on it. It holds git's own words alone now, and none of a hook's or a shell's beside them.
+- **A pull, a merge or a switch that breaks off half way no longer costs you a file you saved meanwhile.** Every command puts back then what git left undone. Where git had taken a folder away and you had made a file of its name, bringing the folder's files back removed yours. A path is written or removed now only while what git left still stands there; anything else stays as it is, and the run names it.
+- **Where a pull or a switch breaks off after git wrote many files, a run takes them back in seconds.** It asked git about each file on its own, so with some 300 files its minute was over first, and all of them were left as they were.
+- The getting-started page gives the skill listing's size, "about 5,900" characters, with the new skill that records a branch.
+
+## [1.142.0] — 2026-12-24
+
+With `docs-workflows` 1.62.0, `dev-workflows` 4.78.4 and `product-workflows` 3.110.4; nothing stops where one side lags. From the full review of `docs-workflows`; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.
+
+### Changed
+
+- **A branch name that `origin` has counts as taken, in every command that cuts a branch**: `/implement`, `/upgrade`, `/vuln`, `/fix`, `/promote-decisions`, `/apply-decisions`, `/init-architecture` and the documentation commands. A name the run built gets a suffix, and you see it before the branch is cut. Under the old rule a push could land on the branch of a colleague who had used the same name. `origin`'s branches are those your clone last fetched. `/fix`'s own sentence on a name you type still speaks of local branches alone (review of the join).
+- **A repository you name by its path is read, also where its `origin` has another name or is missing**, as after a rename or in a fork. It used to be refused every time. The run says which clone it took, so look at that line: a mistyped path is no longer refused (E1-10, E6-7).
+- ***Continue with current local state* reads what the clone holds** where a repository could not be refreshed, in `/implement`, `/design`, `/create-ard`, `/epics`, `/specify`, `/document` and `/release-notes`. It used to drop the repository, as *Skip this repo* does. A repository that cannot be read at all, as a read-only mount with no known default branch, is skipped and named; `/design` goes back to its own question for it. Four commands for the documentation backlog read the default branch instead (E1-5, E5-4, E6-6).
+- `source-truth` says what *Document as actual (code)* writes where the code has no wording for a claim, or several (E1-2).
+- The documentation fixer is not started for small style findings, which it refused (E2-1).
+
+### Fixed
+
+- `implementation-format` says what a release note that replaces another one covers: nothing, where its run did not read the diffs. A later run then reads those commits again (E6-2, E6-3).
+- `phase-handoff` §4.0 calls the rule by which a release note replaces an earlier one what it is now: it no longer reaches notes under `# Unreleased` alone (E6-2, E6-3).
+- `code-scanner`'s handoff format says when a read-only mount is refused (E6-6).
+- `escalation-rules` names the seven documentation commands that keep an unfinished walk's or capture's answers out of a stash (E3-3, E4-2).
+- `addressing` §2 names `/document`'s search for images among the places a reserved folder name has to be added to (E1-3).
+- `branch-naming` §1.4: exactly one `/` stands after the prefix (E2-30).
+
+## [1.141.0] — 2026-12-24
+
+Known defects, batch K3: sentences and commands that send somebody wrong. With `dev-workflows` 4.78.3, `product-workflows` 3.110.3, `docs-workflows` 1.61.4 and `security-workflows` 0.14.2; nothing breaks where one side lags.
+
+### Fixed
+
+- **No start and no gate writes over a file your repository ignores any more.** `git pull` does so without a word, and it takes no option that keeps the file. So a start that brought your default branch up to date could replace a file of yours at a path a teammate's commit added, and so could the repair `require-on-main` offers. Each such pull is now a fetch and a merge with `--no-overwrite-ignore`: git refuses, the line names the file, and the run goes on from your branch as it stands. `require-on-main` names such a file before it offers a repair, with the commands that commit it, set it aside or remove it. Each switch and each fast-forward a stop prints for you carries the option too. With `merge.autoStash` set, such a pull also stashed a session file that a teammate had changed as well, merged, and left the conflict in the file as if all were well; it is refused now, and the file stays as it was. Row A's line on a copy git does not track names an ignored one too.
+- **A stop names no switch that git would refuse without saying why.** Where another worktree has the default branch checked out, git will not switch to it. The preflight's own *Fix* lines now say which worktree that is; `require-on-main` offers no repair then, since its switch could not work; and its return holds the line, as `default_held`, for a stop that a command words itself.
+- **A tag with a branch's name no longer misleads what a run or a person is told to do.** Every push, pull, fetch and merge a text names writes the branch in full, `refs/heads/<name>`: beside such a tag git refuses the push, and a pull, a fetch or a merge takes the tag. HEAD's branch is read with `git branch --show-current`, where `symbolic-ref --short` printed `heads/<name>`, the status line's among them. The commit a scan read is taken from the branch first (`read-only-repos` §7), and `code-scanner` reads `refs/remotes/origin/<name>`.
+- **In a specs clone that leaves the default branch out of its refspecs, the two fetches made later in a run bring it up to date too:** the one before a document's last review (`document-lineage` §6) and the one a handoff makes after an offline start. Each said that the branch had moved, and it had not.
+- **`lineage.py` takes a `#` inside a code block for no heading.** A comment in a decision's YAML block cut the decision there, so a change after it was named under an item of that comment's name, and an Epic that cites the decision was answered *unsure* where the run should recommend the stop. A block left open still hides no later item.
+- **A stash that git refuses half-way is named, and one under a linked `.dev-workflows` works.** git records the entry and then stops where a path left out lies behind a symbolic link, so each answer left one more entry that no report named. `escalation-rules` now has the path written where it really stands, and names an entry a failed push left. A command may also leave out a file it takes up again, such as an uncommitted capture record.
+- `phase-handoff` §2.5 gives the fetch before the push it must precede.
+
+### Left
+
+- A merge that makes a commit still writes over an ignored file, whatever it is given; where a printed one has no read before it is listed in `docs/superpowers/to-fix.md` (D15).
+
+## [1.140.0] — 2026-12-24
+
+With `product-workflows` 3.110.2; nothing breaks where one side lags. Known defects, batch K6: a teammate's open branch, and a renamed repository.
+
+### Changed
+
+- **A command asks `origin` for its branches before it asks you about an open one.** The question whether to continue on the open branch of the same document, or stop, read your clone's refs alone, so nobody was told of a branch a teammate had pushed: two people wrote one ARD or one specification, and the second push was refused. Now each command that hands a document off asks `origin` first, fetches the branches your clone lacks, and asks you about the one it finds — save in a shallow clone too short to tell what it changed, where it names the branch and the command that deepens the clone. This costs one connection a run, 1.8 to 1.95 seconds over ssh to GitHub when measured, and two where your clone lacks a branch; a later gate of the same run then asks no more for a document no branch holds. A run that stands on the document's own branch already asks nothing.
+- **Where `origin` does not answer, the run says so and goes on** by what your clone holds. A branch `origin` has and that could not be fetched is named.
+- **Choosing to continue brings your branch up to `origin`'s**, by a fast-forward, where the branch in your clone is behind it, and says so: the question is about `origin`'s copy. It writes over no file an ignore rule hides. Where each holds commits the other lacks, or git refuses, the run stops there and names what is in the way and the merge, since the push at its end would be refused; where `origin` does not answer it goes on and says so.
+
+### Fixed
+
+- **A pull request opened in a renamed or transferred repository is no longer reported as not opened.** GitHub prints its address under the new name, which the handoff took for another repository's. The handoff now asks `gh pr view` for that number in `origin`'s repository, and takes it for its own only where the branch and the commit are the ones it pushed. The same serves a host whose address carries a port. Where it cannot be confirmed, the line says that one may be open, so look before you open another.
+- `read-only-repos` §9 says how a read adds a git setting through the environment without dropping those you give git that way, and `architecture-promotion`'s read of a Mac's file names does so. A `safe.directory` set by a container or a CI runner was lost there.
+
+### Left
+
+- A run that stands on its own open branch is still not told that `origin`'s copy has moved on.
+
+## [1.139.0] — 2026-12-24
+
+Known defects, batch K4: a command typed while another one of the same session is still open. With `dev-workflows` 4.78.2, `product-workflows` 3.110.1, `docs-workflows` 1.61.3 and `security-workflows` 0.14.1, whose texts alone change; nothing breaks where one side lags.
+
+### Fixed
+
+- **A command whose start was paused no longer moves your specs checkout under a command you typed meanwhile.** A start pauses where the network is slow, or where a branch of yours had moved on at `origin` and is brought up to date first. If you typed `/feedback`, say, in that pause and left it open at a question, the paused command went on and switched the branch away under it. It now asks first, as a command that moves the checkout already does: finished or abandoned, or still in progress. An answer given much later holds too. Until it is answered, the paused command also commits none of the other one's unfinished session files with its own.
+- **A stop no longer tells you to switch, commit, merge or push in the specs checkout while another command of the session is open on its branch**, whoever worded the stop. Only the gate's own stops kept to that; a stop a command words itself, and an offer that names how to land a document, printed its commands all the same. Each now names the open command instead, and how to end it if you stopped it. `specs-git.py require-on-main` returns those lines as `open_runs` on every row, and the new `specs-git.py open-runs` reads them just before such a stop, where one was open at the last gate or another command was typed since.
+
+### Changed
+
+- The move a waiting command names reads `the preflight's switch back of <branch>` and so on, where it read `the re-run's …`, since a first start can wait too.
+- The self-test names what a start said where it saved no record, in place of a `TypeError`: one run on a loaded machine failed so in `t_midrun_open_resume`, and its cause could not be read.
+
+### Left
+
+- A command that ends while another one you typed later is still open still brings your default branch up to date under it, without asking. Nothing is lost by it; how it should behave is an open question.
+
+## [1.138.0] — 2026-12-24
+
+Update `security-workflows` to 0.14.0 with this release, on every machine that shares your specs repository. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: the text of a pull request in the specs repository is written to its file with the Write tool**, for every command that opens one. It quotes documents other people wrote, and a line of it could end the shell text that wrote the file, so that the lines after it ran as commands (HEREDOC).
+
+### Changed
+
+- **The security register's format says when a person's decision still stands**: only where git shows the very code that was judged, what guards it and, for a false positive, the line named as evidence. It says how the other places Claude Security lists under a finding, one ID at two places and both names of a whole-repository scan are read, and when a closure is only proposed. A decision's record gains `upheld`, a false positive in `register.json` gains `evidence_commit` (S1-1, S1-3, CE1-1, review of S1).
+- The register's format says that a weakness number of another form than `CWE-<digits>` is shown as unknown, and which file names a verifying scan leaves to a scan of the whole repository (final review).
+
+## [1.137.0] — 2026-12-24
+
+With `product-workflows` 3.110.0 and `dev-workflows` 4.78.1; nothing breaks where one side lags. Known defects, batch K2: a folder or a PRD on another branch or in another clone is no longer reported as missing.
+
+### Changed
+
+- **Before a run says that something is not there, it asks `origin` which branches it has.** A run fetched the default branch alone, so a folder or a document on a branch a teammate had just pushed was reported as never written, and the stop named the command that writes it a second time. Now a stop on a folder it did not find, and a gate on a document that is not on the default branch, ask `origin`, fetch the branches your clone lacks and name the one that holds it. This costs one connection where your clone is up to date, 1.8 to 1.95 seconds over ssh to GitHub when measured, and a second one where it lacks a branch; a gate asks once a run for the documents no branch holds, again for one it stops on, and not at all where the document is on the default branch. The rule stands in one place, `addressing` §3, *When a run may say that something is not there*.
+- **A gate can stop where it went on before**: an optional document, an `ard.md` say, that stands on a branch pushed from another clone was read as never written, and is now named as a document waiting for its merge, as it always was where that branch had been fetched.
+- `specs-git.py locate` takes `--path=<path>`, which looks for a file rather than a key's folder, and `--create`, for a run that creates what it does not find. `docs-workflows`' two commands that stop on a folder with no `prd.md` do not use it yet.
+- A placement stop, on a folder from before the kind prefixes, looks on the other branches for its `prd.md` before it names `/create-prd`.
+- **The environment page says what a fetch or a write still runs.** The family's reads run no program a repository's own configuration names; a fetch, pull, push, commit or switch is ordinary git and does. The page says what to look at in a repository that came with its `.git` folder, and how to write an encryption filter so that its failure shows.
+
+### Fixed
+
+- **A branch deleted on `origin` without a merge is no longer named for merging.** Your clone keeps its ref of such a branch, so a stop asked for a pull request that could not be opened. It now says that `origin` has the branch no longer, and gives both ways on: the push that brings back the newest copy your clone holds, and the commands that delete it here, which are left out where your local branch holds commits `origin` never had. Nothing is pruned or deleted by a run.
+- **A branch that merely still holds a folder the default branch has removed is not named as holding it.** Any branch cut before the removal does, and merging one brings nothing back. The same goes for a branch that was squash-merged before the removal. In a shallow clone git often cannot tell, and the line says so.
+- A document that only a branch with an unusual name holds, one this plugin writes into no command, is no longer taken for missing: the gate names it by its commit.
+
+### Left
+
+- With no network, on a read-only specs mount and under a misplaced `$SPECS_PATH`, `origin` is not asked; the run says so and goes by what your clone holds.
+- `branch-check`'s question about an open branch of the same document still reads your clone's refs alone.
+
+## [1.136.0] — 2026-12-24
+
+Update `dev-workflows`, `product-workflows` and `security-workflows` with this release: they save texts through the script it changes. Nothing stops where one side lags. From the full review of the family, first wave; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: no document can end the shell text in which a run saves an answer or an agent's result.** The end mark was a fixed word, so a line of a customer's requirement, a file an agent reads or a scanned source could end the text, and the shell ran the lines after it. `run-folder.py` now draws a random mark for each session. A run you stopped before the update resumes as before (HEREDOC).
+- **SECURITY: a date or a time in a `/conformance` or an implementation record is checked before a command uses it.** One that held `$(…)` ran. A conformance record whose date is not in the form `YYYY-MM-DD` is named as malformed (D4-5).
+- **SECURITY: the text of the pull request that `/init-architecture`, `/promote-decisions` or `/apply-decisions` opens is written with the Write tool**, never in a shell text that one of its lines could end (HEREDOC).
+- **SECURITY: the shared rules for recording what a scan read check the branch or commit the agent names, and quote it** (final review).
+
+### Changed
+
+- **The Epic list tells a finished document from a draft and from one that was never handed off**, and leaves out the Epics the run has finished. `/design` and `/specify` use it to offer you the handoff that is left (D3-1, P9-3, P9-4).
+- **A PRD-level specification counts as an input of its Epics' specifications.** One that reaches the default branch while `/specify` or `/update-spec` works on an Epic is named (P9-1).
+- After `/idea` over a folder that holds a PRD, the next step named is `/update-prd`; after `/update-spec` on a PRD, `/update-spec` for each Epic's specification the change reaches (P7-7, P9-1).
+- `question-planner` counts the findings of merged questions, and keeps a question that only the customer can answer (P4-1, P4-5).
+
+### Fixed
+
+- **The line that says how to resume a stopped run keeps the options you typed** (P3-8, D3-13).
+- **A review finding you deferred, or ticked off later, no longer makes the documents built on that specification or Epic ask about a change** (review of P9).
+- A third branch of one name gets a number. The commands that follow this rule used to fail there (D1-10).
+- A branch deleted on origin is recognised in every language of git (D4-11).
+- The rule by which `/prd-ground`, its verifier and the customer prove a clone unchanged compares with the commit, so a staged change shows, and works where the repository holds a file named `HEAD` (P3-5).
+- The description of a picture that was replaced since is replaced with it (review of P7).
+- A drafted ADR has its title and its rejected alternatives filled in, keeps no placeholder of the template, and no longer says that its pull request changes the glossary (P11-8, P11-9).
+- An ADR without an `id:` has one name everywhere: the `ADR-0004` that opens its file's name, else the whole name (P11-10).
+- The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
 
 ## [1.135.2] — 2026-12-24
 

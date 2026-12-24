@@ -28,7 +28,7 @@ Europe/Berlin
 
 Unless explicitly defined otherwise, all timestamps **should** be represented as UTC times. Time zone designators **should** be represented as offsets from UTC.
 
-Fields representing a point in time **should** end with "Time", such as `startTime` or `endTime`. In general, if a time refers to an action, the name **should** have the form '_\<verb>Time_', such as `createTime`. Avoid past tense for the verb, such as `createdTime` ([AIP-142](https://google.aip.dev/142)).
+Fields representing a point in time **should** end with "Time", such as `startTime` or `endTime`. In general, if a time refers to an action, the name **should** have the form '_\<verb>Time_', such as `createTime`. Avoid past tense for the verb, such as `createdTime` ([AIP-142](https://google.aip.dev/142)); the fields of [`modificationInfo`](../rest-api-guidelines/Common%20Schemas.md#resource-modification-info) are the exception, since their names are fixed.
 
 If timestamps are encoded as strings, they **must** be encoded in the [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339.html) profile of [ISO 8601](https://www.iso.org/iso-8601-date-and-time-format.html):
 ```

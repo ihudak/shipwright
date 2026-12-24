@@ -5,13 +5,155 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.108.3] — 2026-12-24
+## [3.110.5] — 2026-12-24
 
-With `workflows-core` 1.136.0; nothing breaks where one side lags.
+With `workflows-core` 1.143.0; nothing breaks where one side lags.
 
 ### Changed
 
 - **Each command that pushes a branch for you to merge now prints `After you merge, run /workflows-core:after-merge.`** near its end, a line that comes from `workflows-core`. That command checks the merge, brings your checkout back to the default branch, deletes the merged branch and names the next step. The pages say where it fits, and `/init-architecture`'s next step names it beside pulling by hand.
+- The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+
+## [3.110.4] — 2026-12-24
+
+With `workflows-core` 1.142.0; nothing stops where one side lags. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.
+
+### Changed
+
+- **`/create-ard`, `/epics` and `/specify` read a repository you name by its path, also where its `origin` has another name or is missing** (E1-10).
+- **`/epics` and `/specify` say what each answer does where a repository could not be refreshed**, and *Continue with current local state* reads what the clone holds in place of dropping the repository (E6-6).
+
+### Fixed
+
+- The environment page says that a scan can switch a clean clone to its default branch, pull it and leave it there. It called the default of `$REPOS_PATH` safe because nothing was ever written (E10-8).
+
+## [3.110.3] — 2026-12-24
+
+With `workflows-core` 1.141.0; nothing breaks where one side lags.
+
+### Fixed
+
+- The commands a stop prints for the specs checkout keep a file the repository ignores and name the branch in full, which git needs beside a tag of its name. A stop reads HEAD's branch with `git branch --show-current`, so such a tag no longer makes it print a branch that does not exist.
+- `/brd-intake`, `/brd-interview`, `/brd-reconcile`, `/brd-split`, `/prd-ground`, `/prd-proposal` and `/brd-proposal` say which lines end a stopped run where the handoff was agreed to and had not run yet: the *NOT handed off* line stands between the cost and `Specs repo:` lines.
+- `/idea` and `/create-ard` take the commit a scan read from the branch, never from a tag of its name.
+- `/create-ard`'s page no longer explains, of a threat model no design records, a difference that no longer exists.
+
+## [3.110.2] — 2026-12-24
+
+With `workflows-core` 1.140.0; nothing breaks where one side lags. Known defects, batch K6.
+
+### Fixed
+
+- **`/specify`, `/update-prd` and `/brd-proposal` keep the git settings your environment gives.** Their read of a folder's Epics or slices on the default branch set one of its own in their place, so where a container or a CI runner allows the specs repository through those variables (`safe.directory`), git refused the read and the command took the folder for one it could not read.
+- **`/brd-split` and `/epics` give no child folder a number a teammate's open branch holds already.** With `workflows-core` 1.140.0 both ask `origin` about that branch before they number anything, and offer to continue on it. Nothing in the two commands changed.
+
+## [3.110.1] — 2026-12-24
+
+With `workflows-core` 1.139.0; nothing breaks where one side lags.
+
+### Changed
+
+- Fourteen commands, `/brd-intake` to `/update-prd`: each one's start text says that it also asks before it moves the specs checkout, where it goes on after a pause and another command of the session is open on that branch. `workflows-core` asks it.
+- `/brd-interview` names no commit and no landing for the parent's defect log while another command of the session is open on the branch: it names that command.
+
+## [3.110.0] — 2026-12-24
+
+With `workflows-core` 1.137.0; nothing breaks where one side lags. Beside an older one, a look that passes `--path` or `--create` is refused, and the run goes on without it, as before.
+
+### Changed
+
+- **`/idea`, `/create-prd` and `/brd-intake` create no second folder for a key.** Where the key's folder is not in your checkout, the command first asks `origin` for its branches and reads every branch. Where one holds the folder, it stops before it asks or writes anything (`IDEA_FOLDER_ELSEWHERE`, `CREATE_PRD_FOLDER_ELSEWHERE`, `BRD_INTAKE_FOLDER_ELSEWHERE`), says which branch and what brings it in, and names the two other ways on: delete a branch that holds nothing you want, or take another key. Until now it made the folder again, and once both were merged no command could resolve the key.
+- **`/create-prd` writes no second `prd.md` beside one on another branch.** On a folder that holds none it makes the same look, and stops with `CREATE_PRD_PRD_ELSEWHERE`. So a stop of any command that sends you to `/create-prd` can no longer lead to a second PRD.
+- With no network the three commands go on, under a line saying that `origin` did not answer.
+- `/create-ard` and `/specify`, on a folder from before the kind prefixes that they cannot place, look for its `prd.md` on the other branches before they name `/create-prd`.
+
+## [3.109.0] — 2026-12-24
+
+Install with `workflows-core` 1.136.0. Beside an older one nothing stops, but there the end mark the last *Security* line speaks of is still a fixed word. A `/brd-intake` run you stopped before the update reads the document once more when you resume it. From the full review of the family, first wave; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: `/brd-intake` and `/idea` no longer run what the name of a file holds.** A document or a linked file named with `$(…)` in it could run a command. `/brd-intake` no longer needs `sha256sum` either (P1-2).
+- **SECURITY: `/brd-reconcile` no longer runs what the name of a customer's file holds**, neither in its own commands nor in the ones it prints for you to paste. With `--contract`, that holds for the contract document's name and for the passage quoted from it (P1-2).
+- **SECURITY: `/brd-interview` and `/brd-intake` quote each question number an agent gives them.** One that held `$(…)` ran (review of P4).
+- **SECURITY: `/brd-package`'s delivery note never holds a password or token from your repository's address.** It gives an address only where a stranger could open it; otherwise the run tells you so (P5-5).
+- **SECURITY: `/idea` and `/create-ard` check the branch or commit an agent says it read before a command names it**, and say so where they recorded none (final review).
+- **SECURITY: no document can end the shell text in which a run saves an answer, a finding or an agent's result.** `/prd-ground` and its agents used a fixed word that a line of a requirement or of scanned code could hold, and the lines after it ran as commands. The end mark is now random (HEREDOC).
+
+### Changed
+
+- **Finish a `/prd-ground` run you have stopped before you update, if you can.** The instructions of its three agents changed, so a run resumed after the update makes their saved results again: ten or fewer without asking, more after a question (P3-4, P3-10).
+- **Run `/harvest-decisions` once after the update.** A line that starts with `#` inside a code block or a comment of an ARD cut the decision and dropped every later one from the team knowledge base. The run adds the missing decisions and completes the cut ones, and names with its line each decision it cannot read. A completed record is offered once more by the next `/apply-decisions` (P11-3).
+- **Mark a decision `**Withdrawn:**` in its ARD to retire it.** One you only commented out is no longer read, and its record stays live; `/harvest-decisions`, `/promote-decisions` and `/apply-decisions` each say so (P11-3).
+- **`/specify` on one Epic reads the PRD-level specification its Epic was cut from**, and no longer asks again what was decided there (P9-1).
+- **`/specify`, *Next Epic*, no longer offers an Epic you have just specified**, and stops offering when none is left. On a PRD address it asks about an earlier session only for the Epic you pick (P9-2, P9-4).
+- **`/specify` offers you the handoff that is left**, where a run ended at its handoff question, origin refused its push, or the specification changed after its push. One left half written shows as in progress, not as done (P9-3, review of D3).
+- **`/update-spec` puts every open question of a merged specification to you, and every review finding you deferred.** It used to offer only the notes other commands had left (P9-7).
+- **`/update-spec` on an Epic takes in changes to the PRD-level specification.** The first time, it names only what contradicts that specification. On a PRD it names the Epics' specifications built on what changed (P9-1).
+- **`/brd-package` can package a slice a second time** without sending the customer the names of files they do not have. An earlier review is written "your review of 12 October 2026" (P5-3).
+- **`/brd-package` makes the archive itself where you send one.** It holds the files the last check passed and nothing else of the folder. A file that is no part of the package, an editor's backup for example, is named, with the command that moves it out (review of P5).
+- **`/brd-interview`: one answer settles every requirement defect that merged questions ask about**, and `/brd-reconcile` closes each of them. The second one used to go to the customer again in a new round, or stay open for good. A question about a defect or a rejected requirement is no longer dropped as unimportant (P4-1).
+- **`/brd-reconcile`: type `cancel` at any question of the walk to stop.** The run says what is lost and gives the command to go on with (P6-12).
+- **`/brd-reconcile` finishes a run that was lost at its last question.** Run it again on the same review: it offers the handoff with every file that run wrote, whatever became of the review's pull request. Part of them used to be left behind without a word (P6-13).
+- **`/brd-intake` asks where you resume with a corrected or revised document**: go on with the copy it has, or start over. It used to go on with the old copy without a word (P1-3).
+- **`/prd-ground` lists one clone for each repository, and names the others.** *Ground against all* no longer grounds the same code twice. Where two repositories share a name, in two organisations say, it shows both and asks which one you mean (P3-2).
+- **`/idea` over a folder that already has a brief asks first whether to refine it.** It then starts with the brief's open questions and does not ask again what it settles. `/idea <KEY>` alone refines the brief the folder holds (P7-6).
+- **`/idea` never overwrites the copy of one source with another file of the same name.** It refreshes a copy only where it can tell whose it is; otherwise it adds the new text beside it and names the older copy as possibly out of date (P7-5).
+- **`/update-prd <KEY> "what should change"` works.** Without that text, and with no notes and nothing changed above the PRD, the run asks. Its confirmation names every word it did not take as your request (P7-11).
+- `/promote-decisions` tells the architect every place where an ADR's status stands: its file, its catalog entry and its row in the ADR table. An ADR that was merged while it still said *proposed* is named on each run until somebody decides it (P11-1, P11-5).
+- **A specification that a stopped `/update-spec` left half revised shows as a draft**, never as one whose handoff alone is left, so `/specify` does not offer to land it unreviewed (final review).
+
+### Fixed
+
+- **`/prd-ground` stops on a change you have staged and not committed**, as on any other change. It used to pass, and the findings said that the commit was unmodified (P3-5).
+- **An untracked file in a clone no longer risks stopping `/prd-ground` during verification**, after all the grounding is paid for (P3-4).
+- `/prd-ground` stops with `PRD_GROUND_COMMIT_MISMATCH`, and the command to run next, where a repository moves during the run (P3-14).
+- `/prd-ground` and `/brd-reconcile` no longer report the lineage as current where nothing was checked (P3-9).
+- `/brd-package`: a requirement problem that mentions another slice's requirement no longer stops every slice's package (P5-2).
+- `/brd-package`: an appendix that is not saved as UTF-8 no longer makes a BRD impossible to package (P5-9).
+- `/brd-package` takes a prerequisite's package as the default branch holds it. A copy changed in your checkout stops the run, with the command that puts it back (P5-14).
+- `/brd-package` checks our own review's wording before you go through its points, not after (P5-6, P5-21).
+- `/brd-package` never sends the customer first to a claim that a newer finding replaced (P5-4).
+- `/brd-package` checks the bundle for leftover vault syntax, for records lost while it was written, and for the plugin's own names and your specs folder's path (P5-8, P5-11, P5-12, P5-20).
+- `/brd-package` no longer sends a picture git-lfs never fetched as a few lines of text. It names the file and the commands that fetch it (review of P5).
+- `/brd-package`: the delivery note names the prompt exactly as the customer will find it, `.DS_Store` and files like it are no longer listed as the customer's, and the check the customer runs on their clone shows a staged change (P5-19, P5-17, P3-5).
+- `/brd-package` keeps its handoff where `$SPECS_PATH` is reached through a symbolic link, and its final report reads files it no longer deletes first (P5-16, P5-1).
+- `/prd-ground` and `/brd-package` drop a slice's own key from `--depends-on`, with a warning (P5-15).
+- `/brd-interview`: a decision taken for merged questions, or in a later run, keeps every finding it rests on (P4-5, P4-6).
+- `/brd-interview`: a resumed run keeps the round's assumptions, and marks the register as out of date where the code was grounded again meanwhile (P4-2, P4-4).
+- `/brd-interview`: when you undo an answer at the end of a sitting, nothing it had settled, narrowed or handed to your team stays behind, also when the run is stopped and resumed (P4-3, review of P4).
+- `/brd-interview` with a wrong `--round` number no longer offers to resume a run that would stop again (P4-7).
+- `/brd-interview` and `/brd-intake` no longer lose one of two answers recorded at the same moment (P4-12).
+- A BRD that is already split is answered with its slices by `/prd-ground`, `/brd-interview`, `/brd-package` and `/brd-reconcile`. They used to tell you to split it (P4-11).
+- `/brd-reconcile` no longer takes a sibling slice's own `[CD#3]` for the decision this run changed (P6-6).
+- `/brd-reconcile` keeps a merged question open where the customer withdraws only one of the requirements it asks about, and names on every run an open defect that no question and no answer carries any more (P4-1).
+- `/brd-reconcile`: a review's path may start with `~/`, an origin that does not answer costs 30 seconds, and the list of what a pull request changed works in a SHA-256 repository (P6-20, P6-17, P6-24).
+- `/brd-intake` takes a path with a space in quotes, and says that a mistyped path names no file (P1-5).
+- `/brd-intake`: *Use a different key or path* prints the command to type. It used to ask about its own unfinished run (P1-4).
+- `/brd-intake` and `/idea` try a picture whose reading failed once more, on its own. Where that fails too, the run goes on, the report names the picture, and the next `/brd-intake` over the folder tries it again (P1-8).
+- `/brd-intake` stops and says why where the document itself cannot be copied (P1-10).
+- `/brd-intake --sort-existing` names the seed files a re-run writes over, and a seed no longer carries the frontmatter of the file it came from (P1-11).
+- `/brd-intake` reuses the saved reading of a document with pictures when it resumes, and says *Log it — grounding settles it* for a question the customer is never asked (P1-6, P1-14).
+- `/brd-intake` and `/idea` list a picture embedded in the text by its type and size, not by its whole content (P1-1).
+- `/idea` takes prose with a slash in it as prose, accepts `.markdown`, and asks where you name a PDF or a text file or mistype a path (P7-8).
+- `/idea` names `/update-prd` as the next step where the folder already holds a PRD (P7-7).
+- `/idea`: links in `idea.md` to copied files with `#`, `?` or `%` in their names open (P7-14).
+- `/idea` and `/update-prd` tell you to rename a PRD that has its old file name. They used to send you to write a second one (P7-12).
+- `/idea` and `/update-prd`, started with an `@<folder>` address, offer their next steps with that address (P7-16).
+- `/specify` records a repository you skip as an open question, and scans one given by path (P9-5).
+- `/specify` and `/update-spec` read a long specification whole. They could see only its start (review of P9).
+- `/specify` tells you where the pull requests of several Epics have to be merged in order (P9-6).
+- `/specify` reads its inputs again where you let it bring the specs checkout up to date (P9-8).
+- `/update-spec` closes the open questions of a requirement that is superseded or withdrawn, so the count in the header is right, and takes the path of a file in the folder, as `/specify` does (P9-9, P9-10).
+- Every command the BRD route prints for resuming keeps the options you typed (P3-8).
+- `/promote-decisions` no longer counts a settled architecture review, or a link to a ticket or a CWE, as a departure from an ADR. It knows an ADR by its id, its file's name or its number; a link that fits two is shown and counted for neither (P11-4, P11-10, P11-11).
+- `/apply-decisions` accepts the radar's own id, `RADAR`, and any other id the catalog alone gives, and corrects a plan its check refuses, where it used to stop (P11-7).
+- `/promote-decisions` and `/apply-decisions` no longer offer to push where the architecture repository has no remote (P11-13).
+- The team knowledge base is never written through a symbolic link, and a specs repository in a folder whose name has a space finds its ADRs again (P11-15, P11-16).
+- `/init-architecture` finds ARDs in folders with accented names, and no longer takes an ARD seed for an ARD (P11-14).
+- `/create-prd` and `/epics` no longer hand the style check an input it does not know (Q1-23).
+- The pages of these commands name the questions and stops they left out (P1-12, P3-11, P3-12, P3-13, P4-9, P4-10, P5-22, P6-19, P6-21, P9-11, P9-12).
+- The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
 
 ## [3.108.2] — 2026-12-24
 

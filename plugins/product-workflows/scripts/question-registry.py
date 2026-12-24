@@ -64,17 +64,24 @@ answered + deferred + open + retagged_out; the account is still printed. A refus
 does a failed write; the cause is one line on stderr. No output names a path. Python standard library only.
 
 The registry is written whole to a temporary file beside it, which then replaces it, so a write that fails
-part-way leaves the registry as it was and no temporary file behind.
+part-way leaves the registry as it was and no temporary file behind. A subcommand that writes holds an
+exclusive flock on .<the registry's name>.lock beside it for its whole load, change and replace, so calls made
+at once lose none of each other's changes; a lock it cannot take is exit 2, and nothing is written. That empty
+file stays; with no registry there, only init makes it.
 """
 
 import argparse
 import contextlib
+import fcntl
+import functools
 import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
+import time
 
 TAGS = ("V", "C", "DEF")
 STATES = ("open", "merged", "dropped", "auto", "applied", "table", "answered", "deferred")
@@ -132,6 +139,37 @@ def _read(path):
         return json.loads(text)
     except ValueError:
         raise Refused("the registry is not JSON")
+
+
+@contextlib.contextmanager
+def _locked(path, new=False):
+    """Holds the registry's lock for the block; with no registry there and new unset, holds none, since the load
+    that follows refuses."""
+    target = os.path.realpath(path)
+    if not new and not os.path.exists(target):
+        yield
+        return
+    fd = None
+    try:
+        try:
+            fd = os.open(os.path.join(os.path.dirname(target), ".%s.lock" % os.path.basename(target)),
+                         os.O_WRONLY | os.O_CREAT, 0o600)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except OSError as e:
+            raise Refused("cannot lock the registry: %s" % (e.strerror or type(e).__name__))
+        yield
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def _writes(subcommand):
+    """A subcommand that may write the registry: the whole of it runs under the lock."""
+    @functools.wraps(subcommand)
+    def held(path, *args):
+        with _locked(path, new=subcommand.__name__ == "init"):
+            return subcommand(path, *args)
+    return held
 
 
 def _write_body(fh, text):
@@ -305,6 +343,7 @@ def _add(registry, items):
 
 # ---- the subcommands ----
 
+@_writes
 def init(path, text):
     data = _parse_stdin(text, "budget and questions")
     if set(data) != {"budget", "questions"}:
@@ -319,6 +358,7 @@ def init(path, text):
     return {"budget": registry["budget"], "questions": len(registry["questions"])}
 
 
+@_writes
 def add(path, text):
     data = _parse_stdin(text, "questions")
     if set(data) != {"questions"}:
@@ -340,6 +380,7 @@ def _open_question(registry, qid, what):
     return q
 
 
+@_writes
 def merge(path, into, froms, reason, sitting):
     if not _is_text(reason):
         raise InputRefused("a merge takes a reason")
@@ -361,6 +402,7 @@ def merge(path, into, froms, reason, sitting):
     return {"merged": sources, "into": into}
 
 
+@_writes
 def drop(path, qid, reason, sitting):
     if not _is_text(reason):
         raise InputRefused("a drop takes a reason")
@@ -379,6 +421,7 @@ def _text_field(event, name):
     return value
 
 
+@_writes
 def record(path, text, sitting):
     sitting = _positive(sitting, "--sitting")
     event = _parse_stdin(text, "one event")
@@ -440,6 +483,7 @@ def _reopen_one(q):
     q.update(state="open", into=None, reason=None, decision=None, applied_from=None, answer=None, sitting=0)
 
 
+@_writes
 def reopen(path, qid, follows):
     registry = _load(path)
     reopened = []
@@ -472,6 +516,7 @@ def reopen(path, qid, follows):
     return reopened
 
 
+@_writes
 def carry(path, qid):
     """Marks one open C question carried; one already carried is left as it is, and nothing is written."""
     registry = _load(path)
@@ -489,6 +534,7 @@ def carry(path, qid):
     return {"qid": qid, "carried": True, "changed": True}
 
 
+@_writes
 def rank(path, text):
     data = _parse_stdin(text, "a rank for each qid it names")
     for qid, value in data.items():
@@ -1152,7 +1198,7 @@ def case_init_from_existing_states(tmp):
 
 
 def case_atomic_write_leaves_no_temp(tmp):
-    names = lambda: sorted(os.listdir(tmp))  # noqa: E731
+    names = lambda: sorted(n for n in os.listdir(tmp) if n != ".registry.json.lock")  # noqa: E731
     code, out, err = _run(tmp, "init", stdin={"budget": 5, "questions": [_q("a b")]})
     assert code == 3 and names() == [], names()
     _init(tmp, [_q("1/1"), _q("1/2")])
@@ -1183,6 +1229,83 @@ def case_atomic_write_leaves_no_temp(tmp):
             globals()[name] = real
         assert code == 2 and "cannot write the registry" in err and tmp not in err, (name, code, err)
         assert _get(tmp) == before and names() == ["registry.json"], (name, names())
+
+
+def _spawn(tmp, command, extra=(), stdin=""):
+    """One CLI call as a process of its own, started and not waited for."""
+    if not isinstance(stdin, str):
+        stdin = json.dumps(stdin)
+    p = subprocess.Popen([sys.executable, "-I", "-B", os.path.abspath(__file__), command, "--registry", _reg(tmp)] + list(extra),
+                         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    p.stdin.write(stdin)
+    p.stdin.close()
+    return p
+
+
+def case_calls_at_once_lose_nothing(tmp):
+    n = 24
+    _init(tmp, [_q("1/%d" % i) for i in range(1, n + 7)] + [_q("2/1", tag="C")])
+    assert _event(tmp, qid="1/%d" % (n + 1), event="deferred")[0] == 0
+    calls = [_spawn(tmp, "record", ["--sitting", "1"], {"qid": "1/%d" % i, "event": "answered", "decision": "[VD#%d]" % i})
+             for i in range(1, n + 1)]
+    calls += [_spawn(tmp, "reopen", ["--qid", "1/%d" % (n + 1)]), _spawn(tmp, "drop", ["--qid", "1/%d" % (n + 2), "--reason", "x"]),
+              _spawn(tmp, "merge", ["--into", "1/%d" % (n + 3), "--from", "1/%d" % (n + 4), "--reason", "x"]),
+              _spawn(tmp, "rank", stdin={"1/%d" % (n + 5): 7}), _spawn(tmp, "carry", ["--qid", "2/1"]),
+              _spawn(tmp, "add", stdin={"questions": [_q("3/1")]})]
+    for p in calls:
+        err = p.stderr.read()
+        p.stderr.close()
+        assert p.wait() == 0, err
+    st = _state(tmp)
+    lost = [i for i in range(1, n + 1) if st["1/%d" % i]["state"] != "answered"]
+    assert not lost, "%d of %d answers lost" % (len(lost), n)
+    assert st["1/%d" % (n + 1)]["state"] == "open" and st["1/%d" % (n + 2)]["state"] == "dropped", "a reopen or a drop lost"
+    assert st["1/%d" % (n + 4)]["state"] == "merged" and st["1/%d" % (n + 5)]["rank"] == 7, "a merge or a rank lost"
+    assert st["2/1"]["carried"] and "3/1" in st, "a carry or an add lost"
+
+
+def case_every_write_waits_for_the_lock(tmp):
+    """With the lock held, no writing call ends; once it is free, each one's change is there. A call that takes no
+    lock would end in the wait."""
+    _init(tmp, [_q("1/%d" % i) for i in range(1, 8)] + [_q("2/1", tag="C")])
+    assert _event(tmp, qid="1/7", event="deferred")[0] == 0
+    before = _get(tmp)
+    with _locked(_reg(tmp)):
+        calls = [_spawn(tmp, *c) for c in (
+            ("record", ["--sitting", "1"], {"qid": "1/1", "event": "deferred"}), ("rank", (), {"1/2": 3}),
+            ("merge", ["--into", "1/3", "--from", "1/4", "--reason", "x"]), ("drop", ["--qid", "1/5", "--reason", "x"]),
+            ("reopen", ["--qid", "1/7"]), ("carry", ["--qid", "2/1"]), ("add", (), {"questions": [_q("3/1")]}),
+            ("init", (), {"budget": 5, "questions": []}))]
+        time.sleep(1.5)
+        ended = [p.args[4] for p in calls if p.poll() is not None]
+        assert not ended and _get(tmp) == before, "went on without the lock: %s" % ", ".join(ended)
+    codes = {}
+    for p in calls:
+        p.stderr.read()
+        p.stderr.close()
+        codes[p.args[4]] = p.wait()
+    assert codes.pop("init") == 3 and set(codes.values()) == {0}, codes
+    st = _state(tmp)
+    assert (st["1/1"]["state"], st["1/2"]["rank"], st["1/4"]["state"], st["1/5"]["state"], st["1/7"]["state"]) == \
+        ("deferred", 3, "merged", "dropped", "open") and st["2/1"]["carried"] and "3/1" in st, st
+
+
+def case_no_lock_no_write(tmp):
+    _init(tmp, [_q("1/1")])
+    before, real = _get(tmp), fcntl.flock
+
+    def refused(fd, op):
+        raise OSError(37, "No locks available")
+
+    fcntl.flock = refused
+    try:
+        code, out, err = _event(tmp, qid="1/1", event="deferred")
+    finally:
+        fcntl.flock = real
+    assert code == 2 and "cannot lock the registry" in err and _get(tmp) == before, (code, err)
+    os.remove(_reg(tmp))
+    os.remove(os.path.join(tmp, ".registry.json.lock"))
+    assert _event(tmp, qid="1/1", event="deferred")[0] == 2 and os.listdir(tmp) == [], "a lock file made for no registry"
 
 
 def selftest():

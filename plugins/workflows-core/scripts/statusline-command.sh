@@ -150,7 +150,7 @@ _git_ro=( -c core.fsmonitor=false -c core.hooksPath=/dev/null )
 # ── git branch (live) ─────────────────────────────────────────────────────────
 branch=""
 if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
-  branch=$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" symbolic-ref --short HEAD 2>/dev/null)
+  branch=$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" branch --show-current 2>/dev/null)
   if [ -z "$branch" ]; then
     branch=$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" rev-parse --short HEAD 2>/dev/null)
   fi
