@@ -609,8 +609,8 @@ PH_T = {
     "rom.ignored": "An ignore rule (<rule>) hides the copy of <path> these commands meet: git stops at it in a switch or a fast-forward, and writes over it without a word in any other merge; commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>').",
     # Of any other file an ignore rule hides in a move's way, which file being for another branch to decide: no command
     # that puts what it holds into a git object, which the handoff's push would publish. One text for every place.
-    "rom.hidden": "<path> stands here, hidden by an ignore rule (<rule>), where git stops at it in a switch or a fast-forward and writes over it without a word in any other merge: commit it nowhere, since it can hold a secret, and move it out of the repository first (d=$(mktemp -d \"$HOME/kept-XXXXXX\") && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\")",
-    "rom.hidden.move": "d=$(mktemp -d \"$HOME/kept-XXXXXX\") && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\"",
+    "rom.hidden": "<path> stands here, hidden by an ignore rule (<rule>), where git stops at it in a switch or a fast-forward and writes over it without a word in any other merge: commit it nowhere, since it can hold a secret, and move it out of the repository first (d=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\")",
+    "rom.hidden.move": "d=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\"",
     "rom.ignored.add": "git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>'",
     "rom.ignored.commit": "git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>'",
     # §4.4's Not done and If ignored, by row: pieces of the frame, put in its <not done> and <if ignored>.

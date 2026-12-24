@@ -3276,7 +3276,8 @@ def _replay_line(lines, cls, result, f):
     (whether the call handed the replay one), error (session-branch.py's stderr line), preflight (§3.4's Specs
     preflight: form, by lines.preflight_form, which drops the opening's <sha7> and <N>), and, for the refused form,
     reason, record, record_kind and record_error as _record_refusal wrote the record, with mode_on and identity where
-    it names the default branch outside the mode (_row_line). session_branch: where the reason is reason.session-mode,
+    it names the default branch outside the mode (_row_line). meets: on the rejected row, _pull_meets' lines for what the
+    pull it names would write over, None where they could not be read. session_branch: where the reason is reason.session-mode,
     the session branch whose lift and put-back wrap the remedy (§6), the remedy left unwrapped where there is none."""
     T, result, row = lines.T, result or {}, cls["row"]
     t = T["row." + row]

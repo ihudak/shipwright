@@ -5602,7 +5602,7 @@ def selftest(groups=None):
         r.git("fetch", "-q", "--no-recurse-submodules", "origin")
         r.write(RESUME, "r\n")
         got = run_end(env, "/feedback")
-        check(got.get("row") == "pushed" and got.get("print", [""])[-1] == lib_line(r) and got["print"][-2] == got.get("line")
+        check(got.get("row") == "pushed-default" and (got.get("print") or [""])[-1] == lib_line(r) and got["print"][-2] == got.get("line")
               and r.git("rev-parse", "HEAD:lib") == two and r.git("-C", "lib", "rev-parse", "HEAD") == one,
               "e_submodule: the end names a submodule its pull left (%r)" % got)
 
@@ -11402,7 +11402,8 @@ def selftest(groups=None):
         r, env, said, _ = sm_world("g1-unset")
         r.git("config", "--unset", "submodule.recurse")
         with in_env(env):
-            check(sb.submodules_named(r.path, "HEAD~1", "HEAD") == [],
+            r.git("reset", "-q", "--hard", "HEAD~1")
+            check(sm_said(r, lambda: catch_up(r.path, "main", "origin/main")) is None and "a sub" in r.git("status", "--porcelain"),
                   "t_catch_up_submodule: with submodule.recurse not set git's own pull moves none, and none is named")
 
         # t_switch_submodule: no switch a start makes moves a submodule either, so a file an ignore rule hides in one stays,
@@ -11426,7 +11427,7 @@ def selftest(groups=None):
         os.remove(os.path.join(r.path, "lib/own.md"))
         r.git("-C", "lib", "switch", "-q", "--detach", one)
         got = run_start(env, "/document", "--rerun", "--key", "ACME-2", "--key", "ACME-1-01")
-        check(got.get("branch") == SPEC and got.get("print", [""])[-1] == lib_line(r)
+        check(got.get("branch") == SPEC and (got.get("print") or [""])[-1] == lib_line(r)
               and r.git("-C", "lib", "rev-parse", "HEAD") == one,
               "t_switch_submodule: the re-run's switch back leaves the submodule, and it is named (%r)" % got)
 
@@ -21734,7 +21735,7 @@ def selftest(groups=None):
             got = shell(on(bc(env, "--started", s, "--prefix", "spec"), "1"), env)
             say("bc_switch_submodule: one the branch names at another commit is named, and its hidden file kept",
                 (r.git("branch", "--show-current") == OWN and lib_kept(r, two)
-                 and got.get("print", [""])[-1] == lib_line(r), repr(got)))
+                 and (got.get("print") or [""])[-1] == lib_line(r), repr(got)))
 
         case("bc_switch_submodule", switch_submodule)
         case("bc_own", own_behind)
@@ -25439,7 +25440,7 @@ exec '%s' "$@"
             got = act(env, s)
             say("hact_cut_submodule: the cut at origin/main leaves a submodule that OTHER moved, its hidden file kept, and "
                 "names it", (got.get("cut_at") == "default-ref" and head(r) == OWN and lib_kept(r, libs[1])
-                             and got.get("print", [""])[-1] == lib_line(r), repr(got)))
+                             and (got.get("print") or [""])[-1] == lib_line(r), repr(got)))
             grounding = D + "/grounding/scan.md"
 
             def stacked(r):
