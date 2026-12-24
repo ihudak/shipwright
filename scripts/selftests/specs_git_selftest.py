@@ -2752,7 +2752,7 @@ def selftest(groups=None):
                                         "default.removed", "default.found", "default.here.found",
                                         "default.removed.found", "none.found",
                                         "unread.found", "ignored.unread", "move.unread", "lift", "misrooted", "branch",
-                                        "none", "none.no-origin", "unread", "started-none")]
+                                        "branch.mount", "none", "none.no-origin", "unread", "started-none")]
         missing = [i for i in loc_ids if i not in ph_t]
         check(not missing and not [i for i in ph_t if i.startswith("loc.") and i not in loc_ids],
               "l_loc_ids: every line locate prints is a PH_T template, and no other loc. one (missing %r)" % missing)
@@ -4114,6 +4114,19 @@ def selftest(groups=None):
                 got = gate(r.path)
                 check(got["state"] == "read-only" and got["lines"] == [] and got["misrooted"] is False,
                       "g_read_only: a git directory with no write bit (%r)" % got)
+                # misplaced on a mount as in a clone: the notice, and the flag under which no gate names a switch
+                os.makedirs(os.path.join(r.path, "team", "docs"))
+                below = os.path.join(r.path, "team", "docs")
+                got = gate(below)
+                check(got["state"] == "read-only" and got["misrooted"] is True and len(got["lines"]) == 1
+                      and "below the top level of its repository (%s)" % got["top"] in got["lines"][0],
+                      "g_read_only_below_top: a mount's folder below the top level is not said to be misplaced (%r)" % got)
+                inside = os.path.join(r.path, "specifications")
+                os.makedirs(inside)
+                got = gate(inside)
+                check(got["state"] == "read-only" and got["misrooted"] is True
+                      and got["lines"] == specs_root_check(inside)["lines"] != [],
+                      "g_read_only_inside: a mount's specifications/ is not said to be inside the tree (%r)" % got)
             finally:
                 os.chmod(git_dir, 0o755)
 
@@ -11289,6 +11302,25 @@ def selftest(groups=None):
               and shown[2] == flushed and got.get("branch") == A and got.get("b2_left") is None
               and subject(r) == SUBJECT % ("NOISSUE", "/feedback") and on_origin(r, A) is None,
               "t_merged_leave: a refused switch is reported, the flush on the branch, the cherry-pick line (%r)" % got)
+        # main tracks a file this clone ignores: git refuses the switch, which it would else make over the file's content,
+        # and the line names the file, which no git status lists
+        r, env = world(tmp, "t-merged-ignored")
+        o = clone(r, "t-merged-ignored-other")
+        ff_merged(r, "t-merged-ignored-merge", A, "specifications/PRD-A-1-x/prd.md")
+        o.git("fetch", "-q", "origin")
+        o.git("merge", "-q", "--ff-only", "origin/main")
+        o.write("notes.log", "theirs\n")
+        o.commit_all("a log")
+        o.git("push", "-q", "origin", "HEAD:main")
+        r.git("fetch", "-q", "origin")
+        r.git("update-ref", "refs/heads/main", "origin/main")
+        r.write(".git/info/exclude", "*.log\n")
+        r.write("notes.log", "mine\n")
+        got = run_start(env, "/design", "--key", "A-1")
+        shown = " ".join(got.get("print") or [])
+        check("overwritten by checkout: notes.log)" in shown and got.get("branch") == A
+              and open(os.path.join(r.path, "notes.log"), encoding="utf-8").read() == "mine\n",
+              "t_merged_ignored: the ignored file is written over, or not named (%r)" % got)
 
         # t_merged_leave_kept (in process): the leave's pull fails, so -d keeps the branch; the settle loop, which skips the
         # branch the leave reported, does not report it again
@@ -16907,9 +16939,9 @@ def selftest(groups=None):
             ran = [n for d in (tmp, os.getcwd()) for n in ("pwned", "pwned2") if os.path.exists(os.path.join(d, n))]
             return not ran, "ran: %r" % ran
 
-        def rom(env, *args, path=None, specs=None, command="/specify"):
+        def rom(env, *args, path=None, specs=None, command="/specify", stdin=None):
             return cli("--specs", env["SPECS_PATH"] if specs is None else specs, "require-on-main", "--command", command,
-                       "--path=" + (PRD if path is None else path), *args, env=env)
+                       "--path=" + (PRD if path is None else path), *args, env=env, stdin=stdin)
 
         FETCH = {"<folder>": "specifications", "<script dir>": HERE}
 
@@ -17606,8 +17638,9 @@ def selftest(groups=None):
                 got["_days"] = days
             say("rom_stop_cdoubleprime_read_only: on a read-only mount, every command naming <writable path>",
                 (True, "") if got is None else best(got, "C″", cdf(v),
-                                                    lambda d: [S("rom.stop.read-only")] + commit + tail(d), v,
-                                                    degraded=degraded))
+                                                    lambda d: [S("rom.stop.read-only")] + commit + tail(d) + [
+                                                        S("rom.stop.once-merged"), C("rom.stop.switch"),
+                                                        C("rom.stop.c.pull")], v, degraded=degraded))
             r, env = rworld("cdp-h", H)
             r.write(H, EDITED)
             got = run(env, "--prefix", "spec", path=H)
@@ -17619,7 +17652,8 @@ def selftest(groups=None):
             if got is not None:
                 got["_days"] = days
                 vw = V(r, H, **{"<SPECS_PATH>": W})
-                ok, why = best(got, "C″", cdf(vw), lambda d: [S("rom.stop.read-only")] + commit + tail(d), vw,
+                ok, why = best(got, "C″", cdf(vw), lambda d: [S("rom.stop.read-only")] + commit + tail(d) + [
+                                   S("rom.stop.once-merged"), C("rom.stop.switch"), C("rom.stop.c.pull")], vw,
                                degraded=degraded)
                 ok2, why2 = pasted(got, H, W)
                 say("rom_paste_quoting_cdoubleprime_read_only: on a read-only mount, the path one word beside "
@@ -17713,14 +17747,15 @@ def selftest(groups=None):
             os.makedirs(nogh)
             hook(os.path.join(nogh, "gh"), "printf '[]\\n'\n")
 
-            def d(env, *a, pr=True):
+            def d(env, *a, pr=True, **kw):
                 return rom(dict(env, PATH=(gh if pr else nogh) + os.pathsep + os.environ["PATH"]), "--prefix", "spec",
-                           *a, path=EPIC)
+                           *a, path=EPIC, **kw)
 
             def df(v):
                 return lines.fill(PT["rom.finding.d"], v) if "rom.finding.d" in PT else None
 
             forge = S("rom.stop.d.forge")
+            merged = [S("rom.stop.once-merged"), C("rom.stop.switch"), C("rom.stop.c.pull")]
             r, env = de_world("d-sync")
             v = V(r, EPIC, SPEC, **{"<n>": 7})
             say("rom_stop_d_in_sync: the local branch level with origin's: nothing pushed, the forge's merge",
@@ -17736,8 +17771,23 @@ def selftest(groups=None):
             vw = dict(v, **{"<SPECS_PATH>": W})
             say("rom_stop_d_read_only: on a read-only mount, the push naming <writable path>",
                 (True, "") if got is None else stop_ok(got, "D", df(vw), [S("rom.stop.read-only"),
-                                                                          C("rom.stop.push-branch"), forge], vw,
+                                                                          C("rom.stop.push-branch"), forge] + merged, vw,
                                                        degraded=degraded))
+            r, env = de_world("d-mount")
+            vw = V(r, EPIC, SPEC, **{"<n>": 7, "<SPECS_PATH>": W})
+            got = read_only(r, lambda: d(env))
+            say("rom_stop_d_once_merged: on a read-only mount, nothing to push: the repository the mount shows brought up to "
+                "date once the pull request is merged, or the re-run stops here again",
+                (True, "") if got is None else stop_ok(got, "D", df(vw), [S("rom.stop.read-only"), forge] + merged, vw,
+                                                       degraded=degraded))
+            got = read_only(r, lambda: d(env, pr=False))
+            say("rom_stop_e_once_merged: the same after row E's pull request",
+                (True, "") if got is None else stop_ok(got, "E", lines.fill(PT["rom.finding.e"], vw),
+                                                       [S("rom.stop.read-only"), S("rom.stop.e.forge")] + merged, vw,
+                                                       degraded=degraded))
+            got = read_only(r, lambda: d(env, "--misrooted-stdin", stdin=b"Specs preflight: misplaced\n"))
+            say("rom_stop_d_misrooted_mount: under misrooted, no switch and no pull named on a mount",
+                (True, "") if got is None else stop_ok(got, "D", df(vw), [forge], vw, degraded=degraded))
             r, env = de_world("d-ahead", ahead=True)
             say("rom_stop_d_push_ahead: the local branch ahead alone: the push",
                 stop_ok(d(env), "D", df(v := V(r, EPIC, SPEC, **{"<n>": 7})), [C("rom.stop.push-branch"), forge], v))
@@ -21247,10 +21297,22 @@ def selftest(groups=None):
                 got = loc(env, "--key", "ACME-1")
             finally:
                 os.chmod(os.path.join(r.path, ".git"), 0o755)
+            line = lines.fill(PT.get("loc.branch.mount", "<none>").replace("[ (as far as this clone knows)]",
+                                                                      " (as far as this clone knows)"),
+                              V(r, **{"<branch>": "prd/ACME-1-x", "<SPECS_PATH>": W,
+                                      "<the switch>": lines.AsIs('git -C "%s" switch main' % W)}))
+            say("loc_read_only_branch: a read-only mount, the folder on a branch: no fetch, as far as this clone knows, and "
+                "the switch and the pull the mount's own run cannot make",
+                is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", fetched=False, printed=[lead, line]))
+            os.chmod(os.path.join(r.path, ".git"), 0o555)
+            try:
+                got = loc(env, "--key", "ACME-1", "--misrooted-stdin", stdin=b"Specs preflight: misplaced\n")
+            finally:
+                os.chmod(os.path.join(r.path, ".git"), 0o755)
             line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]",
                                                                       " (as far as this clone knows)"),
                               V(r, **{"<branch>": "prd/ACME-1-x"}))
-            say("loc_read_only_branch: a read-only mount, the folder on a branch: no fetch, as far as this clone knows",
+            say("loc_misrooted_mount_branch: a misplaced mount: no fetch named",
                 is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", fetched=False, printed=[line]))
 
         case("loc_read_only", read_only)
@@ -24034,7 +24096,7 @@ exec '%s' "$@"
         def switch_back_refused():
             r, env, s = ha_world("back-refused", wrote=False)
             refusal = "fatal: injected: the switch back refused"
-            d = ahead_of_guard("back-refused", 'case " $* " in *" switch main "*) echo "%s" >&2; exit 128 ;; esac\n'
+            d = ahead_of_guard("back-refused", 'case " $* " in *" switch "*" main "*) echo "%s" >&2; exit 128 ;; esac\n'
                                % refusal)
             got = act(dict(env, PATH=d + os.pathsep + env["PATH"]), s, paths=(DECL,))
             say("hact_nothing_switch_back_refused: nothing to commit on the branch this run cut, git refusing the switch "
@@ -31049,8 +31111,11 @@ exit 3
             return r.git("cat-file", "-p", "%s:deck.bin" % ref)
 
         def worktree(r, rel="deck.bin"):
-            with open(os.path.join(r.path, rel), encoding="utf-8") as fh:
-                return fh.read()
+            try:
+                with open(os.path.join(r.path, rel), encoding="utf-8", newline="") as fh:
+                    return fh.read()
+            except OSError as e:  # a check then fails by its own label
+                return "<%s>" % type(e).__name__
 
         r = lfs_repo("lfs-move")
         old = r.git("rev-parse", "HEAD")
@@ -31084,10 +31149,370 @@ exit 3
             got = sb.put_back(r.path, "session/aa", "main")
         except NotRun as e:
             said = str(e)
-        check(got is not None and got["skipped"] == [res] and got["written"] == [] and worktree(r, res) == "one\n",
-              "i_put_back_filtered: (%r, %r)" % (got, said))
+        check(got is not None and got["skipped"] == [] and got["written"] == [res] and worktree(r, res) == "two\n",
+              "i_put_back_filtered: a filtered file is not written back through its filter (%r, %r)" % (got, said))
+        touch(r, res)
+        said = raised(lambda: check(sb.worktree_blob(r.path, res) == r.git("rev-parse", "session/aa:" + res),
+                                    "i_put_back_known: another blob"))
+        check(said is None, "i_put_back_known: the copy just put back is one no read can tell (%r)" % said)
+        got = None
+        said = raised(lambda: check(sb.lift(r.path, "session/aa")["lifted"] == [res], "i_lift_session: not lifted"))
+        check(said is None and worktree(r, res) == "one\n" and r.git("status", "--porcelain") == "", "i_lift_session: (%r)" % said)
         said = raised(lambda: sb.align(r.path, head, tip))
-        check(said is None and worktree(r, res) == "one\n", "i_align_filtered: (%r)" % said)
+        check(said is None and worktree(r, res) == "two\n", "i_align_filtered: (%r)" % said)
+
+        # a filter that fails, marked required or not: the copy that stood there stays, every other file is put back, and
+        # the file is named; a later commit takes no file for deleted, a pending cost file, which a run may delete, included
+        costs = ["dev-workflows-cost/2026-12-2%d-mate.md" % n for n in (1, 2)]
+        for required in ("true", "false"):
+            r = new_repo(base, "put-back-fails-" + required)
+            r.git("config", "filter.up.clean", "tr a-z A-Z")
+            r.git("config", "filter.up.smudge", "tr A-Z a-z")
+            r.git("config", "filter.up.required", required)
+            r.write(".gitattributes", "%s filter=up\n" % costs[0])
+            for rel in (*costs, res):
+                r.write(rel, "one\n")
+            head = r.commit_all("one")
+            r.git("switch", "-q", "-c", "session/aa")
+            for rel in (*costs, res):
+                r.write(rel, "two\n")
+            tip = r.commit_all("two")
+            r.git("switch", "-q", "main")
+            r.git("status")
+            r.git("config", "filter.up.smudge", "cat; exit 3")
+            said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+            check(said is not None and costs[0] in said and "nor could" not in said and "exit 3" not in said,
+                  "i_put_back_fails: required %s: the file is not named, or the command is (%r)" % (required, said))
+            check(os.path.exists(os.path.join(r.path, costs[0])) and worktree(r, costs[0]) == "one\n",
+                  "i_put_back_stood: required %s: the copy that stood there is gone, or is what git stores" % required)
+            check([worktree(r, rel) for rel in (costs[1], res)] == ["two\n"] * 2, "i_put_back_rest: required %s: not put back" % required)
+            r.git("status")  # git looks at the copy put back, so that a read can tell it
+            said = raised(lambda: sb.align(r.path, head, tip))
+            check(said is None and worktree(r, costs[0]) == "one\n", "i_align_fails: required %s: (%r)" % (required, said))
+            sb.commit(r.path, "session/aa", "main", "m")
+            check(r.git("rev-parse", "session/aa:" + costs[0]) == r.git("rev-parse", tip + ":" + costs[0]),
+                  "i_put_back_commit: required %s: the branch lost its version" % required)
+            r.git("config", "filter.up.smudge", "tr A-Z a-z")
+            said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+            check(said is None and worktree(r, costs[0]) == "two\n", "i_put_back_again: required %s: (%r)" % (required, said))
+            r.git("config", "filter.up.smudge", "cat; exit 3")
+            said = raised(lambda: sb.lift(r.path, "session/aa"))
+            check(said is not None and worktree(r, costs[0]) == "two\n", "i_lift_fails: required %s: (%r)" % (required, said))
+
+        # a filter that ends well and hands back what git stores, as git-lfs does where it is told to download nothing: that
+        # is not the file, and an entry appended to it would replace the branch's; one that changes nothing is taken
+        def handed(name, smudge, clean="tr a-z A-Z"):
+            r = new_repo(base, name)
+            r.git("config", "filter.up.clean", clean)
+            r.git("config", "filter.up.smudge", "tr A-Z a-z")
+            r.write(".gitattributes", "%s filter=up\n" % costs[0])
+            r.write(costs[0], "one\n")
+            r.commit_all("one")
+            r.git("switch", "-q", "-c", "session/aa")
+            r.write(costs[0], "two\n")
+            r.commit_all("two")
+            r.git("switch", "-q", "main")
+            r.git("status")
+            r.git("config", "filter.up.smudge", smudge)
+            return r
+
+        # as git-lfs stores a file: three lines that stand for it, here by its first letter
+        r = handed("smudge-skips", "cat", clean="read l; printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:"
+                   "%064d\\nsize 4\\n' \"$(printf %d \"'$l\")\"")
+        r.write(costs[0], "one\n")  # as where the content was downloaded
+        r.git("add", costs[0])
+        check(r.git("cat-file", "blob", "session/aa:" + costs[0]).startswith("version https://git-lfs") and worktree(r, costs[0]) == "one\n",
+              "i_put_back_pointer: the fixture stores no pointer (%r)" % r.git("cat-file", "blob", "session/aa:" + costs[0]))
+        said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+        check(said is not None and "git-lfs left its pointer" in said and worktree(r, costs[0]) == "one\n",
+              "i_put_back_pointer: the pointer is written as the file (%r)" % said)
+        # as one that hands back in silence what it could not decrypt; stored again, it would be another version
+        r = handed("smudge-silent", "cat", clean="sed s/^/x/")
+        r.write(costs[0], "one\n")
+        r.git("add", costs[0])
+        said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+        check(said is not None and "would store that otherwise" in said and worktree(r, costs[0]) == "one\n",
+              "i_put_back_silent: what git stores is written as the file (%r)" % said)
+        # the same where the index holds that version: git has just recorded the file as unchanged, so nothing but the
+        # filter, run on the bytes, can tell; by the write-through of a commit, and by the lift, which goes to HEAD's
+        r = handed("write-silent", "cat", clean="sed s/^/x/")
+        os.unlink(os.path.join(r.path, costs[0]))
+        said = raised(lambda: sb.write_through(r.path, "main", costs[0]))
+        check(said is not None and "would store that otherwise" in said and not os.path.lexists(os.path.join(r.path, costs[0])),
+              "i_write_silent: what git stores is taken for the file the index holds (%r)" % said)
+        r = handed("lift-silent", "cat", clean="sed s/^/x/")
+        r.write(costs[0], "two\n")
+        sb.store_blob(r.path, costs[0])
+        said = raised(lambda: sb.lift(r.path, "session/aa"))
+        check(said is not None and "would store that otherwise" in said and worktree(r, costs[0]) == "two\n",
+              "i_lift_silent: what git stores is taken for HEAD's file (%r)" % said)
+        r = handed("stores-anew", "cat", clean="sed s/^/x/")
+        r.git("restore", "--source=main", "--staged", "--worktree", "--", costs[0])
+        ahead = time.time() + 5  # an index younger than the file by seconds, so that git takes the file for unchanged
+        os.utime(os.path.join(r.path, ".git", "index"), (ahead, ahead))
+        check(r.git("diff-files", "--name-only") == "", "i_filter_stores: the fixture's file reads as changed")
+        check(sb.store_blob(r.path, costs[0]) == r.git("rev-parse", "main:" + costs[0]) != sb._filter_stores(r.path, costs[0]),
+              "i_filter_stores: the filter is not run on a file git takes for unchanged")
+        r = handed("crlf-kept", "cat", clean="cat")  # stored with its \r\n before text=auto, which git then keeps
+        r.write(costs[0], "one\r\n")
+        r.commit_all("crlf")
+        r.write(".gitattributes", "%s filter=up text=auto\n" % costs[0])
+        r.commit_all("auto")
+        os.unlink(os.path.join(r.path, costs[0]))
+        said = raised(lambda: sb.write_through(r.path, "main", costs[0]))
+        got = worktree(r, costs[0])
+        check(said is None and got == "one\r\n", "i_write_crlf: a file whose line endings git keeps is refused (%r, %r)" % (said, got))
+        r = handed("smudge-cat", "sed s/x/y/", clean="cat")  # as a keyword filter does in a file with no keyword
+        said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+        check(said is None and worktree(r, costs[0]) == "two\n", "i_put_back_cat: a filter that finds nothing to change is refused (%r)" % said)
+        r = handed("smudge-slow", "sleep 20; cat")
+        sb.WRITE_BACK = 1
+        said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+        sb.WRITE_BACK = 30
+        check(said is not None and "the 1 seconds" in said and worktree(r, costs[0]) == "one\n",
+              "i_put_back_cap: a filter that never ends is waited for (%r)" % said)
+        r = handed("smudge-land", "exit 3")  # a landing's lift takes what git writes, by git's own rules
+        old = r.git("rev-parse", "HEAD:" + costs[0])
+        r.write(costs[0], "three\n")
+        said = raised(lambda: _write_version(r.path, {"c1": r.git("rev-parse", "HEAD")}, costs[0], r.git("rev-parse", "HEAD"), old))
+        check(said is None and worktree(r, costs[0]) == "ONE\n", "i_lift_plain: a landing stops where git goes on (%r)" % said)
+        r.git("config", "filter.up.smudge", "exit 3")
+        os.chmod(os.path.join(r.path, costs[0]), 0o755)
+        r.git("config", "filter.up.required", "true")
+        said = raised(lambda: sb._restore(r.path, costs[0], "--source=session/aa", "--worktree"))
+        check(said is not None and os.access(os.path.join(r.path, costs[0]), os.X_OK), "i_restore_mode: the copy lost its mode (%r)" % said)
+        r = handed("smudge-pointer", "cat", clean="cat")
+        pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:%s\nsize 12\n" % ("0" * 64)
+        r.write(costs[0], pointer + "\n## an entry\n")
+        said = raised(lambda: sb.store_blob(r.path, costs[0]))
+        check(said is not None and "git lfs pull" in said, "i_pointer_appended: a pointer with an entry after it is stored (%r)" % said)
+        r.write(costs[0], pointer)
+        said = raised(lambda: sb.store_blob(r.path, costs[0]))
+        check(said is None, "i_pointer_alone: a pointer as it stands is refused (%r)" % said)
+        r = handed("smudge-sparse", "tr A-Z a-z")
+        r.git("sparse-checkout", "set", "--no-cone", "/*", "!/" + costs[0])
+        said = raised(lambda: sb.write_through(r.path, "HEAD", costs[0]))
+        check(said is None and worktree(r, costs[0]) == "one\n", "i_put_back_sparse: a file outside the sparse checkout stops it (%r)" % said)
+
+        # a switch in a full clone that a required filter stops part-way: every file as it was, the user's own changes too;
+        # and one whose hook fails after HEAD moved went through
+        for how in ("switch", "cut"):
+            r = new_repo(base, "moves-full-" + how)
+            r.git("config", "filter.up.clean", "cat")
+            r.git("config", "filter.up.smudge", "cat")
+            r.git("config", "filter.up.required", "true")
+            r.write(".gitattributes", "*.png filter=up\n")
+            for rel in (costs[0], "a.md", "own.md", "gone.md"):
+                r.write(rel, "one\n")
+            r.commit_all("one")
+            r.git("switch", "-q", "-c", "spec/A-1-x")
+            r.git("rm", "-q", costs[0])
+            r.write("a.md", "two\n")
+            r.write("b/new.md", "two\n")
+            r.write("m.png", "two\n")
+            r.commit_all("two")
+            r.git("switch", "-q", "main")
+            r.git("config", "filter.up.smudge", "false")
+            r.write("own.md", "mine\n")
+            os.unlink(os.path.join(r.path, "gone.md"))
+            r.write("README.md", "# x\n")
+            was = r.git("status", "--porcelain")
+            args = ("--no-guess", "spec/A-1-x") if how == "switch" else ("--no-track", "-c", "spec/A-1-y", "spec/A-1-x")
+            got = sb.git(r.path, "switch", *args, check=False)
+            check(got.returncode != 0 and r.git("status", "--porcelain") == was and worktree(r, "own.md") == "mine\n"
+                  and not os.path.lexists(os.path.join(r.path, "b")), "i_move_part_way_%s: (%r, %r)" % (how, was, r.git("status", "--porcelain")))
+            r.git("config", "filter.up.smudge", "cat")
+            hook = os.path.join(r.path, ".git", "hooks", "post-checkout")
+            with open(hook, "w", encoding="utf-8") as fh:
+                fh.write("#!/bin/sh\nexit 2\n")
+            os.chmod(hook, 0o755)
+            got = sb.git(r.path, "switch", *args, check=False)
+            check(got.returncode == 0 and r.git("branch", "--show-current") == args[-2 if how == "cut" else -1],
+                  "i_move_hook_%s: a switch whose hook failed after it moved reads as refused (%d)" % (how, got.returncode))
+
+        r = handed("pointer-default", "cat", clean="cat")  # where the default branch takes the commit, too
+        r.write(costs[0], pointer + "\n## an entry\n")
+        said = raised(lambda: commit_session_files(r.path, "m"))
+        check(said is not None and "git lfs pull" in said and r.git("log", "-1", "--format=%s") == "one"
+              and r.git("diff", "--cached", "--name-only") == "", "i_pointer_default: a pointer with an entry after it is committed (%r)" % said)
+
+        # what a move that failed is undone by: only what git alone can have written. <mine> is what stood there before it,
+        # each a path the other commit has otherwise
+        def part_way(name, ignore="", smudge="cat"):
+            r = new_repo(base, "undo-" + name)
+            for k, v in (("filter.up.clean", "cat"), ("filter.up.smudge", "cat"), ("filter.up.required", "true")):
+                r.git("config", k, v)
+            r.write(".gitattributes", "*.png filter=up\n")
+            for rel in ("a.md", "b.md", "h.png", "h.txt", "c.png", "df", "gone.md"):
+                r.write(rel, "one\n")
+            r.commit_all("one")
+            r.git("switch", "-q", "-c", "spec/A-1-x")
+            r.git("rm", "-q", "df", "gone.md")
+            for rel in ("a.md", "b.md", "h.png", "h.txt", "c.png", "df/in.md", "new.md", "x.png", "x.txt", "tmp/a/x.png", "tmp/a/x.txt", "z.png"):
+                r.write(rel, "two\n")
+            r.commit_all("two")
+            r.git("switch", "-q", "main")
+            r.write(".git/info/exclude", ignore + "\n")
+            r.git("config", "filter.up.smudge", smudge)
+            return r
+
+        MOVE = ("switch", "--no-guess", "spec/A-1-x")
+        FAILED = subprocess.CompletedProcess([], 1, b"", b"error: stopped\n")
+        for n, (ignore, path, mine) in enumerate((("x.png", "x.png", "mine\n"), ("x.txt", "x.txt", "two\n"),
+                                                  ("tmp/", "tmp/a/x.png", "mine\n"), ("tmp/", "tmp/a/x.txt", "two\n"))):
+            r = part_way("ignored-%d" % n, ignore)
+            r.write(path, mine)
+            got = sb.git(r.path, *MOVE, check=False)
+            check(got.returncode != 0 and path in got.stderr.decode() and worktree(r, path) == mine and worktree(r, "a.md") == "one\n",
+                  "i_move_ignored_%d: the switch does not stop at the ignored file (%r)" % (n, got.stderr))
+            before = sb._move_from(r.path, MOVE)
+            r.write("a.md", "two\n")  # as git leaves it where it stops part-way
+            got = sb._move_ended(r.path, MOVE, before, FAILED)
+            check(worktree(r, "a.md") == "one\n" and os.path.exists(os.path.join(r.path, path)) and worktree(r, path) == mine,
+                  "i_undo_ignored_%d: the user's ignored file is taken for the move's (%r)" % (n, got))
+        for flag in ("--skip-worktree", "--assume-unchanged"):  # changes git status does not show
+            r = part_way("hidden" + flag)
+            r.write("h.png", "mine\n")
+            r.write("h.txt", "two\n")
+            r.git("update-index", flag, "h.png", "h.txt")
+            got = sb.git(r.path, *MOVE, check=False)
+            check(got.returncode != 0 and (worktree(r, "h.png"), worktree(r, "h.txt")) == ("mine\n", "two\n"),
+                  "i_undo_hidden%s: a change git status hides is lost (%r)" % (flag, got.stderr))
+            before = sb._move_from(r.path, MOVE)
+            r.git("read-tree", "spec/A-1-x")  # as where git wrote its index, which holds no flag, and could not move HEAD
+            r.git("update-index", "-q", "--refresh", check=False)
+            sb._move_ended(r.path, MOVE, before, FAILED)
+            check((worktree(r, "h.png"), worktree(r, "h.txt")) == ("mine\n", "two\n"),
+                  "i_undo_hidden%s: what git status hid is taken for the move's (%r)" % (flag, r.git("status", "--porcelain")))
+        r = part_way("meanwhile")
+        before = sb._move_from(r.path, MOVE)
+        for rel, body in (("a.md", "two\n"), ("b.md", "one\nanother session's\n"), ("c.png", "one\nanother session's\n"),
+                          ("new.md", "two\n"), ("x.txt", "another session's\n"), ("other.md", "another session's\n")):
+            r.write(rel, body)
+        os.unlink(os.path.join(r.path, "gone.md"))
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check([worktree(r, rel) for rel in ("a.md", "gone.md")] == ["one\n"] * 2 and not os.path.lexists(os.path.join(r.path, "new.md")),
+              "i_undo_made: what git wrote is not put back (%r)" % r.git("status", "--porcelain"))
+        check(all("another session's" in worktree(r, rel) for rel in ("b.md", "c.png", "x.txt", "other.md"))
+              and got.stderr.startswith(b"error: it can have stopped part-way: b.md stands changed; and 2 more\nerror: stopped"),
+              "i_undo_meanwhile: another session's text is lost, or not named (%r)" % got.stderr)
+        # what another session staged while the move failed: neither unstaged nor written over
+        r = part_way("staged")
+        before = sb._move_from(r.path, MOVE)
+        for rel in ("b.md", "c.png", "x.txt", "other.md"):
+            r.write(rel, "one\nanother session's\n")
+        r.git("add", "-A")
+        r.git("rm", "-q", "gone.md")
+        r.write("a.md", "two\n")
+        stood = r.git("diff", "--cached", "--name-status").replace("D\tgone.md\n", "")
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check(all("another session's" in worktree(r, rel) for rel in ("b.md", "c.png", "x.txt", "other.md")) and worktree(r, "a.md") == "one\n"
+              and r.git("diff", "--cached", "--name-status") == stood and b"b.md is staged; and 2 more" in got.stderr,
+              "i_undo_staged: what another session staged is undone, or not named (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
+        # a path both commits hold alike, which git never writes: another session's deletion of it stands
+        r = part_way("elsewhere")
+        r.write("same.md", "one\n")
+        r.commit_all("same")
+        r.git("switch", "-q", "spec/A-1-x")
+        r.write("same.md", "one\n")
+        r.commit_all("same")
+        r.git("switch", "-q", "main")
+        before = sb._move_from(r.path, MOVE)
+        os.unlink(os.path.join(r.path, "same.md"))
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check(not os.path.exists(os.path.join(r.path, "same.md")) and got.stderr == b"error: stopped\n",
+              "i_undo_elsewhere: another session's deletion is undone (%r)" % got.stderr)
+        # git's loss that git status pairs, as a rename, with a copy the user staged
+        r = part_way("renamed")
+        long = "".join("line %d\n" % i for i in range(40))
+        r.write("gone.md", long)
+        r.commit_all("long")
+        r.write("mine/copy.md", long)
+        r.git("add", "mine/copy.md")
+        r.write(".git/HEAD.lock", "")
+        got = sb.git(r.path, *MOVE, check=False)
+        os.unlink(os.path.join(r.path, ".git", "HEAD.lock"))
+        check(got.returncode != 0 and r.git("status", "--porcelain") == "A  mine/copy.md" and worktree(r, "gone.md") == long,
+              "i_undo_renamed: a file paired as renamed stays lost (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
+        # a file git status does not show is left, and named where the move changed it
+        r = part_way("unseen")
+        r.git("update-index", "--assume-unchanged", "a.md", "b.md", "gone.md")
+        before = sb._move_from(r.path, MOVE)
+        r.write("a.md", "two\n")
+        os.unlink(os.path.join(r.path, "gone.md"))
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check(worktree(r, "a.md") == "two\n" and got.stderr.startswith(
+              b"error: it can have stopped part-way: a.md, a submodule or hidden from git status, is not as it was; and 1 more\n"),
+              "i_undo_unseen: a file git status hides is left without a word (%r)" % got.stderr)
+        r = part_way("folder", smudge="case %f in z.png) exit 1 ;; esac; cat")
+        got = sb.git(r.path, *MOVE, check=False)
+        check(got.returncode != 0 and worktree(r, "df") == "one\n" and got.stderr.startswith(b"error: it can have stopped part-way: c.png stands changed;")
+              and all(x.endswith(".png") for x in r.git("status", "--porcelain", "--untracked-files=all").split("\n")),
+              "i_undo_folder: a file that became a folder is not put back (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
+        r = part_way("folder-held")
+        before = sb._move_from(r.path, MOVE)
+        os.unlink(os.path.join(r.path, "df"))
+        r.write("df/in.md", "two\n")
+        r.write("df/theirs.md", "another session's\n")
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check(worktree(r, "df/theirs.md") == "another session's\n" and b"a folder stands in the place of df" in got.stderr,
+              "i_undo_folder_held: a folder is deleted with what it holds (%r)" % got.stderr)
+        r = part_way("head-locked")
+        r.write(".git/HEAD.lock", "")
+        got = sb.git(r.path, *MOVE, check=False)
+        os.unlink(os.path.join(r.path, ".git", "HEAD.lock"))
+        check(got.returncode != 0 and r.git("status", "--porcelain") == "" and worktree(r, "gone.md") == "one\n",
+              "i_undo_index: the index stays the other commit's (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
+        inner = new_repo(base, "undo-inner")
+        inner.write("i", "two\n")
+        inner.commit_all("i")
+        r = part_way("module")
+        r.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", inner.path, "lib")
+        r.commit_all("a submodule")
+        r.git("switch", "-q", "spec/A-1-x")
+        shutil.rmtree(os.path.join(r.path, "lib"), ignore_errors=True)
+        r.write("lib/i", "two\n")
+        r.git("add", "-A")
+        r.git("commit", "-q", "-m", "plain files")
+        shutil.rmtree(os.path.join(r.path, "lib"))
+        r.git("switch", "-q", "main")
+        r.git("-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
+        r.write("a.md", "mine\n")
+        got = sb.git(r.path, *MOVE, check=False)
+        check(got.returncode != 0 and worktree(r, "lib/i") == "two\n" and b"part-way" not in got.stderr and worktree(r, "a.md") == "mine\n",
+              "i_undo_module: a refused switch touches a submodule (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
+        before = sb._move_from(r.path, MOVE)
+        r.git("read-tree", "spec/A-1-x")  # as above: the index now holds lib/i, a file of the submodule's
+        r.git("update-index", "-q", "--refresh", check=False)
+        sb._move_ended(r.path, MOVE, before, FAILED)
+        check(worktree(r, "lib/i") == "two\n", "i_undo_module: a file in a submodule is taken for the move's")
+        r.git("switch", "-q", "--discard-changes", "main")
+        before = sb._move_from(r.path, MOVE)
+        shutil.rmtree(os.path.join(r.path, "lib"))
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check(not os.path.exists(os.path.join(r.path, "lib")) and b"lib, a submodule" in got.stderr,
+              "i_undo_module: a submodule is put back as a file is, or not named (%r)" % got.stderr)
+        r = new_repo(base, "undo-slow")
+        for k, v in (("filter.up.clean", "cat"), ("filter.up.smudge", "cat")):
+            r.git("config", k, v)
+        r.write(".gitattributes", "*.png filter=up\n")
+        for rel in ("a.png", "b.png", "c.md"):
+            r.write(rel, "one\n")
+        r.commit_all("one")
+        r.git("switch", "-q", "-c", "spec/A-1-x")
+        r.git("rm", "-q", "a.png", "b.png", "c.md")
+        r.git("commit", "-q", "-m", "two")
+        r.git("switch", "-q", "main")
+        before = sb._move_from(r.path, MOVE)
+        for rel in ("a.png", "b.png", "c.md"):
+            os.unlink(os.path.join(r.path, rel))
+        r.git("config", "filter.up.smudge", "sleep 20; cat")
+        sb.WRITE_BACK, began = 2, time.monotonic()
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        sb.WRITE_BACK = 30
+        check(time.monotonic() - began < 12 and got.stderr.startswith(b"error: it can have stopped part-way: a.png could not be put back (the 2 seconds")
+              and b"; and 1 more\n" in got.stderr and got.stderr.endswith(b"error: stopped\n") and worktree(r, "c.md") == "one\n",
+              "i_undo_deadline: (%.1f s, %r)" % (time.monotonic() - began, got.stderr))
 
         # --- partial clones ---
         up = new_repo(base, "upstream")
@@ -31129,6 +31554,80 @@ exit 3
                 said = raised(lambda: sb.tree_with(path, up.git("rev-parse", "HEAD^{tree}"),
                                                    ["100644 %s\t%s" % (new, "specifications/PRD-A-1-x/new.md")]))
                 check(said is None, "i_partial_write_tree: a tree over blobs the clone lacks is not written (%r)" % said)
+
+        # a switch, a pull and a put-back in a partial clone whose origin does not answer: git takes files away before it
+        # fetches, and a restore leaves an empty file, so what stood there is there again once the call has failed
+        up = new_repo(base, "moves-up")
+        up.git("config", "uploadpack.allowFilter", "true")
+        for rel in ("a/one.md", "b/two.md", res):
+            up.write(rel, "one\n")
+        up.commit_all("one")
+        up.git("switch", "-q", "-c", "prd/A-1-x")
+        up.write("only/here.md", "here\n")
+        up.commit_all("the branch's")
+        up.git("switch", "-q", "main")
+        up.git("rm", "-q", "a/one.md")
+        for rel in ("b/two.md", "c/three.md", res):
+            up.write(rel, "two\n")
+        up.commit_all("two")
+
+        def cut_off(name, at):
+            path = os.path.join(base, name)
+            subprocess.run(["git", "clone", "-q", "--filter=blob:none", "-b", "prd/A-1-x", "file://" + up.path, path], check=True)
+            c = Repo(path)
+            for k, v in (("user.email", "t@example.invalid"), ("user.name", "t")):
+                c.git("config", k, v)
+            if at:
+                c.git("switch", "-q", "-C", "main", at)
+            else:
+                c.git("branch", "--no-track", "main", "origin/main")
+            c.git("config", "remote.origin.url", "file://" + path + "-gone")
+            c.write("README.md", "mine\n")
+            os.unlink(os.path.join(path, "b/two.md"))  # the user's own deletion, which is no part of any move
+            return c
+
+        c = cut_off("moves-switch", None)
+        plain = subprocess.run(["git", "-C", c.path, "switch", "--no-guess", "main"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        check(plain.returncode != 0, "i_move_taken_fixture: the switch went through")
+        c = cut_off("moves-switch-2", None)
+        os.unlink(os.path.join(c.path, "README.md"))
+        c.git("checkout", "HEAD", "--", "b/two.md", "README.md")
+        r = sb.git(c.path, "switch", "--no-guess", "main", check=False)
+        check(r.returncode != 0 and c.git("status", "--porcelain") == "" and c.git("branch", "--show-current") == "prd/A-1-x",
+              "i_move_taken: a switch that failed left files away (%r)" % c.git("status", "--porcelain"))
+        c = cut_off("moves-switch-3", None)
+        os.unlink(os.path.join(c.path, "only/here.md"))
+        c.git("checkout", "HEAD", "--", "b/two.md")
+        sb.git(c.path, "switch", "--no-guess", "main", check=False)
+        check(c.git("status", "--porcelain").split("\n") == ["M README.md", " D only/here.md"],
+              "i_move_taken_own: a file the user deleted is brought back (%r)" % c.git("status", "--porcelain"))
+        c = cut_off("moves-pull", "origin/main~1")
+        c.git("checkout", "HEAD", "--", "b/two.md", "README.md")
+        once = os.path.join(base, "serve-once.sh")  # origin answers the pull's fetch, and not the checkout's after it
+        with open(once, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\n[ -e '%s.served' ] && exit 1\n: > '%s.served'\nexec git upload-pack \"$@\"\n" % (once, once))
+        os.chmod(once, 0o755)
+        c.git("config", "remote.origin.url", "file://" + up.path)
+        c.git("config", "remote.origin.uploadpack", once)
+        r = sb.git_bounded(c.path, 20, "pull", "--ff-only", "--no-rebase", "origin", "main")
+        check(r.returncode != 0 and os.path.exists(once + ".served") and c.git("status", "--porcelain") == "",
+              "i_pull_taken: a pull that failed left files away (%d, %r)" % (r.returncode, c.git("status", "--porcelain")))
+        os.unlink(once + ".served")
+        said = _pull_line(c.path, "main")  # the scripts' own pull, which names the branch in full
+        check(said is not None and os.path.exists(once + ".served") and c.git("status", "--porcelain") == "",
+              "i_pull_taken_own: the scripts' pull that failed left files away (%r, %r)" % (said, c.git("status", "--porcelain")))
+        said = raised(lambda: sb._restore(c.path, res, "--source=origin/main", "--worktree"))
+        check(said is not None and worktree(c, res) == "one\n", "i_restore_empty: an empty file is left (%r)" % said)
+        os.unlink(os.path.join(c.path, res))
+        said = raised(lambda: sb._restore(c.path, res, "--source=origin/main", "--worktree"))
+        check(said is not None and not os.path.lexists(os.path.join(c.path, res)), "i_restore_none: a file is made where none stood")
+        c.git("checkout", "HEAD", "--", res)
+        c.git("config", "filter.x.clean", "cat")
+        c.git("config", "filter.x.smudge", "cat")
+        c.write(".git/info/attributes", "resume.md filter=x\n")
+        said = raised(lambda: sb.write_through(c.path, "origin/main", res))
+        check(said is not None and "partial clone" in said and worktree(c, res) == "one\n",
+              "i_put_back_lacks: a content the clone lacks (%r, %r)" % (said, worktree(c, res)))
 
         # --- a submodule, as a plain status lists it (git-read's changes) ---
         inner = new_repo(base, "sm-inner")
@@ -31219,9 +31718,13 @@ exit 3
         c.write(log, "# log\n\n## 2026-12-23 \u2014 /implement\n\nx\n")
         got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m"))
         check(got.get("paths") == [fu, log] and got.get("unsettled") == [], "i_filter_next: the next run's change is not committed (%r)" % got)
-        said = raised(lambda: sb.lift(c.path, "session/aa"))
-        check(said is not None and "could not be put back" in said and worktree(c, fu).endswith("three\n"),
-              "i_filter_lift: a copy put-back could not write again is lifted (%r)" % said)
+        ours = {rel: worktree(c, rel) for rel in (fu, log)}
+        got = went(lambda: sb.lift(c.path, "session/aa"))
+        check(got.get("lifted") == [fu, log] and worktree(c, fu) == "- [ ] one\n", "i_filter_lift: (%r)" % got)
+        got = went(lambda: sb.put_back(c.path, "session/aa", "origin/main"))
+        check(got.get("written") == [fu, log] and {rel: worktree(c, rel) for rel in (fu, log)} == ours,
+              "i_filter_put_back: a session file is not as it was before the move (%r)" % got)
+        marked()
         tip = c.git("rev-parse", "session/aa")
         up.write(log, "# LOG\n\n## 2026-12-22 \u2014 /implement\n\nTHEIRS\n")
         up.commit_all("theirs")
@@ -31283,6 +31786,10 @@ exit 3
                 "a syntax error": "enc -pass pass:hunter2 | | x", "a block left open": "if true; then enc -k hunter2",
                 "a block": "if true\nthen no-such-program -k 'hunter2'\nfi", "colons and digits": "no-such-program -k 'a: 1: hunter2: line 3: x'",
                 "a line like git's": "no-such-program -k 'a\nfatal: hunter2'"}
+        for rel in (fu, log):  # written before the index was, or git runs the filter over them again as it writes a copy of that
+            full = os.path.join(c.path, rel)
+            os.utime(full, ns=(os.stat(full).st_mtime_ns - 5 * 10 ** 9,) * 2)
+        c.git("add", "--", fu, log)
         for key in ("clean", "process"):
             for how, command in ways.items():
                 c.git("config", "filter.up." + key, command)
@@ -31376,6 +31883,10 @@ exit 3
                     ("git@example.invalid: Permission denied (publickey).\nfatal: no\n",) * 2, ("Host key verification failed.\nfatal: no\n",) * 2,
                     (" ! [remote rejected] main -> main (no)\nerror: no\n",) * 2,
                     ("fatal: unable to access 'https://example.invalid/x.git/': no\n",) * 2, ("fatal: bad revision 'main'\n",) * 2)),
+                # over two lines, its last like a plain word, a trap's or a path, a hook's among them; a line end after it
+                *((line + ": line 2: enc: command not found\nfatal: no\n", ran, "fatal: no") for line in (
+                    "exit 1\n: enc -k x", "if x; then enc -k x\nfi", "enc -k x\n", "k=x\n/bin/enc", "enc -k x .git/hooks/pre-commit")
+                  for ran in (None, told(line))),
                 ("lint: 3 errors\nfatal: a\n", None, "fatal: a"), ("fatal: path 'a b.md' is none\n", None, "fatal: path '...' is none"),
                 *((text, ran, text) for ran in ((), told(), told("enc -k hunter2")) for text in (
                     "a: b\nfatal: none of these\n", "Running lint\n.git/hooks/pre-commit: line 3: lint: command not found\n", me + ": 3: x\n",
@@ -31432,6 +31943,7 @@ exit 3
                   "i_command_hook: a monitor's command line is printed (%r, %r)" % (r.stderr, got))
             check(all(("lint: 3 errors" in x) == bool(shown) for x in got) and ("12: a: b" in got[0] and "no-such-lint" in got[0]) == bool(shown),
                   "i_command_hook_says: with %r (%r, %r)" % (monitor, r.stderr, got))
+            check(sb.quoted(sb._as_ended(r, 3, r.stderr)) == got[0], "i_command_hook_kept: %r" % sb.quoted(sb._as_ended(r, 3, r.stderr)))
             check(shown is None or os.listdir(folder) == [], "i_command_events_gone: %r" % (shown is None or os.listdir(folder)))
         c.git("config", "--unset-all", "core.fsmonitor")
         os.unlink(os.path.join(c.path, ".git", "hooks", "pre-commit"))
@@ -32356,6 +32868,11 @@ exit 3
 
     def scenarios():
         with tempfile.TemporaryDirectory() as tmp:
+            # Every git here reads it, the far end of a push too: git's own clean-up runs on beside a scenario, and its
+            # lock file is gone from one of two listings.
+            os.environ["GIT_CONFIG_GLOBAL"] = os.path.join(tmp, "gitconfig")
+            with open(os.environ["GIT_CONFIG_GLOBAL"], "w") as fh:
+                fh.write("[maintenance]\n\tauto = false\n")
             for name, run in GROUPS:
                 if groups is None or name in groups:
                     run(tmp)

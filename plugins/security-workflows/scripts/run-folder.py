@@ -1224,7 +1224,7 @@ def selftest():
             return r.returncode, obj, r.stderr.decode("utf-8")
 
         def git(cwd, *args):
-            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", cwd, *args],
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "maintenance.auto=false", "-C", cwd, *args],
                            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            env=env_for(cwd))
 

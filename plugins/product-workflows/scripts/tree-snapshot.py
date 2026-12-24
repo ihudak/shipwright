@@ -181,7 +181,7 @@ def selftest():
 
     def sh(cwd, *args):
         r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com",
-                            "-c", "commit.gpgsign=false", "-C", cwd, *args],
+                            "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", "-C", cwd, *args],
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if r.returncode != 0:
             raise RuntimeError("git %s: %s" % (args, r.stderr))

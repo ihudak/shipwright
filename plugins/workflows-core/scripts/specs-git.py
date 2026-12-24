@@ -1237,8 +1237,8 @@ def gate(specs, notices=True):
     directory, or rev-parse --git-dir fails there); read-only (its git directory is not writable); or pass. top and
     git_dir where git gives them. With <notices>, also the lines §3.1 prints and whether they set misrooted: on a
     non-repository path its notice — on the same line as specs-root-check's stop where that finds a signal in a
-    directory, its left-behind line after — and where the gate passes, specs-root-check's lines, else the
-    below-top-level notice where --show-prefix is not empty. With notices off, state, top and git_dir alone."""
+    directory, its left-behind line after — and in a repository, writable or on a read-only mount, specs-root-check's
+    lines, else the below-top-level notice where --show-prefix is not empty. With notices off, state, top and git_dir alone."""
     out = {"state": "unset", "top": None, "git_dir": None}
     found = []
     misrooted = False
@@ -1262,7 +1262,7 @@ def gate(specs, notices=True):
             found = [notice + " " + root["lines"][0]] + root["lines"][1:]
         else:
             found = [notice]
-    elif out["state"] == "pass":
+    elif out["state"] in ("pass", "read-only"):
         found = specs_root_check(specs)["lines"]
         misrooted = bool(found)
         if not found and _git_line(specs, "--show-prefix"):
@@ -1645,6 +1645,21 @@ def _pull_line(root, default):
     return lines.fill("pre.pull-failed", {"<default>": default, "<git's first error line>": why})
 
 
+def _switch_refused(root, r):
+    """git's first error line of the refused switch <r> (_first_line), and, where it opens a list of files, those of them
+    that are changed or untracked here, an ignored one included, which no git status lists: none is taken out of git's
+    words alone."""
+    line = _first_line(r, error=True)
+    said = {x[1:] for x in r.stderr.decode("utf-8", "surrogateescape").splitlines() if x.startswith("\t")}
+    if not said or not line.endswith(":"):
+        return line
+    try:
+        here = {rec.path for rec in sb.status_records(root)} | set(sb.nul_list(sb.git(root, "ls-files", "--others", "-z", "--", ":/")))
+    except sb.NotRun:
+        return line
+    return "%s %s" % (line, _load_module("specs_git_lines").shown_list(sorted(here & said))) if here & said else line
+
+
 def _literal(paths):
     return [":(literal)" + p for p in paths]
 
@@ -1666,6 +1681,7 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
     or the hook's output). paths: what the commit carries; hook_paths: those of them its pathspecs did not name.
     in-progress, naming the marker or unmerged path as error, where a rebase, merge, cherry-pick or revert, or an
     unresolved conflict, stands (_g1_in_progress), tested before staging, so nothing is staged or committed in it.
+    NotRun, nothing staged, where one is git-lfs's pointer with an entry after it (sb.refuse_pointer).
     <on_write> is called just before `git update-index`, the call's first write; <on_staged>, just before `git commit`, with
     {path: the blob the index holds for it, or None for a staged removal} over the paths the commit is about to name."""
     out = {"status": "nothing", "sha": None, "paths": [], "hook_paths": [], "error": None}
@@ -1679,6 +1695,10 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
     held = _g1_in_progress(root)  # a merge's commit would carry what this stages, and a revert would be committed through
     if held:
         return dict(out, status="in-progress", error=held)
+    for p in paths:  # as store_blob does for the session branch and a landing
+        if os.path.isfile(os.path.join(root, p)) and not os.path.islink(os.path.join(root, p)):
+            with open(os.path.join(root, p), "rb") as fh:
+                sb.refuse_pointer(p, fh.read())
     if on_write:
         on_write()
     r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *paths, check=False)  # literal paths
@@ -4126,7 +4146,7 @@ def _to_default(run, branch, field):
         _make_default(specs, rec)
         r = sb.git(specs, "switch", "--no-guess", rec["default"], check=False)
         if r.returncode != 0:
-            return _first_line(r, error=True)
+            return _switch_refused(specs, r)
         rec[field] = branch
         if _stayed_on(rec, branch):
             rec["stay"] = None
@@ -4255,7 +4275,7 @@ def _fetch(run):
         def switch_back():  # --no-guess: a branch deleted since is never made again from origin's copy (§3.5)
             r = sb.git(specs, "switch", "--no-guess", left, check=False)
             if r.returncode != 0:
-                return _first_line(r, error=True)
+                return _switch_refused(specs, r)
             return None
 
         if "pre.status-failed" in rec["reported"]:
@@ -5477,19 +5497,15 @@ def _write_version(root, e, p, source, want):
     """<p> written back as <want>: from <source>, a commit, by sb.write_from; from <e>'s lift override (<source> None)
     through a tree holding <want> at <p>, or none (removed). An override whose blob git no longer holds -- an entry held
     past gc's pruning -- falls back to <e>'s c1. Returns the blob written, None where the path was removed. Where a
-    filter driver applies to a file to write, which sb.write_from does not answer for, plain git writes it (restore, which
-    runs the filter), so a lift is never left half done."""
+    filter driver applies to a file to write, which sb.write_from does not answer for, plain git writes it, by its own
+    rules (sb.write_through), so a lift is left half done only where a filter marked required fails."""
     if source is None and want is not None and sb.git(root, "cat-file", "-e", want, check=False).returncode != 0:
         source, want = e["c1"], sb.blob(root, e["c1"], p)
     if source is None:
         line = "100644 %s\t%s" % (want, p) if want else "0 %s\t%s" % (sb.ZERO, p)
         source = sb.tree_with(root, _tree(root, e["c1"]), [line])
     if want is not None and sb.filtered_paths(root, [p]):
-        entries = sb.nul_list(sb.git(root, "ls-files", "-s", "-z", "--", ":(literal)" + p))
-        # From the index where it holds that version, which records the file as looked at; from a commit restore does not,
-        # and the next start would find a copy no read can tell.
-        same = [entry.split()[1:3] for entry in entries] == [[want, "0"]]
-        sb.git(root, "restore", *([] if same else ["--source=" + source]), "--worktree", "--", ":(literal)" + p)
+        sb.write_through(root, source, p, strict=False)
     else:
         sb.write_from(root, source, p)
     return want

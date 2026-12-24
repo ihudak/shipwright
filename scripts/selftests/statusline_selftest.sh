@@ -494,7 +494,7 @@ check "esc: the lines are still drawn one per line"              '[ "$(printf "%
 # UTF-8 into U+FFFD, so the input cannot carry it; a branch name, which git takes as
 # bytes, can.
 c1repo="$work/c1"
-git init -q "$c1repo" && git -C "$c1repo" -c user.email=t@x -c user.name=t commit -q --allow-empty -m i
+git init -q "$c1repo" && git -C "$c1repo" -c user.email=t@x -c user.name=t -c maintenance.auto=false commit -q --allow-empty -m i
 if git -C "$c1repo" checkout -q -b "$(printf 'a\302\302\205\205b')" 2>/dev/null; then
   render_raw "$(jq -cn --arg d "$c1repo" '{workspace: {current_dir: $d}}')"
   check "esc: a C1 control a single pass would leave behind is taken out" '! printf "%s" "$RAW" | LC_ALL=C grep -qa "$(printf "\\302\\205")" && has "\(ab\)"'
@@ -510,7 +510,7 @@ check "esc: the identity line takes out a C1 control a single pass would leave" 
 # here is made and read under no global or system config, so the developer's own (a default
 # branch, signing) changes nothing; one case gives a global config of its own.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-gt() { git -c user.email=t@x -c user.name=t -c commit.gpgsign=false "$@"; }
+gt() { git -c user.email=t@x -c user.name=t -c commit.gpgsign=false -c maintenance.auto=false "$@"; }
 grepo="$work/hostile"
 gt init -q -b main "$grepo" && gt -C "$grepo" commit -q --allow-empty -m i
 printf 'a\n' > "$grepo/f.txt"; gt -C "$grepo" add f.txt

@@ -236,7 +236,7 @@ class RateLimited(SearchFailed):
 def _git(cwd, *args):
     _read.cache_clear()  # it can change a configuration, as a run never does
     return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid",
-                           "-c", "init.defaultBranch=main", *args],
+                           "-c", "init.defaultBranch=main", "-c", "maintenance.auto=false", *args],
                           cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 

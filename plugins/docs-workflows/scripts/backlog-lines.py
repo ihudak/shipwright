@@ -9863,7 +9863,7 @@ def _fx(cwd, *args, date=None):
         env.update({"GIT_AUTHOR_DATE": "@%d +0000" % date, "GIT_COMMITTER_DATE": "@%d +0000" % date})
     r = subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid",
                         "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false",
-                        *args], cwd=cwd, env=env, check=True, stdin=subprocess.DEVNULL, capture_output=True)
+                        "-c", "maintenance.auto=false", *args], cwd=cwd, env=env, check=True, stdin=subprocess.DEVNULL, capture_output=True)
     return r.stdout.decode("utf-8", "replace")
 
 
@@ -10309,7 +10309,7 @@ def case_not_regular_refused(tmp):
 def case_moved_on_branch(tmp):
     seed = _repo(tmp, MINI, "seed")
     up = os.path.join(tmp, "up.git")
-    _fx(tmp, "clone", "-q", "--bare", seed, up)
+    _fx(tmp, "clone", "-q", "--bare", "-c", "maintenance.auto=false", seed, up)
     top = os.path.join(tmp, "top")
     _fx(tmp, "clone", "-q", up, top)
     _branch_with(top, "feat/a", DRAFTED)
@@ -11295,7 +11295,7 @@ def _cloned(tmp, data):
     <tmp>/other, which moves origin/main without touching top's local main."""
     seed = _repo(tmp, data, "seed")
     up = os.path.join(tmp, "up.git")
-    _fx(tmp, "clone", "-q", "--bare", seed, up)
+    _fx(tmp, "clone", "-q", "--bare", "-c", "maintenance.auto=false", seed, up)
     top, other = os.path.join(tmp, "top"), os.path.join(tmp, "other")
     _fx(tmp, "clone", "-q", up, top)
     _fx(tmp, "clone", "-q", up, other)
@@ -20361,7 +20361,7 @@ def case_moved_records_worktree_states(tmp):
               "skipped": both(("update-index", "--skip-worktree", "U.yml"), os.remove),
               "renamed": both(("mv", "U.yml", "V.yml")), "copied by intent": both(lambda p: wrote(old)(p.replace("U.yml", "V.yml")),
                                                                                   ("add", "-N", "V.yml"))}
-    unsure = {"cat": {"edited", "edited at its size", "executable"}}
+    unsure = {"cat": {"edited", "edited at its size"}}
     unsure["shouts"] = unsure["cat"] | {"touched", "written back"}
     for name, clean in (("none", None), ("shouts", "tr a-z A-Z"), ("cat", "cat")):
         top = _repo(tmp, _units(("U", "missing"), ("V", "missing"), ("W", "missing")), name)
@@ -20766,7 +20766,7 @@ def case_moved_records_worktree_unreadable(tmp):
             "M3: the status's answer kept, for %s" % (ids,))
     seed = _repo(tmp, _units(("U-1", "missing")), "seed")
     bare, lw = os.path.join(tmp, "bare.git"), os.path.join(tmp, "lw")
-    _fx(tmp, "clone", "-q", "--bare", seed, bare)
+    _fx(tmp, "clone", "-q", "--bare", "-c", "maintenance.auto=false", seed, bare)
     _fx(bare, "worktree", "add", "-q", lw, "main")
     _true(any(f == b"bare" for f in _git(lw, "worktree", "list", "--porcelain", "-z")[1].split(b"\0")),
           "the listing holds a bare entry")
