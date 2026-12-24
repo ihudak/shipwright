@@ -5,6 +5,40 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.115.0] — 2026-12-24
+
+Install with `workflows-core` 1.151.0, **on every machine that shares a specs repository**; 1.150.0 is the least it works beside. **None of this has been run live.** The texts were traced by reading, and the scripts and the git commands were run on scratch repositories. The ids in brackets are explained in `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+**What a later review of your customer changes now reaches a PRD that exists.** Merge the pull request of `/brd-reconcile` first, then run `/update-prd` on the slice: it reads the decisions as the default branch holds them, so before the merge it takes in nothing of the review.
+
+### Changed
+
+- **`/update-prd` checks the PRD of a BRD slice against the slice's requirements and your customer's decisions, as `/create-prd` does**, and blocks one that passes over any. A corrected requirement is written anew under a new id, a dropped one is withdrawn, an added one gets a story. You are not asked about any of them again; all are shown before anything is written (design A, batch 3; P7-10).
+- **The first update of a PRD written before 3.111.0** adds a `Traces to:` line under each story and may find several requirements the PRD never stated.
+- **A change you type against your customer's word, or against a decision of your team's, is asked about once**, with those words beside it. Keep your change, and the PRD says that it departs from them, with your reason. The review accepts that, and no fix takes it back.
+- **What you chose to leave out of a PRD is not asked about again** until the customer or their document says something new about it. Where the customer then drops it themselves, the line goes with no question. A lean PRD has no place to keep such a choice: each update offers to add the section until you accept.
+- **Where the slice holds a requirement nobody has allocated yet, the run asks first**: stop and allocate it, or go on, and the PRD names it as not allocated yet. Run `/update-prd` again once it is allocated: no other command will remind you.
+- **A finding of the review you put off is asked about once more at the next update.** `/create-prd` now writes it as *left open in our own check*. Up to 3.114.1 it was written as something you left out, and such a one is not asked about.
+- **A story whose requirement the slice builds no longer is asked about**, unless the customer dropped it, put it off or replaced it. Keep it, and each update asks again.
+- **A slice that is given another requirement makes its PRD read as out of date**, for every PRD written or updated from this release on.
+- **Asked what should change, you can answer that nothing should**, and the run ends there, with nothing written. Before, it went on to an archive, a review and a pull request with no change. On a slice the question also says what was read, and that a review whose pull request is not merged is not among it.
+- Where the PRD has no Epics yet, `/update-prd` names `/epics` as the next step. It ended without one.
+
+### Fixed
+
+- **`/update-prd` marks in the decision register which decisions the PRD uses**, and puts the register into its pull request. The list of unused decisions was wrong after every update (P7-10).
+- **`/brd-reconcile` and `/brd-interview` say to merge their pull request before `/update-prd`.** The command stood there with no wait.
+- **`/brd-reconcile` names `/prd-proposal` only after the PRD's update** where the slice has a PRD. Priced before it, a PRD still holds what the customer has just dropped.
+- The advice to read an updated PRD against the requirements by hand is gone from `/brd-reconcile`, `/brd-interview`, `/idea` and `/create-prd`. `/update-prd` still says `Not checked:`, with the reason, where the slice's allocation is not on the default branch or cannot be read; its review then reads no decision of the customer's either.
+
+## [3.114.1] — 2026-12-24
+
+Needs nothing from the other plugins' releases. Known defects, batch K10. Not run live; the changed commands were run alone, in bash and zsh.
+
+### Fixed
+
+- **Steps no longer fail in a shell set to protect files (`noclobber`)**: in `/prd-ground`, `/create-prd`, `/init-architecture`, `/prd-proposal` and `/brd-proposal`. In zsh, `/prd-ground` could not begin a new grounding file there either. `/epics` holds one such step still, which `workflows-core` 1.150.1 covers (NOCLOBBER-PLAIN).
+
 ## [3.114.0] — 2026-12-24
 
 Install with `workflows-core` 1.150.0, **on every machine that harvests one specs repository**. Small known defects, most of them on the way from a customer's document to a PRD. **None of this has been run live.** The texts were traced by reading, and the scripts and the git commands were run on scratch repositories.

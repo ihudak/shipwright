@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.151.0] — 2026-12-24
+
+Install with `product-workflows` 3.115.0. None of it has been run live.
+
+### Changed
+
+- **The lineage record of a BRD slice's PRD names the slice's requirement inventory beside its decision register**, so a requirement given later makes the PRD read as out of date. A PRD stamped before that is not reported as missing it; its next update adds it.
+- `document-lineage`'s `built-inputs` serves `/update-prd` on a BRD slice too: it names the requirements and the decisions that moved since the PRD was written.
+- Where a slice already has a PRD, the offer after a review names `/update-prd` with what has to be merged first; and after an update of a PRD that has no Epics yet, the next step is `/epics`.
+
+## [1.150.1] — 2026-12-24
+
+With `dev-workflows` 4.82.0, `product-workflows` 3.114.1 and `prose-style` 0.10.3; nothing breaks where one side lags. Known defects, batch K10. Not run live.
+
+### Fixed
+
+- **Steps no longer fail in a shell set to protect files (`noclobber`).** Claude Code carries that setting of your profile into each command it runs, and a file that `mktemp` has just made counts as one that stands. `run-flags` §7 now has every command that loads it write onto such a file with `>|`, save where a recipe refuses to overwrite on purpose (NOCLOBBER-PLAIN).
+
 ## [1.150.0] — 2026-12-24
 
 Install with `product-workflows` 3.114.0: beside an older `workflows-core`, a note that its `/brd-split` renews makes `/brd-interview` and `/brd-reconcile` recommend a new grounding run that changes nothing. None of it has been run live.

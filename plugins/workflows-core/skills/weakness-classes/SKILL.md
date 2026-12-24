@@ -29,7 +29,7 @@ Make one Bash call, with a timeout of 600000 ms:
 (
 out=; trap '[ -n "$out" ] && command rm -f -- "$out"' EXIT; trap 'exit 129' HUP
 out=$(command mktemp "<scratchpad>/dw-weakness-classes-XXXXXX" 2>/dev/null) || { echo 'weakness-classes: not run (no temporary file could be made)'; exit; }
-err=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/weakness-classes.py" <verb> --specs "${SPECS_PATH-}" <flags> 2>&1 > "$out"); code=$?
+err=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/weakness-classes.py" <verb> --specs "${SPECS_PATH-}" <flags> 2>&1 >| "$out"); code=$?
 if [ "$code" -ne 0 ]; then
   case "$err" in
     'weakness-classes: not run (usage: an unknown verb or flag, or a flag without its value)' | \

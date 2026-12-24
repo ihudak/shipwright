@@ -166,7 +166,7 @@ Each stop from here until the run's first edit takes back a branch Phase 3 cut, 
 ( i=$(command mktemp -t dw-index-XXXXXX) && trap 'command rm -f -- "$i"' EXIT && { command cp -p -- "$(git -C "<repo>" rev-parse --absolute-git-dir)/index" "$i" 2>/dev/null || command rm -f -- "$i"; } && export GIT_INDEX_FILE="$i" && git -C "<repo>" add -A -- ':/' && git -C "<repo>" write-tree )
 ```
 
-Record its output as `pre_edit_tree`, passed to no agent. Where it prints no tree id, stop before any edit.
+Record its output as `pre_edit_tree`, passed to no agent: each review-diff capture reads against it (Phase 6), and the revert puts the tree back to it (*When a fix is not small*). Where it prints no tree id, stop before any edit.
 
 **Write the regression tests, before any fix.** Write the run's `bugs` file: one entry per item, carrying its number, symptom, located cause, seam and expected behaviour. Dispatch `test-writer` once, in regression mode:
 
@@ -227,7 +227,7 @@ Keep its report in the run's `test_report` file. A first line `Bugs: unreadable 
 
 **Strip every probe first.** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' grep --untracked -n -F -e '[DEBUG-' -- <each file the change touches>`, each path single-quoted, each `'` it holds written `'\''`, since a `$` in a file's name expands without them, `--untracked` since the plain search leaves out a new file; exit `1` finds none, and any other but `0` is a search that failed, so read those files instead; strip each tagged line (`${CLAUDE_PLUGIN_ROOT}/references/bug-diagnosis.md` step 3's cleanup gate) before the diff is captured.
 
-**Capture the review diff** into the run's `diff` file, from `<repo>`, with **the review-diff capture**, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/review-diff.py"` (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, *The review-diff capture*). Where it exits other than `0` it captured nothing: show its error and stop, as `Diff: unreadable` does (below), dispatching nothing on it. The same holds each time this command captures the `diff` file.
+**Capture the review diff** into the run's `diff` file, from `<repo>`, with **the review-diff capture**, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/review-diff.py" --base <pre_edit_tree>` (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, *The review-diff capture*), the tree Phase 4 recorded before the first edit, so that no untracked file that stood there before it, the user's or one the baseline's run left, reads as part of the fix. Every capture this command makes, Phase 5's among them, takes the same `--base`. Where it exits other than `0` it captured nothing: show its error and stop, as `Diff: unreadable` does (below), dispatching nothing on it. The same holds each time this command captures the `diff` file.
 
 **Dispatch the review:**
 
@@ -348,7 +348,7 @@ Keyed runs only, and only where Phase 8 committed: a block records the commit Ph
 > ### Review
 > [first, from the run's model_routing block: Class MODERATE, fixed by /fix. Models: briefed on <current_model>; coded on <implementation_model>; reviewed on <review_model> — then any §2 or §2.1 fallback its notes name; under run_flags.enforced_model, Model routing: bypassed — enforced <id> (flag|env) in place of the models. Then each round: verdict, then its triage line (workflows-core:finding-triage § Reporting); the accepted open findings and the reason, where accepted]
 > ### Suite
-> [the verify's Status, its regressions and new failures, the fix attempts made; the accepted failures and the reason, where accepted]
+> [the verify's Status, its regressions and new failures, the fix attempts made; the accepted failures and the reason, where accepted; then this line: No lint, type-check or build was run beyond what the repro and the tests do themselves: the repository's own checks say whether those pass.]
 > ### Branch / PR
 > [the branch, continued or cut and from which base; the commit; the push and pull-request line code-handoff §3.1 gives; implementation.md: the block written, or why none; each follow-up ticked, and each that could not be, with why]
 > ### Deferred items
@@ -406,7 +406,7 @@ The item is named in the report with what was found and the command to run, `/de
 
 ## Invariants
 
-- **Light by construction.** No classification, plan, plan approval, exploration agent, scan fan-out, `risk-planner`, resume, stash or run-state file, and no agent that edits documentation, instructions or memory. A run that would need one is `/dev-workflows:implement`'s.
+- **Light by construction.** No classification, plan, plan approval, exploration agent, scan fan-out, `risk-planner`, resume, stash or run-state file, no lint, type-check or build of its own, which the report says (Phase 10), and no agent that edits documentation, instructions or memory. A run that would need one is `/dev-workflows:implement`'s.
 - **One question before the first edit** (Phase 2), save Phase 0's, Phase 1's and Phase 1b's own, the baseline's failure question and, where no file is written before them, Phase 4's *Not writable before the fix* questions and Phase 5's `### Decision` questions; nothing in `<repo>` changes before **Fix it**.
 - **The regression test is written from the bug, before the fix** (Phase 4), and counts as proof only once it has failed on the unfixed code: the red check (Phase 7) — a test that never failed is named, never counted.
 - **Nothing the run wrote runs before the review clears** (`${CLAUDE_PLUGIN_ROOT}/references/bug-diagnosis.md`, *When a run may happen*): before the first edit, the repro and the baseline on the working tree; probes only in a scratch checkout of `HEAD`; after the review, the repro re-run, the red checks and the verify.

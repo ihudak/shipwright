@@ -115,7 +115,7 @@ A change that touches both code and docs is `/dev-workflows:implement`'s, not ei
 
 ## Where each command writes
 
-**In the documentation repository.** *Asks to push* means one question at the end: it pushes the branch and, on GitHub or GitLab, opens the pull request; elsewhere it prints the draft. No command merges.
+**In the documentation repository.** *Asks to push* means one question at the end: it pushes the branch and, on GitHub or GitLab, opens the pull request, [as a draft](commands/document.md#a-draft-pull-request) where a blocking problem is left; elsewhere it prints the text for you to open one. No command merges.
 
 | Command | Writes | Commits | Pushes |
 |---|---|---|---|
