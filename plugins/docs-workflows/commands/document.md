@@ -504,7 +504,7 @@ Ask about:
     ```
     No option is marked, since only the operator knows which directory here outlives the session. *Enter another directory* asks for an absolute path in plain text. A free-text answer that is an absolute path is taken as that path; any other is no answer, and the question is asked again, never written through. Test the path, each `'` it holds written `'\''`:
     ```bash
-    p='<path>'; r=$(cd -- "$p" 2>/dev/null && pwd -P); case "$p" in /*) ;; *) r=;; esac
+    p='<path>'; r=$(builtin cd -- "$p" >/dev/null 2>&1 && builtin pwd -P); case "$p" in /*) ;; *) r=;; esac
     case "$r/" in /|/tmp/*|/private/tmp/*) false;; *) test -w "$r" && ! git -C "$r" rev-parse --show-toplevel >/dev/null 2>&1;; esac && printf '%s\n' "$r"
     ```
     It prints the directory, resolved, and exits 0 where the path is absolute and names a directory this run can write, neither `/tmp` nor under it, and in no git repository, where these files would be somebody's uncommitted change. On any other exit say what the path has to be, and ask for one again. `<drafts dir>` is then `<the directory printed>/<the PRD folder's name>`, so that two PRDs' drafts never share a file, and `<screenshot_staging_dir>` is its `Doc screenshots/`. Make it with `command mkdir -p -- '<drafts dir>'` before the first write into it, an agent's among them; every command that names it or the PRD folder single-quotes it, each `'` it holds written `'\''`. Where the folder passed the test and a later write into it fails all the same, put this question then, and write there.

@@ -439,7 +439,7 @@ copies there, which no check reads.
   ```
   No option is marked, since only the operator knows which directory here outlives the session. *Enter another directory* asks for an absolute path in plain text. A free-text answer that is an absolute path is taken as that path; any other is no answer, and the question is asked again, never written through. Test the path, each `'` it holds written `'\''`:
   ```bash
-  p='<path>'; r=$(cd -- "$p" 2>/dev/null && pwd -P); case "$p" in /*) ;; *) r=;; esac
+  p='<path>'; r=$(builtin cd -- "$p" >/dev/null 2>&1 && builtin pwd -P); case "$p" in /*) ;; *) r=;; esac
   case "$r/" in /|/tmp/*|/private/tmp/*) false;; *) test -w "$r" && ! git -C "$r" rev-parse --show-toplevel >/dev/null 2>&1;; esac && printf '%s\n' "$r"
   ```
   It prints the directory, resolved, and exits 0 where the path is absolute and names a directory this run can write, neither `/tmp` nor under it, and in no git repository, where these files would be somebody's uncommitted change. On any other exit say what the path has to be, and ask for one again. `<drafts dir>` is then `<the directory printed>/<the PRD folder's name>`, so that two PRDs' drafts never share a file. Make it with `command mkdir -p -- '<drafts dir>'` before the first write into it, an agent's among them; every command that names it or the PRD folder single-quotes it, each `'` it holds written `'\''`. **A file the run appends to starts as the PRD folder's**: before the first write there of `release-notes.md` or of the gaps file, where `<drafts dir>` holds none of that name and the PRD folder does, `command cat -- '<the PRD folder>/<name>' > '<drafts dir>/<name>'`, so that the file to copy back is whole. A note that stands in `<drafts dir>` alone bounds no run: Phase 3 reads the PRD folder's `release-notes.md`. Where the folder passed the test and a write into it fails all the same, put this question then, and write there; a *Cancel* once the draft is rendered prints it in the stop's message, since nothing else holds it.
@@ -967,7 +967,7 @@ Outside that one case there is no question to ask and no option that replaces th
    ```
    ## Release-notes draft — <KEY>
    - Appended to: <drafts dir>/release-notes.md, under <version | Unreleased> → <## Breaking changes | ## Feature updates | ## Fixes>
-   - Copy into the PRD folder: <release-notes.md | release-notes.md and <KEY>-implementation-gaps.md>, from <drafts dir>, since <the PRD folder> cannot be written here. Copy into it where it can be written, and commit; where a file there has changed since this run, carry over only what this run added, its `superseded by` marks among it. Until then no command reads this note, a later /release-notes included. — only where the two folders differ; omit the line otherwise
+   - Copy into the PRD folder: <release-notes.md | release-notes.md and <KEY>-implementation-gaps.md>, from <drafts dir>, since <the PRD folder> cannot be written here. Where that folder can be written, compare each with the file there first: where that one holds anything this one lacks, such as a note that landed meanwhile or since an earlier run into this directory, carry over only what this run added, its `superseded by` marks among it; otherwise copy it whole. Then commit. Until then no command reads this note, a later /release-notes included. — only where the two folders differ; omit the line otherwise
 
    ### Phase handoff
    [step 1a's §4.1 outcome line, with §4.1's **advisory** <downstream-clause>, and the paths it lists
