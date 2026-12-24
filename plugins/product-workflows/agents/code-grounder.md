@@ -32,7 +32,7 @@ agent returns is a capability inventory.
 repo_path: <absolute path to a local clone, e.g. /workspace/<repo-name>>
 commit:    <the commit SHA every finding must be pinned to>
 claims:
-  - id:   <the requirement identifier as the caller supplied it — BR#n, AC#n, FR#n, or US#n>
+  - id:   <the requirement identifier as the caller supplied it — [BR#n], [AC#n], [FR#n], or [US#n]>
     text: <the requirement's premise, verbatim or closely paraphrased>
 refresh:
   pull: false   # default false — grounding checks a pinned commit, not the tip; a caller that
@@ -154,7 +154,7 @@ of theirs would otherwise run in its place and could print into what you read; g
 below — the complete return, exactly what you return without `result_path`, every finding and every field
 of it, whatever its `status` — written to `result_path` with `Bash`, never abbreviated into the receipt. Write
 it to a temporary file beside `result_path` (its name with `.tmp` appended) and rename that file into
-place with `mv`, so a reader never sees half a result. Write it with one `Bash` call: a heredoc whose delimiter is quoted (`<<'RESULT_EOF'`, a delimiter that occurs nowhere in the content, so the shell expands nothing) into the temporary file, never an `echo` or an unquoted heredoc, which would expand the `$`, backticks and quotes evidence text carries and break the return; then `mv` it into place. Your reply is then only the receipt:
+place with `mv`, so a reader never sees half a result. Write it with one `Bash` call: a heredoc whose delimiter is quoted, so the shell expands nothing, and is `RESULT_EOF_` with the characters between the last two dots of `result_path` behind it (`<<'RESULT_EOF_<those characters>'`), which were drawn for this dispatch, so that no line you quote can end it, into the temporary file, never an `echo` or an unquoted heredoc, which would expand the `$`, backticks and quotes evidence text carries and break the return; then `mv` it into place. Your reply is then only the receipt:
 
 ```yaml
 status: <the status of the return you wrote>
@@ -175,7 +175,7 @@ repo_path: <absolute path as received>
 commit: <the resolved commit this run grounded against>
 findings:
   - id: CG#<n>
-    claim: <the requirement id as given — BR#n, AC#n, FR#n, or US#n> — <the claim text as given>
+    claim: <the requirement id as given, in its brackets — [BR#n], [AC#n], [FR#n], or [US#n]> — <the claim text as given>
     verdict: CONFIRMED | AMENDED | REWRITTEN | FALSE-FRIEND | NOT-PROVABLE   # never SUPERSEDED — never emitted by a grounder; only a re-grounding run marks a finding SUPERSEDED, writing its prior_verdict (workflows-core:grounding-format §2)
     evidence:
       - path: <relative to repo_path>   # omit only on an entry stating a search that found nothing, its note saying what was searched and where

@@ -8,7 +8,7 @@
 
 **Default.** Unset. There is no default path.
 
-**Unset, unreadable, or holding no `.md` file.** A silent, non-blocking fall-through to the baseline alone. Nothing is printed beyond the review's `Rules:` line, which reads `baseline`.
+**Unset, unreadable, or holding no `.md` file but a `README.md`.** A silent, non-blocking fall-through to the baseline alone. Nothing is printed beyond the review's `Rules:` line, which reads `baseline`.
 
 **Layout.** A flat directory of `.md` files. A file whose name matches a baseline file (`word-list.md`, `terminology.md`, …) layers over it; a file matching none is an additional rule source; a first line of `<!-- prose-style: replace -->` replaces the baseline file of the same name. [The overlay](overlay.md) has the whole precedence table.
 

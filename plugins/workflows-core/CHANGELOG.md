@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.135.3] — 2026-12-24
+## [1.136.1] — 2026-12-24
 
 On its own; nothing breaks where one side lags.
 
@@ -19,6 +19,36 @@ On its own; nothing breaks where one side lags.
 - **A hook's words are left out where they could be another program's**: a line that repeats a word of a command line git ran in the call; a shell's message that a command was not found or not run, with what stands ahead of it, save one about the hook's own file; and all of them, with a line that says so, where a command that holds a shell variable failed in the same call, where a git that your hook started without git's environment reports that a program failed, and where git's record breaks off. What stays possible is a hook that prints a password in another form than the command line has it, and a program that works, whose words then stand beside the hook's.
 - Where git keeps no record, before 2.22 or with no temporary folder to write to, and for calls that only read, a line is taken for git's by its first word, `fatal:` or `error:` say, and a hook's words are not shown. A program that begins its message so, and repeats a password there, is not caught.
 - git writes the record through `GIT_TRACE2_EVENT`, so where you send those events somewhere yourself, these calls' do not arrive there. The record is in a folder only you can read and is removed when the call ends. A run that is killed (SIGKILL) leaves it until a later run removes it. Where git starts its own file-system monitor in such a call, the run starts that once more, without the record.
+
+## [1.136.0] — 2026-12-24
+
+Update `dev-workflows`, `product-workflows` and `security-workflows` with this release: they save texts through the script it changes. Nothing stops where one side lags. From the full review of the family, first wave; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: no document can end the shell text in which a run saves an answer or an agent's result.** The end mark was a fixed word, so a line of a customer's requirement, a file an agent reads or a scanned source could end the text, and the shell ran the lines after it. `run-folder.py` now draws a random mark for each session. A run you stopped before the update resumes as before (HEREDOC).
+- **SECURITY: a date or a time in a `/conformance` or an implementation record is checked before a command uses it.** One that held `$(…)` ran. A conformance record whose date is not in the form `YYYY-MM-DD` is named as malformed (D4-5).
+- **SECURITY: the text of the pull request that `/init-architecture`, `/promote-decisions` or `/apply-decisions` opens is written with the Write tool**, never in a shell text that one of its lines could end (HEREDOC).
+- **SECURITY: the shared rules for recording what a scan read check the branch or commit the agent names, and quote it** (final review).
+
+### Changed
+
+- **The Epic list tells a finished document from a draft and from one that was never handed off**, and leaves out the Epics the run has finished. `/design` and `/specify` use it to offer you the handoff that is left (D3-1, P9-3, P9-4).
+- **A PRD-level specification counts as an input of its Epics' specifications.** One that reaches the default branch while `/specify` or `/update-spec` works on an Epic is named (P9-1).
+- After `/idea` over a folder that holds a PRD, the next step named is `/update-prd`; after `/update-spec` on a PRD, `/update-spec` for each Epic's specification the change reaches (P7-7, P9-1).
+- `question-planner` counts the findings of merged questions, and keeps a question that only the customer can answer (P4-1, P4-5).
+
+### Fixed
+
+- **The line that says how to resume a stopped run keeps the options you typed** (P3-8, D3-13).
+- **A review finding you deferred, or ticked off later, no longer makes the documents built on that specification or Epic ask about a change** (review of P9).
+- A third branch of one name gets a number. The commands that follow this rule used to fail there (D1-10).
+- A branch deleted on origin is recognised in every language of git (D4-11).
+- The rule by which `/prd-ground`, its verifier and the customer prove a clone unchanged compares with the commit, so a staged change shows, and works where the repository holds a file named `HEAD` (P3-5).
+- The description of a picture that was replaced since is replaced with it (review of P7).
+- A drafted ADR has its title and its rejected alternatives filled in, keeps no placeholder of the template, and no longer says that its pull request changes the glossary (P11-8, P11-9).
+- An ADR without an `id:` has one name everywhere: the `ADR-0004` that opens its file's name, else the whole name (P11-10).
+- The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
 
 ## [1.135.2] — 2026-12-24
 

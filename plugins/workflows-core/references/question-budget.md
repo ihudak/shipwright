@@ -53,9 +53,10 @@ A question is put to a person only where all three hold:
 3. no other open question in the registry asks the same substance — otherwise it is merged (§5).
 
 A question that fails the first is **dropped**, with its reason, which the end-of-sitting list
-(§10) and the run's final report both show, and which can be undone there; never silently. A fact
-the run can read is read, never asked (`workflows-core:grilling-technique`, *Fact-vs-decision
-split*).
+(§10) and the run's final report both show, and which can be undone there; never silently. A held
+`[C]` a requirement defect or a rejected row raised never fails it: only the customer can answer it.
+A fact the run can read is read, never asked (`workflows-core:grilling-technique`,
+*Fact-vs-decision split*).
 
 **The budget is never a reason.** A question that passes the test is not dropped, applied, tabled
 or answered to fit a sitting: one over the budget waits in the registry for a later sitting (§3).
@@ -121,7 +122,7 @@ And for every question:
 
 After a round's questions are generated and tagged, and before the first is asked, questions that
 ask the same substance are merged into one, which cites every `[BR#n]` and every finding the merged
-ones cited. Identical text is the easy case; the same substance in other words is the one that
+ones cited, and, on a `[C]`, asks about every requirement defect and rejected row they asked about. Identical text is the easy case; the same substance in other words is the one that
 matters. The planner proposes each merge with its reason, the caller records it (`merge`, §12), and
 the end-of-sitting list shows it, where it can be undone (§10). A merged question takes the answer
 of the question it was merged into.
@@ -131,7 +132,8 @@ of the question it was merged into.
 - **Never a carried question**, on either side of a merge, and never into a question that is not
   open (§8, *Reach*). A question whose substance a carried question already asks is dropped
   instead, its reason `already asked as <round>/<position> in a sent package`, so it never reaches
-  the customer twice; the customer's answer to the carried question is applied to the rest like any
+  the customer twice, and each requirement defect and rejected row it asked about is added to the
+  carried question's entry; the customer's answer to the carried question is applied to the rest like any
   other answer (§8).
 
 ## 6. Ranking
@@ -295,9 +297,11 @@ run shows what the sitting closed without asking it singly (`sitting-list`, §12
 - the rows confirmed in a table.
 
 It asks **once**: all correct, or name the ones — or a whole group — to reopen. A reopened question
-is open in the registry again, and so is every answer applied from its decision, in turn; an undone
-merge or drop reopens the question it closed. **A question the person names to reopen here, or as
-an exception to a table (§9), is put singly in its turn**: for the rest of the run no later plan
+is open in the registry again, and so is every answer applied from its decision, in turn; a question
+its answer narrowed or re-tagged goes back to how it stood — save a re-tagged one the person has
+answered since, whose answer stands — and one closed since in the narrowed words is reopened too; an
+undone merge or drop reopens the question it closed. **A question the person names to reopen here,
+one closed in narrowed words that is reopened with it, or an exception named to a table (§9), is put singly in its turn**: for the rest of the run no later plan
 records it applied or puts it in a table, no strategic answer closes it through its coverage
 (§8 step 1), and the applier is never given it after a later answer (§8 step 2), so what the person
 asked to answer is never closed again without being asked.
@@ -356,7 +360,7 @@ on it, and every merge, drop, reopen or rank that names it.
 
 **Its exits.** 0: it ran. 3: it refused the caller's input — rebuild the input and send it once
 more; a second refusal is reported as a defect of the run, the question left as it was. 2: the
-registry is absent, unreadable or invalid — the run asks nothing more, writes every answer already
+registry is absent, unreadable or invalid, or cannot be locked or written — the run asks nothing more, writes every answer already
 given, and names the registry as the cause in its final report. 4, from `account` only: the account
 does not close (§11).
 

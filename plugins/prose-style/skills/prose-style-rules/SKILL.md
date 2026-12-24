@@ -43,7 +43,7 @@ This is also the path `/prose-style-refresh` asks this skill to resolve on its b
 3. Nothing — the baseline alone.
 
 A candidate resolves only when it is a readable directory holding at least one `.md`
-file.
+file other than `README.md`, which is never a rule source.
 
 ### 2. Merge
 

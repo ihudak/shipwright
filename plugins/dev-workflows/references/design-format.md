@@ -47,7 +47,7 @@ BRD-route slice, `idea.md` or `prd.md` in an idea-route PRD folder, `epic.md` in
 and passes over `kind: design`, so the carrier is never this file. The filename is `design.md` and
 carries no key: the folder supplies identity, the filename supplies kind.
 
-**The lineage record.** `/design` adds `upstreams:` — and, where an operator accepted a moved input, `accepted:` — to this frontmatter after writing the file (`workflows-core:document-lineage` §1): the exact version of the `specification.md`, the ARDs and the `epic.md` the design was built from, and, where the design holds `## Threat review` (section 15), of each `threat-model.md` the run read. **A rewrite keeps every frontmatter key it does not author** — those two blocks, which `/design` re-stamps itself, and any key of the user's own — in place and unchanged.
+**The lineage record.** `/design` adds `upstreams:` — and, where an operator accepted a moved input, `accepted:` — to this frontmatter after writing the file (`workflows-core:document-lineage` §1): the exact version of the `specification.md`, the ARDs and the `epic.md` the design was built from, and, where the design holds `## Threat review` (section 15), of each `threat-model.md` the run read. **A rewrite keeps every frontmatter key it does not author** — `accepted:`, which `/design` re-stamps itself, and any key of the user's own — in place and unchanged, save `upstreams:`: its first write leaves that block out, and the stamp puts it back once the review is over, so a design whose run stopped in between reads as a draft (`/design` Phase 0 step 4).
 
 ## Header
 
@@ -370,7 +370,8 @@ Where grounding was OFF and no `known-weakness` challenge was raised, nothing in
 review` section plus new `- [ ]` open questions on the spec. When the spec is `Published: yes`,
 annotate only — never mutate existing `[Uxx]` / `[ACxx]` / `[TCxx]` IDs (those route through the specs
 repo's human change-management). This design doc's **Requirements coverage** cross-references those
-spec edits.
+spec edits. Each edit that adds or ticks a `- [ ]` also sets the specification header's
+`- **Open questions**:` to the number of `- [ ]` items the file then holds.
 
 **A specification open question the design answers.** Where the answer changes no requirement text,
 tick the `- [ ]` and record the answer under it. Where it adds or changes requirement text — an
@@ -381,6 +382,18 @@ requirement it bears on, where it bears on one, `proposed-change` in **Requireme
 design proceeds on its proposal. That differs from an engineering unknown the design cannot settle,
 which is pushed onto the specification and waited on (section 13): here the design has an answer,
 and only its adoption is the owner's.
+
+## Archiving before a rewrite
+
+A `/design` run that starts afresh over a `design.md` copies each existing copy into
+`<feature-folder>/revisions/` before its first write, once the user has agreed (`/design` Phase 1 step
+2) — in the form `/product-workflows:specify` archives a specification in: `<default-ref>`'s, read with
+`git -C "$SPECS_PATH" show "<default-ref>:./<feature-folder>/design.md" 2>/dev/null`, as
+`design_<YYYYMMDD>.md`, and the working tree's, where it differs or `<default-ref>` holds none, as
+`design_<YYYYMMDD>-worktree.md`, each taking the first free `-2`, `-3`, … form where its name is taken —
+**unless a file in `revisions/` already holds exactly that content**, byte for byte, which then stands
+as its archive. A resumed or revised design is edited in place, and archives nothing. Where a copy fails,
+the run stops before writing anything: `DESIGN_ARCHIVE_FAILED: could not archive <feature-folder>/design.md to <archive path> (<error>). This folder's design.md was not touched — /design never overwrites a design it has not archived. Make revisions/ writable, then re-run '<the command as typed>'.`
 
 ## Provenance
 
