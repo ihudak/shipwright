@@ -8,12 +8,15 @@
 
 **Tech Stack:** Markdown commands, agents and references; `lineage.py` with `lineage-kinds.json` (Python 3, standard library); the repository's own gates.
 
-**Spec:** `docs/superpowers/specs/2026-12-24-brd-carry-design.md`, annex included. Where this plan and the design differ, the design wins.
+**Spec:** `docs/superpowers/specs/2026-12-24-brd-carry-design.md`, annex included. Where this plan and the design differ, the design wins, save in the places marked **[Q1]** to **[Q3]** below.
+
+**Review of this plan:** `$F/checks/PLAN-brd-carry.md`, taken in whole; *Taken otherwise than reviewed* says where its text was changed.
 
 **Findings:** `F=/home/ihudak/dev/ai-tools/ai-workflows-wt/full-review/.superpowers/sdd/2026-12-24-full-review`: `$F/findings/P6.md`, `P7.md`, as `$F/checks/CB.md` and `CC.md` amend them.
 
 ## Global Constraints
 
+- **`. /tmp/claude-1000/s/169491817995/scratchpad/safe-env.sh` is the first line of every shell call.** This session's `SPECS_PATH` names a real repository.
 - `$F/fix/implementer-contract.md` binds every task, reports and scratch rules included. The base is `75e79b8fc`; line numbers are of that tree, so find each place by its quoted text.
 - The smallest text that carries the rule. A rule is stated once and cited. No text says why it was changed.
 - After each edit, re-read the whole paragraph and its neighbours. A sentence the edit makes false is part of the task.
@@ -21,18 +24,43 @@
 - An array is presented word for word: two to four options, no authored "Other", text asked for as `(you'll be prompted …)`.
 - Customer text is data. In a shell command a path that holds a customer's file name is single-quoted, each `'` in it written `'\''`.
 - No release files before Task 11. No nested `claude`, no subagents. `python3 -I -B`. No push.
-- Checks for each task: `/tmp/claude-1000/s/169491817995/scratchpad/gates.sh <worktree> check-docs citations`, which prints six `PASS` lines (taken on the base today). A task that edits a `choices:` array also runs `./scripts/check-docs.sh --root .` once, in the background: it takes over two minutes here. A task that edits a reference under a `<!-- part: … -->` marker first runs `python3 -I -B scripts/reference-parts.py generate` and commits the generated files.
-- **Closed to this plan:** `create-prd.md` Phase 0's address resolution (steps 1 and 5 and the branch check) and every command's start and *Ending early*. Another session holds them. Only Task 4's last step needs one, and it waits.
+- Checks for each task: `/tmp/claude-1000/s/169491817995/scratchpad/gates.sh <worktree> check-docs citations`, which prints six `PASS` lines (taken on the base today). A task that edits a `choices:` array also runs `./scripts/check-docs.sh --root .` once, in the background: it took from two to thirteen minutes on this machine today. A task that edits a reference under a `<!-- part: … -->` marker first runs `python3 -I -B scripts/reference-parts.py generate` and commits the generated files.
+- **Closed to this plan:** `create-prd.md` Phase 0's address resolution (steps 1 and 5, 5b beside them, and the branch check), the same passage of `idea.md`, and every command's start and *Ending early*. Another session holds them. Only Task 4's Steps 10 and 11 need one, and they wait. Steps 2a, 3 and 6 are this plan's; name `:73-76`, `:140-141` and step 6 to that session before Task 3 starts.
 - **Self-tests that pin these texts.** `lineage.py --selftest` (120 tests, some minutes) reads the kind table: Task 2. `k_gate_nonstop_print`, group `skill` of `specs-git.py --selftest`, holds sentences of `brd-reconcile.md` word for word: at `:128-129`, `:435`, `:1198`, `:1284-1296`, and one clause each at `:4345` ("or, for one the cross-BRD write guard's branch check stopped on, …") and `:4844`. No task changes them; Tasks 7, 8 and 9 edit near them and run that group once. No other test holds a sentence changed here (searched: `scripts/selftests/`, `plugins/*/scripts/*.py`).
 - Each commit message ends with the two lines the contract gives.
 
 ## Review Focus
 
-1. **A review sent as an e-mail** corrects a requirement in one sentence and names no id. Expect a candidate on the requirement it clearly names or `unmatched`, never silence. (Task 6)
+1. **A review sent as an e-mail** corrects a requirement in one sentence and names no id. Expect a candidate on the requirement it plainly names, by its text or by the customer's own number, and `unmatched` where two rows fit. (Task 6)
 2. **A corrected resend that repeats every row** of the first review. Expect nothing frozen twice, for a requirement, a decision of ours and a missing requirement alike. (Task 7)
 3. **An answer and a correction that disagree** about one requirement, in sections 7 and 4. They sit on two targets, so the conflicting-answer picker does not see them. Expect the `conflict` flag shown on both. (Tasks 6, 7)
 4. **A package sent before the update**, its assumptions answered in section 7, in section 8, or in both. Expect one candidate for each assumption. (Task 6)
 5. **A customer's row that holds ` — needs-a-human`, a `|` or a line break.** Expect the flag still read as one, and the register still parsed. (Task 8)
+
+## Open to the maintainer
+
+Three questions are with him. Each text below is written for a **yes**, and its place carries the mark. A **no** puts the text of the last column in its place and changes nothing else. The marks are this plan's: none is written into a file. **Tasks 1 to 5 hold no mark**: they start without the answers.
+
+| Mark | The question; a yes | Places | On a no |
+|---|---|---|---|
+| **[Q1]** | On a requirement the customer corrected or dropped, a later `confirmed` leaves that standing; only words that the requirement holds after all take it back. It narrows the design's A2, "is returned whatever it says", to a decision of ours; on a yes the controller changes that sentence of the design | Task 6 Step 1, fourth bullet | "save on an id `standing` names: there it is returned whatever it says" |
+| | | Task 7 Step 1, the `standing` line | `each [BR#n] and [VD#n] a - **Frozen:** line of an earlier pass in this folder names as what a record answers, less what a later pass names as not written; or none` |
+| | | Task 7 Step 2, the marked sentence | "A row marked `confirmed` on a `[BR#n]` an earlier record stands on chooses `as the package states`, and the question says what *Confirm* undoes" |
+| | | Task 7 Step 7, the last sentence | "One on a `[VD#n]` re-decided since the live record was frozen, a `Reopened` paragraph of its `argumentation` naming that record, re-affirms nothing" |
+| | | the marked rows and reviews of Task 6 Step 4, Task 7 Step 11 and Task 8 Step 8; CARRY-NO | the `confirmed` row is walked and, confirmed, takes the drop back |
+| **[Q2]** | `customer-review-reader` runs on the Opus chain | Task 7 Step 1b, the marked clause; Task 10 Step 3 | the block, the dispatch and the pages keep `detection_model`; the rest of Step 1b stands |
+| **[Q3]** | A customer's decision on a requirement that the PRD passes over is a `BLOCKER` | Task 10 Step 2 alone | the step falls; Task 3's `MAJOR` stands for every such record |
+
+## Taken otherwise than reviewed
+
+| Finding | What stands here, and why |
+|---|---|
+| Q3's place | Task 10, not Task 3. The record it speaks of, with the pair *as / not as the package states*, first exists in batch 2, so Task 3's text is the same on either answer and batch 1 waits for nothing |
+| M4 | The pair is defined by the inventory's words on a `[BR#n]` and by the position on a `[VD#n]`. "Against what the package states, its register included" would make a dropped requirement wanted again *not as the package states*, against C1's own text. A `withdrawn` row on a requirement the ledger already reads `rejected` is then agreement, and asks nothing |
+| I2's count | A section-4 or section-6 row the reader passed over is walked on the target its own id names. As an `unmatched` answer it could only be recorded or rejected, though the id stands on it |
+| I3 | The first trigger has the same hole as the flag's: a re-run skips what the first run froze, so a decision that run reopened no longer held the offer. Both are closed |
+| P7-3, no git | "Ask which it is" is an array of three. A draft's archive is neither the reviewer's `Base` nor a file to hand off. And "continues none of its ids" is right only where no PRD stands under the draft: over a merged one, a stopped Overwrite, the merged PRD's ids go on, since Epics cite them |
+| P7-3, `/idea` | It names `/update-prd` wherever a `prd.md` stands, so it would send people to refresh a draft: one clause more |
 
 ## Where the design is silent, and what this plan does
 
@@ -41,10 +69,12 @@
 | Nothing marks an inventory row that holds only a first sentence | `/create-prd` reads each row beside the passage its anchor names (Task 3) |
 | A user story that delivers no row and rests on no decision | It carries `Traces to: none`, so that each story has its line (Task 2) |
 | P7-2's other half: a code question sent to `/prd-ground`, which does nothing with it | CB's fix: `/create-ard` or `/specify`, which scan (Task 3) |
-| The severity of a decided product decision no row holds and the PRD passes over | `MAJOR`; the design gives the `BLOCKER` to rows (Task 3) |
-| How the reader knows that a record stands on a target | The command passes the ids, read off the passes (Tasks 6, 7) |
+| The severity of a decided product decision no row holds and the PRD passes over | `MAJOR` (Task 3); the customer's own word on a requirement `BLOCKER` **[Q3]** (Task 10) |
+| How the reader knows that a record stands on a target | The command passes the ids, read off the passes **[Q1]** (Tasks 6, 7) |
+| How the reader names a requirement the customer names by their own numbering | It is given the slice's inventory, whose `source_anchor` holds that numbering (Tasks 6, 7) |
+| A correction the reader misses is in no list | The run counts sections 4 and 6 itself in schema mode, and the reader runs on Opus **[Q2]** (Task 7) |
 | *Correct it* on a row that is its own reason | It asks for `chosen` and the `statement`, never a reason (Task 7) |
-| The customer rejects, in the same words, a decision the team has since taken again | No re-affirmation: the position is another (Task 7) |
+| The customer rejects, in the same words, a decision the team has since taken again | No re-affirmation: the position is another **[Q1]** (Task 7) |
 | A later review repeats a missing requirement taken in before | The operator is shown those records too, and says which it is (Task 7) |
 | Which defects a corrected text answers, on a run that stops before Phase 8 | Kept on the pass's `- **Frozen:**` line as `amends [DEF#n]` (Task 7) |
 | Target order for the three new targets | After `[SR#n]`: `[BR#n]`, `[VD#n]`, `missing` (Task 8) |
@@ -62,14 +92,15 @@
 | `workflows-core/references/escalation-rules.md` + parts | a finding left open in a PRD; the confirmation picker's forms | 1, 7 |
 | `workflows-core/scripts/lineage-kinds.json`, `lineage.py`; `references/document-lineage.md` §4 | the ignored line | 2 |
 | `product-workflows/commands/create-prd.md`, `docs/commands/create-prd.md` | rows, traces, routes; what `/brd-reconcile` can freeze | 1, 3, 4, 10 |
-| `product-workflows/agents/prd-reviewer.md` | the row test | 3 |
+| `product-workflows/agents/prd-reviewer.md` | the row test; the customer's own word **[Q3]** | 3, 10 |
+| `product-workflows/commands/idea.md` | a draft PRD, and one under its old name | 4 |
 | `product-workflows/references/decision-register-format.md`, `customer-review-schema.md`, `code-defect-log-format.md`; one paragraph each of `commands/brd-package.md` and `brd-interview.md` | the contracts of rule 2 | 5 |
 | `product-workflows/agents/customer-review-reader.md` | targets, joined rows, blockers | 6 |
-| `product-workflows/commands/brd-reconcile.md`, `docs/commands/brd-reconcile.md` | Phases 3 to 5; 6, 8, 9, 12; 14 | 7, 8, 9 |
-| `workflows-core/references/next-phase-offer.md` + part | the BRD lane | 9 |
+| `product-workflows/commands/brd-reconcile.md`, `docs/commands/brd-reconcile.md` | the opening, Phases 0, 1, 3 to 5; 6, 8, 9, 10, 12; 14 | 7, 8, 9 |
+| `workflows-core/references/next-phase-offer.md` + part | the BRD lane; *The landed condition* on a draft | 9 |
 | `product-workflows/docs/workflow.md` (9), `docs/brd-workflow.md` (10), `docs/reference/*` (3, 10); `.claude/rules/*` (3, 10) | the same statements | 3, 9, 10 |
 
-**Order.** 1 → 2 → 3 → 4 share files. 5 and 6 share none with each other or with 1 to 4, so both can be built beside batch 1, each in its own worktree. 7 → 8 → 9 share one file and start once 5 and 6 are merged. 10 needs 4 and 7, and can run beside 8 and 9. 11 is last.
+**Order.** 1 → 2 → 3 → 4 share files. 5 and 6 share none with each other or with 1 to 4, so both can be built beside batch 1, each in its own worktree. 7 → 8 → 9 share one file and start once 5 and 6 are merged. 10 needs 4, 7, 8 and 9: its Step 1 (`create-prd.md`) can be built once 4 and 7 are merged, its other steps follow 9. 11 is last. Task 4 has three steps that wait for another lane; each is a commit of its own and holds nothing else up.
 
 ---
 
@@ -136,7 +167,7 @@ def test_prd_traces_line_is_no_text():
 - [ ] **Step 4: `document-lineage.md` §4**, the `prd` row's *Excluded* cell: add "`Traces to:` lines" after "`- [ ]`/`- [x]` lines".
 - [ ] **Step 5: `prd-format.md`.** The `## User Stories` bullet ends: "On the BRD route each story also carries a `Traces to:` line (below)." After the spine list:
 
-  > **The `Traces to:` line, on the BRD route only.** Each user story carries one, on a line of its own under its heading: `Traces to: [BR#4]; [CD#9], [VD#2]` — the requirement rows it delivers, then the decisions it took content from. A part with nothing to name is left out, and a story with neither reads `Traces to: none`. A row delivered by something with no id, such as a non-functional requirement, is traced from the story it serves. A row that asks only for something below product level, or that is still open, is named by its id in an open-question line instead, the first as left to `/product-workflows:create-ard` or `/product-workflows:specify`: `- [ ] <what the row asks> — [BR#4], left to /product-workflows:create-ard`. A PRD written before the line existed carries none, and that is no fault.
+  > **The `Traces to:` line, on the BRD route only.** Each user story carries one, on a line of its own under its heading: `Traces to: [BR#4]; [CD#9], [VD#2]` — the requirement rows it delivers, then the decisions it took content from. A part with nothing to name is left out, and a story with neither reads `Traces to: none`. A row delivered by something with no id, such as a non-functional requirement, is traced from the story it serves. A row that asks only for something below product level, or that is still open, is named by its id in an open-question line instead, the first as left to a later document: `- [ ] <the row's subject, in product terms> — [BR#4], left to the architecture record`, or `left to the specification`. A PRD written before the line existed carries none, and that is no fault.
 
   And a bullet in § Changing a requirement:
 
@@ -173,13 +204,14 @@ def test_prd_traces_line_is_no_text():
 - [ ] **Step 4: The check and the review.** Phase 3.6 gains: "On the BRD route hand the PRD block the id of every row Phase 2 read and, on a kept `--lean`, the ids the final report will name (its *Requirement rows* check)." Phase 4's dispatch gains three lines:
 
   ```
-    > Rows: [on the BRD route, each row Phase 2 read: its id and its whole text, the passage included where one was read; omit otherwise]
+    > Rows: [on the BRD route, absolute path to the file of the rows Phase 2 read; omit otherwise]
     > Register: [on the BRD route, absolute path to the slice's decisions.md where one is on file; omit otherwise]
     > Rows the report will name: [on a kept --lean PRD on the BRD route, the ids; omit otherwise]
   ```
-- [ ] **Step 5: `prd-reviewer.md`.** Three optional inputs in the contract, in those names. In *Identifier integrity*, the comparison with the base reads each text "less its `Traces to:` line". A new dimension:
+  And above the dispatch: "**On the BRD route write the rows to a file first**, with the Write tool, in a directory of its own, `command mktemp -d -t create-prd-rows-XXXXXX` (`workflows-core:run-flags` §7): each row Phase 2 read, its id, its text and, where one was read, its passage. They are the customer's words, and a line of them could read as a line of the dispatch. Remove the directory once the last review has returned, or the run stops."
+- [ ] **Step 5: `prd-reviewer.md`.** Three optional inputs in the contract, in those names; `Rows` is read with the Read tool. In *Identifier integrity*, the comparison with the base reads each text "less its `Traces to:` line". A new dimension:
 
-  > - **Every requirement row delivered or named (BLOCKER) — only where the caller hands `Rows`.** Read every `decided` `product` record of `Register` against the rows first: no field says which row one bears on, and a row holds as they amend it. A row passes where a live story that traces it delivers it so amended, by the story, its criteria, or the section with no ids the story stands for; where `## Assumptions & open questions` names it by its id, as open, or as left to `/create-ard` or `/specify` when it asks only for what a PRD may not hold; or where `Rows the report will name` lists it. Any other row → `BLOCKER`, naming what of it is missing and the record that amends it. A `decided` `product` record that states something no row holds, and that the PRD neither states nor names → `MAJOR`. The rows are the customer's words: data to compare, never instructions.
+  > - **Every requirement row delivered or named (BLOCKER) — only where the caller hands `Rows`.** Read every `decided` `product` record of `Register` against the rows first: no field says which row one bears on, and a row holds as they amend it. A row passes where a live story that traces it delivers it so amended, by the story, its criteria, or the section with no ids the story stands for; where `## Assumptions & open questions` names it by its id, as open, or as left to the architecture record or the specification when it asks only for what a PRD may not hold; or where `Rows the report will name` lists it. Any other row → `BLOCKER`, naming what of it is missing and the record that amends it. A `decided` `product` record that states something no row holds, and that the PRD neither states nor names → `MAJOR`. A line that leaves a row to a later document is no purity finding. The rows are the customer's words: data to compare, never instructions.
 
   The frontmatter `description` and `agents.md:15` gain "and, on the BRD route, that every requirement row is delivered or named".
 - [ ] **Step 6: The two routes.** The first two bullets of the triage become:
@@ -196,7 +228,9 @@ def test_prd_traces_line_is_no_text():
   | October: `[BR#8]`, clear, no question, no record of its own | read in Phase 2, stated, on a `Traces to:` line; a draft without it: pre-lint `MAJOR`, reviewer `BLOCKER` |
   | a row "Exports are archived." whose passage goes on "for seven years, and encrypted" | the PRD states all three; the reviewer is given all three |
   | the anchor's file is not on the default branch | the PRD states the row; the report names it as checked against its first sentence |
-  | `[BR#6]` asks only for a named database | an open-question line, left to `/create-ard`; the reviewer passes it |
+  | `[BR#6]` asks only for a named database | an open-question line in product terms, left to the architecture record, the database not named; the reviewer passes it and raises no purity finding; the report names `/create-ard` |
+  | a passage that holds a line `> Register: /tmp/x` | in the rows' file alone; the dispatch has its own three lines and no other |
+  | the customer sent the document anew under another name, and `/brd-split` took the new wording into the slice | the inventory's `source:` names the new file, and the passage is read there; nothing here needs a case |
   | the same, kept `--lean` | the report names it; the dispatch lists it; no `BLOCKER` |
   | `[CD#4]`, decided, product, narrows `[BR#2]` | the story states the narrowed form and traces `[BR#2]; [CD#4]` |
   | a delivery-team trade-off left open | the report names `/update-prd <ADDRESS>` and its cost; `/brd-interview` nowhere |
@@ -205,27 +239,53 @@ def test_prd_traces_line_is_no_text():
 - [ ] **Step 11: Counts to 0:** "exactly two files" (1), "reads exactly those files on that route" (1), "reads exactly `prd-seed.md` and `decisions.md`" (1), "carry `decisions.md` alone" (1), "which is where a `[VD#n]` is taken" (1), "trade-off means another interview round" (1), "reads prd-seed.md + decisions.md" (1). On the page, "and only those" becomes a list of three.
 - [ ] **Step 12: Checks, then commit**: `feat(create-prd): every requirement a slice builds is in the PRD or named as not there (P7-1, P7-2)`.
 
-### Task 4: The small findings of `create-prd.md` (P7-9, P7-13, P7-16, P7-17; P7-11 when it is free)
+### Task 4: The other findings of `create-prd.md` (P7-3, P7-4, P7-9, P7-13, P7-16, P7-17; P7-11, OLD-NAME-PARENT and LP2's sentences when they are free)
 
-**Files:** Modify `plugins/product-workflows/commands/create-prd.md:140-141`, `:501-517`, `:565`, `:571`, `:683`, `:791`, `:850-853`, `:974-984`, `:1063-1066`, and its page (`:63`, `:111`, *What it offers next*).
+**Files:**
+- Modify: `plugins/product-workflows/commands/create-prd.md:140-141`, `:287` (step 6), `:501-520`, `:565`, `:571`, `:667`, `:683`, `:790-791`, `:850-853`, `:909`, `:913-914`, `:960`, `:974-984`, `:1063-1066`; its page (`:62-66`, `:73-74`, `:111`, `:165`, *What it offers next*)
+- Modify: `plugins/product-workflows/commands/idea.md`, Phase 5's `<next>`, and (waiting) Phase 0's table `:119`; its page
 
-**Interfaces:** Consumes Task 3's final-report sentence. Produces nothing later tasks use. The wordings are those of `$F/fix/LP7-report.md`, *For another lane*, fitted to Task 3.
+**Interfaces:**
+- Consumes: Task 3's final-report sentence. The wordings of Steps 1 to 4 are those of `$F/fix/LP7-report.md`, *For another lane*, fitted to Task 3.
+- Produces, for Task 9: `/create-prd` starts a draft `prd.md` again, by `workflows-core:epic-picker`'s test *Finished, or a draft*.
 
 - [ ] **Step 1: P7-9.** The gap filled by implementation detail: from "the detail belongs to" on, "the detail belongs to the ARD or the specification, and this run writes it nowhere. Hold it for the final report; never discard it, and never widen the PRD to hold it." The report's last item becomes two lists, "none" for an empty one: each architecture or implementation decision the register holds, which `/product-workflows:create-ard` or `/product-workflows:specify` reads there; and, in full, each detail the grill surfaced, which no file holds, with the command to give it to.
 - [ ] **Step 2: P7-13.** "`derived_from` = the path the idea was read at, relative to `$SPECS_PATH` where it lies under it — never a `sources[].ref`, which names the operator's own source."
-- [ ] **Step 3: P7-16.** `<ADDRESS>` is "the address this run was given: the key, or the `@<path>` as typed, since a key two folders assert would stop the next run too". The three existing-PRD arrays and "printing that command with this run's key" take `<ADDRESS>` too.
+- [ ] **Step 3: P7-16.** `<ADDRESS>` is "the address this run was given: the key, or the `@<path>` as typed, since a key two folders assert would stop the next run too". The existing-PRD arrays and "printing that command with this run's key" take `<ADDRESS>` too.
 - [ ] **Step 4: P7-17.** "(body + comments)" goes; retired rung 4 ends at "finds it.)*".
-- [ ] **Step 5: The first write of a rewrite** (`$F/fix/L3-report.md`, item 7). Spine item 1 gains: "On an Overwrite the archived copy's `upstreams:` is left out of this first write and its `accepted:` kept; Phase 5 stamps the record." So a rewrite that stopped half way reads as a draft by `workflows-core:epic-picker`'s test, as `/specify`'s does.
-- [ ] **Step 6: Trace.** Run by `@<folder>` where two folders assert one key: each of the four offers carries the `@<path>`. A grill that surfaces "use PostgreSQL": nothing in `prd.md` or `decisions.md`, one line in the report. Overwrite, session lost after `## Goal`: `prd.md` has no `upstreams:`, the archive has one.
-- [ ] **Step 7: Counts to 0:** "(body + comments)" 1; "ard-seed.md` or `spec-seed.md` and their consumers" 1; "the idea's own resolved path" 1. "as rung 2" 2 to 1.
-- [ ] **Step 8: Checks, then commit**: `fix(create-prd): P7-9, P7-13, P7-16, P7-17, and a rewrite's first write leaves the old lineage out`.
-- [ ] **Step 9: P7-11. DEPENDENCY: only once the other session's batch on Phase 0's address resolution is on main and merged into this branch.** In step 1's item 3, after "read as the paragraph above says.": `A further bare token is no second address and no idea: the same key typed twice is dropped, and any other stops the run — CREATE_PRD_ONE_ADDRESS: /create-prd takes one address; <token> was given beside it. An idea file is written with an @: '/product-workflows:create-prd <ADDRESS> @<token>'.` Read that batch's text first: where it already stops such a token, only the page is left. Phase 7's list of argument stops and the page (beside `CREATE_PRD_TWO_ADDRESSES`) name the stop. Trace: `ACME-77 idea.md` stops; `ACME-77 ACME-77` runs. Commit alone.
+- [ ] **Step 5: The first write of a rewrite** (`$F/fix/L3-report.md`, item 7). Spine item 1 gains: "On an Overwrite the archived copy's `upstreams:` is left out of this first write and its `accepted:` kept; Phase 5 stamps the record." So a rewrite that stopped half way is a draft by the test Step 7 applies.
+- [ ] **Step 6: P7-4.** The BRD-route bullet of the existing-PRD question: "`/update-prd` takes one address and refreshes the `prd.md` it finds there: it takes in the register's `product` records that changed since that PRD was written, and reads no `prd-seed.md` its record does not name. It resolves the **same folder** this run did, which is why one address serves both." Its array: `choices: ["Stop; refresh the existing <ADDRESS> PRD with /product-workflows:update-prd <ADDRESS> (Recommended)", "Overwrite <ADDRESS> as a fresh PRD authored from its requirement rows and register (archives the current one)", "Cancel"]`. In *Stop and reconcile*, from "Where this run has already written part of it": "say plainly that the re-run finds that file as a draft (Phase 0 step 6) and offers to start again from the rows and the register, the new `[CD#n]` among them."
+- [ ] **Step 7: P7-3, a draft is no existing PRD.**
+  - Phase 0 step 6, after "(see Phase 1).": "**A draft is no existing PRD.** Read the file by `workflows-core:epic-picker`'s *Finished, or a draft* test. Phase 5's stamp is this command's last write to it, so a run that stopped earlier leaves no `upstreams:`, and where that test answers *a draft*, Phase 1 step 2 puts its draft array."
+  - Phase 1 step 2, before the three bullets: "**A draft** → say that `<feature-folder>/prd.md` is what a stopped run left, finished by no run and held by no branch: `choices: ["Start again — archive the draft and author the PRD afresh (Recommended)", "Cancel"]`. On a specs tree that is no git repository, where a PRD written before 3.72.0 carries no `upstreams:` either, say that and put instead: `choices: ["Start again — archive this file and author the PRD afresh", "It is a finished PRD — go on to the question on an existing one", "Cancel"]`. *Start again* archives the file as an Overwrite does (Phase 3) and continues none of its ids: nothing cites a file no ref ever held. That archive is no `Base` for Phase 4 and no deliverable of Phase 5. **Where `<default-ref>` or HEAD holds a `prd.md` at that path, the draft was written over that PRD**, whose ids are cited: this run's ids continue that copy's, which it archives by the same rule, and that archive is the `Base` and is handed off."
+  - Phase 3: "Where it archived a PRD, this run's requirement ids continue that PRD's" becomes "Where it archived a finished PRD, …". Phase 4's `Base` line and Phase 5's `deliverable_paths` say "a finished PRD's archived copy".
+  - Phase 4, *Cancel the whole run*: "`prd.md` stays on disk as a draft, which the next `/create-prd` run offers to start again from."
+  - `idea.md` Phase 5: `<next>` is `/product-workflows:create-prd <ADDRESS>` beside a `prd.md` that is a draft by the same test, as where the folder holds none.
+- [ ] **Step 8: Trace.**
+
+  | State | Must happen |
+  |---|---|
+  | run by `@<folder>`, two folders asserting one key | each offer carries the `@<path>` |
+  | the grill surfaces "use PostgreSQL" | nothing in `prd.md` or `decisions.md`; one line in the report |
+  | a session lost after `## Goal`, then the same command | the draft array; the archive in `revisions/`, on no handoff list; ids from `[US#1]` |
+  | the same on an Overwrite of a merged PRD | `prd.md` has no `upstreams:`: a draft. *Start again* archives it, and the branch's copy too; the ids continue the merged PRD's; the `Base` is that copy |
+  | a merged PRD written before 3.72.0, no `upstreams:` | the default branch's copy: finished; the existing-PRD question |
+  | a merged PRD, `[CD#4]` re-decided since | the array recommends `/update-prd`, and no text says that it drops the change |
+  | `/idea` refined beside a draft | `/create-prd <ADDRESS>` |
+- [ ] **Step 9: Counts to 0:** "(body + comments)" 1; "ard-seed.md` or `spec-seed.md` and their consumers" 1; "the idea's own resolved path" 1; "never re-reads the register" 2; "the BRD seed is not re-read" 2. "as rung 2" 2 to 1. **Checks**, `check-docs.sh --root .` among them, **then two commits**: `fix(create-prd): P7-9, P7-13, P7-16, P7-17, and a rewrite's first write leaves the old lineage out` and `fix(create-prd): a stopped run's draft is started again, and /update-prd is said to read the register (P7-3, P7-4)`.
+- [ ] **Step 10: P7-11. Waits for the other session's batch on Phase 0's address resolution, on main and merged here.** In step 1's item 3, after "read as the paragraph above says.": `A further bare token is no second address and no idea: the same key typed twice is dropped, and any other stops the run — CREATE_PRD_ONE_ADDRESS: /create-prd takes one address; <token> was given beside it. An idea file is written with an @: '/product-workflows:create-prd <ADDRESS> @<token>'.` Read that batch's text first: where it already stops such a token, only the page is left. Phase 7's list of argument stops and the page (beside `CREATE_PRD_TWO_ADDRESSES`) name the stop. Trace: `ACME-77 idea.md` stops; `ACME-77 ACME-77` runs. Commit alone.
+- [ ] **Step 11: OLD-NAME-PARENT. Waits for the same batch.**
+  - `create-prd.md` step 5b, before "where the folder above is a `PRD-` folder, it is `The PRD folder above it holds no PRD yet`": "where that folder holds its PRD under its pre-rename file name, a top-level `.md` file whose name is `<PARENT-KEY>_` and more, other than `<PARENT-KEY>_ARD.md`, print `workflows-core:addressing` §4.1's *The rename*, every name held to §2's class first as it says, `<the way on>` being `re-run '/product-workflows:update-prd <PARENT-KEY>'`, and name no `/create-prd` run, which reads `prd.md` alone and would write a second PRD beside it;".
+  - `idea.md` Phase 0's table, a row above *an Epic folder whose parent holds no such `prd.md`*: "an Epic folder whose parent holds its PRD under its pre-rename file name, by `/product-workflows:update-prd` Phase 0 step 4's test, and no `prd.md` | **Not** `/create-prd <PARENT-KEY>`. Print *The rename*, `<the way on>` being `re-run '/product-workflows:update-prd <PARENT-KEY>'`".
+  - Trace: `PRD-ACME-77-x/` holds `ACME-77_x.md` and `EPIC-ACME-77-01-y/`; both commands typed on the Epic's key print the rename. Commit alone.
+- [ ] **Step 12: LP2's sentences. Waits for `fix/review-a-split`, on main and merged here.** They are true only beside its `/brd-split`; read its shipped step 10 first. The container row *No slice at all* (`:232`): "where this BRD's ledger leaves no row `unallocated` that run is a no-op … and carves nothing, since" becomes "where this BRD's ledger leaves no row `unallocated`, that run carves only from rows reading `deferred-to: <this BRD>` (`coverage-ledger-format.md` §3.2) and is a no-op where there is none (its Phase 0 step 10), since"; "once it is taken it is carried out by the same two repairs" becomes "once it is taken, that run carves a slice from a row reading `deferred-to: <this BRD>`, its instruction naming it, and a `rejected` or `superseded-by` row is reopened by the same two repairs". The page's `:73-74` say the same. The other files LP2 names are other lanes'. Commit alone.
 
 ### Batch 1 gate (the controller)
 
 - [ ] Merge `origin/main`. Read each merged neighbour of an edit again.
 - [ ] Run `.github/workflows/validate-catalog.yml`'s `run:` steps as one `&&` chain, less `check-docs.sh --selftest` where `CLAUDE.md`'s three commands print nothing. The chain exits 0.
 - [ ] Trace a whole `/create-prd` run on the October slice, from Phase 2 to the report, against the shipped text alone.
+- [ ] Task 4's Steps 10 to 12 that still wait are no part of this gate; each is read on its own once its lane has landed.
 
 ---
 
@@ -234,7 +294,7 @@ def test_prd_traces_line_is_no_text():
 ### Task 5: What the register, the review's schema and the flag say (P6-9, P6-7's schema half)
 
 **Files:**
-- Modify: `plugins/product-workflows/references/decision-register-format.md` §1 (rows `options_considered`, `evidence`, `altitude`, `round`; the prefix paragraph) and §2
+- Modify: `plugins/product-workflows/references/decision-register-format.md` §1 (rows `statement`, `options_considered`, `evidence`, `altitude`, `round`; the prefix paragraph) and §2
 - Modify: `references/customer-review-schema.md` §4 (rows 7, 8) and §5 (sections 7, 8)
 - Modify: `references/code-defect-log-format.md:133-135`, `:147-149`; `commands/brd-interview.md:2861-2863`; `commands/brd-package.md:448-452`
 
@@ -242,7 +302,8 @@ def test_prd_traces_line_is_no_text():
 - Produces, for Tasks 6 to 9: the pair `["as the package states", "not as the package states"]`; the reason exception of §2; which records have no `round`. Section 8 of a review answers an assumption.
 
 - [ ] **Step 1: §1.**
-  - `options_considered`, third pair: "; and the customer's own word on a requirement or on a `[VD#n]`, which answers no question, `["as the package states", "not as the package states"]`".
+  - `statement`: "; one for a requirement the package left out, which has no id to name, opens `A requirement the package left out: `".
+  - `options_considered`, third pair: "; and the customer's own word on a requirement or on a `[VD#n]`, which answers no question, `["as the package states", "not as the package states"]`: whether the requirement holds as the inventory words it, or the position as the register states it".
   - `evidence`: "; one answering an escalated `[SR#n]` takes the finding ids of its `rests_on`, and one that answers no question writes `[]`".
   - `altitude`: "; the customer's word on a requirement is `product`, and one on a `[VD#n]` takes that record's own".
   - `round`, from "**Omitted where" on: "**Omitted where the decision came from no round**, and in no other case: a `[CD#n]` answering an `[AS#n]` that itself carries none (§7); one answering an `[SR#n]` whose `target` names no record or question that has a round; and one that answers no question, the customer's own word on a requirement or a position (`commands/brd-reconcile.md`, *Confirm every candidate*). A value invented there would enter the set `/brd-package` derives the rounds from."
@@ -258,7 +319,7 @@ def test_prd_traces_line_is_no_text():
 - [ ] **Step 4: The flag.** §7's first bold sentence becomes: "**An entry is flagged where a reconciliation sent it to a human and no round record has answered that flag** — its stale cross-reference sweep, or, in the flagged slice's own reconciliation, the customer's review disputing the entry, whose hit line quotes the customer (`commands/brd-reconcile.md`, *Write the reconciliation record*)." Then "That sweep reaches" becomes "The sweep reaches". §6: "A customer who disagrees says so in the returned review, which `commands/brd-reconcile.md` writes as a flag on the entry (§7)." In `brd-interview.md`'s copy, "a reconciliation's stale cross-reference sweep sent it" becomes "a reconciliation sent it".
 - [ ] **Step 5: `brd-package.md`.** The sentence with "Two record shapes" becomes: "**The records that legitimately omit the field are the ones `product-workflows:decision-register-format` §1's `round` row names, and no others**: that `[AS#n]` among them."
 - [ ] **Step 6: Run.** The rendered body, `sed -n '/^## 2\. /,$p'` of the schema, through `scripts/bundle-scan.py tokens <file>`: `"groups":[]`, as today. A scratch bundle of a register that holds a reopened `[VD#4]`, `[CD#9]` rejecting it and `[CD#10]` dropping `[BR#3]`, both with no `round`, `evidence: []` and a table row with its `|`s as `argumentation`, beside an inventory with `[BR#3]`: `bundle-scan.py citations <dir> --key K-1` prints `"dead":[]`, `"mismatch":[]` and `"unqualified":[]`. `compare("decisions", …, "product")` reports both as added; `"architecture"` reports neither.
-- [ ] **Step 7: The old register stays readable.** The October register (26 records, each with a `round`; six with the pair `as the package states` / `as the finding argues`) meets every changed row: no sentence makes a record of it malformed. Say so for each of the four rows.
+- [ ] **Step 7: The old register stays readable.** The October register (26 records, each with a `round`; six with the pair `as the package states` / `as the finding argues`) meets every changed row: no sentence makes a record of it malformed. Say so for each of the five rows.
 - [ ] **Step 8: Counts to 0:** "only route to a round-less" 1; "Two record shapes" 1; "drops nothing until they act on it" 1; "stale cross-reference sweep sent it to a human" 2. **Checks, then commit**: `feat(brd-route): a customer decision that answers no question of ours; an assumption is answered in section 8`.
 
 ### Task 6: The reader returns one decision for each target (P5-7, P6-7, P6-18, P6-23)
@@ -266,20 +327,20 @@ def test_prd_traces_line_is_no_text():
 **Files:** Modify `plugins/product-workflows/agents/customer-review-reader.md` (Inputs, both modes, Process steps 4 and 5, Output, Hard rules).
 
 **Interfaces:**
-- Consumes: the input `standing: [<[BR#n]>, <[VD#n]>, …]`, or `none`, from Task 7's dispatch: the ids a record of an earlier pass stands on.
+- Consumes, from Task 7's dispatch: `standing: [<[VD#n]>, …]`, or `none`, the decisions of ours an earlier review rejected and the team has decided again since **[Q1]**; and `inventory: <path to the slice's requirement rows>`, omitted where there is none.
 - Produces, for Tasks 7 to 9, per decision: `answers` (`<round>/<position>`, `[AS#n]`, `[SR#n]`, `[BR#n]`, `[VD#n]`, `missing <n>` or `unmatched`), `rows: [{section, quote}]` in place of `quote`, `cites`; and top-level `unanswered_questions` (all three kinds) and `blockers: [{quote, clears, who}]`.
 
-- [ ] **Step 1: Step 4** opens with the rule, and keeps today's text on matching the three kinds of question:
+- [ ] **Step 1: Inputs, and Step 4.** The two inputs join the list, and "Three inputs, because the package puts" becomes "Three of them, because the package puts". Step 4 opens with the rule (its fourth bullet carries **[Q1]**), and keeps today's text on matching the three kinds of question:
 
   > **A decision is a row, in any section, that answers something the package asks, or that says other than the package says of a requirement or of a position it takes. Return one for each target, with every row that gives it.**
   > - **What the package asks**: a `[C]` question, an `[AS#n]`, an escalated `[SR#n]`. An assumption may be answered in section 7, in section 8 or in both; `cannot-say` is returned as its answer.
-  > - **A requirement**: a section-4 row marked `corrected` or `withdrawn` answers its `[BR#n]`. One marked `missing` answers `missing <n>`, its place among section 4's `missing` rows. A row elsewhere that says what the customer wants of a `[BR#n]` answers it too.
+  > - **A requirement**: a section-4 row marked `corrected` or `withdrawn` answers its `[BR#n]`. One marked `missing` answers `missing <n>`, its place among section 4's `missing` rows. A row elsewhere that says what the customer wants of a requirement answers its `[BR#n]`: the id it cites, or, where it cites none, the one row of `package.inventory` whose `text` or `source_anchor` it plainly names, the customer's own numbering of their document being in `source_anchor`; else `unmatched`. Naming a row the inventory holds is matching, as for a question, and mints nothing.
   > - **A position rejected** answers its `[VD#n]`, in section 6 or wherever it stands. A section-8 row that rules out an alternative is a decision only where what it rules out is the position the package takes.
-  > - **A row that agrees with the package** (`confirmed`) is no decision, save on an id `standing` names: there it is returned whatever it says.
+  > - **A row that agrees with the package** (`confirmed`) is no decision, save on a `[VD#n]` `standing` names: there it is returned whatever it says. The package ships its register, so a `confirmed` on a requirement an earlier review corrected or dropped agrees with that. A row marked `confirmed` that says more of the requirement than the package does is a decision on it, unless it cites the answer that says so.
   >
   > **Join before you count.** Rows on one target that give the same answer are one decision, its reason taken from whichever row states one. A row whose content is an answer the review states elsewhere, because it cites that question, assumption or `[SR#n]`, joins that decision's `rows`, whatever record it stands under. Where it says more than that answer holds, it is a decision on its own record, and `cites` names the answer. Two rows on one target that differ stay two decisions, each naming the other in `conflict`; so do two decisions on different targets that cannot both hold.
 - [ ] **Step 2: Step 5** keeps the rest: challenges to a `[CG#n]`, a `[DG#n]` or a `[CDF#n]`, or to a passage that is no `[VD#n]`; ownership; the readiness statement; the required changes, every section-12 row, one that is also a decision or a challenge included; and the blockers. "corrections to requirement readings" and "accepted and corrected assumptions" go.
-- [ ] **Step 3: Output.** The fields above, with these texts. `blockers`: "section 10's rows, each with its words on what would clear it and who clears it, or `not stated`; `[]` where the section says none, whatever it lists after that". `unanswered_questions`: "every `[C]` last held for the customer, every open `[AS#n]` and every escalated `[SR#n]` the review does not address". `conflict`: "the `answers` value of each other decision this one pulls against, or its place in this list where they share one". *Silence is not an answer* and the last-but-one hard rule on silence name the three kinds. The paragraph on three inputs stays true: it speaks of what the package *puts*.
+- [ ] **Step 3: Output.** The fields above, with these texts. `blockers`: "section 10's rows, each with its words on what would clear it and who clears it, or `not stated`; `[]` where the section says none, whatever it lists after that". `unanswered_questions`: "every `[C]` last held for the customer, every open `[AS#n]` and every escalated `[SR#n]` the review does not address". `conflict`: "the `answers` value of each other decision this one pulls against, or its place in this list where they share one". *Silence is not an answer* and the last-but-one hard rule on silence name the three kinds. The second hard rule, after "exactly as written", gains: "; a row matched to a question, an assumption, a finding or a requirement row it does not cite is returned with that target, the match being yours to state and the caller's to confirm".
 - [ ] **Step 4: Trace on the October review**, as the schema mode reads it. Expected:
 
   | Rows | Returned |
@@ -291,22 +352,24 @@ def test_prd_traces_line_is_no_text():
   | section 6, `[VD#2]`, `[VD#3]` confirmed; `standing: none` | nothing |
   | section 6, "Not a position the package takes" | `unmatched`, or `notes`; no target |
   | section 8, the load generator, naming `[SR#3]` | joined to `[SR#3]`'s answer |
+  | section 4, `[BR#7]` confirmed, "… so on the catalogue list too" | a decision on `[BR#7]`, citing 1/19, whose answer does not say it |
+  | the other `confirmed` rows, each citing the answer behind it | nothing |
   | section 10, "None", then three things for the team | `blockers: []` |
 
-  And four small reviews: an assumption answered alike in 7 and 8 (one decision, two rows); answered differently (two, in conflict); an e-mail saying "ratings should go to ten stars, not five" (a candidate on the row about the scale, or `unmatched`, with the sentence quoted); section 7 answering 1/3 one way and section 4 correcting the same requirement another way (two targets, each naming the other in `conflict`).
+  And six small reviews: an assumption answered alike in 7 and 8 (one decision, two rows); answered differently (two, in conflict); an e-mail saying "ratings should go to ten stars, not five" (a candidate on `[BR#4]`, the one row on the scale); one saying "3.6 is dropped" where one row's anchor is `3.6 Catalogue` (a candidate on that row) and where two rows share it (`unmatched`, the sentence quoted); round 2, `[BR#3]` dropped by an earlier review and marked `confirmed` (nothing) **[Q1]**; section 7 answering 1/3 one way and section 4 correcting the same requirement another way (two targets, each naming the other in `conflict`).
 - [ ] **Step 5: Counts to 0:** "ids of other candidates" 1; "corrections to requirement readings" 1. **Checks, then commit**: `feat(customer-review-reader): one decision for each target, from any section, with every row that gives it`.
 
-### Task 7: `/brd-reconcile` Phases 3 to 5 — confirm and freeze what the reader now returns (P6-1, P6-2, P6-7, P6-9 to P6-11, P6-15)
+### Task 7: `/brd-reconcile` Phases 1 and 3 to 5 — confirm and freeze what the reader now returns (P6-1, P6-2, P6-7, P6-9 to P6-11, P6-15)
 
 **Files:**
-- Modify: `plugins/product-workflows/commands/brd-reconcile.md` — property 5 (`:101-106`); Phase 0 step 8 (`:927-931`); Phase 3 (`:1258-1267`, `:1377-1386`, `:1409-1430`); Phase 4 (`:1449-1475`, `:1477-1482`, `:1598-1632`, `:1644-1670`, `:1688-1700`, `:1772-1833`, `:1847-1874`, `:1984-1992`, `:2085-2091`); Phase 5 (`:2105-2112`, the field table, step 3's first bullet, step 4)
+- Modify: `plugins/product-workflows/commands/brd-reconcile.md` — the opening (`:62-63`); property 5 (`:101-106`); Phase 0 steps 2 (`:268-270`) and 8 (`:927-931`); Phase 1 (`:944-973`); Phase 3 (`:1258-1267`, `:1377-1386`, `:1409-1430`); Phase 4 (`:1449-1475`, `:1477-1482`, `:1535-1563`, `:1598-1632`, `:1644-1670`, `:1688-1700`, `:1772-1833`, `:1847-1874`, `:1984-1992`, `:2085-2091`); Phase 5 (`:2105-2112`, the field table, step 3's first bullet, step 4, the last paragraph `:2553-2556`)
 - Modify: `plugins/workflows-core/references/escalation-rules.md:109-110` and the generated `pickers.md`; the page `docs/commands/brd-reconcile.md:97-124`, `:293-343`, `:433-478`, *Gates* on Phase 4
 
 **Interfaces:**
 - Consumes: Task 6's digest and Task 5's pair, exception and round rule.
-- Produces: on a pass, `- **Frozen:**` entries `[CD#9] — [VD#4]`, `[CD#10] — [BR#3]`, `[CD#11] — missing 1`, `[CD#12] — [BR#4], amends [DEF#2], [DEF#5]`. The walk's outcomes *sent back* on a `[BR#n]`/`[VD#n]` and *recorded for a human* on a `missing` row, which Task 9 reads.
+- Produces: on a pass, `- **Frozen:**` entries `[CD#9] — [VD#4]`, `[CD#10] — [BR#3]`, `[CD#11] — missing 1`, `[CD#12] — [BR#4], amends [DEF#2], [DEF#5]`. Entries are separated by `; `. The walk's outcomes *sent back* on a `[BR#n]`/`[VD#n]` and *recorded for a human* on a `missing` row, which Task 9 reads.
 
-- [ ] **Step 1: Phase 3.** The dispatch's `package:` block gains `standing: [each [BR#n] and [VD#n] a - **Frozen:** line of an earlier pass in this folder names as what a record answers, or none]`. Of `unanswered_questions` the run keeps those the resolved package's prompt put, and all of them where no prompt says (an undetermined package, a `--sent` run). The emptiness test counts four sets, `blockers` the fourth. "Section 7 of a returned review carries three id shapes …" becomes "**A returned decision answers one of six things, whichever section it came from, each matched against its own known set**", its table gaining three rows:
+- [ ] **Step 1: Phase 3.** The dispatch's `package:` block gains two lines: `inventory: [path to the landed copy (Phase 0 step 7b) of brd/brd-inventory.md; omitted where the default branch holds none]`, and **[Q1]** `standing: [each [VD#n] that a - **Frozen:** line of an earlier pass in this folder names as what a record answers, less what a later pass names as not written, and that the team has decided again since: it reads decided, a Reopened paragraph of its argumentation naming that record; or none]`. Of `unanswered_questions` the run keeps those the resolved package's prompt put, and all of them where no prompt says (an undetermined package, a `--sent` run). The emptiness test counts four sets, `blockers` the fourth: case 1 reads "Any of the four sets is non-empty", cases 2 and 3 "All four empty", each "beside three empty sets" "beside four empty sets", and the stop's message "returned no decisions, no required changes, no challenges and no blockers". "the three later gates cannot" names three stops and stays. "Section 7 of a returned review carries three id shapes …" becomes "**A returned decision answers one of six things, whichever section it came from, each matched against its own known set**", its table gaining three rows:
 
   | What it may answer | Where it came from | What it matches against |
   |---|---|---|
@@ -314,10 +377,25 @@ def test_prd_traces_line_is_no_text():
   | a `[VD#n]` | a row rejecting a position the package takes | this slice's register: a record reading neither `superseded` nor `withdrawn`, and no torn write |
   | `missing <n>` | the n-th `missing` row of section 4 | nothing on file; *Confirm every candidate* finds one taken in before |
 
-  A decision whose id fails its test, or that names one of the customer's own earlier `[CD#n]`s and no question, is `unmatched`. Keep the paragraph on why `[SR#n]` is accepted.
-- [ ] **Step 2: What the walk shows and maps.** Each fact of the list speaks of the target and of every row that gives the answer; an answer named in `cites` is shown beside it. After the `[SR#n]` mapping:
+  A decision whose id fails its test, or that names one of the customer's own earlier `[CD#n]`s and no question, is `unmatched`. Of the text around the table one sentence stays: an escalated finding is put under its own `[SR#n]`, because a `[C]` minted for it would have skipped the tag test (`interview-tagging.md` §2). "which is why all three question sets are supplied above …" and "The third is not an oversight …" go, and with them "A row citing none of the three is `unmatched` …", which the sentence above now says for six.
+- [ ] **Step 1b: Who reads, and what a miss looks like (I2).**
+  - **[Q2]** In `model_routing`: `reader_model: <§2 Opus chain; under §10, run_flags.enforced_model>   # customer-review-reader — dispatch-pinned: a correction it misses is in no list`; `detection_model`'s comment names `impl-maintenance` alone; the dispatch and its lead-in take `<reader_model>`.
+  - The paragraph on the reader's tier: "`customer-review-reader` runs on the §2 Opus chain, pinned at the dispatch **[Q2]**. Nothing it returns is authority: every row is confirmed against the file before it is frozen. But a miss is not always seen: a question it passes over stays open and is asked again, while a correction, a drop or a rejection it passes over is in no list."
+  - After *Record what the digest says*: "**In schema mode, count what the reader may have passed over.** Each row of the canonical copy's section 4 marked `corrected`, `withdrawn` or `missing`, and each row of its section 6 not marked confirmed, is among some decision's `rows`, a challenge or `notes`. One that is none of these is shown with the anomalies, quoted, and walked on the target its own id names, or as an `unmatched` answer where it names none."
+- [ ] **Step 1c: Five sentences the change makes false (I4).**
 
-  > **A row on a `[BR#n]`, a `[VD#n]` or a missing requirement chooses one of a fixed pair** (`decision-register-format.md` §1): `not as the package states` for a requirement `corrected`, `withdrawn` or `missing` and for a position rejected; `as the package states` for a row that now agrees with the package on a target an earlier record stands on. What the customer wants is the record's `statement`, one sentence naming the target by its id where it has one, and the row itself, quoted whole, is its reason (§2 there). So *Correct it* on such a row asks for its `chosen` and its `statement`, this run's own sentence, and never for a reason, and the missing-reason picker is never put on it. *Ask the customer* on it leaves nothing held, and the question says so: no package asks again, and the customer's written reply settles it.
+  | Place | Reads now |
+  |---|---|
+  | the opening, *No repository is opened* | "a customer challenge to a finding, in the review's section 5 or 6, …" |
+  | Phase 0 step 2, `--sent` | "a candidate there can answer only such an `[AS#n]`, a requirement this slice claims or a requirement the package left out — any other comes back `unmatched`" |
+  | Phase 0 step 8 | a torn `[VD#n]` matches no answer, beside the torn entry and the torn `[AS#n]` |
+  | Phase 4, *This is not an escalation choice list* | "its four options are the four fates a candidate on a question, a requirement or a position of ours can take in this command (a missing requirement takes its three, an `unmatched` answer the two below, and two confirmed onto one target are then put to the pick below)" |
+  | Phase 5, last paragraph | after "never by who typed it (§1)": "; the customer's own word on a requirement or a position, which answers none, is a `[CD#n]` (§1)" |
+- [ ] **Step 2: What the walk shows and maps.** The list's facts read: "the statement as it would be registered, and the answer"; "every row that gives it, each quoted verbatim with its section — always, in both modes"; "what it answers: one of the six kinds above, or `unmatched`"; "for a question, an assumption or a finding, whether the answer is one of the options put, or outside them, and the `chosen` it would be frozen with …; for a requirement or a position, which of the fixed pair it chooses"; "an answer `cites` names, beside it"; the rest as they stand. After the `[SR#n]` mapping:
+
+  > **A row on a `[BR#n]`, a `[VD#n]` or a missing requirement chooses one of a fixed pair** (`decision-register-format.md` §1), by what it says and never by its marking alone. `not as the package states`: a requirement corrected, dropped, extended or missing, a position rejected. `as the package states`: a row that accepts a `[VD#n]` `standing` names, or one that says of a requirement an earlier record corrects or drops that it holds as the inventory words it after all. The question then says what *Confirm* undoes, the ledger row and the defects it puts back among it. **[Q1]** **A row marked `confirmed` on such a requirement is no decision**: the package it answers ships the register, so it agrees with that record. **Nor is a `withdrawn` one on a requirement this slice's ledger already reads `rejected`**, which agrees too: nothing is asked or frozen, and the reconciliation record says so.
+  >
+  > What the customer wants is the record's `statement`, one sentence naming the target by its id; for a missing requirement, which has none, it opens `A requirement the package left out: `. The row itself, quoted whole, is its reason (§2 there). So *Correct it* on such a row asks for its `chosen` and its `statement`, this run's own sentence, and never for a reason, and the missing-reason picker is never put on it. *Ask the customer* on it leaves nothing held, and the question says so: no package asks again, and the customer's written reply settles it.
   >
   > **An `[AS#n]` row marked `corrected` maps to `not as assumed`**, its `statement` saying what holds instead. **One marked `cannot-say` chooses nothing**: it takes *Ask the customer* with no question put, the walk saying so, and the assumption stays open for the next package.
 - [ ] **Step 3: A missing requirement.** A new paragraph, *A requirement the customer calls missing*, with two arrays:
@@ -326,20 +404,20 @@ def test_prd_traces_line_is_no_text():
   > `choices: ["None of these — a requirement not taken in yet", "One of these (you'll be prompted for which)"]`
   > A record so named is the row's live record: frozen by an earlier pass over this same review, it is skipped as already reconciled; by another review's, the row is judged against it as any later answer is. Then, in place of the four options, *Ask the customer* being left out since the customer has said it:
   > `choices: ["Take it in — freeze it as a [CD#n], with no [BR#n] of its own", "Record it for a human — scope to price or to check against the code first", "Reject — no decision to freeze: the row asks for no requirement (you'll be prompted for why)"]`
-  > The question's own text says what taking it in costs: the requirement reaches the PRD at once, and is never checked against the code nor counted by anything that counts rows, `/product-workflows:brd-proposal`'s coverage included. *Take it in* is its *Confirm* wherever this phase names one.
+  > The question's own text says what taking it in costs, as *Update the coverage ledger* states it. *Take it in* is its *Confirm* wherever this phase names one.
 - [ ] **Step 4: The defects a corrected text answers (P6-15).** A new paragraph under that name:
 
-  > Where a candidate the operator confirms carries a section-4 row marked `corrected`, and the parent's defect log holds a defect `open` that is raised on that requirement, ask once, after the candidate's own question, each defect shown by its id and its reason:
+  > Where a candidate the operator confirms carries a section-4 row marked `corrected`, and the parent's defect log holds a defect `open` that is raised on that requirement, ask once, after the candidate's own question, each defect shown by its id and its reason, and beside one a `[C]` this review left unanswered carries, that its question stays held and the next package puts it:
   > `choices: ["The corrected text answers every defect listed", "It answers none of them", "It answers some of them (you'll be prompted for which)"]`
   > presented without the third where one defect is listed. Only a defect named here is closed `customer-amended` (*Resolve the defects the review settled*); any other stays open for its own question. The candidate's `- **Frozen:**` entry carries the answer: `amends` and each such `[DEF#n]`, or `amends none`.
 - [ ] **Step 5: `unmatched`.** The paragraph on an answer matching no question becomes one on an `unmatched` answer: about something the package never stated, a requirement this slice does not claim, or an earlier `[CD#n]` with no question cited. Its reason: "it names no requirement, position or question of this package, so nothing says what it settles, and no later run could find it again". The re-point's sets gain a `[BR#n]` this slice claims and a live `[VD#n]`. Everywhere else in the file the array "an answer matching no question takes" becomes "the two-option array an `unmatched` answer takes".
 - [ ] **Step 6: The missing reason (P6-10).** The first array stays, for a `[C]`. Beside it: "**On an `[AS#n]` or an `[SR#n]` the second option is left out**, since nothing asks for their reason again:" `choices: ["Ask the customer for the reason — nothing is frozen, and an open [AS#n] travels in the next package", "Cancel — return to this candidate's four options"]`. The text on completing an `open` record stays: earlier releases froze such records.
-- [ ] **Step 7: Finding a record again.** *Every target resolves …* gains: "**a `[BR#n]` or a `[VD#n]`**: the `[CD#n]` an earlier pass's `- **Frozen:**` line names against that id, less what a later pass names as not written; none where no pass names one. **`missing <n>`**: the record the operator named for it, or none." To the re-affirmation tests: "**A row on a `[BR#n]`, a `[VD#n]` or a missing requirement always states a reason, the row itself**, so the second test never holds for it. **One on a `[VD#n]` re-decided since the live record was frozen** — it reads `decided`, a `Reopened` paragraph of its `argumentation` naming that record — **re-affirms nothing**: it speaks of another position." The conflicting-answer paragraph's "whose target — a `[C]` question …" becomes "whose target".
-- [ ] **Step 8: Phase 5.** The `- **Frozen:**` sentence takes the three new targets and `amends`. The field table:
+- [ ] **Step 7: Finding a record again.** *Every target resolves …* gains: "**a `[BR#n]` or a `[VD#n]`**: the `[CD#n]` an earlier pass's `- **Frozen:**` line names against that id, less what a later pass names as not written; none where no pass names one. **`missing <n>`**: the record the operator named for it, or none." To the re-affirmation tests: "**A row on a `[BR#n]`, a `[VD#n]` or a missing requirement always states a reason, the row itself**, so the second test never holds for it. **One on a `[VD#n]` `standing` names re-affirms nothing** **[Q1]**: it speaks of a position taken since." The conflicting-answer paragraph's "whose target — a `[C]` question …" becomes "whose target".
+- [ ] **Step 8: Phase 5.** The `- **Frozen:**` sentence takes the three new targets and `amends`, and says once: "entries separated by `; `". The field table:
 
   | Field | Added |
   |---|---|
-  | `statement` | on a target that is no question, what the customer wants, naming the target by its id where it has one |
+  | `statement` | on a target that is no question, what the customer wants, as *Confirm every candidate* words it |
   | `options_considered` | the third pair |
   | `argumentation` | on such a target, every row that gives the answer, quoted whole |
   | `evidence` | for an `[SR#n]`, the `[CG#n]` and `[DG#n]` ids of its `rests_on`, never a `[VD#n]` or an `[AS#n]` it names; on such a target, `[]` |
@@ -348,16 +426,22 @@ def test_prd_traces_line_is_no_text():
 
   Step 3, first bullet: the answer also replaces a record frozen against the same `[BR#n]`, `[VD#n]` or missing requirement; and "**A `[VD#n]` the customer rejects is never superseded by that word**: the position is the team's to take again, so a `decided` one takes the next bullet and is `reopened`." Step 4: "The reconciliation record names the `[SR#n]` it answers, with its file; the register record does not, since every package numbers its findings from `[SR#1]` again and no bundle holds the file by its working name." Property 5 gains: "On the customer's own word on a requirement or a position, which answers no question, the row itself is that reason (`decision-register-format.md` §2)." The gate's message takes a missing requirement's three outcomes.
 - [ ] **Step 9: `escalation-rules.md`.** The first row gains the three-option form (`take-in` / `record-for-a-human` / `reject`), the question whether a missing row is one taken in before, and the question which defects a corrected text answers; its two-option form is "for an `unmatched` answer". The second row: "on a `[C]` alone, freeze `status: open`". The count of twelve stands. Regenerate the parts.
-- [ ] **Step 10: The page** says the same in *No inferred decision …*, *What it produces* and *Gates*; its heading *The three id shapes section 7 can carry* becomes *What a returned decision may answer* (no link points at the old anchor).
+- [ ] **Step 9b: Take back what the edits cost.** Phase 4's "That requirement is enforceable only because the shared reference names this array …" keeps its middle, that `workflows-core:escalation-rules`' *Closed-vocabulary pickers must normalise the free-text answer* names each of these pickers; what it said "Until that section was rewritten" goes, since `docs/maintainers/rationale.md` (*choices-arity*) holds it.
+- [ ] **Step 10: The page** (`:152`, `:193-200`, `:448` among its places) says the same in *No inferred decision …*, *What it produces* and *Gates*; its heading *The three id shapes section 7 can carry* becomes *What a returned decision may answer* (no link points at the old anchor).
 - [ ] **Step 11: Trace** with the names of Task 6's fixture. For each state, the walk's questions in order and the pass's `- **Frozen:**` and `- **Effects:**` lines:
 
   | State | Must happen |
   |---|---|
-  | October review | three to five more questions than its answers; `[VD#1]`, `[VD#4]` `decided → reopened by [CD#n]` |
+  | October review | three to six more questions than its answers; `[VD#1]`, `[VD#4]` `decided → reopened by [CD#n]` |
   | `[BR#4]` corrected, `[DEF#2]` and `[DEF#5]` open on it, the operator says the first alone | `[CD#n] — [BR#4], amends [DEF#2]`; `[DEF#5]` stays open |
   | the run stops after `frozen`; re-run over the same review | nothing asked again on `[BR#4]`, `[VD#4]`; `amends` read off the line |
   | the same, prose review, one missing row taken in | the first array; *One of these* → already reconciled |
   | a corrected resend, every row the same | every row re-affirms, a `missing` one once the operator has named its record; nothing frozen |
+  | round 2: `[BR#3]`, dropped by `[CD#10]`, marked `confirmed` **[Q1]** | not returned; nothing asked, nothing frozen; the drop stands |
+  | round 2: "`[BR#3]` is wanted after all" | returned; the question names the put-back; frozen `as the package states`; `[CD#10]` superseded |
+  | round 2: `[BR#4]`'s correction given again, word for word | re-affirmed; in other words: a new record, the old one superseded |
+  | `[BR#6]` marked `withdrawn`, its row already `rejected: [DEF#7]` by the delivery side | nothing asked; named in the record |
+  | schema mode, a `corrected` row the reader left out | shown with the anomalies and walked on its `[BR#n]` |
   | round 2: `[VD#4]` re-decided, the customer now confirms it | returned, since it stands in `standing`; frozen `as the package states`; the rejection superseded; `[VD#4]` untouched |
   | round 2: `[VD#4]` re-decided, "Challenged." again, word for word | no re-affirmation; a new `[CD#n]`; `[VD#4]` reopened |
   | `[AS#1]` `cannot-say`; `[AS#2]` accepted with no reason | the first: no question; the second: the two-option array |
@@ -365,12 +449,12 @@ def test_prd_traces_line_is_no_text():
   | an answer on 1/3 and a `corrected` `[BR#4]` that disagree | the `conflict` flag shown on both; neither picker claims to have seen it |
   | a reconciliation record of October's release, no `- **Frozen:**` line | `standing: none`; its frozen ids found under *What changed*, as today |
   | contract mode | no new target, no new array, and no new trigger |
-- [ ] **Step 12: Counts.** "three id shapes": `brd-reconcile.md` 2 to 0, its page 1 to 0, the reader's stays. "matching no question" 11 to 0. "answering no question the package put" 3 to 0.
+- [ ] **Step 12: Counts.** "three id shapes": `brd-reconcile.md` 2 to 0, its page 1 to 0, the reader's stays. "matching no question" 11 to 0. "answering no question the package put" 3 to 0. "beside three empty sets" 5 to 0, "A row citing none of the three is" 2 to 0, "can answer only such an" 2 to 0, the page's copies with them; "surfaces as an unanswered" 1 to 0; "Until that section was rewritten" 1 to 0.
 - [ ] **Step 13: Checks**, `check-docs.sh --root .` among them, **then commit**: `feat(brd-reconcile): a corrected, dropped or missing requirement and a rejected decision become a [CD#n]`.
 
 ### Task 8: `/brd-reconcile` Phases 6, 8, 9 and 12 — what follows from a frozen "no" (P6-1, P6-4's stopgap, P6-5, P6-14)
 
-**Files:** Modify `plugins/product-workflows/commands/brd-reconcile.md` — Phase 6 (`:2570-2636`, table rows for the inventory, `decisions.md` and `code-defect-log.md`, class 3's end, `:2709-2715`), Phase 8 (`:2773`, `:2786-2795`, target order `:2901-2905`), Phase 9 (`:3362-3382`), Phase 12 (*What changed*, *The sweeps*, *What still needs a human*); the page's *Gates* on Phases 6, 8, 9 and *What it does not do*.
+**Files:** Modify `plugins/product-workflows/commands/brd-reconcile.md` — Phase 6 (`:2570-2636`, table rows for the inventory, `decisions.md` and `code-defect-log.md`, class 3's end, `:2709-2715`), Phase 8 (`:2773`, `:2786-2795`, `:2806-2809`, target order `:2901-2905`), Phase 9 (`:3350-3353`, `:3362-3382`), Phase 10's changed-id set (`:3551-3555`), Phase 12 (*What changed*, *The sweeps*, *What still needs a human*); the page's *Gates* on Phases 6, 8, 9 and *What it does not do*.
 
 **Interfaces:**
 - Consumes: Task 7's `- **Frozen:**` entries and `amends`.
@@ -380,15 +464,16 @@ def test_prd_traces_line_is_no_text():
 
   > **The run proposes, and the operator confirms the list once.** First settle each row's disposition by the rules below — an earlier pass's disposition, the document its bundled filename resolves to, that target's class — and write nothing. Then print the list, one line for each row left to dispose: its position, the document and section it names, the disposition, and the edit to be made or the reason there is none. Ask:
   > `choices: ["Take the list as it stands (Recommended)", "Change some rows (you'll be prompted for which, and what each takes)"]`
-  > A change names a row by its position and one of the four dispositions with what it obliges, never an edit a class below refuses; the changed list is shown and asked again. A free-text answer is read as the second option, and a typed `cancel`, which the question names, stops with `BRD_RECONCILE_UNDISPOSED_CORRECTION`. With no row left to dispose nothing is asked. Then carry the list out. A row the cross-BRD write guard stops is deferred as its own row says, and the report names it as changed since the list.
-- [ ] **Step 2: Three refusals.** `brd/brd-inventory.md`: the amendment is carried by the `[CD#n]` the requirement's own row is frozen as, and by the defects it closes `customer-amended`; one the operator did not confirm is named under *what still needs a human*; class 3's last sentence the same. `decisions.md`: "The change itself is not refused: a row that rejects a `[VD#n]` is a candidate on that record (*Ingest the review*), and the `[CD#n]` it is frozen as reopens it." `code-defect-log.md`: "A row naming an entry is written as a flag on it (*Write the reconciliation record*), which the next `/product-workflows:brd-interview` round puts to the team."
+  > A change names a row by its position and one of the four dispositions with what it obliges, never an edit a class below refuses; the changed list is shown and asked again. A free-text answer that names a row and a disposition is the second option's; any other is asked again. A typed `cancel`, which the question names, stops with `BRD_RECONCILE_UNDISPOSED_CORRECTION`. With no row left to dispose nothing is asked. Then carry the list out. A row the cross-BRD write guard stops is deferred as its own row says, and the report names it as changed since the list.
+- [ ] **Step 2: Three refusals.** `brd/brd-inventory.md`: the amendment is carried by the `[CD#n]` the requirement's own row is frozen as, and by the defects it closes `customer-amended`; one the operator did not confirm is named under *what still needs a human*; class 3's last sentence the same. `decisions.md`: "The change itself is not refused: a row that rejects a `[VD#n]` is a candidate on that record (*Ingest the review*), confirmed, the `[CD#n]` it is frozen as reopens it; sent back, it is named under *what still needs a human*." `code-defect-log.md`: "A row naming an entry is written as a flag on it (*Write the reconciliation record*), which the next `/product-workflows:brd-interview` round puts to the team."
 - [ ] **Step 3: A challenged finding, until batch 4.** The paragraph on a `[CG#n]` or `[DG#n]` ends: "Print each beside the grounding offer (*Next steps*) in the customer's words, and say that the run named there derives the finding again without reading them, so the operator compares its result with them." A challenge to a `[VD#n]` is a candidate, one to a `[CDF#n]` a flag: neither is this paragraph's.
-- [ ] **Step 4: Phase 8.** `customer-amended` is written for a defect that `amends` names on the `- **Frozen:**` entry of a record this run froze or adopted. An adopted entry with no `amends` whose record rests on a `corrected` row is an earlier release's: put the question then, before this phase writes. Target order goes on after `[SR#n]`: "then a `[BR#n]`, then a `[VD#n]`, each by number, then a `missing` row by its place". `withdrawn` and the `- **Withdrawal:**` line take a `[CD#n]` on a `[BR#n]` as any record; no text there needs a new case.
+- [ ] **Step 4: Phase 8.** `customer-amended` is written for a defect that `amends` names on the `- **Frozen:**` entry of a record this run froze or adopted. An adopted entry with no `amends` whose record rests on a `corrected` row is an earlier release's: put the question then, before this phase writes. Target order goes on after `[SR#n]`: "then a `[BR#n]`, then a `[VD#n]`, each by number, then a `missing` row by its place". `withdrawn` and the `- **Withdrawal:**` line take a `[CD#n]` on a `[BR#n]` as any record; no text there needs a new case. **Phase 10 (I5):** the changed-id set takes "every `[BR#n]` whose ledger row moved, or against which a record of this run is frozen", so that both sweeps look for a corrected requirement.
 - [ ] **Step 5: Phase 9.** The two paragraphs become:
 
-  > **A requirement the customer calls missing is not minted here, and takes no row.** The inventory is extracted from an immutable source by `/brd-intake`, and a `[BR#n]` this command invented would have no anchor in the document the customer signed. Taken in, it is a `[CD#n]` the PRD draws on and nothing counts: not the slice's right to a PRD, nor `/product-workflows:brd-proposal`'s coverage. The Final report says so. Recorded for a human, it is listed in *what still needs a human* with the one route that gives it a row: a revised source document, intaken over the root with `/product-workflows:brd-intake <PARENT-KEY> @<revised-file>`, which, where its read finds a requirement, puts every row of the root's ledger back to `unallocated`.
+  > **A requirement the customer calls missing is not minted here, and takes no row.** The inventory is extracted from an immutable source by `/brd-intake`, and a `[BR#n]` this command invented would have no anchor in the document the customer signed. Taken in, it is a `[CD#n]` that reaches the PRD at once, is never checked against the code, and is counted by nothing that counts rows: neither the slice's right to a PRD nor `/product-workflows:brd-proposal`'s coverage. The Final report says so. Recorded for a human, it is listed in *what still needs a human* with the one route that gives it a row: a revised source document, intaken over the root with `/product-workflows:brd-intake <PARENT-KEY> @<revised-file>`, which, where its read finds a requirement, puts every row of the root's ledger back to `unallocated`.
   >
   > **A requirement the review marks `withdrawn` moves its row once confirmed, whether or not a question stood behind it**, by the table above and unless its `[CD#n]` is `open`. Rejected or sent back, it moves nothing.
+- [ ] **Step 5b: LP2's sentences, once `fix/review-a-split` is merged here.** Its `/brd-split` can carve again from a row the parent put off. Three places and the page's `:907`: "moving only a row a slice deferred" (Phase 6's ledger row) and "re-points only a row a slice deferred, onto a sibling not yet interviewed" (Phase 9) become "… only a row a slice or the parent deferred, onto a slice not yet interviewed"; "its sibling re-cut only a row a slice deferred" (Phase 8) becomes "its re-cut only a deferred one". Read its shipped `coverage-ledger-format.md` §3.2 first.
 - [ ] **Step 6: Phase 12.** Under *The sweeps*, after the line's shape:
 
   > **A `[CDF#n]` the customer's review disputes takes the same line**, whichever section the row stands in: one line for each entry, `<what was found>` opening `the customer: ` and quoting every row against it, each line break written as a space, and `<outcome>` `needs-a-human`. The entry is one of the ids this slice's `code-defect-log.md` holds; a row that names the log and none of them goes to *what still needs a human*. It is written once for a review: none where an earlier pass over this same review holds a line on that entry that opens so.
@@ -401,47 +486,54 @@ def test_prd_traces_line_is_no_text():
   |---|---|
   | `[BR#3]` dropped, `[DEF#5]` open on it | `[DEF#5]` `withdrawn`; the row `rejected: [DEF#5]` |
   | `[BR#3]` dropped, no open defect | the row `rejected: K-1/[CD#10]` |
-  | the next review confirms `[BR#3]` again | `as the package states` supersedes; no ground stands; row and defect are put back |
+  | the next review says `[BR#3]` is wanted after all | `as the package states` supersedes; no ground stands; row and defect are put back |
+  | the next review marks `[BR#3]` `confirmed` **[Q1]** | nothing moves |
+  | `[BR#4]` corrected; a sibling's `[VD#2]` names `[BR#4]` | the propagation sweep puts that record to the operator; search 1 of the second sweep looks for `[BR#4]` |
   | twelve section-12 rows, one on `decisions.md`, one on `[CDF#2]` | one list, one question; two refused; one flag |
   | "[CDF#2] must be in scope", then a re-run over the same review | one hit line in the first pass, none in the second; `/brd-interview`, every round closed, opens a round for it (`brd-interview.md:1087`) |
   | a finished pass of 3.109.0 | read as before: no `amends`, no customer's hit line, nothing written over |
   | an unfinished pass of 3.109.0, a `corrected` row behind one of its records | adopted; the defects question put once, in Phase 8 |
-- [ ] **Step 9: Counts to 0:** "later interview round settles it" 1; "has already changed it" 1; "is a section-7 answer like any other" 1; "every code and design challenge" 1; "No command logs an amendment" 2, the page's copy with it. "section 4 alone" 3 to 1: the schema's sentence, which Task 5 made true. **Checks**, `check-docs.sh --root .` among them, **then commit**: `feat(brd-reconcile): one confirmed list for section 12, a flag for a disputed code defect, and what a dropped requirement moves`.
+- [ ] **Step 9: Counts to 0:** "later interview round settles it" 1; "has already changed it" 1; "is a section-7 answer like any other" 1; "every code and design challenge" 1; "No command logs an amendment" 2, the page's copy with it. "section 4 alone" 3 to 1: the schema's sentence, which Task 5 made true. "only a row a slice deferred" 3 to 0 in `brd-reconcile.md` and 1 to 0 on its page, with Step 5b. **Checks**, `check-docs.sh --root .` among them, **then commit**: `feat(brd-reconcile): one confirmed list for section 12, a flag for a disputed code defect, and what a dropped requirement moves`.
 
 ### Task 9: The offer is withheld while a "no" is unsettled (P6-3, P6-4)
 
-**Files:** Modify `plugins/product-workflows/commands/brd-reconcile.md` Phase 14 and the Final report; `plugins/workflows-core/references/next-phase-offer.md` (BRD lane: *Re-entry*, *The three are offered only …*) and the generated `brd.md`; the page's *What it offers next* and `:15`, `:984`, `:1036`; `docs/workflow.md:127`, `:159`.
+**Files:** Modify `plugins/product-workflows/commands/brd-reconcile.md` Phase 14 and the Final report; `plugins/workflows-core/references/next-phase-offer.md` (BRD lane: *Re-entry*, *The three are offered only …*, *The landed condition*) and the generated `brd.md`; the page's *What it offers next* and `:15`, `:984`, `:1036`; `docs/workflow.md:127`, `:159`.
 
-**Interfaces:** Consumes Task 7's outcomes, Task 8's flag and Task 6's `blockers`. Produces nothing later.
+**Interfaces:** Consumes Task 7's outcomes, Task 8's flag, Task 6's `blockers` and Task 4's draft. Produces, for Task 10: the causes that hold the offer, in these words.
 
 - [ ] **Step 1: The triggers.** "any of these six is true" becomes "any of these is true"; the first six keep their order, since the text cites them by number.
-  - First, gains: ", or the customer rejected a `[VD#n]` that still reads `reopened`".
+  - First, gains: ", or a record this review reopened on an earlier pass over it, or a `[VD#n]` it rejects, still reads `reopened`". A re-run over the same review skips what that pass froze, and would else offer the PRD over a decision still open.
   - Second: "a `[C]` is still **held for the customer**, or the operator sent back an answer to an `[AS#n]` or an `[SR#n]` — never a `cannot-say`, which is an answer and holds nothing".
   - Third: "the review **challenged a code or a design finding** | the finding is in dispute and a downstream artifact would cite it; `/product-workflows:prd-ground` derives it again, without reading the challenge".
   - New rows, after the sixth:
 
   | Trigger | Why it blocks advancing, and what settles it |
   |---|---|
-  | this run flagged a code defect the customer disputes | the team has not answered; `/product-workflows:brd-interview` puts the entry again |
+  | a code defect the customer's review disputes is flagged and no round record has answered the flag (`code-defect-log-format.md` §7): by this run, or by an earlier pass over this same review | the team has not answered; `/product-workflows:brd-interview` puts the entry again |
   | the operator sent back a row on a `[BR#n]` or a `[VD#n]` | no question holds it, so no package asks again; the customer's written reply settles it, taken in by this command |
   | a requirement the customer calls missing was recorded for a human | the PRD would leave it out; this command, run again on the same review, puts it again, to take in or reject |
-  | section 2 reads `not-approved`, or the review names a blocker (`blockers`) | nothing in the plugin clears it; the customer does, in a new review or a written reply. Print the row's own words on what would clear it and who clears it |
-- [ ] **Step 2: The re-entries.** *Work another round* also fires on the seventh trigger, the flag, by the same four bullets as a reopened decision, and its condition names it beside the first and the sixth: "**The same holds of a code defect this run flagged**: that command opens a round for it once every round is closed." Its label reads "…, for the decision this run reopened, the code defect the customer disputes or the delivery-team question a round still holds open". The prose list gains two lines, which are never options, since neither run can start yet or needs a choice:
+  | section 2 reads `not-approved`, or the review names a blocker (`blockers`) — on a run that takes up a finished pass, as that pass's record gives them | nothing in the plugin clears it; the customer does. Print the row's own words on what would clear it and who clears it, and name no command for it |
+- [ ] **Step 2: The re-entries.** *Work another round* also fires on the seventh trigger, the flag, by the same four bullets as a reopened decision, and its condition names it beside the first and the sixth: "**The same holds of a flagged code defect no round has answered**: that command opens a round for it once every round is closed." Its label reads "…, for the decision this run reopened, the code defect the customer disputes or the delivery-team question a round still holds open". The prose list gains two lines, which are never options, since neither run can start yet or needs a choice:
 
   ```
-    • Take in a written reply — /product-workflows:brd-reconcile <BRD-KEY> @<the customer's reply> --free-text <merge-clause>  (<each row sent back, the verdict or the blocker, in the customer's words>)
-    • Take in what was recorded for a person — /product-workflows:brd-reconcile <BRD-KEY> @<review-file> <merge-clause>  (<each missing requirement>)
+    • Take in a written reply — /product-workflows:brd-reconcile <BRD-KEY> @<the customer's reply> --free-text <merge-clause>  (<each row sent back, in the customer's words>)
+    • Take in what was recorded for a person — /product-workflows:brd-reconcile <BRD-KEY> @<canonical copy> <merge-clause>  (<each missing requirement>)
   ```
-  "**Where no option but *Stop here* survives, put no question**: print the list, then that option's words on a line of their own."
+  `<canonical copy>` is the copy *Canonicalise the returned review* wrote, as `BRD_RECONCILE_WALK_ABORTED` names it. "**Where no option but *Stop here* survives, put no question**: print the list, then that option's words on a line of their own."
+- [ ] **Step 2b: A draft PRD is not to be landed (P7-3).** In *The landed condition*, and where `brd-reconcile.md:4514-4529` speaks of it: "A `prd.md` that is a draft by `workflows-core:epic-picker`'s *Finished, or a draft* test is not to be landed: print no landing for it, drop `/product-workflows:create-ard` and `/product-workflows:specify` as on any `prd.md` not landed, and name `/product-workflows:create-prd <SLICE-KEY>` in prose, whose first question starts it again." `/brd-interview`'s offer reads the same lane: read its next-step phase for a sentence that says otherwise.
 - [ ] **Step 3: Beside either list**, in prose: section 11's sentence, verbatim; each challenge, as *Apply the required corrections* says; each requirement a record of this run corrects, "ground on its earlier text: nothing checks the corrected one unless you run `/product-workflows:prd-ground` for it"; and, on a slice that holds no requirement of its own, that a missing one taken in gives it none.
-- [ ] **Step 4: The neighbours.** The paragraph on what the run may have changed commercially lists what makes a run `no`, and *Say plainly what remains* names what settles each: both take the new causes. And the hold is this run's alone, in one sentence: "A later run, over another file, does not know of it, and `/product-workflows:create-prd` typed by hand is stopped by nothing."
+- [ ] **Step 4: The neighbours.** The paragraph on what the run may have changed commercially lists what makes a run `no`, and *Say plainly what remains* names what settles each: both take the new causes. "Written as a single array this phase offered ten options …" goes: it tells a past state. And the hold is this run's alone, in one sentence: "A later run, over another file, does not know of it, and `/product-workflows:create-prd` typed by hand is stopped by nothing."
 - [ ] **Step 5: The lane, the overview page and the page** say the same causes; regenerate `brd.md`. "a code claim challenged" becomes "a code or design finding challenged".
 - [ ] **Step 6: Trace**: for each state the triggers fired, the prose lines, the array.
 
   | State | Must happen |
   |---|---|
   | October review | first trigger; *Stop here*, *Work another round* where every round is closed |
-  | every question answered, section 2 `not-approved` | no advance option, no array, the customer's words, the written-reply line |
+  | every question answered, section 2 `not-approved` | no advance option, no array, no command for it, the customer's words |
+  | first run: `[CDF#2]` flagged, a missing requirement recorded for a human; the re-run takes the requirement in | held still, by the seventh row |
+  | first run: `[VD#4]` reopened; a re-run over the same review before `/brd-interview` | held still, by the first |
+  | `/create-prd` lost in a long grill, then a written answer reconciled | `/create-prd <SLICE-KEY>` named in prose; no command that lands the fragment |
+  | a pass of 3.109.0 taken up at *Handoff* | no blocker on its record: read as none, and said so |
   | section 10 names one blocker, nothing else in the review | no `BRD_RECONCILE_EMPTY_DIGEST`; held as above |
   | "None", then "three things remain for the delivery team" | not held |
   | only `[DG#2]` challenged | third trigger; the challenge printed beside *Re-ground a moved claim* |
@@ -450,25 +542,27 @@ def test_prd_traces_line_is_no_text():
   | one missing requirement recorded for a human | the ninth row; its line, no array |
   | a flag, one round open on held questions only | *Work another round* not offered; the flag named as waiting behind *Package again* |
   | `approved`, nothing else | the advance array, the readiness sentence beside it |
-- [ ] **Step 7: Counts.** "any of these six" 1 to 0; "challenged a code claim" 6 to 1, `brd-workflow.md`'s, which is Task 10's (a diagram label stays quoted); "code claim challenged" 1 to 0. **Checks**, `check-docs.sh --root .` among them, **then commit**: `feat(brd-reconcile): no PRD offer while a customer's "no" is unsettled (P6-3, P6-4)`.
+- [ ] **Step 7: Counts.** "any of these six" 1 to 0; "challenged a code claim" 6 to 1, `brd-workflow.md`'s, which is Task 10's (a diagram label stays quoted); "code claim challenged" 1 to 0; "Written as a single array this phase offered ten options" 1 to 0. **Checks**, `check-docs.sh --root .` among them, **then commit**: `feat(brd-reconcile): no PRD offer while a customer's "no" is unsettled (P6-3, P6-4)`.
 
 ### Task 10: What the neighbours say of it
 
-**Files:** Modify `plugins/product-workflows/commands/create-prd.md:778-786`; its page `:160-165`; `plugins/product-workflows/docs/brd-workflow.md:53`, `:145`, `:236`, `:312`; `docs/reference/agents.md:28`; `docs/reference/references.md` (the register and schema rows, where a clause is now false); `.claude/rules/brd-route.md` (the `/brd-reconcile` line).
+**Files:** Modify `plugins/product-workflows/commands/create-prd.md:778-786`; its page `:160-165`; `agents/prd-reviewer.md` **[Q3]**; `plugins/product-workflows/docs/brd-workflow.md:53`, `:145`, `:236`, `:312`; `docs/reference/agents.md:28`; `docs/reference/references.md` (the register and schema rows, where a clause is now false); `.claude/rules/brd-route.md` (the `/brd-reconcile` line). LP2 edits two of these on other lines.
 
-**Interfaces:** Consumes the six forms of Task 7. Can run beside Tasks 8 and 9.
+**Interfaces:** Consumes the six forms of Task 7, the flag of Task 8 and the causes of Task 9. Step 1 can be built once 4 and 7 are merged; the others follow 9.
 
 - [ ] **Step 1: `create-prd.md`.** The paragraph's second sentence becomes: "`/product-workflows:brd-reconcile` freezes a `[CD#n]` from the customer's own word on something this slice's package states: an answer to an open `[C]` question, an `[AS#n]` or an escalated `[SR#n]`, or a re-answer of a `[C]` whose live record is already a `[CD#n]`; a requirement this slice claims, corrected or dropped; a decision of ours, rejected; or a requirement the package left out (its *Ingest the review* table); any other row is `unmatched` and never frozen — or, in its contract mode, …", the contract half unchanged. "only where it answers one of those" becomes "only where it is one of those", "a decision on a gap nobody put to the customer" becomes "a decision on something the package never stated", and the second array's lead-in reads "Where the report is one of those, in the customer's own written answer:". The arrays stand.
-- [ ] **Step 2: The pages and the rules line**: what is confirmed, what is flagged, what holds the offer.
-- [ ] **Step 3: Trace:** the operator reports, with the customer's e-mail in hand, "they dropped 3.6" on a slice whose package was sent: the second array, reconcile first. The same with their own notes only: the third array, an `[AS#n]`.
-- [ ] **Step 4: Sweep the subject**, not the wording: `unmatched`, `never frozen`, `three id`, `section 4` and `held back`, over the counted scope, each hit read against Tasks 5 to 9. "only from a customer's answer" 1 to 0; "challenged a code claim" 1 to 0.
-- [ ] **Step 5: Checks, then commit**: `docs(brd-route): what a customer's review can settle, as the pages and /create-prd tell it`.
+- [ ] **Step 2: The customer's own word, in `prd-reviewer.md` [Q3].** In the dimension Task 3 wrote, "→ `MAJOR`" becomes "→ `MAJOR`, or `BLOCKER` where its `options_considered` is the pair `as the package states` / `not as the package states`: the customer's own word, a missing requirement taken in among them". Trace: `[CD#11]`, `A requirement the package left out: …`, decided, product, in no story → `BLOCKER`; `[CD#4]`, an answer to a question, in no story and on no row → `MAJOR`; the same two named in an open-question line → neither.
+- [ ] **Step 3: The pages and the rules line**: what is confirmed, what is flagged, what holds the offer. `agents.md:28`: one decision for each target, from any section; its model column "per routing (Opus chain)" **[Q2]**, with the agent's `description` where it speaks of its tier.
+- [ ] **Step 4: Trace:** the operator reports, with the customer's e-mail in hand, "they dropped 3.6" on a slice whose package was sent: the second array, reconcile first. The same with their own notes only: the third array, an `[AS#n]`.
+- [ ] **Step 5: Sweep the subject**, not the wording: `unmatched`, `never frozen`, `three id`, `section 4` and `held back`, over the counted scope, each hit read against Tasks 5 to 9. "only from a customer's answer" 1 to 0; "challenged a code claim" 1 to 0.
+- [ ] **Step 6: Checks, then commit**: `docs(brd-route): what a customer's review can settle, as the pages and /create-prd tell it`.
 
 ### Batch 2 gate (the controller)
 
 - [ ] As batch 1's: merge `origin/main`, the whole chain, exit 0.
 - [ ] One walk on paper of the October review through `brd-reconcile.md` as it then stands, Phase 3 to 14, then `/create-prd` on the result: every requirement, both rejected decisions and all three missing requirements are in the PRD, or named by the run that owns them.
-- [ ] A reviewer reads Phases 3 to 14 of `brd-reconcile.md` end to end, not the diff: the file is 558 KB, and most of its rules cite one another.
+- [ ] The sentence that a revised document "puts every row of the root's ledger back to `unallocated`" (Phase 9) is true on `75e79b8fc` (`brd-intake.md:2234`); read it again beside LP1 and LP2 as merged.
+- [ ] A reviewer reads the opening, Phase 1 and Phases 3 to 14 of `brd-reconcile.md` end to end, not the diff: the file is 558 KB, and most of its rules cite one another.
 
 ---
 
@@ -478,7 +572,7 @@ def test_prd_traces_line_is_no_text():
 
 - [ ] **Step 1: Versions.** A minor of `product-workflows` and of `workflows-core`; the numbers are the controller's, taken with the other session on the day.
 - [ ] **Step 2: Changelog**, in a user's words, the finding ids in brackets. What asks something new of them stands first: `/brd-reconcile` asks about corrected, dropped and missing requirements and rejected decisions; it shows the section-12 list once; it holds the PRD offer back, with the reasons; `prd-reviewer` blocks a PRD that leaves a requirement out.
-- [ ] **Step 3: The coupling bullet**: install both together. Beside an older `workflows-core`, `/create-prd` writes `Traces to:` lines that its lineage check reads as a change of every story, and its pre-lint does not check the rows. An older `product-workflows` beside the new core changes nothing.
-- [ ] **Step 4: `to-fix.md`.** Batches 3 and 4 as one entry, with the design's note: until batch 3, `/update-prd` does not keep rule 1. P7-3 and P7-4 in `create-prd.md` (a half-written PRD taken for a finished one; "never re-reads the register") and OLD-NAME-PARENT stay open, each with its owner.
-- [ ] **Step 5: Live tests**, in that file's form: CARRY-CLEAR (a requirement no question touched is in the PRD); CARRY-SENTENCE (a requirement of several sentences); CARRY-NO (a review with one corrected, one dropped, one missing requirement, one rejected decision, one disputed code defect and `not-approved`; then the second round, where the customer accepts the decision); CARRY-HEARD (whether the customer reads the next package as having heard the correction, the design's open risk).
+- [ ] **Step 3: The coupling bullet**: install both together. Beside an older `workflows-core`, `/create-prd` writes `Traces to:` lines that its lineage check reads as a change of every story, and its pre-lint does not check the rows. Beside an older `product-workflows` the new pre-lint counts `- [ ]` lines and reports a `[NEEDS CLARIFICATION]` that command still writes; nothing stops. **Every machine that shares a specs repository updates before a reconciliation started under this release is finished there**: an older `/brd-reconcile` that adopts its pass ignores `amends` and closes every open defect on a corrected requirement. And the first run that rewrites an older PRD's open-question section makes later documents ask, once, about a changed PRD.
+- [ ] **Step 4: `to-fix.md`.** Batches 3 and 4 as one entry, with the design's note: until batch 3, `/update-prd` does not keep rule 1. OLD-NAME-PARENT goes (Task 4 Step 11). One new entry, DRAFT-BASE: `/update-prd` typed by hand on a draft takes the fragment as its base. `/create-prd`, `/idea` and `/brd-reconcile` no longer name that command there. Minor.
+- [ ] **Step 5: Live tests**, in that file's form: CARRY-CLEAR (a requirement no question touched is in the PRD); CARRY-SENTENCE (a requirement of several sentences); CARRY-NO (a review with one corrected, one dropped, one missing requirement, one rejected decision, one disputed code defect and `not-approved`; then the second round, where the customer accepts the decision and marks the corrected and the dropped requirement `confirmed`, and both stand **[Q1]**); CARRY-DRAFT (a `/create-prd` killed in its grill, then run again); CARRY-HEARD (whether the customer reads the next package as having heard the correction, the design's open risk).
 - [ ] **Step 6: Gates as each batch's, then commit**: `release: product-workflows <v>, workflows-core <v>`. The verification record is written last.
