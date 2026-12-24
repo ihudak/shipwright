@@ -261,8 +261,11 @@ any finding a decided `[VD#n]` or `[CD#n]` the will-change rule did not hold res
 `/brd-interview` reopens it, naming the successor findings as the cause, unless every superseded
 finding has a successor — a later finding on the same requirement (or, for a design finding tied
 to no requirement, on the same frames), grounded against the same repository or frame set — and each successor carries the verdict its superseded finding carried,
-kept on that finding as `prior_verdict`, and the horizon that finding carried; a finding it rests
-on that was not superseded stands as cited. A `/prd-ground --rebaseline` pass is not the only run
+kept on that finding as `prior_verdict`, and the horizon that finding carried, and is not marked
+inconclusive where that finding was not; a finding it rests
+on that was not superseded stands as cited. On a requirement a revised document reworded, whose
+findings any `/prd-ground` run supersedes, only `CONFIRMED` before and after confirms, and a decision
+whose one missing successor is owed by a repository that run left out waits for it. A `/prd-ground --rebaseline` pass is not the only run
 that supersedes: any `/prd-ground` run whose verifier contradicts an on-file finding — one an
 earlier run wrote — supersedes it too, appending a successor that carries the verifier's verdict
 rather than rewriting it in place, and so does any run that moves an on-file finding's horizon,

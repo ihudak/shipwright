@@ -597,7 +597,8 @@ behaviour, not the behaviour.
     wherever the file is, before any set is read. So where they are equal, compare the wording: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" check --brd "<the parent's folder>" --key <PARENT-KEY>`,
     which writes nothing, and proceed unless this slice's entry of its `children` has a `reworded` row
     whose `cells` names `text` — a requirement the parent's inventory words otherwise. An exit other
-    than 0 compared no wording: proceed, and the Final report prints the script's line. **This step never runs on `route: idea`**: that route has no `brd-link.md`,
+    than 0, or an entry whose `unreconcilable` is not `null`, compared no wording: proceed, and the
+    Final report prints that line. **This step never runs on `route: idea`**: that route has no `brd-link.md`,
     no inventory and no parent, and step 6i is its whole gate.
 
     Where `<PARENT-KEY>`'s ledger cannot be read, stop reporting it by path and naming no
@@ -612,22 +613,13 @@ behaviour, not the behaviour.
     `<remedy>` turns on the parent's ledger, because the bare form stops with
     `BRD_SPLIT_NEEDS_INSTRUCTION` while any row there is `unallocated`:
     - **Any row reads `unallocated`** — `The parent's ledger still holds <N> unallocated row(s), so its carve is not finished: run '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"' to completion — it walks those rows, then reconciles every child's brd-link.md, brd/brd-inventory.md and coverage-ledger.md against the parent's ledger — merge its handoff, then re-run '/product-workflows:prd-ground <BRD-KEY>', which names anything of this slice's still left to land.`
-    - **None does** — `Every row of the parent's ledger is allocated, so run the bare '/product-workflows:brd-split <PARENT-KEY>': it reconciles every child's brd-link.md, brd/brd-inventory.md and coverage-ledger.md against that ledger and writes nothing for a child already in step. Merge its handoff, then re-run '/product-workflows:prd-ground <BRD-KEY>', which names anything of this slice's still left to land.`
+    - **None does** — `Every row of the parent's ledger is allocated, so run the bare '/product-workflows:brd-split <PARENT-KEY>': it reconciles every child's brd-link.md, brd/brd-inventory.md and coverage-ledger.md against that ledger, asking first where a carve of this slice was cut off, and writes nothing for a child already in step. Merge its handoff, then re-run '/product-workflows:prd-ground <BRD-KEY>', which names anything of this slice's still left to land.`
 6i. **On `route: idea`, gate `prd.md` on main instead — there is neither a ledger nor an inventory
     on this route.** Execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3)
     against `<PRD-dir>/prd.md`. Map its §3.7 return by `stopped` first, exactly as step 6 does for
     the BRD route: any stopping row → stop, naming the concrete branch/PR state it reports;
     `pass` → proceed; `pass_amending` → proceed, printing the §3.3 row-B message; `unmanaged` →
     proceed as before this feature.
-
-    **The gate is here, not skipped, for the reason step 6 already gates the ledger: a claim list
-    read off an unmerged artifact produces a finding set nothing downstream can reproduce.**
-    `/product-workflows:create-ard`, `/product-workflows:specify` and `/product-workflows:epics` each
-    gate `prd.md` with their own `require-on-main` before reading it as the PRD — one on a branch
-    stops them, and so does one in the folder and on no branch this plugin hands off, with their `*_PRD_NOT_HANDED_OFF`, on
-    either route — so a finding this run derived from a `prd.md` written only to a working tree
-    would ground a document those three commands do not yet take as the PRD — a `[CG#n]` or `[DG#n]` whose premise agrees with
-    nobody's committed copy of the requirement but this run's own.
 
     **Row F splits the same way the BRD route's row F does, and for the same reason: *never
     produced* and *produced, never handed off* name different fixes.** Test whether `prd.md` is in
@@ -734,12 +726,6 @@ behaviour, not the behaviour.
    withhold, nor promises it a row it cannot be given:
      `PRD_GROUND_EMPTY_INVENTORY: <BRD-KEY> is a slice of <PARENT-KEY> and its inventory holds no [BR#n] row — it claims nothing, so there is nothing to ground. Do not run /product-workflows:brd-intake on a slice; it has no source document of its own. Re-run /product-workflows:brd-split on <PARENT-KEY>: either way it resolves every standing empty child, so it will offer to remove this slice or to keep it against its recorded reason. Which form to type depends on that parent's own ledger. Where it still holds an unallocated row, the run walks it too and will offer covered-by against this slice — and a run with rows still to place needs a slicing instruction to group them, so type '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"'. Where no row is left unallocated, the bare '/product-workflows:brd-split <PARENT-KEY>' is the run, and removing this slice or keeping it against a recorded reason is the whole of what it offers here. Adding an instruction to that same run, '/product-workflows:brd-split <PARENT-KEY> "<what to peel off>"', can additionally re-cut onto this slice a row the parent deferred itself, or delegated to a sibling that has since recorded it will not build it — the one case, apart from the key repair a removal performs, in which /brd-split re-allocates a row already carrying a fate, and the only third thing that can change this slice's state. That third one is not guaranteed to be on offer: it needs such a row to exist, and it needs this slice never to have been interviewed, so a slice emptied after its own interview can only be removed or kept.`
 
-   **Why a stop rather than an empty handoff.** Writing an empty `grounding/code-grounding.md` and
-   handing it off would let both downstream gates pass, but it would assert that grounding ran over
-   this BRD when nothing was ever checked, and it would carry `/brd-interview` into generating a
-   round's questions for a BRD with no requirement — leaving an empty round record permanently on
-   file, which no later run may delete or renumber. A stop that names the upstream fix leaves the
-   tree honest and the operator able to act.
 8i. **On `route: idea`, read the claim list from `prd.md` instead, and report what is excluded from
     it.** From the gated `<PRD-dir>/prd.md` (step 6i), build the claim list — the one Phase 5
     writes into the claim-list files every `code-grounder` and `design-grounder` dispatch and every
@@ -775,8 +761,7 @@ behaviour, not the behaviour.
     marked row was left out — so a later reader of either the transcript or the write-up
     cannot conclude from a clean run that the PRD was fully ground.
 
-    **Zero resulting claims is a stop, not a quiet completion, for the same reason step 8 already
-    gives on the BRD route: writing an empty `grounding/code-grounding.md` would assert that
+    **Zero resulting claims is a stop, not a quiet completion, as on the BRD route: writing an empty `grounding/code-grounding.md` would assert that
     grounding ran when nothing was ever checked**, and it would hand `/product-workflows:create-ard`
     and `/product-workflows:specify` a folder whose grounding file exists and reads as *checked,
     nothing found* rather than *never run*. **The condition is narrower than it reads**: the
@@ -1181,25 +1166,6 @@ multi-repository run carries more cross-cutting risk; it does not change which m
 on. If no Opus resolves, degrade to best-available and record it in `notes` and the final report —
 never hard-block. Under `run_flags.enforced_model` (`workflows-core:model-routing/classification` §10) the enforced model is used instead and no degradation is recorded, and `ground_tier` records that enforced id.
 
-**Why the grounders are pinned and `docs-grounder` is not, since this is the family's most
-token-expensive phase and the pin is not free.** Grounding **adjudicates**: it decides whether a
-claim is true of a commit, and a wrong verdict is written into a corpus the estimate, the
-architecture and the customer package are all built on. `docs-grounder` **retrieves** — it returns
-leads for a human to rank, and a missed lead costs a lead. The split is measured, not assumed. On one
-live engagement, blind re-derivation of a Sonnet-ground corpus found **18 of 18 code-citing findings
-defective** — nine `contradict`, seven `extend`, and no `agree` at all — with a second slice at
-roughly 50% verdict error; an Opus-ground corpus of 314 findings still moved 85%, but it moved mostly
-by *omission* rather than by error. So the tier is a real and separable cause and it is not the whole
-cause, which is why the pin ships beside `control` (`workflows-core:grounding-format` §2.2) rather
-than instead of it.
-
-**Cheap grounding is the expensive option**, which is the answer to the standing cost objection: a
-corpus in which every code-citing finding is defective has negative value, and the cost is not
-avoided but deferred and multiplied through verification, reconciliation and the human reading the
-result. Where the spend is genuinely unacceptable on a given run, **make the pin conditional on
-classification rather than reverting it**, and record `ground_tier` either way, so the operator
-always knows which tier the corpus this run wrote was ground at.
-
 **`ground_tier` is recorded in two places, both the operator's: the `model_routing` block above
 and its own line of the Final report.** No file this run writes records it — the cost entry Phase
 11 files lists what the run spent by model, never which tier any agent ran at — and no grounding
@@ -1250,12 +1216,6 @@ written since git last looked at it, and then ends its line `(in doubt: …)`.
 
    **Under `--no-code`, drop the final sentence of the first form and name the re-run without the flag instead** — `--rebaseline` is refused in that mode (Phase 0 step 2), so a message ending in it sends the operator into a second stop: `… commit them first and re-run '/product-workflows:prd-ground <KEY> --rebaseline' without --no-code, so the new commit becomes the recorded pin.`
 
-   **Every other stop on this route names a command or an action, and this one must too.** The
-   remedy is the operator's, not the plugin's — `/prd-ground` mounts code repositories read-only and
-   commits to none of them — but "settle the tree, three ways, then re-run this command" is still an
-   action a reader can take, and naming which repository and which commit is what makes it one. Both
-   named re-runs resolve in the state being reported: the BRD folder and its ledger are already
-   gated on main by Phase 0, so nothing about this stop invalidates the command it offers.
 3. For every entry `changes` lists, compare its working-tree line count against what
    `( set -o pipefail; python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' show '<sha>:<path>' | wc -l )`
    prints, when the path exists at the pinned commit — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' ls-tree <sha> -- '<path>'`
@@ -1313,27 +1273,31 @@ asked again. Ask nothing where no candidate qualifies. The question goes through
 gate `p3-rename-<the basename's id form>` (Phase 0 step 10), its shown text the array as asked,
 then the clone's path and one line per candidate, `<candidate> <its latest recorded commit>`.
 
-**A reworded claim** — `route: brd`, where `grounding/code-grounding.md` is on file. Where a revised
-document reworded a requirement, `/product-workflows:brd-split` copies the new wording into this
-slice's inventory, and a finding on file then answers words the slice no longer holds. So compare
-today's inventory with the one that file was last ground from: the `blob` of the `upstreams:` entry
+**A reworded claim** — `route: brd`, where `grounding/code-grounding.md` is on file.
+`/product-workflows:brd-split` copies a revised document's wording into this slice's inventory. So
+compare today's inventory with the one that file was last ground from: the `blob` of the `upstreams:` entry
 in its frontmatter whose `path` ends in `/brd/brd-inventory.md`, held to
 `workflows-core:document-lineage` §1's class of a recorded blob before the call is built:
 
 ```bash
 w=$(command mktemp -t prd-ground-was-XXXXXX) && {
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<blob>' 2>/dev/null > "$w" &&
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" reworded --was "$w" --now "<BRD-dir>/brd/brd-inventory.md"
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" reworded --was "$w" --now "<BRD-dir>/brd/brd-inventory.md" &&
+  command grep -o -E '^\| *\[BR#[0-9]+\]' "$w" | command tr -d '| \n'
   r=$?; command rm -f -- "$w"; (exit "$r")
 }
 ```
 
-It prints `{"reworded": [{"id": …, "cells": […]}, …]}`. Each row whose `cells` names `text` is a
-**reworded claim**: no finding on file answers it (Phase 5), and Phase 8 supersedes each that did.
-Under `--no-code`, which does neither, the Final report names it for a run without that mode. Where
-the file records no such blob, or the call exits other than 0 — this clone holds no such copy, say —
-no claim is taken as reworded, and the Final report says that this run could not tell whether a
-requirement was reworded since the last grounding.
+It prints `{"reworded": [{"id": …, "cells": […]}, …]}`, then the ids the recorded copy held. Each row
+whose `cells` names `text` is a **reworded claim**. For a row that copy lacks, and for every row where
+the file records no such blob or the call exits other than 0 — this clone holds no such copy, say —
+compare the words instead: a row some live `[CG#n]` on file names, and none gives in today's words
+after the id in its `claim`, spacing aside, is a reworded claim. No finding on file answers one
+(Phase 5), and Phase 8 supersedes each that did; under `--no-code`, which does neither, the Final
+report names it for a run without that mode. On any other run, where `grounding/baselines.md` records
+a repository this run does not ground, name it now with these claims: its findings on them are
+retired, and a later run owes new ones. Where the run folder is open,
+`fact <folder> reworded --set '<the ids, a JSON list>'`, which the later phases read.
 
 **`--rebaseline`, and a plain re-run against moved code.** If `<BRD-dir>/grounding/baselines.md`
 already records a pin for a repository:
@@ -2743,7 +2707,7 @@ be decided (`/product-workflows:brd-interview`, *A decision the re-grounding mov
 **First, check every reference** (Phase 5, *Every reference resolves*) over the blocks this run
 holds now, Phase 6's successors among them, before any dispatch below.
 
-**The set.** Phase 7 verifies **every** finding this run holds — Phase 3's baseline `[CG#n]` findings, freshly-merged Phase 5 claim findings, the successors Phase 6 appended for a moved horizon, and **the on-file findings this run re-checks, which are exactly these**: every `[CG#n]` already on file that does not read `SUPERSEDED` and whose `commit` equals the recorded pin of a repository whose `HEAD` still matched it in Phase 3, **and that no `grounding/baselines.md` entry records** (a claim finding, never an earlier baseline), **and whose `claim` names no reworded claim** (Phase 3) — on a plain re-run and a `--rebaseline` pass alike, `provenance: inherited` (below), and none under `--no-code` (below) — **and never an on-file `[DG#n]`**, which no run of this command re-checks. A moved repository's on-file findings are not among them, nor a reworded claim's: Phase 8 supersedes them. Nor is any earlier baseline finding — each `[CG#n]` an earlier `grounding/baselines.md` entry records, never one matched out of a `claim`. An unmoved repository's is one Phase 8 supersedes (*Supersede the earlier baselines*) for the fresh one Phase 3 minted it, as it does for every repository it pins on any run but `--no-code`, so re-deriving it would spend an Opus pass on a block retired in the same run; and any other repository's is pinned where no repository this run found unmoved stands (Phase 3, *No two repositories share a pin*), so it was never this run's to re-check. The set is built one group at a time — a repository's
+**The set.** Phase 7 verifies **every** finding this run holds — Phase 3's baseline `[CG#n]` findings, freshly-merged Phase 5 claim findings, the successors Phase 6 appended for a moved horizon, and **the on-file findings this run re-checks, which are exactly these**: every `[CG#n]` already on file that does not read `SUPERSEDED` and whose `commit` equals the recorded pin of a repository whose `HEAD` still matched it in Phase 3, **and that no `grounding/baselines.md` entry records** (a claim finding, never an earlier baseline), **and whose `claim` names no reworded claim** (Phase 3) — on a plain re-run and a `--rebaseline` pass alike, `provenance: inherited` (below), and none under `--no-code` (below) — **and never an on-file `[DG#n]`**, which no run of this command re-checks. A moved repository's on-file findings are not among them: Phase 8 supersedes them. Nor is any earlier baseline finding — each `[CG#n]` an earlier `grounding/baselines.md` entry records, never one matched out of a `claim`. An unmoved repository's is one Phase 8 supersedes (*Supersede the earlier baselines*) for the fresh one Phase 3 minted it, as it does for every repository it pins on any run but `--no-code`, so re-deriving it would spend an Opus pass on a block retired in the same run; and any other repository's is pinned where no repository this run found unmoved stands (Phase 3, *No two repositories share a pin*), so it was never this run's to re-check. The set is built one group at a time — a repository's
 `[CG#n]`, a frame set's `[DG#n]` (*Batches*, below) — from files, never held whole (*Bounded parts*,
 Phase 5, *Phase 7's set and batches*).
 
@@ -2751,7 +2715,7 @@ Phase 5, *Phase 7's set and batches*).
 
 - A `[CG#n]` batches with the other `[CG#n]` of the same repository. A finding this run produced belongs to the repository it was produced for — a claim finding to the one its Phase 5 dispatch was made against, whichever of that repository's chunks it carried, a baseline to the repository Phase 3 pinned it for. `grounding/code-grounding.md` records no repository for a claim finding — `workflows-core:grounding-format` §2 gives the record no such field, and Phase 8 writes no section per repository — so an on-file `[CG#n]`, or a Phase 6 successor of one, belongs to the repository Phase 3 found unmoved whose recorded pin equals its `commit`, of which there is exactly one (Phase 3, *No two repositories share a pin*); a class-4 `[DG#n]`'s repository pair is read the same way, from the `[CG#n]` it cites.
 - A `[DG#n]` batches with the other `[DG#n]` of the same frame set — the one Phase 5 recorded for it, or for a Phase 6 successor the frame set Phase 8's placement puts its superseded block in. A class-4 `[DG#n]` carries, beside its frame set, the repository and commit of the `[CG#n]` it cites, so one frame-set batch may hold several repository pairs.
-- Within a group, put a repository's baseline `[CG#n]` first, then order the `[CG#n]` by the requirement id each one's `claim` names, in the order the claim list (Phase 0 step 8, or 8i) gives those ids — those naming an id the list does not hold after the rest, by stable number (Phase 5), and two naming one id by stable number too — and the `[DG#n]` by finding id. Cut each group into batches of at most **25** findings, the baseline counting toward its batch. **The cap is defined here, and five other sites quote it and must change with it**: Phase 1's cost statement, with the paragraph under it; this command's documentation page, `docs/commands/prd-ground.md`, twice — its agent list under *How it runs* and its Phase 7 gate; and, in the source repository, `.claude/rules/brd-route.md`'s `/prd-ground` map line and `docs/maintainers/rationale.md`'s *verifier-blind-batched* section, whose dispatch arithmetic moves with it. A `CHANGELOG.md` entry that quotes it is history and stays as written.
+- Within a group, put a repository's baseline `[CG#n]` first, then order the `[CG#n]` by the requirement id each one's `claim` names, in the order the claim list (Phase 0 step 8, or 8i) gives those ids — those naming an id the list does not hold after the rest, by stable number (Phase 5), and two naming one id by stable number too — and the `[DG#n]` by finding id. Cut each group into batches of at most **25** findings, the baseline counting toward its batch.
 - **Nothing about a finding's answer decides its batch** — not its `verdict`, `evidence`, `control` or `cites`. A batch made of "the `NOT-PROVABLE` ones" would tell the blind step what the original concluded.
 
 **Two dispatches per batch, in this order: `mode: derive`, then `mode: compare`** (`workflows-core:grounding-format` §8). At most four dispatches per Agent message — wait for a message's dispatches before sending the next — and a batch's compare dispatch may go in any message after its derive dispatch has returned, save a retry's and a second opinion's, which wait as *Retry once* and *The second opinion* (below) say. Both are pinned to the Opus chain (`review_model`, frontmatter-pinned, no override unless §10 enforces a model). Each is a saved dispatch (Phase 5, *Saved dispatches*) given `result_path`, the derive dispatch in the `blind` area, and names every finding by its stable number (Phase 5, *Stable numbers*), as do the retries, second opinions and sweep below:
@@ -3411,9 +3375,12 @@ SUPERSEDED`, id retained, rather than deleting or renumbering it — and writes 
 finding carried until then as its `prior_verdict`, in the same block
 (`workflows-core:grounding-format` §2). **Each on-file finding of a reworded claim (Phase 3) is
 superseded the same way**, whichever repository it was ground against and never under `--no-code`:
-every `[CG#n]` whose `claim` names that requirement, those a `--rebaseline` pass supersedes aside. Its
-note says `the requirement was reworded`, in those words, and names this run's finding on it against
-that repository or, where there is none, says that a later grounding of that repository owes one. **Phase 6's horizon supersession and Phase 7's `contradict`
+every `[CG#n]` whose `claim` names that requirement, one a `--rebaseline` pass supersedes among them,
+and once. Its note says `the requirement was reworded` on a line of its own, and names this run's
+finding on it against that repository or, where there is none, says that a later grounding of that
+repository owes one. **On the same runs each live `[DG#n]` on file whose `claim` names that requirement takes that line
+too**, whichever rule below retires it, and where none does: it is how `/product-workflows:brd-interview`
+tells a finding made again on new words from one made again on the same. **Phase 6's horizon supersession and Phase 7's `contradict`
 on an on-file finding are written the same way**, on any run: the block superseded keeps its id and
 takes `SUPERSEDED` and its `prior_verdict`, and its successor is appended after the existing
 findings. **Every write of `verdict: SUPERSEDED` in this phase carries one**, the class-4 and
@@ -3519,7 +3486,7 @@ make it unique (*Bounded parts*, Phase 5, *Phase 8's writes, one part or one blo
 The Phase 7 sweep edits none of them: every finding it re-derives is one this run holds, written
 like any other of this run's. **This applies on a `--no-design` run too**, which writes no
 `[DG#n]` of Phase 5's: on such a run an on-file design finding changes by Phase 6's horizon
-supersession, or by the cascade above through any of its routes — and a run that superseded a finding and did
+supersession, by the cascade above through any of its routes, or by a reworded claim's line — and a run that superseded a finding and did
 not write it would leave a record on disk still asserting a capture its own foundation no longer
 supports. Opening `design-grounding.md` to edit those blocks is not the same as writing design
 findings, and this mode's rule below is unchanged: Phase 6 and the cascade edit only blocks they
@@ -4323,8 +4290,10 @@ in the two-column form Phase 4 step 3 fixes (on `route: idea` this is always `pr
 declared`, per step 2's refusal); every on-file finding Phase 6 superseded for a moved horizon,
 with its successor's id and both horizons — or, for a design finding no frame set places, with no
 successor and the horizon it would have written — and every `--no-code` horizon it did not move; every reworded claim (Phase 3), with each finding Phase 8
-superseded for it and the one that answers it now, or, where this run made none, the repository a later
-run has to ground it against — or that this run could not tell whether one was reworded;
+superseded for it and the one that answers it now, or, where this run made none, the repository that
+owes one, that a decision resting on it waits, and the run that brings it, `/product-workflows:prd-ground
+<KEY> --repos <that repository>` — and, where any claim was reworded, that `/product-workflows:brd-interview <KEY>`
+decides whether a decision resting on it is put again;
 every earlier baseline finding Phase 8 superseded, with the fresh one that replaced it, and any
 earlier `baselines.md` entry that named no id, or an id no block carries;
 finding counts by verdict for `[CG#n]` and `[DG#n]`

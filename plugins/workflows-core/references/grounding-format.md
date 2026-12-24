@@ -423,7 +423,7 @@ Exactly six:
 | `REWRITTEN` | The premise is materially wrong; the finding replaces it |
 | `FALSE-FRIEND` | A name, field or constant appears to support the premise and does not |
 | `NOT-PROVABLE` | Cannot be established from the repository — a valid, final answer |
-| `SUPERSEDED` | Replaced by a later finding; the ID is retained, and the verdict it carried is kept as `prior_verdict` (§2) |
+| `SUPERSEDED` | Replaced by a later finding, or answering words a revised document replaced; the ID is retained, and the verdict it carried is kept as `prior_verdict` (§2) |
 
 ### `NOT-PROVABLE` is a destination, not a defeat
 
