@@ -328,19 +328,17 @@ def _repositories(plan):
 
 
 def _by_hand(entry):
-    """How the user finishes where another worktree has the default branch. The removal is given as a command where one
-    line says all that it takes. Where a submodule there holds what no remote branch does, that comes first, in words."""
-    where, unpushed = short(entry["repo_path"]), entry["unpushed"]
-    if not unpushed:
-        return ["  To finish by hand, if nothing has changed since in %s%s. This also deletes every file git ignores there, "
-                "repositories among them:" % (where, ", its submodules included" * entry["submodules"])] + [
-                    "    " + line for line in entry["finish"]]
-    branches = [line.rpartition(" ")[2] for line in entry["finish"][1:]]
-    return ["  In %s/%s, no remote branch holds these, as far as that clone knows: %s" % (
-        where, name, ", ".join(what[:5]) + " and %d more" % (len(what) - 5) * bool(what[5:])) for name, what in unpushed] + [
-            "  To finish by hand, push or save what you need of these first. Then git worktree remove --force takes %s with them, "
-            "and with every change and every file git ignores there%s" % (
-                where, "; and git branch -D takes " + _and(branches) if branches else "")]
+    """How the user finishes where another worktree has the default branch: the commands, where the line above them says all
+    that they take, or, for a worktree with submodules, what was found in these, and the rest in words."""
+    where, finish, held = short(entry["repo_path"]), entry["finish"], entry["submodules"]
+    if held is None:
+        return ["  To finish by hand, if nothing has changed since in %s. This also deletes every file git ignores there, "
+                "repositories among them:" % where] + ["    " + line for line in finish]
+    return ["  In %s/%s there is what may stand nowhere else: %s" % (
+        where, name, "; ".join(what[:5]) + " and %d more" % (len(what) - 5) * bool(what[5:])) for name, what in held] + [
+            "  To finish by hand, first push or save what you need in the submodules of %s, their stashes, branches and worktrees "
+            "included. Then, in %s: %s, which takes %s with all that is in it and asks nothing%s" % (
+                where, short(entry["default_at"]), finish[0], where, "".join("; and " + x for x in finish[1:]))]
 
 
 # ---- what is left to do, and what was left alone ----
