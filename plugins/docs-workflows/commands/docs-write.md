@@ -706,7 +706,7 @@ The unit's line: `<id>'s page is not assembled again: <the page's copy could not
   > The markers are not style: a [NEEDS CLARIFICATION: …] marker, the page-level one included, an image-slot comment <!-- docs-image-slot: <slot> -->, the visibility marker <!-- docs-visibility: internal --> and, on a *What's new* page, the lines <!-- prettier-ignore-start --> and <!-- prettier-ignore-end --> are what this run requires on the page — never report, reword or remove one."
 
 2. **The rows**, written before acting on the return, each rewriting a row the toolchain preflight pre-seeded and keeping its `user_decision`: `style_check` as `/docs-workflows:document` Phase 6.4 derives it from the agent's `primary_attempts` and `complementary_linter` — `RAN` where a primary rung succeeded, `DEGRADED` where only `prose-style-checker` ran, with its `not_run` and its `ci_still_checks`, `UNAVAILABLE` on `status: ERROR`, converted by `gate-ledger.md` §5, whose *Cancel the run* takes Units and their ends' *Cancel* — and `repo_checklist`: `NOT_APPLICABLE` where `repo_verification_gates` is empty, else `RAN`, `findings` the entries that fail against the page and the entries the run added for it.
-3. **Violations** — `status: VIOLATIONS_FOUND`, a BLOCKER or a MAJOR among them — go to `doc-fixer`, untriaged, under *The writing agents' reach* — save a `release` unit's, which take *A `release` unit's violations* (below) in place of this step. **Where none is a BLOCKER or a MAJOR**, nothing is dispatched, since `doc-fixer` refuses such a list, and the check is not run again: the question below is asked at once. Otherwise:
+3. **Violations** — `status: VIOLATIONS_FOUND`, a BLOCKER or a MAJOR among them — go to `doc-fixer`, untriaged, under *The writing agents' reach* — save a `release` unit's, which take *A `release` unit's violations* (below) in place of this step. **Where no violation is a BLOCKER or a MAJOR, nothing is dispatched, re-run or asked**: `doc-fixer` refuses such a list, and the run goes on to Phase 7, the report naming each violation left by its file, line and rule (*Style findings left*). Otherwise:
 
 → Agent (subagent_type: "workflows-core:doc-fixer", model: `<detection_model — §2.1 Sonnet chain; under §10, run_flags.enforced_model>`):
   > "Fix the style violations for this brief:
@@ -717,17 +717,17 @@ The unit's line: `<id>'s page is not assembled again: <the page's copy could not
   > Severities to fix: BLOCKER and MAJOR
   > The markers are not style: a [NEEDS CLARIFICATION: …] marker, the page-level one included, an image-slot comment <!-- docs-image-slot: <slot> --> and the visibility marker <!-- docs-visibility: internal --> are what this run requires on the page — never report, reword or remove one."
 
-   On `Stop condition flag: CLEAR`, re-run the style check once, with step 1's brief unchanged, and rewrite `style_check`'s `findings` to what the re-run found; never a second `doc-fixer`. Where violations remain — or the flag was `NEEDS HUMAN`, whose deferred violations a re-run would only report again — ask, the question's own text naming each remaining violation by its file, line and rule:
+   On `Stop condition flag: CLEAR`, re-run the style check once, with step 1's brief unchanged, and rewrite `style_check`'s `findings` to what the re-run found; never a second `doc-fixer`. Where only MINOR and NIT are left after that re-run, the run goes on to Phase 7 without asking, as above. Where a BLOCKER or a MAJOR is left — after it, or on `NEEDS HUMAN`, whose deferred violations a re-run would only report again — ask, the question's own text naming each of those by its file, line and rule:
    ```
    choices: ["Proceed to review anyway — reviewer may still PASS", "Show remaining violations and let me fix manually", "Cancel"]
    ```
    *Show remaining violations* prints each, asks in plain text for the word that the fixes are made — the run waits for it — then makes *The page's own test* (Phase 5) and runs the style check once more, with step 1's brief unchanged, rewriting `style_check`'s `findings` to what it found, so that the review is handed no violation you mended; what it finds is asked about no more. **Every outcome but *Cancel* goes on to Phase 7**; *Cancel* takes Units and their ends' *Cancel*.
 
-**A `release` unit's violations.** No `doc-fixer` is dispatched for a `release` unit, since a fix would change a draft's words, and the style check is not run again. Where the check returns `status: VIOLATIONS_FOUND`, ask, the question's own text naming each violation by its file, line and rule, and saying: `A release page's body is its drafts' words, so a fix belongs in the drafts, in the specs repository, then a new run.` No option is recommended:
+**A `release` unit's violations.** No `doc-fixer` is dispatched for a `release` unit, since a fix would change a draft's words, and the style check is not run again. Where no violation it returns is a BLOCKER or a MAJOR, nothing is asked, as in step 3. Where one is, ask, the question's own text naming each of those by its file, line and rule, and saying: `A release page's body is its drafts' words, so a fix belongs in the drafts, in the specs repository, then a new run.` No option is recommended:
 ```
 choices: ["Keep the drafts' words and go on", "Cancel"]
 ```
-*Keep the drafts' words and go on* goes on to Phase 7, each violation left going to the report's *Deferred items*. *Cancel* takes *Units and their ends*' *Cancel* — §6.4 for the unit, then the stop route — and the report's stop reads: `Cancelled at the style check: <id> is not drafted, and §6.4 has undone its unit as the Units section says — correct its drafts in the specs repository, then run /docs-write <id> again.` — for a `stale` *What's new* page, `is not assembled again` in place of `is not drafted`. A free-text answer naming one of the two is that one; any other is asked again.
+*Keep the drafts' words and go on* goes on to Phase 7, each violation left going to the report's *Style findings left*. *Cancel* takes *Units and their ends*' *Cancel* — §6.4 for the unit, then the stop route — and the report's stop reads: `Cancelled at the style check: <id> is not drafted, and §6.4 has undone its unit as the Units section says — correct its drafts in the specs repository, then run /docs-write <id> again.` — for a `stale` *What's new* page, `is not assembled again` in place of `is not drafted`. A free-text answer naming one of the two is that one; any other is asked again.
 
 ---
 
@@ -869,7 +869,10 @@ Records here: <each missing how-to or tutorial candidate whose record stands in 
 <per unit: one row per gate of gate-ledger.md §9 — gate, phase, outcome, mechanism, and not_run / ci_still_checks / precondition_unmet / user_decision where the row holds them>
 
 ### Deferred items
-<each finding deferred or overridden, with its rationale; each MAJOR doc-fixer deferred as needing a decision, with its alternatives; each style violation left; each MINOR and NIT survivor | "none">
+<each finding deferred or overridden, with its rationale; each MAJOR doc-fixer deferred as needing a decision, with its alternatives; each MINOR and NIT survivor | "none">
+
+### Style findings left
+<each violation the last style check returned that nothing mended, whatever its severity, one line each, per unit: <file>:<line> — <rule> (<severity>) — <message> | "none". None of them is a follow-up.>
 
 ### Git state
 Branch: <name> (cut from <base> | adopted | cut from where HEAD stood); commits this run made: <n>; push: <pushed | skipped | cancelled | failed — <git exited <n>, or on GitLab the reason §3.2 gives> | not offered — why, no `origin` among the reasons>; pull request: <opened: <url> | already open: <url> | not opened — <reason, or that the host is one the run cannot open one on: open it from the draft below> | none — not pushed>; never merged by this run
