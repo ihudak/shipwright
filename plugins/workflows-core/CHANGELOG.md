@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.153.2] — 2026-12-25
+
+On its own; nothing breaks where one side lags.
+
+### Fixed
+
+- **`/workflows-core:after-merge` no longer takes a file that git-lfs or another filter covers for unchanged where a program wrote it in the same instant as git.** On Linux the disk's clock goes in ticks of some milliseconds, so such a file, at the same size, still had the time git had noted. The run then switched the checkout to your default branch with that change uncommitted in it, and did not say so. The change was not lost: the file kept its content, and where the default branch changed that file too, git refused the switch. The run now counts such a file as one it cannot tell of, and names the `git status` that tells. Right after git has written a file, it can say so of one that nobody changed, too.
+- The command's self-test no longer fails now and then on a fast Linux machine.
+
 ## [1.153.0] — 2026-12-24
 
 Install with `product-workflows` 3.116.0. None of it has been run live.
