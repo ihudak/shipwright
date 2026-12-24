@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.145.0] — 2026-12-24
+
+With `dev-workflows` 4.80.0 and `product-workflows` 3.112.0: install the three together. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading.
+
+### Changed
+
+- **A departure from an architecture Rule has one recorded form in every document**: a plain line, a decision and no open question. The checkbox form of older specifications is still read. In `/design`, `/specify` and `/update-spec` it is written only on your answer to one question, whose words stand in the same place (D3-2, question 14).
+- **The routing policy asks a report for the class, the reason and the models**, no longer for a verdict on each item of the review checklist. No reviewer ever returned those (D1-6, question 19).
+
+### Fixed
+
+- The read of a design against its Rules counts a departure the specification records, so `/design` does not ask you about it again (review of D3-2).
+- The rules for questions say that `/fix` asks about a finding its fixer sets aside at once (D2-8).
+
 ## [1.144.0] — 2026-12-24
 
 Known defects, batch K7. With `dev-workflows` 4.79.1, `docs-workflows` 1.63.1 and `product-workflows` 3.111.1, which change one documentation page each or two; nothing breaks where one side lags. None of it has been run live.

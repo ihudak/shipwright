@@ -461,6 +461,7 @@ specifications/BRD-<BRD-KEY>-<slug>/
     ├── customer-review-prompt-<date>.md # the self-contained prompt the customer pastes, /brd-package
     ├── customer-delivery-note-<date>.md # the covering letter — the email, not a bundle document, /brd-package
     ├── bundle-<date>/           # the de-Obsidianised bundle actually sent, /brd-package
+    ├── bundle-<date>-archive/   # the .zip of that bundle, on the archive route only; git ignores this folder, /brd-package
     ├── customer-review-<date>.md # the returned review, copied in byte for byte, /brd-reconcile
     ├── customer-sent-<date>/    # what the customer was sent, --sent runs only, /brd-reconcile
     ├── contract-answers-<date>.md # answers quoted from contract documents, --contract runs only, /brd-reconcile

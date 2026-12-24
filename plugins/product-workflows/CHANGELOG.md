@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.112.0] — 2026-12-24
+
+Install with `dev-workflows` 4.80.0 and `workflows-core` 1.145.0, on every machine that harvests one specs repository. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading, and the scripts and command lines were run on scratch repositories.
+
+### Changed
+
+- **`/specify` and `/update-spec` ask you before they depart from an architecture Rule.** The question quotes the Rule, says what departs from it and why, and what keeping it would change. The specification records your choice as one line for the architect, not as an open question, and the final report and the pull request carry it (D3-2, question 14).
+- **`/harvest-decisions` finds the departures that older specifications hold as checkbox items.** One ticked as closed is a departure that ended: it no longer counts as an application of the decision either. The first harvest after the update can therefore change records. Update every machine that harvests the repository first, since an older one writes the old answer back (review of D3-2).
+- **`/brd-package` puts the archive for a customer without access to your repository into a folder of its own**, `bundle-<date>-archive/`, which git ignores. It stood beside the bundle as a file nobody had committed, so every later run printed a notice and stayed on the old branch, and the next command could stop. Delete the folder once the archive is sent. **Move an archive that an earlier release left beside a bundle out of the specs repository** (review of the demo route).
+
+### Fixed
+
+- **`/brd-reconcile` prints the command that puts a requirement you rejected back into the slice**, filled in, for you to paste. 3.111.0 promised it, but the run told you to edit the ledger by hand. Pasted a second time, or after the row has changed, it writes nothing (review of the demo route).
+- **A run on your customer's reply no longer stops for want of a package** where you reconciled the review with `--sent`. `/brd-reconcile` now prints that run with the copy of the sent material the slice's folder holds (review of the demo route).
+- The runs `/brd-reconcile` names over the same review carry the `--free-text` you gave it. They no longer carry the `--sent` paths, which such a run has not needed since 3.96.0: a path that was gone by then stopped it (final review).
+- A long run of dashes in a recorded departure no longer stalls `/harvest-decisions` (review of D3-2).
+
 ## [3.111.1] — 2026-12-24
 
 With `workflows-core` 1.144.0; nothing breaks where one side lags.
