@@ -1,6 +1,6 @@
 # Verification record: the full review, effort proposals, and departures in `/epics` and `/implement`
 
-**Releases:** `product-workflows` 3.113.0, `workflows-core` 1.148.0, `dev-workflows` 4.81.0. **Findings:** P10-1 to P10-29 and CE2-1 of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md`; DEPARTURE-UNASKED and PROPOSAL-INCONCLUSIVE of `docs/superpowers/to-fix.md`. **Design and plan:** `docs/superpowers/specs/2026-12-24-proposal-totals-design.md`, `docs/superpowers/plans/2026-12-24-proposal-totals-batch1-2.md`. **Branch:** `feat/proposal-coverage`. Written on 2026-12-24. Section 1 is the tree at `f40024632`, before the release files; the checks of section 2 ran with the release files in.
+**Releases:** `product-workflows` 3.113.0, `workflows-core` 1.149.0, `dev-workflows` 4.81.0. **Findings:** P10-1 to P10-29 and CE2-1 of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md`; DEPARTURE-UNASKED and PROPOSAL-INCONCLUSIVE of `docs/superpowers/to-fix.md`. **Design and plan:** `docs/superpowers/specs/2026-12-24-proposal-totals-design.md`, `docs/superpowers/plans/2026-12-24-proposal-totals-batch1-2.md`. **Branch:** `feat/proposal-coverage`. Written on 2026-12-24. Section 1 is the tree at `f40024632`, before the release files; the checks of section 2 ran with the release files in.
 
 ## 1. The tree, at `f40024632`
 

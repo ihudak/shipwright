@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [3.113.0] — 2026-12-24
 
-Install with `workflows-core` 1.148.0 and `dev-workflows` 4.81.0, **on every machine that shares a specs repository, before a proposal is priced on any of them**. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+Install with `workflows-core` 1.149.0 and `dev-workflows` 4.81.0, **on every machine that shares a specs repository, before a proposal is priced on any of them**. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
 
 **None of this has been run live.** The texts were traced by reading, and the script and command lines were run on scratch repositories.
 
@@ -67,6 +67,14 @@ Hardly any proposal an earlier release wrote can be included in a programme as i
 - The review sees where a question the customer has not answered yet is missing from the proposal (P10-18).
 - A finding whose second check settled nothing is no longer evidence for a price (review of the demo route).
 - The pages of both commands name the question each Low package brings (P10-27).
+
+## [3.112.3] — 2026-12-24
+
+Documentation only. Needs nothing from the other plugins' releases.
+
+### Changed
+
+- **Getting started opens with the one setting to make first**, in a box: room for Claude Code to list your skills. It was the last item of a long list. **The value is `0.1` now, no longer `0.025`**, which gave too little room on a 200K window. If you set `0.025`, raise it. The box also says what to do in a container, where `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set and the setting does nothing.
 
 ## [3.112.2] — 2026-12-24
 

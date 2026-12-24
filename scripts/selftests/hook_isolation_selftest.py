@@ -44,11 +44,23 @@ def commands_of(hook, plugin):
     return ["/%s:%s ACME-1 x" % (plugin, name) for name in sorted(names)] + ["hello"] if names else []
 
 
+def skill_list(tmp):
+    """A transcript whose list of skills Claude Code cut: what takes workflows-core's skill-listing.sh to its message."""
+    path = os.path.join(tmp, "transcript.jsonl")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"type": "attachment", "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(), "attachment": {
+            "type": "skill_listing", "isInitial": True, "names": ["a:one", "a:two"], "content": "- a:one\n- a:two"}}, fh)
+        fh.write("\n")
+    return path
+
+
 def events(event, hook, plugin, page):
     if event == "UserPromptSubmit":
         return [{"prompt": p} for p in commands_of(hook, plugin)]
     if event == "PostToolUse":
         return [TESTS, {"tool_name": "Edit", "tool_input": {"file_path": page}, "tool_response": {}}]
+    if event == "Stop":
+        return [{"hook_event_name": event, "transcript_path": skill_list(os.path.dirname(os.path.dirname(os.path.dirname(page))))}]
     return [{"hook_event_name": event}]
 
 
@@ -217,7 +229,7 @@ def reminded(tmp, env, check):
 
 
 def main():
-    failed, ran, asked = 0, 0, False
+    failed, ran, asked, told = 0, 0, False, False
 
     def check(name, ok, said=""):
         nonlocal failed
@@ -286,10 +298,12 @@ def main():
                         r, found = modules_run("bash", "-c", command, input=json.dumps(case).encode(), env={**env, "CLAUDE_PLUGIN_ROOT": folder})
                         found += programs_run()
                         asked = asked or b"changelog: newest" in r.stdout
+                        told = told or b"2 of 2 skill descriptions" in r.stdout
                         check("%s %s: %s" % (plugin, script, case.get("prompt") or case.get("tool_name") or event), r.returncode == 0 and not found,
                               "exit %d, ran %s\n%s" % (r.returncode, found, r.stdout.decode("utf-8", "replace")[:600]))
         reminded(tmp, env, check)
         check("the changelog reminder asked git about the page", asked, "it said nothing of it")
+        check("the skill list hook read the transcript", told, "it said nothing of it")
         try:
             with open(os.path.join(tmp, "notes")) as fh:
                 notes = fh.read()
