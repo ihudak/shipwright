@@ -9,8 +9,6 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 Install with `workflows-core` 1.150.0, **on every machine that harvests one specs repository**. Small known defects, most of them on the way from a customer's document to a PRD. **None of this has been run live.** The texts were traced by reading, and the scripts and the git commands were run on scratch repositories.
 
-**A `/prd-ground` run that you stopped before this update** does up to ten saved results again when you resume it, and asks about more than ten. *Resume and keep them* is right here: one sentence of its three agents changed, on quoting a section sign.
-
 ### Changed
 
 - **`/brd-package` asks you about a section sign in your customer's own words**, as in a requirement that cites a law by its section, where a finding quotes it. It stopped before, and nothing could be done about it. In a sentence of the package's own it still stops.
