@@ -6,7 +6,7 @@ API documentation is published as OpenAPI documents rendered in an API reference
 
 Many services contribute to one overall product API, each maintained by a different team. **Conforming to common structural conventions is what makes the combined result feel like one API rather than a directory of unrelated ones.** This covers naming schemas, versioning formats, general structure, and shared components wherever possible.
 
-Although endpoints are technically APIs on deployed services, they are presented to consumers as "services": the public App Registry API is published as "App Registry Service". See [General Structure](../rest-api-guidelines/General%20Structure.md).
+Although endpoints are technically APIs on deployed services, they are presented to consumers as "services": the public App Registry API is published as the service "App Registry". See [General Structure](../rest-api-guidelines/General%20Structure.md).
 
 # "Select a Definition" — The Service List
 

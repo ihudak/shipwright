@@ -28,7 +28,7 @@ Your organization's own UI rules, as a **flat** directory of `.md` files — fil
 
 ### `API_GUIDELINES_PATH`
 
-The same idea for `/api-guideline-reviewer` — your own scope grammar, header spellings, or error-envelope contract, layered over the bundled public-source baseline. Flat here too, even though the subtree it overlays is nested: put the files at the top level. This governs the *prose* rules; the executable half is separate, where your repo's own `.spectral.yaml`, `.spectral.yml` or `.spectral.json` takes precedence over the bundled Spectral ruleset. Unset degrades silently.
+The same idea for `/api-guideline-reviewer` — your own scope grammar, header spellings, or error-envelope contract, layered over the bundled public-source baseline. Flat here too, even though the subtree it overlays is nested: put the files at the top level. This governs the *prose* rules; the executable half is separate, where your repo's own Spectral ruleset, such as a `.spectral.yaml`, takes precedence over the bundled Spectral ruleset. Unset degrades silently.
 
 See [Environment](reference/environment.md) for the exact resolution order, the layout each variable expects, and what an unreadable path — or a readable one holding no `.md` file — does.
 
