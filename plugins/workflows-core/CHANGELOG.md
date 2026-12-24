@@ -5,6 +5,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.142.0] — 2026-12-24
+
+With `docs-workflows` 1.62.0, `dev-workflows` 4.78.4 and `product-workflows` 3.110.4; nothing stops where one side lags. From the full review of `docs-workflows`; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.
+
+### Changed
+
+- **A branch name that `origin` has counts as taken, in every command that cuts a branch**: `/implement`, `/upgrade`, `/vuln`, `/fix`, `/promote-decisions`, `/apply-decisions`, `/init-architecture` and the documentation commands. A name the run built gets a suffix, and you see it before the branch is cut. Under the old rule a push could land on the branch of a colleague who had used the same name. `origin`'s branches are those your clone last fetched. `/fix`'s own sentence on a name you type still speaks of local branches alone (review of the join).
+- **A repository you name by its path is read, also where its `origin` has another name or is missing**, as after a rename or in a fork. It used to be refused every time. The run says which clone it took, so look at that line: a mistyped path is no longer refused (E1-10, E6-7).
+- ***Continue with current local state* reads what the clone holds** where a repository could not be refreshed, in `/implement`, `/design`, `/create-ard`, `/epics`, `/specify`, `/document` and `/release-notes`. It used to drop the repository, as *Skip this repo* does. A repository that cannot be read at all, as a read-only mount with no known default branch, is skipped and named; `/design` goes back to its own question for it. Four commands for the documentation backlog read the default branch instead (E1-5, E5-4, E6-6).
+- `source-truth` says what *Document as actual (code)* writes where the code has no wording for a claim, or several (E1-2).
+- The documentation fixer is not started for small style findings, which it refused (E2-1).
+
+### Fixed
+
+- `implementation-format` says what a release note that replaces another one covers: nothing, where its run did not read the diffs. A later run then reads those commits again (E6-2, E6-3).
+- `phase-handoff` §4.0 calls the rule by which a release note replaces an earlier one what it is now: it no longer reaches notes under `# Unreleased` alone (E6-2, E6-3).
+- `code-scanner`'s handoff format says when a read-only mount is refused (E6-6).
+- `escalation-rules` names the seven documentation commands that keep an unfinished walk's or capture's answers out of a stash (E3-3, E4-2).
+- `addressing` §2 names `/document`'s search for images among the places a reserved folder name has to be added to (E1-3).
+- `branch-naming` §1.4: exactly one `/` stands after the prefix (E2-30).
+
 ## [1.141.0] — 2026-12-24
 
 Known defects, batch K3: sentences and commands that send somebody wrong. With `dev-workflows` 4.78.3, `product-workflows` 3.110.3, `docs-workflows` 1.61.4 and `security-workflows` 0.14.2; nothing breaks where one side lags.
