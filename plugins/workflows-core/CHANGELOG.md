@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.140.0] — 2026-12-24
+## [1.141.0] — 2026-12-24
 
-Known defects, batch K3: sentences and commands that send somebody wrong. With `dev-workflows` 4.78.3, `product-workflows` 3.110.3, `docs-workflows` 1.61.4 and `security-workflows` 0.13.36; nothing breaks where one side lags.
+Known defects, batch K3: sentences and commands that send somebody wrong. With `dev-workflows` 4.78.3, `product-workflows` 3.110.3, `docs-workflows` 1.61.4 and `security-workflows` 0.14.2; nothing breaks where one side lags.
 
 ### Fixed
 
@@ -23,7 +23,7 @@ Known defects, batch K3: sentences and commands that send somebody wrong. With `
 
 - A merge that makes a commit still writes over an ignored file, whatever it is given; where a printed one has no read before it is listed in `docs/superpowers/to-fix.md` (D15).
 
-## [1.139.0] — 2026-12-24
+## [1.140.0] — 2026-12-24
 
 With `product-workflows` 3.110.2; nothing breaks where one side lags. Known defects, batch K6: a teammate's open branch, and a renamed repository.
 
@@ -42,9 +42,9 @@ With `product-workflows` 3.110.2; nothing breaks where one side lags. Known defe
 
 - A run that stands on its own open branch is still not told that `origin`'s copy has moved on.
 
-## [1.138.0] — 2026-12-24
+## [1.139.0] — 2026-12-24
 
-Known defects, batch K4: a command typed while another one of the same session is still open. With `dev-workflows` 4.78.2, `product-workflows` 3.110.1, `docs-workflows` 1.61.3 and `security-workflows` 0.13.35, whose texts alone change; nothing breaks where one side lags.
+Known defects, batch K4: a command typed while another one of the same session is still open. With `dev-workflows` 4.78.2, `product-workflows` 3.110.1, `docs-workflows` 1.61.3 and `security-workflows` 0.14.1, whose texts alone change; nothing breaks where one side lags.
 
 ### Fixed
 
@@ -59,6 +59,19 @@ Known defects, batch K4: a command typed while another one of the same session i
 ### Left
 
 - A command that ends while another one you typed later is still open still brings your default branch up to date under it, without asking. Nothing is lost by it; how it should behave is an open question.
+
+## [1.138.0] — 2026-12-24
+
+Update `security-workflows` to 0.14.0 with this release, on every machine that shares your specs repository. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: the text of a pull request in the specs repository is written to its file with the Write tool**, for every command that opens one. It quotes documents other people wrote, and a line of it could end the shell text that wrote the file, so that the lines after it ran as commands (HEREDOC).
+
+### Changed
+
+- **The security register's format says when a person's decision still stands**: only where git shows the very code that was judged, what guards it and, for a false positive, the line named as evidence. It says how the other places Claude Security lists under a finding, one ID at two places and both names of a whole-repository scan are read, and when a closure is only proposed. A decision's record gains `upheld`, a false positive in `register.json` gains `evidence_commit` (S1-1, S1-3, CE1-1, review of S1).
+- The register's format says that a weakness number of another form than `CWE-<digits>` is shown as unknown, and which file names a verifying scan leaves to a scan of the whole repository (final review).
 
 ## [1.137.0] — 2026-12-24
 

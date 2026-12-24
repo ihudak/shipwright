@@ -15,7 +15,7 @@ Other authentication methods **must not** be used or declared in the OpenAPI doc
 
 # Permission Scopes
 
-All API endpoints **must** be protected by at least one permission scope. In rare cases an endpoint **may** require more than one scope, but this is normally avoided because it is confusing for the client.
+All API endpoints **must** be protected by at least one permission scope, but for the public ones described at the end of this section. In rare cases an endpoint **may** require more than one scope, but this is normally avoided because it is confusing for the client.
 
 The security scheme defined in the [OpenAPI spec template](../template/openapi-template.yaml) is named `oauth2`. Using it on an endpoint looks like this:
 

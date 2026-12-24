@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [3.110.3] — 2026-12-24
 
-With `workflows-core` 1.140.0; nothing breaks where one side lags.
+With `workflows-core` 1.141.0; nothing breaks where one side lags.
 
 ### Fixed
 
@@ -18,16 +18,16 @@ With `workflows-core` 1.140.0; nothing breaks where one side lags.
 
 ## [3.110.2] — 2026-12-24
 
-With `workflows-core` 1.139.0; nothing breaks where one side lags. Known defects, batch K6.
+With `workflows-core` 1.140.0; nothing breaks where one side lags. Known defects, batch K6.
 
 ### Fixed
 
 - **`/specify`, `/update-prd` and `/brd-proposal` keep the git settings your environment gives.** Their read of a folder's Epics or slices on the default branch set one of its own in their place, so where a container or a CI runner allows the specs repository through those variables (`safe.directory`), git refused the read and the command took the folder for one it could not read.
-- **`/brd-split` and `/epics` give no child folder a number a teammate's open branch holds already.** With `workflows-core` 1.139.0 both ask `origin` about that branch before they number anything, and offer to continue on it. Nothing in the two commands changed.
+- **`/brd-split` and `/epics` give no child folder a number a teammate's open branch holds already.** With `workflows-core` 1.140.0 both ask `origin` about that branch before they number anything, and offer to continue on it. Nothing in the two commands changed.
 
 ## [3.110.1] — 2026-12-24
 
-With `workflows-core` 1.138.0; nothing breaks where one side lags.
+With `workflows-core` 1.139.0; nothing breaks where one side lags.
 
 ### Changed
 

@@ -2,7 +2,7 @@
 
 # Phase handoff — Shared Reference — entry point handoff-to-main
 
-This file holds entry point `handoff-to-main` of `phase-handoff`: §1, §2, §4.1, §4.2 and §4.3, and in part §4.0 ("What declining costs", "takes the strongest class" and "Classify by naming the reader"). Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`. This file is 488 lines long.
+This file holds entry point `handoff-to-main` of `phase-handoff`: §1, §2, §4.1, §4.2 and §4.3, and in part §4.0 ("What declining costs", "takes the strongest class" and "Classify by naming the reader"). Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`. This file is 490 lines long.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 
@@ -228,6 +228,8 @@ An exit 2 pushed nothing: make §2.5's push, and take *`request` null* with the 
 Title: the `title` input (§2.9), which §2.4's commit subject also is — on a re-publish (§2.3), which makes no commit, the input alone, as on a pull request §2.6 opens for a push this run did not make (*An earlier session's push*, *A reused branch with no pull request*).
 
 Body: written to a file (never passed inline, which would break on newlines and quoting) containing what the phase produced; the artifact paths; the reviewer verdict where the caller has one; the count of open questions or `[NEEDS CLARIFICATION]` markers; and, **where the caller has one**, the next command in the chain together with the fact that it will not run on what this pull request carries until the pull request is merged — it stops on a new artifact sitting on this branch (§3.3 rows D and E), the owner of the branch included, while on an artifact the default branch already carries it meets the default branch's copy, without this run's edit, and stops on the difference or reads that copy (§3.3's A and C rows), save a consumer sharing the producer's prefix and key, which row B lets read the branch's copy, so a producer whose set may hold either says which, per artifact, by the same `<default-ref>` test that picks its consent array (§4.1), as `/epics` does — scoped exactly as the reviewer verdict beside it is, because a producer whose artifact has no §3.4 row has no next command to name and cannot render this sentence without inventing one. Where `$SPECS_PATH`'s repository carries a pull-request template, the body is that template filled with these facts (§2.7.1).
+
+**The body holds words other people wrote, so its file is written with the Write tool**, its path first read with the Read tool where the file already stands, the empty one `mktemp` made included, since the Write tool can refuse to write over a file the run has not read. Where it refuses all the same, or only a shell can write the file, the body goes through a here-document whose delimiter, in single quotes, is the word `printf 'RUN_EOF_%s\n' "$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"` prints in a call of its own, with a run folder or without one: a fixed word can be a line of the body, and the shell would run the lines after it.
 
 ### 2.7.1 The repository's own pull-request template
 
