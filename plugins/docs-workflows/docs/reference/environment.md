@@ -60,7 +60,7 @@ How each command finds its clones there:
 - **`/docs-init`, and `/docs-brand` where neither `--from` nor the profile settles it**, list the clones and ask which hold the product's code, leaving out the specs repository and the documentation repository. A rename changes the name a clone is offered under, never whether it is offered.
 - **`/docs-audit`** takes each repository the profile records by its recorded path, where that is still a clone of its `origin`, else by its `origin`. Where the profile records none, it asks from the same list.
 - **`/docs-write`, `/docs-verify` and `/docs-capture`** take each repository a unit's or a page's evidence names by the path the backlog records, unless the clone there is of another `origin` than the profile records, else by that `origin`, else by asking you. A clone outside `$REPOS_PATH` is read only once you have agreed to it.
-- **`/docs-drift`** does the same but asks for none it cannot find: the line of each page that rests on one says so, and the rest of that page's evidence is still compared.
+- **`/docs-drift`** takes the path the backlog records whatever its `origin`, else the clone of the `origin` the profile records, and asks for none it cannot find: the line of each page that rests on one says so, and the rest of that page's evidence is still compared.
 
 **When unset.** The `/workspace` default takes over without a question. No command writes a file of its own there, but a scan switches a clean clone to its default branch and pulls it, and leaves it there. A default that is missing is asked about (next paragraph), and one that is empty finds nothing to scan.
 
