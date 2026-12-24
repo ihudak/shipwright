@@ -313,7 +313,7 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 4 | Code baselines and the verification procedure | `baselines.md`, with the three pin commands written out |
 | 5 | The single most important claim to verify first | the live finding most standing decisions rest on, else the most-relied-on open assumption, else the finding most held `[C]` questions bear on — or a statement that there is none |
 | 6 | Review scope | the ledger's rows this slice answers for, and every `in-scope` `[CDF#n]`; listed, not for review: an orphan row (one the parent withdrew), `<PARENT-KEY> [BR#n]`, and what is settled or waits for you |
-| 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` question set; each decision of yours they rejected and you have decided again since; each finding they disputed, with your answer, told once; every open `[AS#n]`; every escalated `[SR#n]` |
+| 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` set; decisions of yours they rejected and you decided again since; your answer on findings they disputed; every open `[AS#n]`; every escalated `[SR#n]` |
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its exact name, and the inlined schema | the one-new-file rule, the `Package reviewed` line section 1 repeats, and the rendered schema |

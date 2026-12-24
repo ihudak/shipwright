@@ -4583,7 +4583,7 @@ choices: ["Stop here — this round's decisions are recorded", "Package this BRD
 refused:**
 
 ```
-choices: ["Stop here — this round's decisions are recorded", "Work another round now — /product-workflows:brd-interview <BRD-KEY> (the questions named above are still in a holding state the packaging step refuses)", "Re-ground a question no finding bears on yet — /product-workflows:prd-ground <BRD-KEY>", "Interview another BRD or slice"]
+choices: ["Stop here — this round's decisions are recorded", "Work another round now — /product-workflows:brd-interview <BRD-KEY> (the questions named above are still in a holding state the packaging step refuses)", "Re-ground a question no finding bears on yet — /product-workflows:prd-ground <BRD-KEY> <merge-clause>", "Interview another BRD or slice"]
 ```
 
 **`package_offerable: defects-unasked` — name every `[DEF#n]` the *Resolve the round* phase
@@ -4673,7 +4673,7 @@ Where this run can go next:
   • Author this slice's PRD           — /product-workflows:create-prd <BRD-KEY> <merge-clause>   (PM)
   • Author this slice's architecture  — /product-workflows:create-ard <BRD-KEY> <merge-clause>   (PA, optional)
   • Author this slice's specification — /product-workflows:specify <BRD-KEY> <merge-clause>      (PE)
-  • Re-ground every claim against current commits — /product-workflows:prd-ground <BRD-KEY> --rebaseline
+  • Re-ground every claim against current commits — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause>
   • Interview another BRD or slice
 ```
 
@@ -4694,7 +4694,7 @@ and present the forward routes left, which fit beside `Stop here` with the re-gr
 them:
 
 ```
-choices: ["Stop here — every question was settled from the findings and this BRD needs no customer review", "Author this slice's architecture — /product-workflows:create-ard <BRD-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <BRD-KEY> (PE) <merge-clause>", "Re-ground every claim against current commits — /product-workflows:prd-ground <BRD-KEY> --rebaseline (a changed finding is what can make a new round askable)"]
+choices: ["Stop here — every question was settled from the findings and this BRD needs no customer review", "Author this slice's architecture — /product-workflows:create-ard <BRD-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <BRD-KEY> (PE) <merge-clause>", "Re-ground every claim against current commits — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause> (a changed finding is what can make a new round askable)"]
 ```
 
 Where it is PRD-eligible and *The landed condition* does not hold — the slice's `prd.md` written and
@@ -4708,7 +4708,7 @@ and where the slice's ledger was read, its `claims:` names a row and the slice i
 the re-ground pass is the forward route left, and it fits beside `Stop here`:
 
 ```
-choices: ["Stop here — every question was settled from the findings and this BRD needs no customer review", "Re-ground every claim against current commits — /product-workflows:prd-ground <BRD-KEY> --rebaseline (a changed finding is what can make a new round askable)"]
+choices: ["Stop here — every question was settled from the findings and this BRD needs no customer review", "Re-ground every claim against current commits — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause> (a changed finding is what can make a new round askable)"]
 ```
 
 **Where the ledger cannot be read** — `coverage-ledger.md` absent, or present and unreadable, while
@@ -4764,10 +4764,9 @@ until whoever owns the next round runs it.
 `<merge-clause>` in these lists is the placeholder that `workflows-core:next-phase-offer`'s *resolution table*, loaded at the top of this phase, resolves from
 this run's own `Phase handoff:` outcome line; it is never written as an unconditional "once the pull
 request above is merged", because the no-new-round path reaches the handoff with nothing to commit
-wherever the register was already on file, and then opens no pull request, save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or §2.6 opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push. **The lists that name
-`/product-workflows:prd-ground <BRD-KEY>` — `rounds-unsettled`'s, and `nothing-to-review`'s prose and each of its arrays that carries the re-ground option — carry no clause on that option, nor does the prose naming it where the ledger cannot be read, and that asymmetry is deliberate:** that command gates on `coverage-ledger.md`
-(`commands/prd-ground.md` Phase 0 step 6), which this run writes only where it set a row, when the run says beside the list that this handoff has to merge first; on any other run no handoff of this run's can hold it up and there is no wait to state. **The `defects-unasked` re-open, and the reopened-record list's round, carry none
-for the same reason**, and so does every *Work another round now* option: this command stops only
+wherever the register was already on file, and then opens no pull request, save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or §2.6 opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push. **On the option and the line that name
+`/product-workflows:prd-ground <BRD-KEY>` — `rounds-unsettled`'s, and `nothing-to-review`'s prose and each of its arrays that carries the re-ground option — it resolves from that line only where this run set a row in `coverage-ledger.md` (*Handoff*, its second step), and to nothing on any other run:** that command gates on `coverage-ledger.md`
+(`commands/prd-ground.md` Phase 0 step 6), the one file of this run's that can hold it up, so where no row was set there is no wait to state. The prose naming it where the ledger cannot be read carries none, since no row was set there. **The `defects-unasked` re-open, the reopened-record list's round and every *Work another round now* option carry none**: this command stops only
 on `grounding/code-grounding.md` (*Resolve inputs and gate the grounded BRD*, step 6), which this run never writes. Its other gate, on the parent's defect log this run may write a resolution into
 (step 8a), falls back rather than stops (`workflows-core:phase-handoff` §3.4, §3.7): an unmerged
 resolution withholds only the next run's offer to close a defect, never its round, so there is no
