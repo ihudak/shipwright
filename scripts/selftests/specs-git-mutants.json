@@ -4499,8 +4499,8 @@
     "id": "i_filter_shell_line_hook",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if not (posixpath.basename(m[1]) in _HOOKS or alone and (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1]))):",
-    "new": "        if not (alone and (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1]))):",
+    "old": "        if not (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1])) or not (alone or posixpath.basename(m[1]) in _HOOKS):",
+    "new": "        if not (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1])) or not alone:",
     "fails": "i_filter_killed_words:"
   },
   {
@@ -4902,5 +4902,13 @@
     "old": "    return \"%s %s\" % (line, _load_module(\"specs_git_lines\").shown_list(sorted(here & said))) if here & said else line",
     "new": "    return line",
     "fails": "t_merged_ignored:"
+  },
+  {
+    "id": "i_filter_shell_line_args",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if not (re.fullmatch(r\"[\\w./+-]+\", m[1]) or os.path.isfile(m[1])) or not (alone or posixpath.basename(m[1]) in _HOOKS):",
+    "new": "        if not (alone or posixpath.basename(m[1]) in _HOOKS):",
+    "fails": "i_filter_killed_words:"
   }
 ]
