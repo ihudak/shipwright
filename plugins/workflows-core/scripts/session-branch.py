@@ -405,8 +405,6 @@ def _ran(told, said, root):
     try:
         events = [json.loads(x) for x in told.decode("utf-8", "replace").split("\n") if x]
         begun = next((e for e in events if e["event"] == "start"), None)
-        if begun is None:
-            return None
         asked = {x[len("refs/heads/"):] if x.startswith("refs/heads/") else x for a in begun["argv"] for x in a.split(":")}
         # a log that breaks off, for a full disk or a git that was ended, can lack the program that failed
         hidden = failed = not any(e["event"] == "exit" and e["sid"] == begun["sid"] for e in events)

@@ -5723,8 +5723,8 @@
     "id": "leak_no_events",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if begun is None:",
-    "new": "        if False:",
+    "old": "        begun = next((e for e in events if e[\"event\"] == \"start\"), None)",
+    "new": "        begun = next((e for e in events if e[\"event\"] == \"start\"), {\"argv\": [], \"sid\": None})",
     "fails": "leak_no_events:"
   },
   {
