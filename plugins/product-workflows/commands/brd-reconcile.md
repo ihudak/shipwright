@@ -4702,8 +4702,9 @@ this phase offers.
   applies — `'/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"'` where `<PARENT-KEY>`'s own
   `coverage-ledger.md` still holds an `unallocated` row, the bare `'/product-workflows:brd-split <PARENT-KEY>'`
   where it holds none, and neither where that ledger cannot be read — for the operator to check: this
-  run reads no ledger of the parent's for it. Name no re-cut form: that form turns on a sibling's own
-  `deferred-to` on a row the parent delegated to it, which this phase reads in no ledger, and on this
+  run reads no ledger of the parent's for it. Name no re-cut form: that form turns on a
+  `deferred-to` in the parent's ledger or a sibling's, which this phase reads in neither, and on
+  this
   slice never having been interviewed (§3.2) — which on the ordinary path it has been, since
   `/brd-package`, which refuses a slice holding no round record (`BRD_PACKAGE_NOT_INTERVIEWED`), ran
   on it. Print neither §5.2's placed-row line nor a

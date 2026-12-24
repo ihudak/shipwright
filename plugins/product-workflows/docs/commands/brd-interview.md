@@ -374,9 +374,10 @@ parent's defect log where Phase 10 wrote a resolution into it.
   [`/brd-split`](brd-split.md) run on the slice itself moves nothing, since it walks only
   `unallocated` rows and this ledger has none, while one on the parent resolves every child left
   claiming nothing — it offers to remove this slice or keep it against a recorded reason — and, with
-  an instruction and no parent row left unallocated, can re-cut onto this slice a row a sibling has
-  recorded `deferred-to` against in its own ledger, which is that sibling writing down that it will
-  not build it, as long as this slice has never been interviewed. A row its holder is still
+  an instruction and no parent row left unallocated, can re-cut onto this slice a row the parent
+  deferred itself, or one a sibling has recorded `deferred-to` against in its own ledger, which is
+  its holder writing down that it will not build it, as long as this slice has never been
+  interviewed. A row its holder is still
   committed to is re-pointed onto another slice by no command; un-delegating that one is a decision taken with the
   customer.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.

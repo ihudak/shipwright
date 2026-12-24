@@ -141,9 +141,9 @@ Usage: `/epics <ADDRESS> [--no-docs] [--docs <path>] [--skip-costs] [--skip-feed
      `PRD-` folder and passes this refusal; whether it then passes *Gate the PRD* and step 1b depends
      on whether a `prd.md` has been authored in that slice and, wherever the specs tree is a git
      repository, merged to the default branch, which the offer **states** rather than promises. Do
-     **not** name `/product-workflows:brd-split <BRD-KEY>` here: the slices it would carve exist, and on
-     a parent whose ledger is fully allocated that run carves nothing (`commands/brd-split.md` Phase 0
-     step 10).
+     **not** name `/product-workflows:brd-split <BRD-KEY>` here: the slices it would carve exist,
+     and on a parent whose ledger is fully allocated that run carves only what the parent put off
+     (`commands/brd-split.md` Phase 0 step 9a).
    - **No slice at all** — `/product-workflows:brd-split <BRD-KEY> "<how to cut it>"` is the run that
      carves one, walking every row still `unallocated` and always confirming at least one slice (its
      Phase 2), after which `/product-workflows:create-prd <SLICE-KEY>` authors the PRD and, once its
@@ -153,8 +153,11 @@ Usage: `/epics <ADDRESS> [--no-docs] [--docs <path>] [--skip-costs] [--skip-feed
      in its own text, because this command holds neither answer: the slicing instruction is not
      optional there — a root is never ground, so that run has no findings to cluster candidate slices
      from and stops with `BRD_SPLIT_NEEDS_INSTRUCTION` where it has rows to place and was given
-     none; and **where this BRD's ledger leaves no row `unallocated` that run is a no-op** (its
-     Phase 0 step 10) and carves nothing, since no command but the `/brd-intake` re-run below moves a
+     none; and **where this BRD's ledger leaves no row `unallocated`, that run carves only from rows
+     reading `deferred-to: <this BRD>`**
+     (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2), its instruction naming
+     them, **and is a no-op where there is none** (its Phase 0 step 10), since no command but the
+     `/brd-intake` re-run below moves a
      terminal row back to `unallocated`
      (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3). Say what the operator does
      then rather than leaving the offer to fail silently. There are two ways to reach it and **both
@@ -163,9 +166,11 @@ Usage: `/epics <ADDRESS> [--no-docs] [--docs <path>] [--skip-costs] [--skip-feed
      `rejected` or `superseded-by`, every row is legal and terminal, and no Epic is owed by anybody:
      that is an **ending rather than a failure**, and no command decides otherwise, because
      un-deferring a requirement is a decision taken with the customer. Name no command for the
-     decision — and say, rather than implying the state is sealed, that once it is taken it is
-     carried out by the same two repairs the other way below names, in the same order: hand-edit the
-     one row that is now to be built back to `unallocated`, after which
+     decision — and say, rather than implying the state is sealed, that once it is taken,
+     `/product-workflows:brd-split <BRD-KEY> "<what to carve>"` carves a slice from a row reading
+     `deferred-to: <this BRD>`, and a `rejected` or `superseded-by` row is reopened by the same two
+     repairs the other way below names, in the same order: hand-edit the one row that is now to be
+     built back to `unallocated`, after which
      `/product-workflows:brd-split <BRD-KEY> "<how to cut it>"` has a row to walk and carves the
      slice; or re-run `/product-workflows:brd-intake <BRD-KEY> @<brd-file>`, which, wherever its
      read finds a requirement, reopens **every** row and discards every deferral and rejection
@@ -177,7 +182,8 @@ Usage: `/epics <ADDRESS> [--no-docs] [--docs <path>] [--skip-costs] [--skip-feed
      `coverage-ledger.md`, leaving every other row untouched — to `deferred-to: <this BRD>`,
      `rejected: [DEF#n]` or `superseded-by: [BR#n]` where the requirement is not to be built here,
      which makes the ledger legal and lands on the ending above; or back to `unallocated` where it
-     is, after which `/product-workflows:brd-split <BRD-KEY>` has a row to walk, confirms a slice,
+     is, after which `/product-workflows:brd-split <BRD-KEY> "<how to cut it>"` has a row to walk,
+     confirms a slice,
      and that slice's own walk takes the row to `covered-here`, the one level at which
      `covered-here` is legal. §3's *no command moves a row back to `unallocated`, save one* binds
      the commands; this is a hand repair of a value no command wrote, and §5 already names hand
