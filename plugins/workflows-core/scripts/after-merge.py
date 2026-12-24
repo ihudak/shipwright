@@ -164,6 +164,7 @@ branch origin/HEAD contradicts, is skipped. settled holds {"repos": [...], "skip
   default_at, finish   the other worktree the default branch is checked out in, where that stopped the switch, and the
                 commands that finish from there, where git would take them: no later run can. They remove a linked
                 worktree, never the main one, and way says what to do first where a file or a lock is in the way
+  unpushed      [[a submodule of that worktree, [what of it no remote-tracking ref of its own holds]]]: it goes with it
   submodules    whether that worktree holds submodules, so that git removes it by force alone, with what they hold: finish is
                 empty while one holds an uncommitted file, one of which no read tells whether it changed, or a stash;
                 nor is a removal printed while a file marked assume-unchanged or skip-worktree holds other lines
@@ -1341,8 +1342,9 @@ def _by_hand(sg, root, listed, other, default, merged):
                          "commit and push what stands uncommitted in the submodule %s of %s (%s), or copy it to a place outside "
                          "%s" % (name, here, _some(files), here))
         if stash:
-            first.append("pop the stash in %s, commit and push it, or save it as a patch outside %s and drop it" % (
-                words.short(inside), here))
+            first.append("pop the stash in %s, commit and push it, or save it outside %s with git -C %s stash show -p "
+                         "--include-untracked --binary > <a file there>, and drop it" % (
+                             words.short(inside), here, words.word(inside)))
         first += [_tell(inside, paths, here, mark) for mark, paths in marked.items()] + _apart(
             sg, inside, here, _index(sg, inside))
     for name in [name for name in _submodules(sg, root, False, index) if name in left]:
@@ -1364,10 +1366,56 @@ def _by_hand(sg, root, listed, other, default, merged):
         return {"way": "; ".join(first)}
     # git refuses without force where one is checked out, or was; by force it asks nothing, so all is asked above.
     forced = os.path.isdir(os.path.join(git_dir, "modules")) or bool(_submodules(sg, root, False, index))
-    return {"submodules": forced, "way": None, "finish": [
+    return {"submodules": forced, "way": None, "unpushed": _unpushed(sg, root, git_dir, index) if forced else [], "finish": [
         at + "remove " + "--force " * forced + words.word(root)] + [
         "git -C %s branch -D %s" % (words.word(other["path"]), item["branch"])
         for item, judged in merged if judged["tip"] and not judged["kept"]]}
+
+
+def _unpushed(sg, root, git_dir, index):
+    """[(a submodule of the worktree at <root>, at any depth, [what of it no remote-tracking ref of its own holds])]: its
+    branches, tags and HEAD, and the commit the repository names. Beside those checked out, one whose repository alone still
+    stands in <git_dir>, the worktree's, is one too: all of them go with it. Whether a branch was pushed elsewhere no clone
+    knows, so this is named and stops nothing."""
+    out, seen = [], set()
+
+    def look(name, at, named, env=None):
+        ask = lambda *args, **kw: sg.sb.git(at, *args, env=env, **kw)
+        commit = lambda ref: sg.sb.text(ask("rev-parse", "--verify", "--quiet", ref + "^{commit}", check=False)) or None
+        try:
+            head, named = commit("HEAD"), named and commit(named)
+            lost = set(sg.sb.text(ask("rev-list", "--branches", "--tags", *filter(None, (head, named)), "--not",
+                                      "--remotes")).split())
+            what = []
+            for line in sg.sb.text(ask("for-each-ref", "--format=%(objectname) %(*objectname) %(refname)", "refs/heads",
+                                       "refs/tags")).splitlines() if lost else []:
+                tip, of_tag, ref = line.split(" ", 2)
+                if (of_tag or tip) in lost:
+                    what.append(ref.replace("refs/heads/", "branch ", 1).replace("refs/tags/", "tag ", 1))
+            if head in lost and ask("symbolic-ref", "-q", "HEAD", check=False).returncode:
+                what.append("the commit it stands at, " + head[:7])
+            if named in lost and named != head:
+                what.append("the commit that this branch names, " + named[:7])
+        except (sg.NotRun, OSError) as e:
+            what = ["what it has cannot be told: " + _reason(e)]
+        out.extend([[name, what]] * bool(what))
+
+    def walk(at, above, held):
+        for path, named in _submodules(sg, at, False, held).items():
+            inside = os.path.join(at, path)
+            seen.add(os.path.realpath(sg.sb.text(sg.sb.git(inside, "rev-parse", "--absolute-git-dir"))))
+            look(above + path, inside, named)
+            walk(inside, above + path + "/", None)
+
+    walk(root, "", index)
+    modules = os.path.join(git_dir, "modules")
+    for folder, folders, names in os.walk(modules):
+        if "HEAD" in names and "objects" in folders:
+            folders[:] = [x for x in folders if x == "modules"]  # one within it
+            if os.path.realpath(folder) not in seen:
+                look("%s, no longer checked out" % os.path.relpath(folder, modules).replace("/modules/", "/"), root, None,
+                     {"GIT_DIR": folder, "GIT_WORK_TREE": root})
+    return out
 
 
 def _index(sg, root):
@@ -1959,7 +2007,7 @@ def _settle_repo(sg, op, root, specs, items, seen):
     """settle's entry for the checkout at <root>, whose merged and closed items are <items>, all with one default, which
     origin had at <seen>."""
     entry = {"repo_path": items[0]["repo_path"], "kind": "specs" if specs else items[0]["kind"], "switched": False,
-             "stayed": None, "stopped": False, "way": None, "default_at": None, "finish": [], "submodules": False,
+             "stayed": None, "stopped": False, "way": None, "default_at": None, "finish": [], "submodules": False, "unpushed": [],
              "pulled": None, "pull_error": None, "notes": [], "broken": None, "branches": []}
     at = {field: items[0][field] for field in ("default", "default_ref")}
     said = []  # what the one fetch of this repository gave
@@ -2782,9 +2830,29 @@ def parser():
     return ap
 
 
+def _english(env):
+    """What to change of <env> so that git's messages come in English, which forge.py's git_said and other looks at git's
+    words read; {name: value, None to unset it}. Nothing else of the user's locale changes for what git runs: a clean filter's
+    result decides whether a file counts as changed, and can hang on its character set or its sort order. LC_ALL stands
+    above each of the others, so its value goes to those first."""
+    out, over = {"LANGUAGE": "", "LC_MESSAGES": "C"}, env.get("LC_ALL")
+    if over:
+        out.update(dict.fromkeys(CATEGORIES, over))
+        out["LC_ALL"] = None
+    return out
+
+
+CATEGORIES = ("LC_CTYPE", "LC_COLLATE", "LC_NUMERIC", "LC_TIME", "LC_MONETARY", "LC_PAPER", "LC_NAME", "LC_ADDRESS",
+              "LC_TELEPHONE", "LC_MEASUREMENT", "LC_IDENTIFICATION")  # all but the messages; a Mac has the first five
+
+
 def main(argv):
     if argv[:1] == ["--selftest"]:
         return selftest(argv[1:])
+    for name, value in _english(os.environ).items():
+        os.environ.pop(name, None)
+        if value is not None:
+            os.environ[name] = value
     args = parser().parse_args(argv)
     return args.func(args)
 
@@ -4961,7 +5029,8 @@ def group_settle(tmp):
           and _out(tmp, repo, "rev-parse", "main") == _out(tmp, repo, "rev-parse", "origin/main"),
           "off the merged branch, pulled, deleted, and the record gone; an untracked file does not stop it")
     check(s == {"repo_path": repo, "kind": "code", "switched": True, "stayed": "", "stopped": False, "way": None,
-                "default_at": None, "finish": [], "submodules": False, "pulled": True, "pull_error": "", "notes": [],
+                "default_at": None, "finish": [], "submodules": False, "unpushed": [], "pulled": True, "pull_error": "",
+                "notes": [], "broken": None,
                 "branches": [
                     {"branch": FEAT, "deleted": True, "kept": "", "ahead": 0, "command": None, "record": "removed",
                      "session": False, "at": None, "replaced": False, "alone": False, "detach": False,
@@ -5116,8 +5185,9 @@ def group_settle(tmp):
           "work in it that the repository's own setting hides from git status is named, and no removal is given")
     _git(tmp, os.path.join(tree, "lib"), "stash", "push", "-qu")
     s = settle(tree, head, **kw)[0]
-    _same((s["finish"], s["way"]), ([], "pop the stash in ~/holder-e3/lib, commit and push it, or save it as a patch "
-                                        "outside ~/holder-e3 and drop it"), "nor with a stash there, which would go with the worktree")
+    _same((s["finish"], s["way"]), ([], "pop the stash in ~/holder-e3/lib, commit and push it, or save it outside "
+                                        "~/holder-e3 with git -C ~/holder-e3/lib stash show -p --include-untracked --binary "
+                                        "> <a file there>, and drop it"), "nor with a stash there, which would go with the worktree")
     _git(tmp, os.path.join(tree, "lib"), "stash", "pop", "-q")
     _git(tmp, os.path.join(tree, "lib"), "add", "-A")
     _git(tmp, os.path.join(tree, "lib"), "commit", "-qm", "mine")
@@ -6848,6 +6918,161 @@ def group_settle_gone(tmp):
         follow(entry["way"], tree, False)
         _settle(tmp, _planning(repo, head))
         check(on(repo) == "main", "and done as it says, the next run makes the switch")
+
+
+def group_settle_unpushed(tmp):
+    """after-merge.py settle before the removal of a worktree with submodules, which takes their repositories with it: what
+    of each stands on no remote branch is named, in place or in the worktree's own git directory, at any depth. And a stash
+    is saved whole by the command that is named."""
+    _tools(tmp)
+    allow = ("-c", "protocol.file.allow=always")
+    inner, lib = _repo(tmp, "inner"), _repo(tmp, "lib")
+    for repo in (inner, lib):
+        _git(tmp, repo, "checkout", "-qb", "main")
+        _write(os.path.join(repo, "bin"), "\0one")
+        _commit(tmp, repo, "l.txt", "one\n")
+        _git(tmp, repo, "tag", "v1")
+    _git(tmp, lib, *allow, "submodule", "add", "-q", inner, "in")
+    _git(tmp, lib, "commit", "-qm", "in")
+    made = [0]
+
+    def world(*mine, name=None):
+        """(the linked worktree, settle's entry, the lines of its report) with <mine>, each a function of the submodule."""
+        made[0] += 1
+        repo = _clone(tmp, "u%d" % made[0])
+        _git(tmp, repo, *allow, "submodule", "add", "-q", lib, "lib")
+        _git(tmp, repo, "commit", "-qm", "lib")
+        _git(tmp, repo, "push", "-q", "origin", "main")
+        tree = repo + "-3"
+        _git(tmp, repo, "worktree", "add", "-qb", FEAT, tree, "main")
+        _git(tmp, tree, *allow, "submodule", "update", "--init", "--recursive", "-q")
+        for change in mine:
+            change(os.path.join(tree, "lib"))
+        _commit(tmp, tree, "a.txt")
+        head = _out(tmp, tree, "rev-parse", "HEAD")
+        _git(tmp, tree, "push", "-q", "origin", FEAT, "HEAD:refs/pull/7/head", "HEAD:main")
+        said = []
+        entry = _settle(tmp, _planning(tree, head, slug="acme/" + os.path.basename(repo), loose=False), said=said)["repos"][0]
+        return tree, entry, said
+
+    def aside(at, *how):
+        """A commit of the user's in <at>, on what <how> makes, and HEAD back where it was."""
+        was = _out(tmp, at, "rev-parse", "HEAD")
+        _git(tmp, at, "checkout", "-q", *how)
+        _commit(tmp, at, "mine.txt")
+        got = _out(tmp, at, "rev-parse", "HEAD")
+        _git(tmp, at, "checkout", "-q", "--detach", was)
+        return got
+
+    def tagged(at):
+        _git(tmp, at, "tag", "mine", aside(at, "--detach"))
+        _git(tmp, at, "tag", "-am", "x", "noted", "mine")
+
+    def in_place(at):
+        shutil.rmtree(at)
+        _git(tmp, tmp, "clone", "-q", lib, at)
+        _git(tmp, at, *allow, "submodule", "update", "--init", "-q")
+        aside(at, "-b", "own")
+
+    def named(at):
+        """HEAD, and with it the commit the repository names, on a commit of the user's that no branch holds."""
+        _git(tmp, at, "checkout", "-q", "--detach")
+        _commit(tmp, at, "mine.txt")
+        _git(tmp, os.path.dirname(at), "add", "lib")
+
+    def let_go(at):
+        aside(at, "-b", "own")
+        _git(tmp, os.path.dirname(at), "submodule", "deinit", "-q", "lib")
+
+    for name, mine, want in (
+            ("as it was cloned", (), []),
+            ("a branch of its own", (lambda at: aside(at, "-b", "own"),), [["lib", ["branch own"]]]),
+            ("a tag, and one with a message", (tagged,), [["lib", ["tag mine", "tag noted"]]]),
+            ("a commit that the repository names", (named,), None),
+            ("one within it", (lambda at: aside(os.path.join(at, "in"), "-b", "deep"),), [["lib/in", ["branch deep"]]]),
+            ("one cloned in place", (in_place,), [["lib", ["branch own"]]]),
+            ("one no longer checked out", (let_go,), [["lib, no longer checked out", ["branch own"]]])):
+        tree, entry, said = world(*mine)
+        head = _out(tmp, os.path.join(tree, "lib"), "rev-parse", "HEAD")
+        want = [["lib", ["the commit it stands at, " + head[:7]]]] if want is None else want
+        lines = [x.strip() for x in said if "no remote branch holds these" in x]
+        _same((entry["unpushed"], lines, len(entry["finish"])), (want, [
+            "In ~/%s/%s, no remote branch holds these, as far as that clone knows: %s. Push what you need of them first, since they "
+            "go with the worktree" % (os.path.basename(tree), x, ", ".join(what)) for x, what in want], 2), name + ": what goes "
+            "with the worktree and stands nowhere else is named before the commands")
+        check(not lines or said.index("  " + lines[0]) < next(n for n, x in enumerate(said) if "To finish by hand" in x),
+              name + ": above them")
+
+    def stash(at):
+        _write(os.path.join(at, "l.txt"), "staged\n")
+        _git(tmp, at, "add", "l.txt")
+        _write(os.path.join(at, "bin"), "\0two")
+        _write(os.path.join(at, "new.txt"), "new\n")
+        _write(os.path.join(at, "new.bin"), "\0new")
+        _git(tmp, at, "stash", "push", "-qu")
+
+    tree, entry, said = world(stash)
+    command = entry["way"].partition(" with ")[2].partition(", and drop it")[0]
+    saved = os.path.join(tmp, "saved.patch")
+    subprocess.run(["sh", "-ec", command.replace("<a file there>", shlex.quote(saved))], check=True, capture_output=True,
+                   env=_env(tmp))
+    fresh = os.path.join(tmp, "fresh")
+    _git(tmp, tmp, "clone", "-q", lib, fresh)
+    _git(tmp, fresh, "apply", saved)
+    _same(([_read(fresh, x) for x in ("l.txt", "bin", "new.txt", "new.bin")], entry["finish"]), (
+        ["staged\n", "\0two", "new\n", "\0new"], []), "the command that is named saves a stash whole: a new file, a binary one "
+          "and a staged change: " + command)
+
+
+def group_english(tmp):
+    """after-merge.py under a locale that is not English: git's messages are read, so they come in English, and a filter
+    keeps its character set and its sort order."""
+    _tools(tmp)
+    real, own = shutil.which("git"), os.path.join(tmp, "bin", "git")
+    # A git that is translated, as far as the start of a message goes, by the rule gettext has.
+    _write(own, """#!/bin/sh
+lang=${LC_ALL:-${LC_MESSAGES:-$LANG}}
+case "$lang" in C|POSIX|"") exec %s "$@";; esac
+case "${LANGUAGE:-$lang}" in de*) ;; *) exec %s "$@";; esac
+said=$(mktemp "%s/said.XXXXXX"); %s "$@" 2> "$said"; code=$?
+sed 's/^fatal: /Schwerwiegend: /; s/^error: /Fehler: /' "$said" >&2; rm -f "$said"; exit $code
+""" % (real, real, tmp, real), 0o755)
+    locales = ({"LC_ALL": "de_DE.UTF-8"}, {"LANG": "de_DE.UTF-8"}, {"LC_MESSAGES": "de_DE.UTF-8", "LANG": "en_US.UTF-8"},
+               {"LC_ALL": "de_DE.UTF-8", "LANGUAGE": "de:en"})
+    r = subprocess.run([own, "-C", tmp, "log"], env=dict(_env(tmp), LC_ALL="de_DE.UTF-8"), capture_output=True, text=True)
+    check(r.stderr.startswith("Schwerwiegend: "), "the stand-in is translated, or this shows nothing: " + r.stderr)
+    for n, locale in enumerate(locales):
+        for on in (FEAT, "main"):
+            name = "de%d%s" % (n, on[:4])
+
+            def work():
+                _write(os.path.join(tmp, name, ".gitattributes"), "*.bin filter=turn\n")
+                _commit(tmp, os.path.join(tmp, name), "x.bin", "one\n")
+
+            repo, head = _merged(tmp, name, work=work)
+            theirs = repo + "-theirs"
+            _git(tmp, tmp, "clone", "-q", os.path.join(tmp, "remote", "acme", name + ".git"), theirs)
+            _commit(tmp, theirs, "x.bin", "two\n")
+            _git(tmp, theirs, "push", "-q", "origin", "main")
+            if on == "main":
+                _git(tmp, repo, "checkout", "-q", "main")
+                _git(tmp, repo, "fetch", "-q", "origin")
+                _git(tmp, repo, "reset", "-q", "--hard", "origin/main~1")
+            log = os.path.join(tmp, "locale.log")
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(log)
+            os.utime(os.path.join(repo, "x.bin"), ns=(10 ** 18 + 1, 10 ** 18 + 1))  # so that git asks no filter first
+            _git(tmp, repo, "status")
+            _git(tmp, repo, "config", "filter.turn.smudge", "locale > '%s'; exit 1" % log)
+            _git(tmp, repo, "config", "filter.turn.required", "true")
+            clear = dict.fromkeys(("LC_ALL", "LANG", "LANGUAGE", "LC_CTYPE", "LC_COLLATE", "LC_MESSAGES"), "")
+            entry = _settle(tmp, _planning(repo, head, loose=False), **dict(clear, **locale))["repos"][0]
+            why = (entry["stayed"] or "") + (entry["pull_error"] or "")
+            check("smudge filter turn failed" in why, "%s, from %s: git's reason is there: %s" % (locale, on, why))
+            want = subprocess.run(["locale"], env=dict(_env(tmp), **dict(clear, **locale)), capture_output=True, text=True).stdout
+            pick = lambda text: [x for x in text.splitlines() if x.startswith(("LC_CTYPE", "LC_COLLATE", "LC_NUMERIC", "LC_TIME"))]
+            _same([x.replace('"', "") for x in pick(_read(log))], [x.replace('"', "") for x in pick(want)], "%s, from %s: and a "
+                  "filter has the character set and the sort order it had" % (locale, on))
 
 
 def group_settle_trouble(tmp):
@@ -8711,7 +8936,7 @@ GROUPS = (group_settle_folders, group_settle, group_settle_random, group_report_
           group_report_next, group_records, group_record, group_skill, group_check, group_check_trouble,
           group_check_partial, group_check_records, group_check_folders, group_check_specs, group_check_unhosted,
           group_check_reached, group_check_no_pull_request, group_check_reused_name, group_check_replaced, group_gitlab,
-          group_check_fallback, group_settle_unread, group_secrets, group_settle_held, group_settle_gone, group_settle_broken,
+          group_check_fallback, group_settle_unread, group_secrets, group_settle_held, group_settle_gone, group_settle_broken, group_settle_unpushed, group_english,
           group_fetches, group_foreign_refs, group_settle_trouble, group_settle_specs, group_pointers, group_prune, group_next, group_waits,
           group_next_merges, group_selftest)
 AT_MOST = 4  # groups side by side: each runs git by the hundred

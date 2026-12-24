@@ -323,6 +323,10 @@ def _repositories(plan):
         entry = next((e for e in (_entry(plan, i)[0] for i in items) if e), None)
         if entry:
             lines += ["  " + _tilde(note) for note in entry["notes"]]
+            lines += ["  In %s/%s, no remote branch holds these, as far as that clone knows: %s. Push what you need of them first, "
+                      "since they go with the worktree" % (short(entry["repo_path"]), name, ", ".join(what[:5]) + (
+                          " and %d more" % (len(what) - 5) if what[5:] else ""))
+                      for name, what in entry.get("unpushed") or [] if entry["finish"]]
             lines += ["  To finish by hand%s. This also deletes every file git ignores in %s, repositories among them:" % (
                 ", once nothing in its submodules is uncommitted or left to push" if entry["submodules"] else "",
                 short(entry["repo_path"]))] * bool(entry["finish"])
