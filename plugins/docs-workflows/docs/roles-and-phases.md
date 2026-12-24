@@ -30,7 +30,7 @@ The companion `dev-workflows` plugin's own Roles and phases page describes the r
 
 - **Runs:** `/release-notes <PRD>` on a PRD whose folder holds no `specification.md` and no `design.md` on the specs repository's default branch yet. Epics may or may not exist: a PRD can have drafted Epics while it is still in product hands, so Epic presence plays no part.
 - **Consumes:** the PRD as its own unmerged `prd/` branch holds it, where your specs checkout stands there as `/create-prd`'s handoff leaves it, and as the specs repository's default branch holds it otherwise: an uncommitted PRD — a handoff you declined — is not read, and the run says so.
-- **Produces:** the release-notes draft, appended to `release-notes.md` in the PRD folder. Nothing is built yet, so the diff-grounding question recommends the PRD alone, and the note carries no documentation link and never asks for one.
+- **Produces:** the release-notes draft, appended to `release-notes.md` in the PRD folder. Nothing is built yet, so the diff-grounding question recommends the PRD alone.
 - **Hands over:** the draft, by the same consented pull request into the specs repository's default branch, to whoever publishes release notes.
 - **Cost phase:** `prd-creation`, role `pm` (the cost label follows your checkout: see [`/release-notes`](commands/release-notes.md)).
 

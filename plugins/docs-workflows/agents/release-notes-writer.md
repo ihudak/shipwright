@@ -24,21 +24,11 @@ diff_summaries:      <optional array of diff-summarizer outputs; omit when diff-
 change_type:            <change_type from the resolved PRD's frontmatter; null otherwise>
 release_notes_category: <release_notes_category from the resolved PRD's frontmatter; null otherwise>
 filed_version:       <the release this draft is filed under; null for `# Unreleased` — read only for a breaking note's effective version>
-run_phase:           <pm | dev — which of the two /release-notes runs this is; gates the §4 documentation-link rule>
 model_routing:       <standard block>
 code_repos:          <optional array of {slug, path, at, complete}; provided when diff-grounding is on — what an entry can show is ${CLAUDE_PLUGIN_ROOT}/references/key-discovery.md §7's>
 docs_grounding:      <optional docs-grounder digest (docs_references + docs_challenges); omit when docs grounding was OFF/EMPTY>
 conformance:         <optional array of open /dev-workflows:conformance entries — {entry, requirement, requirement_text, verdict, shipped, decision, status}; omit when the command found none>
 ```
-
-`run_phase` distinguishes the PM-phase run (the feature is not built and no documentation exists) from
-the dev-phase run (implementation and docs are underway). It gates only the §4 documentation-link rule
-for the `feature-updates` destination; nothing else reads it. **It arrives pre-resolved — trust it.**
-`${CLAUDE_PLUGIN_ROOT}/references/release-note-types.md` §4 states the condition concretely ("no `specification.md` and no `design.md`
-under the PRD's specs dir") because it was written before this field existed, but you have no knowledge
-of `$SPECS_PATH` or the PRD's specs dir, so NEVER glob or otherwise check the filesystem for those
-files. The command resolves the phase and hands it to you; a self-check would silently produce the
-wrong answer.
 
 Refuse to run without `folder_read`, and read each file it names whole, with the Read tool, before step 1. **Where `epic` is not null, the note is that Epic's**: each step below that reads the PRD reads the Epic's documents first, and the PRD beside them as background. What the PRD says of another Epic's work goes into no draft and raises no gap; a state the release starts from (§6) is no such statement, and is looked for in both.
 

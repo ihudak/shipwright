@@ -6,7 +6,7 @@ Consulted by `release-notes-writer` to decide **where a release note lands and w
 take**. This file is the single authority for the section map, the per-section draft shape,
 the per-section prose rules, the deprecation-note rule, the effective-version rule (§6), the rule
 for a state the release starts from (§6), Change Type sourcing, and how a claim a conformance entry settled is worded in the draft (§8 — which entries are open, which of two entries on one claim wins and what each decision maps to are `workflows-core:source-truth` §7.8's). The `/release-notes` command cites this file for its own invariants (§1/§3 for the
-draft shape, §4 for the documentation-link rule, §6 for the effective version, §8 for the conformance entries) but never re-derives
+draft shape, §4 for the Action plan, §6 for the effective version, §8 for the conformance entries) but never re-derives
 the writer's decision; the agent applies it and returns a proposed destination plus any gaps.
 
 The Change Type is a **field on the PRD, inferred where the PRD does not carry a routable one, and confirmed where that inference is uncertain** (§7). It is never written into the draft
@@ -65,7 +65,8 @@ carrying more than one `at:` line, and neither changes how the rest of the comme
 instant its own run started. The comment's closing `-->` aside, `stage:` and `at:` are its only
 lines that are neither its first nor a `read:` line, and they bound nothing: the boundary rules
 below read a note's scope off the first line and its read set off the `read:` lines alone, so they
-pass over both. **A draft appended before `docs-workflows` 1.37.0 carries no `stage:` line**, nor
+pass over both — save that `stage: pm` is what tells a dev-stage run filed under a version that a
+note under `# Unreleased` is one it supersedes (below). **A draft appended before `docs-workflows` 1.37.0 carries no `stage:` line**, nor
 does a comment of the one-line form described below; it states no stage, and a reader takes it as
 neither `pm` nor `dev` — never guessing one from its date or its place in the file. **A draft
 appended before `docs-workflows` 1.39.0 carries no `at:` line** unless a hand edit put one there,
@@ -108,10 +109,13 @@ file says whose work a note described or what it saw, and the comment is what `/
 its boundary from, for the blocks it reads and the commits its scan keeps alike: a PRD's note covers
 every implementation record under the PRD and an Epic's that Epic's record alone, and a note covers
 exactly the commits its `read:` lines name (`workflows-core:implementation-format` §4) — save a note
-that bounds nothing there: one marked superseded, by a line opening `<!-- superseded by` above it, and, for
-a run whose draft is filed under `# Unreleased`, every note there whose scope names that run's own
-`<KEY>`, which the run supersedes, so its draft reads those commits again and its `read:` lines
-name them. An HTML
+that bounds nothing there: one marked superseded, by a line opening `<!-- superseded by` above it, and
+each note the run itself supersedes, so its draft reads those commits again and its `read:` lines name
+them. **A run supersedes a live note whose scope names its own `<KEY>`** in three cases: under
+`# Unreleased`, where its draft is filed there; under `# Unreleased` with `stage: pm`, where a dev-stage
+draft is filed under a version; and under the draft's own version, where the person answered that the
+draft replaces it. It marks the note and keeps its text. A PRD's note and an Epic's have different keys,
+so neither supersedes the other. An HTML
 comment renders as nothing and is not a heading, so it moves none of the boundaries above, and it is
 **not part of the draft**: every rule below binds the draft beneath it, and the operator's paste
 starts there. **A note that records no read set falls back to its date**, which `implementation-format`
@@ -228,16 +232,9 @@ Fixed an issue where the **GET account audits** endpoint of the Account Manageme
 ### Feature update
 - Lead with **customer value**, present tense; mention a previous limitation only as a subordinate
   clause or a later sentence.
-- **Link to documentation only on a dev-phase run.** `/release-notes` runs twice in a PRD's life, and
-  the two runs have different link realities:
-  - **PM phase** — no `specification.md` and no `design.md` under the PRD's specs dir, as the specs
-    repository's default branch holds it (the folder itself where there is no other copy), its reserved
-    subdirectories, such as `attachments/`, aside. The feature is
-    not built and the documentation does not exist yet. **Omit the link entirely**; do not ask for one.
-  - **Dev phase** — either file is present there (the signal
-    `workflows-core:cost-emission` §7 uses to infer `phase`/`role`, which it reads in the working tree). The author
-    can supply a redirect short link that will later point at the page `/document` publishes.
-  **Never invent a URL** at either phase.
+- **Write no link the source does not give, and never invent a URL.** The page that documents the
+  feature often has no address yet when the note is drafted, so this command adds none, and the
+  command's report says to add one when the note is published.
 - Editorial hierarchy — lead with the new or recommended path; demote a deprecated, legacy, or
   manual-only option to a trailing sentence or a `> Note:` line, never an equal peer.
 - Enumeration or comparison → a short intro sentence + a bulleted list, **bolding** each option's name.
