@@ -936,9 +936,9 @@ def case_reason_marks_sample(tmp):
 def case_edit_page_path_unset(tmp):
     """E9-3: a page_path a hand left as an empty quoted scalar, or as another word YAML reads as null, is unset, as the
     commands read it, and takes the path."""
-    for name, value in (("dquote", '""'), ("squote", "''"), ("NULL", "NULL"), ("Null", "Null")):
+    for k, (name, value) in enumerate((("dquote", '""'), ("squote", "''"), ("NULL", "NULL"), ("Null", "Null"))):
         data = MINI.replace("    page_path: null\n", "    page_path: %s\n" % value)
-        top = _repo(tmp, data, name)
+        top = _repo(tmp, data, "top%d" % k)  # not by the word: macOS takes NULL and Null for one folder
         code, out, err = _edit(top, "U-001", "drafted", "docs/x.md")
         _eq((code, err, _obj(out)), (0, "", _edited(3, 8, [6, 7])), name)
         _eq(_get(top), _bprot(DRAFTED.replace("page_path: null", "page_path: docs/x.md")).encode("utf-8"), name)
@@ -2691,18 +2691,19 @@ def case_edit_from_ok(tmp):
 def case_edit_walkthrough_unset(tmp):
     """An unset walkthrough line -- a word YAML reads as null, an empty value or an empty quoted scalar, with a comment or
     without -- takes the id; every other byte is kept, a CRLF ending and the comment included (E9-3)."""
-    for name, line, want in (("null", WALK8, "    walkthrough: U-001\n"),
-                             ("tilde", "    walkthrough: ~\n", "    walkthrough: U-001\n"),
-                             ("empty", "    walkthrough:\n", "    walkthrough: U-001\n"),
-                             ("dquote", "    walkthrough: \"\"\n", "    walkthrough: U-001\n"),
-                             ("squote", "    walkthrough: ''  # none\n", "    walkthrough: U-001  # none\n"),
-                             ("NULL", "    walkthrough: NULL\n", "    walkthrough: U-001\n"),
-                             ("Null", "    walkthrough: Null\n", "    walkthrough: U-001\n"),
-                             ("commented", "    walkthrough:   # none yet\n", "    walkthrough: U-001   # none yet\n")):
+    for k, (name, line, want) in enumerate((
+            ("null", WALK8, "    walkthrough: U-001\n"),
+            ("tilde", "    walkthrough: ~\n", "    walkthrough: U-001\n"),
+            ("empty", "    walkthrough:\n", "    walkthrough: U-001\n"),
+            ("dquote", "    walkthrough: \"\"\n", "    walkthrough: U-001\n"),
+            ("squote", "    walkthrough: ''  # none\n", "    walkthrough: U-001  # none\n"),
+            ("NULL", "    walkthrough: NULL\n", "    walkthrough: U-001\n"),
+            ("Null", "    walkthrough: Null\n", "    walkthrough: U-001\n"),
+            ("commented", "    walkthrough:   # none yet\n", "    walkthrough: U-001   # none yet\n"))):
         for eol in ("\n", "\r\n"):
             label = name + ("-crlf" if eol == "\r\n" else "")
             data = MINI_W.replace(WALK8, line).replace("\n", eol)
-            top = _repo(tmp, data, label)
+            top = _repo(tmp, data, "top%d%s" % (k, "-crlf" if eol == "\r\n" else ""))  # macOS: null, NULL, Null are one
             code, out, err = _edit(top, "U-001", "missing", walkthrough="U-001")
             _eq((code, err), (0, ""), label)
             _eq(_obj(out), _edited(3, 9, [8]), label)
