@@ -867,7 +867,7 @@ a table. **Those nine are terminal**, and this command calls them **terminal dis
 |---|---|
 | *answered from findings* | a verified finding settled a `[G]` |
 | *decided* | a `[V]` produced a `[VD#n]` with its argumentation |
-| *answered by the customer* | a `[C]`'s answer came back and an operator confirmed it (D14) — or an answer the customer already gave in a contract document, recorded by `/brd-reconcile --contract` on an operator's confirmation (`decision-register-format.md` §10) — or, written by `/brd-reconcile` with nothing frozen, the question stopped applying: the record it put again was withdrawn, or every requirement defect it carries was withdrawn with its requirement while it asked about no other requirement and had no record of its own — no answer frozen against it and no `Re-puts:` line |
+| *answered by the customer* | a `[C]`'s answer came back and an operator confirmed it (D14) — or an answer the customer already gave in a contract document, recorded by `/brd-reconcile --contract` on an operator's confirmation (`decision-register-format.md` §10) — or, written by `/brd-reconcile` with nothing frozen, the question stopped applying: the record it put again was withdrawn, or every requirement defect it carries was withdrawn with its requirement while it asked about no other requirement and had no record of its own — no answer frozen against it and no `Re-puts:` line — or the customer dropped every requirement it asks about |
 | *re-tagged* | a `[G]` grounding could not settle changed tag, naming its cause; the re-tagged question then carries its own disposition |
 | *split* | the question became parts, named; the parts carry their own dispositions |
 | *applied* | a `[V]` an earlier answer or a decision on file determines was recorded as a `[VD#n]` taken `applied`, naming the decision it follows, without being asked (`workflows-core:question-budget` §8) |
@@ -887,11 +887,13 @@ and a holding state keeps the round open:
 
 **A `[C]` closed with nothing frozen can be held again.** Where `/product-workflows:brd-reconcile`
 closed a held `[C]` *answered by the customer* with nothing frozen, every requirement defect it
-carries withdrawn with its requirement (the table of terminal dispositions above), that command
+carries withdrawn with its requirement, or every requirement it asks about dropped (the table of terminal
+dispositions above), that command
 holds it for the customer again, on any of its runs in either mode, where one of those defects reads
-`open` again in the parent's `brd/brd-defect-log.md`, as its put-back of a withdrawal leaves one: it
+`open` again in the parent's `brd/brd-defect-log.md`, as its put-back of a withdrawal leaves one, or such a
+requirement is wanted again: it
 appends `- **State:** held for the customer — held again: its requirement defects <[DEF#n], …> were
-put back` beneath the question's last line, in its round record and in
+put back`, or `… its requirement <[BR#n], …> was put back`, beneath the question's last line, in its round record and in
 `interview/customer-questions.md` alike, where both hold it, a sibling slice's entry by that
 slice's own run (its *Resolve the defects the review settled*;
 `decision-register-format.md` §9). That line being the question's last, the question is *held for
@@ -910,7 +912,7 @@ an outstanding `[C]` stays open until that answer comes back through the package
 contract document (`references/decision-register-format.md` §10), or until its
 question stops applying — the record it put again withdrawn, or every requirement defect it carries
 withdrawn with its requirement while it asks about no other requirement and has no record of its own —
-no answer frozen against it and no `Re-puts:` line — or until, before any package has carried it, a
+no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer — or until, before any package has carried it, a
 delivery-team answer shows it was the delivery team's to decide all along and it is re-tagged `[V]`
 under §3, after which it closes as a `[V]`; and the customer's turnaround is not a reason to declare
 the round finished around them."*
@@ -4588,8 +4590,11 @@ grounding pass is what the list carries — and, beside it, the step a decided s
 **A slice that needs no customer review goes to the authoring ladder without a reconciliation**:
 `/product-workflows:create-prd`, `/product-workflows:create-ard` and `/product-workflows:specify`
 each gate this slice's `decisions.md` on the default branch and read no reconciliation record. They
-are offered here on the conditions `/product-workflows:brd-reconcile`'s own advancing list applies,
-and for the same reasons, both stated in the *PM — the BRD-to-PRD route* lane this phase loaded
+are offered here on the two conditions of `/product-workflows:brd-reconcile`'s advancing list, and none
+where a requirement this slice claims reads `rejected`, `superseded-by` or `deferred-to` while the
+customer's latest `decided` word asks to have it built; what else that command holds an offer for stands in
+its reconciliation records, which this one does not read for it, and says so. The two conditions and their
+reasons are both stated in the *PM — the BRD-to-PRD route* lane this phase loaded
 (`Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, its
 `/product-workflows:brd-reconcile` bullet): **all three only where the slice is PRD-eligible** —
 where it passes its ledger tests, which each of the three applies in its own Phase 0 and stops on a

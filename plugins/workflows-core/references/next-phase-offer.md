@@ -237,7 +237,7 @@ array carries every option.
   (`/product-workflows:brd-interview`'s next-step phase owns that list).
 - `/product-workflows:brd-package <BRD-KEY>` → *(the customer reviews it off-platform, and the round
   holding each customer question stays open until the answer comes back, or the question stops
-  applying, or `/product-workflows:brd-reconcile <BRD-KEY> --contract` records an answer the customer already gave in a contract document; a question that stopped applying because its requirement defects were withdrawn applies again, held for the customer and its round open again, where `/product-workflows:brd-reconcile` puts one of those defects back)* →
+  applying, or `/product-workflows:brd-reconcile <BRD-KEY> --contract` records an answer the customer already gave in a contract document; a question that stopped applying because its requirement defects were withdrawn, or its requirement dropped, applies again, held for the customer and its round open again, where `/product-workflows:brd-reconcile` puts one of those defects or that requirement back)* →
   `/product-workflows:brd-reconcile <BRD-KEY> [@<review-file>]` (PM) — `@<review-file>` on the
   archive route, and on the repository route only where the customer sent a file back instead of
   committing the review beside the bundle, which `/product-workflows:brd-reconcile` finds without a

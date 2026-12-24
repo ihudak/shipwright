@@ -331,7 +331,7 @@ where the slice holds one that is not on the specs repo's default branch, `/crea
 `/specify` stop on it at the PRD gate both run, and `/create-prd` would open on its existing-PRD
 question (on a draft a stopped run left, it starts again), whose recommended answer stops for [`/update-prd`](commands/update-prd.md), so the offering run prints that file's
 landing in place of all three — on a specs tree that is no git repository there is no branch to
-land it on, and the condition holds. Where the slice's `prd.md` is landed — or in its folder on such
+land it on, and the condition holds. For such a draft no landing is printed, and `/create-prd` alone is named. Where the slice's `prd.md` is landed — or in its folder on such
 a tree — `/create-prd` would open on that same question, so it alone is dropped and the offering run
 names `/update-prd <SLICE-KEY>` in its place, beside `/create-ard` and `/specify`. A slice that passes the tests and holds no `prd.md` is the ordinary state for
 `/create-ard` and `/specify`: the PRD gate both run reports it rather than stopping on it. Where
