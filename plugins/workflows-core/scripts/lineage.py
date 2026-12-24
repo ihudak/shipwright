@@ -123,11 +123,14 @@ def _key_col(line):
 
 def _items(kind, text):
     """items() and, for a kind whose row carries item_altitude, item key -> its altitude ('' for a
-    live item carrying none). The field is read only at the column of the item's own id key, so a
-    block-scalar line inside another field is never taken for it."""
+    live item carrying none), and the keys of the items every regex of the row's item_quiet matches.
+    Both are read only at the column of the item's own id key, so a block-scalar line inside another
+    field is never taken for one."""
     row = kinds()[kind]
     alt_rx = re.compile(row["item_altitude"]) if row.get("item_altitude") else None
     alts = {}
+    quiet_rx = [re.compile(p) for p in row.get("item_quiet") or []]
+    met = {}  # item key -> which of quiet_rx a line of it matched
     key_col = None
     starts = [(it["level"], re.compile(it["start"])) for it in row["items"]]
     sec_alt = row.get("section_altitude") or {}
@@ -234,6 +237,7 @@ def _items(kind, text):
             m = alt_rx.search(line)
             if m:
                 alts[current] = m.group(1)
+            met.setdefault(current, set()).update(n for n, rx in enumerate(quiet_rx) if rx.search(line))
         if any(i.search(line) for i in ignore):
             continue
         put(current, line)
@@ -241,7 +245,7 @@ def _items(kind, text):
     for key in order:
         val = buckets[key]
         out[key] = val if val == WITHDRAWN else _norm(val) + (f"\0{under[key]}" if key in under else "")
-    return {k: v for k, v in out.items() if v != ""}, alts
+    return {k: v for k, v in out.items() if v != ""}, alts, {k for k, n in met.items() if quiet_rx and len(n) == len(quiet_rx)}
 
 
 def _text_of(value):
@@ -253,17 +257,22 @@ def compare(kind, old_text, new_text, altitude=None, skip=frozenset()):
     """Which live items were added, changed or withdrawn between two copies of a document. With an
     altitude (the downstream's), an item — or a section the kind row gives an altitude — whose
     every live copy carries another altitude is left out; an item carrying none, and text outside
-    every item in a section with none, always count. An item whose key is in skip is left out."""
-    (old, old_alt), (new, new_alt) = _items(kind, old_text), _items(kind, new_text)
+    every item in a section with none, always count. With an altitude, an item the new copy holds that
+    is quiet (the row's item_quiet) in each copy holding it is left out too: it asks nothing of the
+    downstream. An item whose key is in skip is left out."""
+    (old, old_alt, old_quiet), (new, new_alt, new_quiet) = _items(kind, old_text), _items(kind, new_text)
     if skip:
         old = {k: v for k, v in old.items() if k.split("/")[0] not in skip}
         new = {k: v for k, v in new.items() if k.split("/")[0] not in skip}
     if altitude is not None:
         def other(key):
+            if key in new_quiet and (key not in old or key in old_quiet):
+                return True
             seen = {a[key] for a in (old_alt, new_alt) if key in a}
             return bool(seen) and "" not in seen and altitude not in seen
-        old = {k: v for k, v in old.items() if not other(k)}
-        new = {k: v for k, v in new.items() if not other(k)}
+        left_out = {k for k in old.keys() | new.keys() if other(k)}
+        old = {k: v for k, v in old.items() if k not in left_out}
+        new = {k: v for k, v in new.items() if k not in left_out}
     added, changed, withdrawn = [], [], []
     for key, val in new.items():
         if key not in old:
@@ -4517,6 +4526,45 @@ def test_altitude_filter_per_downstream():
         _check("prd stale on product", [(s["downstream"], s["changed"]) for s in res["stale"]] == [(r.prd, ["[VD#1]"])], json.dumps(res))
         _check("prd reviser", res["highest"]["reviser"].startswith("/product-workflows:update-prd"), json.dumps(res))
     _with_repo(body)
+
+
+def test_a_finding_that_stands_asks_nothing():
+    """A [VD#n] that answers the customer `the finding stands` asks nothing of a document that consumes one altitude: new,
+    reworded, or in the place of another such one (decision-register-format §1). Every other answer goes on asking."""
+    stands = ('id: [VD#4]\nstatement: Finding [CG#1] stands as written\noptions_considered: ["the finding stands", "the customer is right"]\n'
+              "chosen: the finding stands\nargumentation: |\n  The nightly job is the only writer.\nevidence: []\naltitude: architecture\n"
+              "status: decided\nconsumed_by: none\nround: 2\n")
+    right = stands.replace("chosen: the finding stands", "chosen: the customer is right").replace("stands as written", "does not hold; it runs hourly")
+    reopened = stands.replace("status: decided", "status: reopened")
+    gone, second = (lambda text: text.replace("status: decided", "status: superseded")), (lambda text: text.replace("[VD#4]", "[VD#5]"))
+    pair = '["the finding stands", "the customer is right"]'
+
+    def moved(old, new, altitude="architecture"):
+        got = compare("decisions", REGISTER + "\n" + old, REGISTER + "\n" + new, altitude)
+        return got["added"] + got["changed"] + got["withdrawn"]
+    for name, old, new in (
+            ("new", "", stands),
+            ("new, its values unquoted", "", stands.replace(pair, "[the finding stands, the customer is right]")),
+            ("new, its choice quoted, its keys behind a list's mark", "", "- " + stands.replace("chosen: the finding stands", 'chosen: "the finding stands"').replace("\n", "\n  ").rstrip(" ")),
+            ("new, no altitude on it", "", stands.replace("altitude: architecture\n", "")),
+            ("a new reason", stands, stands.replace("the only writer", "the only writer there is")),
+            ("replaced by another that stands", stands, gone(stands) + "\n" + second(stands))):
+        _check("asks nothing: " + name, moved(old, new) == [], str(moved(old, new)))
+    for name, old, new, want in (
+            ("the customer is right, new", "", right, ["[VD#4]"]),
+            ("stands, then right", stands, right, ["[VD#4]"]),
+            ("right, then stands", right, stands, ["[VD#4]"]),
+            ("right superseded by one that stands", right, gone(right) + "\n" + second(stands), ["[VD#4]"]),
+            ("reopened", stands, reopened, ["[VD#4]"]),
+            ("decided again after it was reopened", reopened, stands, ["[VD#4]"]),
+            ("withdrawn", stands, stands.replace("status: decided", "status: withdrawn"), ["[VD#4]"]),
+            ("still not built", "", stands.replace(pair, '["build it", "still not built"]').replace("chosen: the finding stands", "chosen: still not built"), ["[VD#4]"]),
+            ("the words with another pair", "", stands.replace(pair, '["the finding stands", "measure it again"]'), ["[VD#4]"]),
+            ("the words in a reason alone", "", stands.replace(pair, '["a", "b"]').replace("chosen: the finding stands", "chosen: a")
+             .replace("  The nightly job is the only writer.", "  options_considered: " + pair + "\n  chosen: the finding stands"), ["[VD#4]"]),
+            ("taken away", stands, "", ["[VD#4]"])):
+        _check("asks: " + name, moved(old, new) == want, str(moved(old, new)))
+    _check("asks where no altitude is asked for", moved("", stands, None) == ["[VD#4]"], str(moved("", stands, None)))
 
 
 def test_register_link_unfiltered():
