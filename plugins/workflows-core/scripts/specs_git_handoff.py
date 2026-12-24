@@ -743,7 +743,7 @@ def _refused_over(ctx, r):
     try:
         with _no_lazy_fetch():
             here = (set(_changed(host, root, "HEAD", [])[0])
-                    | _names(host, root, "ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/"))
+                    | _names(host, root, "ls-files", "--others", "--full-name", "-z", "--", ":/"))  # an ignored one too
     except (_Unread, host.not_run, OSError):
         return line
     return "%s %s" % (line, ctx.lines.shown_list(sorted(here & said))) if here & said else line
@@ -1212,7 +1212,7 @@ def _form_cdoubleprime(ctx):
     fix += [_cmd(ctx, "rom.stop.cdoubleprime.push"), _say(ctx, "rom.stop.cdoubleprime.protected.say"),
             _cmd(ctx, "rom.stop.cdoubleprime.branch", {"<new-branch>": new}),
             _cmd(ctx, "rom.stop.cdoubleprime.push-new", {"<new-branch>": new})]
-    return fix
+    return fix + _once_merged(ctx)
 
 
 def _form_c(ctx):
@@ -1231,13 +1231,24 @@ def _form_c(ctx):
     return fix + ([_cmd(ctx, "rom.stop.c.pull")] if ctx.remote == "origin" else [])
 
 
+def _once_merged(ctx):
+    """§4.4's *On a read-only specs mount*, after a landing that goes through a pull request: the line that says a run on
+    the mount fetches nothing, then the switch and the pull row C names too (_form_c), without which the re-run meets the same stop, the merge
+    in the forge having changed nothing the mount shows. None off a mount, nor under misrooted, which names no switch or
+    pull."""
+    if not ctx.read_only or _misrooted_of(ctx) is not None:
+        return []
+    return [_say(ctx, "rom.stop.once-merged")] + _form_c(ctx)
+
+
 def _form_de(ctx, row):
     """§4.4's D and E: with origin, the push D's ref test and two lists select -- pushed where origin lacks the branch
     or the local one is ahead alone; on diverged branches the merge of origin's commits first, on <branch>, or in the
     worktree that has it checked out (_held), or, where each worktree that holds it is prunable, on <branch> after the
     prune's line (_held_lines); nothing where the local branch is behind or in sync, or there is none -- then the
-    forge's step; with no origin (E), the switch onto <default> in §3.3's form, the line naming a worktree that holds
-    it before it (_switch, _held_lines), and the merge."""
+    forge's step, and on a read-only mount what follows it (_once_merged); with no origin (E), the switch onto
+    <default> in §3.3's form, the line naming a worktree that holds it before it (_switch, _held_lines), and the
+    merge."""
     if ctx.remote != "origin":
         sw, held = _switch(ctx)
         return _held_lines(ctx, held) + ([sw] if sw else []) + [_cmd(ctx, "rom.stop.e.merge")]
@@ -1264,7 +1275,7 @@ def _form_de(ctx, row):
                 fix += [_cmd(ctx, "rom.stop.d.pull"), _say(ctx, "rom.stop.d.settle"),
                         _cmd(ctx, "rom.stop.push-branch")]
                 fix += [_cmd(ctx, "rom.stop.d.back", {"<the branch the run stands on>": ctx.head})] if away else []
-    return fix + [_say(ctx, "rom.stop.d.forge" if row == "D" else "rom.stop.e.forge")]
+    return fix + [_say(ctx, "rom.stop.d.forge" if row == "D" else "rom.stop.e.forge")] + _once_merged(ctx)
 
 
 # --- phase-handoff §6's branch-check: behind (§6.1), reuse (§6.2), and §6.2's switch -------------------------------
@@ -2042,8 +2053,8 @@ def _locate(ctx, out):
     """The refs in their order, the first whose tree holds the folder deciding (_loc_find): HEAD's commit (loc.head);
     the local <default>, where origin exists and HEAD is not on it (loc.default.here); <default-ref> (_loc_move --
     loc.default.here where there is no origin, <default-ref> then being the local <default>); then every other branch
-    (_loc_refs, read only once those three hold nothing; loc.branch). A ref read once per commit. A ref that cannot be
-    read is unread: HEAD, the local <default> or <default-ref> ends the search there, since a later ref's line would
+    (_loc_refs, read only once those three hold nothing; loc.branch, or loc.branch.mount on a read-only mount). A ref
+    read once per commit. A ref that cannot be read is unread: HEAD, the local <default> or <default-ref> ends the search there, since a later ref's line would
     assert what it could not read; any other is passed over, and a listing of the others that fails is unread as
     "the other branches". Where none holds it: _loc_none."""
     sb, root, lines = ctx.sb, ctx.root, ctx.lines
@@ -2093,9 +2104,15 @@ def _locate(ctx, out):
     elif kind == "branch":
         n = _pr(ctx.host, root, name)[0] if ctx.remote == "origin" else None
         seg = "[ (as far as this clone knows)]"
-        t = lines.PH_T["loc.branch"].replace(seg, seg[1:-1])
-        out.update(where="branch", branch=name, pr=n, print=[lines.fill(t, {
-            "<folder>": sh, "<branch>": lines.Shown(lines.shown_path(name)), "<n>": n, "<default>": ctx.default})])
+        # on a mount the merge alone changes nothing the next run reads, so the move that run cannot make is named
+        mount = ctx.read_only and ctx.remote == "origin" and ctx.misrooted is None
+        sw, held = _switch(ctx) if mount else (None, None)
+        mount = mount and sw is not None
+        t = lines.PH_T["loc.branch.mount" if mount else "loc.branch"].replace(seg, seg[1:-1])
+        out.update(where="branch", branch=name, pr=n, print=[lines.PH_T["rom.stop.read-only"]] * mount + [
+            line.text for line in (_held_lines(ctx, held) if mount else [])] + [lines.fill(t, {
+                "<folder>": sh, "<branch>": lines.Shown(lines.shown_path(name)), "<n>": n, "<default>": ctx.default,
+                "<the switch>": lines.AsIs(sw.text) if mount else None, "<SPECS_PATH>": WRITABLE})])
     else:
         out.update(where="default", print=_loc_move(ctx, kind == "here", sh))
     return out

@@ -24,6 +24,14 @@ With `workflows-core` 1.134.0 or later; nothing breaks where one side lags. In a
 
 - **A pull stopped by the run's own redaction of the docs profile settles itself in a partial clone too**, where `origin` already holds the same redacted profile. It compares the two without the file's text.
 - **`/docs-profile` says that it could not read a page**, in place of counting it as one too large to read, where a partial clone lacks it.
+## [1.60.1] — 2026-12-24
+
+With `workflows-core` 1.135.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: `git-read.py`, the shared reader of git, no longer writes a file or runs a pager an argument names.** `--output=<file>` made a read write its output over that file, and grep's `-O` ran the program it names. Both are refused now.
+- A file that git-lfs or another filter covers, whose mode alone was changed in git's index, counts as changed.
 
 ## [1.60.0] — 2026-12-24
 

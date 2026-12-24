@@ -37,9 +37,9 @@ The command makes one of the reads in _READS and becomes git, so its output, exi
 are git's messages: where the configuration holds a value git cannot read, one can quote it, a URL's credential
 included. A line that begins `git-read:` quotes none.
 
-It refuses an argument that would switch a program back on, wherever it stands: --help, --ext-diff, --textconv, --filters,
---submodule=diff, --ignore-submodules=<other than all or dirty>, --no-ignore-submodules and, on status, -v, each by any
-abbreviation. A path so named is written ./--textconv, and a value to search for is attached to its option: grep
+It refuses an argument that would switch a program back on or write a file, wherever it stands: --help, --ext-diff,
+--textconv, --filters, --output, --submodule=diff, --ignore-submodules=<other than all or dirty>, --no-ignore-submodules,
+on status -v and on grep -O and --open-files-in-pager, each by any abbreviation. A path so named is written ./--textconv, and a value to search for is attached to its option: grep
 -e--help, log -S--textconv, log --grep=--help. hash-object takes -t, -w, --stdin, --path, --no-filters and --literally,
 and no other option; where a filter applies to the path it is not run, since the id without the filter is not the one
 git records.
@@ -93,7 +93,7 @@ What an inert read answers otherwise than a plain one, most of it without an err
   - From git 2.38 on, a bare repository found without GIT_DIR is no repository: a read that needs one fails, and diff
     takes its two arguments for files, so diff <a> <b> can exit 1 with nothing compared.
 
-What stays outside: a program the caller itself names (grep -O<pager>, a git on PATH), and git's own programs, which
+What stays outside: a program the caller itself names (a git on PATH, and grep -O<pager> through the module), and git's own programs, which
 run under the same settings (git describe for %(describe), git submodule for status.submoduleSummary). A program git
 learns to run later is added here, with its row in _Lab.vectors().
 
@@ -294,8 +294,8 @@ def changes(read: Inert, *pathspecs: str, untracked: "str | None" = None,
     work tree's top level. `untracked` is an --untracked-files value. Two answers an inert status alone gives otherwise
     are put right: a submodule changed inside has its M, each submodule being asked under an inert read of its own, by
     the `ignore` setting git would hold to; and a file a driver applies to has one only where it has been written since
-    git last looked at it, as the times and the size in the index say. It is then in doubt, as is a submodule in which
-    nothing else changed. NotRun where git makes no status here, where one of the submodules cannot be read, and where an
+    git last looked at it, as the times and the size in the index say, or has another mode than the index holds. In the
+    first case it is in doubt, as is a submodule in which nothing else changed. NotRun where git makes no status here, where one of the submodules cannot be read, and where an
     ignore file, or with a driver defined an attributes file, is neither here nor fetched."""
     top = Inert(_answer(read, "rev-parse", "--show-toplevel", timeout=timeout).removesuffix("\n"), read.env, read.drivers)
     if not pathspecs:
@@ -306,6 +306,7 @@ def changes(read: Inert, *pathspecs: str, untracked: "str | None" = None,
     if untracked != "no":
         _here(top, ".gitignore", timeout)
     doubt = set(filtered(top, [paths[0] for xy, paths in records if xy[1] == "M"], timeout))
+    doubt -= _other_mode(read, pathspecs, timeout) if doubt else set()
     hidden, inside = _submodules(read, top, pathspecs, untracked, timeout)
     unchanged = hidden | (_unwritten(read, top.repo, pathspecs, timeout) & doubt if doubt else set())
     doubt -= unchanged
@@ -348,6 +349,13 @@ def _here(read, name, timeout, paths=None):
     if lost:
         raise NotRun(_line("this partial clone has not fetched %s, whose rules apply to files here: check that file out, "
                            "or have git show it, and start again" % lost[0]))
+
+
+def _other_mode(read, pathspecs, timeout):
+    """The files whose mode is not the index's, as git compares it (core.fileMode): changed, whatever a filter makes of
+    their content."""
+    fields = _answer(read, "diff-files", "--raw", "--no-renames", "-z", "--", *pathspecs, timeout=timeout).split("\0")
+    return {path for head, path in zip(fields[::2], fields[1::2]) if head[1:7] != head[8:14]}
 
 
 def _unwritten(read, top, pathspecs, timeout):
@@ -454,8 +462,8 @@ _READS = frozenset((
     "check-attr", "check-ignore", "cat-file", "hash-object", "rev-parse", "rev-list", "merge-base", "for-each-ref",
     "show-ref", "merge-tree"))
 
-# What switches a program back on, or asks for the form a filter produces, and no setting holds.
-_REFUSED = ("--help", "--ext-diff", "--textconv", "--filters")
+# What switches a program back on, asks for the form a filter produces, or writes git's output to a file, and no setting holds.
+_REFUSED = ("--help", "--ext-diff", "--textconv", "--filters", "--output")
 
 
 class _Usage(Exception):
@@ -470,6 +478,9 @@ def _check(sub, args):
         name, given, value = arg.partition("=")
         if sub == "status" and re.match("-[^-]", arg) and "v" in arg:
             raise _Usage("status takes no -v here: it runs a textconv")
+        # Of a cluster of grep's short options, up to one that takes the rest as its value.
+        if sub == "grep" and re.match("-[^-efABCmO]*O", arg):
+            raise _Usage("grep takes no -O here: it runs the pager it names")
         if not arg.startswith("--") or arg == "--":
             continue
         # Two options of their own, each spelled as the start of a refused one.
@@ -478,7 +489,8 @@ def _check(sub, args):
                 or "--submodule".startswith(name) and value == "diff"
                 or "--ignore-submodules".startswith(name) and given and value not in ("all", "dirty")
                 or "--no-ignore-submodules".startswith(name)
-                or sub == "status" and "--verbose".startswith(name)):
+                or sub == "status" and "--verbose".startswith(name)
+                or sub == "grep" and "--open-files-in-pager".startswith(name)):
             raise _Usage("%s takes no %s here" % (sub, _line(arg)))
 
 
@@ -1294,6 +1306,23 @@ def _other_cases(lab):
         return _problem(alone == b" M a.bin\n" and seen == [([], set()), ([sub], {"sub"}), ([sub], set()), ([own, sub], {"a.bin"})]
                         and (sorted(certain[0]), certain[1]) == (sorted(want), set()), alone, seen, certain)
 
+    def changes_of_a_mode():
+        """A file under a filter whose times and size are the index's and whose mode is not, as `git add --chmod` leaves
+        one: changed, for certain, and not where git is told to pass over modes."""
+        lab.git(lab.tmp, "init", "-q", "modes")
+        lab.git("modes", "config", "filter.up.clean", "tr a-z A-Z")
+        lab.put("modes/.git/info/attributes", b"*.bin filter=up\n")
+        lab.put("modes/a.bin", b"one\n")
+        lab.commit("modes", "one")
+        os.chmod(lab.path("modes/a.bin"), 0o755)
+        lab.git("modes", "add", "a.bin")
+        lab.git("modes", "commit", "-q", "-m", "executable")
+        lab.git("modes", "add", "--chmod=-x", "a.bin")
+        got = [changes(inert(lab.path("modes"), lab.env))]
+        lab.git("modes", "config", "core.fileMode", "false")
+        got.append(changes(inert(lab.path("modes"), lab.env)))
+        return _problem(got == [([("MM", ["a.bin"])], set()), ([("M ", ["a.bin"])], set())], got)
+
     def rules_never_fetched():
         """An ignore or an attributes file that is not in the work tree and was never fetched: git passes over it, so an
         ignored file would be listed as new, one it takes back from another's rule would not be listed, and a filtered
@@ -1377,6 +1406,7 @@ def _other_cases(lab):
 
     def cli_refused():
         lab.before("r")
+        out = lab.path("written")
         in_r = [("status", "--ignore-submodules=none"), ("status", "--ignore-s=untracked"),
                 ("status", "--no-ignore-submodules"), ("status", "--no-ignore-s"),  # status's flag, taken back
                 ("diff", "--ignore-submodules=none"), ("status", "--verbose"), ("status", "--verb"), ("status", "-v"),
@@ -1392,11 +1422,16 @@ def _other_cases(lab):
                 ("hash-object", "--no-filters", "--no-no-filters", covered),
                 ("hash-object", "--path=" + uncovered, "--no-path", covered),
                 ("ls-files", "--help"), ("ls-files", "--hel"),
+                # a file git would write its output to, and grep's pager
+                *((sub, "--output=" + out, *rest) for sub, rest in (("diff", ()), ("log", ("-p",)), ("show", ("HEAD",)),
+                  ("diff-tree", ("-p", "HEAD")), ("diff-index", ("-p", "HEAD")), ("diff-files", ("-p",)), ("blame", ("plain.txt",)))),
+                ("diff", "--output", out), ("diff", "--outp=" + out), ("grep", "-Omark-pager", "x"), ("grep", "-inO", "x"),
+                ("grep", "--open-files-in-pager=mark-pager", "x"), ("grep", "--open", "x"),
                 ("log", "--decorate-refs", "--", "--textconv", "-p"),  # the -- is an option's value
                 *((sub,) for sub in ("commit", "config", "update-index", "fetch", "symbolic-ref", "reflog"))]
         for args in ((), ("status",), ("-C", r), *(("-C", r, *a) for a in in_r)):
             got = lab.cli(*args)
-            if got.returncode != 125 or not got.stderr.startswith(b"git-read: usage: ") or lab.marks():
+            if got.returncode != 125 or not got.stderr.startswith(b"git-read: usage: ") or lab.marks() or os.path.exists(out):
                 return _problem(False, args, got, lab.marks())
         return None
 
@@ -1405,7 +1440,8 @@ def _other_cases(lab):
         for args in (("ls-files", "--", "./--textconv"), ("grep", "%GOPATH%"), ("diff", "--text"),
                      ("rev-list", "--objects", "--filter=blob:none", "HEAD"), ("status", "--ignore-submodules=all"),
                      ("grep", "-v", "x"), ("log", "-p", "-O" + lab.path("order")),
-                     ("grep", "-e--help"), ("log", "-S--textconv"), ("log", "--grep=--help")):  # a value, attached
+                     ("grep", "-e--help"), ("log", "-S--textconv"), ("log", "--grep=--help"), ("grep", "-ieO"),
+                     ("diff", "--output-indicator-new=>", "HEAD"), ("log", "--oneline")):  # a value, attached
             got, plain = lab.cli("-C", clean, *args), lab.git("clean", *args, check=False)
             if got.returncode == 125 or (got.returncode, got.stdout) != (plain.returncode, plain.stdout):
                 return _problem(False, args, got, plain)
@@ -1513,7 +1549,7 @@ def _other_cases(lab):
         caller_count_kept, caller_parameters_refused, odd_names, no_keys, config_unreadable, git_not_answering,
         old_git_refused, old_git_runs, repo_held_absolute, changes_in_submodules,
         changes_with_the_work_tree_elsewhere, an_include_the_listing_misses, a_moved_work_tree_answers_as_plain_git,
-        changes_under_a_filter,
+        changes_under_a_filter, changes_of_a_mode,
         rules_never_fetched, module_by_path, cli_hash_object, cli_refused, cli_accepted,
         cli_becomes_git, cli_changes, no_credential_in_a_reason)]
     return cases + [("filtered", "", filtered_paths),
