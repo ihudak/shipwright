@@ -14,7 +14,7 @@
 
 **Review of this plan:** `$F/checks/PLAN-proposal-totals.md`, taken in whole; *Taken otherwise than reviewed* says where its text was changed.
 
-**Where the builder starts.** From `main`, once the demo batch is on it, never from this branch, which is older. The old texts below were counted on `85cc443a8`. **Before its first edit each builder counts every old text of its task again**, whitespace collapsed, and where a count differs reads the passage and says so in its report. Pull request 311 is on `main`; it and the demo batch change texts near these: `epic-picker.md`'s *Finished, or a draft* test, `/prd-proposal`'s stop on a draft PRD, `branch-naming.md` §3, and the git commands of both proposal commands, which now name a branch in full and pass `--no-overwrite-ignore`. No step here edits those, and a git command this plan adds names its branch in full. On 2026-12-24 each old text that a step quotes and replaces had one count on all three of `85cc443a8`, `main` at `9a7786e01` and the demo branch at `51453b544`, which is not finished. **Worktree S need not wait**: `proposal-record.py`, `ledger-evidence.py` and `git-read.py` are the same files on `85cc443a8`, on `main` at `9a7786e01` and on the demo branch at `51453b544`.
+**Where the builder starts.** From `main`, once the demo batch is on it, never from this branch, which is older. The old texts below were counted on `85cc443a8`. **Before its first edit each builder counts every old text of its task again**, whitespace collapsed, and where a count differs reads the passage and says so in its report. Pull request 311 is on `main`; it and the demo batch change texts near these: `epic-picker.md`'s *Finished, or a draft* test, `/prd-proposal`'s stop on a draft PRD, `branch-naming.md` §3, and the git commands of both proposal commands, which now name a branch in full and pass `--no-overwrite-ignore`. No step here edits those, and a git command this plan adds names its branch in full. On 2026-12-24 each old text that a step quotes and replaces had one count on all three of `85cc443a8`, `main` at `9a7786e01` and the demo branch at `51453b544`, which is not finished. **The script half is built and approved**: Tasks 1, 5a and 9, on `feat/proposal-figures` up to `adc4876d5`. The builder of the texts takes it in as *Order* says and changes nothing in it.
 
 **Commit messages** end with one line and nothing after it, in place of the two the contract gives: `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`
 
@@ -53,8 +53,9 @@
 | How `figures` knows an umbrella | By `--umbrella`, passed by the command. Told by its tables, an umbrella that lacks its first one would be read as a slice |
 | A slice's own copy on the default branch | `figures` takes `--specs` and `--ref`, as `check` does, since Phase 3 lands no priced slice's proposal |
 | Who works out a deduction's Low, High and roles | `figures --deduct '[WP#n]=<hours>'`, on that slice's proposal, once for each line that comes off it. It is five divisions and a remainder, and no reader checks them. It is an option of the one new command, not a second one |
+| What holds the umbrella to its slices after the last edit | `figures --umbrella --slices <dir>`: the script reads the slices' landed proposals, and which of them count from the umbrella's record. No table gains a column. Only the run's own list of slices can say that the record is wrong (Tasks 9, 13) |
 | `--hours-per-week` | An option of `figures`: the week table's FTEs are the one figure of the five tables that rests on the profile |
-| Two groups that take more out of a package than it holds | The operator says which ruling stands; the other group is listed as giving way. `--deduct` refuses the two together (Tasks 1, 12) |
+| Two groups that take more out of a package than it holds | The operator says which ruling stands; the other group is listed as giving way. `--deduct` refuses the two together, and `--slices` names them in the umbrella (Tasks 1, 9, 12) |
 | An unreadable week table | It is named, and does not make a slice unreadable: the umbrella takes nothing from it, and re-pricing a slice for it would cost the customer a revision |
 | Low and High printed in whole hours, as before the precision rule | Tested at the precision they are printed in. A new proposal prints one decimal |
 | A band narrower than its grade allows | `figures` names it beside the mismatches, on each side by itself. It is mechanical and the reviewer has no way to run anything |
@@ -401,24 +402,32 @@ The programme above, and then one thing happens. The total stays **185 hours, 15
 | `workflows-core`: `references/next-phase-offer.md` and its part | 4b, 14 |
 | `.claude/rules/product-workflows.md` (two map lines) | 3, 14 |
 
-**Order.** Two worktrees can run side by side:
+**Order.** Two worktrees:
 
 | Worktree | Tasks, in this order |
 |---|---|
-| S, the script | 1 → 5a → 9 |
-| P, the prose | 2 → 3 (first merges 1) → 4a → 4b → 5b (first merges 5a) → 6 → 7 → 10 (first merges 9) → 11 → 12 → 13 → 14 |
+| S, the script | 1 → 5a → 9: **built** |
+| P, the prose | 2 → 3 (first merges `5a76554d7`) → 4a → 4b → 5b → 6 → 7 → 10 (first merges `adc4876d5`) → 11 → 12 → 13 → 14 |
 
-**Built on 2026-12-24**, on `feat/proposal-figures` from `9a7786e01`: Task 1 (`97c343757`, `2b12f4adc`) and 5a (`99883b3d0`); `$F/fix/PT-1-report.md`, `PT-1-review.md`, `PT-5a-report.md`. Tasks 2, 3, 9, 10 and 12 below speak of the script as it stands there.
+**Built on 2026-12-24**, on `feat/proposal-figures` from `9a7786e01`, each approved by its review:
 
-S touches `proposal-record.py` alone and P never does, so no merge meets a conflict and no generated file is written on both sides. S can start before the demo batch is on `main`; P waits for it. 8a needs 4b, 8b needs 11, and both the answer to A; 15 needs 12 and the answer to B; each is built then in worktree P. 16 is last.
+| Task | Commits | Reports, in `$F/fix/` |
+|---|---|---|
+| 1 | `97c343757`, `2b12f4adc`, `5a76554d7` | `PT-1-report.md`, `PT-1-review.md` |
+| 5a | `99883b3d0` | `PT-5a-report.md`, `PT-5a-review.md` |
+| 9 | `272a6f802`, `adc4876d5` | `PT-9-report.md`, `PT-9-review.md` |
 
-**What goes out together.** Batch 1 (1 to 7, and 8a once A is answered) can go out without batch 2: today's `/brd-proposal` reads a proposal it writes, and Task 4a brings its `--redo` and its reviewer's line along. Both plugins go out with it, since Tasks 4b and 5b each change a sentence of `workflows-core`. Batch 2 needs batch 1. S reaches another branch through P alone: 5a without 5b makes a proposal stale by a rule no text states, and 9 without 10 to 14 does the same for an umbrella. 9 to 14 reach another branch in one merge: between them the format says one thing and the command another. 13 without 12, or 12 without 13, has the reviewer block the true coverage statement.
+`5a76554d7` holds Tasks 1 and 5a and nothing of 9, so batch 1 can go out by itself; where both batches go out together, P merges `adc4876d5` at once. The tasks below speak of the script as it stands at `adc4876d5`. S touches `proposal-record.py` alone and P never does, so no merge meets a conflict and no generated file is written on both sides. P waits for the demo batch. 8a needs 4b, 8b needs 11, and both the answer to A; 15 needs 12 and the answer to B; each is built then in worktree P. 16 is last.
+
+**What goes out together.** Batch 1 (1 to 7, and 8a once A is answered) can go out without batch 2: today's `/brd-proposal` reads a proposal it writes, and Task 4a brings its `--redo` and its reviewer's line along. Both plugins go out with it, since Tasks 4b and 5b each change a sentence of `workflows-core`. Batch 2 needs batch 1. S reaches another branch through P alone: 5a without 5b makes a proposal stale by a rule no text states, and 9 without 10 to 14 does the same for an umbrella: `commands/brd-proposal.md` Phase 5 still tells a run to pass `--included ""` where it included none, which now stops with exit 2, and Task 11 Step 7 takes that sentence out. 9 to 14 reach another branch in one merge: between them the format says one thing and the command another. 13 without 12, or 12 without 13, has the reviewer block the true coverage statement.
 
 ---
 
 # Batch 1
 
 ### Task 1: `figures`, for one slice (P10-3, 5, 19, 22, 23; P10-28)
+
+**Built:** `97c343757`, `2b12f4adc`, `5a76554d7`.
 
 **Files:** Modify `scripts/proposal-record.py`: the docstring, a new section `# ---- figures ----`, `stamp`, `main`, new self-test cases.
 
@@ -443,7 +452,7 @@ proposal-record.py figures --proposal <proposal.md> [--specs <root> --ref <ref>]
 
 Every figure is a string: one decimal at most, `.0` dropped, so nothing rounds it again. `printed` is the text as it stands, and an FTE's `computed` has two decimals. A field whose table could not be read is null.
 
-- [ ] **Step 1: Write the cases first, and see them fail.** Fixtures are built in the test from the worked examples, each slice written out in the five tables, with its frontmatter, `readiness_tier: 3 · Architected` for A. One case each:
+- [x] **Step 1: Write the cases first, and see them fail.** Fixtures are built in the test from the worked examples, each slice written out in the five tables, with its frontmatter, `readiness_tier: 3 · Architected` for A. One case each:
 
 | Case | Expected |
 |---|---|
@@ -471,12 +480,12 @@ Every figure is a string: one decimal at most, `.0` dropped, so nothing rounds i
 | `--ref` on a commit that holds the file, with another on disk, and with none on disk; on a commit that does not hold it | the commit's figures; `readable` false, `unread` `proposal`, exit 0 |
 | a file that is not there, or not UTF-8 | exit 2 |
 
-- [ ] **Step 2: Read the tables.** Load the cell split from `ledger-evidence.py` beside the script with `_load`, as `split-rows.py` does, so one rule splits a cell everywhere (`references/brd-format.md` §2.3). A table is a header line with a separator line under it, outside a code fence. Its cells are compared with bold marks and padding dropped. Headers, `R` one or more role columns:
+- [x] **Step 2: Read the tables.** Load the cell split from `ledger-evidence.py` beside the script with `_load`, as `split-rows.py` does, so one rule splits a cell everywhere (`references/brd-format.md` §2.3). A table is a header line with a separator line under it, outside a code fence. Its cells are compared with bold marks and padding dropped. Headers, `R` one or more role columns:
 
   `Requirement, Face-value reading, Hours` · `Driver, What it is, Evidence, Packages and hours, Hours` · `Package, R, Expected, Low, High` · `Package, Confidence, Band, Range (hours), Reason` · `Week, Packages, R, Hours`
 
   A total row's first cell is `**Total**`. A figure is `\d+(\.\d)?`, bold or not. Every other form is `unread`, never a guess.
-- [ ] **Step 3: Add up, with `decimal` alone.** `quantize(…, ROUND_HALF_UP)`; no `float` and no `round()` in the section. The checks:
+- [x] **Step 3: Add up, with `decimal` alone.** `quantize(…, ROUND_HALF_UP)`; no `float` and no `round()` in the section. The checks:
   1. hours: each row's roles add to Expected; Low ≤ Expected ≤ High; each column adds to the total row.
   2. grades: the packages are the hours table's; Low is Expected × (1 − band), High × (1 + band), at the precision printed; each range is the hours table's; the total range too.
   3. bands: each side that departs from the grade's default is a deviation; it is narrower than allowed below 15 / 30 for High and Medium and below 20 / 40 for Low.
@@ -485,12 +494,12 @@ Every figure is a string: one decimal at most, `.0` dropped, so nothing rounds i
   6. weeks: the hours table's role columns; rows; columns; the total row equal to the hours table's; with `--hours-per-week`, each FTE, two decimals.
 
   A row whose parts do not add up is one mismatch in its sum's column, `computed` being the sum. A range out of order, a driver on a package that is not live, drivers above their package, a package missing from a table and weeks that give a role other hours than the hours table have no `computed`. Neither have a `Withdrawn` that stands in one table alone and a table of drivers at tier 1.
-- [ ] **Step 4: `--deduct`.** Each figure is `hours × the package's figure ÷ its Expected`, to one decimal; the role with the most hours in the package, the first of equals, takes `hours` less the sum of the other roles. The options that name one package together take no more than its Expected.
-- [ ] **Step 5: The copy it reads.** With `--specs` and `--ref`, the blob `_blob_at` returns, as `check` reads one; on a specs root that is no git work tree the file as it stands. `--ref` without `--specs` is refused.
-- [ ] **Step 6: `stamp` writes whole or not at all (P10-28).** It writes to a temporary file in the proposal's own directory, copies its mode, and `os.replace`s it, following a symlink to its target, as `ledger-evidence.py`'s `_write_text` does. A case in which the write fails half-way finds the proposal byte for byte as it was, and no temporary file. `case_failures_exit_2_never_a_traceback` replaces the writer by name: keep it pointing at the one `stamp` calls. `figures` on a proposal the checkout lacks takes `check`'s way in `main`, which asks for the file only where there is no `--ref`.
-- [ ] **Step 7: The docstring** gains the usage line, a paragraph on `figures` in the words of the table above, and "Exit 0: it ran" now covers a proposal whose figures disagree or cannot be read.
-- [ ] **Step 8: Run it on a scratch copy of the October proposal**, `--hours-per-week 30`. Expected, from a trial of these rules on 2026-12-24: `readable` false, one `unread` entry, `drivers`, and no mismatch. With that one row written `| **Total** | | | | **125** |`: clean; 215, 173.8, 297.5; `High 35, Medium 180`; 20; 125; `[ED#1]`, 29.
-- [ ] **Step 9: Mutations**, each seen to fail its case: `round()` for `quantize`; the total taken from the exact sum; the band tested on both sides together; `Withdrawn` counted as 0 hours of a live package. Then `--selftest` once, and commit: `feat(proposal-record): figures, which adds up a proposal's tables (P10-3, 5, 19, 22, 23)`.
+- [x] **Step 4: `--deduct`.** Each figure is `hours × the package's figure ÷ its Expected`, to one decimal; the role with the most hours in the package, the first of equals, takes `hours` less the sum of the other roles. The options that name one package together take no more than its Expected.
+- [x] **Step 5: The copy it reads.** With `--specs` and `--ref`, the blob `_blob_at` returns, as `check` reads one; on a specs root that is no git work tree the file as it stands. `--ref` without `--specs` is refused.
+- [x] **Step 6: `stamp` writes whole or not at all (P10-28).** It writes to a temporary file in the proposal's own directory, copies its mode, and `os.replace`s it, following a symlink to its target, as `ledger-evidence.py`'s `_write_text` does. A case in which the write fails half-way finds the proposal byte for byte as it was, and no temporary file. `case_failures_exit_2_never_a_traceback` replaces the writer by name: keep it pointing at the one `stamp` calls. `figures` on a proposal the checkout lacks takes `check`'s way in `main`, which asks for the file only where there is no `--ref`.
+- [x] **Step 7: The docstring** gains the usage line, a paragraph on `figures` in the words of the table above, and "Exit 0: it ran" now covers a proposal whose figures disagree or cannot be read.
+- [x] **Step 8: Run it on a scratch copy of the October proposal**, `--hours-per-week 30`. Expected, from a trial of these rules on 2026-12-24: `readable` false, one `unread` entry, `drivers`, and no mismatch. With that one row written `| **Total** | | | | **125** |`: clean; 215, 173.8, 297.5; `High 35, Medium 180`; 20; 125; `[ED#1]`, 29.
+- [x] **Step 9: Mutations**, each seen to fail its case: `round()` for `quantize`; the total taken from the exact sum; the band tested on both sides together; `Withdrawn` counted as 0 hours of a live package. Then `--selftest` once, and commit: `feat(proposal-record): figures, which adds up a proposal's tables (P10-3, 5, 19, 22, 23)`.
 
 ### Task 2: The format fixes the tables, the rounding, the hours and the weeks (P10-3, 5, 14, 19, 22, 23; the rule of P10-13)
 
@@ -697,13 +706,15 @@ Every figure is a string: one decimal at most, `.0` dropped, so nothing rounds i
 
 ### Task 5a: An Epic's specification is an input (question 34; P10-16) — worktree S
 
+**Built:** `99883b3d0`.
+
 **Files:** Modify `scripts/proposal-record.py`: `slice_inputs`, `_ref_kind`, the self-test's `SLICE_EXPECTED`, `case_non_inputs_never_move_the_verdict`. The docstring lists no set and stays.
 
 **Interfaces:** Takes Task 1 (its commit stands before). Gives Task 5b and Task 9 the input set, and Task 16 a coupling: an older script reads the new line as `removed`.
 
-- [ ] **Step 1: The case first.** An `EPIC-*/specification.md` is in the input set, on disk and at a commit, and its landing makes the proposal read `added`. `EPIC-1-01-orders/specification.md` leaves the list of non-inputs. Seen to fail.
-- [ ] **Step 2: The script.** `specification.md` beside `epic.md` in both places that name an Epic's file, each a file of its own.
-- [ ] **Step 3: Self-test, commit**: `feat(proposal-record): an Epic's specification is an input (P10-16)`.
+- [x] **Step 1: The case first.** An `EPIC-*/specification.md` is in the input set, on disk and at a commit, and its landing makes the proposal read `added`. `EPIC-1-01-orders/specification.md` leaves the list of non-inputs. Seen to fail.
+- [x] **Step 2: The script.** `specification.md` beside `epic.md` in both places that name an Epic's file, each a file of its own.
+- [x] **Step 3: Self-test, commit**: `feat(proposal-record): an Epic's specification is an input (P10-16)`.
 
 ### Task 5b: Every Epic specified is tier 4 (question 34; P10-16) — worktree P
 
@@ -826,12 +837,15 @@ Every figure is a string: one decimal at most, `.0` dropped, so nothing rounds i
 
 ### Task 9: `figures` for the umbrella, and the slices' ledgers (rules 2, 5, 6; P10-1, 3, 6)
 
+**Built:** `272a6f802`, `adc4876d5`. The paragraph *What stands in the script* speaks of `99883b3d0`, the script Task 9 began from.
+
 **Files:** Modify `scripts/proposal-record.py`: `figures`, `umbrella_inputs`, `_ref_umbrella`, `record`, `land`, `main`'s help and error text, the docstring, the self-test.
 
 **Interfaces:** Takes Task 1's reader and Task 5a's input set. Gives Tasks 10 to 13:
 - `figures --umbrella`: `unread` and `mismatches` over the tables `slices`, `hours`, `grades`, `deductions`, `programme`, `baselines`; `tier`; `roles`, `expected`, `low`, `high`, the programme's; `baseline`. `readable` true where all but `deductions` were read, a missing deduction table meaning none.
 - each slice's `coverage-ledger.md`, included or excluded, in the umbrella's record and among its landed copies;
 - `record` and `land` refuse an empty `--included`.
+- `figures --umbrella --slices <dir>`: every line, baseline and deduction held to the slice's own `proposal.md` under `<dir>`, for the slices the umbrella's record includes and at the revision it names.
 
 **What stands in the script** (`99883b3d0`), and is used as it is:
 - `TABLES` maps a table's name to the columns it opens with and those it closes with, role columns standing between where the second is not empty; `_kind`, `_header`, `_tables` and `_Table` read that one dictionary, so the umbrella's is handed to them. `_Table` gives the rows, the total row and the faults, `settle` raises them as one `unread` entry with their lines, and `named` and `once` read an id and refuse one that stands twice.
@@ -845,18 +859,24 @@ Every figure is a string: one decimal at most, `.0` dropped, so nothing rounds i
 |---|---|---|
 | a line's roles and its Expected; a column's total | `slices`, `deductions` or `hours`, as a slice's hours table | the sum |
 | *Hours by grade* and Expected | `slices`, the slice's key, `Hours by grade` | null: which grade is wrong no figure says |
-| the total's grades | `slices`, `Total`, `Hours by grade` | the sums of the lines' |
+| the total's grades, told once every line's grades add up | `slices`, `Total`, `Hours by grade` | the sums of the lines' |
 | the tier | `slices`, `Total`, `Tier`; or `tier`, `frontmatter`, `readiness_tier` | the lowest of the lines' |
-| a cell of the programme's first three rows | `programme`, the row's first cell, the column | what the rows of that table add up to |
-| the programme's total | `programme`, `Total`, the column | the first row plus the second less the third, as printed |
+| a cell of the programme's first three rows | `programme`, the row's first cell, the column | what the rows of that table add up to; null for *Less shared work* where there is no table of deductions |
+| the programme's total | `programme`, `Total`, the column | the first row plus the second less the third, as printed; null where that is less than nothing |
 | a deduction whose *From* names no slice of the first table | `deductions`, the words of its first cell, `From` | null |
 | the Expected hours off one slice above its line | `deductions`, the slice's key, `Expected` | null |
 | a slice in one of the two slice tables alone | `slices` or `baselines`, whichever lacks it, the key, `Slice` | null |
 | the baselines | `baselines`, `Total`, `Baseline` | the sum |
+| a Low above its Expected, or a High below it, in a line or a deduction | `slices` or `deductions`, the row, `Low` or `High` | null |
+| a *Largest driver* that is another slice's or has more hours than *Drivers*, `none` beside hours, or `not known` in one of the two cells alone | `baselines`, the key, `Largest driver` | null |
+| with `--slices`, a cell that is not what the slice's own proposal gives | `slices`, `baselines` or `deductions`, the row, the column | what that proposal gives; `printed` null for a role the table has no column for |
+| with `--slices`, more hours off one package than it holds | `deductions`, `<KEY>/[WP#n]`, `Expected` | null |
+| with `--slices`, a deduction off a package that is withdrawn or not there, or whose figures are another package's; one whose figures leave its hours open | `deductions`, the words of its first cell, `From`; or `Expected` | null |
+| with `--slices`, a slice the record includes and a table lacks, one a table holds and the record does not include, or one no line can be held to | `slices` or `baselines`, the key, `Slice` | null |
 
-A slice's row is named by its key, a deduction's by the words of its first cell; either standing twice is `unread`, as an id is. `by_grade`, `drivers` and `largest_driver` are null. `--umbrella` with `--deduct` or `--hours-per-week` cannot run.
+A slice's row is named by its key, a deduction's by the words of its first cell; either standing twice is `unread`, as an id is. `by_grade`, `drivers` and `largest_driver` are null. `--umbrella` with `--deduct` or `--hours-per-week` cannot run. Neither can `--slices` without `--umbrella`, or on an umbrella whose record cannot be read.
 
-- [ ] **Step 1: The cases first**, from the worked examples:
+- [x] **Step 1: The cases first**, from the worked examples:
 
 | Case | Expected |
 |---|---|
@@ -870,7 +890,7 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
 | a *Hours by grade* cell that adds to 119 on a line of 120; one that ends `, Low 0` | one mismatch, `slices`, the slice, `Hours by grade`, `computed` null; clean |
 | the total's tier 2, or the frontmatter's, where a line reads 1 | one mismatch, `slices`, `Total`, `Tier`, or `tier`, `frontmatter`, `readiness_tier`; printed 2, computed 1 |
 | a deduction whose `From` names no slice of the first table, or whose roles do not add up | one mismatch each |
-| no deduction table, `Less shared work` 0 in each column | clean; with 20 as its Expected, the total following, one mismatch, computed 0 |
+| no deduction table, `Less shared work` 0 in each column | clean; with 20 as its Expected, the total following, one mismatch, `computed` null |
 | a slice in the first table only | one mismatch, `baselines`, the key, `Slice`, `computed` null |
 | `not known` under *Drivers* and *Largest driver*; `0` and `none`; both empty in the total row | read; no figure is expected |
 | an own package whose Low does not follow from its band | as on a slice: `grades` and `hours`, the `[WP#n]` |
@@ -884,11 +904,11 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
 | an umbrella stamped before this change | `current` false, `added` names each slice's ledger |
 | `record` and `land` with `--included ""` | exit 2, `no slice is included`; `slices` on a BRD with no slice still prints an empty list |
 
-- [ ] **Step 2: The tables.** Headers: `Slice, R, Expected, Low, High, Hours by grade, Tier` · `Package, R, Expected, Low, High` · the grades' · `Deduction, From, R, Expected, Low, High` · `Programme, R, Expected, Low, High` · `Slice, Baseline, Drivers, Largest driver`. The programme's rows open `Slices`, `Own packages`, `Less shared work`, `**Total**`, in that order. One set of role columns in all of them. No week table is read: the programme's schedule is the run's own. `From` is `<KEY>/[WP#n]`, the key the first word of a line of the first table. *Largest driver* reads `none` where *Drivers* is 0.
-- [ ] **Step 3: The sums.** Rows and columns as in Task 1; the programme's first three rows are what the rows of the three tables add up to, not their printed totals; its total is the first plus the second less the third, column by column; the grades of the total are the sum of the lines'; its tier is the lowest and the frontmatter's; the **Expected** hours of the deductions from one slice are together no more than its line's; Low, High and the roles are each rounded for themselves, may pass it by some tenths, and are not tested; the baselines add up.
-- [ ] **Step 4: The input sets.** One line each in `umbrella_inputs` and `_ref_umbrella`: a slice's `coverage-ledger.md` where it holds one.
-- [ ] **Step 5: No empty set.** The refusal stands in `record` and `land`, where `included` is an empty list, not in `_settle`, which `slices` calls with what is on disk. `main`'s "`--included \"\" where it included none`" goes from the error text, and the docstring's paragraph on `record` says that an empty set cannot run; `case_cli` and its neighbours follow.
-- [ ] **Step 6: Mutations**: the deduction added; the tier taken as the highest; an excluded slice's ledger left out; each deduction held against the line by itself. Self-test once. Commit: `feat(proposal-record): figures adds up an umbrella, and a slice's ledger is one of its inputs (P10-1, 6)`.
+- [x] **Step 2: The tables.** Headers: `Slice, R, Expected, Low, High, Hours by grade, Tier` · `Package, R, Expected, Low, High` · the grades' · `Deduction, From, R, Expected, Low, High` · `Programme, R, Expected, Low, High` · `Slice, Baseline, Drivers, Largest driver`. The programme's rows open `Slices`, `Own packages`, `Less shared work`, `**Total**`, in that order. One set of role columns in all of them. No week table is read: the programme's schedule is the run's own. `From` is `<KEY>/[WP#n]`, the key the first word of a line of the first table. *Largest driver* reads `none` where *Drivers* is 0.
+- [x] **Step 3: The sums.** Rows and columns as in Task 1; the programme's first three rows are what the rows of the three tables add up to, not their printed totals; its total is the first plus the second less the third, column by column; the grades of the total are the sum of the lines'; its tier is the lowest and the frontmatter's; the **Expected** hours of the deductions from one slice are together no more than its line's; Low, High and the roles are each rounded for themselves, may pass it by some tenths, and are not tested; the baselines add up.
+- [x] **Step 4: The input sets.** One line each in `umbrella_inputs` and `_ref_umbrella`: a slice's `coverage-ledger.md` where it holds one.
+- [x] **Step 5: No empty set.** The refusal stands in `record` and `land`, where `included` is an empty list, not in `_settle`, which `slices` calls with what is on disk. `main`'s "`--included \"\" where it included none`" goes from the error text, and the docstring's paragraph on `record` says that an empty set cannot run; `case_cli` and its neighbours follow.
+- [x] **Step 6: Mutations**: the deduction added; the tier taken as the highest; an excluded slice's ledger left out; each deduction held against the line by itself. Self-test once. Commit: `feat(proposal-record): figures adds up an umbrella, and a slice's ledger is one of its inputs (P10-1, 6)`.
 
 ### Task 10: The six rules, in the format
 
@@ -923,7 +943,7 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
   >
   > **Rule 4 — shared work is found by reading, and the operator decides.** The run sets the slices' packages and drivers side by side and proposes each piece of work that two or more of them seem to build, at the smallest row that names it: one driver's hours in one package, else a package. The two fixed packages of a slice are never proposed as packages; a driver's hours inside one are proposed like any other. Slices that hold the same work are one group. Counted once, all but the largest row of the group come off; partly the same, the hours the operator gives come off its smallest row, and are at most that row's. **No row gives up more than it holds**: where two groups together would take more off one package, or off one driver's part of it, than its hours, the operator says which ruling stands, and the other group takes nothing off. What comes off is one line for each package it comes from, with Low, High and the roles in that package's own proportion (`figures --deduct`), and never an edit to a slice's figures. **Section 6 lists every group the operator ruled on**, kept or taken off, in a table `Shared work | Rows | Ruling`, each row quoted with its slice, its id and its hours, the ruling written `Separate pieces`, `One piece: <hours> off <SLICE-KEY>/[WP#n]`, `Partly the same: <hours> off <SLICE-KEY>/[WP#n] — <the reason>` or `Gives way to <the other piece of work>`. A re-run takes a ruling from that list where every row of its group still reads so, asks about the others, and names in the changelog each group the prior revision did not list. **The document says** that work which no slice's proposal names cannot be found this way (section 15).
   >
-  > **Rule 5 — the total is the slices' lines, plus rule 3, less rule 4**, added up by `figures --umbrella`. Section 6 holds five tables in §4.1's manner, the roles one set of columns in all of them, the profile's, then any a line still carries:
+  > **Rule 5 — the total is the slices' lines, plus rule 3, less rule 4**, added up by `figures --umbrella`, which with `--slices` also holds each line, each baseline and each deduction to the slice's own proposal. Section 6 holds five tables in §4.1's manner, the roles one set of columns in all of them, the profile's, then any a line still carries:
   >
   > | Table | Its columns |
   > |---|---|
@@ -933,7 +953,7 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
   > | programme | `Programme`, the roles, `Expected`, `Low`, `High`; the rows `Slices`, `Own packages`, `Less shared work`, `**Total**` |
   > | baselines (section 4) | `Slice`, `Baseline`, `Drivers`, `Largest driver` |
   >
-  > *Hours by grade* reads `High 45, Medium 75`: a grade with no package is left out, and one whose packages come to 0 hours reads `0`. `From` reads `<SLICE-KEY>/[WP#n]`. The tier of the total is the lowest of the lines'. In the total row of the baselines, *Drivers* and *Largest driver* stay empty. *Largest driver* reads `none` where *Drivers* is 0.
+  > *Hours by grade* reads `High 45, Medium 75`: a grade with no package is left out, and one whose packages come to 0 hours reads `0`. `From` reads `<SLICE-KEY>/[WP#n]`. Each deduction opens with words of its own, no two alike. A *Slice* cell opens with the slice's key, never its folder's name. The tier of the total is the lowest of the lines'. In the total row of the baselines, *Drivers* and *Largest driver* stay empty. *Largest driver* reads `none` where *Drivers* is 0.
   >
   > **Rule 6 — a programme with no included slice has no proposal.** The run stops and says so.
   >
@@ -946,7 +966,7 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
   > **Two sections read differently at this altitude, and neither is optional.** §4 section 15 additionally says what rule 4 cannot find, and every slice-level condition that would move the programme's band; *(the rest stays)*
 
   "The roll-up is not a sum, and each adjustment is named …" goes: rules 3 to 5 say it. The section's first paragraph loses "and mints from §3's same two namespaces".
-- [ ] **Step 2: The other sections.** §3 gains "An umbrella mints `[WP#n]` alone (§14)." §4: row 4 "; an umbrella's is one line for each slice (§14)", row 21 "an umbrella traces its slices, and holds the coverage statement (§14)" where that row says "an umbrella traces its slices, whose proposals carry this". §10 row 1 gains "; an umbrella's, from the slices' lines of section 4". §13, the first limit: "Shared work between slices is found by reading their proposals side by side, so work that no proposal names is not found, and the umbrella overstates." §15.1's umbrella table gains "`<slice>/coverage-ledger.md`, for every slice holding one, included or excluded | what the slice did with a requirement (§14)", and *Not inputs* "in a slice — `brd-link.md` and `coverage-ledger.md`" becomes "in a slice's own set — …". §15.3: `figures` gains `[--umbrella]` and `/brd-proposal` Phases 3, 6 and 10 among its callers; `record`'s umbrella row "at least one slice included".
+- [ ] **Step 2: The other sections.** §3 gains "An umbrella mints `[WP#n]` alone (§14)." §4: row 4 "; an umbrella's is one line for each slice (§14)", row 21 "an umbrella traces its slices, and holds the coverage statement (§14)" where that row says "an umbrella traces its slices, whose proposals carry this". §10 row 1 gains "; an umbrella's, from the slices' lines of section 4". §13, the first limit: "Shared work between slices is found by reading their proposals side by side, so work that no proposal names is not found, and the umbrella overstates." §15.1's umbrella table gains "`<slice>/coverage-ledger.md`, for every slice holding one, included or excluded | what the slice did with a requirement (§14)", and *Not inputs* "in a slice — `brd-link.md` and `coverage-ledger.md`" becomes "in a slice's own set — …". §15.3: `figures` gains `[--umbrella [--slices <dir>]]` and `/brd-proposal` Phases 3, 6 and 10 among its callers; `record`'s umbrella row "at least one slice included".
 - [ ] **Step 3: `coverage-ledger-format.md` §6**: "reads a container's ledger only to compute the coverage statement inside the document it writes" becomes "reads a container's ledger and its slices' only to compute the coverage statement inside the document it writes, by its own counts (`references/proposal-format.md` §14)".
 - [ ] **Step 4: `phase-handoff.md`.** §4.0, the slice's row, after `/brd-interview`'s clause: "`/brd-proposal` reads every slice's, and `product-workflows:proposal-reviewer`'s check 9 with it, only as `<default-ref>` holds it, from the run's landed copy (§5 rule 2);". §5 rule 2, on `/product-workflows:brd-proposal`: "the root `coverage-ledger.md`" gains "and every slice's". Regenerate; search `scripts/selftests/` for each sentence: none holds one on the base.
 - [ ] **Step 5: Counts.** "De-duplication" and "de-duplication" in the format 3 to 0; "rather than one per slice" 1 to 0; "four classes" 1 to 0 there; "the customer's own — because" 1 to 0. Read §14 end to end against both worked examples: every figure and every count of it follows from the text alone.
@@ -1102,12 +1122,12 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
 
 **Interfaces:** Takes Tasks 3 (the pre-lint's text), 4a (the anchor line), 6 (the scan), 12.
 
-- [ ] **Step 1: Phase 10.** Step 1: "over the umbrella's own `[WP#n]` and `[ED#n]` series" becomes "over the umbrella's own `[WP#n]` series, a `<SLICE-KEY>/[ED#n]` being that slice's"; then the paragraph of Task 3 Step 5, `figures --umbrella --proposal "<the resolved folder's absolute path>/proposal.md"`, with "a line of the slices' table is never put right here: it is copied again from what `figures` prints for that slice" and, in place of that paragraph's sentences on weeks and drivers, "*Hours by grade* is copied again with its line; a slice that stands in one table alone goes into the other; a deduction whose *From* names no slice takes the one its ruling names; deductions above a slice's line go back to the question which ruling stands (Phase 6 step 4)", failing as `BRD_PROPOSAL_RECORD_FAILED`; then Task 6 Step 5's scan. The paragraph after the last edit takes `figures` too. Step 2's list of what differs on an umbrella follows Step 4 here; `Anchor revision:` stands as Task 4a left it.
+- [ ] **Step 1: Phase 10.** Step 1: "over the umbrella's own `[WP#n]` and `[ED#n]` series" becomes "over the umbrella's own `[WP#n]` series, a `<SLICE-KEY>/[ED#n]` being that slice's"; then the paragraph of Task 3 Step 5, `figures --umbrella --proposal "<the resolved folder's absolute path>/proposal.md" --slices "<the directory>"`, `<the directory>` being the landed copies', or the BRD folder on a specs tree that is no git repository, with "a line of the slices' table is never put right here: it is copied again from what `figures` prints for that slice" and, in place of that paragraph's sentences on weeks and drivers, "an entry in column *Slice* is settled by the run's own list of slices, as Phase 3 and Phase 6 step 1 left it, and never by the record alone: one on the list gets the line a table lacks, one that is not loses its lines, and where the tables follow the list and the record does not, the record is stamped again with the right `--excluded` and no line is touched; the slices' lines and the deductions are put right next and the script run again, before any entry of `programme`; *Hours by grade*, *Drivers* and *Largest driver* are copied again with their line; a role a slice carries and the tables have no column for gets its column in all of them (§14 rule 5); where *Less shared work* takes hours off and no table of deductions was read, the table is written in its form, each line from `--deduct`, and the row is 0 only where no ruling takes anything off; a deduction whose *From* names no slice or no live package, or whose hours its other figures do not bear out, takes what its ruling names, its figures from `--deduct` again; deductions above a slice's line, or above what a package holds, are first held to the list of shared work: a line that is no ruling's own goes, and where two rulings meet there, the question is which stands (Phase 6 step 4); where the script says that no line can be held to a slice, see first that `<the directory>` is the one Phase 5 landed, and whole: where it is, this document is not at fault, and the slice takes the two outcomes of Phase 6 step 1, the entry quoted", failing as `BRD_PROPOSAL_RECORD_FAILED`; then Task 6 Step 5's scan. The paragraph after the last edit takes `figures` too. Step 2's list of what differs on an umbrella follows Step 4 here; `Anchor revision:` stands as Task 4a left it.
 - [ ] **Step 2: Phase 11.** Its first paragraph gains "There, remove the record file Phase 5 made.", after "On a specs tree that is no git repository neither phase made one." `body_facts`: "every named adjustment and what it came to; the coverage proportion and the count of requirements left unpriced" becomes "the slices' total, the programme's own hours and what came off, with each group of shared work; the six coverage counts". Phase 12: "no slice excluded" becomes "no slice left out that holds a `prd.md`", and after "Drop the second option where the readiness walk flagged nothing else": "A slice with no `prd.md` is none for this option: print beside the array what it needs first, as the walk did." Phase 13's key events: "de-duplication flags and how the operator resolved them" becomes "each group of shared work and its ruling"; its follow-ups: "every de-duplication flag the operator left as two pieces of work against the run's own reading" becomes "every row Phase 7 found taken on by a slice whose PRD leaves it out".
 - [ ] **Step 3: The Final report.** From "the row set's totals" to "with the enumeration itself in §4's coverage statement" becomes: "the slices' lines and their total, the programme's own packages, what came off, and **the programme's expected hours with its summed low and high** (hours, never money); every group of shared work with its ruling, those taken over from the prior revision apart, or that none was found; peak concurrency; that `figures` found nothing in disagreement on its last run; every inclusion taken against the walk's recommendation, and every note a line carries; **what the container-level defect sweep found** — every candidate confirmed and every one rejected, or that it found nothing, which is the ordinary outcome; **the six coverage counts**, and each row whose slice's ledger and PRD disagree". A slice left out that has not landed is named with its split's merge as what it needs.
 - [ ] **Step 4: The reviewer.** *Check 1* opens "On an umbrella (check 9's test) there is no `[ED#n]` to resolve: a `<SLICE-KEY>/[ED#n]` stands in that slice's `proposal.md` under `Sources:` with the hours the line gives, and an `[ED#n]` without a slice key is a **BLOCKER** (§14)." *Check 2*'s umbrella bullet becomes:
 
-  > - *(Umbrella runs only — the same folder-kind test as check 9.)* Each line of the slices' table is the total row of that slice's landed proposal, figure for figure, with its hours by grade and its tier; no line carries one grade. The programme's own packages price no work a slice's line holds: a discovery, test or release package that says it stands for the slices' own is a **BLOCKER**. Each deduction names its slice and package, and the deductions from one package together are no more than its hours. A requirement counted as withdrawn that the slice's priced stories still carry has its note under the table. Every group of shared work the list holds has a ruling, and section 15 says what this reading cannot find (§14).
+  > - *(Umbrella runs only — the same folder-kind test as check 9.)* Each line of the slices' table is the total row of that slice's landed proposal, figure for figure, with its hours by grade and its tier; no line carries one grade. The programme's own packages price no work a slice's line holds: a discovery, test or release package that says it stands for the slices' own is a **BLOCKER**. Each deduction names its slice and package, and the deductions from one package together are no more than its hours. The deductions and the list of shared work answer each other: each ruling that takes hours off has one line, with its hours and its package, and each line is one ruling's; else a **BLOCKER**. A requirement counted as withdrawn that the slice's priced stories still carry has its note under the table. Every group of shared work the list holds has a ruling, and section 15 says what this reading cannot find (§14).
 
   *Check 3* gains: "An umbrella has no `[ED#n]` of its own (§14): those of one an earlier release wrote are gone with one row of the changelog, and are no lost id." *Check 7*: "the naive baseline, the largest driver's stated share" gains "or, on an umbrella, the slices' lines of section 4". *Check 9*: from "Read the root ledger under `Sources:`" to its end becomes:
 
@@ -1115,7 +1135,7 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
 
   The output's `9-Coverage` line stays. The hard rule on check 9: "three places in this file read a check differently on an umbrella" is counted again and names them: check 1's opening, check 2's last bullet, check 6's umbrella paragraph, check 7's clause and check 10's success-measure paragraph; write "these places" and no number.
 - [ ] **Step 5: The `description`** of the command: "adds cross-slice effort no slice priced, flags work two slices priced from one finding, and takes peak concurrency from the schedule rather than summing FTE" becomes "adds the work across slices, asks about work two slices both priced, counts what became of every requirement, and lets a script add up the total".
-- [ ] **Step 6: Trace.** The umbrella of the worked example with [BR#3] called priced: check 9 blocks. With B's line copied as 96 but 77.0 for 76.8: `figures` names the column, and check 2 the line. An `[ED#1]` without a key: check 1. An edit after the review that changes [WP#3] from 18 to 20: `figures` names the row and the totals above it, which follow to 317. A slice's own error met here: named, never mended, as today.
+- [ ] **Step 6: Trace.** The umbrella of the worked example with [BR#3] called priced: check 9 blocks. With B's line reading 77.0 for 76.8: `figures` names that cell, printed 77.0, computed 76.8, and nothing else. C left out in Phase 6 and the record stamped without its mark: `figures` names C in `slices` and `baselines`; it is not on the run's list, so the record is stamped again and no line is touched: 247 hours, never 315. One ruling written down as two lines, 14 and 14: check 2. An `[ED#1]` without a key: check 1. An edit after the review that gives [WP#3] 20 hours for 18, BE 14 for 12: `figures` names its range and each sum it stands in, which follow to 317. A slice's own error met here: named, never mended, as today.
 - [ ] **Step 7: Checks, then commit**: `feat(brd-proposal): the umbrella's review and report follow its six rules`.
 
 ### Task 14: What the neighbours say
@@ -1146,7 +1166,7 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
 ### Batch 2 gate (the controller)
 
 - [ ] As batch 1's: merge `origin/main`, the whole chain, exit 0.
-- [ ] A reviewer walks both worked examples through `brd-proposal.md`, Phase 2 to the report, as shipped, and `figures --umbrella` on what that gives.
+- [ ] A reviewer walks both worked examples through `brd-proposal.md`, Phase 2 to the report, as shipped, and `figures --umbrella --slices` on what that gives.
 - [ ] The same on the October BRD: 8 of 19 priced, three withdrawn.
 - [ ] `brd-proposal.md` Phases 3 to 10 read end to end, not the diff.
 
@@ -1158,7 +1178,7 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
 
 - [ ] **Step 1: Versions.** A minor of `product-workflows`; of `workflows-core` a minor where 8a is in it, else a patch. The numbers are the controller's.
 - [ ] **Step 2: Changelog**, in a user's words, first what asks something new of them: `/prd-proposal` shows you the hours once and lets you correct a package; it asks which version the customer has where your file is not the merged one; a part-time role in the profile needs its share, which `/brd-proposal` asks for too, and since that changes the profile, every proposal of the repository reads as out of date once. Then: a script adds up every table, and nothing is handed off while a figure disagrees; the programme's proposal no longer adds one release campaign over the slices' own, asks you about work two slices share, and says of each requirement what became of it. **Every programme proposal written before reads as out of date once: its coverage was counted by the old rule.** A slice proposal may have to be priced again where the script cannot read a table; the walk names the table. A proposal of a PRD whose Epics have specifications reads as out of date once. The builders' own lines for the changelog stand at the end of their reports, `$F/fix/PT-*-report.md`. **Every machine that shares a specs repository is updated before a proposal is priced there**: an older one reads as out of date every new programme proposal, and every new proposal of a PRD whose Epics have a specification. It says that the specification was removed, though it is still there. Priced again there, the proposal is back in the old form, and one that was at tier 4 through its Epics falls to a lower tier; the newer one then reads it as out of date in its turn, and the customer gets a revision each time. Where you see "removed" for a file that is there, update that machine and do not price again.
-- [ ] **Step 3: The coupling bullet.** `product-workflows` and `workflows-core` together: beside an older core, the *PM — effort proposals* lane names a re-pricing for a slice without a PRD; nothing stops. **Every machine that shares a specs repository updates before a proposal is priced there**: an older `proposal-record.py` finds in a new record a slice's `coverage-ledger.md` or an Epic's `specification.md`, no input to it, and reads every such proposal as stale, the file under `removed` though it is there (run on 2026-12-24 for an Epic's `specification.md`; run it for a slice's `coverage-ledger.md` once Task 9 stands).
+- [ ] **Step 3: The coupling bullet.** `product-workflows` and `workflows-core` together: beside an older core, the *PM — effort proposals* lane names a re-pricing for a slice without a PRD; nothing stops. **Every machine that shares a specs repository updates before a proposal is priced there**: an older `proposal-record.py` finds in a new record a slice's `coverage-ledger.md` or an Epic's `specification.md`, no input to it, and reads every such proposal as stale, the file under `removed` though it is there (run on 2026-12-24 for an Epic's `specification.md`). Run with the script of `9a7786e01` on a new umbrella: `current` false, `removed` naming each slice's `coverage-ledger.md`. An umbrella recorded before, read by the new script: `added`, the same files.
 - [ ] **Step 4: `to-fix.md`**: what question A or B leaves open, and nothing else of P10.
 - [ ] **Step 5: Live tests**: PROPOSAL-HOURS (a slice priced, one package corrected, then re-run); PROPOSAL-SENT (an abandoned draft beside a merged revision); PROPOSAL-TOTAL (a BRD of two slices that share a check: the question, the line that comes off, the total by hand); PROPOSAL-COVERAGE (a requirement withdrawn after its slice was priced, one left out of the PRD); PROPOSAL-OLD (October's proposal in the walk, then priced again).
 - [ ] **Step 6: Gates as each batch's, then commit**: `release: product-workflows <v>, workflows-core <v>`. The verification record is written last.
