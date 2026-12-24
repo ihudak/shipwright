@@ -396,7 +396,7 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    Then write that copy's bytes to the file:
 
    ```bash
-   command mkdir -p -- "$SPECS_PATH/.dev-workflows" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null > "$SPECS_PATH/.dev-workflows/proposal-profile.yml"
+   command mkdir -p -- "$SPECS_PATH/.dev-workflows" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null >| "$SPECS_PATH/.dev-workflows/proposal-profile.yml"
    ```
 
    Where it exits 0, print `Proposal profile: read from <branch>, where it waits to be merged.`, or, for
@@ -630,7 +630,7 @@ the value is not read.
 Phase 3 reads the folder (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.4):
 
 ```bash
-rec="<the landed copies' directory>/.proposal-record" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" record --specs "$SPECS_PATH" --folder "<the resolved folder's absolute path>" --baseline "<the --baseline path, absolute>" --ref "<the commit Phase 0 step 6's land printed>" > "$rec" && echo "$rec"
+rec="<the landed copies' directory>/.proposal-record" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" record --specs "$SPECS_PATH" --folder "<the resolved folder's absolute path>" --baseline "<the --baseline path, absolute>" --ref "<the commit Phase 0 step 6's land printed>" >| "$rec" && echo "$rec"
 ```
 
 `--baseline` is omitted where `--baseline` was not given: the record then holds no prior estimate.
@@ -932,7 +932,7 @@ Phase 10 hands off the paths it produced. Where the anchor is the default branch
 disk is another, or gone, the archive is that copy's bytes, `revisions/` made first where it is missing:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 0 step 6's land printed>:./<path>/proposal.md" 2>/dev/null > "<the resolved folder's absolute path>/revisions/<the name §2 gives>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 0 step 6's land printed>:./<path>/proposal.md" 2>/dev/null >| "<the resolved folder's absolute path>/revisions/<the name §2 gives>"
 ```
 
 The file on disk is then overwritten and archived nowhere. Where that `show` fails, remove the file it

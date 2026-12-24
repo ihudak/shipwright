@@ -234,8 +234,9 @@ best-effort suite that printed no count and exited non-zero, and a test task
 that was skipped, `UP-TO-DATE`, `FROM-CACHE` or its log suppressed, whose tests
 neither passed nor were lost — arrive on an arm the `Status` does
 flag, and there the mark is what reaches a caller that reads this section on none
-of its arms. Verify marks three more of its own: an abort of a suite whose
-baseline row could lose no passing test, step 2's *"more than one of each for a
+of its arms. Verify marks four more of its own: an abort of a suite whose
+baseline row could lose no passing test, the tests that passed in the baseline
+and were skipped in this run, which no list holds (verify step 5), step 2's *"more than one of each for a
 framework, none of them pairs"* outcome, and a `command_hint` that narrowed the
 run over a suite the baseline ran — the last two putting baseline identifiers
 into **Missing from run** without that being evidence the change removed them. **The mark is the agent's, so no caller judges which note matters**,
@@ -306,7 +307,7 @@ Maven | pom.xml | `./mvnw test -q -Dmaven.test.failure.ignore=true` | OK | Total
 
 **verify status values (the authoritative field callers branch on):**
 - `OK` — the comparison was possible and every previously-green test is still
-  green. The aborts it tolerates are the ones that could lose no baseline
+  green, save one this run skipped, which a marked note names. The aborts it tolerates are the ones that could lose no baseline
   *passing* test: a suite whose baseline row is `NO_TESTS`, one with no row at
   all because the suite is new since the baseline, and one whose baseline row is
   `OK` but which contributed no passing test — each of which `### Notes` names

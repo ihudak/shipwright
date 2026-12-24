@@ -5,13 +5,34 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.81.1] — 2026-12-24
+## [4.82.1] — 2026-12-24
 
 Known defects, batch K9, with `workflows-core` 1.151.0; nothing breaks where one side lags. Not run live.
 
 ### Fixed
 
 - `/conformance`: the free name its stop gives for a rescue branch is one `origin` does not hold either, as this clone last saw it.
+
+## [4.82.0] — 2026-12-24
+
+With `workflows-core` 1.150.1; nothing breaks where one side lags. Known defects, batch K10. **No command was run live.** What each test tool prints was measured with the tool itself, and the scripts and commands were run in throwaway repositories.
+
+### Changed
+
+- **`/implement` on a tree with uncommitted work shows its reviewer the run's change alone**, as `/vuln` and `/upgrade` do since 4.79.0. After *Proceed anyway*, your own changes stood in every diff its agents read, so the review could raise findings on them and the fixer could edit them. The run now records the tree before it changes anything and reads its diffs against that. A file that you and the run both changed is still committed whole; the report names it, and says now that the review may not have read your part. `/fix` does the same for untracked files of yours, which its reviewer took for part of the fix (IMPLEMENT-DIRTY-REVIEW).
+- **`/implement` stops before its first edit** where git cannot read a file of yours that no diff could be made without. It wrote all of its code first, before.
+
+### Fixed
+
+- **SECURITY: a run no longer takes a stranger's pull request for its own.** In a public repository, `gh` lists a branch's open pull requests by the branch's name alone, a fork's branch of that name included. `/implement`, `/fix`, `/vuln` and `/upgrade` could so report somebody else's pull request as the one their push updated, and on a blocked run turn it into a draft and post a comment on it. They take only a pull request of the repository's own branch now, and where the list is too full to tell, they say that they did not look and leave the opening to you.
+- **The push question says that a comment follows, in your name**, where one can. A run that did not end clean, on the unit's own branch, turns that branch's open pull request back into a draft and comments on it with the reason. `/implement` and `/fix` say so beside the question now. On a branch the run cut there is no such pull request, so `/vuln` and `/upgrade` have nothing to say.
+- **A test that a change switches off is named.** With `@Disabled`, `it.skip` and their like, a test that passed before was in no list: only the skipped count moved, and the result was `OK`. Each such test is now on a marked note, which `/implement`, `/fix`, `/upgrade` and `/vuln` show you whatever the result. The result itself stays as it was, since a test can also skip itself where its condition does not hold (DISABLED-TEST).
+- **A Swift package's tests are counted once each.** XCTest prints its total for each class, for the bundle and for the whole run, and the baseline added them up: five tests counted fifteen. A package whose tests are all Swift Testing's, as `swift package init` writes them, read as having no test at all. Measured on Swift 6.4.4 on Linux; Xcode is not measured (COUNTS-NOT-MEASURED).
+- **An Angular project with no spec yet has a baseline**, and is no longer asked for a test command. Karma ends in `Executed 0 of 0 SUCCESS` there, and in `Executed 0 of 0 ERROR` where a bundle did not load; its exit status is 1 for both. Measured on Karma 6.4.4, alone and under Angular 19 and 20.
+- **Jest names its tests again.** From 30.3 it prints no passing test where an AI agent runs it, with `--verbose` too, so the baseline held none of their names, and a test that went away could show by the count alone. The command now also passes `--reporters=default`. For that run it takes the place of the reporters your configuration lists.
+- **A file of yours that a run puts under an ignore rule no longer reads as deleted** in the diff that `/vuln` and `/upgrade` give their reviewer, with all of its content in it.
+- **`/fix`'s report and page say what it does not run**: no lint, no type-check and no build beyond what the repro and the tests do themselves. You learned it from the pull request's own checks (FIX-SAYS-NOTHING-OF-CHECKS).
+- **Steps no longer fail in a shell set to protect files (`noclobber`)** (NOCLOBBER-PLAIN).
 
 ## [4.81.0] — 2026-12-24
 

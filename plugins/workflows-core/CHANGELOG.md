@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.151.0] — 2026-12-24
 
-Known defects, batch K9. Install with `product-workflows` 3.114.1, `dev-workflows` 4.81.1 and `docs-workflows` 1.65.1; nothing breaks where one side lags. None of it has been run live.
+Known defects, batch K9. Install with `product-workflows` 3.114.2, `dev-workflows` 4.82.1 and `docs-workflows` 1.65.1; nothing breaks where one side lags. None of it has been run live.
 
 ### Security
 
@@ -28,6 +28,14 @@ Known defects, batch K9. Install with `product-workflows` 3.114.1, `dev-workflow
 - The free name a stop gives for a rescue branch is one `origin` does not hold either, as this clone last saw it.
 - **A session file that a run commits by hand is named at its end**, in session-branch mode, where the script runs that end and said that there was nothing to commit.
 - `adr-drafter` says what becomes of a link or an `[AD#n]` inside a team Rule it copies into an organisation ADR: the link's words alone, and in place of the number what that decision requires, or a gap for the architect to fill where the number can mean another ARD's decision.
+
+## [1.150.1] — 2026-12-24
+
+With `dev-workflows` 4.82.0, `product-workflows` 3.114.1 and `prose-style` 0.10.3; nothing breaks where one side lags. Known defects, batch K10. Not run live.
+
+### Fixed
+
+- **Steps no longer fail in a shell set to protect files (`noclobber`).** Claude Code carries that setting of your profile into each command it runs, and a file that `mktemp` has just made counts as one that stands. `run-flags` §7 now has every command that loads it write onto such a file with `>|`, save where a recipe refuses to overwrite on purpose (NOCLOBBER-PLAIN).
 
 ## [1.150.0] — 2026-12-24
 

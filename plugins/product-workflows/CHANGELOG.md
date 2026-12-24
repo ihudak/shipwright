@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.114.1] — 2026-12-24
+## [3.114.2] — 2026-12-24
 
 Known defects, batch K9, with `workflows-core` 1.151.0; nothing breaks where one side lags. Not run live.
 
@@ -17,6 +17,14 @@ Known defects, batch K9, with `workflows-core` 1.151.0; nothing breaks where one
 
 - **`/idea` no longer warns that the next phase will stop when you decline the handoff of a brief refined beside a finished PRD.** The next phase there is `/update-prd`, which reads the brief as the default branch holds it and does not stop.
 - `/specify` and `/brd-proposal`: the free name their stop gives for a rescue branch is one `origin` does not hold either.
+
+## [3.114.1] — 2026-12-24
+
+Needs nothing from the other plugins' releases. Known defects, batch K10. Not run live; the changed commands were run alone, in bash and zsh.
+
+### Fixed
+
+- **Steps no longer fail in a shell set to protect files (`noclobber`)**: in `/prd-ground`, `/create-prd`, `/init-architecture`, `/prd-proposal` and `/brd-proposal`. In zsh, `/prd-ground` could not begin a new grounding file there either. `/epics` holds one such step still, which `workflows-core` 1.150.1 covers (NOCLOBBER-PLAIN).
 
 ## [3.114.0] — 2026-12-24
 
