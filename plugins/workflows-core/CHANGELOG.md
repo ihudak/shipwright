@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.138.0] — 2026-12-24
 
-Known defects, batch K4: a command typed while another one of the same session is still open. Nothing breaks where another plugin lags.
+Known defects, batch K4: a command typed while another one of the same session is still open. With `dev-workflows` 4.78.2, `product-workflows` 3.110.1, `docs-workflows` 1.61.3 and `security-workflows` 0.13.35, whose texts alone change; nothing breaks where one side lags.
 
 ### Fixed
 
