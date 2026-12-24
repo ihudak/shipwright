@@ -14637,12 +14637,12 @@ def case_inline_programs_utf8(tmp):
         for old in ("python3 -I" + " -c '", '"-I", ' + '"-c"'):
             _eq(own.count(old), 0, "%s finds or runs a program by %r" % (os.path.basename(path), old))
 
-# What a child interpreter prints of its UTF-8 mode and its file system encoding, for the ARGV-LOCALE cases.
+# What a child interpreter prints of its UTF-8 mode and its file system encoding, for case_utf8_restart.
 UTF8_PROBE = "import sys; print(sys.flags.utf8_mode, sys.getfilesystemencoding())"
 
 
 def _single_byte_locale(env):
-    """ARGV-LOCALE: the first locale `locale -a` lists under which this interpreter, its UTF-8 mode off, decodes its
+    """The first locale `locale -a` lists under which this interpreter, its UTF-8 mode off, decodes its
     arguments by a single-byte codec -- ISO-8859-1 or -15, say, where each byte of a UTF-8 é reads as a character of
     its own -- probed in that order, at most 25 names, those whose name says UTF-8 and C and POSIX passed over; or
     None where locale is absent or none of those probed is one."""
@@ -14666,38 +14666,12 @@ def _single_byte_locale(env):
 
 
 def case_utf8_restart(tmp):
-    """ARGV-LOCALE: started as its commands start it, with no -X utf8, under a codec that is not UTF-8, the script
-    starts itself again in UTF-8 mode before main. _utf8_restart_argv gives the interpreter, -X utf8, then every word
-    after the interpreter, each as the bytes it came in -- a process under ISO-8859-15 or ASCII holding the words as
-    that codec decoded them, and the bytes handed on the original UTF-8 ones -- and None where UTF-8 mode is on, where
-    the file system encoding is UTF-8 in any spelling, where -X utf8 was given in any form, off POSIX, with no
-    interpreter, under an unknown codec, or where orig_argv does not end in the script's argv. And, run as a command
-    runs it, under the C locale and under the first single-byte locale locale -a offers (skipped, and said so, where
-    there is none), each with coercion and UTF-8 mode off: export --omit docs/café, the omit handed as its UTF-8
-    bytes, leaves that folder out; where the probe shows the locale's codec is not UTF-8, the same run given
+    """Started as its commands start it, with no -X utf8, under a codec that is not UTF-8, the script starts itself again
+    in UTF-8 mode before main: run under the C locale and under the first single-byte locale locale -a offers (skipped,
+    and said so, where there is none), each with coercion and UTF-8 mode off, export --omit docs/café, the omit handed as
+    its UTF-8 bytes, leaves that folder out; where the probe shows the locale's codec is not UTF-8, the same run given
     -X utf8=0, which the script keeps, does not -- so the start is what decodes it -- and the start does not repeat,
     the run ending within its timeout."""
-    exe, script = "/usr/bin/python3", "/plugin/scripts/backlog-lines.py"
-    raw = [script.encode(), b"export", b"--omit", b"docs/caf\xc3\xa9"]
-    want = [exe.encode(), b"-X", b"utf8", b"-I", b"-B"] + raw
-    for codec in ("iso8859-15", "ascii"):
-        held = [w.decode(codec, "surrogateescape") for w in raw]
-        _eq(_utf8_restart_argv(held, [exe, "-I", "-B"] + held, exe, 0, {}, codec, "posix"), want,
-            "started again under %s, the argument bytes as given" % codec)
-    argv = [w.decode("ascii", "surrogateescape") for w in raw]
-    orig = [exe, "-I", "-B"] + argv
-    for what, args in (("UTF-8 mode on", (argv, orig, exe, 1, {}, "ascii", "posix")),
-                       ("a UTF-8 file system encoding", (argv, orig, exe, 0, {}, "UTF8", "posix")),
-                       ("-X utf8 given", (argv, orig, exe, 0, {"utf8": True}, "ascii", "posix")),
-                       ("-X utf8=0 given", (argv, orig, exe, 0, {"utf8": "0"}, "ascii", "posix")),
-                       ("off POSIX", (argv, orig, exe, 0, {}, "ascii", "nt")),
-                       ("no interpreter", (argv, orig, "", 0, {}, "ascii", "posix")),
-                       ("no orig_argv", (argv, None, exe, 0, {}, "ascii", "posix")),
-                       ("orig_argv shorter than argv", (argv, [exe, "-c", "x"], exe, 0, {}, "ascii", "posix")),
-                       ("orig_argv not ending in argv", (argv, [exe, "other.py"] + argv[1:], exe, 0, {}, "ascii",
-                                                         "posix")),
-                       ("an unknown codec", (argv, orig, exe, 0, {}, "no-such-codec", "posix"))):
-        _eq(_utf8_restart_argv(*args), None, what)
     script = os.path.abspath(__file__)
     top, oid = _src(tmp, {"docs/café/page.md": b"# p\n", "src/x.py": b"x = 1\n"})
     env = {k: v for k, v in os.environ.items() if not k.startswith(("LC_", "LANG", "PYTHON"))}

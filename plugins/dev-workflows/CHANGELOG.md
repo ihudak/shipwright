@@ -5,6 +5,40 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.80.1] — 2026-12-24
+
+Known defects, batch K5. With `workflows-core` 1.146.0; nothing stops where one side lags. None of it has been run live.
+
+### Security
+
+- **SECURITY: a token in the query of `origin`'s URL is no longer shown as part of a repository's name.** For `https://host/team/api.git?private_token=…` `/design`, `/ready` and `/conformance` printed `api.git?private_token=…`, or the token's last part; the name is `api` now. A `?` or `#` in an SSH address or a path is part of the path, and stays. Where a web URL holds an `@` after its `?`, no name is printed, and the clone is passed over. `workflows-core` 1.146.0 says where to look for a token an earlier run committed.
+
+### Fixed
+
+- **A file a run stops tracking stays untracked.** Where `/implement`, `/fix`, `/vuln` or `/upgrade` began on a tree with changes of yours, took a file out of git, kept it on disk and ignored it, such as `.env`, its commit put the file back into git, content and all. The commit now holds the removal. Where you had a staged change of your own, the removal stays staged beside it and the `Code repo:` line says so. On such a tree the commit also failed whole where the run had put a folder in a file's place; it lands now.
+- **The stash `/implement` and `/upgrade` offer leaves an uncommitted walkthrough or capture record where it stands**, in a repository that also holds its documentation. `/docs-verify` and `/docs-capture` take the answers in it up again.
+- **Beside a tag, or a branch of yours, named `origin/<name>`, the code commands read `origin`'s branch**: the base a branch is cut from, how far HEAD is behind it, and the base of the pull request.
+- **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: the branch a run keeps in its state, and the list of files it found changed, then held the name wrong. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
+
+## [4.80.0] — 2026-12-24
+
+Install with `workflows-core` 1.145.0 and `product-workflows` 3.112.0. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading.
+
+### Changed
+
+- **`/design` hands off a design that departs from an architecture Rule.** The departure also became an open question before, and an open question blocks the handoff. Now it is one line under `## ARD deviations`, and the final report and the pull request carry it to the architect. A design that still holds the departure as a `- [ ]` question: run `/design` on it again, choose *Revise* and name the departure as the change (D3-2, question 14).
+- **`/design` never departs from an architecture Rule by itself.** It asks you, quoting the Rule, and says why the design departs and what keeping the Rule would change. A departure you chose earlier, or one the specification records, is not asked about again (D3-2).
+- **`/design`'s review accepts a departure only in the form that `/implement`, `/ready` and `/harvest-decisions` find.** One recorded in other words used to pass there and to block `/ready` (D3-2).
+- **`/fix` asks you about a review finding that needs your decision as soon as its fixer sets it aside**, not after the third review round. The fixer then carries your decision out, also where that means adding a guard. A decision that would change what a document states sends the fix to `/implement` (D2-8, question 18).
+- **A finding you accept in `/fix`, or overrule with the brief, is not sent to the fixer again**, and the review goes on for the others. A blocker or major finding left that way makes the pull request a draft (D2-8).
+- **The final reports of `/implement`, `/fix`, `/design` and `/upgrade` name the models that did the work**, with the class and its reason (D1-6, question 19).
+
+### Fixed
+
+- `/conformance` no longer shows a departure that has ended beside its requirement (review of D3-2).
+
 ## [4.79.1] — 2026-12-24
 
 With `workflows-core` 1.144.0; nothing breaks where one side lags.

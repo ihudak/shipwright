@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.144.1] — 2026-12-24
+## [1.146.1] — 2026-12-24
 
 On its own; nothing breaks where one side lags.
 
@@ -19,6 +19,36 @@ On its own; nothing breaks where one side lags.
 - **A hook's words are left out where they could be another program's**: a line that repeats a word of a command line git ran in the call; a shell's message that a command was not found or not run, with what stands ahead of it, save one about the hook's own file; and all of them, with a line that says so, where another program ran and failed in the same call, or could not be started and its command line holds a shell variable, where a git that your hook started without git's environment reports that a program failed, and where git's record breaks off. **What stays possible**: a hook that prints a password in another form than the command line has it, or one that is also the name of a file in the repository; a hook whose own git, started without git's environment, ran such a program and did not report in English that it failed; beside a hook, or on git's standard output, the words of a program that works; beside a hook, those of one that ends with 127 or 126, the exit codes of one that was not found or could not be run, and a piece of a password that git cut in two, as it does with a message at 4,095 bytes; a password in one of the usual messages, in the place of a part that varies there: a host, a user, a login method, a path, a repository or its owner, a kind of key, a signing key's name or a git command's; what a remote helper that is not git's own says, where git repeats it in a message of its own; and what `gh` prints when a call of it fails, of which addresses alone are cleaned.
 - Where git keeps no record, before 2.22 or with no temporary folder to write to, and for calls that only read, a line is taken for git's by its first word, `fatal:` or `error:` say, and of the other lines only the usual messages above and the refs a push did not move are shown, nothing of what a push prints on its standard output, where a hook can write. A program, or a hook, that begins its message so, and repeats a password there, is not caught, nor is a command line of 4,095 bytes or more that a signal ended.
 - git writes the record through `GIT_TRACE2_EVENT`, so where you send those events somewhere yourself, these calls' do not arrive there. The record is in a folder only you can read and is removed when the call ends. A run that is killed (SIGKILL) leaves it until a later run removes it. Where git starts its own file-system monitor in such a call, the run starts that once more, without the record.
+
+## [1.146.0] — 2026-12-24
+
+Known defects, batch K5. With `dev-workflows` 4.80.1, `product-workflows` 3.112.1, `docs-workflows` 1.63.2 and `security-workflows` 0.15.1; `prose-style` 0.10.1 stands alone. Nothing stops where one side lags. None of it has been run live.
+
+### Security
+
+- **SECURITY: a token in the query of `origin`'s URL is no longer shown as part of a repository's name.** For `https://host/team/api.git?private_token=…` the command every plugin finds a clone's name by printed `api.git?private_token=…`, or the token's last part; the name is `api` now. A `?` or `#` in an SSH address or a path is part of the path, and stays. Where a web URL holds an `@` after its `?`, no name is printed, and the clone is passed over. `code-scanner`, the architecture links and the look at a GitLab `origin` had the same fault. **If a clone of yours has such an `origin`, look for the token** in what the runs committed to your specs and architecture repositories (`implementation.md`'s `repo:`, a follow-up's `repository`, an ADR's `Origin` line, the name of a security register's folder), and rotate it.
+
+### Fixed
+
+- **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: a lineage check, a list of changed files or a merge request then showed the name wrong, or the script ended with an error. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
+- **A scan no longer asks about a clone where the only uncommitted change is a walkthrough or a capture record**, and *Stash changes* leaves such a file where it stands. In a repository that holds the code and its documentation, these files are what a person answered in `/docs-verify` or `/docs-capture`; the stash took them out of sight, and the next run asked for all of it again.
+- **Beside a tag, or a branch of yours, named `origin/<name>`, a run reads `origin`'s branch** where it looks for the branch of a unit and brings it up to date. git takes the short name for the tag there.
+
+## [1.145.0] — 2026-12-24
+
+With `dev-workflows` 4.80.0 and `product-workflows` 3.112.0: install the three together. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading.
+
+### Changed
+
+- **A departure from an architecture Rule has one recorded form in every document**: a plain line, a decision and no open question. The checkbox form of older specifications is still read. In `/design`, `/specify` and `/update-spec` it is written only on your answer to one question, whose words stand in the same place (D3-2, question 14).
+- **The routing policy asks a report for the class, the reason and the models**, no longer for a verdict on each item of the review checklist. No reviewer ever returned those (D1-6, question 19).
+
+### Fixed
+
+- The read of a design against its Rules counts a departure the specification records, so `/design` does not ask you about it again (review of D3-2).
+- The rules for questions say that `/fix` asks about a finding its fixer sets aside at once (D2-8).
 
 ## [1.144.0] — 2026-12-24
 

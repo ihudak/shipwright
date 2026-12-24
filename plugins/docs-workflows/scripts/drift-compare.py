@@ -564,6 +564,15 @@ import os
 import posixpath
 import sys
 
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
 sys.dont_write_bytecode = True  # so loading backlog-lines.py leaves no __pycache__ beside it
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -584,15 +593,6 @@ def _load(name):
 
 
 BL = _load("backlog-lines.py")
-
-if __name__ == "__main__":  # backlog-lines.py's own start: UTF-8 mode, whatever the locale (_utf8_restart_argv)
-    _restart = BL._utf8_restart_argv(sys.argv, getattr(sys, "orig_argv", None), sys.executable, sys.flags.utf8_mode,
-                                     getattr(sys, "_xoptions", {}), sys.getfilesystemencoding(), os.name)
-    if _restart is not None:
-        try:
-            os.execv(_restart[0], _restart)
-        except OSError:  # not started again: the script runs as it is
-            pass
 
 import ast
 import collections
@@ -7687,7 +7687,7 @@ def case_specs_token_never_shown(tmp):
 
 def case_started_in_utf8(tmp):
     """Run as a command runs it, under a locale whose codec is not UTF-8, the program starts itself again in Python's
-    UTF-8 mode: a copy of backlog-lines.py that says the mode it is loaded in is loaded in both, and last in that one.
+    UTF-8 mode: a copy of backlog-lines.py that says the mode it is loaded in is loaded in that one alone.
     Under the C locale, and the first single-byte locale this machine has; a leg is skipped, and said so, where
     Python's own file names are UTF-8 there already."""
     for name in ("drift-compare.py", "backlog-lines.py", "git-read.py"):
@@ -7708,7 +7708,7 @@ def case_started_in_utf8(tmp):
         if mode != b"0" or codec.lower().replace(b"-", b"") == b"utf8":
             print("     started_in_utf8: under %s Python reads file names as UTF-8, so that leg is skipped" % name)
             continue
-        _eq((ran.returncode, ran.stdout, ran.stderr[:4]), (2, b"", b"0 1 "), "started under %s" % name)
+        _eq((ran.returncode, ran.stdout, ran.stderr[:2]), (2, b"", b"1 "), "started under %s" % name)
 
 
 CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, case_pages_order, case_pages_needs,

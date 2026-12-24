@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.1 — 2026-12-24
+
+Needs nothing from the other plugins' releases. Not run live.
+
+### Fixed
+
+- **`/prose-review-pr` compares with `origin`'s branch also beside a tag, or a branch of yours, named `origin/<name>`.** git takes the short name for the tag there, so the review could cover other changes than the pull request's.
+
 ## 0.10.0 — 2026-12-24
 
 Needs nothing from the other plugins' releases. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" is explained too.
