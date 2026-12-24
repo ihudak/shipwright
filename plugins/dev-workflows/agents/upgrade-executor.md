@@ -45,14 +45,14 @@ read counts as absent, and `notes` says so.
    what "Build failure" reverts to, and without it the only revert left would discard the user's own
    changes in any file this upgrade touches.
    Next check the plan still describes the tree: for every entry in the plan's `files`, read the file at
-   its `path`: it must hold the entry's `old:` text as it stands, compared as text, so a manifest's range is
-   no mismatch. One that holds the entry's `new:` text instead
-   is not stale: an earlier component's `related` change in this batch applied it, so
-   leave it and say so in `notes`. An entry whose `old:` is `null`, or missing, creates the file, or adds what it does not hold
-   yet, and has nothing to compare. Any other file, or one that no longer exists, returns
-   `status: BLOCKED` naming the file, the text the plan expected and what the file holds there (or that it
-   is gone), and changes nothing: the plan was made against a tree this one is not, and applying it could
-   downgrade what the tree already carries, or edit a line that no longer exists.
+   its `path`: it must hold the entry's `old:` text as it stands, compared as text, so a manifest's range
+   is no mismatch. One that holds the entry's `new:` text instead is not stale: an earlier component's
+   `related` change in this batch applied it, so leave it and say so in `notes`. An entry whose `old:` is
+   `null`, or missing, creates the file, or adds what it does not hold yet, and has nothing to compare.
+   Any other file, or one that no longer exists, returns `status: BLOCKED` naming the file, the text the
+   plan expected and what the file holds there (or that it is gone), and changes nothing: the plan was
+   made against a tree this one is not, and applying it could downgrade what the tree already carries, or
+   edit a line that no longer exists.
    **Where the request carries `risk_plan_file:`**, the user approved that plan: read it, and take its steps, their
    order and the files they name for this upgrade, the upgrade plan alone saying the versions. Take none of its
    test runs, commits or questions, which are your caller's. Where the plan's `migration:` names a heading, read

@@ -125,6 +125,8 @@ Or edit `package.json` manually and run `npm install --ignore-scripts --allow-gi
 }
 ```
 
+Where `package.json` lists the package itself as well, write `"<package>": "$<package>"`, which takes the version listed there: npm refuses any other text with `EOVERRIDE`.
+
 Then run `npm install --ignore-scripts --allow-git=none` (yarn: `resolutions`, then the install `install-time-code.md` gives).
 
 ### Verify
