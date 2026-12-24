@@ -344,7 +344,7 @@ Keyed runs only, and only where Phase 8 committed: a block records the commit Ph
 > ### Regression tests
 > [each test: name and file:line, its item, red: confirmed | passed on the unfixed code | inconclusive — <what it failed on> | not run — written after the fix; green: passed | failed — accepted | not run — <why>]
 > ### Review
-> [each round: verdict, then its triage line (workflows-core:finding-triage § Reporting); the accepted open findings and the reason, where accepted]
+> [first, from the run's model_routing block: Class MODERATE, fixed by /fix. Models: briefed on <current_model>; coded on <implementation_model>; reviewed on <review_model> — then any §2 or §2.1 fallback its notes name; under run_flags.enforced_model, Model routing: bypassed — enforced <id> (flag|env) in place of the models. Then each round: verdict, then its triage line (workflows-core:finding-triage § Reporting); the accepted open findings and the reason, where accepted]
 > ### Suite
 > [the verify's Status, its regressions and new failures, the fix attempts made; the accepted failures and the reason, where accepted]
 > ### Branch / PR
