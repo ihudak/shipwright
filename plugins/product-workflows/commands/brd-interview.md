@@ -864,7 +864,7 @@ a table. **Those nine are terminal**, and this command calls them **terminal dis
 |---|---|
 | *answered from findings* | a verified finding settled a `[G]` |
 | *decided* | a `[V]` produced a `[VD#n]` with its argumentation |
-| *answered by the customer* | a `[C]`'s answer came back and an operator confirmed it (D14) — or an answer the customer already gave in a contract document, recorded by `/brd-reconcile --contract` on an operator's confirmation (`decision-register-format.md` §10) — or, written by `/brd-reconcile` with nothing frozen, the question stopped applying: the record it put again was withdrawn, or every requirement defect it carries was withdrawn with its requirement while it had no record of its own — no answer frozen against it and no `Re-puts:` line |
+| *answered by the customer* | a `[C]`'s answer came back and an operator confirmed it (D14) — or an answer the customer already gave in a contract document, recorded by `/brd-reconcile --contract` on an operator's confirmation (`decision-register-format.md` §10) — or, written by `/brd-reconcile` with nothing frozen, the question stopped applying: the record it put again was withdrawn, or every requirement defect it carries was withdrawn with its requirement while it asked about no other requirement and had no record of its own — no answer frozen against it and no `Re-puts:` line |
 | *re-tagged* | a `[G]` grounding could not settle changed tag, naming its cause; the re-tagged question then carries its own disposition |
 | *split* | the question became parts, named; the parts carry their own dispositions |
 | *applied* | a `[V]` an earlier answer or a decision on file determines was recorded as a `[VD#n]` taken `applied`, naming the decision it follows, without being asked (`workflows-core:question-budget` §8) |
@@ -906,7 +906,7 @@ an outstanding `[C]` stays open until that answer comes back through the package
 `commands/brd-reconcile.md`'s contract mode records an answer the customer already gave in a
 contract document (`references/decision-register-format.md` §10), or until its
 question stops applying — the record it put again withdrawn, or every requirement defect it carries
-withdrawn with its requirement while it has no record of its own —
+withdrawn with its requirement while it asks about no other requirement and has no record of its own —
 no answer frozen against it and no `Re-puts:` line — or until, before any package has carried it, a
 delivery-team answer shows it was the delivery team's to decide all along and it is re-tagged `[V]`
 under §3, after which it closes as a `[V]`; and the customer's turnaround is not a reason to declare
@@ -1269,8 +1269,8 @@ and the account line naming it goes into the round record that phase writes last
 Where no held entry is the row's — none names it, more than one could be it, or its question was
 already answered — a question is raised in the round the branches above place it in, and the final
 report names any candidates it could not choose between. **An earlier answer does not settle it**:
-`/brd-reconcile` copies `settles` from the entry's labelled line when it freezes the answer, and an
-answer frozen before the line existed carried none, so the defect is asked anew — its question
+`/brd-reconcile` copies `settles` from the entry's labelled lines when it freezes the answer, and an
+answer frozen before this defect had one there does not name it, so the defect is asked anew — its question
 states what the defect records and names that earlier `[CD#n]` as context, so the customer sees what
 they already said about the row.
 
@@ -1515,13 +1515,13 @@ would have to state:
   structured fact read across the slices, never a search of round records for the id — the round
   records are read only to say which entries and lines they name — so this source never
   raises a defect asked once again, whichever slice asked it and whoever owns it now. **An answer the
-  will-change rule held `open` keeps its defect `asked` and `open` alike** — the entry still carries
-  the line, and `/product-workflows:brd-reconcile` resolves nothing from a `[CD#n]` it froze `open` —
-  so this source does not raise it again, and it reaches the customer a second time only on the
+  will-change rule held `open` keeps every defect its entry carries `asked` and `open` alike** — the
+  entry still carries the lines, and `/product-workflows:brd-reconcile` resolves nothing from a `[CD#n]` it froze `open` —
+  so this source raises none of them again, and each reaches the customer a second time only on the
   question that re-puts that record (*A decision the re-grounding moved*, below). One the rule held
-  `conditional_on` its prerequisite is `decided`, and resolved its defect when it was frozen
-  (`/product-workflows:brd-reconcile`, *Resolve the defects the review settled*), so that defect is
-  no longer `open` and nothing here raises it. **Four states make the
+  `conditional_on` its prerequisite is `decided`, and resolved its defects when it was frozen
+  (`/product-workflows:brd-reconcile`, *Resolve the defects the review settled*), so none of them is
+  `open` any longer and nothing here raises them. **Four states make the
   answer undecidable, and each withholds the defect**: a row it joins still `unallocated` — in the
   parent's ledger, or in the ledger of the slice the parent names — which may become live later and
   take it; a sibling ledger that cannot be read; a sibling `customer-questions.md` that exists
@@ -1733,15 +1733,15 @@ record reopened with it) in the next one opened, once every round is closed. The
   register and the round record*), and for a `[C]` on its held entry as well (*Hold every `[C]`*).
   That line is how every reader ties the question to the record it puts again, and none reads the
   question's context for it, which names the earlier answer too. For a `[C]` putting a held record
-  whose `settles` names a `[DEF#n]` still `open` in the log, the entry carries that id on its
-  `- **Requirement defect:**` line too, with the `- **Rejected row:**` and `- **Defect image:**`
-  lines the answered entry carried (*Hold every `[C]`*) — so `/product-workflows:brd-reconcile`
-  copies `settles` into the answering `[CD#n]` and settles the defect from it. **That defect is the
+  whose `settles` names any `[DEF#n]` still `open` in the log, the entry carries each of them on a
+  `- **Requirement defect:**` line of its own too, with the `- **Rejected row:**` lines, and each such
+  defect's `- **Defect image:**` line, the answered entry carried (*Hold every `[C]`*) — so `/product-workflows:brd-reconcile`
+  copies `settles` into the answering `[CD#n]` and settles each defect from it. **Such a defect is the
   one a later question carries after it was asked**: the *asked* test above counts it asked, so the
   requirement-defect source never raises it again, and the re-put question is how it reaches the
   customer the second time — as the question its earlier answer could not close, never as a second
   question beside one still standing. A reopened record's question carries no
-  `- **Requirement defect:**` line, whichever source puts it: its `settles` stands under §4, and the defect it names keeps the resolution
+  `- **Requirement defect:**` line, whichever source puts it: its `settles` stands under §4, and each defect it names keeps the resolution
   it held once the record was first written `decided` (frozen so, or completed from `open`) —
   `resolved-by: <SLICE-KEY>/[CD#n]` naming this record, an earlier record of its own question or
   another question's, a `resolved-by: <SLICE-KEY>/[CG#n]` written by hand or by *Handoff*'s first
@@ -3471,8 +3471,8 @@ and a customer answer has no other source for it; **for a `rejected` row's quest
 line of its own labelled exactly `- **Rejected row:** [BR#n]`**, which is how a later run finds the
 row's question rather than raising a second one (*One question per row*, in *Resolve the round*);
 **for a question the requirement-defect source raised, a `rejected` row's question carrying the
-defect it cites, or a re-put question carrying the defect its held record `settles`, the `[DEF#n]`
-it asks about, on a line of its own labelled exactly `- **Requirement defect:** [DEF#n]`**,
+defect it cites, or a re-put question carrying every defect its held record `settles` that is still
+`open` in the log, each `[DEF#n]` it asks about, on a line of its own labelled exactly `- **Requirement defect:** [DEF#n]`**,
 carrying that id and nothing else; **for a question putting a `[CD#n]` again — one the will-change
 rule held, one this run reopened on its successor findings, or one *A decision reopened elsewhere*
 puts again — that record, on a line of its own labelled exactly `- **Re-puts:** [CD#n]`**, the same
