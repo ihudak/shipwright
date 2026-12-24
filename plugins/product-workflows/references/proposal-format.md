@@ -797,8 +797,10 @@ A row of the container's own that reads `deferred-to` its own key, or `rejected`
 counts in this order, each printed though it is zero: priced; not priced; withdrawn or rejected;
 deferred; in a slice left out; not yet placed; not readable. They add up to N. Then:
 `The count is of your document as we last took it in. A requirement you added in a review is in none of these counts: the proposal of its slice, where there is one, says whether it is priced.`
-Then every requirement outside the first count, under its own, with its id, its words, which are the
-container's ledger's `text`, and its reason, in these words, or as the last two rows say:
+Then each requirement replaced by another, on a line of its own,
+`[BR#n] <its words>: replaced by [BR#m] <its words>`, and every one outside the first count, under its
+own, with its id, its words, which are the container's ledger's `text`, and its reason, in these words,
+or as the last two rows say:
 
 | The row | The reason |
 |---|---|

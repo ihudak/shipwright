@@ -1083,10 +1083,10 @@ hours.
 ## Phase 7 — Coverage from the ledgers
 
 Phase 6 step 1's `coverage` has carried out §14 rule 2 over the landed copies, for the slices this run
-includes. **Take the statement from the file it wrote**: `n` and `replaced`, the seven `counts`, and
-each entry of `rows` outside the first count, under its own, with its `id`, its `text` and its
-`reason`. Under each row name every entry of its `parts`, a story by its id and `title`, and of its
-`questions`. Say of each included slice whose `traced` is false that *priced* means *taken on by it*,
+includes. **Take the statement from the file it wrote**: `n` and `replaced`, the seven `counts`, each
+entry of `rows` whose `count` is `replaced`, with the requirement its `disposition` names, and each
+entry under another count than the first, with its `id`, its `text` and its `reason`. Under each row name
+every entry of its `parts`, a story by its id and `title`, and of its `questions`. Say of each included slice whose `traced` is false that *priced* means *taken on by it*,
 and name each slice left out with what it needs first, which Phase 3 and Phase 6 know and the script
 does not: of one whose proposal waits on a branch, that it is priced and that proposal not released yet.
 
@@ -1305,10 +1305,13 @@ that file describes an earlier umbrella and not this one.
 
    **The statement and the notes are held to the script here too.** Read the file Phase 6 step 1
    printed last, and hold the document to it: the slices it gives as `included` are those of the
-   slices' table, or the command is run again; N, the number replaced, the seven counts, each
-   requirement under its count with its reason, each part and each question under its row, and under
-   each line its notes and no other. What differs is put right from the file, save what Phase 7 settled
-   by hand, and the run does not go on to the review, nor hand off, while anything differs.
+   slices' table, or the command is run again; N, the number replaced, each of those with the one in its
+   place, the seven counts, each requirement under its count with its reason, each part and each question
+   under its row, and under each line a note for each entry of its slice's `notes` and for its `untold`,
+   and no other note that says hours are still in a line. The note that names a stale slice's moved
+   inputs (Phase 6 step 1) is not the file's: it stays. What differs is put right from the file, save
+   what Phase 7 settled by hand, and the run does not go on to the review, nor hand off, while anything
+   differs.
 
    **What the customer must not meet is looked for here too** (§11):
 
@@ -1337,7 +1340,8 @@ that file describes an earlier umbrella and not this one.
      > Readiness tier: [1 · Indicative | 2 · Grounded | 3 · Architected | 4 · Specified], capped by [the slice that set the minimum]
      > Anchor revision: [absolute path to the archived prior revision, with ' — --redo' after it where that flag was given, or 'none — first revision']
      > Sources: [absolute path of the landed copies' directory (Phase 5), or of the resolved folder on a specs tree that is no git repository]
-     > Coverage: [absolute path of the file Phase 6 step 1 printed last] — settled by hand: [each requirement Phase 7 counted otherwise than that file or that it left undecided, by id, with its count and why, or 'none']"
+     > Coverage: [absolute path of the file Phase 6 step 1 printed last] — settled by hand: [each requirement Phase 7 counted otherwise than that file or that it left undecided, by id, with its count and why, or 'none']
+     > Included stale: [each included slice with inputs that have moved since it was priced (Phase 6 step 1), by key, those inputs beside it, or 'none']"
 
 3. **Triage before anything is edited.** Invoke `Skill(skill: "workflows-core:reference", args: "finding-triage re-review")`
    and follow it over the reviewer's findings — that part holds `triage` as well, so the re-review below
@@ -1399,7 +1403,7 @@ less.
 
 **Every re-review this phase dispatches — after a `BLOCK`'s fix cycle, or taken at the unspent
 re-review offer before the handoff — is dispatched as step 2 dispatches the review, with the same
-`Sources:` and `Coverage:` lines**, so it reads the copies the first review read, and so does every
+`Sources:`, `Coverage:` and `Included stale:` lines**, so it reads the copies the first review read, and so does every
 edit a review leads to. The landed copies' directory therefore stands until that offer is settled;
 Phase 11 removes it.
 

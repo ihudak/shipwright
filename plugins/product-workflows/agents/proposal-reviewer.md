@@ -52,11 +52,14 @@ Anchor revision: <absolute path to the archived prior revision, with ' — --red
 Sources: <absolute path of the directory holding the copies of the inputs the run priced>
 ```
 
-On an umbrella `commands/brd-proposal.md` Phase 10 sends a seventh, which checks 2 and 9 read:
+On an umbrella `commands/brd-proposal.md` Phase 10 sends two more, the first read by checks 2 and 9, the
+second by check 2:
 
 ```
 Coverage: <absolute path of the JSON file the script wrote> — settled by hand: <each requirement the run
           counted otherwise than that file or that it left undecided, by id, with its count and why, or 'none'>
+Included stale: <each included slice with inputs that have moved since it was priced, by key, those
+                inputs beside it, or 'none'>
 ```
 
 **Resolve the reviewed folder as the proposal path's own parent directory** — no path names it
@@ -157,7 +160,9 @@ header, in a quotation or in a list is read by no script: two that differ are a 
   it names, with its hours, and each line is one ruling's; else a **BLOCKER**. Under each slice's
   line stands a note for each entry of that slice's `notes` in the file `Coverage:` names (check 9),
   saying that its hours are still in the line, and no such note that the file does not hold; where the
-  slice's `untold` is not null, a note says that this could not be told. Every group of
+  slice's `untold` is not null, a note says that this could not be told. The line of each slice
+  `Included stale:` names carries a note of the inputs that have moved since, in the customer's words;
+  that file holds none of these. Every group of
   shared work the list holds has a ruling, and section 15 says what this reading cannot find (§14). An
   umbrella has no bridge: its table *Programme* stands in that place.
 
@@ -261,9 +266,9 @@ is `N/A`, and so it is where `Sources:` holds no root ledger at all.
 `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14 rule 2, over the copies under `Sources:`, it
 gives `n`, `replaced`, the seven `counts` and, for each requirement under `rows`, its `count`, its
 `reason`, its `parts` and its `questions`. The slices it gives as `included` are those of the table of
-slices; else a **BLOCKER**. In the document N, the number replaced by another, each of the seven
-counts, each requirement under its count with its words and its reason, each part named as left out and
-each question still open: one that differs from the file is a **BLOCKER**, save what the dispatch says
+slices; else a **BLOCKER**. In the document N, the number replaced by another, each of those with the
+requirement its `disposition` names, each of the seven counts, each requirement under its count with its
+words and its reason, each part named as left out and each question still open: one that differs from the file is a **BLOCKER**, save what the dispatch says
 was settled by hand. A requirement the file does not count as priced, and the document calls priced, is
 the one this check exists for. Do not count the other rows again.
 
