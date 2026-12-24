@@ -90,12 +90,15 @@ them is.
    The *Freeze the customer decisions* phase reads the confirmed set and nothing else, and no phase
    after it may add to that set. A candidate that never reached the operator is not a decision that
    was skipped; it is a run that stopped, and the *Confirm every candidate* phase's gate says so.
-4. **Every candidate is put one at a time, with its verbatim quotation, and there is no bulk
-   confirmation** — save one group the review itself draws: an answer, and the answers the
+4. **Every candidate is a question of its own, with its verbatim quotation and its own answer, and
+   there is no bulk confirmation.** Up to four of them stand on one screen, and never two that bear
+   on one another (*Confirm every candidate*, *What shares a screen*) — save one group the review
+   itself draws: an answer, and the answers the
    reviewer's agent applied from it, which the customer was shown together and the operator sees
    together, each with its own quotation (*Confirm every candidate*, *An answer and the answers
    applied from it*). The picker carries no "confirm the rest" entry, and that omission is required
-   rather than merely permitted: batching is what turns a confirmation into a formality, and the
+   rather than merely permitted: one answer given for several is what turns a confirmation into a
+   formality, and the
    quotation is the entire mechanism — it is what lets a human check the agent's reading in one
    glance against the customer's own sentence.
 5. **A reason nobody gave is never supplied.** `argumentation` is mandatory
@@ -1449,8 +1452,9 @@ answer it names (*An answer and the answers applied from it*).
 
 **In contract mode this phase does not run**: *Contract mode*'s walk confirms every answer, one at a time and beside its passage, before it is recorded, and applies this phase's same-review and interrupted-pass rules as that section says; this phase's gate has nothing to count there. **Nor does its re-affirmation test**: the walk refuses a correction whose `chosen`, passage and `contract_source` are the replaced record's own, so every answer it confirms against a live record is a new answer — one that changes only where the passage came from included — and *Freeze the customer decisions* mints it.
 
-**No `[CD#n]` is written while any decision the digest returned is unconfirmed.** Present each one to
-the operator, **one at a time, never batched** — save a group of answers applied from one answer,
+**No `[CD#n]` is written while any decision the digest returned is unconfirmed.** Put each one to
+the operator as **a question of its own**, up to four on one screen (*What shares a screen*, below) —
+save a group of answers applied from one answer,
 put as *An answer and the answers applied from it* (below) sets out — with:
 
 - the statement as it would be registered, and the answer;
@@ -1499,8 +1503,23 @@ put as *An answer and the answers applied from it* (below) sets out — with:
 - in both modes, every `conflict` flag, naming what each other decision it pulls against answers; in
   free-text mode, the agent's own `confidence`.
 
-**Say first how many there are.** Before the first question print how many decisions the walk will
-put, by what they answer, and number each one `<n> of <total>`: nothing is kept of a walk cut
+**What shares a screen.** A screen is one `AskUserQuestion` call, of one to four questions, each with its own facts, its own quotation, its own options and its own answer. The walk goes in target order (*Resolve the defects the review settled*) — the questions by round and position, so requirement by requirement as the package put them, then the assumptions, the findings, and the customer's own word on a requirement, on a position and on what is missing — with every `unmatched` answer after them, in the review's order, and a group at its root's place. Each screen takes the first decision not yet put, then the next ones in that order, up to four in all, passing over one that stands alone, and one that bears on a decision already on the screen or on an earlier one still to be put. A screen of fewer than four is an ordinary one, never filled with a decision that has to wait.
+
+**Two decisions bear on one another** where any of these holds, and in doubt they do:
+- they share a target, a live record or a chain (*Every target resolves to its question's live record*, below);
+- either names the other in `conflict` or `cites`, a row of either cites what the other answers, or rows of both cite one finding;
+- the *Confirm* of one moves a record or a requirement of ours — reopens, replaces, drops or takes it back — that the *Confirm* of the other moves too, or that the other's question asks about.
+
+**Three stand alone on their screen**: a group; a missing requirement whose first question is whether an earlier review brought it (below), its second question then sharing a screen as any other does; and a decision whose rows do not fit its question, since they are printed whole above it.
+
+**One that waited is composed only once what it bears on is answered**, so its facts give that answer as it was taken, *Reject* and *Ask the customer* included.
+
+**An answer decides its own question and no other on the screen.** Once the call returns, take the answers one by one in the walk's order, and with each what it calls for, before the next screen: the plain-text question an option announces, then the pickers and tests below that follow a *Confirm* or a *Correct it*. So *Reject* or *Ask the customer* on one leaves the others as they were given; a free-text answer that lands on no option puts that one question again, on a screen of its own; and a typed `cancel` aborts the walk (below), no answer of that screen counting, since the others may have been filled in only to send it. **Where an answer turns out to bear on a later one of the same screen** — a corrected row that drops a requirement, a re-point onto what another answers — that later one is put again on a screen of its own, saying what has moved, unless the conflicting-answer picker (below) takes the pair.
+
+**Say first how many there are.** Before the first screen print how many decisions the walk will
+put, by what they answer, and that they come up to four to a screen, each answered on its own.
+Number each one `<n> of <total>` at the head of its question, `<n>` its place in the walk's order:
+a screen showing 5, 6, 7 and 9 has passed over 8, which comes later. Nothing is kept of a walk cut
 short (*Aborting the walk*, below).
 
 **An `[AS#n]` row the review's section 8 marks `accepted` maps to `as assumed`, a contingent

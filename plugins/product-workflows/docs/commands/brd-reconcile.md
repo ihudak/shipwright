@@ -114,9 +114,10 @@ record that a sentence of prose was read into it by an agent.
   says the file is prose with `--free-text`, and never `schema`. There is no second dispatch to get a different answer.
 - Confirmation runs to completion **before** the freeze phase opens, and the freeze phase reads the
   confirmed set and nothing else.
-- Every candidate is put **one at a time, with its verbatim quotation**. There is no bulk
+- Every candidate is **a question of its own, with its verbatim quotation and its own answer**. Up to
+  four stand on one screen, and never two that bear on one another ([*Up to four to a screen*](#up-to-four-to-a-screen)). There is no bulk
   confirmation, and that omission is required rather than permitted — the quotation is the whole
-  mechanism, and batching turns a confirmation into a formality. The one group put together is one
+  mechanism, and one answer given for several turns a confirmation into a formality. The one group answered as one is one
   the review itself draws: an answer and the answers the reviewer's agent applied from it, which the
   customer was shown together, each still with its own quotation (*Gates*, Phase 4).
 - A reason nobody gave is **never supplied**. A row confirmed or corrected with `reason: not stated`
@@ -492,6 +493,18 @@ answer citing a torn entry, a torn `[AS#n]` or a torn `[VD#n]` is carried `unmat
 is neither superseded, reopened nor swept, and the final report names each torn write found. This
 command removes none of them; the next `/brd-interview` run does.
 
+## Up to four to a screen
+
+The run puts the review's decisions to you up to four at a time. **Each keeps its own quotation, its own options and its own answer**; nothing on the screen answers two of them. Four quotations at once are easier to skim than one, so read each before you answer it.
+
+- **The order** is the package's: the questions by round and position, which go requirement by requirement, then the assumptions, the escalated findings, and what the customer said without being asked — on a requirement, on a decision of yours, on what is missing. Each question opens with its number, `8 of 26`.
+- **Two that bear on one another never share a screen**: two answers to one question, two that pull against each other, one that cites the other, one that drops a requirement the other is about, two that would reopen the same decision of yours. The later one waits for a later screen, so numbers can skip — 5, 6, 7, 9 — and its question then says what you answered to the first.
+- **Some stand alone**: an answer with the answers applied from it; a missing requirement, while the run asks whether an earlier review brought it; and a decision whose quotation is too long for the dialog, which is printed whole above its question.
+- **An answer settles its own question only.** Reject one, or send one back to the customer, and the others stand as you gave them. What an answer calls for — your reason for a rejection, the corrected row — is asked after the screen, one at a time. Words the run cannot read as an option put that one question again, alone.
+- **Typing `cancel` in any of them stops the walk**, and no answer on that screen counts.
+
+The contract walk (below) stays one answer at a time: you type each of its answers in from the document.
+
 ## An answer already given in a contract document
 
 A question held for the customer may already be answered in a document the customer issued or signed: a tender's conditions settle who owns a piece of work, a signed scope workbook settles what is in scope. Sending such a question in the next package asks the customer to repeat a term they have already committed to, and buries the questions still open. `--contract` records the answer instead, with no package sent and no review returned. A document your own side wrote, the minutes of a conversation and your team's own principles are not contract documents: none is an answer the customer gave. Nor is the customer's BRD itself, whose sentences are what the questions ask about.
@@ -578,7 +591,7 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   long as the image's bytes are unchanged.
 - **Phase 4 — the confirmation gate.** No `[CD#n]` is written while any decision the reader returned
   is unconfirmed (`BRD_RECONCILE_UNCONFIRMED`). The run says first how many decisions it will put, and
-  numbers them, since a walk cut short keeps nothing. Each question shows every row that gives the
+  numbers them, up to four to a screen ([*Up to four to a screen*](#up-to-four-to-a-screen)); a walk cut short keeps nothing. Each question shows every row that gives the
   answer, whole above the question where the dialog cannot hold it, any other decision it pulls against, and what confirming it does. The four values are
   `confirm`, `correct`, `reject` and `ask-the-customer`. A requirement the customer calls missing takes
   one of three — taken in as a `[CD#n]` with no `[BR#n]` of its own, recorded for a human, or rejected —

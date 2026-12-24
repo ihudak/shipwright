@@ -53,7 +53,7 @@ The bookstore run of October got its PRD right only because its agent read the r
 
 The record a row names decides where it goes:
 
-- **It says what the customer wants: a `[CD#n]`.** This is a requirement corrected, dropped or missing (section 4), a decision of ours rejected (section 6), an assumption (section 8), and today's answers (section 7). The operator confirms each beside its quotation, as today. A decision of ours that is rejected is **reopened**, so that the team takes it again in `/brd-interview`.
+- **It says what the customer wants: a `[CD#n]`.** This is a requirement corrected, dropped or missing (section 4), a decision of ours rejected (section 6), an assumption (section 8), and today's answers (section 7). The operator confirms each beside its quotation, as today, each a question of its own, up to four on one screen (2026-12-24, 14:59, below the questions). A decision of ours that is rejected is **reopened**, so that the team takes it again in `/brd-interview`.
 - **It disputes a fact, or a call that is ours to make about one: a flag.** No decision can settle what the code does. The flag holds the customer's words, and `/brd-interview` puts it to the team.
 - **It is a "not approved" verdict (section 2) or a blocker (section 10): it only holds the offer back.**
 
@@ -114,6 +114,8 @@ Batch 2 is the largest. It changes the confirmation walk and the freeze of the r
 8. **Does `/update-prd` mark in the register which decisions it took into the PRD, as `/create-prd` does?** It would write the register for the first time. Recommended: yes. Without it, the list of decisions no document has used yet, which `/create-prd` and `/brd-interview` print, is wrong after any update that takes in a new decision or one decided again.
 
 **After the approval, 2026-12-24, 12:21**, the maintainer answered three questions the review of the plan raised. (a) "why would a declined requirement show up again for confirmation? Such behavior looks like a bug": a correction or a drop stands until the customer says that the requirement holds after all, and `/brd-package` lists a requirement the customer dropped, or agreed not to have built, and asks nothing about it. So the prompt's review scope changes, and a corrected requirement is put as corrected, which answers the risk named above. (b) The reader runs on the Opus chain. (c) A customer's decision on a requirement that the PRD passes over blocks the PRD.
+
+**2026-12-24, 14:59: the fourth of the five properties that keep an inferred decision out of the register is reworded.** `/brd-reconcile` put every confirmation one at a time. The maintainer approved up to four on one screen: "Each keeps its own quotation and its own answer. The October review would need about 8 screens instead of 26. The downside is that people read four quotations at once less closely", and points that affect each other never share a screen. No bulk answer comes back. The contract walk stays one at a time.
 
 ---
 
