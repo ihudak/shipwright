@@ -115,21 +115,30 @@ refs it may not open, or one whose name it takes for no ref's, is not seen here 
 and drops refs/remotes/origin/HEAD, HEAD's branch, <base> and origin/<base> -- by full name, since git shortens
 refs/remotes/origin/HEAD to "origin" and shortens a ref another one shadows to "heads/..." or "remotes/..." -- and
 every ref whose short name is outside the branch class, ^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$, which is counted in
-names_outside_class and named nowhere. Of the rest, newest first, it examines at most 60, and keeps each whose object
+names_outside_class and named nowhere. Of the rest, newest first, it examines at most 2,000, and keeps each whose object
 id is a full object name, ^[0-9a-f]{40}([0-9a-f]{24})?$, that is not merged into the base and whose backlog differs
-from its merge base's (or that shares no merge base with the base), stopping once it has kept 20. A kept ref's backlog
+from its merge base's (or that shares no merge base with the base), stopping once it has kept 200. A kept ref's backlog
 is read by its object id with `git cat-file`, at most 1 MiB, and tested as check tests one. An entry absent there, or
 a ref with no backlog, is not moved. A backlog over 1 MiB, out of shape, recorded in the tree as anything but a
 regular file (a symbolic link's blob is its target's name, never a file), holding one of the ids twice, or giving one
 a status outside ^[a-z][a-z-]{0,31}$ -- or a ref git cannot answer for -- makes the ref unreadable. A unit is moved on
 a ref where its status there differs from its status in the working backlog, which must be in shape and hold each --id
-exactly once. With --own-moves it is moved only where the ref changed that status itself: where the status there also
-differs from the unit's status in the backlog at the ref's merge base with the base, so that a branch cut before the
-unit moved on the base, still holding the older status, moves nothing. That backlog is read by its object id within a
-kept ref's limits, and one those limits make unreadable makes the ref unreadable; no backlog there, or no entry for
-the unit, is a status that differs; and a ref sharing no merge base with the base is compared as without the flag.
-Without it a merge base's backlog is compared with the ref's by tree entry alone, never read. The flag does not change
-how the base or the local <base> is read. moved holds a whole-call budget of 240 seconds, its clock started with the
+exactly once -- save that a ref `git merge-base --is-ancestor <oid> HEAD` exits 0 for moves nothing, HEAD holding every
+commit of it, as of this branch's own older copy on origin. With --own-moves it is moved only where the ref changed
+that status itself: where the status there also differs from the unit's status in the backlog at the ref's merge base
+with the base, so that a branch cut before the unit moved on the base, still holding the older status, moves nothing.
+That backlog is read by its object id within a kept ref's limits, and one those limits make unreadable makes the ref
+unreadable; no backlog there, or no entry for the unit, is a status that differs; and a ref sharing no merge base with
+the base is compared as without the flag. And with the flag a ref that landed moves nothing, though a clone keeps it
+and a squash or a rebase leaves it no ancestor of the base: no unit is moved on it whose status there the base has held
+since that merge base, in a backlog of the base's first-parent line, `git log --first-parent --raw --no-abbrev
+--format= -n 200 <merge base>..<base oid> -- <the backlog>`, each read within a kept ref's limits. What of that line
+git does not give, what those limits make unreadable, and what lies past its 200 newest commits that changed the
+backlog hide no move: the ref is named as one that did not land. A limit: an open branch that gives a unit a status the
+base took since that branch left it, by another branch, and left again, moves it nowhere -- a capture from a folder,
+say, beside one landed and taken back; an interactive capture is seen by its record all the same. Without it a merge
+base's backlog is compared with the ref's by tree entry alone, never read. The flag does not change how the base or the
+local <base> is read. moved holds a whole-call budget of 240 seconds, its clock started with the
 verb: its calls up to the listing, four or five -- `rev-parse --show-toplevel`, HEAD's symbolic-ref, the base's
 rev-parse, made twice where origin/<base> does not resolve, and the listing -- take the 30-second timeout alone, and
 every git call after the listing -- the status read's, and under --records the records read's (below) -- is checked
@@ -1319,8 +1328,9 @@ BACKLOG_NAME = "docs-backlog.yml"
 BACKLOG_PATH = BACKLOG_DIR + "/" + BACKLOG_NAME
 SHAPE_CAP = 8 * 1024 * 1024  # bytes: a larger backlog is out of shape, too-large
 REF_CAP = 1024 * 1024  # bytes: a larger backlog on a ref is unreadable
-EXAMINE_CAP = 60  # refs examined at most, newest first
-READ_REFS_CAP = 20  # refs kept and read at most
+EXAMINE_CAP = 2000  # refs examined at most, newest first
+READ_REFS_CAP = 200  # refs kept and read at most
+BASE_LINE_CAP = 200  # commits: those of the base's own line moved --own-moves reads at most for one merge base, newest first
 GIT_TIMEOUT = 30  # seconds, every git call
 # seconds: moved's whole call, its clock started with the verb; checked before each git call it makes after its ref
 # listing, the --records read's among them, it makes none past it (F2-D5)
@@ -2464,6 +2474,7 @@ def cmd_check(top, forms=False):
 # ---- moved ----
 
 ABSENT, ERROR, BAD = "absent", "error", "bad"
+RAW_RE = re.compile(rb"^:[0-7]{6} ([0-7]{6}) [0-9a-f]+ ([0-9a-f]+) ", re.M)  # one of `log --raw`: the new side's mode and id
 FILE_MODES = (b"100644", b"100755")
 # On _clock()'s clock, time.monotonic(): until, MOVED_BUDGET's deadline, while moved reads after its listing;
 # records, RECORDS_BUDGET's, while its --records read reads the other worktrees and the refs; worktrees, half
@@ -2580,12 +2591,11 @@ def _read_blob(top, entry, cap=REF_CAP):
     return ERROR if data is None else data
 
 
-def _ref_blob(top, base_oid, oid, with_base=False):
+def _ref_entries(top, base_oid, oid):
     """None where the ref is not kept: merged into the base, no backlog in its tree, or the same backlog as its merge
-    base's. ERROR, or _read_blob's BAD, where it is kept and cannot be read. Otherwise the backlog's bytes, at most
-    REF_CAP of them, read by object id. With with_base, a kept ref's answer is a pair: that answer, and the backlog's
-    tree entry at the ref's merge base with the base -- ABSENT where there is no merge base, or no backlog in its tree.
-    _Spent where the budget ends first."""
+    base's. ERROR where it is kept and git cannot say. Otherwise (the backlog's tree entry, the object id of the ref's
+    merge base with the base, or None where there is none, and the backlog's tree entry there -- ABSENT where there is no
+    merge base, or no backlog in its tree). _Spent where the budget ends first."""
     if not OBJECT_ID_RE.fullmatch(oid):
         return ERROR
     r = _mgit(top, "merge-base", "--is-ancestor", oid, base_oid)
@@ -2608,8 +2618,7 @@ def _ref_blob(top, base_oid, oid, with_base=False):
             return ERROR
         if mb_entry == entry:
             return None
-    blob = _read_blob(top, entry)
-    return (blob, mb_entry) if with_base else blob
+    return entry, mb_oid, mb_entry
 
 
 def _statuses(blob, ids):
@@ -2629,6 +2638,32 @@ def _statuses(blob, ids):
         if hits:
             got[uid] = hits[0].keys["status"].value.text
     return got
+
+
+def _statuses_at(top, entry, ids, seen):
+    """_statuses of the backlog at a tree entry, read to REF_CAP. `seen`, one read's own, keeps each answer by the blob's
+    object id, since many refs, and many commits of the base's line, hold one backlog."""
+    mode, kind, blob = entry
+    if mode not in FILE_MODES or kind != b"blob":
+        return None
+    if blob not in seen:
+        seen[blob] = _statuses(_read_blob(top, entry), ids)
+    return seen[blob]
+
+
+def _landed(top, base_oid, fork, ids, seen):
+    """{id: each status the unit had in a backlog the base's own line has held since `fork`, a ref's merge base with it}:
+    what a ref that landed gave the base, whether by a merge commit, by a squash or rebased. The line is the base's first
+    parents, its BASE_LINE_CAP newest commits that changed the backlog. A backlog that cannot be read adds nothing, nor
+    does a line git does not give, so that a ref counts as if it had not landed."""
+    r = _mgit(top, "log", "--first-parent", "--raw", "--no-abbrev", "--format=", "-n", str(BASE_LINE_CAP),
+              fork + ".." + base_oid, "--", BACKLOG_PATH)
+    held = {}
+    for m in RAW_RE.finditer(r[1]) if r is not None and r[0] == 0 else ():
+        got = _statuses_at(top, (m.group(1), b"blob", m.group(2).decode("ascii")), ids, seen)
+        for uid, status in (got or {}).items():
+            held.setdefault(uid, set()).add(status)
+    return held
 
 
 def _by_order(tip, own, differ):
@@ -3237,21 +3272,21 @@ def _moved_read(top, base, ids, own_moves, records, own, head_ref, base_oid, bas
                 members.append((base, local_oid))
             take(base, answer)
     unread = []  # the index in remaining of each ref unreadable names
+    seen, lines = {}, {}  # _statuses_at's, and _landed's answers by merge base
     for k, (oid, name) in enumerate(remaining):
         if examined == EXAMINE_CAP or kept == READ_REFS_CAP:
             break
         try:
-            got = _ref_blob(top, base_oid, oid, own_moves)
-            theirs = at_base = None
-            if got is not None:
-                blob, mb_entry = got if own_moves and got is not ERROR else (got, ABSENT)
-                theirs = _statuses(blob, ids)
+            got = _ref_entries(top, base_oid, oid)
+            theirs, at_base, fork = None, {}, None
+            if got is not None and got is not ERROR:
+                entry, fork, fork_entry = got
+                theirs = _statuses_at(top, entry, ids, seen)
                 # With --own-moves a ref moves a unit only where it changed the unit's status itself: the status at
                 # its merge base, read as the ref's own backlog is read, is the other status it must differ from. No
                 # backlog there, or no entry for the unit, differs from any status.
-                at_base = {}
-                if theirs is not None and mb_entry is not ABSENT:
-                    at_base = _statuses(_read_blob(top, mb_entry), ids)
+                if own_moves and theirs is not None and fork_entry is not ABSENT:
+                    at_base = _statuses_at(top, fork_entry, ids, seen)
         except _Spent:  # the budget ended before this ref was read: more counts it and every ref after it
             break
         examined += 1
@@ -3262,9 +3297,19 @@ def _moved_read(top, base, ids, own_moves, records, own, head_ref, base_oid, bas
             unreadable.append(name)
             unread.append(k)
             continue
-        for uid, status in theirs.items():
-            if status != own[uid] and status != at_base.get(uid):
-                moved.setdefault(uid, []).append(name)
+        moves = [uid for uid, status in theirs.items() if status != own[uid] and status != at_base.get(uid)]
+        try:  # what HEAD holds already is no move, nor, with --own-moves, is what the base has held since the ref left it
+            in_head = _mgit(top, "merge-base", "--is-ancestor", oid, "HEAD") if moves else None
+            if in_head is not None and in_head[0] == 0:
+                moves = []
+            if moves and own_moves and fork is not None:
+                if fork not in lines:
+                    lines[fork] = _landed(top, base_oid, fork, ids, seen)
+                moves = [uid for uid in moves if theirs[uid] not in lines[fork].get(uid, ())]
+        except _Spent:  # the budget ended before either was told: the ref counts, and the next one ends the read
+            pass
+        for uid in moves:
+            moved.setdefault(uid, []).append(name)
     found = None
     if records:  # every ref past the drops, to RECORDS_REFS_CAP, whether or not the status read's caps stopped it
         found, members_unread, refs_unread = _records(top, members, every_ref, odd, ids)
@@ -10377,19 +10422,20 @@ def case_absent_not_moved(tmp):
 
 
 def case_twenty_cap(tmp):
+    """Under READ_REFS_CAP 20, of 22 refs that each move U-001 the 20 newest are read, and more counts the other two."""
     top = _repo(tmp, MINI)
     _branch_with(top, "b00", DRAFTED)
     tree = _fx(top, "rev-parse", "b00^{tree}").strip()
     main_oid = _fx(top, "rev-parse", "main").strip()
     for k in range(1, 22):
         _fx(top, "branch", "b%02d" % k, _fx(top, "commit-tree", tree, "-p", main_oid, "-m", "b%02d" % k).strip())
-    res = _moved_ok(top, "U-001")
+    res = _with("READ_REFS_CAP", 20, lambda: _moved_ok(top, "U-001"))
     _eq((res["read"], res["more"], len(res["moved"]["U-001"]), res["unreadable"]), (20, 2, 20, []))
 
 
 def case_examined_cap(tmp):
     """70 in-class refs, none qualifying -- 35 merged into the base, 35 not merged whose backlog is the merge base's,
-    newest first -- so 60 are examined, none kept."""
+    newest first -- so under EXAMINE_CAP 60, 60 are examined, none kept."""
     top = _repo(tmp, MINI)
     main_oid = _fx(top, "rev-parse", "main").strip()
     _fx(top, "switch", "-q", "-c", "side")
@@ -10402,7 +10448,7 @@ def case_examined_cap(tmp):
     _fx(top, "branch", "-q", "-D", "side")
     for k in range(70):
         _fx(top, "update-ref", "refs/heads/m%02d" % k, main_oid if k % 2 else side_oid)
-    _eq(_moved_ok(top, "U-001"), {"moved": {}, "unreadable": [], "read": 0, "more": 10, "names_outside_class": 0})
+    _eq(_with("EXAMINE_CAP", 60, lambda: _moved_ok(top, "U-001")), {"moved": {}, "unreadable": [], "read": 0, "more": 10, "names_outside_class": 0})
 
 
 def case_no_base(tmp):
@@ -11077,6 +11123,192 @@ def case_own_moves_merge_base_unreadable(tmp):
         _eq(_moved_ok(top, "U-001", own_moves=True), _moved_json({}, unreadable=["docs/w-u-001"], read=1),
             name + " with the flag")
         _eq(_moved_ok(top, "U-001"), _moved_json({"U-001": ["docs/w-u-001"]}, read=1), name + " without it")
+
+
+def _own_refs(top, uid="U-001"):
+    """The refs moved --own-moves names for `uid`, none of them a base's."""
+    return _moved_ok(top, uid, own_moves=True)["moved"].get(uid, [])
+
+
+def _land(top, name, how):
+    """The branch `name` landed on main as a host lands a pull request: by a merge commit, by a squash, or its commits
+    rebased. The branch stays, as it does in a clone nothing prunes; HEAD ends on main."""
+    _fx(top, "switch", "-q", "main")
+    if how == "merge":
+        _fx(top, "merge", "-q", "--no-ff", "-m", "merge " + name, name)
+    elif how == "squash":
+        _fx(top, "merge", "-q", "--squash", name)
+        _fx(top, "commit", "-qm", "squash " + name)
+    else:
+        _fx(top, "cherry-pick", "main.." + name)
+
+
+def _unit_step(top, name, status, how=None):
+    """A branch `name` cut from main whose one commit gives U-001 `status`; main moves on; then the branch landed `how`,
+    or, where that is None, left open."""
+    _branch_with(top, name, _units(("U-001", status), ("U-002", "missing")))
+    _note(top, "main moves on after " + name)
+    if how is not None:
+        _land(top, name, how)
+
+
+def _own_moves_landed(tmp, how):
+    """E9-1: U-001 captured, drafted and verified, each by a branch of its own landed `how`, then marked stale, verified
+    again and marked again: at no point does --own-moves name a landed branch, whose move main has held since. An open
+    branch's move is named beside them, and so is every landed one without the flag, where it is no ancestor of main."""
+    top = _repo(tmp, _units(("U-001", "missing"), ("U-002", "missing")))
+    _unit_step(top, "docs/capture", "captured", how)
+    _unit_step(top, "docs/write", "drafted", how)
+    _eq(_own_refs(top), [], "a capture and a draft landed")
+    _unit_step(top, "docs/verify", "verified", how)
+    _commit_units(top, "a person marks it", ("U-001", "stale"), ("U-002", "missing"))
+    _eq(_own_refs(top), [], "marked stale")
+    _unit_step(top, "docs/again", "verified")
+    _eq(_own_refs(top), ["docs/again"], "an open branch that verifies it again")
+    _land(top, "docs/again", how)
+    _commit_units(top, "a person marks it again", ("U-001", "stale"), ("U-002", "missing"))
+    _eq(_own_refs(top), [], "marked stale twice")
+    landed = ["docs/again", "docs/capture", "docs/verify", "docs/write"]
+    _eq(sorted(_moved_ok(top, "U-001")["moved"].get("U-001", [])), [] if how == "merge" else landed, "without the flag")
+
+
+def case_own_moves_landed_merge(tmp):
+    _own_moves_landed(tmp, "merge")
+
+
+def case_own_moves_landed_squash(tmp):
+    _own_moves_landed(tmp, "squash")
+
+
+def case_own_moves_landed_rebase(tmp):
+    _own_moves_landed(tmp, "rebase")
+
+
+def case_own_moves_reopened(tmp):
+    """E9-1: a landed branch that goes on moves the unit where it gives it a status main has not held since that branch
+    left it; one that changes a page alone, main having marked the unit since, moves nothing."""
+    for how in ("merge", "squash", "rebase"):
+        top = _repo(tmp, _units(("U-001", "missing"), ("U-002", "missing")), how)
+        _unit_step(top, "docs/write", "drafted", how)
+        _commit_units(top, "a person marks it", ("U-001", "stale"), ("U-002", "missing"))
+        _fx(top, "switch", "-q", "docs/write")
+        _note(top, "the page alone")
+        _fx(top, "switch", "-q", "main")
+        _eq(_own_refs(top), [], how + ": a page edit alone")
+        _fx(top, "switch", "-q", "docs/write")
+        _commit_units(top, "the branch goes on", ("U-001", "verified"), ("U-002", "missing"))
+        _fx(top, "switch", "-q", "main")
+        _eq(_own_refs(top), ["docs/write"], how + ": the branch verifies its page")
+
+
+def case_own_moves_discarded(tmp):
+    """E9-1: an open branch that takes a landed capture back is named; landed too, neither it nor the capture's branch
+    is; and a second capture, open, is, though main held the first. A limit, which the docstring gives: an open branch
+    that gives the unit a status main has held since that branch left it, and left again, is not named."""
+    for how in ("merge", "squash", "rebase"):
+        top = _repo(tmp, _units(("U-001", "missing"), ("U-002", "missing")), how)
+        _branch_with(top, "docs/other", _units(("U-001", "captured"), ("U-002", "missing")))
+        _unit_step(top, "docs/capture", "captured", how)
+        _unit_step(top, "docs/discard", "missing")
+        _eq(_own_refs(top), ["docs/discard"], how + ": an open discard")
+        _land(top, "docs/discard", how)
+        _eq(_own_refs(top), [], how + ": the discard landed; docs/other is the limit")
+        _unit_step(top, "docs/second", "captured")
+        _eq(_own_refs(top), ["docs/second"], how + ": a second capture")
+
+
+def case_moved_ref_in_head(tmp):
+    """E9-1: a branch HEAD holds every commit of moves nothing, with --own-moves or without: the branch's own older copy
+    on origin, after a commit that was not pushed, and a local branch this one was cut from. One commit HEAD lacks
+    counts as before."""
+    top, _ = _cloned(tmp, _units(*THREE))
+    _fx(top, "switch", "-q", "-c", "docs/u1")
+    _commit_units(top, "captured", ("U-001", "captured"), *THREE[1:])
+    _fx(top, "push", "-q", "origin", "docs/u1")
+    _fx(top, "switch", "-q", "-c", "docs/u1-page")
+    _commit_units(top, "drafted, not pushed", ("U-001", "drafted"), *THREE[1:])
+    for own in (False, True):
+        _eq(_moved_ok(top, "U-001", own_moves=own), _moved_json({}, read=2), "each held by HEAD, own_moves=%s" % own)
+    _fx(top, "switch", "-q", "docs/u1")
+    _note(top, "a commit HEAD lacks")
+    _fx(top, "switch", "-q", "docs/u1-page")
+    for own in (False, True):
+        _eq(_moved_ok(top, "U-001", own_moves=own), _moved_json({"U-001": ["docs/u1"]}, read=2),
+            "one HEAD does not hold, own_moves=%s" % own)
+
+
+def case_own_moves_base_line_unread(tmp):
+    """E9-1: what cannot be read of the base's own line hides no move: where git does not answer for it, where it does
+    not give one of its backlogs, or where the commit that landed the branch lies past BASE_LINE_CAP, a landed branch is
+    named, as every one was before that line was read. Each backlog is read once however many refs and commits hold it."""
+    top = _repo(tmp, _units(("U-001", "missing"), ("U-002", "missing")))
+    _unit_step(top, "docs/capture", "captured", "squash")
+    landed = _fx(top, "rev-parse", "main:" + BACKLOG_PATH).strip()
+    _commit_units(top, "a person takes it back", ("U-001", "missing"), ("U-002", "missing"))
+    _eq(_own_refs(top), [], "read")
+    _eq(_with("BASE_LINE_CAP", 1, lambda: _own_refs(top)), ["docs/capture"], "past the cap")
+    real, calls = _git, []
+    for what, test in (("log", lambda a: a[0] == "log"), ("its backlog", lambda a: a[:2] == ("cat-file", "blob"))):
+        def git(top_, *args, test=test):
+            return (128, b"") if test(args) else real(top_, *args)
+        _true(_with("_git", git, lambda: _moved(top, "U-001", own_moves=True))[0] == 0, "%s failing: exit 0" % what)
+    _eq(_with("_git", lambda top_, *a: (128, b"") if a[0] == "log" else real(top_, *a), lambda: _own_refs(top)),
+        ["docs/capture"], "git does not give the line")
+    _branch_with(top, "docs/x", _units(("U-001", "drafted"), ("U-002", "missing")))
+    for k in range(3):  # each holds docs/x's backlog, cut from another commit
+        _note(top, "main moves on %d" % k)
+        _branch_with(top, "docs/x%d" % k, _units(("U-001", "drafted"), ("U-002", "missing")))
+
+    def counted(top_, *args):
+        calls.append(args)
+        return real(top_, *args)
+    _eq(sorted(_with("_git", counted, lambda: _own_refs(top))), ["docs/x", "docs/x0", "docs/x1", "docs/x2"], "four drafts")
+    blobs = [a[2] for a in calls if a[:2] == ("cat-file", "blob")]
+    held = {b: blobs.count(b) for b in blobs}
+    _eq([n for b, n in held.items() if n > 1 and b != _fx(top, "rev-parse", "main:" + BACKLOG_PATH).strip()], [],
+        "each backlog read once")
+    _true(landed in held, "the landed capture's among them")
+
+
+def case_own_moves_landed_by_a_merge_of_it(tmp):
+    """E9-1: a branch squashed onto another, whose merge commit main then takes, has landed, whatever log.diffMerges says a
+    log shows of a merge."""
+    top = _repo(tmp, _units(("U-001", "missing"), ("U-002", "missing")))
+    _unit_step(top, "docs/capture", "captured")
+    _fx(top, "switch", "-q", "-c", "release", "main")
+    _fx(top, "merge", "-q", "--squash", "docs/capture")
+    _fx(top, "commit", "-qm", "squash docs/capture")
+    _fx(top, "switch", "-q", "main")
+    _fx(top, "merge", "-q", "--no-ff", "-m", "merge release", "release")
+    _commit_units(top, "a person takes it back", ("U-001", "missing"), ("U-002", "missing"))
+    for way in ("off", "combined", "separate"):
+        _fx(top, "config", "log.diffMerges", way)
+        _eq(_own_refs(top), [], way)
+
+
+def case_moved_past_landed_refs(tmp):
+    """E9-2: 70 landed branches newer than an open one that drafts U-001 do not hide it: 35 merged, 35 landed by a squash,
+    which are no ancestors of main; nor do 21 whose landed commit moved another unit."""
+    top = _repo(tmp, _units(("U-001", "missing"), ("U-002", "missing")))
+    base = _fx(top, "rev-parse", "main").strip()
+    _branch_with(top, "docs/tree", _units(("U-001", "drafted"), ("U-002", "missing")))
+    _branch_with(top, "docs/tree2", _units(("U-001", "missing"), ("U-002", "captured")))
+    trees = [_fx(top, "rev-parse", name + "^{tree}").strip() for name in ("docs/tree", "docs/tree2", "main")]
+    _fx(top, "branch", "-q", "-D", "docs/tree", "docs/tree2")
+
+    def ref(name, tree, date):
+        oid = _fx(top, "commit-tree", tree, "-p", base, "-m", name, date=date).strip()
+        _fx(top, "update-ref", "refs/heads/" + name, oid)
+    ref("docs/open", trees[0], 1700000000)
+    for k in range(70):
+        if k % 2:
+            _fx(top, "update-ref", "refs/heads/feat/m%02d" % k, base)
+        else:
+            ref("feat/s%02d" % k, trees[2], 1700000001 + k)
+    _eq(_moved_ok(top, "U-001", own_moves=True), _moved_json({"U-001": ["docs/open"]}, read=1), "70 landed")
+    for k in range(21):
+        ref("docs/s%02d" % k, trees[1], 1700000100 + k)
+    _eq(_moved_ok(top, "U-001", own_moves=True), _moved_json({"U-001": ["docs/open"]}, read=22), "21 on the backlog")
 
 
 def case_own_moves_unchanged_without_flag(tmp):
@@ -11906,6 +12138,8 @@ def case_moved_budget_spent(tmp):
                        ("merge-base --all", lambda c: c[:2] == ("merge-base", "--all")),
                        ("a ref's merge base", lambda c: c[0] == "merge-base" and not c[1].startswith("--")),
                        ("the reflog", lambda c: c[:2] == ("reflog", "show")),
+                       ("a ref's test against HEAD", lambda c: c[:2] == ("merge-base", "--is-ancestor") and c[3] == "HEAD"),
+                       ("the base's line", lambda c: c[0] == "log"),
                        ("the local main's rev-parse", lambda c: c[0] == "rev-parse")):
         _true(any(test(c) for c in calls), "the sweep's fixture reaches " + what)
     _true(sum(c[:2] == ("merge-base", "--is-ancestor") for c in calls) >= 4,
@@ -19300,10 +19534,10 @@ def case_moved_records_merged_ref_left_out(tmp):
 
 def case_moved_records_unkept_ref_seen(tmp):
     """docs/u's backlog is its merge base's, so moved does not keep it and read counts it not; its record is listed
-    all the same. Past moved's 20-kept cap and its 60-examined cap, it reads every ref moved lists past its drops,
-    merged ones left out: r21, among the first 60, and r59, past them, are both listed, and examined counts the 62 not
-    merged, none unread (F3-D1). R11b: one whose tree git cannot read, past where moved stopped, is listed unreadable by
-    its own name."""
+    all the same. Past the status read's caps, here 20 kept and 60 examined, it reads every ref moved lists past its
+    drops, merged ones left out: r21, among the first 60, and r59, past them, are both listed, and examined counts the 62
+    not merged, none unread (F3-D1). R11b: one whose tree git cannot read, past where moved stopped, is listed unreadable
+    by its own name."""
     top = _repo(tmp, _units(("U-2", "missing")))
     _fx(top, "switch", "-q", "-c", "docs/u")
     _commit_record(top, "U-2", "docs/u: U-2's record, the backlog as it was")
@@ -19326,10 +19560,12 @@ def case_moved_records_unkept_ref_seen(tmp):
         _fx(top, "update-ref", "refs/heads/r%02d" % k, commit)
     for name in ("m0", "m1"):  # merged, at main's own commit, newer than every r: the first two refs listed
         _fx(top, "update-ref", "refs/heads/" + name, main_oid)
-    res = _moved_ok(top, "U-2")
+    def capped(thunk):
+        return _with("READ_REFS_CAP", 20, lambda: _with("EXAMINE_CAP", 60, thunk))
+    res = capped(lambda: _moved_ok(top, "U-2"))
     _eq((res["read"], res["more"]), (20, 64 - 22), "moved kept 20, and stopped")
     r59 = {"ref": "r59", "ahead": True}
-    _eq(_moved_records(top, "U-2"), _recs({}, {"U-2": [{"ref": "r21", "ahead": True}, r59]}, 62))
+    _eq(capped(lambda: _moved_records(top, "U-2")), _recs({}, {"U-2": [{"ref": "r21", "ahead": True}, r59]}, 62))
     # R11b: r21's tree, past the point moved stopped and behind the two merged refs, cannot be read: it is named by
     # itself, never by the ref at its place among those read, and listed though moved never examined it.
     r21, real = _fx(top, "rev-parse", "r21").strip(), _git
@@ -19338,7 +19574,7 @@ def case_moved_records_unkept_ref_seen(tmp):
         if args == ("ls-tree", "-z", "--full-tree", r21, "--", REC_TREE_PATH + "U-2.yml"):
             return 128, b""
         return real(top_, *args)
-    code, out, err = _with("_git", git, lambda: _moved(top, "U-2", records=True))
+    code, out, err = capped(lambda: _with("_git", git, lambda: _moved(top, "U-2", records=True)))
     _eq((code, err), (0, ""), "r21's ls-tree failing: the read goes on")
     got = _obj(out)
     _eq((got["unreadable"], got["read"], got["more"], got["records"]),
@@ -19780,12 +20016,12 @@ def _counting(real, expire_at=None, sleep_on=None, sleep=0, clock=None):
 
 def case_moved_records_past_sixty(tmp):
     """F3-D1: --records reads every ref past its drops, not the first 60: of 61 refs, the 61st newest, r060, holds
-    U-2's record, and it is listed, every ref counted in examined, none unread. The status read keeps its caps: it
-    examines 60 and counts the 61st in more."""
+    U-2's record, and it is listed, every ref counted in examined, none unread. The status read keeps its own caps: under
+    EXAMINE_CAP 60 it examines 60 and counts the 61st in more."""
     top = _repo(tmp, _units(("U-2", "missing")))
     _ref_run(top, 61, (60,), "U-2")
     _eq(_moved_records(top, "U-2"), _recs(refs={"U-2": [{"ref": "r060", "ahead": True}]}, examined=61))
-    _eq(_moved_all(top, "U-2")["more"], 1, "the status read's caps stand")
+    _eq(_with("EXAMINE_CAP", 60, lambda: _moved_all(top, "U-2"))["more"], 1, "the status read's caps stand")
 
 
 def case_moved_records_cap_counted(tmp):
@@ -20777,7 +21013,8 @@ def case_moved_records_caps_pinned(tmp):
     """R5: batch 1's constants, batch 2's and batch 3's hold the plan's values, and the status read's caps and the
     per-call timeout stand."""
     _eq((MOVED_BUDGET, REFLOG_CAP, RECORDS_REFS_CAP, RECORDS_BUDGET), (240, 100, 2000, 20), "batch 1's constants")
-    _eq((EXAMINE_CAP, READ_REFS_CAP, GIT_TIMEOUT), (60, 20, 30), "the status read's caps, and GIT_TIMEOUT")
+    _eq((EXAMINE_CAP, READ_REFS_CAP, BASE_LINE_CAP, GIT_TIMEOUT), (2000, 200, 200, 30),
+        "the status read's caps, and GIT_TIMEOUT")
     _eq((NAV_FILE_CAP, NAV_RUN_CAP, NAV_ENTRY_ROOM), (262144, 20, 8192), "batch 2's constants")
     _eq((DRAFTS_FILE_CAP, DRAFTS_TOTAL_CAP), (1048576, 16777216), "batch 3's constants")
     _eq((PAGE_CONV_PAGES, PAGE_CONV_LINES, PAGE_CONV_BYTES, PAGE_BODY_CAP), (200, 256, 65536, 2 * DRAFTS_TOTAL_CAP),
@@ -23922,7 +24159,9 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_edit_not_a_repository, case_edit_undo, case_bad_args, case_page_path_hidden_segment,
          case_root_form_program,
          case_own_moves_open_draft_branch, case_own_moves_real_move, case_own_moves_no_merge_base,
-         case_own_moves_merge_base_unreadable, case_own_moves_unchanged_without_flag, case_own_moves_bad_args,
+         case_own_moves_merge_base_unreadable, case_own_moves_landed_merge, case_own_moves_landed_squash,
+         case_own_moves_landed_rebase, case_own_moves_reopened, case_own_moves_discarded, case_moved_ref_in_head,
+         case_own_moves_base_line_unread, case_own_moves_landed_by_a_merge_of_it, case_moved_past_landed_refs, case_own_moves_unchanged_without_flag, case_own_moves_bad_args,
          case_base_merge_commit, case_base_squash_branch_deleted, case_base_own_draft_not_moved,
          case_base_reset_on_branch_not_moved, case_base_criss_cross_every_merge_base, case_base_shallow_unknown,
          case_base_orphan_unknown, case_base_fork_backlog_unreadable,
