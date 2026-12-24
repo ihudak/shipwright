@@ -230,7 +230,9 @@ Anything else in that difference — an edit by hand, another session's write, w
    (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §5, *The review comes back the way the
    bundle went out*) — which step 6a finds once the gate has run. Either way the operator says which
    file is the review, by naming it here or by confirming the one step 6a found, because a file this
-   command took on its own would be a file nobody submitted as the customer's answer. **Every command
+   command took on its own would be a file nobody submitted as the customer's answer. **A quoted path
+   is one token**, here and in `--sent`: read it with its quotes dropped and a leading `~/` as the home
+   directory, and carry its absolute form from here on. **Every command
    that names this file or a `--sent` path, here and in every later phase, single-quotes the path,
    each `'` it holds written `'\''`**: the name is the customer's, and inside double quotes a `$(` or a
    backtick in it would run. Given and not a readable file → stop:
@@ -500,8 +502,8 @@ Anything else in that difference — an edit by hand, another session's write, w
    and keep each entry in one of those folders whose name is exactly that one, with eight digits for
    the date. That is a lookup in one folder's listing by one fixed name built from a key this run
    already holds — never a pattern widened to whatever looks like a review.
-   - **None on `<default-ref>`** → fetch `origin`'s branches, best-effort, its failure ignored
-     (`git -C "$SPECS_PATH" fetch --quiet origin >/dev/null 2>&1` — the preflight fetched only the default branch — its output discarded (`workflows-core:session-hygiene` §7: where the server refuses a credential that origin's URL carries in its user part, git prints that credential whole, and this plugin ships no redaction of git's text)),
+   - **None on `<default-ref>`** → fetch `origin`'s branches, best-effort, its failure or timeout ignored
+     (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 30 git -C "$SPECS_PATH" fetch --quiet origin >/dev/null 2>&1`, by `workflows-core:bounded-run` — the preflight fetched only the default branch — its output discarded (`workflows-core:session-hygiene` §7: where the server refuses a credential that origin's URL carries in its user part, git prints that credential whole, and this plugin ships no redaction of git's text)),
      then look for the same name, in the same folders, on every other branch of `origin`
      (`git -C "$SPECS_PATH" for-each-ref --format='%(refname)' refs/remotes/origin`, leaving out
      `refs/remotes/origin/HEAD` and the default branch's own ref, each listed as above) and in the
@@ -612,7 +614,7 @@ reader = importlib.util.module_from_spec(loaded)
 loaded.loader.exec_module(reader)
 review = os.fsencode(review)
 review = review[2:] if review.startswith(b"./") else review
-if not re.fullmatch(r"[0-9a-f]{40}", m) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", ref, re.ASCII) or ".." in ref:
+if not re.fullmatch(r"[0-9a-f]{40}([0-9a-f]{24})?", m) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", ref, re.ASCII) or ".." in ref:
     out("status: invalid")  # a value the program does not take: nothing is read
     sys.exit(0)
 try:
@@ -799,8 +801,9 @@ EOF
 7a. **Check lineage, before step 8 reads.** Execute `Skill(skill: "workflows-core:reference", args: "document-lineage upstream-check")`
     §6 with `docs` = this folder's `grounding/code-grounding.md` and `grounding/design-grounding.md`,
     each where it is on `<default-ref>` — a `--sent` slice may never have been grounded — and
-    `output` = `decisions.md` where it is on disk. Where `docs` is empty there is nothing to check,
-    and the Final report says `Lineage: current`. **The register's own links are never asked
+    `output` = `decisions.md` where it is on disk. Where `docs` is empty nothing is checked, and the
+    Final report says `Lineage: not checked — no grounding on <default-ref>`, or, on a specs tree that is
+    no git repository, `Lineage: not checked — no specs repository`. **The register's own links are never asked
     about**, and **this command records no lineage of its own**: it freezes the customer's answers
     and never re-reads a decision against the grounding — a re-grounding since the register was
     written is `/product-workflows:brd-interview`'s to revise (*A decision the re-grounding moved*)
@@ -2684,8 +2687,8 @@ needs a human*. The bundle copy is never rewritten either way.
 2. **A dated snapshot** — `self-review-<YYYYMMDD>.md`, `customer-review-prompt-<YYYYMMDD>.md`,
    `customer-delivery-note-<YYYYMMDD>.md`, `interview/round-<N>.md`, anything under
    `bundle-<YYYYMMDD>/` or under `customer-sent-<YYYYMMDD>/`, an earlier
-   `reconciliation-<YYYYMMDD>.md`. **Never rewritten.** The next
-   phase says what happens instead and why.
+   `reconciliation-<YYYYMMDD>.md`. **Never rewritten**, so the row is `refused-with-reason`: the file
+   records what was sent, asked or found on its date. The next phase says what happens instead and why.
 3. **`brd/source/` and `brd/source-external/`** — the customer's own document and every file
    captured with it, images included. **Never touched at all** (D11,
    `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1.1). A correction to the source is a defect
