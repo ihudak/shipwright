@@ -8,18 +8,21 @@ allowed-tools: Read, Edit, Glob, Grep, Bash, Skill
 # Documentation frontmatter conventions
 
 Apply when creating or editing `.md` pages under any `spaces[].content_root` declared by
-the applicable docs profile. Three conventions, all in the
+the applicable docs profile. A file under a `spaces[].snippet_root` inside one is no page,
+and takes none of them: a snippet is inlined into a page that has its own frontmatter. Three conventions, all in the
 page's YAML frontmatter, applied in the same pass: changelog entries, self-hosted-docs
 owners, and the core metadata fields.
 
 ## 0. Read the profile redacted
 
-An in-repo profile, `<top>/.dev-workflows/docs-profile.yml` (`<top>` the docs repository's work-tree top level), is read for its `spaces[].content_root` and `frontmatter.owners_spaces`. A profile an earlier release wrote can record a `source_repos[].origin` with a credential in its user part, and a read of the profile prints it. So before every read of an in-repo profile — with the Read tool or any other — redact it as `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`'s *Redact before reading* says: one call, `Skill(skill: "workflows-core:origin-url", args: "--profile '<top>/.dev-workflows/docs-profile.yml'")`, the path single-quoted, each `'` it holds written `'\''`, never typing a recorded value into any command, and print the credential line it prints, as it stands. **Where the call exits non-zero, or the skill cannot run, never read the profile:** print the call's line, or that the profile could not be checked for a credential, naming the profile, which the operator rids of the user part by hand, and apply none of these conventions to that repository's pages until it has been. Where the call rewrote the profile — it printed that line — the rewrite stays in the working tree: say that the profile was rewritten without the user part, for the operator to commit. The built-in default profile records no `origin` and is read as it stands.
+An in-repo profile, `<top>/.dev-workflows/docs-profile.yml` (`<top>` the docs repository's work-tree top level), is read for its `spaces[].content_root` and `snippet_root` and its `frontmatter.owners_spaces`. A profile an earlier release wrote can record a `source_repos[].origin` with a credential in its user part, and a read of the profile prints it. So before every read of an in-repo profile — with the Read tool or any other — redact it as `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`'s *Redact before reading* says: one call, `Skill(skill: "workflows-core:origin-url", args: "--profile '<top>/.dev-workflows/docs-profile.yml'")`, the path single-quoted, each `'` it holds written `'\''`, never typing a recorded value into any command, and print the credential line it prints, as it stands. **Where the call exits non-zero, or the skill cannot run, never read the profile:** print the call's line, or that the profile could not be checked for a credential, naming the profile, which the operator rids of the user part by hand, and apply none of these conventions to that repository's pages until it has been. Where the call rewrote the profile — it printed that line — the rewrite stays in the working tree: say that the profile was rewritten without the user part, for the operator to commit. The built-in default profile records no `origin` and is read as it stands.
 
 ## 1. Changelog (changed existing pages only)
 
 For every **changed existing** page (NOT brand-new pages — first publish uses the
-`published` timestamp instead), prepend a `changelog:` entry dated **today**:
+`published` timestamp instead — nor a page whose frontmatter holds `unit:` while a run
+of `/docs-verify` or another backlog command edits it, whose own brief forbids an
+entry), prepend a `changelog:` entry dated **today**:
 
 1. Get today's date: run `date +%F` (yields `YYYY-MM-DD`, two-digit month).
 2. Prepend the entry as the **first** list item under `changelog:` (newest first):

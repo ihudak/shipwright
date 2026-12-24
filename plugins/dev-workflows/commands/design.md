@@ -392,7 +392,7 @@ grill depth / sections / review scale by tier). Wait for each batch before the n
   > "Scan this repo for the brief:
   >
   > repo_path:     <resolved absolute path for this repo from Phase 3>
-  > repo_url_slug: <repo slug, e.g. "cluster">
+  > repo_url_slug: <repo slug, e.g. "cluster"; left out for a path the person named>
   > capability_themes:
   >   [themes derived from the specification; where this repository's change is deployed, also the deploy-surface themes below]
   > context: |
@@ -424,7 +424,7 @@ Handle per-repo status after the batch returns:
 - `DIRTY_TREE` — escalate per the `Dirty working tree` rule in
   `workflows-core:escalation-rules`.
 - `REFRESH_BLOCKED` — escalate per the `Refresh blocked` rule in
-  `workflows-core:escalation-rules`. On a read by ref — the session's repository, the refresh lines built for its dispatch carrying `read_default_by_ref` — *Continue with current local state* does what `workflows-core:scan-refresh` §6 says.
+  `workflows-core:escalation-rules`. On a read by ref — the session's repository, the refresh lines built for its dispatch carrying `read_default_by_ref` — *Continue with current local state* does what `workflows-core:scan-refresh` §6 says. Where the dispatch *Continue with current local state* makes is refused too, return to the Phase 3 strict gate for that repo, as for `REPO_MISSING`.
 - `prep.read_only: true` — not a failure. The scan ran at `prep.scanned_ref`. Escalate per the `Read-only mount — ref stale or diverged` rule in `workflows-core:escalation-rules` **only** when `prep.ref_committed_at` is more than 14 days old or `prep.head_divergence.ahead > 0`; otherwise proceed silently and cite evidence at `prep.scanned_ref`.
 - **A read by ref whose fetch failed** — `prep.read_only: false`, `prep.refreshed: false`, and `prep.refresh_note` naming the failed fetch — not a failure, and nothing is asked: per `workflows-core:scan-refresh` §6, the Final report's `Read by ref:` line for that repository says that the scan read a stale default ref, and names the failure.
 

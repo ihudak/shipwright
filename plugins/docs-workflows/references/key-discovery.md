@@ -44,6 +44,7 @@ literal .docstack
 glob    *.md
 glob    **/_snippets/**
 glob    **/mkdocs.yml
+glob    **/mkdocs.yaml
 glob    **/mkdocs.*.yml
 glob    **/docusaurus.config.[jt]s
 glob    **/docusaurus.config.[cm]js

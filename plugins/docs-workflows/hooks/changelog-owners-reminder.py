@@ -23,7 +23,13 @@ segments anywhere in the path, and . matches nothing. A root that is no relative
 with -, as ./-x does, matches nothing, as backlog-run.md section 3 refuses it. A path
 holding a segment that opens with . -- .github/, .dev-workflows/, .vitepress/, a
 dot-file; below the root, under the built-in profile -- is no page, as that section's
-page-path class refuses one, so it matches no root either.
+page-path class refuses one, so it matches no root either. Nor is a file under a
+snippet_root inside a content root: a snippet is inlined into a page that has
+frontmatter of its own. Where the two roots are one, each file there counts as a page.
+
+A page whose frontmatter holds unit:, one the documentation backlog's commands write, is
+asked for no changelog entry: the brief of a run that edits it forbids one
+(references/docs-iteration/unit-brief.md).
 
 The payload is read as bytes and decoded as UTF-8, never by the locale's codec, and
 changelog-owners-reminder.sh runs this script with python3 -I -X utf8 so that the file
@@ -52,34 +58,39 @@ def _today():
 
 
 def _first_changelog_date(fm):
+    listed = re.search(r"^changelog:\s*\[\s*[\"']?(\d{4}-\d{2}-\d{2})\b", fm, re.M)
+    if listed:
+        return listed.group(1)
     in_block = False
     for line in fm.splitlines():
-        if re.match(r"^changelog:\s*$", line):
+        if re.match(r"^changelog:\s*(#.*)?$", line):
             in_block = True
             continue
         if in_block:
-            item = re.match(r"^\s*-\s*(\d{4}-\d{2}-\d{2})\b", line)
+            item = re.match(r"^\s*-\s*[\"']?(\d{4}-\d{2}-\d{2})\b", line)
             if item:
                 return item.group(1)
-            if line.strip() and not line.lstrip().startswith("-"):
+            if line.strip() and not line.lstrip().startswith(("-", "#")):
                 return None
     return None
 
 
 def _owners(fm):
-    present = bool(re.search(r"^owners:\s*$", fm, re.M))
+    listed = re.search(r"^owners:\s*\[([^\]]*)\]", fm, re.M)
+    if listed:
+        return True, {x.strip().strip("\"'") for x in listed.group(1).split(",") if x.strip()}
+    present = False
     found = set()
-    in_block = False
     for line in fm.splitlines():
-        if re.match(r"^owners:\s*$", line):
-            in_block = True
+        if re.match(r"^owners:\s*(#.*)?$", line):
+            present = True
             continue
-        if in_block:
+        if present:
             item = re.match(r"^\s*-\s*(\S+)", line)
             if item:
-                found.add(item.group(1))
+                found.add(item.group(1).strip("\"'"))
                 continue
-            if line.strip() and not line.lstrip().startswith("-"):
+            if line.strip() and not line.lstrip().startswith(("-", "#")):
                 break
     return present, found
 
@@ -155,10 +166,29 @@ def _under(path, root, top):
             and not any(s.startswith(".") for s in segs))
 
 
+def _page_of(path, space, top):
+    """Whether the edited file is a page of the space: under its content root, and not
+    under a snippet root that lies inside that root."""
+    if not _under(path, space["content_root"], top):
+        return False
+    pages, snippets = _root_form(space["content_root"]), _root_form(space.get("snippet_root", ""))
+    inside = snippets not in (None, pages) and (pages == "." or snippets.startswith(pages + "/"))
+    return not (inside and _under(path, snippets, top))
+
+
+def _fields(line):
+    """The id, content_root and snippet_root a line of the spaces list gives, in block
+    form or in a one-line { } mapping, each in quotes or bare."""
+    flow = re.match(r"^\s*-\s*\{", line)
+    lead, bare = (r"[{,]\s*", r"[^\"'\s,{}]+") if flow else (r"^\s*(?:-\s+)?", r"[^\"'\s]+")
+    found = re.finditer(lead + r"(id|content_root|snippet_root):\s*(?:\"([^\"]*)\"|'([^']*)'|(" + bare + "))", line)
+    return {m.group(1): m.group(2) or m.group(3) or m.group(4) or "" for m in found}
+
+
 def _spaces(start):
-    """([(space_id, content_root)], top) from the applicable profile, top the
-    directory holding the found profile's .dev-workflows/, or None for the built-in
-    default. Tolerant line scan."""
+    """([{id, content_root, snippet_root where given}], top) from the applicable profile,
+    top the directory holding the found profile's .dev-workflows/, or None for the
+    built-in default. Tolerant line scan."""
     found = _profile_path(start)
     fpath = found or _builtin_profile()
     top = os.path.dirname(os.path.dirname(found)) if found else None
@@ -169,23 +199,22 @@ def _spaces(start):
             lines = fh.readlines()
     except (OSError, UnicodeDecodeError):
         return [], top
-    out, cur, in_spaces = [], None, False
+    out, dash, column, in_spaces = [], "", 0, False
     for ln in lines:
-        if re.match(r"^spaces:\s*$", ln):
+        if re.match(r"^spaces:\s*(#.*)?$", ln):
             in_spaces = True
             continue
         if in_spaces and re.match(r"^[a-z_]+:", ln):
             break
         if not in_spaces:
             continue
-        m = re.match(r"^\s*-\s*id:\s*[\"']?([\w.-]+)", ln)
-        if m:
-            cur = m.group(1)
-            continue
-        m = re.match(r"^\s*content_root:\s*[\"']?([^\"'\s]+)", ln)
-        if m and cur:
-            out.append((cur, m.group(1)))
-    return out, top
+        item = re.match(r"^(\s*)-\s+", ln)
+        if item and (not out or item.group(1) == dash):
+            dash, column = item.group(1), len(item.group(0))
+            out.append(_fields(ln))
+        elif out and not item and len(ln) - len(ln.lstrip()) == column:  # a key of the space, never of a list or a mapping inside it
+            out[-1].update(_fields(ln))
+    return [s for s in out if s.get("id") and s.get("content_root")], top
 
 
 def _owners_spaces(start):
@@ -200,9 +229,9 @@ def _owners_spaces(start):
     m = re.search(r"^\s*owners_spaces:\s*\[([^\]]*)\]", text, re.M)
     if m:
         return [x.strip().strip("\"'") for x in m.group(1).split(",") if x.strip()]
-    m = re.search(r"^\s*owners_spaces:\s*$((?:\n\s+-\s*.+)+)", text, re.M)
+    m = re.search(r"^\s*owners_spaces:\s*(?:#.*)?$((?:\n\s+-\s*.+)+)", text, re.M)
     if m:
-        return [x.strip().lstrip("-").strip().strip("\"'") for x in m.group(1).strip().splitlines()]
+        return re.findall(r"^\s*-\s*[\"']?([^\"'\s#]+)", m.group(1), re.M)
     return []
 
 
@@ -235,7 +264,7 @@ def main():
     if not path.endswith(".md"):
         return
     spaces, top = _spaces(path)
-    matched = [sid for sid, root in spaces if _under(path, root, top)]
+    matched = [s["id"] for s in spaces if _page_of(path, s, top)]
     if not matched:
         return
     needs_owners = bool(set(matched) & set(_owners_spaces(path)))
@@ -250,7 +279,7 @@ def main():
 
     issues = []
     have = _first_changelog_date(fm) or "none"
-    if have != _today() and _tracked_modified(path):
+    if have != _today() and not re.search(r"^unit:", fm, re.M) and _tracked_modified(path):
         issues.append(
             "changelog: newest entry is %s, expected an entry dated %s"
             % (have, _today())
