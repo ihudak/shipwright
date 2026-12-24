@@ -91,9 +91,9 @@ done
 # --- helpers -------------------------------------------------------------
 emit_model_routing() {
     echo "Model routing: classify task as SIMPLE / MODERATE / SIGNIFICANT / HIGH-RISK before planning."
-    echo "  SIGNIFICANT / HIGH-RISK -> plan with risk-planner (Opus), code-review (Opus)"
-    echo "  BEFORE running tests; /implement also sends MODERATE work to code-review,"
-    echo "  with no risk-planner. Invoke each by subagent_type — Agent(subagent_type:"
+    echo "  SIGNIFICANT / HIGH-RISK -> code-review (Opus) BEFORE running tests, and in"
+    echo "  /implement and /upgrade a plan with risk-planner (Opus) first; /implement also"
+    echo "  sends MODERATE work to code-review. Invoke each by subagent_type — Agent(subagent_type:"
     echo "  dev-workflows:risk-planner) and Agent(subagent_type: dev-workflows:code-review)"
     echo "  — each frontmatter-pinned to Opus, so add no model: override unless"
     echo "  --enforce-model is set."

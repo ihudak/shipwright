@@ -264,8 +264,12 @@ any finding a decided `[VD#n]` or `[CD#n]` the will-change rule did not hold res
 `/brd-interview` reopens it, naming the successor findings as the cause, unless every superseded
 finding has a successor — a later finding on the same requirement (or, for a design finding tied
 to no requirement, on the same frames), grounded against the same repository or frame set — and each successor carries the verdict its superseded finding carried,
-kept on that finding as `prior_verdict`, and the horizon that finding carried; a finding it rests
-on that was not superseded stands as cited. A `/prd-ground --rebaseline` pass is not the only run
+kept on that finding as `prior_verdict`, and the horizon that finding carried, and is not marked
+inconclusive where that finding was not; a finding it rests
+on that was not superseded stands as cited. On a requirement a revised document reworded, whose
+findings any `/prd-ground` run supersedes, only `CONFIRMED` before and after confirms, and a
+decision that lacks only successors owed by repositories that run left out waits for them. A
+`/prd-ground --rebaseline` pass is not the only run
 that supersedes: any `/prd-ground` run whose verifier contradicts an on-file finding — one an
 earlier run wrote — supersedes it too, appending a successor that carries the verifier's verdict
 rather than rewriting it in place, and so does any run that moves an on-file finding's horizon,
@@ -350,7 +354,7 @@ the same three edges with the same labels, into the same three commands.
 ## Parameters
 
 One row per command, derived from its own argument parsing — the flags below are exactly what each
-command accepts. The first six rows are the
+command accepts beside the three run flags. The first six rows are the
 route; the last three are the handover the diagram draws, shown in their BRD-route form only —
 each of those three also has a keyed form that this route never uses.
 
@@ -363,8 +367,8 @@ each of those three also has a keyed form that this route never uses.
 | `/brd-package` | `<BRD-KEY>` | `--depends-on <BRD-KEY>…` | Only a slice is packaged — a root stops with `BRD_PACKAGE_ROOT_LEVEL`. `--depends-on` is repeatable; a mistyped key is warned and dropped, never fatal |
 | `/brd-reconcile` | `<BRD-KEY> [@<review-file>]` | `--sent <path>…`, `--free-text`, `--contract` | Only a slice is reconciled — a root stops with `BRD_RECONCILE_ROOT_LEVEL`. The review is a path you give, or the one committed beside the bundle, once you confirm it; `--contract` takes none |
 | `/create-prd` | `<SLICE-KEY>` | `--lean`/`--hybrid`/`--full`, `--no-docs`, `--docs <path>`, `@<path>` (extra grounding, never the seed) | A `BRD-` container is refused. Offered only where the slice's claimed rows leave none `unallocated` and one `covered-here`, and no `prd.md` is written. Defaults to `--full`. `--from-prd` is refused |
-| `/create-ard` | `<SLICE-KEY>` | `--no-docs`, `--docs <path>` | Refuses a `BRD-` container and a slice failing its ledger tests. Offered where they pass and any `prd.md` is landed; goes on with none, stops on one unlanded. One address (`CREATE_ARD_ONE_ADDRESS`) |
-| `/specify` | `<SLICE-KEY>` | `--no-docs`, `--docs <path>` | Refuses a `BRD-` container, and a slice failing its ledger tests. Offered as `/create-ard` is. One address; a second token stops it (`SPECIFY_ONE_ADDRESS`) |
+| `/create-ard` | `<SLICE-KEY>` | `--no-docs`, `--docs <path>`, `--no-arch` | Refuses a `BRD-` container and a slice failing its ledger tests. Offered where they pass and any `prd.md` is landed; goes on with none, stops on one unlanded. One address (`CREATE_ARD_ONE_ADDRESS`) |
+| `/specify` | `<SLICE-KEY>` | `--no-docs`, `--docs <path>`, `--no-arch` | Refuses a `BRD-` container, and a slice failing its ledger tests. Offered as `/create-ard` is. One address; a second token stops it (`SPECIFY_ONE_ADDRESS`) |
 
 `--no-docs` and `--docs <path>` appear together on two of the six **route** rows and mean the same
 thing on both: turn off, or point at another root, the optional grounding on shipped product

@@ -32,7 +32,7 @@ Loaded with `.claude/rules/gates.md`, whose `paths:` it shares and which it cont
 
 ### Check 21
 
-**Check 21 gates install-time code**: every install command in `ITC_PLUGIN_REL`'s three install references, two agents and two commands — each code span and each command of a chained line on its own, prose included — carries its ecosystem's flag — npm, pnpm, yarn, pip, pipenv, uv and Composer, each named with its flag in check 21's header comment in `scripts/check-docs.sh` — and never `:all:` for no-binary; none at all fails as vacuous.
+**Check 21 gates install-time code**: every install command in `ITC_PLUGIN_REL`'s three install references, two agents and two commands — each code span and each command of a chained line on its own, prose included — carries its ecosystem's flag — npm, pnpm, yarn, pip, pipenv, uv and Composer, each named with its flag in check 21's header comment in `scripts/check-docs.sh`, npm's install and its ci with two: `--ignore-scripts` and `--allow-git=none` — and never `:all:` for no-binary; none at all fails as vacuous.
 
 ### Checks 22 to 29
 
