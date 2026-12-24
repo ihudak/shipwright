@@ -20,7 +20,7 @@ It classifies as **MODERATE**: each changed page is read once, on Opus unless `-
 
 With no unit id, the run looks at every finished page, and at every *What's new* page that is `drafted`. With one or more, it looks at those pages alone, which is also how you reach the pages past the twenty a run reads.
 
-**The first argument is a path where it could not be a unit id.** A unit id is 1 to 64 letters, digits, `.`, `_` or `-`, and opens with a letter or a digit, so `./docs` and `/workspace/docs` are paths, and `docs` is an id. Write a relative path with `./` in front.
+**The first argument is a path where it could not be a unit id.** A unit id is 1 to 64 letters, digits, `.`, `_` or `-`, and opens with a letter or a digit, so `./docs` and `/workspace/docs` are paths, and `docs` is an id. Write a relative path with `./` in front, and a path that holds a space in quotes.
 
 All three run flags apply. `--skip-costs` (or `WORKFLOWS_SKIP_COSTS`) skips Phase 8's cost entry; see [Session cost](../reference/session-cost.md). `--skip-feedback` (or `WORKFLOWS_SKIP_FEEDBACK`) narrows Phase 6 to real defects; see [Session feedback](../reference/session-feedback.md#bugs-only---skip-feedback). `--enforce-model=<model>` (or `WORKFLOWS_ENFORCE_MODEL`) pins every agent the run dispatches to one model.
 
