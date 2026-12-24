@@ -201,9 +201,9 @@ def _delete(item, got):
     if not got["command"] or got["at"] not in (None, item["repo_path"]) or got.get("first"):
         return None
     root = word(item["repo_path"])
-    away = "" if not got["at"] else "git -C %s switch --detach && " % root if got.get("detach") else (
-        "git -C %s switch --no-overwrite-ignore %s%s && " % (  # else git switch writes over what git ignores
-            root, "--no-recurse-submodules " if got["alone"] else "", item["default"]))
+    alone = "--no-recurse-submodules " * got["alone"]
+    away = "" if not got["at"] else "git -C %s switch --detach %s&& " % (root, alone) if got.get("detach") else (
+        "git -C %s switch --no-overwrite-ignore %s%s && " % (root, alone, item["default"]))  # what git ignores stays too
     return "%sgit -C %s branch -D %s" % (away, root, item["branch"])
 
 
