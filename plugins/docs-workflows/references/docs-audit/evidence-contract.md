@@ -8,7 +8,7 @@ Consumed by `/docs-audit` (its `--refresh` reconciliation, §3), by `/docs-write
 
 The page-`type` vocabulary and the audience split this file crosses are `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/coverage-model.md`'s (§3); the `units[].walkthrough` field and the `status` a verification pass moves are `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/backlog-format.md`'s (§1 and §3). Neither is restated here.
 
-Its entry points, so a command can say which part it is executing: **the interface** (§1), **the three kinds** (§2), **the marked-claim rule** (§3), **the walkthrough file** (§4), and **execution** (§5).
+Its entry points, so a command can say which part it is executing: **the interface** (§1), **the three kinds** (§2), **the marked-claim rule** (§3), **the walkthrough file** (§4), and **execution** (§5). A program of `/docs-capture` cuts §4 out of this file by its headings, so exactly one line here opens `## 4. ` and exactly one opens `## 5. `.
 
 ---
 
@@ -99,6 +99,8 @@ captures:
 **The action vocabulary is closed: `navigate`, `click`, `type`, `select`, `wait`, and nothing else.** It is closed because it is the half a driver has to implement, and a vocabulary a writer may extend is one no driver can claim to support. A step that needs something outside it is a step the walkthrough cannot express, and that is a finding rather than a licence to invent a sixth verb.
 
 `target` is a string where the action names a location (`navigate`), and an object identifying an element otherwise — `{ label: "Add item" }` in the example. **`expect.kind` is deliberately not closed**, because what a step asserts depends on what the page shows; a driver that meets a kind it does not implement records the step `blocked` with the kind named (§5), which is the honest outcome and not a failure of the walkthrough.
+
+**`unstated`**, alone in an `expect`, says that the account a capture was composed from names nothing that followed the step's act. It is no word for a page, and a person walking the step answers `confirmed` where the act was taken.
 
 `captures[].slot` names a placeholder the writer leaves in the page, which the image a person took fills — placed by `/docs-verify`'s walk, or by `/docs-capture` before the page is drafted. **Where that image then lives is a profile field, not a law** — `images.policy` in `references/docs-profiles/docs-profile-schema.md` — and nothing about the slot changes with it.
 
