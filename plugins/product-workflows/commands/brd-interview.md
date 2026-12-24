@@ -1901,7 +1901,9 @@ changed finding is, and raised in the next round opened, once every round is clo
   of its `evidence` that does not read `SUPERSEDED`, as it stands, and every successor of one that does (*A superseded finding's
   successors*, above), each with its verdict and horizon. For a `[C]` those are its
   `- **Findings:**` line;
-- **quotes every `Reopened <YYYYMMDD>:` paragraph on the record** as context, with what the record
+- **quotes every `Reopened <YYYYMMDD>:` paragraph on the record** as context — and, for each `[CD#n]` one
+  names, followed to the record that replaced it, and each other `decided` `[CD#n]` a `- **Frozen:**` line
+  of this slice names against it, that record's `statement` and quoted words — with what the record
   chose, so whoever answers sees what was decided, what reopened it, and why it is asked again —
   and, for a record whose basis moved, names the decision it was applied from and how that decision
   moved, which the reopen this run writes will say;

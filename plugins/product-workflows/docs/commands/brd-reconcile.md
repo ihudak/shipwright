@@ -298,7 +298,7 @@ review agrees is not built, so that the next package does not ask about it again
 A **customer decision that overturns an earlier customer decision** is handled like any other
 overturn, not left to mint a rival answer: the earlier `[CD#n]` is `superseded` where the new answer
 replaces it — answers its own question again, whatever it chooses, so the same option with a
-different reason replaces it too — naming it in a closing `Superseded <YYYYMMDD>: by [CD#m]`
+different reason replaces it too, or is their later word on the one requirement its question asked about — naming it in a closing `Superseded <YYYYMMDD>: by [CD#m]`
 paragraph, and moving nothing else — and `reopened` where it contradicts or constrains without
 replacing, which only a `decided` record can be. A record the will-change rule held `open` is
 superseded where an answer to its own question replaces it; one `open` for want of its reason is
@@ -457,7 +457,7 @@ Each answers one of six things, and is matched against what is on file for it.
 | an `[AS#n]` | every open assumption in the register |
 | an `[SR#n]` | a self-review finding `/brd-package` disposed `escalated-to-customer` |
 | a `[BR#n]` the slice claims | a row saying what the customer wants of it: section 4's `corrected` and `withdrawn`, or any other |
-| a `[VD#n]` | a row that rejects or amends one of your decisions, section 6's above all |
+| a `[VD#n]` | a row that rejects or amends one of your decisions, or accepts one you have decided again since |
 | a missing requirement | section 4's `missing` rows, and any other row that says the package left one out |
 
 `/brd-package` puts an escalated finding to the customer under its own `[SR#n]` rather than as a `[C]`,
@@ -645,7 +645,8 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   confirm. A slice whose reconciliation left such questions held closes them when you re-run
   `/brd-reconcile <KEY>` on the review it already took, passing its `customer-review-<date>.md`. That
   re-run skips every decision the earlier pass froze, and offers again every answer to a question it
-  froze nothing for. Its section-12 corrections are put again with every earlier pass's listing beside
+  froze nothing for, never one the customer declined; after a pass of an earlier release it also puts, for
+  the first time, each requirement the review corrects, drops or calls missing and each decision it rejects. Its section-12 corrections are put again with every earlier pass's listing beside
   each, since that earlier pass's record names no row by position: point each to the listing that
   applied or refused it, and it is reported already disposed; one matched to a deferral, or to none, is
   disposed again. A live record `open` for want of its reason is **completed**,
@@ -941,7 +942,7 @@ only in a report.
   naming the one route that gives it a row — a revised source document from the customer, intaken over
   the root BRD with [`/brd-intake`](brd-intake.md), which returns every row of the root's ledger to
   `unallocated`.
-- **It never edits `brd/source/`.** The customer's document stays immutable; an amendment stays in
+- **It never edits `brd/source/`.** The customer's document stays immutable; an amendment is a `[CD#n]`, and its text stays in
   the slice's returned review it came from, which the defect's `customer-amended <SLICE-KEY> <date>`
   resolution names where one is written — not where the same review withdrew the requirement, when
   the amendment is named for a person instead.

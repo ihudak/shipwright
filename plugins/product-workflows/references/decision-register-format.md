@@ -276,7 +276,7 @@ to `argumentation` beneath what the field already holds, reading `Superseded <YY
 — `[XD#m]` being the replacing record's id, `[VD#m]` or `[CD#m]`, bare, since a supersession is
 always by a record of the same BRD's `decisions.md`: a `[VD#n]` by the `[VD#m]` that answered its
 question put again, or by the `[CD#m]` a customer's answer replaced it with, a `[CD#n]` by the
-`[CD#m]` that answered its, and an `[AS#n]` by the `[CD#m]` that settles it (§7) — where the
+`[CD#m]` that answered its or by the customer's later word on the requirement it speaks of, and an `[AS#n]` by the `[CD#m]` that settles it (§7) — where the
 replacing record is of the other prefix it is still in the same file, which is what a bare id
 resolves against (below). **Superseding moves `status` to `superseded` and adds that
 paragraph; nothing else on the record moves** — it is neither a re-decision nor a reversion, so none
