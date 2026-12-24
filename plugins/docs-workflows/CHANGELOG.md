@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.63.2] — 2026-12-24
+
+Known defects, batch K5. With `workflows-core` 1.144.1; nothing stops where one side lags. None of it has been run live.
+
+### Security
+
+- **SECURITY: a token in the query of `origin`'s URL is no longer shown as part of a repository's name.** For `https://host/team/api.git?private_token=…` `/document` and `/release-notes` printed `api.git?private_token=…`, or the token's last part; the name is `api` now. A `?` or `#` in an SSH address or a path is part of the path, and stays. Where a web URL holds an `@` after its `?`, no name is printed, and the clone is passed over. The match of a clone to your docs profile and the look at where a pull request goes had the same fault. The search for a key's commits gives a clone the same name as the commands do, for every form of address, on GNU's `sed` and on BSD's.
+
+### Fixed
+
+- **`/document` and `/release-notes` ask nothing about a clone where the only uncommitted change is a walkthrough or a capture's record.**
+- **The scripts read a name that is not ASCII under the Chinese, Japanese and Korean locales too.** They started again in Python's UTF-8 mode since 1.56.0, but not where the encoding is GBK, Big5, EUC-JP or EUC-KR, which could not give the arguments back.
+
 ## [1.63.1] — 2026-12-24
 
 With `workflows-core` 1.144.0; nothing breaks where one side lags.

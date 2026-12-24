@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.79.2] — 2026-12-24
+
+Known defects, batch K5. With `workflows-core` 1.144.1; nothing stops where one side lags. None of it has been run live.
+
+### Security
+
+- **SECURITY: a token in the query of `origin`'s URL is no longer shown as part of a repository's name.** For `https://host/team/api.git?private_token=…` `/design`, `/ready` and `/conformance` printed `api.git?private_token=…`, or the token's last part; the name is `api` now. A `?` or `#` in an SSH address or a path is part of the path, and stays. Where a web URL holds an `@` after its `?`, no name is printed, and the clone is passed over. `workflows-core` 1.144.1 says where to look for a token an earlier run committed.
+
+### Fixed
+
+- **A file a run stops tracking stays untracked.** Where `/implement`, `/fix`, `/vuln` or `/upgrade` began on a tree with changes of yours, took a file out of git, kept it on disk and ignored it, such as `.env`, its commit put the file back into git, content and all. The commit now holds the removal. Where you had a staged change of your own, the removal stays staged beside it and the `Code repo:` line says so.
+- **The stash `/implement` and `/upgrade` offer leaves an uncommitted walkthrough or capture record where it stands**, in a repository that also holds its documentation. `/docs-verify` and `/docs-capture` take the answers in it up again.
+- **Beside a tag, or a branch of yours, named `origin/<name>`, the code commands read `origin`'s branch**: the base a branch is cut from, how far HEAD is behind it, and the base of the pull request.
+- **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: a run-state value, a check of changed files or a secret scan could miss its file. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
+
 ## [4.79.1] — 2026-12-24
 
 With `workflows-core` 1.144.0; nothing breaks where one side lags.

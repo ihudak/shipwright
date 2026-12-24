@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.144.1] — 2026-12-24
+
+Known defects, batch K5. With `dev-workflows` 4.79.2, `product-workflows` 3.111.2, `docs-workflows` 1.63.2 and `security-workflows` 0.15.1; `prose-style` 0.10.1 stands alone. Nothing stops where one side lags. None of it has been run live.
+
+### Security
+
+- **SECURITY: a token in the query of `origin`'s URL is no longer shown as part of a repository's name.** For `https://host/team/api.git?private_token=…` the command every plugin finds a clone's name by printed `api.git?private_token=…`, or the token's last part; the name is `api` now. A `?` or `#` in an SSH address or a path is part of the path, and stays. Where a web URL holds an `@` after its `?`, no name is printed, and the clone is passed over. `code-scanner`, the architecture links and the look at a GitLab `origin` had the same fault. **If a clone of yours has such an `origin`, look for the token** in the file names and texts the runs committed (a register's folder, `implementation.md`'s `repo:`, an ADR's `Origin` line), rotate it, and rename such a register folder to the plain name, or the next scan starts a new one.
+
+### Fixed
+
+- **The scripts read a name that is not ASCII under any locale.** Under one whose encoding is not UTF-8, as `de_DE.ISO-8859-1` or `zh_CN.GBK`, Python before 3.15 took `café` in a path or a title for other text: a lineage record, a run folder or a follow-up then did not match its file, or the script ended with an error. Each script now starts again in Python's UTF-8 mode there, with the arguments it was given. Under a UTF-8 locale, and on macOS, nothing changes.
+- **A scan no longer asks about a clone where the only uncommitted change is a walkthrough or a capture record**, and *Stash changes* leaves such a file where it stands. In a repository that holds the code and its documentation, these files are what a person answered in `/docs-verify` or `/docs-capture`; the stash took them out of sight, and the next run asked for all of it again.
+- **Beside a tag, or a branch of yours, named `origin/<name>`, a run reads `origin`'s branch** where it looks for the branch of a unit and brings it up to date. git takes the short name for the tag there.
+
 ## [1.144.0] — 2026-12-24
 
 Known defects, batch K7. With `dev-workflows` 4.79.1, `docs-workflows` 1.63.1 and `product-workflows` 3.111.1, which change one documentation page each or two; nothing breaks where one side lags. None of it has been run live.
