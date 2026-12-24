@@ -1061,7 +1061,7 @@ the round record*), and where the two disagree the dispositions win.
   will-change rule held, every `evidence` finding of which now reads `SUPERSEDED` and has a
   successor, none of them still `will-change`, or one resting on a superseded finding no successor
   will come to, or a plain `decided` record any `evidence` finding
-  of which reads `SUPERSEDED` and whose successors do not confirm its premise — **whenever that
+  of which reads `SUPERSEDED` and which that source's test reopens — **whenever that
   supersession happened**: a record whose findings a re-grounding superseded while an earlier round
   was still open was not put again by that round, and its supersession predating the last closure
   must not strand it — or a record *A decision reopened elsewhere* puts again: a `[VD#n]` or
@@ -1075,7 +1075,7 @@ the round record*), and where the two disagree the dispositions win.
   re-disposition is written (`decision-register-format.md` §8). **A change
   raises a question only where a source puts one**, and many do not: a `--rebaseline` pass
   supersedes every finding it re-grounds, shipped or not, so a pass whose successors confirm every
-  plain record they bear on, and leave every held record waiting on its prerequisite, changes the
+  plain record they bear on or leave it waiting, and leave every held record waiting on its prerequisite, changes the
   files and raises nothing — every such successor is *A decision the re-grounding moved*'s to say,
   and that source says nothing. A record moved to `reopened` raises its question through *A decision
   reopened elsewhere*, and one moved to `superseded` raises nothing. Any other status another
@@ -1098,7 +1098,7 @@ the round record*), and where the two disagree the dispositions win.
     since round `<highest>` was generated* where nothing did, or, where something did, each change and why it raised
     nothing (below); where the fallback found an anchor, add *compared at `<short-sha>`, the earliest commit holding round `<highest>`'s record as it stands on disk, which misses a grounding change committed before it or in it*, and where that commit itself changed a file under `grounding/` — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "<BRD-dir>" diff-tree --root -m --relative --no-commit-id --name-only -r <sha> 2>/dev/null` returns a path beginning `grounding/`, `<sha>` being the anchor, `<short-sha>` its abbreviated form, and `--relative` from `<BRD-dir>` what makes the paths this BRD's own and relative to its folder, a merge anchor included through `-m` — add *compared at `<short-sha>`, a commit that may postdate the record's write* after it: nothing git records tells a squash commit from an ordinary one, both having one parent, and a grounding change in the anchor itself is the one sign git does record that the grounding read there moved with the record rather than before it. Where no candidate matches, print *no commit on any ref holds round `<highest>`'s record as it stands on disk, so no finding change could be detected* in place of *nothing changed* where that would print, and beside the changes listed otherwise. Each change and why it raised
     nothing: a re-grounding as *re-grounded, nothing moved*, naming each plain record its successors
-    confirmed and each held record still waiting on its prerequisite — run the round-1 test below — every round being closed, all it
+    confirmed, each that waits, with the run it waits for, and each held record still waiting on its prerequisite — run the round-1 test below — every round being closed, all it
     can do here is report — and, **where no `decisions.md` is on file, write it as its header line
     alone** (*Write the register and the round record*): a BRD interviewed before this command wrote
     the register on every round, over rounds that recorded no decision, holds none, and
@@ -1421,8 +1421,9 @@ would have to state:
   repository settles the row; where that verdict is an absence finding's and a sibling's finding is
   neither an absence finding nor unsettled, the bullet above keeps it from raising a question there
   too. A row no repository settles raises **one** question, never one per repository, carrying
-  every finding on the row that could not settle it. A disputed `contradict`
-  whose two blind re-derivations disagree is the ordinary way to an `unprovable` outcome: it leaves
+  every finding on the row that could not settle it. A blind re-derivation
+  that could not settle what the finding settled is the ordinary way to an `unprovable` outcome, and two
+  that disagree on a disputed `contradict` another: each leaves
   the finding its verdict and evidence beside that outcome (`workflows-core:grounding-format` §8).
   Read off each finding's verdict and its `outcome` alike, never the verdict alone; a superseded
   finding neither raises nor settles anything here, its `outcome` standing as it was when it was
@@ -1556,7 +1557,9 @@ same to an on-file finding its verifier contradicts**, at the same commit: the f
 the same way, and a successor carrying the verifier's verdict, with the same `claim`, `commit` and
 `horizon`, is appended with the next id (`workflows-core:grounding-format` §8); **and to an on-file
 finding whose horizon or prerequisite its *Horizons* phase moves**, whose successor carries the same
-verdict and evidence and the new horizon (`workflows-core:grounding-format` §5). A record in
+verdict and evidence and the new horizon (`workflows-core:grounding-format` §5); **and to every
+finding on a requirement a revised document reworded**, whose successor answers the new words, or
+comes only with a later run where this one left its repository out (its Phase 8). A record in
 `decisions.md` **any one of whose `evidence` findings reads `SUPERSEDED`** rests, in that part, on
 ground no longer on file, and this source takes it — as a *held* record or as a *plain* one, told
 apart by the record's own fields below.
@@ -1680,9 +1683,23 @@ that as a test that did not pass.
   **It is reopened unless its successors confirm its premise, by this test and no other**, run
   **per superseded finding**: a superseded finding confirms only where it carries a
   `prior_verdict`, it has a successor, and every successor carries a `verdict` equal to that
-  `prior_verdict` and a `horizon` equal to the finding's own — which superseding leaves as it
-  stood. **The record is confirmed only where every superseded finding in its `evidence`
-  confirms**; one that does not reopens it. A finding of the list that does not read `SUPERSEDED`
+  `prior_verdict`, a `horizon` equal to the finding's own — which superseding leaves as it
+  stood — and, where the finding's own `outcome` is not `unprovable`, an `outcome` that is not
+  either: a successor its verifier could not settle confirms nothing. **Where the finding answers a
+  reworded requirement, that verdict is `CONFIRMED` besides**: any other states a correction, and the
+  new one corrects other words, so a person reads it. It answers one where its note, or that of a
+  finding on file that passes tests 1, 3 and 4 against it — its chain of successors — says
+  `the requirement was reworded`, as `/product-workflows:prd-ground` writes it. **The record is
+  confirmed only where every superseded finding in its `evidence` confirms**; one that does not
+  reopens it. **One kind of superseded finding fails nothing yet**: one that answers a reworded
+  requirement,
+  has no successor, and is in neither of the two cases above in which none will come. It has not been
+  ground on the new words, so no new finding has come to reopen anything. Where every superseded
+  finding not of this kind confirms, the record **waits**, standing as it is, and the final report
+  names it with each finding of this kind and the run that brings its successor:
+  `/product-workflows:prd-ground <BRD-KEY> --repos <each repository test 4 reads off them, separated
+  by commas>`, or, for a `[DG#n]`, the re-grounding its note names.
+  A finding of the list that does not read `SUPERSEDED`
   takes no part in the test and stands as cited. **Equal, not `current`**: a plain record may rest
   on one `current` finding and one `will-change` one, which §6 leaves `decided` because the
   `current` one is ground that holds (`decision-register-format.md` §6), and a pass run before the
@@ -1694,13 +1711,15 @@ that as a test that did not pass.
   it reads the grounding files alone: `prior_verdict` is the verdict the finding carried when it was
   superseded, which the superseding run writes into the block (`workflows-core:grounding-format` §2),
   so no register, round record or question entry is consulted for it. **Where a superseded finding
-  carries no `prior_verdict`, has no successor, or any successor carries another verdict or another
-  horizon, the record is reopened** — the question is put rather than a confirmation assumed. A
+  the record does not wait for carries no `prior_verdict` or has no successor, or has one that fails
+  a comparison above, the record is reopened** — the question is put rather than a confirmation
+  assumed. A
   finding superseded before `prior_verdict` existed carries none, so its prior verdict is unknown and
   the record resting on it is reopened; that prior verdict is never inferred from the finding's
   `notes`, nor from a `[C]` entry's `- **Findings:**` line, which records the verdicts a question
-  was put against and not the ones a supersession overwrote. **A record whose successors confirm raises
-  nothing, and nothing on it moves** — the ground was re-derived and came back as it stood.
+  was put against and not the ones a supersession overwrote. **A record whose successors confirm, or
+  that waits, raises nothing, and nothing on it moves** — the ground was re-derived and came back as
+  it stood, or has still to be.
   The reopen is written by the *Write the register and the round record* phase of the run that puts
   the question, and never before: `status: reopened`, and a closing `Reopened <YYYYMMDD>:` paragraph
   appended to its `argumentation` naming as its cause every successor of every superseded finding
@@ -1713,7 +1732,7 @@ that as a test that did not pass.
   next round opened.
 
 Such a record — a held one ready to be put again, a held one resting on a superseded finding
-no successor will come to, or a plain one its successors do not confirm — is
+no successor will come to, or a plain one the test above reopens — is
 a question that makes a new round askable (*Resolve the round*, the *Every round is closed*
 bullet), and **it is raised in the round this run opens**, one question per record, never in a round
 it resumes or re-opens — that round's question set is settled — and where this run works an open
@@ -1787,9 +1806,9 @@ decisions* phase, steps 1 and 3). A question put again and *deferred* keeps its 
 record stands as it is until the question is answered. **No other source raises a question on a
 successor this source has read** — a successor of a finding in the `evidence` of any held record,
 waiting or put again, or of any plain record any `evidence` finding of which reads `SUPERSEDED`,
-put again or confirmed — **whatever that successor's verdict and horizon**: which question such a
+put again, confirmed or waiting — **whatever that successor's verdict and horizon**: which question such a
 successor raises, if any, is this source's to say — the record's own, put again; none while a held
-record waits on its prerequisite; none where a plain record's successors confirm it. The *Round 1 is
+record waits on its prerequisite; none where a plain record's successors confirm it or it waits. The *Round 1 is
 generated from the grounding* bullets therefore pass such a successor over, the `will-change` one
 included, so the decision a question put again carries is never asked about twice.
 
@@ -4918,8 +4937,10 @@ that waits on an open round instead, with that round; every re-put `[V]` a resum
 *decided* from a re-decision a stopped run left standing, naming the record; every reopened record a
 propagation sweep reverted while its re-put `[V]` waited, answered here, with the new `[VD#n]` that
 superseded it; every held record waiting on its
-prerequisite, with the successor still `will-change` and the prerequisite it names; and every plain
-record whose successors confirmed it, which raised nothing; the count of decisions and assumptions still `consumed_by: none`
+prerequisite, with the successor still `will-change` and the prerequisite it names; every plain record that waits
+for a finding on a reworded requirement, with each superseded one still owed a successor and the run
+that brings it;
+and every plain record whose successors confirmed it, which raised nothing; the count of decisions and assumptions still `consumed_by: none`
 (`decision-register-format.md` §1); whether the round closed or stays open, and what it is waiting on;
 the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line) and cost path (or, under `--skip-costs`, the `Session cost: …` line); the `Phase handoff:` outcome line (`workflows-core:phase-handoff` §4.1); the
 `Specs repo:` outcome line (`workflows-core:specs-repo-git` §6); the next-step recommendation; and end with the
