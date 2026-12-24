@@ -956,13 +956,14 @@ hours.
 ## Phase 7 — Coverage from the ledgers
 
 Phase 6 step 1's `coverage` has carried out §14 rule 2 over the landed copies, for the slices this run
-includes. **Take the statement from the file it wrote**: `n` and `replaced`, the seven `counts`, and each
-entry of `rows` outside the first count, under its own, with its `id`, its `text` and its `reason`. Under
-each row name every entry of its `parts` and of its `questions`. Say of each included slice whose `traced`
-is false that *priced* means *taken on by it*, and name each slice left out with what it needs first,
-which Phase 3 and Phase 6 know and the script does not.
+includes. **Take the statement from the file it wrote**: `n` and `replaced`, the seven `counts`, and
+each entry of `rows` outside the first count, under its own, with its `id`, its `text` and its
+`reason`. Under each row name every entry of its `parts`, a story by its id and `title`, and of its
+`questions`. Say of each included slice whose `traced` is false that *priced* means *taken on by it*,
+and name each slice left out with what it needs first, which Phase 3 and Phase 6 know and the script
+does not.
 
-**Four things are this run's to settle, from the landed copies:**
+**Five things are this run's to settle, from the landed copies:**
 
 - **Each id under `undecided`** is in no count. Its `why` names the file that is not in the form the
   script reads, with the line where there is one. Read that file as it stands (a ledger by
@@ -970,9 +971,13 @@ which Phase 3 and Phase 6 know and the script does not.
   ledger's row cannot be read being *not readable*, and add it to its count and to N, or to the number
   replaced.
 - **An entry of `parts` that names a `story` and whose `whole` is false** is a line of section 20 that
-  does not open with the story's id. Where it names no part of the story, as one of a proposal written
-  before §4.1 fixed the form may, it leaves the story out whole. Where no other story under the row's
-  `stories` has a package then, the row is *not priced*, for that line's reason, and leaves the first
+  does not open with the story's id and title. Where it names no part of the story, as one of a
+  proposal written before §4.1 fixed the form may, it leaves the story out whole. Where no other story
+  under the row's `stories` has a package then, the row is *not priced*, for that line's reason, and
+  leaves the first count.
+- **An entry of a row's `loose`** is an open question that holds the row's id in another place than §14 rule
+  2 reads. Read it. Where it asks about the requirement, it stands under the row as its other questions do,
+  and a row that no story carries is then *not priced*, with the question as its reason, and leaves its
   count.
 - **The words.** A `reason` or a part that is a line of section 20 as it stands is cut to the reason, or
   to the part and its reason, in §11's words.
@@ -1153,11 +1158,12 @@ that file describes the archived revision and not this one.
    run does not go on to the review, nor hand off, while either list holds an entry.** The call
    failing — any non-zero exit — stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
-   **The statement and the notes are held to the script here too.** Read the file Phase 6 step 1 printed
-   last, and hold the document to it: N, the number replaced, the seven counts, each requirement under
-   its count with its reason, each part and each question under its row, and under each line its notes and
-   no other. What differs is put right from the file, save what Phase 7 settled by hand, and the run does
-   not go on to the review, nor hand off, while anything differs.
+   **The statement and the notes are held to the script here too.** Read the file Phase 6 step 1
+   printed last, and hold the document to it: the slices it gives as `included` are those of the
+   slices' table, or the command is run again; N, the number replaced, the seven counts, each
+   requirement under its count with its reason, each part and each question under its row, and under
+   each line its notes and no other. What differs is put right from the file, save what Phase 7 settled
+   by hand, and the run does not go on to the review, nor hand off, while anything differs.
 
    **What the customer must not meet is looked for here too** (§11):
 
@@ -1248,9 +1254,9 @@ less.
 
 **Every re-review this phase dispatches — after a `BLOCK`'s fix cycle, or taken at the unspent
 re-review offer before the handoff — is dispatched as step 2 dispatches the review, with the same
-`Sources:` line**, so it reads the copies the first review read, and so does every edit a review
-leads to. The landed copies' directory therefore stands until that offer is settled; Phase 11
-removes it.
+`Sources:` and `Coverage:` lines**, so it reads the copies the first review read, and so does every
+edit a review leads to. The landed copies' directory therefore stands until that offer is settled;
+Phase 11 removes it.
 
 ---
 
