@@ -274,7 +274,7 @@ none
   captured* marker below — and splits them three ways: `read`, the images this run dispatched to
   `figure-reader` and got a transcription back for; `reused from an earlier run`, the sections whose
   transcription it kept by content hash (below) without dispatching the image; and `not read`, the
-  images it dispatched that came back `read: false`. So the three add up to `captured`. **A re-used
+  images it dispatched that came back `read: false`, or for which no entry came back. So the three add up to `captured`. **A re-used
   section counts under `reused` whatever its *Read* line says** — that line still records whether a
   transcription exists — so `read 0 · reused 3` beside three `Read: yes` sections is a run that read
   nothing again, not a contradiction.
@@ -311,11 +311,13 @@ none
   this list, whose order is `figure-reader`'s rather than the diagram's, recovering nothing the
   notation did not keep.
 - **Read** is `yes`, or `no — <reason>` with `figure-reader`'s reason (`missing`, `not_an_image`,
-  `unreadable`); an image not read carries no transcription sections, only its header lines.
+  `unreadable`), or `no — unreadable, reading it failed` where no entry came back for the image
+  (`commands/brd-intake.md` Phase 2.5); an image not read carries no transcription sections, only its
+  header lines.
 - **Content hash** is the SHA-256 of the image's bytes. A later intake run keeps the section's
   **transcription** — Read, Content hash, Appearance, Depicts, and the Text/Annotations/Flow/Illegible
   subsections — verbatim wherever the hash still matches the file, and does not read that image
-  again; a hash that no longer matches is re-read and its transcription replaced. *Linked from* is
+  again, save one whose reading failed; a hash that no longer matches is re-read and its transcription replaced. *Linked from* is
   recomputed by the run every time, including for an image the current run did not capture
   (below), and so is *Rows*, save after an `EMPTY` read over an earlier intake's inventory, which
   keeps it (the *Rows* bullet).

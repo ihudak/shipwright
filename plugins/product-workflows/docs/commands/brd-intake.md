@@ -106,7 +106,7 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
 - **Your answer about what the document links.** Phase 1 walks every link first, read-only, and shows
   you what it found. Where anything lies outside the document's own folder it asks whether to capture
   it; where anything is neither markdown nor an image it asks you to convert it first
-  (`BRD_INTAKE_UNREAD_ATTACHMENTS` on *Stop*), because nothing reads such a file. Every run then
+  (`BRD_INTAKE_UNREAD_ATTACHMENTS` on *Stop*), because nothing reads such a file. A run then
   asks you to confirm: *Proceed with <folder>*, which it recommends, *Use a different key or path*,
   or *Cancel*. *Use a different key or path* asks for the other one, ends the run and prints the
   command to type with it.
@@ -238,9 +238,9 @@ slice's `/brd-reconcile`, which waits at its gate on the defect log.
   `BRD_INTAKE_DOCUMENT_NOT_COPIED`, naming the cause — a character in its file name that cannot be
   printed, for instance — and what cures it. A linked file that cannot be copied stops nothing: the
   link log names it.
-- **Phase 2.5 — `figure-reader`.** An image it returned nothing usable for is sent to it once more.
-  Where that fails too, the run stops with `BRD_INTAKE_DISPATCH_FAILED` and keeps the
-  transcriptions it has, so running the command again reads only the images still missing.
+- **Phase 2.5 — `figure-reader`.** An image it returned nothing usable for is sent to it once more, on
+  its own. Where that fails too, the image is recorded as unreadable and the run goes on: no image
+  stops it. The final report names each such image, and the next run over the folder tries it again.
 - **Phase 3 — `brd-reader`** (Opus, frontmatter-pinned; no override unless `--enforce-model`/`WORKFLOWS_ENFORCE_MODEL` enforces one). Extraction from the document, its
   linked markdown and the image transcriptions, which it reads and never changes, writing only its
   own result file: it proposes a `[BR#n]` row per requirement plus
@@ -254,7 +254,7 @@ slice's `/brd-reconcile`, which waits at its gate on the defect log.
   an earlier intake filled it changes nothing — the inventory, the defect log and the ledger stand
   as they were, since an empty read has not shown any requirement gone — and Phase 8 offers
   `/brd-split` only where a ledger row is still `unallocated`. `NOT_FOUND` stops the run and surfaces
-  the agent's exact message, and an agent that returns no usable result twice stops it with
+  the agent's exact message, and `brd-reader` returning no usable result twice stops it with
   `BRD_INTAKE_DISPATCH_FAILED`.
 
   **The inventory's coverage of its own source is then checked, both directions, from what the run
