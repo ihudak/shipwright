@@ -10,6 +10,7 @@ page, which puts its frontmatter and its markers before that body's bytes.
 
   backlog-lines.py check --repo <top>
   backlog-lines.py moved --repo <top> --base <name> --id <id> [--id <id> ...] [--own-moves] [--records]
+  backlog-lines.py reason-marks --repo <top> [--id <id> ...]
   backlog-lines.py edit  --repo <top> --id <id> --status <status> [--page-path <rel>] [--from <status>]
                          [--walkthrough <id>] [--block <token>] [--clear-stale-reason]
   backlog-lines.py export --repo <clone> --commit <oid> --out <dir> --manifest <file> [--whole]
@@ -250,6 +251,27 @@ whose status named every --id's record; where --repo's own git directories canno
 is listed so. A worktree may stand in worktrees for one id and in unreadable_worktrees at once: its status named that
 id's record, and another id's answer is unknown. Without --records the object is what it was before the flag, byte for
 byte, but base's presumed, why and dropped, which came after it.
+
+reason-marks tells, for /docs-audit, whether anybody edited a unit's priority or priority_reason since a run wrote the
+two, by a mark a run leaves beside them: the unit's reason_mark, the first 12 hexadecimal digits, in lower case, of the
+SHA-256 of the UTF-8 bytes of the priority, one line feed and the reason, each as the text YAML reads. It asks git
+nothing, and --repo need be no work tree. Without --id it writes nothing and prints {"shape": "ok", "own": [<id>...],
+"edited": [<id>...], "unmarked": [<id>...], "unset": [<id>...], "duplicates": [<id>...], "ids_outside_class": <n>},
+each id in file order and in one list: own, its mark that of the pair it holds; edited, its mark another, or a pair no
+mark can be made of, a block, a flow collection or an escape YAML does not define; unmarked, its pair there and its
+reason_mark absent, empty or null; unset, its priority or its priority_reason absent, empty or null, whatever its mark;
+duplicates, each id two or more entries hold, in no other list; and ids_outside_class as check counts them -- or, for a
+backlog out of shape, check's answer. With --id it writes each named unit's mark, in double quotes, in place where the
+unit has the key, the rest of its line kept, and otherwise on a line of its own directly under priority_reason:, at its
+indent, with the file's line ending; it changes no other line, writes no # prettier-ignore, and an id given twice is
+one. All or none: it refuses, exit 3, the file untouched, {"refused": "<why>", "id": <the first id refused>|null},
+<why> shape, for a file out of shape, its id null, or for a unit whose pair no mark can be made of, or whose
+reason_mark holds a block; id-absent; id-twice; and unset. Before it writes, the new bytes must read back in shape,
+each named unit's mark that of its pair and every other line as it was; it writes as edit does, a new file renamed over
+the backlog, which is read again just before the rename -- changed since, exit 2, nothing written -- and after it --
+not the bytes written, exit 2, the backlog's state unknown. It takes no diff and undoes nothing, since the audit calls
+it on a file it has just written and not committed. It prints {"marked": [<id>...], "same": [<id>...]}, in --id's
+order: each it wrote, and each whose mark was right already, in quotes.
 
 edit writes one unit's move. It refuses, exit 3, the file untouched: a backlog out of shape; an --id no entry or two
 entries hold; where --from is given, an entry whose status: is another -- tested before the refusals after it; where
@@ -1074,9 +1096,10 @@ rather than refusing it. --own-moves, --records, --clear-stale-reason, --whole, 
 and --order take no value;
 export takes --whole, a --path, or both, and any --omit beside them; align takes --right and exactly one of --left and --left-record, and --id with
 --left alone; a walk verb takes every flag its usage line names outside brackets, exactly one of two in parentheses, and
-the flags bracketed after --record only with it, --answer then required. A flag given twice (--id to moved, --path and --omit
-to export, and --path to release-drafts and to release-page, aside), or as --flag=value, refuses the run. <top>/.dev-workflows must
-be a real directory and the backlog a regular file, both by lstat: a symbolic link to either is refused, never followed,
+the flags bracketed after --record only with it, --answer then required. A flag given twice (--id to moved and to
+reason-marks, --path and --omit to export, and --path to release-drafts and to release-page, aside), or as
+--flag=value, refuses the run. <top>/.dev-workflows must be a real directory and the backlog a regular file, both by
+lstat: a symbolic link to either is refused, never followed,
 and the backlog is opened without following a link and never waited on.
 
 What it prints of the backlog, a walkthrough, a record, a ref, a worktree, a navigation file, a drafts file or an
@@ -1122,8 +1145,8 @@ run -- an argument outside its class, a usage error, --repo no directory or no w
 the backlog refused as above or unreadable, git not run or not answering where moved must have an answer (HEAD, the
 base, the branch list -- a branch git cannot read among them --, and under --records the ls-tree of a base or a ref
 answering out of its form, or a ref's object id outside its class), the working backlog out of shape or not holding an
---id once (moved), a write that failed (the backlog unchanged), export's
-own -- --repo no clone's top level, --out or --manifest refused as above, git not listing the commit or not giving a
+--id once (moved), a write that failed (the backlog unchanged), a backlog that changed while reason-marks read it, or
+that did not hold its bytes once written, export's own -- --repo no clone's top level, --out or --manifest refused as above, git not listing the commit or not giving a
 blob as it listed it, or a write of the export that failed, a partial --out then left --, a walk verb's own --
 walkthroughs or the walkthrough, or under --record, or where walk-new takes from it, records or the record, refused as
 above or unreadable, the file --answer, walk-new's, walk-append's or walk-attest's --from, --keep, --roles or --covers
@@ -1145,8 +1168,9 @@ write failing, or a directory it made not removed by it after a refusal or a fai
 entry, each as its paragraph says -- or an internal error; stdout is empty and stderr holds one line, "backlog-lines:
 not run (<why>)", <why> fixed text. Two exits 2 follow edit's write, each with a <why> of its own: a write -- the edit's
 or its undo's -- not reading back as written; and an undo not written, since the backlog no longer held the edit's bytes
-but another writer's. Exit 3: edit refused on the file's content before writing, the file untouched; export refused the
-commit -- commit-absent, blob-absent or over-cap, nothing created, or timeout or a blob-absent its cat-file --batch met,
+but another writer's. Exit 3: edit, or reason-marks with --id, refused on the file's content before writing, the file
+untouched; export refused the commit -- commit-absent, blob-absent or over-cap, nothing created, or timeout or a
+blob-absent its cat-file --batch met,
 a partial --out left and no manifest; or a walk verb refused on the walkthrough's content, or the record's, or
 walk-attest on a --from entry's class, or walk-restore on a blob, or on its copy -- no regular file, a link, absent,
 unreadable, above 1 MiB, or a blob not --was --, nothing written; or align refused on the record's content --
@@ -1154,9 +1178,8 @@ record-absent, record-form or record-step; or release-drafts refused a drafts fi
 release-page refused the page, nothing written, no directory included. Exit 4: edit undone; the file holds the bytes it
 read. Exit 5: edit's undo failed on its own write, the backlog then read again and found to hold the edit's bytes
 exactly -- where that read finds other bytes, the undo counts as blocked, and where it fails, as a write not reading
-back, each an exit 2; stdout is empty, and stderr holds its one line, for a person to read. Only edit exits 5. A walk
-verb never exits 4 or 5. nav-test and nav-added exit 0 or 2 alone: every failed test and every refused write is an exit
-0. release-drafts and release-page each exit 0, 2 or 3 alone. --selftest exits 0 when every case passes and 1 otherwise.
+back, each an exit 2; stdout is empty, and stderr holds its one line, for a person to read. Only edit exits 4 or 5. nav-test and nav-added exit 0 or 2 alone: every failed test and every refused write is an exit
+0. reason-marks, release-drafts and release-page each exit 0, 2 or 3 alone. --selftest exits 0 when every case passes and 1 otherwise.
 
 The caller's rule, which fails closed. Any exit but 0, 3 and 4, and for edit 5, -- a crash's 1, a signal's -- is read as
 2, and so is a stdout that is not one JSON object on an exit 0, 3 or 4, or not empty on edit's exit 5. check or moved
@@ -1177,7 +1200,10 @@ and stops a run named for it. A base whose why is backlog or git stops --next an
 of a run named for a unit; a base in dropped is named. A ref counted in more holds moves unknown, and one counted in
 records.unread records unknown: never read as moving nothing or as holding none. export exiting 3 leaves that commit
 unread, and exiting anything else but 0 -- a 4 among them -- is a stop; either way a partial --out is the caller's to
-remove with its scratch. edit exiting 3 or 4 ends the unit, the backlog as it was. edit exiting 5 ends the unit and
+remove with its scratch. reason-marks exiting anything but 0
+without --id, or printing shape out, tells of no pair that a run wrote it: each stands. With --id, its exit 3 wrote
+nothing, and any other but 0 leaves the marks' state unknown; either way the run goes on, restores nothing and says that
+those units stand unmarked, whose pairs the next refresh keeps. edit exiting 3 or 4 ends the unit, the backlog as it was. edit exiting 5 ends the unit and
 stops the run, and the caller restores the backlog from the copy it took before the edit, where finish-and-handoff.md
 section 6.4 step 4's tests let a restore through -- no symbolic link at the backlog or on its path, nothing there that
 is no regular file, and no second name for it -- else leaves it as it stands and names it, its copy kept: the one exit
@@ -1683,6 +1709,9 @@ WHY_LIST = ("git could not list the branches of --repo, or could not read one of
 WHY_WORKING_SHAPE = "the working backlog is out of shape (run check)"
 WHY_WORKING_ID = "an --id is not held by exactly one unit of the working backlog"
 WHY_WRITE = "the backlog could not be written; it is unchanged"
+WHY_MARKS_CHANGED = "the backlog changed while it was read, so no mark was written"
+WHY_MARKS_RACED = ("the backlog does not hold what was written: another writer's bytes, or a failed read; the marks' state "
+                   "is unknown")
 # After a write, three: only WHY_UNDO's case, exit 5, has the caller restore; the other two, exit 2, leave the
 # backlog as it is.
 WHY_UNDO = ("the edit was written and its undo failed on its own write, so the backlog still holds the edit, "
@@ -2484,6 +2513,11 @@ def _unprotected(shape):
     return [(n, key) for n, key in shape.tops if key not in PLAIN_TOP and not _under_ignore(shape.texts, n)]
 
 
+def _out_answer(o):
+    """check's answer for a backlog out of shape at the Out `o`."""
+    return {"shape": "out", "line": o.line, "reason": o.reason, "formatter": o.formatter}
+
+
 def cmd_check(top, forms=False):
     """check's answer. forms adds its two keys on formatters, `formatter` or `unprotected`, and check always asks for
     them; drift-compare.py, whose pages verb prints `formatter` too, holds its own answer to this one."""
@@ -2491,9 +2525,9 @@ def cmd_check(top, forms=False):
     try:
         shape = read_shape(data)
     except Out as o:
-        answer = {"shape": "out", "line": o.line, "reason": o.reason}
-        if forms:
-            answer["formatter"] = o.formatter
+        answer = _out_answer(o)
+        if not forms:
+            del answer["formatter"]
         return 0, answer
     counts = {}
     for e in shape.entries:
@@ -3366,6 +3400,94 @@ def _moved_read(top, base, ids, own_moves, records, own, head_ref, base_oid, bas
     if found is not None:
         got["records"] = found
     return 0, got
+
+
+# ---- reason-marks ----
+
+def _pair_text(item):
+    """What a unit's key holds, for reason-marks: its text as YAML reads it; "" where it holds none, the key absent,
+    empty or null; and None where it is no text on its line -- a block, a flow collection, or a double-quoted scalar with
+    an escape YAML does not define, or one of half a character, which UTF-8 does not write."""
+    if item is None or (item.value.kind == "empty" and not item.had_child) or (
+            item.value.kind == "plain" and item.value.text in NULL_WORDS):
+        return ""
+    text = _rp_text(item)
+    return None if text is None or any(0xD800 <= ord(c) <= 0xDFFF for c in text) else text
+
+
+def _reason_mark(entry):
+    """(how a unit's pair stands, the mark of that pair, or None where none can be made): own, edited, unmarked or unset,
+    as the docstring's reason-marks paragraph has them."""
+    pair = [_pair_text(entry.keys.get(key)) for key in ("priority", "priority_reason")]
+    held = _pair_text(entry.keys.get("reason_mark"))
+    if "" in pair:
+        return "unset", None
+    mark = None if None in pair else hashlib.sha256("\n".join(pair).encode("utf-8")).hexdigest()[:12]
+    return "unmarked" if held == "" else "own" if mark is not None and held == mark else "edited", mark
+
+
+def cmd_reason_marks(top, ids=None):
+    """reason-marks' answer: the comparison, or with `ids` the write of each one's mark."""
+    data, mode = _read_backlog(top)
+    try:
+        shape = read_shape(data)
+    except Out as o:
+        return (0, _out_answer(o)) if ids is None else (3, {"refused": "shape", "id": None})
+    units = {}
+    for e in shape.entries:
+        units.setdefault(e.id, []).append(e)
+    if ids is None:
+        answer = {"shape": "ok", "own": [], "edited": [], "unmarked": [], "unset": [], "duplicates": [],
+                  "ids_outside_class": sum(1 for e in shape.entries if not _unit_id(e.id))}
+        for uid, entries in units.items():
+            if _unit_id(uid):
+                answer["duplicates" if len(entries) > 1 else _reason_mark(entries[0])[0]].append(uid)
+        return 0, answer
+    lines, edits, marks, marked, same = _lines_of(shape.texts), [], {}, [], []
+    eol = _eol(lines)
+    for uid in dict.fromkeys(ids):
+        entries = units.get(uid, [])
+        if len(entries) != 1:
+            return 3, {"refused": "id-twice" if entries else "id-absent", "id": uid}
+        how, mark = _reason_mark(entries[0])
+        held, reason = (entries[0].keys.get(key) for key in ("reason_mark", "priority_reason"))
+        if mark is None or (held is not None and held.had_child):
+            return 3, {"refused": "unset" if how == "unset" else "shape", "id": uid}
+        marks[uid] = mark
+        if how == "own" and held.value.kind != "plain":
+            same.append(uid)
+            continue
+        marked.append(uid)
+        if held is not None:
+            at = held.line - 1
+            edits.append((at, at + 1, [_replace(lines[at], held.value, '"%s"' % mark)]))
+        else:
+            under = lines[reason.line - 1]
+            edits.append((reason.line, reason.line,
+                          ['%sreason_mark: "%s"%s' % (" " * (len(under) - len(under.lstrip(" "))), mark, eol)]))
+    if edits:
+        new, gone, added = _splice(lines, edits, eol)
+        new_data = _mark(data) + "".join(new).encode("utf-8")
+        # What it is about to write must hold each named unit's mark beside the pair it was made of, and nothing else new.
+        try:
+            after = {e.id: _reason_mark(e) for e in read_shape(new_data).entries}
+        except Out:
+            raise NotRun(WHY_INTERNAL)
+        if not _kept(lines, new, gone, added) or any(after[uid] != ("own", mark) for uid, mark in marks.items()):
+            raise NotRun(WHY_INTERNAL)
+        try:
+            _write_backlog(top, new_data, mode, data)
+        except _Changed:
+            raise NotRun(WHY_MARKS_CHANGED)
+        except OSError:
+            raise NotRun(WHY_WRITE)
+        try:
+            landed = _read_backlog(top)[0]
+        except Exception:
+            landed = None
+        if landed != new_data:
+            raise NotRun(WHY_MARKS_RACED)
+    return 0, {"marked": marked, "same": same}
 
 
 # ---- edit ----
@@ -9514,6 +9636,9 @@ def _args(argv):
     mp.add_argument("--id", action="append")
     mp.add_argument("--own-moves", action="store_true")
     mp.add_argument("--records", action="store_true")
+    kp = sub.add_parser("reason-marks", add_help=False, allow_abbrev=False)
+    kp.add_argument("--repo")
+    kp.add_argument("--id", action="append")
     ep = sub.add_parser("edit", add_help=False, allow_abbrev=False)
     ep.add_argument("--repo")
     ep.add_argument("--id", action="append")
@@ -9581,7 +9706,7 @@ def _args(argv):
         return _rd_args(a)
     if a.verb == "release-page":  # its arguments read as UTF-8 before their class tests, an exit 3 among their ends
         return _rp_args(a)
-    if a.verb not in ("check", "moved", "edit", "export", "align") + tuple(WALK_FLAGS) + NAV_VERBS or not a.repo:
+    if a.verb not in ("check", "moved", "reason-marks", "edit", "export", "align") + tuple(WALK_FLAGS) + NAV_VERBS or not a.repo:
         raise NotRun(WHY_USAGE)
     if a.verb in WALK_FLAGS:
         return _walk_args(a)
@@ -9593,6 +9718,8 @@ def _args(argv):
         if a.base is None or not a.id:
             raise NotRun(WHY_USAGE)
         checks = [(all(_unit_id(i) for i in a.id), WHY_ID), (BRANCH_RE.fullmatch(a.base) is not None, WHY_BASE)]
+    elif a.verb == "reason-marks":
+        checks = [(all(_unit_id(i) for i in a.id or ()), WHY_ID)]
     elif a.verb == "edit":
         if a.status is None or not a.id or len(a.id) != 1:
             raise NotRun(WHY_USAGE)
@@ -9629,6 +9756,8 @@ def _args(argv):
         return cmd_check, (a.repo, True)
     if a.verb == "moved":
         return cmd_moved, (a.repo, a.base, list(dict.fromkeys(a.id)), a.own_moves, a.records)
+    if a.verb == "reason-marks":
+        return cmd_reason_marks, (a.repo, a.id)
     if a.verb == "edit":
         return cmd_edit, (a.repo, a.id[0], a.status, a.page_path, a.from_status, a.walkthrough, a.block,
                           a.clear_stale_reason)
@@ -10622,6 +10751,174 @@ def case_edit_tilde_null(tmp):
         _eq(_obj(out), _edited(3, 8, [6, 7]), name)
         _eq(_get(top), _bprot(DRAFTED.replace("    page_path: null\n", "    page_path: docs/a.md\n")).encode("utf-8"),
             name)
+
+
+# ---- reason-marks ----
+
+RM_REASON = "blocks primary journey; 2 roles; 2 evidence paths across 2 repos"
+RM_MARK = "c5813e3a3566"  # the first twelve digits sha256sum gives for "1", a line feed and RM_REASON
+
+
+def _rm_unit(uid, *lines):
+    return "  - id: %s\n    status: missing\n" % uid + "".join("    %s\n" % ln for ln in lines) + "    page_path: null\n"
+
+
+def _rm_data(*units, tail="threshold: 2\n"):
+    return "schema_version: 1\nunits:   # by hand\n" + "".join(units) + tail
+
+
+def _rm(top, *ids):
+    argv = ["reason-marks", "--repo", top]
+    for uid in ids:
+        argv += ["--id", uid]
+    return _call(argv)
+
+
+def _rm_answer(own=(), edited=(), unmarked=(), unset=(), duplicates=(), outside=0):
+    return {"shape": "ok", "own": list(own), "edited": list(edited), "unmarked": list(unmarked), "unset": list(unset),
+            "duplicates": list(duplicates), "ids_outside_class": outside}
+
+
+def case_reason_marks_compare(tmp):
+    """E7-1: reason-marks without --id names each unit once: own where its mark is that of the priority and the reason it
+    holds, as YAML reads them, whatever their quotes, comments, escapes and line endings; edited where either was
+    changed, the mark among them; unmarked where it holds none; unset where a half of the pair is missing, whatever its
+    mark; and a pair no mark can be made of stands with the person's, never unset. It asks git nothing, in a folder that
+    is no work tree, and writes nothing."""
+    q, mark = '"%s"' % RM_REASON, 'reason_mark: "%s"' % RM_MARK
+    rows = (("own", ("priority: 1", "priority_reason: " + q, mark)),
+            ("own", ("priority: \"1\"   # by hand", "priority_reason: '%s'   # as it was" % RM_REASON, "reason_mark: " + RM_MARK)),
+            ("own", (mark, "priority_reason: " + q.replace("b", "\\x62", 1), "priority: 1")),
+            ("edited", ("priority: 2", "priority_reason: " + q, mark)),
+            ("edited", ("priority: 1", "priority_reason: " + q.replace("2 roles", "3 roles"), mark)),
+            ("edited", ("priority: 1", "priority_reason: " + q, 'reason_mark: "c5813e3a3567"')),
+            ("edited", ("priority: 1", "priority_reason: " + q, "reason_mark: mine")),
+            ("edited", ("priority: 1", "priority_reason: " + q, "reason_mark:", "  - x")),
+            ("edited", ("priority: 1", "priority_reason: [a, b]", mark)),
+            ("edited", ("priority: 1", 'priority_reason: "a \\q"', mark)),
+            ("unmarked", ("priority: 1", "priority_reason: " + q)),
+            ("unmarked", ("priority: 1", "priority_reason: " + q, "reason_mark:")),
+            ("unmarked", ("priority: 1", "priority_reason: " + q, "reason_mark: Null")),
+            ("unmarked", ("priority: 1", "priority_reason:", "  why: x")),
+            ("unset", ("priority: 1", mark)), ("unset", ("priority_reason: " + q, mark)),
+            ("unset", ("priority: 1", "priority_reason: null", mark)), ("unset", ("priority: ~", "priority_reason: " + q)),
+            ("unset", ("priority: 1", "priority_reason: \"\"", mark)), ("unset", ()))
+    data = _rm_data(*[_rm_unit("U-%03d" % k, *lines) for k, (_, lines) in enumerate(rows)],
+                    _rm_unit("U-twice", "priority: 1"), _rm_unit("U-twice", "priority: 1"), _rm_unit("a$b", "priority: 1"))
+    want = _rm_answer(duplicates=["U-twice"], outside=1, **{name: ["U-%03d" % k for k, (how, _) in enumerate(rows) if how == name]
+                                                           for name in ("own", "edited", "unmarked", "unset")})
+    for name, text in (("lf", data), ("crlf", data.replace("\n", "\r\n")), ("mark", "\ufeff" + data)):
+        top = os.path.join(tmp, name)
+        _put(top, text)
+        before = _stat(top)
+        code, out, err = _rm(top)
+        _eq((code, err, _obj(out)), (0, "", want), name)
+        _eq((_IO["git"], _IO["writes"], _stat(top)), (0, 0, before), name + ": no git call, nothing written")
+    _put(top, data.replace("schema_version: 1\n", "schema_version: 1\n\t\n"))
+    _eq(_obj(_rm(top)[1]), _check(top), "out of shape: check's own answer")
+    _put(top, _rm_data(_rm_unit("U-1", "priority: 1", "priority_reason:", "  \"%s\"" % RM_REASON, mark)))
+    _eq(_obj(_rm(top)[1]), {"shape": "out", "line": 7, "reason": "continuation", "formatter": True}, "a formatter's line")
+
+
+def case_reason_marks_written(tmp):
+    """E7-1: with --id it writes each named unit's mark, in double quotes, under its reason, or in place where the key
+    stands, the rest of that line as it was, and changes no other line, the file's line ending, byte order mark and last
+    line's end among them; a comparison then calls each its own, and check answers as before. An id given twice is one,
+    one whose mark is right is named same, and where each is, nothing is written. It asks git nothing."""
+    q = '"%s"' % RM_REASON
+    units = (_rm_unit("U-1", "priority: 1", "priority_reason: %s   # said so" % q),
+             _rm_unit("U-2", "reason_mark:   # none yet", "priority: 1", "priority_reason: " + q),
+             _rm_unit("U-3", "priority: 3", "priority_reason: '%s'" % RM_REASON, 'reason_mark: "%s"   # old' % RM_MARK),
+             _rm_unit("U-4", "priority: 1", "priority_reason: " + q),
+             _rm_unit("U-5", "priority: 1", "priority_reason: " + q, "reason_mark: '%s'" % RM_MARK),
+             _rm_unit("U-6", "priority: 1", "priority_reason: " + q, "reason_mark: " + RM_MARK))
+    data = _rm_data(*units)
+    three = hashlib.sha256(("3\n" + RM_REASON).encode("utf-8")).hexdigest()[:12]
+    done = (data.replace(units[0], units[0].replace("# said so\n", '# said so\n    reason_mark: "%s"\n' % RM_MARK))
+            .replace("reason_mark:   # none yet", 'reason_mark: "%s"   # none yet' % RM_MARK)
+            .replace('"%s"   # old' % RM_MARK, '"%s"   # old' % three)
+            .replace("reason_mark: " + RM_MARK, 'reason_mark: "%s"' % RM_MARK))
+    ids = ("U-3", "U-1", "U-2", "U-1", "U-6", "U-5")
+    for name, form in (("lf", lambda t: t), ("crlf", lambda t: t.replace("\n", "\r\n")), ("mark", lambda t: "\ufeff" + t)):
+        top = os.path.join(tmp, name)
+        _put(top, form(data))
+        checked = _check(top)
+        code, out, err = _rm(top, *ids)
+        _eq((code, err, _obj(out)), (0, "", {"marked": ["U-3", "U-1", "U-2", "U-6"], "same": ["U-5"]}), name)
+        _eq((_IO["git"], _IO["writes"]), (0, 1), name + ": one write, no git call")
+        _eq(_get(top), form(done).encode("utf-8"), name + ": no other line changed")
+        _eq(_check(top), checked, name + ": check answers as before")
+        _eq(_obj(_rm(top)[1]), _rm_answer(own=["U-1", "U-2", "U-3", "U-5", "U-6"], unmarked=["U-4"]), name + ": compared")
+        before = _stat(top)
+        code, out, err = _rm(top, *ids)
+        _eq((code, err, _obj(out)), (0, "", {"marked": [], "same": ["U-3", "U-1", "U-2", "U-6", "U-5"]}), name + ": again")
+        _eq((_IO["writes"], _stat(top)), (0, before), name + ": nothing written")
+    for eol in ("\n", "\r\n"):  # the pair on the file's last lines, which no line ending closes
+        last = ("units:\n  - id: U-1\n    status: missing\n    priority: 1\n    priority_reason: " + q).replace("\n", eol)
+        _put(top, last)
+        _eq(_rm(top, "U-1")[0], 0, "a last line with no end")
+        _eq(_get(top), (last + eol + '    reason_mark: "%s"' % RM_MARK + eol).encode("utf-8"), "a last line with no end")
+    digits = next(n for n in range(200000) if re.fullmatch("[0-9]{12}", hashlib.sha256(b"1\n%d" % n).hexdigest()[:12]))
+    _put(top, _rm_data(_rm_unit("U-1", "priority: 1", 'priority_reason: "%d"' % digits)))
+    _eq(_rm(top, "U-1")[0], 0, "a mark of twelve digits")
+    _true(re.search(rb'reason_mark: "[0-9]{12}"\n', _get(top)) is not None, "a mark of twelve digits in quotes")
+    many = _rm_data(*[_rm_unit("U-%d" % n, "priority: 1", "priority_reason: " + q) for n in range(600)])
+    _put(top, many)
+    _eq(len(_obj(_rm(top, *["U-%d" % n for n in range(600)])[1])["marked"]), 600, "six hundred at once")
+
+
+def case_reason_marks_refused(tmp):
+    """E7-1: with --id it writes every mark or none. Exit 3, the first id refused named: an id no entry or two hold, a
+    pair with a half missing (unset), and one whose pair, or whose reason_mark, stands in a form no mark can be made of,
+    or be written over (shape), as a file out of shape is, its id null. Exit 2 where another writer changed the backlog
+    before the rename, his bytes standing, or after it. An --id outside its class is exit 2, nothing read."""
+    q = 'priority_reason: "%s"' % RM_REASON
+    data = _rm_data(_rm_unit("U-1", "priority: 1", q), _rm_unit("U-2", "priority: 1", q), _rm_unit("U-2", "priority: 1", q),
+                    _rm_unit("U-3", "priority: 1"), _rm_unit("U-4", "priority: 1", "priority_reason: [a]"),
+                    _rm_unit("U-5", "priority: 1", q, "reason_mark:", "  - x"), _rm_unit("U-6", "priority: 1", q))
+    top = os.path.join(tmp, "top")
+
+    def refused(ids, why, uid):
+        before = _stat(top)
+        code, out, err = _rm(top, *ids)
+        _eq((code, err, _obj(out)), (3, "", {"refused": why, "id": uid}), "%s %s" % (why, uid))
+        _eq((_IO["writes"], _stat(top)), (0, before), "nothing written")
+    _put(top, data)
+    for ids, why, uid in ((("U-1", "U-9", "U-6"), "id-absent", "U-9"), (("U-1", "U-2"), "id-twice", "U-2"),
+                          (("U-1", "U-3", "U-9"), "unset", "U-3"), (("U-4",), "shape", "U-4"), (("U-6", "U-5"), "shape", "U-5")):
+        refused(ids, why, uid)
+    _put(top, data + "\tx\n")
+    refused(("U-1",), "shape", None)
+    _put(top, data)
+    code, out, err = _rm(top, "U-1", "../x")
+    _refused(code, out, err, WHY_ID)
+    _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "nothing read")
+    real, other = _read_at, data.replace("priority: 1", "priority: 7", 1)
+
+    def racing(at):
+        calls = []
+
+        def read(dfd):
+            calls.append(1)
+            if len(calls) == at:
+                _put(top, other)
+            return real(dfd)
+        return read
+    for at, why in ((2, WHY_MARKS_CHANGED), (3, WHY_MARKS_RACED)):  # the last look before the rename; the read after it
+        _put(top, data)
+        code, out, err = _with("_read_at", racing(at), lambda: _rm(top, "U-1"))
+        _refused(code, out, err, why)
+        _eq(_get(top), other.encode("utf-8"), "the other writer's bytes stand")
+    _put(top, data)
+    code, out, err = _with("_write_backlog", _undo_write_fails(call=1), lambda: _rm(top, "U-1"))
+    _refused(code, out, err, WHY_WRITE)
+    _eq(_get(top), data.encode("utf-8"), "a write that failed")
+
+
+def case_reason_marks_sample(tmp):
+    """E7-1: BF section 1's schema holds U-001's mark as the program makes it."""
+    _put(tmp, _bf_sample())
+    _eq(_obj(_rm(tmp)[1]), _rm_answer(own=["U-001"]), "the schema's own unit")
 
 
 def case_edit_page_path_unset(tmp):
@@ -24347,7 +24644,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_moved_budget_spent, case_moved_on_branch,
          case_ref_name_outside_class, case_ref_unreadable, case_absent_not_moved, case_twenty_cap,
          case_examined_cap, case_no_base, case_moved_working_refused, case_edit_two_keys, case_edit_tilde_null,
-         case_edit_page_path_unset, case_edit_backlog_out_of_diffs, case_edit_page_path_set, case_edit_page_path_same, case_edit_no_page_path_key, case_edit_refused_content,
+         case_reason_marks_compare, case_reason_marks_written, case_reason_marks_refused,
+         case_reason_marks_sample, case_edit_page_path_unset, case_edit_backlog_out_of_diffs, case_edit_page_path_set, case_edit_page_path_same, case_edit_no_page_path_key, case_edit_refused_content,
          case_edit_changed_while_reading, case_edit_changed_after_write, case_edit_undo_blocked, case_edit_undo_failed,
          case_edit_undo_failed_over_another_writer, case_edit_undo_failed_unreadable,
          case_edit_noop, case_edit_protects,
