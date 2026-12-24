@@ -28,6 +28,24 @@ Four commands — `/docs-capture`, `/docs-write`, `/docs-verify` and [`/docs-dri
 
 **A walkthrough and a capture's record are written under the same comments**, one above each top-level key, for the same reason: the commands read them line by line too. One that an older release wrote, or that you wrote by hand, may lack them, and a commit through Prettier can then put it out of shape. The command that meets it stops and gives one command to run. That puts the file back on its lines, changes no answer or other value, and adds the comments. Look at the change, commit it, and run the command that stopped again.
 
+## When you edit it by hand
+
+One item to a line. Put a text that holds `: ` or ` #` in double quotes. Indent a list deeper than its key. Use no tab, and no text that runs on under `|` or `>`. A stop names the line and one word:
+
+| The word | What to change |
+|---|---|
+| `indent` | The line stands at the wrong column: a list's `- ` at its key's own column, most often. Move the list two spaces in. |
+| `continuation` | The value goes on past its line, or holds `: ` without quotes. Put it on one line, in double quotes. |
+| `unclosed-quote`, `unclosed-flow` | A quote or a bracket is not closed on its line. |
+| `trailing` | Something follows a closed quote or bracket, or a comma is missing inside brackets. |
+| `block-scalar` | The value opens with `\|` or `>`. Write it on the key's line, in double quotes. |
+| `duplicate-key`, `units-twice` | A key stands twice, as after a merge that kept both sides. Keep one. |
+| `key` | The key is quoted, or holds a character other than letters, digits, `_` and `-`. |
+| `entry-opener`, `status` | A unit does not open with `- id:`, or has no `status:` of one word. |
+| `tab`, `control`, `encoding` | The line holds a tab or a control character, or the file is not saved as UTF-8. |
+| `anchor`, `alias`, `tag` | A value opens with `&`, `*` or `!`. Put it in double quotes. |
+| `units-not-block`, `too-large` | `units:` has a value on its own line, or the file is above 8 MiB. |
+
 ## What is in it
 
 | Block | Holds | Written by |

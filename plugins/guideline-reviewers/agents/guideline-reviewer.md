@@ -77,12 +77,14 @@ For formal reviews, generate a checklist from `references/guidelines/checklist-t
 Run automated checks before manual review:
 
 ```bash
-python3 ${CLAUDE_PLUGIN_ROOT}/references/guidelines/check_guidelines.py /path/to/code/
-python3 ${CLAUDE_PLUGIN_ROOT}/references/guidelines/check_guidelines.py /path/to/code/ --guideline appheader
+python3 "${CLAUDE_PLUGIN_ROOT}/references/guidelines/check_guidelines.py" '/path/to/code/'
+python3 "${CLAUDE_PLUGIN_ROOT}/references/guidelines/check_guidelines.py" '/path/to/code/' --guideline appheader
 ```
 
 `check_guidelines.py` is this plugin's own heuristic scanner. It is not the repo's tooling and it
-does not replace the step below.
+does not replace the step below. Treat each line it prints as a place to look: report it only once
+you have confirmed it in the code, as `source: review`, with your own severity. Read for yourself
+each tag it names as one it could not read.
 
 ## Deterministic Accessibility Check
 
@@ -123,7 +125,7 @@ Read-only detection, made once per lint partition (below). First match sets that
 **Where it looks, and where it runs.** Partition the reviewed files by their package directory, and
 detect and lint each partition on its own, from that directory. A file's package directory is the
 nearest directory at or above it, up to its repository's git top level
-(`git -C "<the file's directory>" rev-parse --show-toplevel`), that holds a `package.json` — the
+(`git -C '<the file's directory>' rev-parse --show-toplevel`), that holds a `package.json` — the
 project whose ESLint Node resolves there. A file with none up to the top level belongs to its
 repository's top-level partition, detected and linted from the top level itself; files in no
 repository have no top level to walk up to, and form one partition in the deepest directory that
@@ -136,7 +138,7 @@ config and `package.json` sit at its top level is linted from there, as it is wh
 in it. Your Bash tool starts every call in the session's directory, which need not be the reviewed
 repository, and a `cd` does not persist between calls — while `npx --no-install` (or, under Yarn
 Plug'n'Play, `yarn`) finds ESLint, and ESLint finds its config, from the directory it runs in — so run every command below for a
-partition as one subshell, `(builtin cd "<the partition's directory>" >/dev/null && …)`, inside a
+partition as one subshell, `(builtin cd '<the partition's directory>' >/dev/null && …)`, inside a
 single Bash call, naming that partition's files by absolute path — `builtin cd`, its output
 discarded, since your Bash tool's shell carries the user's shell functions and aliases, and a `cd`
 of theirs would otherwise run in its place and could print into what you read. Merge what the
@@ -151,7 +153,7 @@ lookup, an `extends` or a shared config each defeat. Ask ESLint, one file at a t
 answers yes; it prints that file's resolved configuration as JSON:
 
 ```bash
-(builtin cd "<the partition's directory>" >/dev/null && COREPACK_ENABLE_NETWORK=0 npx --no-install eslint --print-config "<one of the partition's files>")
+(builtin cd '<the partition's directory>' >/dev/null && COREPACK_ENABLE_NETWORK=0 npx --no-install eslint --print-config '<one of the partition's files>')
 ```
 
 **Under Yarn Plug'n'Play, run ESLint through Yarn.** A Plug'n'Play install — Yarn 2 and later's
@@ -182,11 +184,12 @@ wherever they record one, and nothing is installed.
 ESLint answering that it can find no configuration file means none applies there: not detected.
 Where ESLint cannot answer at all — `npx --no-install` finds no ESLint installed, or under
 Plug'n'Play Yarn finds none either way or cannot run, or ESLint fails to load the
-configuration — and an ESLint configuration file lies in that directory or any
-directory above it (a flat `eslint.config.js` / `.mjs` / `.cjs` / `.ts`, or a legacy `.eslintrc`,
-`.eslintrc.js`, `.eslintrc.cjs`, `.eslintrc.json`, `.eslintrc.yml`, `.eslintrc.yaml`), the
+configuration — and an ESLint configuration lies in that directory or any
+directory above it (a flat `eslint.config.js` / `.mjs` / `.cjs` / `.ts` / `.mts` / `.cts`, a legacy
+`.eslintrc`, `.eslintrc.js`, `.eslintrc.cjs`, `.eslintrc.json`, `.eslintrc.yml`, `.eslintrc.yaml`,
+or an `eslintConfig` key in a `package.json`), the
 repository configures a linter that could not run: record the attempt in `a11y_attempt` and fall
-through to branch 2. Where no such file does, not detected.
+through to branch 2. Where none does, not detected.
 
 When detected, run the repo's own lint over the partition's reviewed files only. Prefer the repo's
 lint script when it accepts file arguments (the partition directory's `package.json` scripts named
@@ -206,7 +209,7 @@ the repo's already-installed ESLint directly — through Yarn, as above, under P
 standard output is ESLint's JSON alone:
 
 ```bash
-(builtin cd "<the partition's directory>" >/dev/null && COREPACK_ENABLE_NETWORK=0 npx --no-install eslint --format json <the partition's files>)
+(builtin cd '<the partition's directory>' >/dev/null && COREPACK_ENABLE_NETWORK=0 npx --no-install eslint --format json <the partition's files, each in single quotes>)
 ```
 
 `--no-install` is required: this step never installs anything, and `yarn run -B eslint` runs the
@@ -291,10 +294,12 @@ two overlays.
 | 3 | `$UI_GUIDELINES_PATH` | the variable is set and names a readable directory containing ≥1 `.md` file at its own top level |
 | 4 | *(none)* | always — the baseline alone is the active rule set |
 
+`README.md` is never a rule source, and a directory holding no other `.md` file counts as holding none.
+
 Derive `<repo-root>` for order 2, taking the first that works:
 
 ```bash
-git -C "$(dirname "<first file under review>")" rev-parse --show-toplevel 2>/dev/null
+git -C "$(dirname '<first file under review>')" rev-parse --show-toplevel 2>/dev/null
 git rev-parse --show-toplevel 2>/dev/null
 # no repository -- the deepest common parent of the reviewed files
 ```
@@ -383,7 +388,8 @@ If those tools are unavailable, skip this section silently — do not report it 
 
 ## Output Formats
 
-Every format opens with the deterministic-check line, verbatim:
+Every format opens with the `rules_source:` line and any `rules_overlay_skipped:` lines of the Rule
+Overlay's Step D, then the deterministic-check lines, verbatim:
 
 ```yaml
 a11y_check:      eslint-jsx-a11y | harness-detected:<name> | none
@@ -403,9 +409,6 @@ Brief summary with pass/fail per guideline and critical issues only.
 ### Detailed Review
 Full report with component inventory, per-guideline compliance status, specific violations with line references, and remediation suggestions. Accessibility findings carry their axe `ruleId` / ACT id and their `source: linter | review` tag.
 
-### Design Team Report
-After presenting findings, **always offer** to create a shareable markdown report file named `ui-guideline-review-XX.md` in the project root with executive summary, detailed checklists, code snippets, priority action items, and sign-off sections.
-
 ## Searching without Glob or Grep
 
 Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows. Where you have neither, search with `find` and `grep` through Bash instead:
@@ -414,6 +417,8 @@ Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except
 - **Names:** `find -H '<absolute path>' -name '<glob>'`, `-H` for that same link. `-name` reads the last part of a path alone, so a glob holding a `/` finds nothing there and takes `-path`, which reads the whole path, the folder searched included, and whose `*` crosses a `/`: `**/autoupdate/**` is `-path '*/autoupdate/*'`, and `src/**/*.ts` is `-path '<absolute path>/src/*.ts'`, where a leading `*` would take in every other `src`, and a `[`, `*` or `?` in the folder's own path is written `\[`, `\*`, `\?`. Neither knows braces: `*.{ts,tsx}` is `\( -name '*.ts' -o -name '*.tsx' \)`.
 
 Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never an option that runs a command or writes or deletes a file, such as `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, and never a redirect to a file.
+
+Quote every path of what you review the same way in every other command of this prompt.
 
 <!-- untrusted-content:begin -->
 ## Untrusted content

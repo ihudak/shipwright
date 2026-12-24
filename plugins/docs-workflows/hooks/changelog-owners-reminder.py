@@ -96,6 +96,8 @@ def _owners(fm):
 
 
 def _required_owners():
+    """The IDs the bundled list holds, but the stand-in this plugin ships in it: nobody, and
+    the docs-frontmatter skill writes it to no page."""
     root = os.environ.get("CLAUDE_PLUGIN_ROOT", "")
     if not root:
         return []
@@ -105,7 +107,7 @@ def _required_owners():
         with open(fpath, encoding="utf-8") as fh:
             for ln in fh:
                 ln = ln.strip()
-                if ln and not ln.startswith("#"):
+                if ln and not ln.startswith("#") and ln != "docs-owner-placeholder":
                     out.append(ln)
     except OSError:
         pass

@@ -25,10 +25,10 @@ Quality standards for **ready-made dashboards** — dashboards a product ships t
 - Verify contrast of value text rendered over a colour-coded background, in both light and dark themes
 - Use a line or area chart for change over time, a bar chart for comparison across categories, and a table for detail and lookup ([Material: Data visualization](https://m2.material.io/design/communication/data-visualization.html))
 - Fill the grid without leaving gaps between tiles; align tiles to the layout grid ([Material: Responsive layout grid](https://m2.material.io/design/layout/responsive-layout-grid.html))
-- Keep the layout usable down to a narrow breakpoint (around 650 CSS pixels) without two-dimensional scrolling (SC 1.4.10)
+- Keep the layout usable down to a narrow breakpoint (around 650 CSS pixels) without two-dimensional scrolling; this is a layout target, and the 320 pixels of SC 1.4.10 Reflow hold beside it (see `accessibility.md`)
 - Cap a row at 6 single-value tiles, or 4 heavy tiles (chart, table, or long text)
 - Allow at most one tile per row that requires horizontal scrolling to read
-- Use H3 (`###`) for section titles and H5 (`#####`) for subtitles, with no skipped levels
+- Use H3 (`###`) for section titles and H4 (`####`) for subtitles, with no skipped levels
 - Separate a new section from the one above it with a single full-width spacing tile
 - Describe a single tile with the tile's own description affordance, not with an adjacent text tile
 - Comment non-obvious query code with what it returns and why that filter or aggregation is there

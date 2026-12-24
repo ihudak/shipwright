@@ -23,7 +23,9 @@ POST /storage/ingest/v1/events
 ```
 2. _query_
 ```
-POST /storage/query/v1/queries:execute
+GET /storage/query/v1/logs
+GET /storage/query/v1/metrics
+GET /storage/query/v1/events
 ```
 
 The requirement is fine-grained control over who may ingest and who may query each type of data (_logs_, _metrics_, _events_).

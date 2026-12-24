@@ -100,7 +100,7 @@ For each write target:
    - `cross_links.from` — pages that should link to this target (start from `linked_from` in the `doc-location-finder` output; extend with sidebar/nav files if the repo has them).
    - `cross_links.to` — pages this target should link out to (related topics, reference pages that back up the narrative).
 
-   When a cross-link points at a specific **section** rather than a whole page, plan the section anchor and the link form per `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/anchor-conventions.md` §1–§2: one `{:#id}` per heading (multi-anchor is unsupported), and the cross-page `[text](<postid>#<anchor>)` form. Do not restate its rules here — cite it.
+   When a cross-link points at a specific **section** rather than a whole page, plan the link in the form the profile's `internal_links.convention` gives, or, where it names no `postid`, the relative path of the `.md` file with `#<anchor>`; and only where it names a `postid`, plan the section anchor and the link per `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/anchor-conventions.md` §1–§2: one `{:#id}` per heading (multi-anchor is unsupported), and the cross-page `[text](<postid>#<anchor>)` form. Do not restate its rules here — cite it.
 
 8. **Flag gaps the writer cannot fill from inputs alone.** Examples:
    - "Feature requires a DB-migration note but no migration steps were found in the PRD or diffs."

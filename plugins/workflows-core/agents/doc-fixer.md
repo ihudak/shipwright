@@ -8,7 +8,7 @@ Post-review doc fixer. Receives the output of a `doc-reviewer` agent run (produc
 
 Analogous to `review-fixer` (code). Doc-type-agnostic because every source resolves to the same `file`/`line`/`severity`/`message`/`suggestion` shape: `docs-style-checker` and `prose-style-checker` emit it as keyed fields (`message`, `suggestion`); `doc-reviewer` and `epic-reviewer` emit the same content as a prose bullet (`- [severity] path:line — [observation]` followed by a `Suggestion:` line) — read `[observation]` as `message`.
 
-Do NOT invoke for PASS verdicts. Only invoke when the verdict is BLOCK or PASS WITH RECOMMENDATIONS and there are MAJOR findings to apply, or when `docs-style-checker` / `prose-style-checker` returned `status: VIOLATIONS_FOUND`.
+Do NOT invoke for PASS verdicts. Only invoke when the verdict is BLOCK or PASS WITH RECOMMENDATIONS and there are MAJOR findings to apply, or when `docs-style-checker` / `prose-style-checker` returned `status: VIOLATIONS_FOUND` with a finding of MAJOR or above.
 
 ## Inputs
 

@@ -8,11 +8,11 @@ The goal of these guidelines is to ensure that all APIs in a product are consist
 
 The document starts with the most important rules and is expected to be extended and adapted over time.
 
-Where a rule below names a placeholder — `api.example.com`, the `Example-` header prefix, the `example` service name — an adopting organization substitutes its own value once, consistently, across every API it publishes. The *shape* of the rule is what is normative; the placeholder is not.
+Where a rule below names a placeholder — `api.example.com`, the `Example-` header prefix — an adopting organization substitutes its own value once, consistently, across every API it publishes. The *shape* of the rule is what is normative; the placeholder is not.
 
 # Conventions
 
-This document uses a set of key words to indicate requirement levels as defined in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119.html) and clarified by [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174.html) (the key words carry their special meaning only when written in the uppercase form used here):
+This document uses a set of key words to indicate requirement levels as defined in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119.html) and clarified by [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174.html) (here the key words carry their special meaning only when written in **bold**):
 
 | Keywords                     | Definition                                                                                                            |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |

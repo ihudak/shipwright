@@ -129,7 +129,7 @@ Then document a feature from its PRD:
 /docs-workflows:document ACME-77
 ```
 
-Here is what to expect. **Stay with it**: the run asks you to approve its plan, where each page goes, and what it will write, before it writes anything, and asks once more before it pushes. [Its page](commands/document.md) lists every question.
+Here is what to expect. **Stay with it**: the run asks you to approve its plan, where each page goes, and what it will write, before it writes anything, and asks once more before it pushes. [Its page](commands/document.md#what-it-asks-you) lists every question.
 
 The run resolves the docs repository and its profile, reads the resolved PRD folder, resolves the repositories its implementation record and commit scan name to local clones, summarises their diffs in parallel, finds where each page belongs, plans the documentation, writes it, runs the style check, and gates the result on an Opus review before finishing on a branch with a pull-request draft and one question that pushes the branch and, on a GitHub- or GitLab-hosted repository, opens the pull request — unless you chose no branch at the plan, which leaves the pages uncommitted. Where nothing shows the feature built — no `/implement` or `/fix` block in its implementation record, and no commit the commit scan finds for its key — the run asks, once the docs repository is resolved, whether to stop and implement it first or document from the PRD alone ([the nothing-built question](commands/document.md#the-nothing-built-question)). 
 

@@ -21,7 +21,7 @@ Rules below cite the [axe-core](https://github.com/dequelabs/axe-core) `ruleId` 
 - Provide `alt` text for informative images that conveys the same information the image conveys (SC 1.1.1 Non-text Content; axe `image-alt`, `input-image-alt`, `object-alt`, `svg-img-alt`, `role-img-alt`, `area-alt`; ACT `23a2a8`, `59796f`, `8fc3b6`, `7d6734`, `c487ae` — every one of them checks only that a name is *present*, never that it is *accurate*)
 - Keep text as text; do not render informative copy as an image (SC 1.4.5 Images of Text)
 - Maintain 4.5:1 contrast for body text and 3:1 for large text, UI component boundaries, and graphical objects that carry meaning (SC 1.4.3, SC 1.4.11; axe `color-contrast` / ACT `afw4f7` covers text against its background only — the 3:1 non-text requirement of SC 1.4.11 has no axe rule)
-- Keep a visible focus indicator on every keyboard-focusable element, meeting the 3:1 contrast and minimum-area requirements (SC 2.4.7, SC 2.4.11 Focus Not Obscured, SC 2.4.13 Focus Appearance)
+- Keep a visible focus indicator on every keyboard-focusable element, at 3:1 contrast, and never let other content hide the focused element entirely (SC 2.4.7, SC 1.4.11, SC 2.4.11 Focus Not Obscured (Minimum)). The minimum area of SC 2.4.13 Focus Appearance is Level AAA: recommend it, never report it as an AA failure
 - Make every pointer-operable action reachable from the keyboard with no keyboard trap (SC 2.1.1, SC 2.1.2; axe `scrollable-region-focusable`, `frame-focusable-content`, `nested-interactive`, `aria-hidden-focus`; ACT `0ssw9k`, `akn7bn`, `307n5z`, `6cfa84`)
 - Provide a pointer target of at least 24 by 24 CSS pixels, or adequate spacing around a smaller one (SC 2.5.8 Target Size (Minimum); axe `target-size` — no ACT rule)
 - Offer a single-pointer alternative to any drag operation (SC 2.5.7 Dragging Movements)
@@ -180,4 +180,4 @@ An ACT id marked in the W3C listing as *proposed* rather than *approved* (`2ee8b
 
 3. **Icon-as-label verification has no criteria**: Where an icon is the persistent label for a field, WCAG offers no test for whether it is understood. Treat an icon-only label as a usability risk to be validated, not a compliance question to be argued.
 
-4. **WCAG 2.2 vs. regulation lag**: Section 508 and EN 301 549 currently reference WCAG 2.0/2.1 AA in their incorporated text. Targeting WCAG 2.2 AA satisfies both today and absorbs the next refresh; do not downgrade a 2.2-only criterion (2.4.11, 2.4.13, 2.5.7, 2.5.8, 3.3.7, 3.3.8) on the grounds that the regulation has not caught up.
+4. **WCAG 2.2 vs. regulation lag**: Section 508 and EN 301 549 currently reference WCAG 2.0/2.1 AA in their incorporated text. Targeting WCAG 2.2 AA satisfies both today and absorbs the next refresh; do not downgrade a 2.2-only criterion (2.4.11, 2.5.7, 2.5.8, 3.3.7, 3.3.8) on the grounds that the regulation has not caught up.

@@ -74,6 +74,8 @@ Phase 2 lists the clones one level under each folder of `$REPOS_PATH` and asks w
 
 Phase 8's question pushes the branch and, on a GitHub-hosted repository, opens the pull request through `gh`, or on a GitLab-hosted one with the push itself; on any other host it pushes and prints the draft, and where the repository has no `origin` it prints the draft and asks nothing.
 
+Where no prefix for your branches is found, neither in `$GIT_USER_INITIALS` nor in git's `user.initials` nor among your branches, the run asks for one before it cuts its branch: take `docs/`, or give your initials.
+
 **A repository with no commit yet** — one the run `git init`ed, or an empty one you cloned — has no default branch, so there is nothing a pull request could be opened against. The run makes one empty commit on `main` first and cuts its own branch from that. On *Push* it pushes `main` first, which makes it the default branch on your host, and then the scaffold's branch. A clone that is empty while its remote is not is brought up to the remote first.
 
 A repository the run has just made has no remote. To open the pull request, make an empty repository on your host, add it as `origin`, push `main`, then push the branch. Without a host, merge the branch into `main` yourself.
