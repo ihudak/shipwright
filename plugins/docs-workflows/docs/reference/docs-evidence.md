@@ -69,7 +69,7 @@ Today a person walks it. `/docs-verify` asks you each step in its session, then 
 | Your answer | Means | You also write down |
 |---|---|---|
 | `confirmed` | it did what the step says it would — or, where the step's `expect` is `unstated`, a last click after which the page, or your account of the process, says nothing, you pressed it and it did what the page is for | nothing |
-| `differs` | it worked, and showed you something else — a control the step names, found under another name, too; one not found is `blocked`, unless the step expects it hidden or gone, when that is `confirmed` | **what it actually said** — for a renamed control, its name now and what the step then showed — required |
+| `differs` | it worked, and showed you something else — a control the step names, found under another name, too; one not found is `blocked`, unless the step expects it hidden or gone, when that is `confirmed`; after a last click whose `expect` is `unstated`, another name alone | **what it actually said** — for a renamed control, its name now and what the step then showed — required |
 | `blocked` | you could not establish what the step did | why — a precondition that was not met, an environment that would not start, a step you took whose expected result you had no way to check, or a last click whose `expect` is `unstated` that did not do what the page is for |
 
 **Each step is really taken, the page's last click among them**: what it saves, sends or deletes is saved, sent or deleted in the environment you walk in, so walk where that may happen. A page whose last act must not be carried out there is verified by hand.

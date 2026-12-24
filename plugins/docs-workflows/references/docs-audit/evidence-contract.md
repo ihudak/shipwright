@@ -100,7 +100,7 @@ captures:
 
 `target` is a string where the action names a location (`navigate`), and an object identifying an element otherwise — `{ label: "Add item" }` in the example. **`expect.kind` is deliberately not closed**, because what a step asserts depends on what the page shows; a driver that meets a kind it does not implement records the step `blocked` with the kind named (§5), which is the honest outcome and not a failure of the walkthrough.
 
-**`unstated`**, alone in an `expect`, says that the account a capture was composed from names nothing that followed the step's act. It is no word for a page, and a person walking the step answers `confirmed` where the act was taken.
+**`unstated`**, alone in an `expect`, stands on a last click, where the page, or the account a capture was composed from, says nothing of what follows. It is no word for a page. A person walking the step presses the control, and answers `blocked` where it did not do what the page is for, whatever its name; `differs` where it did and the control has another name now; and `confirmed` otherwise.
 
 `captures[].slot` names a placeholder the writer leaves in the page, which the image a person took fills — placed by `/docs-verify`'s walk, or by `/docs-capture` before the page is drafted. **Where that image then lives is a profile field, not a law** — `images.policy` in `references/docs-profiles/docs-profile-schema.md` — and nothing about the slot changes with it.
 
@@ -218,7 +218,7 @@ steps:
 | Answer | Means | Also records |
 |---|---|---|
 | `confirmed` | the step did what `expect` says | nothing further |
-| `differs` | the step worked, and showed something else — a control or a route the step names found under another name too; one not found is `blocked`, save where `expect` says it is hidden or absent, when not finding it is `confirmed` | **the actual observed text**, required — for a renamed control, what the step then showed and its name now; where the step names it by a `label`, or as a `navigate` route, in the forms stated below with `result.renamed`, that name is recorded as `renamed` too, and the step is retargeted to it |
+| `differs` | the step worked, and showed something else — a control or a route the step names found under another name too; one not found is `blocked`, save where `expect` says it is hidden or absent, when not finding it is `confirmed`; on a step whose `expect` is `unstated`, another name alone (§4) | **the actual observed text**, required — for a renamed control, what the step then showed and its name now; where the step names it by a `label`, or as a `navigate` route, in the forms stated below with `result.renamed`, that name is recorded as `renamed` too, and the step is retargeted to it |
 | `blocked` | the step's outcome could not be established | why — a missing precondition, an environment that would not come up, a step taken whose `expect.kind` nothing could evaluate, `unstated` aside (§4); for a control named by a `label`, or a `navigate` route, in those forms, that the product no longer offers, `gone: true` beside it, on which the step is removed where §4's *Who writes a walkthrough* says |
 
 **`differs` recording the observed text is what turns a walkthrough into a correction rather than a red X.** "Step 4 failed" sends somebody back to the environment to find out what it says instead; "step 4 shows *Create order*, not *New order*" is the page edit, already written down by the person who was looking at the screen. A `differs` answer with no observed text is an incomplete answer and is re-asked, not recorded.
