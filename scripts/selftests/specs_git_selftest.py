@@ -498,6 +498,10 @@ def selftest(groups=None):
                           ("https://gitlab.example.com/group/sub/docs.git", "gitlab.example.com/group/sub/docs"),
                           ("/srv/git/docs.git", "//srv/git/docs"),
                           ("git@github.com:acme/docs.git", "acme/docs"),
+                          ("https://github.com/acme/docs.git?private_token=FAKE0000", "acme/docs"),
+                          ("https://gitlab.example.com/a/b/docs#FAKE0000", "gitlab.example.com/a/b/docs"),
+                          ("https://github.com/acme/docs.git?token=a@FAKE0000", None),
+                          ("/srv/git/what?.git", "//srv/git/what?"),
                           ("https://github.com/", None)]:
             got = owner_repo(url, resolve_alias=False)
             check(got["name"] == name, "owner-repo: %s's unvalidated derivation, the <docs-repo-slug> source, is %r (%r)"
@@ -672,6 +676,15 @@ def selftest(groups=None):
             ("/home/jdoe@corp.example.com/repos/specs.git", same),
             ("../jdoe@corp.example.com/specs.git", same),
             ("repos/jdoe@corp.example.com:x/specs.git", same),
+            ("https://git.example.com/org/repo.git?private_token=FAKE0000", "https://git.example.com/org/repo.git"),
+            ("https://usr7:FAKE0000@git.example.com/r.git?token=FAKE0000#x", "https://git.example.com/r.git"),
+            ("https://git.example.com/r.git#FAKE0000", "https://git.example.com/r.git"),
+            ("https://git.example.com/r.git?token=tok/en@FAKE0000", "https://"),
+            ("https://usr7:p?FAKE0000@git.example.com/r.git", "https://"),
+            ("ssh://git@git.example.com/r.git?FAKE0000", "ssh://git@git.example.com/r.git"),
+            ("fake::https://git.example.com/r.git?token=FAKE0000", "fake::https://git.example.com/r.git"),
+            ("/srv/repos/what?.git", same),
+            ("file:///srv/repos/what?.git", same),
             ("none", same),
             ("unknown", same),
             ("", same),
@@ -951,7 +964,14 @@ def selftest(groups=None):
                 ("remote: https://tok/en0000@git.example.com/o.git", "remote: https://git.example.com/o.git"),
                 ("remote: https://u:a b c@git.example.com/o.git", "remote: https://git.example.com/o.git"),
                 ("remote: https://us'r/tok@git.example.com/o.git", "remote: https://git.example.com/o.git"),
-                ("remote: https://h/x@y z@git.example.com", "remote: https://git.example.com")]:
+                ("remote: https://h/x@y z@git.example.com", "remote: https://git.example.com"),
+                # a query can hold a token: it goes, with the @ that can be the token's own, and what closes the URL stays
+                ("fatal: unable to access 'https://git.example.com/o/s.git?private_token=FAKE0000/': 403",
+                 "fatal: unable to access 'https://git.example.com/o/s.git': 403"),
+                ("fatal: 'https://git.example.com/s.git?token=tok/en@FAKE0000&x=1' not found", "fatal: 'https://' not found"),
+                ("remote: https://usr7:FAKE?0000 x@git.example.com/o.git", "remote: https://git.example.com/o.git"),
+                ("(https://git.example.com/s.git?token=FAKE0000). Why?", "(https://git.example.com/s.git). Why?"),
+                ("visit https://git.example.com/n?merge_request%5Bsource_branch%5D=a&token=FAKE0000", "visit https://git.example.com/n")]:
             texts.append(text)
             check(redact_text(text) == want, "redact-text: %r gives %r (%r)" % (text, want, redact_text(text)))
         # the re-check's inputs: git's transport_anonymize_url copies a URL whole where its first @ follows its first
@@ -1019,6 +1039,8 @@ def selftest(groups=None):
                      "RESUME_ENVIRONMENT_CHANGED: specs_origin: recorded git@github.com:o/s.git — now "
                      "git@github.com:o/t.git — nothing more was written.",
                      "To git@github.com:o/r.git",
+                     "To create a merge request for a/b, visit:\n  https://git.example.com/o/r/-/merge_requests/new?"
+                     "merge_request%5Bsource_branch%5D=a%2Fb&merge_request%5Btarget_branch%5D=main",
                      "specs_origin: recorded ssh://alice@git.example.com/~/s.git — now ssh://bob@git.example.com/~/s.git",
                      "Environment: SPECS_PATH=/specs (origin git@github.com:o/s.git), REPOS_PATH=/w1:/w2"):
             texts.append(text)

@@ -150,6 +150,11 @@ def redact_text(text):
     its run, where the rule strips from the run's start -- and otherwise before the run its last run would be
     stripped back to were an @ to follow, so no text past the cut decides what of the head is kept.
 
+    Before all of that, a URL's query goes, from the first ? after its :// to its run's end, less the quotes, brackets and
+    stops that close it, since one can hold a token; and where an @ follows that ? in the run, everything after the ://,
+    since the @ can be the token's own. The one query kept is a GitLab page's for a new merge request, which holds
+    parameters named merge_request[…] alone: the run prints that page for the user to open.
+
     The rules are applied again to what they return until that changes nothing, at most four times in all, and
     where it still would, everything through the last @ goes, so what this returns, redacted again, is unchanged."""
     cap, note = 65536, "\n[the rest of this output, past 65536 characters, is not shown]\n"
@@ -268,7 +273,21 @@ def redact_text(text):
             out.append(text[pos:stop])
         return "".join(out)
 
-    out = once(text, cut)
+    page = re.compile(r"\?(?:&?merge_request(?:\[|%5B)[a-z_]+(?:\]|%5D)=[^&]*)+", re.IGNORECASE)
+
+    def query(m):
+        run = m[0]
+        i = run.find("://") + 3
+        q = run.find("?", i)
+        if i < 3 or q < 0:
+            return run
+        kept = run[len(run.rstrip("'\"`>)]}.,:;")):]
+        asked = run[q:len(run) - len(kept)]
+        if "@" in asked:
+            return run[:i] + kept
+        return run if page.fullmatch(asked) else run[:q] + kept
+
+    out = once(re.sub(r"\S+", query, text), cut)
     for _ in range(3):
         again = once(out, False)
         if again == out:

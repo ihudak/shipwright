@@ -238,7 +238,8 @@ def redact_url(url):
     its text (https://host/acme/repo@v2.git keeps https://v2.git, and so two repositories whose paths end in the same
     text after an @ give one value, the accepted cost) -- save an ssh:// URL (ASCII case aside) whose one @ follows a
     plain login name, letters, digits, ., _ and -, which keeps it, as an scp-like URL keeps its user, and a file:///
-    URL, whose authority is empty, kept whole. A path -- one opening with /, ./ or ../, one holding no :, or one with a
+    URL, whose authority is empty, kept whole. Everything from its first ? or # goes too, since a query can hold a token
+    (?private_token=…), and where an @ follows that, everything after ://, since the @ can be the token's own. A path -- one opening with /, ./ or ../, one holding no :, or one with a
     / before its first : -- carries no credential and is kept whole. A <transport>::<address> keeps its transport and
     redacts its address. An scp-like [<user>@]<host>:<path> keeps its user, an SSH login name, which authenticates
     nothing, where that is a plain login name and no @ follows its first :, and otherwise loses everything through its
@@ -246,10 +247,12 @@ def redact_url(url):
     runs, and two releases, compare equal."""
     scheme = re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", url)
     if scheme and url[:8].lower() != "file:///":
-        rest = url[scheme.end():]
+        rest, query = re.fullmatch(r"([^?#]*)(.*)", url[scheme.end():], re.DOTALL).groups()
+        if "@" in query:
+            return url[:scheme.end()]
         user, at, after = rest.partition("@")
         if url[:6].lower() == "ssh://" and at and "@" not in after and re.fullmatch(r"[A-Za-z0-9._-]+", user):
-            return url
+            return url[:scheme.end()] + rest
         return url[:scheme.end()] + rest.rpartition("@")[2]
     transport = re.match(r"[A-Za-z0-9][A-Za-z0-9+.-]*::", url)
     if transport:
