@@ -92,7 +92,7 @@ ARD_SECTIONS = ("Context", "Grounding findings", "Architecture decisions", "Inhe
 CITE_RE = re.compile(r"\[AD[#-](\d+)\]")
 # a deviation is a plain list line; one an older specification holds as a checkbox item is the same record while it is open,
 # or where an update ticked it as adopted; ticked otherwise, the departure has ended and the line records none, and neither
-# does one quoted in a code block or a comment
+# does one quoted in a fenced code block or a comment
 DEVIATION_RE = re.compile(r"^\s*[-*]\s*(?:\[([ xX])\]\s*)?ARD deviation:\s*\[AD[#-](\d+)\]\s*(.*?)(\s*(?<![—–-])[—–-]+\s*adopted in Version\s+\S+)?\s*$")
 FLAG_RE = re.compile(r"\s*(?<![—–-])[—–-]+\s*flag:\s*[^\s:]+\s*$")  # in both a run of dashes is tried from its first alone, or a long one costs its square
 KEY = r"[A-Z][A-Z0-9_]*(?:-\d+)+"
@@ -624,7 +624,7 @@ def _claimed(lines, i, what, end):
 Outline = collections.namedtuple("Outline", "lines bare code heads open held")
 
 
-def outline(lines):
+def outline(lines, sections=()):
     """What of a Markdown file stands in a code block or a comment, and its headings: the one reading of every script here that
     reads an ARD. A line is a heading only outside both.
     lines: each line with its comments taken out, SKIP for one that held nothing else. bare: each at its full length, with
@@ -632,11 +632,12 @@ def outline(lines):
     line. heads: {index: heading}. open: (index, what) of each block and comment left open. held: (index, index of the line
     that opens it, what, heading) of each heading of the ARD's own that is none, since it stands in a block, or, a decision's,
     in a comment.
+    <sections> names the ones of another file that count as the ARD's own.
     A block or a comment that would run over a heading of the ARD's own either holds it or was left open above it, and the
     file does not say which. It was left open where nothing closes it, or where what does belongs to a later one; otherwise
     that reading is taken which leaves fewer open, and, of two as good, the one that reads the heading. One left open reaches
     to that heading, and opens nothing but that: a `#` in it starts no heading, and the rest is text."""
-    n, names = len(lines), {heading(s) for s in ARD_SECTIONS + ("Decision", "Decision Outcome")}
+    n, names = len(lines), {heading(s) for s in ARD_SECTIONS + ("Decision", "Decision Outcome") + tuple(sections)}
     own = {i: h for i, h in ((i, _head(ln)) for i, ln in enumerate(lines)) if h and _own(h, names)}
     ends, cost, stop = {}, [0] * (n + 1), [n] * (n + 1)  # read from the last line up: how many are left open from each line on
     for i in range(n - 1, -1, -1):
@@ -965,7 +966,7 @@ def harvest(root, ref, layout="vi", write=False):
                 if m and (m.group(1) or " ") != " " and not m.group(4):
                     continue
                 if m:  # one that stands in a code block or a comment is a quotation, and records none
-                    o = o or outline(lines)
+                    o = o or outline(lines, ("ARD deviations",))
                     if i - 1 in o.code or not DEVIATION_RE.match(o.lines[i - 1]):
                         continue
                 cites = [(int(m.group(2)), m)] if m else (
@@ -1642,7 +1643,9 @@ def selftest():
                                  "key: ACME-90\nkind: ard\ncomponents:\n  - id: shop\n"),
             cart + "ard.md": ard("Cart", [ad(1, "Cart keeps sessions server-side")], "key: ACME-90-01\nkind: ard\n"),
             cart + "ard-ui.md": ard("Cart UI", [ad(1, "Cart UI is optimistic")], "key: ACME-90-01\nkind: ard\n"),
-            cart + "design.md": "# Design\n\nPer [AD#1].\n",
+            cart + "design.md": ("# Design\n\nPer [AD#1].\n"
+                                 "\n```yaml\nnobody: closes this one\n\n## ARD deviations\n\n"
+                                 "- ARD deviation: [AD#1] — one between two fences — why eleven — flag: architect\n\n```\na: 1\n```\n"),
             cart + "specification.md": ("# Specification\n\n## Scope\n\n### Open questions\n\n"
                                         "- ARD deviation: [AD#1] — the plain line — why one — flag: architect\n"
                                         "- [ ] ARD deviation: [AD#1] — an older open item — why two — flag: architect\n"
@@ -1688,6 +1691,8 @@ def selftest():
               "a ticked deviation that ended is neither Deviated in nor Applied in")
         check("quoted" not in deviated and "quoted" not in prec("ACME-90-AD1"),
               "a deviation quoted in a code block or a comment is neither Deviated in nor Applied in: %s" % deviated)
+        check("one between two fences" in deviated,
+              "a design's own section ends a fence left open above it, whatever closes one below: %s" % deviated)
         check("one below them" in deviated and "one below a fence nobody closed" in deviated,
               "a deviation below a block, or below one left open, is read: %s" % deviated)
         check("scope: area" in prec("ACME-90-01-ui-AD1") and cart + "design.md" not in prec("ACME-90-01-ui-AD1"),
