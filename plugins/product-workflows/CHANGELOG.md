@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.114.2] — 2026-12-24
+
+Needs nothing from the other plugins' releases. Known defects, batch K10. Not run live; the changed commands were run alone, in bash and zsh.
+
+### Fixed
+
+- **Steps no longer fail in a shell set to protect files (`noclobber`)**: in `/prd-ground`, `/create-prd`, `/init-architecture`, `/prd-proposal` and `/brd-proposal`. In zsh, `/prd-ground` could not begin a new grounding file there either. `/epics` holds one such step still, which `workflows-core` 1.151.1 covers (NOCLOBBER-PLAIN).
+
 ## [3.114.0] — 2026-12-24
 
 Install with `workflows-core` 1.150.0, **on every machine that harvests one specs repository**. Small known defects, most of them on the way from a customer's document to a PRD. **None of this has been run live.** The texts were traced by reading, and the scripts and the git commands were run on scratch repositories.

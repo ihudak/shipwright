@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.151.1] — 2026-12-24
+
+With `dev-workflows` 4.82.0, `product-workflows` 3.114.2 and `prose-style` 0.10.3; nothing breaks where one side lags. Known defects, batch K10. Not run live.
+
+### Fixed
+
+- **Steps no longer fail in a shell set to protect files (`noclobber`).** Claude Code carries that setting of your profile into each command it runs, and a file that `mktemp` has just made counts as one that stands. `run-flags` §7 now has every command that loads it write onto such a file with `>|`, save where a recipe refuses to overwrite on purpose (NOCLOBBER-PLAIN).
+
 ## [1.150.0] — 2026-12-24
 
 Install with `product-workflows` 3.114.0: beside an older `workflows-core`, a note that its `/brd-split` renews makes `/brd-interview` and `/brd-reconcile` recommend a new grounding run that changes nothing. None of it has been run live.
