@@ -21447,7 +21447,7 @@ def selftest(groups=None):
                 calls.append(1)
                 if len(calls) > 1:
                     raise ctx.host.not_run("git diff: a read that fails")
-                return real(ctx, paths)
+                return real(ctx, paths, ends)
             host_mod._bc_warn = unread
             try:
                 with in_env(env):
