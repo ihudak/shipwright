@@ -106,8 +106,9 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   requirement at all leaves the ledger as it was.
 - **Your answer about what the document links.** Phase 1 walks every link first, read-only, and shows
   you what it found. Where the text holds a path of the machine it was converted on — your home folder with your login
-  name in it, a `file:` address, a picture linked by its full path — it asks first, and recommends stopping to convert again
-  (`BRD_INTAKE_MACHINE_PATHS`), since the document is never edited afterwards and your customer receives it as it is.
+  name in it, a `file:` address, a picture linked by its full path — it asks first whether to stop and convert again
+  (`BRD_INTAKE_MACHINE_PATHS`), since the document is never edited afterwards and your customer receives it as it is. A path your customer's own document holds, a link to a share of theirs for example, is still there after a new conversion: go on with it.
+  It recommends converting only where every such link still leads to a file on your machine, which shows that the path is yours.
   A `/home/app` in a sentence about your customer's servers is not taken for one. Where anything lies outside the document's own folder it asks whether to capture
   it. Where a linked file is neither markdown nor an image, or the text refers to a picture that is in no file the run
   can read, it names each and recommends stopping to convert it or write it out

@@ -334,15 +334,20 @@ now is the one time to take the path out. Look for it in two places:
 
 Where there is either, ask, the question's own text naming each folder, the file it stands in and its lines, and
 saying that the specs repository would hold it for good, that the customer would read it in the package, and that a home folder
-names a person:
+names a person, and that one the customer's own document holds — a link to a share of theirs, a server's `/home/ubuntu` where the operator's login name is the same — is theirs, stays after a new conversion, and is answered with *Go on*:
 
 ```
-choices: ["Stop and convert it again — this run ends here, having written nothing (Recommended)", "Go on — these paths stay in the record and in the customer's package"]
+choices: ["Stop and convert it again — this run ends here, having written nothing<recommended>", "Go on — these paths stay in the record and in the customer's package"]
 ```
+
+**`<recommended>` is ` (Recommended)` only where the run knows whose each path is**: every one named stands in a
+link the walk resolved to a file, so the folder is on this machine. Otherwise it is the empty string, the two answers
+are as good as each other, and the question says that no answer is recommended, since the path may be the customer's.
+**The run never recommends changing the customer's own words.**
 
 *Stop and convert* ends the run with nothing written, printing beneath its message the `pandoc` line
-`BRD_INTAKE_UNREAD_ATTACHMENTS` prints (below):
-`BRD_INTAKE_MACHINE_PATHS: <each folder, with its file and lines> names a folder of the machine the document was converted on, which would go to the customer with it. Convert it again so that every link is relative to the markdown file. For a Word document, the command beneath this message, run in that file's own folder, does so. It writes over that file: keep any correction you made in it. Where such a path stands in a sentence, take it out by hand. Then re-run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>'.`
+`BRD_INTAKE_UNREAD_ATTACHMENTS` prints (below), its `-o` naming the file the path stands in, one line for each such file:
+`BRD_INTAKE_MACHINE_PATHS: <each folder, with its file and lines> names a folder of the machine the document was converted on, which would go to the customer with it. Convert it again so that every link is relative to the markdown file. For a Word document, the command beneath this message, run in that file's own folder, does so. It writes over that file: keep any correction you made in it. Where one of yours stands in a sentence, take it out by hand; never one the customer wrote. Then re-run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>'.`
 *Go on* records in the final report each folder and file as left in at the operator's word; every package cut from this BRD asks about a home
 folder's path again. **A typed answer** is acted on as the option it expresses, and asked again where it expresses
 neither. Where there is neither kind of path, nothing is asked.

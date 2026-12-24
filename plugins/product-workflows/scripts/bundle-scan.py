@@ -183,7 +183,7 @@ Opus 4.6, is uncertain. Case is no bar to a plugin's name, a hyphenated command 
 id's is read as written, since $docs_path is anybody's. A home folder's path (home-path) is uncertain, its token the folder
 alone. This machine's own is found wherever it stands: its home folder by value, read from the environment and the
 password database, save a home of a single folder, /root; and its login name in each form a system writes a home folder
-(HOME_FORM). Another name's is found only where a link points to a file in it, since a sentence on the customer's
+(HOME_FORM), or a drive mounted under that name. Another name's is found only where a link points to a file in it, since a sentence on the customer's
 servers names /home/app too; and any file: address a link holds is one. A --local-path is looked for as given and by its real path; one
 of a single folder, /specs, is not, since a route can equal it. Every other
 class is certain.
@@ -539,8 +539,8 @@ def _locators(line, captured, paths):
 _SLASH = r"(?:[\\/]|%5C)+"
 HOME_FORM = (r"(?:(?:/(?:mnt|cygdrive)/[A-Za-z]|/[A-Za-z]|/var)?/(?:home|Users)/|(?i:[A-Z]:" + _SLASH + "Users" + _SLASH + "))")
 # what a link points to: an inline link or image, a reference definition, an HTML attribute, a wikilink, an autolink
-LINK_TARGET_RE = re.compile(r"\]\(\s*<?([^)>]+)|^\s{0,3}\[[^\]]+\]:\s*<?([^\s>]+)|(?i:src|href)\s*=\s*[\"\']([^\"\'>]+)"
-                            r"|\[\[([^\]|]+)|<((?i:file):[^>]+)>")
+LINK_TARGET_RE = re.compile(r"\]\(\s*(?:<([^>]+)|((?:[^()]|\([^()]*\))+))|^\s{0,3}\[[^\]]+\]:\s*(?:<([^>]+)|([^\s>]+))"
+                            r"|(?i:src|href)\s*=\s*(?:\"([^\">]+)|\'([^\'>]+)|([^\s\"\'>]+))|\[\[([^\]|]+)|<((?i:file):[^>]+)>")
 FILE_ADDRESS_RE = re.compile(r"(?i:file):(?://localhost(?=/))?[\\/]*")
 ANY_HOME_RE = re.compile("(?:" + HOME_FORM + r"[^\\/%]+|/root)(?=[\\/%]|$)")
 
@@ -566,7 +566,7 @@ def _own_home_re(own):
     homes, names = own
     alts = [re.escape(h.rstrip("\\/")) for h in sorted(homes, key=lambda h: (-len(h), h)) if len(re.findall(r"[\\/]", h.rstrip("\\/"))) > 1]
     if names:
-        alts.append(HOME_FORM + "(?i:" + _alt(names) + ")")
+        alts.append("(?:" + HOME_FORM + "|(?:/run)?/media/)(?i:" + _alt(names) + ")")
     return re.compile(r"(?<![\w.~-])(?:" + "|".join(alts) + r")(?![\w-])(?!\.\w)") if alts else None
 
 
@@ -581,8 +581,8 @@ def _home_paths(line, own_re):
         lead = address.end() - target[:address.end()].endswith("/") if address else 0
         home = ANY_HOME_RE.match(target, lead) or (address and ANY_HOME_RE.match(target, address.end()))
         if home and not address and home.group(0).startswith("/") \
-                and not re.search(r"[^\\/]\.\w{1,9}$", re.split(r"[?#]", target, maxsplit=1)[0]):
-            home = None  # /home/dashboard: a page of a site, no file
+                and not re.search(r"[^\\/]\.\w{1,9}$", re.split(r"[?#]|\s[\"\']", target[home.end():], maxsplit=1)[0]):
+            home = None  # /home/dashboard or /home/index.html: a page of a site, no file in a home folder
         if home:
             span = (at + home.start(), at + home.end())
         elif address:
@@ -3476,11 +3476,13 @@ def homes_selftest(check):
         return [(n, g["token"]) for g in got(text, **kw) for n in g["lines"]]
 
     own = ["Kept in /home/ivan.", "`/srv/people/ivan/x`", "![a](file:///home/ivan/m/i.png)", "at /Users/ivan/x", "C:\\Users\\ivan\\x",
-           "c:/users/Ivan/x", "C:%5CUsers%5Civan%5Cx", "/mnt/c/Users/ivan/x", "/var/home/ivan/x", "PATH=/bin:/home/ivan/bin"]
+           "c:/users/Ivan/x", "C:%5CUsers%5Civan%5Cx", "/mnt/c/Users/ivan/x", "/var/home/ivan/x", "PATH=/bin:/home/ivan/bin",
+           "/run/media/ivan/USB/x", "/media/ivan/USB/x"]
     check("homes: this machine's home folder and its login name are found wherever they stand, in each system's form",
           sorted(tokens("\n".join(own))) == [
               (1, "/home/ivan"), (2, "/srv/people/ivan"), (3, "/home/ivan"), (4, "/Users/ivan"), (5, "C:\\Users\\ivan"),
-              (6, "c:/users/Ivan"), (7, "C:%5CUsers%5Civan"), (8, "/mnt/c/Users/ivan"), (9, "/var/home/ivan"), (10, "/home/ivan")])
+              (6, "c:/users/Ivan"), (7, "C:%5CUsers%5Civan"), (8, "/mnt/c/Users/ivan"), (9, "/var/home/ivan"), (10, "/home/ivan"),
+              (11, "/run/media/ivan"), (12, "/media/ivan")])
     check("homes: a longer name, a web address, a relative path and /root in a sentence are none",
           tokens("/home/ivanka/x /home/ivan-2 /home/ivan.old/x https://x.example/home/ivan/a.png data/home/ivan ./home/ivan "
                  "$ROOT/home/ivan as /root/x\n") == [])
@@ -3488,14 +3490,20 @@ def homes_selftest(check):
           tokens("Logs go to /home/app/logs/app.log, `C:\\Users\\Public\\x.txt` and file:///home/app/x.png; WORKDIR /home/node/app\n") == [])
     theirs = ["![a](/home/anna/m/i.png)", '<img src="/Users/anna/i.png"', "[r]: /home/anna/i.png", "![[/home/anna/i.png|300]]",
               "[d](<C:\\Users\\Anna Lee\\d.docx>)", "[x](file:///D:/Acme/x.png)", "<file:///opt/x.png>", "![r](/root/m/i.png)",
-              "[n](/mnt/d/Users/anna/n.md#top)", "[u](FILE:///home/anna)"]
+              "[n](/mnt/d/Users/anna/n.md#top)", "[u](FILE:///home/anna)", '![t](/home/anna/i.png "T")',
+              "![p](</home/anna/Orders (final)/i.png>)", "![q](/home/anna/Orders(final)/i.png)", "[b]: </home/anna/my pics/i.png>",
+              "<img src=/home/anna/i.png>"]
     check("homes: it is one where a link points to a file in it, and so is any file: address a link holds",
           sorted(tokens("\n".join(theirs))) == [
               (1, "/home/anna"), (2, "/Users/anna"), (3, "/home/anna"), (4, "/home/anna"), (5, "C:\\Users\\Anna Lee"),
-              (6, "file:///D:"), (7, "file:///opt"), (8, "/root"), (9, "/mnt/d/Users/anna"), (10, "/home/anna")])
+              (6, "file:///D:"), (7, "file:///opt"), (8, "/root"), (9, "/mnt/d/Users/anna"), (10, "/home/anna")]
+          + [(n, "/home/anna") for n in range(11, 16)])
     check("homes: a page of a site, a relative path and a web address are none",
           tokens("[h](/home/dashboard) [q](/home/list/all?v=1.5) ![l](media/home/anna/i.png) [w](https://x.example/home/anna/i.png) "
-                 "[s](/homepage/a.png) [u](/users/list.html)\n") == [])
+                 "[s](/homepage/a.png) [u](/users/list.html) [i](/home/index.html) ![b](/home/banner.png)\n") == [])
+    began = time.time()
+    check("homes: a line of 400,000 characters, all of it folders, is read in seconds",
+          tokens("![a](/home/x/" + "/home/x/" * 50000 + ")\n") == [] and time.time() - began < 20)
     g = got("![a](/home/ivan/m/1.png)\n![b](/home/ivan/m/2.png)\n/home/ivan/specs/x\n", captured=["K-1-doc.md"],
             local_paths=["/home/ivan/specs"])
     check("homes: two pictures in one folder are one group, uncertain, with its span; the specs checkout below it stays certain (%r)" % (g,),

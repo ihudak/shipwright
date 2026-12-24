@@ -222,7 +222,7 @@ to the operator's ruling. Every other class stops in a prerequisite's package ex
 
 **A home folder's path is told from the customer's example by two tests**, which `scripts/bundle-scan.py`
 makes. This machine's own is found wherever it stands: its home folder and its login name are read from the
-machine, never guessed, and looked for by value and in each form a system writes a home folder. Any other
+machine, never guessed, and looked for by value and in each form a system writes a home folder, or a drive it mounts under that name. Any other
 name's is found only where a link points to a file in it, because that is where a conversion
 leaves its folder, while a sentence on the customer's servers names `/home/app` and links to nothing there.
 What this cannot tell: a login name their text uses too, `/home/node`, which is one ruling more; and a path of
