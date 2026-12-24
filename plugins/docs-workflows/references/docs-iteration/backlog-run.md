@@ -347,16 +347,17 @@ exits 0 where that file's §3 gives the marker in the words §10.2's test reads,
 
 ### 10.2 The test
 
-This program tests that the page's first non-blank line after its frontmatter — after `<!-- docs-visibility: internal -->`, itself the first, on an internal page — is the marker `<plugin root>/references/docs-audit/evidence-contract.md` §3 gives, byte for byte, read from that file, never copied here. Exit 0 holds; exit 1 — the marker not there, or that file giving none — fails:
+This program tests that the page's first non-blank line after its frontmatter — after `<!-- docs-visibility: internal -->`, itself the first, on an internal page — opens the marker `<plugin root>/references/docs-audit/evidence-contract.md` §3 gives, read from that file, never copied here: unindented, character for character, one line end read as a space as that section says, and with nothing but blanks after it on its last line. Exit 0 holds; exit 1 — the marker not there, or that file giving none — fails:
 
 ```bash
 python3 -I -X utf8 -c 'import re, sys
 k = re.search(r"this page-level marker, character for character: `(\[NEEDS CLARIFICATION: [^`]*\])`", open(sys.argv[1], encoding="utf-8").read())
 t = open(sys.argv[2], encoding="utf-8").read().lstrip("\ufeff")
 m = re.match(r"---[ \t]*\r?\n.*?^(?:---|\.\.\.)[ \t]*\r?$", t, re.S | re.M)
-body = [l.rstrip("\r") for l in t[m.end():].split("\n") if l.strip()] if m else []
-want = (["<!-- docs-visibility: internal -->"] if sys.argv[3] == "internal" else []) + ([k.group(1)] if k else [])
-sys.exit(0 if k and body[:len(want)] == want else 1)' '<plugin root>/references/docs-audit/evidence-contract.md' '<top>/<page path>' '<visibility>'
+if k is None or m is None: sys.exit(1)
+own = r"(?:[ \t]+|[ \t]*\r?\n[ \t]*)".join(re.escape(w) for w in k.group(1).split()) + r"[ \t]*\r?$"
+pre = re.escape("<!-- docs-visibility: internal -->") + r"\r?\n\s*^" if sys.argv[3] == "internal" else ""
+sys.exit(0 if re.match(r"\s*^" + pre + own, t[m.end():], re.M) else 1)' '<plugin root>/references/docs-audit/evidence-contract.md' '<top>/<page path>' '<visibility>'
 ```
 
 `<visibility>` is the entry's, `public` or `internal`.
