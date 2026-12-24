@@ -2750,9 +2750,10 @@ def selftest(groups=None):
         # missing addressing text fail every loc. one
         loc_ids = ["loc." + i for i in ("head", "default", "default.switch", "default.merge", "default.here",
                                         "default.removed", "default.found", "default.here.found",
-                                        "default.removed.found", "none.found",
+                                        "default.removed.found", "none.unasked.found", "misrooted.create",
                                         "unread.found", "ignored.unread", "move.unread", "lift", "misrooted", "branch",
-                                        "branch.mount", "none", "none.no-origin", "unread", "started-none")]
+                                        "branch.mount", "branch.gone", "branch.gone.apart", "branch.gone.unnamed", "none", "none.unasked",
+                                        "none.no-origin", "unfetched", "unread", "started-none")]
         missing = [i for i in loc_ids if i not in ph_t]
         check(not missing and not [i for i in ph_t if i.startswith("loc.") and i not in loc_ids],
               "l_loc_ids: every line locate prints is a PH_T template, and no other loc. one (missing %r)" % missing)
@@ -4173,6 +4174,16 @@ def selftest(groups=None):
         home = os.path.join(tmp, "home-" + name)
         os.makedirs(home)
         return r, {"HOME": home, "CLAUDE_CODE_SESSION_ID": name, "SPECS_PATH": r.path}
+
+    def on_github(r):
+        """<r>'s origin named as a repository on GitHub, which gh is asked about, and still answered by its own bare
+        repository: git reaches it over ssh, and the ssh command the clone names runs upload-pack on the bare one, so no
+        test goes near a network."""
+        r.git("remote", "set-url", "origin", "git@github.com:acme/specs")
+        ssh = r.bare + "-ssh"
+        hook(ssh, "exec %s upload-pack %s\n" % (shlex.quote(shutil.which("git")), shlex.quote(r.bare)))
+        r.git("config", "core.sshCommand", shlex.quote(ssh))
+        r.git("config", "ssh.variant", "simple")  # or git first runs it once more, to learn which ssh it is
 
     def other_key(r, name="prd/B-2-y"):
         """A plugin branch no key of the run names, with one commit of its own, pushed with -u, HEAD left on it."""
@@ -16503,7 +16514,7 @@ def selftest(groups=None):
                 r.commit_all("ACME-1-01 spec")
                 r.git("push", "-q", "-u", "origin", SPEC)
                 r.git("switch", "-q", "main")
-                r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
+                on_github(r)
                 return r, env
 
             def gh_dir(name, body):
@@ -16798,6 +16809,135 @@ def selftest(groups=None):
                   % bare)
 
         case("rom_b_switched", switched)
+
+        # What origin holds now (§3.2's *Before a row says that no branch holds the path*). rom_ask*: a plugin branch pushed
+        # from another clone and never fetched is row E, and a path that landed on origin's main since the run's start row
+        # C; row F asks origin once a run, its record saying so, and a read-only mount, a misrooted run and one whose
+        # start could not fetch ask nothing; where origin does not answer, row F carries the degraded clause, on that
+        # gate and on the run's later ones
+        def asks():
+            def elsewhere(r, name, branch, files, base="main"):
+                o = clone(r, "rom-o-" + name)
+                if branch != "main":
+                    o.git("switch", "-q", "-c", branch, "origin/" + base)
+                for p, body in files.items():
+                    o.write(p, body)
+                o.commit_all("work on " + branch)
+                o.git("push", "-q", "origin", "HEAD:refs/heads/" + branch)
+
+            def asked(env):
+                return (record(env, "/specify") or {}).get("origin_asked", 0)
+            r, env = rworld("ask-e")
+            elsewhere(r, "ask-e", SPEC, {EPIC: "# Spec\n"})
+            got = rom(env, path=EPIC)
+            check(is_row(got, "E", True, None) and got.get("branch") == SPEC and got.get("degraded") is None
+                  and got.get("finding") == fill("rom.finding.e.unchecked", {"<path>": EPIC, "<branch>": SPEC}),
+                  "rom_ask_e: a plugin branch pushed elsewhere and never fetched here is row E, never absent (%r)" % got)
+            elsewhere(r, "ask-e-2", "spec/ZED-9-z", {EPIC: "# Spec\n"})
+            r.git("fetch", "-q", "origin")
+            subprocess.run(["git", "-C", r.bare, "update-ref", "-d", "refs/heads/" + SPEC], check=True)
+            got = rom(env, path=EPIC)
+            check(is_row(got, "E", True, None) and got.get("branch") == "spec/ZED-9-z",
+                  "rom_ask_live_first: a branch origin has is named before one it has no longer (%r)" % got)
+            r, env = rworld("ask-landed")
+            elsewhere(r, "ask-landed", "main", {EPIC: "# Spec\n"})
+            got = rom(env, path=EPIC)
+            check(is_row(got, "C", True, None) and got.get("ask"),
+                  "rom_ask_landed: the path landed on origin's main since this clone fetched: row C and its repair, never "
+                  "absent (%r)" % got)
+            for name, fields, want in (("once", {}, "answered"), ("offline", {"offline": True}, None),
+                                       ("misrooted", {"specs_git": "misrooted", "misrooted_notice": ["n"]}, None)):
+                r, env = rworld("ask-" + name)
+                s1 = own_seed(env, **fields)
+                first = rom(env, "--started", s1, path=EPIC)
+                mark = asked(env)
+                elsewhere(r, "ask-" + name, SPEC, {EPIC: "# Spec\n"})
+                again = rom(env, "--started", s1, path=EPIC)
+                check(is_row(first, "F", False, "absent") and is_row(again, "F", False, "absent") and mark == want
+                      and r.git("for-each-ref", "refs/remotes/origin/spec") == "",
+                      "rom_ask_%s: %s (mark %r, %r, %r)" % (name, "row F asks origin once a run, and the record says so"
+                                                            if want else "origin is not asked", mark, first, again))
+            r, env = rworld("ask-narrow")
+            r.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+            s1 = own_seed(env)
+            elsewhere(r, "ask-narrow", SPEC, {EPIC: "# Spec\n"})
+            got = [rom(env, "--started", s1, path=p) for p in ("specifications/PRD-ACME-1-x/ard.md", EPIC)]
+            check(is_row(got[0], "F", False, "absent") and asked(env) is None and is_row(got[1], "E", True, None),
+                  "rom_ask_narrow: a clone whose refspecs leave the branch out: what origin named stands on no ref here, so "
+                  "the run's next gate asks again and finds it (%r)" % got)
+            r, env = rworld("ask-later")
+            r.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+            s1 = own_seed(env)
+            rom(env, "--started", s1, path=EPIC)
+            first = asked(env)
+            r.git("switch", "-q", "-c", "ard/ACME-1-x")
+            r.write("specifications/PRD-ACME-1-x/threat-model.md", "# mine\n")
+            r.commit_all("local work")
+            r.git("switch", "-q", "main")
+            elsewhere(r, "ask-later", SPEC, {EPIC: "# Spec\n"})
+            rom(env, "--started", s1, path="specifications/PRD-ACME-1-x/threat-model.md")
+            got = rom(env, "--started", s1, path=EPIC)
+            check(first == "answered" and is_row(got, "E", True, None),
+                  "rom_ask_later: a gate that asks again and is told of a branch no ref here holds takes the mark back, so "
+                  "the next gate asks (%r, %r)" % (first, got))
+            r, env = rworld("ask-short")
+            s1 = own_seed(env)
+            os.rename(r.bare, r.bare + "-moved-away")
+            got = [rom(env, "--started", s1, path=EPIC) for _ in range(2)]
+            clause = PT.get("rom.degraded")
+            check(all(is_row(g, "F", False, "absent") and g.get("degraded") == clause and g.get("print") == [clause]
+                      for g in got) and asked(env) == "short",
+                  "rom_ask_short: origin does not answer: row F with the degraded clause, on the run's later gate too (%r)" % got)
+            if os.geteuid() != 0:
+                r, env = rworld("ask-ro")
+                elsewhere(r, "ask-ro", SPEC, {EPIC: "# Spec\n"})
+                os.chmod(os.path.join(r.path, ".git"), 0o555)
+                try:
+                    got = rom(env, path=EPIC)
+                finally:
+                    os.chmod(os.path.join(r.path, ".git"), 0o755)
+                check(is_row(got, "F", False, "absent") and got.get("degraded") == clause,
+                      "rom_ask_read_only: a read-only mount: origin not asked, the degraded clause (%r)" % got)
+
+        case("rom_ask", asks)
+
+        # rom_inherited: the only plugin branch that holds the path was cut while main held it, main having removed it
+        # since: row F, never a branch to land
+        def cut_with():
+            r, env = rworld("inherited")
+            r.write(EPIC, "# Spec\n")
+            r.commit_all("the specification")
+            r.git("push", "-q", "origin", "main")
+            r.git("branch", "-q", "design/B-2-y")
+            r.git("push", "-q", "origin", "design/B-2-y")
+            r.git("rm", "-q", "--", EPIC)
+            r.commit_all("drop it")
+            r.git("push", "-q", "origin", "main")
+            got = rom(env, path=EPIC)
+            check(is_row(got, "F", False, "absent"),
+                  "rom_inherited: a branch cut while main held the path, which main removed since, is no carrier (%r)" % got)
+
+            shallow = os.path.join(tmp, "rom-inherited-d1")
+            subprocess.run(["git", "clone", "-q", "--depth=1", "file://" + r.bare, shallow], check=True)
+            got = rom(dict(env, SPECS_PATH=shallow), path=EPIC)
+            check(is_row(got, "E", True, None) and (got.get("finding") or "").endswith(PT.get("rom.finding.shallow", "<none>").replace(
+                      "<default>", "main")),
+                  "rom_shallow: a shallow clone shares no commit between main and the branch, and says that it cannot tell "
+                  "whether main removed the path (%r)" % got)
+
+            sh = Repo(shallow)
+            sh.git("config", "user.email", "a@x")
+            sh.git("config", "user.name", "a")
+            sh.git("switch", "-q", "-c", "spec/NEW-1-x")
+            sh.write(EPIC, "# A new one\n")
+            sh.commit_all("a new one")
+            sh.git("switch", "-q", "main")
+            got = rom(dict(env, SPECS_PATH=shallow), path=EPIC)
+            check(is_row(got, "E", True, None) and got.get("branch") == "spec/NEW-1-x",
+                  "rom_shallow_order: a branch known to hold the path by its own work is named before one that cannot be "
+                  "told (%r)" % got)
+
+        case("rom_inherited", cut_with)
 
     def scenarios_rom_stop(tmp):
         """phase-handoff §4.4's stops as `specs-git.py require-on-main` prints them (specs_git_handoff._stop): every
@@ -17737,7 +17877,7 @@ def selftest(groups=None):
                     r.write("specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/local.md", "a local commit\n")
                     r.commit_all("ACME-1-01 local")
                 r.git("switch", "-q", "main")
-                r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
+                on_github(r)
                 return r, env
 
             gh = os.path.join(tmp, "rs-gh")
@@ -17858,6 +17998,84 @@ def selftest(groups=None):
                                                                       C("rom.stop.e.merge")], vw))
 
         case("rom_stop_de", de_rows)
+
+        # rom_stop_e_gone(_local, _head, _ahead, _apart, _worktree): the branch is one origin had and has no longer: the push
+        # that brings back the newest copy here and the forge's pull request, or the deletes that leave this clone with none
+        # of it -- the local branch's where there is one; none of them with HEAD or a worktree on it, nor where the local
+        # branch holds commits this clone's copy of origin's lacks, which are listed instead; rom_stop_e_unnamed(_gone,
+        # _narrow): a branch whose name no command may hold: named by its commit, and by its name nowhere
+        def e_forms():
+            bad = "spec/q\"$(touch${IFS}pwned)'y"
+            for name, branch in (("gone", SPEC), ("gone_local", SPEC), ("gone_head", SPEC), ("gone_ahead", SPEC),
+                                 ("gone_apart", SPEC), ("gone_dropped", SPEC), ("gone_worktree", SPEC), ("unnamed", bad), ("unnamed_gone", bad),
+                                 ("unnamed_narrow", bad)):
+                r, env = rworld("e-" + name)
+                r.git("switch", "-q", "-c", branch)
+                r.write(EPIC, "# Spec\n")
+                r.commit_all("ACME-1-01 spec")
+                r.git("push", "-q", "origin", "HEAD:refs/heads/" + branch)
+                if name == "gone_apart":
+                    r.git("commit", "-q", "--amend", "-m", "ACME-1-01 spec, reworded")
+                if name == "gone_ahead":
+                    r.write(EPIC, "# Spec, version two\n")
+                    r.commit_all("ACME-1-01 never pushed")
+                at = head(r)
+                if name == "gone_dropped":
+                    r.git("rm", "-q", "--", EPIC)
+                    r.commit_all("not wanted after all")
+                if name != "gone_head":
+                    r.git("switch", "-q", "main")
+                if name == "gone_worktree":
+                    r.git("worktree", "add", "-q", os.path.join(tmp, "rs-e-gone-wt"), branch)
+                if name == "gone" or name.startswith("unnamed"):
+                    r.git("branch", "-q", "-D", branch)
+                if name == "unnamed_narrow":
+                    r.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+                    r.git("update-ref", "-d", "refs/remotes/origin/" + branch)
+                if "gone" in name:
+                    subprocess.run(["git", "-C", r.bare, "update-ref", "-d", "refs/heads/" + branch], check=True)
+                got = rom(env, "--prefix", "spec", path=EPIC)
+                if name.startswith("unnamed"):
+                    v = V(r, EPIC, "that branch", **{"<commit>": at})
+                    ok, why = stop_ok(got, "E", lines.fill(PT["rom.finding.e.unnamed"], v),
+                                      [S("rom.stop.e.unnamed.gone.say" if "gone" in name else "rom.stop.e.unnamed.say"),
+                                       C("rom.stop.e.unnamed.origin" if "narrow" in name else "rom.stop.e.unnamed")], v)
+                    found = subprocess.run(["bash", "-c", (got.get("remedy") or ["false"])[0]], stdout=subprocess.PIPE)
+                    say("rom_stop_e_%s: a branch whose name no command may hold: named by its commit, its name nowhere, and "
+                        "the command finds it" % name,
+                        (ok and got.get("branch") is None and "pwned" not in got["_raw"].decode()
+                         and b"spec/q" in found.stdout, why + repr(found.stdout)))
+                    continue
+                v = V(r, EPIC, SPEC, **{"<ref>": ("refs/remotes/origin/" if name in ("gone", "gone_dropped") else "refs/heads/")
+                                        + SPEC})
+                items = [S("rom.stop.e.gone.say"), C("rom.stop.e.gone.push"), S("rom.stop.e.forge")]
+                if name in ("gone", "gone_local"):
+                    items += [S("rom.stop.e.gone.drop.say")] + ([C("rom.stop.e.gone.local")] if name == "gone_local" else [])
+                    items += [C("rom.stop.e.gone.tracking")]
+                if name in ("gone_ahead", "gone_dropped"):
+                    items += [S("rom.stop.e.gone.look.say"), C("rom.stop.e.gone.look")]
+                if name == "gone_apart":
+                    items = [S("rom.stop.e.gone.apart"), C("rom.stop.e.gone.look")]
+                ok, why = stop_ok(got, "E", lines.fill(PT["rom.finding.e.gone"], v), items, v)
+                ends = [subprocess.run(["bash", "-c", c], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+                        for c in got.get("remedy") or []]
+                left = r.git("for-each-ref", "--format=%(refname)", "refs/heads/spec", "refs/remotes/origin/spec")
+                back = subprocess.run(["git", "-C", r.bare, "rev-parse", "-q", "--verify", "refs/heads/" + SPEC],
+                                      stdout=subprocess.PIPE).stdout.decode().strip()
+                say("rom_stop_e_%s: a branch origin has no longer: the push brings back the newest copy here, and the "
+                    "deletes are named only where they lose nothing and git takes them" % name,
+                    (ok and set(ends) == {0} and back == ("" if name == "gone_apart" else at)
+                     and (left == "") == (name in ("gone", "gone_local")), why + " / %r %r %r" % (ends, left, back)))
+                if name == "gone_apart":  # merged as the stop says, the local branch is ahead, and its push is named
+                    r.git("switch", "-q", SPEC)
+                    r.git("merge", "-q", "--no-edit", "refs/remotes/origin/" + SPEC)
+                    r.git("switch", "-q", "main")
+                    got = rom(env, "--prefix", "spec", path=EPIC)
+                    say("rom_stop_e_gone_merged: the two copies merged on the local branch: its push is named",
+                        ((got.get("remedy") or [""])[0].endswith("push origin refs/heads/%s:refs/heads/%s" % (SPEC, SPEC)),
+                         repr(got.get("remedy"))))
+
+        case("rom_stop_e_forms", e_forms)
 
         # R-V: a gated path holding *, ? and [ beside $(, a backtick, ", ' and a space -- every printed pathspec carries
         # :(literal), so each line that changes the tree or the index, run in a copy of the checkout beside a sibling
@@ -18242,7 +18460,7 @@ def selftest(groups=None):
 
             r, env = rworld("ig-d")
             spec_branch(r, "ig-d")
-            r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
+            on_github(r)
             rule = hide(r, "/" + EPIC)
             r.write(EPIC, "mine, ignored\n")
             v = V(r, EPIC, SPEC, **{"<n>": 7, "<the branch the run stands on>": "main"})
@@ -18257,7 +18475,7 @@ def selftest(groups=None):
                 spec_branch(r, name, epic_local=False)
                 wt = os.path.join(os.path.realpath(tmp), "rs-%s it's $(touch pwned) `x`" % name)
                 r.git("worktree", "add", "-q", wt, SPEC)
-                r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
+                on_github(r)
                 exclude = hide(r, "/" + EPIC)
                 Repo(wt if where == "worktree" else r.path).write(EPIC, "mine, ignored\n")
                 common = Repo(wt).git("rev-parse", "--git-common-dir")
@@ -18287,7 +18505,7 @@ def selftest(groups=None):
             wt = os.path.join(os.path.realpath(tmp), "rs-ig-d-gone-wt")
             r.git("worktree", "add", "-q", wt, SPEC)
             r.git("worktree", "lock", wt)
-            r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
+            on_github(r)
             hide(r, "/" + EPIC)
             shutil.rmtree(wt)
             v = V(r, EPIC, SPEC, **{"<n>": 7, "<worktree>": wt})
@@ -20822,7 +21040,7 @@ def selftest(groups=None):
         fetch of <default> (none with --no-fetch, on a read-only mount or under misrooted from either source), the
         local <default>, then every other branch, local and origin's, newest first -- each read by resolve-key's filter
         on its tree, the key a member of the set the carriers assert and never a match of a name; one line by where:
-        loc.head, loc.default in its forms by the checkout's state (on <default>, off it, with a <default> origin's
+        loc.none.unasked where origin was not asked or did not answer, loc.head, loc.default in its forms by the checkout's state (on <default>, off it, with a <default> origin's
         lacks commits of, under another open run, under misrooted, on a read-only mount, behind an ignored copy),
         loc.default.here, loc.branch with its two brackets, loc.none with its kind bracket, loc.none.no-origin, and
         loc.unread where a partial clone lacks what a read needs -- never none for a read that failed. Each printed move
@@ -20840,6 +21058,17 @@ def selftest(groups=None):
         GLOB = "it's $(touch pwned) `touch pwned2` \"q\" [ab]?*.md"
         SIBLING = "it's $(touch pwned) `touch pwned2` \"q\" az1.md"
         BAD_BRANCH = "prd/q\"$(touch${IFS}pwned)`touch${IFS}pwned2`'y"
+        FAR = "[ (as far as this clone knows)]"  # loc.branch's first bracket: kept where origin did not say
+        SHALLOW = ("[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be "
+                   "told]")  # its third: kept where a shallow clone cannot tell
+
+        def LB(far, tid="loc.branch", shallow=False):
+            """loc.branch's template, or a sibling's, its brackets that hold no value of the call's kept or dropped."""
+            t = PT.get(tid, "<none>")
+            for seg, keep in ((FAR, far), (SHALLOW, shallow)):
+                t = t.replace(seg, seg[1:-1] if keep else "")
+            return t.replace('"$SPECS_PATH"', '"<SPECS_PATH>"')
+
         root_user = os.geteuid() == 0
 
         def case(name, fn):
@@ -20900,6 +21129,9 @@ def selftest(groups=None):
             v = {"<default>": "main", "<default-ref>": "origin/main", "<SPECS_PATH>": r.path,
                  "<folder>": lines.Shown(PRD_DIR), "<K>": "ACME-1", "<kind>": None, "<script dir>": HERE}
             v.update(more)
+            v.setdefault("<what>", lines.AsIs("a folder for %s%s" % (v.pop("<K>"), " of kind %s" % v["<kind>"]
+                                                                    if v["<kind>"] else "")))
+            del v["<kind>"]
             return v
 
         def sq(p):
@@ -21155,15 +21387,14 @@ def selftest(groups=None):
         case("loc_head", head)
 
         # loc_branch_local, loc_branch_remote: a plugin branch only this clone holds, and one only origin's ref holds:
-        # loc.branch, its as-far-as clause on every line (R-AH: no fetch refreshes the branch it names), and no pull
-        # request where gh cannot be asked
+        # loc.branch, with no as-far-as clause, since origin was asked, and no pull request where gh cannot be asked
         def branch():
             r, env = lworld("branch-local")
             here_branch(r, "prd/ACME-1-x", {PRD_MD: PRD_BODY})
             got = loc(env, "--key", "ACME-1")
             v = V(r, **{"<branch>": "prd/ACME-1-x"})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
-            say("loc_branch_local: a local prd/ branch holds it: loc.branch, fetched, as far as this clone knows (R-AH)",
+            line = lines.fill(LB(False), v)
+            say("loc_branch_local: a local prd/ branch holds it: loc.branch, origin asked",
                 is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", printed=[line]))
             r, env = lworld("branch-remote")
             elsewhere(r, "branch-remote", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x", fetch=True)
@@ -21180,7 +21411,7 @@ def selftest(groups=None):
         def branch_pr():
             r, env = lworld("pr")
             elsewhere(r, "pr", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x", fetch=True)
-            r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
+            on_github(r)
             gh = os.path.join(tmp, "loc-gh")
             os.makedirs(gh)
             log = os.path.join(tmp, "loc-gh.log")
@@ -21188,8 +21419,7 @@ def selftest(groups=None):
                                          'printf \'[{"number": 7, "url": "u"}]\\n\'\n' % shlex.quote(log))
             got = loc(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), "--key", "ACME-1", "--no-fetch")
             v = V(r, **{"<branch>": "prd/ACME-1-x", "<n>": 7})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]",
-                                                                      " (as far as this clone knows)"), v)
+            line = lines.fill(LB(True), v)
             logged = open(log, encoding="utf-8").read() if os.path.exists(log) else None
             ok, why = is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", pr=7, fetched=False, printed=[line])
             say("loc_branch_pr: gh finds #7 open: both brackets, pr 7, gh asked with -R and GH_PROMPT_DISABLED",
@@ -21205,8 +21435,17 @@ def selftest(groups=None):
             got = loc(env, "--key", "ACME-1", "--kind", "prd")
             line = ren("loc.none", V(r, **{"<kind>": "prd"}))
             say("loc_none_line: nothing holds it, --kind prd: loc.none with its kind", is_loc(got, "none", printed=[line]))
-            say("loc_paste_quoting_none: the fetch splits, the specs path one double-quoted word",
-                split_ok(line, ['git -C "%s" fetch origin' % r.path], r.path))
+            got = loc(env, "--key", "ACME-1", "--no-fetch")
+            line = ren("loc.none.unasked", V(r))
+            say("loc_none_unasked: origin not asked: loc.none.unasked, its fetch splitting, the specs path one word",
+                (is_loc(got, "none", fetched=False, printed=[line])[0]
+                 and split_ok(line, ["git -C \"%s\" fetch --no-prune origin '+refs/heads/*:refs/remotes/origin/*'" % r.path],
+                                r.path)[0], repr(got)))
+            r.git("remote", "set-url", "origin", r.bare + "-moved-away")
+            got = loc(env, "--key", "ACME-1")
+            say("loc_none_unanswered: origin does not answer: loc.none.unasked, exit 0",
+                is_loc(got, "none", fetched=False, printed=[line]))
+            r.git("remote", "set-url", "origin", r.bare)
             got = loc(env, "--key", "ACME-1")
             say("loc_none_no_kind: no --kind: the bracket is dropped (N9)",
                 is_loc(got, "none", printed=[ren("loc.none", V(r))]))
@@ -21226,7 +21465,7 @@ def selftest(groups=None):
                 elsewhere(r, name, {"specifications/ACME-1_billing/idea.md": body}, branch="prd/ACME-1-x", fetch=True)
                 got = loc(env, "--key", "ACME-1")
                 v = V(r, **{"<branch>": "prd/ACME-1-x", "<folder>": lines.Shown("specifications/ACME-1_billing")})
-                line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
+                line = lines.fill(LB(False), v)
                 say("loc_legacy%s: an unprefixed ACME-1_billing/ %s: found by §5's fallback" % (
                     "_carrier" if carrier else "", "asserting ACME-1" if carrier else "with no carrier"),
                     is_loc(got, "branch", "specifications/ACME-1_billing", branch="prd/ACME-1-x", printed=[line]))
@@ -21245,7 +21484,7 @@ def selftest(groups=None):
                       fetch=True)
             got = loc(env, "--key", "ACME-1-01", "--kind", "epic")
             v = V(r, **{"<branch>": "epics/ACME-1-x", "<folder>": lines.Shown(e)})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
+            line = lines.fill(LB(False), v)
             say("loc_epic: EPIC-ACME-1-01-y on epics/ACME-1-x, --kind epic: loc.branch",
                 is_loc(got, "branch", e, branch="epics/ACME-1-x", printed=[line]))
             r, env = lworld("kind")
@@ -21265,8 +21504,7 @@ def selftest(groups=None):
             before = r.git("rev-parse", "origin/main")
             got = loc(env, "--key", "ACME-1", "--no-fetch")
             v = V(r, **{"<branch>": "prd/ACME-1-x"})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]",
-                                                                      " (as far as this clone knows)"), v)
+            line = lines.fill(LB(True), v)
             ok, why = is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", fetched=False, printed=[line])
             say("loc_no_fetch_clause: --no-fetch: nothing fetched, and the line says as far as this clone knows",
                 (ok and r.git("rev-parse", "origin/main") == before, why))
@@ -21297,8 +21535,7 @@ def selftest(groups=None):
                 got = loc(env, "--key", "ACME-1")
             finally:
                 os.chmod(os.path.join(r.path, ".git"), 0o755)
-            line = lines.fill(PT.get("loc.branch.mount", "<none>").replace("[ (as far as this clone knows)]",
-                                                                      " (as far as this clone knows)"),
+            line = lines.fill(LB(True, "loc.branch.mount"),
                               V(r, **{"<branch>": "prd/ACME-1-x", "<SPECS_PATH>": W,
                                       "<the switch>": lines.AsIs('git -C "%s" switch main' % W)}))
             say("loc_read_only_branch: a read-only mount, the folder on a branch: no fetch, as far as this clone knows, and "
@@ -21309,8 +21546,7 @@ def selftest(groups=None):
                 got = loc(env, "--key", "ACME-1", "--misrooted-stdin", stdin=b"Specs preflight: misplaced\n")
             finally:
                 os.chmod(os.path.join(r.path, ".git"), 0o755)
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]",
-                                                                      " (as far as this clone knows)"),
+            line = lines.fill(LB(True),
                               V(r, **{"<branch>": "prd/ACME-1-x"}))
             say("loc_misrooted_mount_branch: a misplaced mount: no fetch named",
                 is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", fetched=False, printed=[line]))
@@ -21377,7 +21613,7 @@ def selftest(groups=None):
                       branch="prd/ACME-1-x", fetch=True)
             got = loc(env, "--key", "ACME-1", "--kind", "prd")
             v = V(r, **{"<branch>": "prd/ACME-1-x", "<folder>": lines.Shown("specifications/ACME-1-x")})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
+            line = lines.fill(LB(False), v)
             ok1, why1 = is_loc(got, "branch", "specifications/ACME-1-x", branch="prd/ACME-1-x", printed=[line])
             elsewhere(r, "overlap-2", {"specifications/ACME-1-x": None}, branch="prd/ACME-1-x", base="prd/ACME-1-x",
                       fetch=True)
@@ -21473,7 +21709,7 @@ def selftest(groups=None):
             elsewhere(r, "hname", {folder + "/prd.md": PRD_BODY}, branch="prd/ACME-1-x", fetch=True)
             got = loc(env, "--key", "ACME-1")
             v = V(r, **{"<branch>": "prd/ACME-1-x", "<folder>": lines.Shown(folder)})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
+            line = lines.fill(LB(False), v)
             ok, why = is_loc(got, "branch", folder, branch="prd/ACME-1-x", printed=[line])
             say("loc_paste_quoting_folder: a hostile folder name is named in prose, no command built, nothing run",
                 (ok and "git -C" not in line and not ran(), why))
@@ -21486,7 +21722,7 @@ def selftest(groups=None):
             r.git("fetch", "-q", "origin")
             got = loc(env, "--key", "ACME-1")
             v = V(r, **{"<branch>": lines.Shown(BAD_BRANCH)})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
+            line = lines.fill(LB(False), v)
             ok, why = is_loc(got, "branch", PRD_DIR, branch=BAD_BRANCH, printed=[line])
             say("loc_paste_quoting_branch: a branch named with $(, backticks and quotes is named in prose, nothing run",
                 (ok and not ran(), why))
@@ -21513,7 +21749,12 @@ def selftest(groups=None):
                     elsewhere(r, "ur-" + name, {PRD_MD: PRD_BODY})
                     ref = "origin/main"
                 penv = dict(env, SPECS_PATH=pc)
-                got = loc(penv, "--key", "ACME-1")
+                online = None if name == "own" else loc(dict(penv, SPECS_PATH=shutil.copytree(pc, pc + "-on")), "--key", "ACME-1")
+                got = loc(penv, "--key", "ACME-1", *([] if name == "own" else ["--no-fetch"]))
+                if online is not None:
+                    say("loc_unread_%s_asked: a %s clone, origin asked: the fetch brings what its branches changed, and "
+                        "the folder is found" % (name, flt), (online.get("where") == "branch" and online.get("unread") == [],
+                                                              "%r" % online))
                 if name == "own":  # what locate's own fetch of <default> brings is not lacked
                     say("loc_unread_own: a tree:0 clone, the folder on origin's default branch: the fetch locate makes brings "
                         "its trees, and it is found", (got.get("where") == "default" and got.get("unread") == [], "%r" % got))
@@ -21639,8 +21880,7 @@ def selftest(groups=None):
                                         sl + "/prd.md": PRD_BODY}, branch="brd/ACME-1-x", fetch=True)
             got = loc(env, "--key", "ACME-1", command="/create-prd")
             v = V(r, **{"<branch>": "brd/ACME-1-x", "<folder>": lines.Shown(sl)})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]",
-                                                                      " (as far as this clone knows)"), v)
+            line = lines.fill(LB(False), v)
             say("loc_seed_slice: a slice asserting kind brd, on brd/ACME-1-x, is found with no --kind",
                 is_loc(got, "branch", sl, branch="brd/ACME-1-x", printed=[line]))
 
@@ -21709,20 +21949,323 @@ def selftest(groups=None):
 
         case("loc_ignored_many", ignored_many)
 
-        # loc_none_misrooted: under misrooted, loc.none keeps its first sentence and names no fetch
+        # loc_none_misrooted: under misrooted, loc.none.unasked keeps its first sentence and names no fetch
         def none_misrooted():
             r, env = lworld("none-mis")
             got = loc(env, "--key", "ACME-1", "--misrooted-stdin", stdin=b"SPECS_PATH_INSIDE_TREE: SPECS_PATH is /x\n")
-            want = [ren("loc.none.found", V(r)) + " " + PT.get("loc.misrooted", "<none>")]
-            say("loc_none_misrooted: misrooted: loc.none's first sentence and loc.misrooted, no fetch named",
+            want = [ren("loc.none.unasked.found", V(r)) + " " + PT.get("loc.misrooted", "<none>")]
+            say("loc_none_misrooted: misrooted: loc.none.unasked's first sentence and loc.misrooted, no fetch named",
                 is_loc(got, "none", fetched=False, printed=want))
 
         case("loc_none_misrooted", none_misrooted)
 
+        # What origin has now (addressing §3's *When a run may say that something is not there*). loc_ask_*: a branch
+        # pushed from another clone and never fetched is found, in an ordinary clone and in one narrowed to main, where no
+        # ref of it is made; a clone that lacks nothing makes one connection, one that lacks a branch two, and the next
+        # call one again
+        def ask():
+            def calls(r):
+                log = r.bare + "-ssh.log"
+                n = len(open(log, encoding="utf-8").read().split()) if os.path.exists(log) else 0
+                if n:
+                    os.remove(log)
+                return n
+            for narrow in (False, True):
+                name = "ask" + ("-narrow" if narrow else "")
+                r, env = lworld(name)
+                if narrow:
+                    r.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+                on_github(r)
+                with open(r.bare + "-ssh", "r+", encoding="utf-8") as fh:
+                    body = fh.read()
+                    fh.seek(0)
+                    fh.write(body.replace("#!/bin/sh\n", "#!/bin/sh\necho x >> %s\n" % shlex.quote(r.bare + "-ssh.log")))
+                got = [loc(env, "--key", "ACME-1")]
+                n = [calls(r)]
+                r.git("remote", "set-url", "origin", r.bare)
+                elsewhere(r, name, {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x")
+                r.git("remote", "set-url", "origin", "git@github.com:acme/specs")
+                got += [loc(env, "--key", "ACME-1"), loc(env, "--key", "ACME-1")]
+                n = [n[0], calls(r)]
+                line = lines.fill(LB(False), V(r, **{"<branch>": "prd/ACME-1-x"}))
+                ok, why = is_loc(got[1], "branch", PRD_DIR, branch="prd/ACME-1-x", printed=[line])
+                refs = r.git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/prd")
+                say("loc_ask%s: a prd/ branch pushed elsewhere and never fetched is found, by one connection where nothing "
+                    "is lacked and two where the branch is%s" % ("_narrow" if narrow else "", ", no ref of it made in a "
+                                                                 "clone narrowed to main" if narrow else ""),
+                    (ok and is_loc(got[0], "none")[0] and is_loc(got[2], "branch", PRD_DIR, branch="prd/ACME-1-x")[0]
+                     and n == [1, 3] and refs == ("" if narrow else "refs/remotes/origin/prd/ACME-1-x"),
+                     why + " / connections %r refs %r" % (n, refs)))
+
+        case("loc_ask", ask)
+
+        # loc_unfetched: origin names a branch the fetch does not bring: never none, the branch in unread, and the command
+        # its line names, run, brings it in; loc_refspec_name: a name no ref can have, which a server could print,
+        # reaches no refspec, so nothing of this clone is written by it
+        def unfetched():
+            r, env = lworld("unfetched")
+            elsewhere(r, "unfetched", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x")
+            real, d = shlex.quote(shutil.which("git")), os.path.join(tmp, "loc-git-nofetch")
+            os.makedirs(d)
+            hook(os.path.join(d, "git"), 'for a in "$@"; do [ "$a" = fetch ] && exit 1; done\nexec %s "$@"\n' % real)
+            got = loc(dict(env, PATH=d + os.pathsep + os.environ["PATH"]), "--key", "ACME-1")
+            line = ren("loc.unfetched", V(r, **{"<n>": 1, "<branch>": lines.Shown("prd/ACME-1-x")}))
+            ok, why = is_loc(got, "none", fetched=False, unread=["origin/prd/ACME-1-x"], printed=[line])
+            cmd = "git -C \"%s\" fetch --no-prune origin '+refs/heads/*:refs/remotes/origin/*'" % r.path
+            good, dst, why2 = in_copy(r, "unfetched", [cmd])
+            held = subprocess.run(["git", "-C", dst, "cat-file", "-e", "origin/prd/ACME-1-x:" + PRD_MD]).returncode == 0
+            say("loc_unfetched: origin names a branch that cannot be fetched: loc.unfetched, never none, and its fetch "
+                "brings the branch in", (ok and good and held and cmd in line, why + " / " + why2))
+            hook(os.path.join(d, "git"), 'for a in "$@"; do case "$a" in refs/heads/prd/*) echo "fatal: injected" >&2; exit 128;; '
+                                         'esac; done\nexec %s "$@"\n' % real)
+            elsewhere(r, "unfetched-main", {PRD_MD: PRD_BODY})
+            got = loc(dict(env, PATH=d + os.pathsep + os.environ["PATH"]), "--key", "ACME-1")
+            say("loc_unfetched_default: a branch that cannot be fetched keeps origin's main from no one: the folder is "
+                "found there", (got.get("where") == "default" and got.get("folder") == PRD_DIR, repr(got)))
+            r, env = lworld("refspec")
+            main, d = r.git("rev-parse", "main"), os.path.join(tmp, "loc-git-refspec")
+            other = r.git("commit-tree", "-m", "x", "main^{tree}")
+            r.git("push", "-q", "origin", other + ":refs/heads/zz")
+            os.makedirs(d)
+            hook(os.path.join(d, "git"), 'for a in "$@"; do [ "$a" = ls-remote ] && { printf "%%s\\trefs/heads/zz:refs/heads/'
+                 'main\\n%%s\\trefs/heads/main\\n--upload-pack=x\\trefs/heads/y\\n" %s %s; exit 0; }; done\nexec %s "$@"\n'
+                 % (other, main, real))
+            got = loc(dict(env, PATH=d + os.pathsep + os.environ["PATH"]), "--key", "ACME-1")
+            say("loc_refspec_name: a name holding a colon, or a value that is no object id, is passed over",
+                (is_loc(got, "none")[0] and r.git("rev-parse", "main") == main, repr(got)))
+
+        case("loc_unfetched", unfetched)
+
+        # loc_gone*: a branch origin had and has no longer: loc.branch.gone, whose push brings it back and whose delete
+        # leaves this clone with none of it -- the local branch's too where there is one -- each run in a copy; a name
+        # outside the safe class in no command
+        def gone():
+            for name, branch in (("", "prd/ACME-1-x"), ("_local", "prd/ACME-1-x"), ("_ahead", "prd/ACME-1-x"),
+                                 ("_apart", "prd/ACME-1-x"), ("_worktree", "prd/ACME-1-x"), ("_unnamed", BAD_BRANCH)):
+                r, env = lworld("gone" + name)
+                r.git("switch", "-q", "-c", branch)
+                r.write(PRD_MD, PRD_BODY)
+                r.commit_all("ACME-1")
+                r.git("push", "-q", "origin", "HEAD:refs/heads/" + branch)
+                if name == "_apart":
+                    r.git("commit", "-q", "--amend", "-m", "ACME-1, reworded")
+                if name == "_ahead":
+                    r.write(PRD_MD, PRD_BODY + "version two\n")
+                    r.commit_all("ACME-1 again, never pushed")
+                tip = r.git("rev-parse", "HEAD")
+                r.git("switch", "-q", "main")
+                if name in ("", "_unnamed"):
+                    r.git("branch", "-q", "-D", branch)
+                if name == "_worktree":
+                    r.git("worktree", "add", "-q", os.path.join(tmp, "loc-gone-wt"), branch)
+                subprocess.run(["git", "-C", r.bare, "update-ref", "-d", "refs/heads/" + branch], check=True)
+                got = loc(env, "--key", "ACME-1")
+                g = 'git -C "%s" ' % r.path
+                ref = ("refs/remotes/origin/" if name in ("", "_unnamed") else "refs/heads/") + branch
+                push = g + "push origin %s:refs/heads/%s" % (ref, branch)
+                drop = {"": [g + "branch -d -r origin/" + branch],
+                        "_local": [g + "branch -D " + branch, g + "branch -d -r origin/" + branch]}.get(name, [])
+                look = g + "log --oneline --left-right refs/remotes/origin/%s...refs/heads/%s" % (branch, branch)
+                v = V(r, **{"<branch>": lines.Shown(branch), "<the push>": lines.AsIs(push),
+                            "<the delete>": lines.AsIs(", then ".join(drop)) if drop else None,
+                            "<the look>": lines.AsIs(look) if name == "_ahead" else None})
+                if name == "_unnamed":
+                    line = lines.fill(LB(False, "loc.branch.gone.unnamed"), {k: x for k, x in v.items()
+                                                                             if not k.startswith("<the ")})
+                    ok, why = is_loc(got, "branch", PRD_DIR, branch=branch, printed=[line])
+                    say("loc_gone_unnamed: its name outside the safe class: said, and in no command",
+                        (ok and "git -C" not in line and not ran(), why))
+                    continue
+                if name == "_apart":
+                    line = lines.fill(LB(False, "loc.branch.gone.apart"), dict(v, **{"<the look>": lines.AsIs(look)}))
+                    good, _, why2 = in_copy(r, "gone-look", [look])
+                    ok, why = is_loc(got, "branch", PRD_DIR, branch=branch, printed=[line])
+                    say("loc_gone_apart: each copy holds commits the other lacks: no push and no delete, the look alone",
+                        (ok and good and " push origin" not in line, why + why2))
+                    continue
+                ok, why = is_loc(got, "branch", PRD_DIR, branch=branch,
+                                 printed=[lines.fill(LB(False, "loc.branch.gone"), v)])
+                back, _, why2 = in_copy(r, "gone-push" + name, [push])
+                there = subprocess.run(["git", "-C", r.bare, "rev-parse", "-q", "--verify", "refs/heads/" + branch],
+                                       stdout=subprocess.PIPE).stdout.decode().strip()
+                subprocess.run(["git", "-C", r.bare, "update-ref", "-d", "refs/heads/" + branch])
+                done, dst, why3 = in_copy(r, "gone-drop" + name, drop or ([look] if name == "_ahead" else []))
+                again = loc(dict(env, SPECS_PATH=dst), "--key", "ACME-1") if drop else {}
+                say("loc_gone%s: a branch deleted on origin and not merged: loc.branch.gone, its push bringing back the "
+                    "newest copy here, and its deletes, named only where they lose nothing and git takes them, leaving "
+                    "nothing to find" % name,
+                    (ok and back and there == tip and done and (not drop or is_loc(again, "none")[0]),
+                     " / ".join((why, why2, why3))))
+
+        case("loc_gone", gone)
+
+        # loc_inherited: a branch cut while main held the folder, main having removed it since, holds it by nothing it
+        # did, and so does a local main behind origin's, and a branch squash-merged before the removal: none; a branch
+        # that changed the folder holds work, and is named
+        def inherited():
+            r, env = lworld("inherited")
+            here_branch(r, "prd/ACME-1-x", {PRD_MD: PRD_BODY})
+            r.git("merge", "-q", "--squash", "prd/ACME-1-x")
+            r.commit_all("ACME-1 (#1)")
+            here_branch(r, "design/B-2-y", {"notes/b.md": "b\n"})
+            here_branch(r, "session/ab", {PRD_DIR + "/dev-workflows/resume.md": "a session file\n"})
+            r.git("push", "-q", "origin", "main")
+            elsewhere(r, "inherited", {PRD_DIR: None})
+            r.git("switch", "-q", "design/B-2-y")
+            r.git("rm", "-q", "-r", "--", PRD_DIR)
+            r.commit_all("not wanted here either")
+            got = loc(env, "--key", "ACME-1")
+            say("loc_inherited: main removed the folder since the branches that hold it were cut or merged: found nowhere",
+                is_loc(got, "none", printed=[ren("loc.none", V(r))]))
+            r.git("switch", "-q", "-c", "prd/ACME-1-z", "main")
+            r.write(PRD_MD, PRD_BODY + "changed\n")
+            r.commit_all("changed here")
+            r.git("switch", "-q", "design/B-2-y")
+            got = loc(env, "--key", "ACME-1")
+            say("loc_inherited_changed: a branch that changed the folder main removed is named",
+                is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-z"))
+
+        case("loc_inherited", inherited)
+
+        # What the fresh review of the batch found. loc_orphan: in a partial clone a branch of origin's that shares no commit
+        # with main keeps no other from being read; loc_shallow: a shallow clone that shares no commit between main and
+        # the branch says that it cannot tell whether main removed the folder; loc_other_ref: a ref the clone's refspecs
+        # fetch from elsewhere is no branch origin deleted; loc_stale: a branch that moved on origin and could not be
+        # fetched is read here with the hedge; loc_odd_refspec: a ref at refs/remotes/origin itself is passed over;
+        # loc_create_misrooted: a run that creates is told that origin was not asked, never to stop
+        def reviewed():
+            for flt in ("blob:none", "tree:0"):
+                r, env = lworld("orphan-" + flt[:4])
+                for key in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
+                    subprocess.run(["git", "-C", r.bare, "config", key, "true"], check=True)
+                here_branch(r, "pages", {"pages/index.md": "a tree of its own\n"})
+                r.git("push", "-q", "origin", r.git("commit-tree", "-m", "pages", "pages^{tree}") + ":refs/heads/gh-pages")
+                here_branch(r, "prd/ZED-9-z", {"specifications/PRD-ZED-9-z/prd.md": "---\nkind: prd\nkey: ZED-9\n---\n"})
+                r.git("push", "-q", "origin", "prd/ZED-9-z")
+                pc = os.path.join(tmp, "loc-orphan-pc-" + flt[:4])
+                subprocess.run(["git", "clone", "-q", "--filter=" + flt, "file://" + r.bare, pc], check=True,
+                               stderr=subprocess.DEVNULL)
+                elsewhere(r, "orphan-" + flt[:4], {PRD_MD: PRD_BODY})
+                got = [loc(dict(env, SPECS_PATH=pc), "--key", k, "--create") for k in ("ACME-1", "ZED-9", "NEW-1")]
+                say("loc_orphan: a %s clone, a branch at origin that shares no commit with main: main and the other "
+                    "branches are read" % flt, ([(g.get("where"), g.get("unread")) for g in got] == [
+                        ("default", []), ("branch", []), ("none", [])], repr(got)))
+            r, env = lworld("shallow")
+            r.write(PRD_MD, PRD_BODY)
+            r.commit_all("ACME-1")
+            r.git("push", "-q", "origin", "main", "main:refs/heads/design/B-2-y")
+            r.git("rm", "-q", "-r", "--", PRD_DIR)
+            r.commit_all("drop it")
+            r.git("push", "-q", "origin", "main")
+            shallow = os.path.join(tmp, "loc-shallow-d1")
+            subprocess.run(["git", "clone", "-q", "--depth=1", "file://" + r.bare, shallow], check=True)
+            got = [loc(dict(env, SPECS_PATH=p), "--key", "ACME-1") for p in (r.path, shallow)]
+            line = lines.fill(LB(False, shallow=True), V(r, **{"<branch>": "design/B-2-y"}))
+            say("loc_shallow: a shallow clone says that it cannot tell whether main removed the folder; a full one tells",
+                (is_loc(got[0], "none")[0] and is_loc(got[1], "branch", PRD_DIR, branch="design/B-2-y",
+                                                      printed=[line])[0], repr(got)))
+            sh = Repo(shallow)
+            sh.git("config", "user.email", "a@x")
+            sh.git("config", "user.name", "a")
+            here_branch(sh, "prd/ACME-1-x", {PRD_MD: PRD_BODY})
+            sh.git("switch", "-q", "prd/ACME-1-x")
+            subprocess.run(["git", "-C", shallow, "commit", "-q", "--amend", "--no-edit"], check=True,  # the older of the two
+                           env=dict(os.environ, GIT_COMMITTER_DATE="2001-01-01T00:00:00Z"))
+            sh.git("switch", "-q", "main")
+            got = loc(dict(env, SPECS_PATH=shallow), "--key", "ACME-1")
+            say("loc_shallow_order: a branch known to hold the folder by its own work is named before a newer one that "
+                "cannot be told",
+                is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x"))
+            for flt in ("blob:none", "tree:0"):
+                r, env = lworld("cut-" + flt[:4])
+                for key in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
+                    subprocess.run(["git", "-C", r.bare, "config", key, "true"], check=True)
+                elsewhere(r, "cut-" + flt[:4], {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x")
+                r.write("notes/later.md", "main moved on\n")
+                r.commit_all("later")
+                r.git("push", "-q", "origin", "main")
+                pc = os.path.join(tmp, "loc-cut-pc-" + flt[:4])
+                subprocess.run(["git", "clone", "-q", "--depth=1", "--filter=" + flt, "file://" + r.bare, pc], check=True,
+                               stderr=subprocess.DEVNULL)
+                got = loc(dict(env, SPECS_PATH=pc), "--key", "ACME-1", "--create")
+                say("loc_cut: a shallow %s clone narrowed to main: the documents of a branch cut before its one commit are "
+                    "brought, and the folder is found" % flt, (got.get("where") == "branch" and got.get("unread") == [],
+                                                               repr(got)))
+            r, env = lworld("vanished")
+            elsewhere(r, "vanished", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x")
+            d = os.path.join(tmp, "loc-git-vanished")
+            os.makedirs(d)
+            hook(os.path.join(d, "git"), 'for a in "$@"; do [ "$a" = ls-remote ] && [ ! -e %s ] && { touch %s; printf '
+                 '"%%s\\trefs/heads/prd/GONE-1-x\\n" %s; }; done\nexec %s "$@"\n'
+                 % (shlex.quote(d + "/once"), shlex.quote(d + "/once"), "1" * 40, shlex.quote(shutil.which("git"))))
+            got = loc(dict(env, PATH=d + os.pathsep + os.environ["PATH"]), "--key", "ACME-1")
+            say("loc_vanished: a branch deleted between the listing and the fetch keeps no other from being read",
+                is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x"))
+            r, env = lworld("otherref")
+            here_branch(r, "x", {PRD_MD: PRD_BODY})
+            r.git("push", "-q", "origin", "x:refs/pull/12/head")
+            r.git("branch", "-q", "-D", "x")
+            r.git("config", "--add", "remote.origin.fetch", "+refs/pull/*/head:refs/remotes/origin/pr/*")
+            r.git("fetch", "-q", "origin")
+            got = loc(env, "--key", "ACME-1")
+            say("loc_other_ref: a pull request's head fetched beside the branches is no branch origin deleted",
+                is_loc(got, "branch", PRD_DIR, branch="pr/12",
+                       printed=[lines.fill(LB(True), V(r, **{"<branch>": "pr/12"}))]))
+            r, env = lworld("stale")
+            elsewhere(r, "stale", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x", fetch=True)
+            elsewhere(r, "stale-2", {PRD_DIR: None}, branch="prd/ACME-1-x", base="prd/ACME-1-x")
+            got = loc(dict(env, PATH=os.path.join(tmp, "loc-git-nofetch") + os.pathsep + os.environ["PATH"]), "--key", "ACME-1")
+            say("loc_stale: a branch origin moved and that could not be fetched keeps the hedge",
+                is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", fetched=False,
+                       printed=[lines.fill(LB(True), V(r, **{"<branch>": "prd/ACME-1-x"}))]))
+            r, env = lworld("oddspec")
+            r.git("update-ref", "-d", "refs/remotes/origin/main")
+            r.git("symbolic-ref", "--delete", "refs/remotes/origin/HEAD") if r.git("for-each-ref", "refs/remotes/origin/HEAD") else None
+            r.git("update-ref", "refs/remotes/origin", "main")
+            say("loc_odd_refspec: a ref at refs/remotes/origin itself ends no call",
+                (loc(env, "--key", "ACME-1").get("_rc") == 0, repr(loc(env, "--key", "ACME-1"))))
+            r, env = lworld("create-mis")
+            got = loc(env, "--key", "ACME-1", "--create", "--misrooted-stdin", stdin=b"SPECS_PATH_INSIDE_TREE: x\n")
+            say("loc_create_misrooted: --create under misrooted: that origin was not asked, and nothing to stop for",
+                is_loc(got, "none", fetched=False, printed=[ren("loc.none.unasked.found", V(r)) + " "
+                                                            + PT.get("loc.misrooted.create", "<none>")]))
+
+        case("loc_reviewed", reviewed)
+
+        # loc_path*: --path looks for a file, by its path, where --key looks for a folder; loc_create*: --create prints
+        # nothing where every branch was read and none holds it, or where there is no origin to ask, and what is left to
+        # say everywhere else
+        def by_path():
+            r, env = lworld("path")
+            r.write(PRD_DIR + "/idea.md", "# an idea\n")
+            r.commit_all("an idea")
+            r.git("push", "-q", "origin", "main")
+            what = {"<what>": lines.Shown(PRD_MD), "<folder>": lines.Shown(PRD_MD)}
+            say("loc_path_none: no ref holds the file: loc.none naming it",
+                is_loc(loc(env, "--path=" + PRD_MD), "none", printed=[ren("loc.none", V(r, **what))]))
+            quiet = loc(env, "--path=./" + PRD_MD, "--create")
+            off = loc(env, "--key", "ACME-9", "--create", "--no-fetch")
+            say("loc_create: --create says nothing where nothing was found, and that origin was not asked where it was not",
+                (is_loc(quiet, "none", printed=[])[0] and is_loc(off, "none", fetched=False, printed=[
+                    ren("loc.none.unasked", V(r, **{"<K>": "ACME-9"}))])[0], repr((quiet, off))))
+            elsewhere(r, "path", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x")
+            line = lines.fill(LB(False), V(r, **dict(what, **{"<branch>": "prd/ACME-1-x"})))
+            got = [loc(env, "--path=" + PRD_MD, *a) for a in ((), ("--create",))]
+            say("loc_path_branch: the file on a branch pushed elsewhere, its folder here: loc.branch naming the file",
+                (all(is_loc(g, "branch", PRD_MD, branch="prd/ACME-1-x", printed=[line])[0] for g in got), repr(got)))
+            say("loc_path_folder: a folder at the path is no file", is_loc(loc(env, "--path=" + PRD_DIR), "none"))
+            r, env = lworld("create-local", origin=False)
+            say("loc_create_no_origin: --create with no origin says nothing",
+                is_loc(loc(env, "--key", "ACME-1", "--create"), "none", fetched=False, printed=[]))
+
+        case("loc_path", by_path)
+
         # loc_cli_usage: the parser's usage errors, each one not-run line before anything is read
         def usage():
             r, env = lworld("usage")
-            bad = [("--key", "acme-1"), ("--key", "ACME-1", "--kind", "ard"), ("--key", "ACME-1", "--started", "x")]
+            bad = [("--key", "acme-1"), ("--key", "ACME-1", "--kind", "ard"), ("--key", "ACME-1", "--started", "x"),
+                   (), ("--key", "ACME-1", "--path=a.md"), ("--path=",), ("--path=/a.md",), ("--path=../a.md",),
+                   ("--path=a.md", "--kind", "prd")]
             got = [loc(env, *a) for a in bad]
             got.append(cli("--specs", r.path, "locate", "--command", "create-ard", "--key", "ACME-1", env=env))
             got.append(cli("locate", "--command", "/create-ard", "--key", "ACME-1", env=env))

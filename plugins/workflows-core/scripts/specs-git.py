@@ -37,8 +37,8 @@ it could not tell was changed, and handoff-diff lists such a path under unread a
   specs-git.py --specs "<value>" branch-check --command /<name> [--started <stamp>] --folder=<f>... [--prefix <pfx>]
                [--reuse-later] [--misrooted-stdin] [--ended <stamp>]... [--switch <branch>, with --prefix]
   specs-git.py --specs <root> ignored [--path=<p>]... [--paths-from <file>]...
-  specs-git.py --specs "<value>" locate --command /<name> --key <K> [--kind brd|prd|epic] [--started <stamp>]
-               [--no-fetch] [--misrooted-stdin]
+  specs-git.py --specs "<value>" locate --command /<name> (--key <K> [--kind brd|prd|epic] | --path=<p>)
+               [--create] [--started <stamp>] [--no-fetch] [--misrooted-stdin]
   specs-git.py --specs "<value>" handoff prepare --command /<name> [--started <stamp>]
                --class gated-stopping|gated-fallback|advisory|unread --prefix <pfx>
                (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>] [--recorded-branch <b>]
@@ -110,9 +110,11 @@ question's first option, switches to the branch the question named -- asking fir
 is open on HEAD's branch -- and returns §6.1's read of it. ignored is
 phase-handoff §4.4's read of a copy an ignore rule hides: for each path given, a copy of which stands untracked in the
 repository at --specs and an ignore rule hides, the rule that does. locate is workflows-core:addressing §3's *A
-not-found stop looks on the refs first*: where the folder of --key is on the refs -- HEAD's commit, the default branch
-at origin after a capped fetch of it, the local default branch, or another branch -- read by resolve-key's filter on
-each ref's tree, and the one line a not-found stop prints. handoff prepare is phase-handoff §4.3's consent step for
+not-found stop looks on the refs first*: where the folder of --key, or the file at --path, is on the refs -- HEAD's
+commit, the default branch at origin, the local default branch, or another branch, origin's as it has them now: it is
+asked for them, and what this clone lacks is fetched, both capped -- read by resolve-key's filter on
+each ref's tree, and the one line a not-found stop prints; with --create, for a run that creates what is not found, no
+line where everything was read and nothing found. handoff prepare is phase-handoff §4.3's consent step for
 the run whose record --started names: the flag line, else §2.1's probe and the one no-remote line, then the consent
 array of --class, in an ask it asks no one -- no question about another open run, which act asks before its move --
 and the handoff's entry in the record's handoff_consent under --label; with --not-offered, §4.1's Not offered line
@@ -188,8 +190,10 @@ Nothing here but start, end, replay, land and tail writes the working tree, the 
 through the tail module's _write_entry -- save handoff-stage, which writes the index (update-index over the declared
 paths, and add -f over a declared path an ignore rule hides), handoff-commit, which commits them on HEAD's branch and restores the index, require-on-main --repair, which
 makes row C's repair: a local default branch where there is none, the switch onto it and the pull, and branch-check
---switch, which makes §6.2's switch; locate's capped fetch of the default branch writes only origin's ref of it, as
-handoff prepare's does, where the run's start could not fetch; handoff prepare and handoff answer write the run's
+--switch, which makes §6.2's switch; locate's capped fetch of the branches this clone lacks, and
+require-on-main's for a path the default branch does not hold, write only origin's refs, as handoff prepare's fetch of
+the default branch does, where the run's start could not fetch; require-on-main records in the run's record that it
+asked origin; handoff prepare and handoff answer write the run's
 record; handoff act writes the run's record,
 ends the protections its moving question's answer names, makes §2.2's switch or cut of the specs checkout, then
 §2.3's stage, §2.4's commit, §2.5's push of the branch to origin, and, where nothing is to commit on a branch it cut,
@@ -6319,7 +6323,7 @@ def _record_opened(repo, origin, command, run, label=None, keep=False, **fields)
 
 def _handoff_host():
     """What specs_git_handoff.py's functions take as host, as _tail_host() is the tail's, so that the module imports
-    nothing from this script and a test can pass a fake: the state and lines modules; open_runs_of, end_protection and
+    nothing from this script and a test can pass a fake: the state and lines modules; prefixes, specs-repo-git §2.2's eleven, and safe_branch, its §3.2's test of a name; open_runs_of, end_protection and
     ask_runs, §3.5's open-run test, its answer and its question's runs; open_run (_open_run); head_branch
     (_head_branch), branch_key, branch_merged and owner_repo_of; gate, §3.1's, and resolve_default, §3.2's; env_line,
     specs_half (_specs_half) and env_values (_values), the Environment: line, the half two compare by and the values
@@ -6338,7 +6342,7 @@ def _handoff_host():
     is one no command may name; forge, the module that tells a GitLab origin and opens its merge request by the push
     (§2.6.2); and not_run (NotRun)."""
     state, lines = _flow()
-    return types.SimpleNamespace(state=state, lines=lines, open_runs_of=open_runs_of, end_protection=end_protection,
+    return types.SimpleNamespace(state=state, lines=lines, prefixes=PREFIXES, safe_branch=safe_branch, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
                                  branch_merged=branch_merged, owner_repo_of=owner_repo_of, gate=gate,
                                  resolve_default=resolve_default, env_line=env_line, specs_half=_specs_half,
@@ -6485,17 +6489,24 @@ def ignored_cli(a):
 def locate_cli(a):
     """The locate subcommand (workflows-core:addressing §3's *A not-found stop looks on the refs first*): its flags
     checked, then specs_git_handoff.locate, whose JSON it returns. Before anything is read, each is a usage error: a
-    --command outside /<name>; a --key addressing §1's grammar does not hold; a --kind other than brd, prd or epic (the
+    --command outside /<name>; neither of --key and --path=, or both; a --key addressing §1's grammar does not hold; a
+    --path= that is empty, absolute or leaves SPECS_PATH, handed on normalised, or one beside a --kind; a --kind other than brd, prd or epic (the
     parser's); and a --started that is no started stamp. It needs neither a session id nor --started: it runs at a
     not-found stop, often before the run's start, and reads the record --started names only where it is given and a
     session id is set -- where it names none, a line opening its print says so (addressing §3's *What it reads*).
     --misrooted-stdin: the notice that set misrooted outside the script, read from stdin and redacted whole, as end
-    reads it. --no-fetch: no fetch of the default branch."""
+    reads it. --no-fetch: origin is not asked. --create: the run creates what is not found (addressing §3's *When a run may
+    say that something is not there*)."""
     state = _load_module("specs_git_state")
     if not state.COMMAND_RE.fullmatch(a.command):
         raise NotRun("usage: --command is /<name>, got %s" % a.command)
-    if not KEY_RE.fullmatch(a.key):
+    if (a.key is None) == (a.path is None):
+        raise NotRun("usage: locate takes one of --key <K> and --path=<path>")
+    if a.key is not None and not KEY_RE.fullmatch(a.key):
         raise NotRun("usage: --key takes a key workflows-core:addressing §1's grammar holds")
+    path = posixpath.normpath(a.path) if a.path else None
+    if a.path is not None and (path in (None, ".", "..") or path.startswith(("/", "../")) or "\0" in path or a.kind):
+        raise NotRun("usage: --path=<path> is a file relative to SPECS_PATH and inside it, with no --kind")
     if a.started is not None and not state.STARTED_RE.fullmatch(a.started):
         raise NotRun("usage: --started takes a started stamp start returned, got %s" % a.started)
     notice = None
@@ -6503,7 +6514,7 @@ def locate_cli(a):
         notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
                   if line.strip()]  # redacted whole, so a credential a line break splits is stripped
     return _load_module("specs_git_handoff").locate(_handoff_host(), a.specs, a.command, a.key, a.kind,
-                                                     not a.no_fetch, a.started, notice)
+                                                     not a.no_fetch, a.started, notice, path, a.create)
 
 
 def _one_line(value, limit=200):
@@ -6801,7 +6812,9 @@ def main():
     p.add_argument("--paths-from", action="append", default=[])
     p = sub.add_parser("locate")
     p.add_argument("--command", required=True)
-    p.add_argument("--key", required=True)
+    p.add_argument("--key")
+    p.add_argument("--path")
+    p.add_argument("--create", action="store_true")
     p.add_argument("--kind", choices=("brd", "prd", "epic"))
     p.add_argument("--started")
     p.add_argument("--no-fetch", action="store_true")

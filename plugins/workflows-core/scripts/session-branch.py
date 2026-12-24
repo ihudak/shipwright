@@ -2946,26 +2946,35 @@ def _missing(root, base, held):
 
 def fetch(root, seconds, *args, refs):
     """git fetch <args>, a fetch made on purpose, capped at <seconds> (git_bounded); its CompletedProcess. In a partial
-    clone, once it has succeeded and under what is left of the cap, git then fetches what the clone lacks of each file
-    <refs> changed since the commit they share, every version of it, since no read here fetches: a merge of them and
+    clone, once it has succeeded and under what is left of the cap, git then fetches what the clone lacks of <refs>
+    (bring_changed)."""
+    started = time.monotonic()
+    done = git_bounded(root, seconds, "fetch", *args)
+    if done.returncode == 0:
+        bring_changed(root, seconds - (time.monotonic() - started), refs)
+    return done
+
+
+def bring_changed(root, seconds, refs):
+    """In a partial clone, git fetches what the clone lacks of each file <refs> changed since the commit they share, every
+    version of it, in at most <seconds>, since no read here fetches: a merge of them and
     branch-merged read those. Only from an origin the clone takes its missing objects from (its promisor). The documents
     come first, up to BRING ids a request. Where the clone lacks folders too (a
     tree filter), so that nothing can be listed, git finds out by itself, in at most TREE_CAP seconds. A ref that does not
-    resolve is left out. All of that is best-effort: where it fails or the cap ends it, what came stays, the result is
-    still the fetch's, and a read that lacks an object fails as before, naming the command that fetches the rest."""
+    resolve is left out, and refs that share no commit bring nothing. All of that is best-effort: where it fails or the
+    cap ends it, what came stays, and a read that lacks an object fails as before, naming the command that fetches the rest."""
     started = time.monotonic()
-    done = git_bounded(root, seconds, "fetch", *args)
     try:
-        if done.returncode != 0 or not partial(root) or config(root, "extensions.partialClone") != "origin" \
+        if seconds <= 0 or not partial(root) or config(root, "extensions.partialClone") != "origin" \
                 and config(root, "remote.origin.promisor", as_bool=True) != "true":
-            return done
+            return
         held = list(dict.fromkeys(tip for tip in (rev(root, ref) for ref in refs) if tip))
         shared = git(root, "merge-base", "--octopus", *held, check=False) if len(held) > 1 else None
         if shared is None or shared.returncode != 0:
-            return done
+            return
         base = text(shared)
     except NotRun:
-        return done
+        return
     show = ("-p", "--output=/dev/null")
     try:
         steps = [(False, ("fetch", *_BY_ID, "origin", *ids[i:i + BRING])) for ids in _missing(root, base, held) for i in range(0, len(ids), BRING)]
@@ -2977,7 +2986,6 @@ def fetch(root, seconds, *args, refs):
         left = seconds - (time.monotonic() - started)
         if left <= 0 or git_bounded(root, left, *step, bring=bring, settings=() if bring else _NO_HAVES).returncode != 0:
             break
-    return done
 
 
 def git_bounded(root, seconds, *args, bring=False, settings=()):

@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [4.79.0] — 2026-12-24
 
-Install with `workflows-core` 1.137.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.138.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
@@ -16,6 +16,15 @@ Install with `workflows-core` 1.137.0. Beside an older one your code is committe
 ### Changed
 
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+
+## [4.78.1] — 2026-12-24
+
+With `workflows-core` 1.137.0; nothing breaks where one side lags.
+
+### Changed
+
+- **`/vuln` says when a key you gave names no folder.** It went on without the folder and said nothing, though the folder could stand on an unmerged branch. It now asks `origin` for its branches, prints where the folder is or that no branch holds one, says that nothing is read from a unit's folder for that CVE, and goes on.
+- `/design`, `/implement` and `/ready`, on a folder from before the kind prefixes that they cannot place, look for its `prd.md` on the other branches before they name `/create-prd`.
 
 ## [4.78.0] — 2026-12-24
 

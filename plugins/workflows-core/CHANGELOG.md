@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.137.0] — 2026-12-24
+## [1.138.0] — 2026-12-24
 
-With `dev-workflows` 4.79.0, `docs-workflows` 1.62.0, `product-workflows` 3.109.1 and `security-workflows` 0.13.35. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.79.0, `docs-workflows` 1.62.0, `product-workflows` 3.110.1 and `security-workflows` 0.13.35. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
@@ -33,6 +33,29 @@ With `dev-workflows` 4.79.0, `docs-workflows` 1.62.0, `product-workflows` 3.109.
 - **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
 - **SECURITY: where a push to a GitLab fails, the reason names no command of your configuration any more.** It could quote a credential helper's whole command, with a password on it. It holds git's own words alone now, and none of a hook's or a shell's beside them.
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the new skill that records a branch.
+
+## [1.137.0] — 2026-12-24
+
+With `product-workflows` 3.110.0 and `dev-workflows` 4.78.1; nothing breaks where one side lags. Known defects, batch K2: a folder or a PRD on another branch or in another clone is no longer reported as missing.
+
+### Changed
+
+- **Before a run says that something is not there, it asks `origin` which branches it has.** A run fetched the default branch alone, so a folder or a document on a branch a teammate had just pushed was reported as never written, and the stop named the command that writes it a second time. Now a stop on a folder it did not find, and a gate on a document that is not on the default branch, ask `origin`, fetch the branches your clone lacks and name the one that holds it. This costs one connection where your clone is up to date, 1.8 to 1.95 seconds over ssh to GitHub when measured, and a second one where it lacks a branch; a gate asks once a run for the documents no branch holds, again for one it stops on, and not at all where the document is on the default branch. The rule stands in one place, `addressing` §3, *When a run may say that something is not there*.
+- **A gate can stop where it went on before**: an optional document, an `ard.md` say, that stands on a branch pushed from another clone was read as never written, and is now named as a document waiting for its merge, as it always was where that branch had been fetched.
+- `specs-git.py locate` takes `--path=<path>`, which looks for a file rather than a key's folder, and `--create`, for a run that creates what it does not find. `docs-workflows`' two commands that stop on a folder with no `prd.md` do not use it yet.
+- A placement stop, on a folder from before the kind prefixes, looks on the other branches for its `prd.md` before it names `/create-prd`.
+- **The environment page says what a fetch or a write still runs.** The family's reads run no program a repository's own configuration names; a fetch, pull, push, commit or switch is ordinary git and does. The page says what to look at in a repository that came with its `.git` folder, and how to write an encryption filter so that its failure shows.
+
+### Fixed
+
+- **A branch deleted on `origin` without a merge is no longer named for merging.** Your clone keeps its ref of such a branch, so a stop asked for a pull request that could not be opened. It now says that `origin` has the branch no longer, and gives both ways on: the push that brings back the newest copy your clone holds, and the commands that delete it here, which are left out where your local branch holds commits `origin` never had. Nothing is pruned or deleted by a run.
+- **A branch that merely still holds a folder the default branch has removed is not named as holding it.** Any branch cut before the removal does, and merging one brings nothing back. The same goes for a branch that was squash-merged before the removal. In a shallow clone git often cannot tell, and the line says so.
+- A document that only a branch with an unusual name holds, one this plugin writes into no command, is no longer taken for missing: the gate names it by its commit.
+
+### Left
+
+- With no network, on a read-only specs mount and under a misplaced `$SPECS_PATH`, `origin` is not asked; the run says so and goes by what your clone holds.
+- `branch-check`'s question about an open branch of the same document still reads your clone's refs alone.
 
 ## [1.136.0] — 2026-12-24
 

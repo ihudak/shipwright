@@ -1,6 +1,6 @@
 # GIT-READ-CONFIG — closing record
 
-Closed on 2026-12-24 with `docs-workflows` 1.61.0, the last of its batches. The entry stood in `docs/superpowers/to-fix.md` since 2026-12-15; what of it is still open is there under names of its own: SUBMODULE-INSIDE, GITS-MESSAGE-HOME, QUOTEPATH-COUNT, TREELESS-CODE-CLONE, FILTER-SILENT-CHECKOUT, and GIT-FETCH-CONFIG for the fetches made on purpose. This page keeps the entry's own words on what was measured, since a new read of git meets the same traps. `git-read.py`'s docstring is the authority on what that read does, `workflows-core:read-only-repos` §9 on how a text makes it.
+Closed on 2026-12-24 with `docs-workflows` 1.61.0, the last of its batches. The entry stood in `docs/superpowers/to-fix.md` since 2026-12-15; what of it is still open is there under names of its own: SUBMODULE-INSIDE, GITS-MESSAGE-HOME, QUOTEPATH-COUNT and TREELESS-CODE-CLONE, and, under *Accepted — known, not to fix* by the maintainer's decision of the same day, FILTER-SILENT-CHECKOUT, and GIT-FETCH-CONFIG for the fetches made on purpose. This page keeps the entry's own words on what was measured, since a new read of git meets the same traps. `git-read.py`'s docstring is the authority on what that read does, `workflows-core:read-only-repos` §9 on how a text makes it.
 
 ## The case
 

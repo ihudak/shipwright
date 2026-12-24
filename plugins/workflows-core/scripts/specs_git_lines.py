@@ -561,6 +561,12 @@ PH_T = {
     "rom.finding.d": "<path> is on branch <branch> with PR #<n> open, not merged",
     "rom.finding.e": "<path> is on branch <branch> and was never handed off",
     # §3.5: row E's wording plus its note, where the pull-request probe could not answer.
+    # Where origin was asked and no longer has the branch, and where the only branch that holds the path is one whose name
+    # no command may hold, named by its commit.
+    "rom.finding.e.gone": "<path> is on branch <branch>, which origin had and has no longer, and which is not merged into <default>, so this clone holds the last copy it knows of",
+    "rom.finding.e.unnamed": "<path> is on a branch whose name this plugin writes into no command, at commit <commit>, and not on <default>",
+    # Ends the finding of row D or E where the clone is shallow and shares no commit between the branch and <default-ref>.
+    "rom.finding.shallow": " — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told",
     "rom.finding.e.unchecked": "<path> is on branch <branch> and was never handed off, as far as this run can tell — whether a pull request is open from <branch> could not be checked",
     # §3.3's repair offer, by remote: origin's array, then none's, each presented verbatim.
     "rom.choice.repair": "Switch to <default> and pull --ff-only, then continue (Recommended)",
@@ -632,7 +638,7 @@ PH_T = {
     # I
     "rom.stop.i.rescue": "git -C \"$SPECS_PATH\" switch -c rescue/<YYYY-MM-DD>",
     # G: a read that failed in a partial clone; then each cause of a <default-ref> that does not exist.
-    "rom.stop.g.read.say": "This clone lacks what that read needs, and the gate fetches nothing; this has git fetch every version of every file under <folder>, on every branch, local and origin's, and on HEAD:",
+    "rom.stop.g.read.say": "This clone lacks what that read needs, and its reads fetch nothing; this has git fetch every version of every file under <folder>, on every branch, local and origin's, and on HEAD:",
     "rom.stop.g.read": "python3 \"<script dir>/lineage.py\" fetch --specs \"$SPECS_PATH\" --folder '<folder>'",
     # row G's other unread form: a filter driver applies to the path, so the gate compared nothing
     "rom.stop.g.filter.say": "A filter driver applies to <path> (git-lfs, say), and the gate runs none; the command below runs it: where it lists <path>, the copy is changed or untracked, so commit it, restore it or move it out of the way first; where it lists nothing, the copy is unchanged and the re-run reads it:",
@@ -697,6 +703,18 @@ PH_T = {
     "rom.stop.d.wt.push": "git -C '<worktree>' push -u origin <branch>",
     "rom.stop.d.forge": "Then merge pull request #<n> in the forge.",
     "rom.stop.e.forge": "Then open a pull request from <branch> into <default> and merge it, in the forge.",
+    "rom.stop.e.gone.say": "Where <path> is still wanted, push that branch again:",
+    "rom.stop.e.gone.push": "git -C \"$SPECS_PATH\" push origin <ref>:refs/heads/<branch>",
+    "rom.stop.e.gone.apart": "Your local <branch> and this clone's copy of origin's differ, and a push of either would leave out commits or <path> itself, so none is named here: merge the two on your local <branch> first, with <path> in it. This lists what they differ in:",
+    "rom.stop.e.gone.look.say": "Your local <branch> holds commits this clone's copy of origin's lacks, so no command that deletes it is named here; this lists what the two differ in:",
+    "rom.stop.e.gone.look": "git -C \"$SPECS_PATH\" log --oneline --left-right refs/remotes/origin/<branch>...refs/heads/<branch>",
+    "rom.stop.e.gone.drop.say": "Where the branch was deleted on purpose, delete it here too, in place of those:",
+    "rom.stop.e.gone.local": "git -C \"$SPECS_PATH\" branch -D <branch>",
+    "rom.stop.e.gone.tracking": "git -C \"$SPECS_PATH\" branch -d -r origin/<branch>",
+    "rom.stop.e.unnamed.say": "This finds that branch, by its commit; merge it into <default> in the forge, or by hand:",
+    "rom.stop.e.unnamed.gone.say": "Origin had that branch and has it no longer. This finds it here; push it again and merge it into <default> where <path> is still wanted, or delete it where it was deleted on purpose:",
+    "rom.stop.e.unnamed": "git -C \"$SPECS_PATH\" branch --all --points-at <commit>",
+    "rom.stop.e.unnamed.origin": "git -C \"$SPECS_PATH\" ls-remote --heads origin",
     # On a read-only mount alone, after the forge's step or the protected branch's pull request, before row C's commands
     "rom.stop.once-merged": "Once the pull request is merged, bring the repository this mount shows up to date, since a run on the mount fetches nothing:",
     "rom.stop.e.merge": "git -C \"$SPECS_PATH\" merge <branch>",
@@ -884,9 +902,9 @@ PH_T = {
     "loc.default.found": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled.",
     "loc.default.here.found": "Not found here: <folder> is on your <default> here, which this checkout is not on.",
     "loc.default.removed.found": "Not found here: <folder> is on <default> at origin, but commits on your <default> here that origin's lacks removed it.",
-    # The first sentence of loc.none and of loc.unread, which stands alone before loc.misrooted.
-    "loc.none.found": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>].",
-    "loc.unread.found": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told.",
+    # The first sentence of loc.none.unasked and of loc.unread, which stands alone before loc.misrooted.
+    "loc.none.unasked.found": "Not found on <default> or on any branch this clone holds: <what>.",
+    "loc.unread.found": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether <what> is there cannot be told.",
     # Where a read after the fetch that guards or chooses a loc.default form fails: the ignored-copy read's line, above
     # the form, and the line after loc.default.found where the read of how the local <default> stands fails.
     "loc.ignored.unread": "Whether an ignore rule hides a copy the command below would overwrite could not be read here (<git's first line>); git overwrites such a copy without a word, so look first (git -C \"<SPECS_PATH>\" status --short --ignored).",
@@ -894,13 +912,23 @@ PH_T = {
     # The line above a loc.default form in session-branch mode; <the lift> rom.stop.lift rendered.
     "loc.lift": "Lift the session files first (<the lift>), since git will not switch or pull over them; the re-run puts them back.",
     "loc.misrooted": "This run carries specs_git: misrooted, so nothing is named here to run: do what its misrooted notice says, then re-run.",
-    # Its first bracket holds no placeholder: the renderer keeps it on every line, since no fetch made here refreshes the
-    # branch it names (ruling R-AH), before fill().
-    "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then re-run; do not author <folder> again.",
-    "loc.branch.mount": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then bring <default> up to date in the repository this mount shows, since a run on the mount fetches nothing (<the switch>, then git -C \"<SPECS_PATH>\" pull --ff-only --no-rebase origin <default>), then re-run; do not author <folder> again.",
-    "loc.none": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. A branch pushed from another clone and never fetched here cannot be seen, nor, where no fetch ran here, a folder merged on origin's <default> since this clone last fetched; where one may exist, fetch (git -C \"<SPECS_PATH>\" fetch origin) and re-run.",
-    "loc.none.no-origin": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. This specs repository has no origin, so no other clone's branch can hold it.",
-    "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told. This fetches every version of specifications/ on every branch, local and origin's, and on HEAD: python3 \"<script dir>/lineage.py\" fetch --specs \"<SPECS_PATH>\" --folder specifications; then re-run.",
+    # In its place where the run creates what was not found, and so goes on.
+    "loc.misrooted.create": "This run carries specs_git: misrooted, so origin was not asked, and a branch pushed from another clone cannot be seen.",
+    # Its first bracket holds no placeholder: the renderer keeps it where origin was not asked, or did not answer, so that
+    # nothing here says what the branch holds now, and drops it where origin was (R-AH, narrowed), before fill().
+    "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Merge it, then re-run; do not author <folder> again.",
+    "loc.branch.mount": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Merge it, then bring <default> up to date in the repository this mount shows, since a run on the mount fetches nothing (<the switch>, then git -C \"<SPECS_PATH>\" pull --ff-only --no-rebase origin <default>), then re-run; do not author <folder> again.",
+    # Where origin was asked and no longer has the branch: <the push> and <the delete> rom.stop.e.gone.push and the
+    # rom.stop.e.gone.local and .tracking rendered; .unnamed for a name outside the safe class.
+    "loc.branch.gone": "Not found here: <folder> is on <branch>, which origin had and has no longer, and which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]: this clone holds the last copy it knows of. Where <folder> is still wanted, push that branch again (<the push>), merge it, then re-run[; where the branch was deleted on purpose, delete it here too (<the delete>), then re-run].[ Your local branch of that name holds commits this clone's copy of origin's lacks, so look at what the two differ in before you push or delete either (<the look>).]",
+    "loc.branch.gone.apart": "Not found here: <folder> is on <branch>, which origin had and has no longer, and which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Your local branch of that name and this clone's copy of origin's differ, and a push of either would leave out commits or <folder> itself, so none is named here: merge the two on your local branch first, with <folder> in it, then re-run. This lists what they differ in: <the look>.",
+    "loc.branch.gone.unnamed": "Not found here: <folder> is on <branch>, which origin had and has no longer, and which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]: this clone holds the last copy it knows of. This plugin writes that branch's name into no command: push it again and merge it yourself where <folder> is still wanted, delete it here where it was deleted on purpose, then re-run.",
+    # <what> _loc_what's: a folder for the key, of the kind given, or the path.
+    "loc.none": "Not found on <default>, on any other branch this clone holds or on any branch origin has now: <what>.",
+    "loc.none.unasked": "Not found on <default> or on any branch this clone holds: <what>. Origin was not asked, or did not answer, so a branch pushed from another clone, or a merge into origin's <default>, since this clone last fetched cannot be seen; where one may exist, fetch (git -C \"<SPECS_PATH>\" fetch --no-prune origin '+refs/heads/*:refs/remotes/origin/*') and re-run.",
+    "loc.none.no-origin": "Not found on <default> or on any branch this clone holds: <what>. This specs repository has no origin, so no other clone's branch can hold it.",
+    "loc.unfetched": "Not found on any branch this clone could read: origin has <n> branches it could not fetch, <branch> the first of them, so whether <what> is there cannot be told. Fetch them (git -C \"<SPECS_PATH>\" fetch --no-prune origin '+refs/heads/*:refs/remotes/origin/*'), then re-run.",
+    "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether <what> is there cannot be told. This fetches every version of specifications/ on every branch, local and origin's, and on HEAD: python3 \"<script dir>/lineage.py\" fetch --specs \"<SPECS_PATH>\" --folder specifications; then re-run.",
 }
 
 # The rom.stop. templates whose command is a switch, a merge or a pull -- a git -C, its path quoted either way, then

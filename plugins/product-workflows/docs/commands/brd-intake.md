@@ -94,6 +94,7 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   report it. Both leave the folder as it
   stands and ask for a key no folder asserts, since the run creates a BRD folder only where the key
   resolves to nothing; an existing root BRD is the one folder a key may name, and that is a re-run.
+- **No second folder for one BRD.** Where the key resolves to no folder in your checkout, the run asks `origin` which branches it has now and reads the default branch and every other branch, those a teammate pushed among them, before it creates anything. Where one holds a folder for the key, or part of your clone cannot be read to tell, it stops with `BRD_INTAKE_FOLDER_ELSEWHERE`, whose line says which branch, whether its pull request is open, and what brings the folder in — or, for a branch `origin` no longer has, how to push it again or drop it. Without a network it goes on, saying that `origin` did not answer, so you can still work offline.
 - **`@<brd-file>`** — mandatory; absent, or naming no file the run can read, it stops the run with
   `BRD_INTAKE_NEEDS_SOURCE`.
 - **On a re-run, your consent to it.** Where the folder already holds an inventory with a row in it,
