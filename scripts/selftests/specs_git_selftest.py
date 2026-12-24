@@ -20083,10 +20083,10 @@ def selftest(groups=None):
 
         # bc_behind_midrun_before, bc_behind_midrun_after: a /feedback run open on HEAD's branch, started before the
         # run's own first start or after it: the mid-run form, by the call's own read, which writes nothing -- the run's
-        # record gains what came of asking origin alone (§6.2)
+        # record gains what came of asking origin alone, and the time of that save (§6.2)
         def midrun_forms():
             def records(env):
-                return {n: dict(json.loads(b), origin_asked=None) for n, b in session_files(env).items()}
+                return {n: dict(json.loads(b), origin_asked=None, updated=None) for n, b in session_files(env).items()}
             for order, build, tid in (("before", name_world, "bc.midrun.merge"),
                                       ("after", sibling_world, "bc.midrun.switch")):
                 r, env, s, v, f = build("mr-" + order)
