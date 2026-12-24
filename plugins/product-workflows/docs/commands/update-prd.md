@@ -93,7 +93,7 @@ An updated PRD can invalidate what was built from it, so Phase 6 offers a re-run
 
 - **A specification exists** → [`/update-spec <KEY>`](update-spec.md) (PE) — a revision that keeps the specification's IDs, never [`/specify`](specify.md), which would rewrite it.
 - **An ARD exists** → [`/create-ard <KEY>`](create-ard.md) (PA) — on a BRD slice with one line beside the offer saying that run applies the slice's ledger tests and stops where they fail, naming what its stop names, since `/update-prd` reads no slice's ledger for it.
-- **Epics exist** (an `epic.md` in an `EPIC-` folder under the PRD folder, in the folder or on the default branch) → [`/epics <EPIC>`](epics.md) (PE) for each Epic this update reaches, or, where it reaches none, for each there is: a run on an Epic's own address refines it where it stands, a draft before it lands included, and a run on the PRD changes no Epic that exists. Where the update added a requirement that replaces none, [`/epics <KEY>`](epics.md) too, to draft for it.
+- **Epics exist** (an `epic.md` in an `EPIC-` folder under the PRD folder, in the folder or on the default branch) → [`/epics <EPIC>`](epics.md) (PE) for each Epic this update reaches, since a run on an Epic's own address refines it where it stands, a draft before it lands included, and a run on the PRD changes no finished Epic; and [`/epics <KEY>`](epics.md), to draft for a requirement the update added that replaces none. Only where neither applies does the offer list a run for each Epic there is, with no recommendation.
 - **A release note exists** (`release-notes.md` in the folder) → `/docs-workflows:release-notes <KEY>` (PM), from the companion `docs-workflows` plugin.
 - **Stop here.**
 
