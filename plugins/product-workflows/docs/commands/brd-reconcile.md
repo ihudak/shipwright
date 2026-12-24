@@ -284,7 +284,7 @@ Under the BRD folder:
 | Artifact | What it is |
 |---|---|
 | `customer-review-<date>.md` | The returned review, copied in byte for byte and committed **before** anything reads it. Stamped with the **customer's** date, not the run's; a second review of that date takes a `-<suffix>` |
-| `reconciliation-<date>.md` | What changed, why, which ids, and what still needs a human. Stamped with the run's date; a same-day pass appends. Each pass sits under `## Pass <n> — <the review's file name>` and opens before the first freeze, listing what it freezes |
+| `reconciliation-<date>.md` | What changed, why, which ids, and what still needs a human. Stamped with the run's date; a same-day pass appends. Each pass, under `## Pass <n> — <the file it is over>`, opens before the first freeze |
 | `contract-answers-<date>.md` | Contract mode only: each answer you confirmed — its question, document, version or date, place, passage, option and statement — written before the freeze, handed off, never edited |
 
 A **customer decision that overturns an earlier customer decision** is handled like any other
