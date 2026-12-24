@@ -104,6 +104,6 @@ Here `metadata` appears under two different parents. It **must** be qualified so
 
 ## Declaring permissions in the OpenAPI document
 
-Every permission an API enforces **must** appear in the `scopes` map of the OAuth 2.0 security scheme, with a one-line human-readable description (see [OpenAPI — Authentication Context](../rest-api-guidelines/OpenAPI.md#authentication-context)). Every operation **must** reference at least one of those scopes in its `security` requirement.
+Every permission an API enforces **must** appear in the `scopes` map of the OAuth 2.0 security scheme, with a one-line human-readable description (see [OpenAPI — Authentication Context](../rest-api-guidelines/OpenAPI.md#authentication-context)). Every operation **must** reference at least one of those scopes in its `security` requirement, unless [Authentication](../rest-api-guidelines/Authentication.md#permission-scopes) lets it be public.
 
 A scope referenced by an operation but absent from the `scopes` map is a defect: the document is claiming a permission the authorization server has never been told about.

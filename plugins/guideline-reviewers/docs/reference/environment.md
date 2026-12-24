@@ -24,11 +24,11 @@
 
 **Set, readable, and holding no `.md` file.** As above — not silent: the run emits `rules_overlay_skipped:<path>` and falls through. This is the likelier of the two variables to reach it, because the subtree it overlays is nested and the overlay is not.
 
-**Layout.** As above. Note this variable governs the **prose** rules the LLM passes read. The **executable** half has its own precedence and does not use this variable: a repository's own `.spectral.yaml` / `.spectral.yml` / `.spectral.json` wins over the bundled Spectral ruleset, which an organization is expected to `extend` from its own file rather than edit in place.
+**Layout.** As above. Note this variable governs the **prose** rules the LLM passes read. The **executable** half has its own precedence and does not use this variable: a repository's own Spectral ruleset (`.spectral.yaml`, `.yml`, `.json`, `.js` or `.mjs`, with or without the leading dot) wins over the bundled Spectral ruleset, which an organization is expected to `extend` from its own file rather than edit in place.
 
 ## Directory layout
 
-Both variables above name a flat directory of `.md` files, whatever shape the bundled subtree it overlays has — a file is matched to a baseline file by **name alone**, never by path:
+Both variables above name a flat directory of `.md` files, whatever shape the bundled subtree it overlays has — a file is matched to a baseline file by **name alone**, never by path. A `README.md` is not read as rules, and a directory holding no other `.md` file counts as holding none:
 
 ```
 $UI_GUIDELINES_PATH/    # overlay for references/guidelines/  — /guideline-reviewer
