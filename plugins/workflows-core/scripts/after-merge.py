@@ -172,6 +172,8 @@ branch origin/HEAD contradicts, is skipped. settled holds {"repos": [...], "skip
   notes         what else the reader should know: a default branch created or moved though the switch was refused, a
                 record or configuration left behind, a session file's trouble, a submodule that submodule.recurse would
                 have moved, since no call here lets git write into one
+  broken        null, or what git left of a move it broke off half way, {"left", "new", "unsure", "hidden"}, each a list of
+                paths, and "staged" (_half_made); notes has the lines on it
   branches      {"branch", "deleted", "kept", "ahead", "session", "replaced", "command", "at", "alone", "detach", "first",
                 "held", "record"} each:
                 kept says why the branch is still here, null where it was deleted or was not here at all; ahead counts the commits that
@@ -1699,15 +1701,16 @@ def _pull(sg, root, at, on):
     return "%s origin's commit" % ("created at" if old is None else "fast-forwarded to"), None
 
 
-def _move(sg, root, at, switch, unfetched, entry):
+def _move(sg, root, at, switch, unfetched, entry, before):
     """Pull the default branch and, where <switch>, switch the checkout to it, writing what happened into <entry>;
-    <unfetched> says why the fetch before it failed, or is None. A switch is judged by where HEAD stands after it: a
-    post-checkout hook's failure is its exit code too."""
-    default, before, began, r = at["default"], _changes(sg, root, "no")[0], time.time_ns(), None
+    <unfetched> says why the fetch before it failed, or is None, and <before> are the paths the user has changes at. A
+    switch is judged by where HEAD stands after it: a post-checkout hook's failure is its exit code too."""
+    default, ahead, r = at["default"], None if switch else _ahead(sg, root, _full(at["default_ref"])), None
     moved, why = _pull(sg, root, at, not switch)
     entry["pull_error"] = "; ".join(x for x in (unfetched, why) if x) or None
     entry["pulled"] = entry["pull_error"] is None
     if switch:
+        ahead = _ahead(sg, root, "refs/heads/" + default)  # where the pull left it
         r = sg.sb.git(root, "switch", "--no-guess", "--no-overwrite-ignore", default, check=False, settings=ALONE)
         if _head(sg, root) == default:
             entry["switched"] = True
@@ -1716,46 +1719,128 @@ def _move(sg, root, at, switch, unfetched, entry):
             if moved:
                 entry["notes"].append("the local %s was %s all the same" % (default, moved))
     if entry["stayed"] or why and not switch:
-        entry["notes"] += _half_made(sg, root, default, "refs/heads/" + default if switch else _full(at["default_ref"]),
-                                     before, began, getattr(r, "hidden", ()))
+        try:
+            entry["broken"] = _half_made(sg, root, ahead, before, getattr(r, "hidden", ()))
+        except (sg.NotRun, OSError) as e:
+            entry["notes"].append("whether git left files changed or missing there cannot be told: " + _reason(e))
 
 
-def _half_made(sg, root, default, to, before, began, hidden):
-    """What to say of a move to <default>, at <to>, that git broke off after <began>: it writes the files one by one, and
-    takes none back where a required filter fails, say. So one of the checkout's can be gone, or be <default>'s, and one of
-    <default>'s stand there new, over which git refuses the next move. Of a switch session-branch.py's git has taken back
-    what it could, and <hidden> are the paths it found otherwise that no status shows. Never one with a change of the user's
-    (<before>), nor one that stood there."""
+def _ahead(sg, root, to):
+    """{path: (whether HEAD has it, its mode and blob at <to>, whether anything stands there now)} for each path on which
+    HEAD and <to> differ, the only ones that a move to <to> can write. None where it cannot be told: a treeless clone lacks
+    the folders it takes, and git cannot begin without them either."""
     try:
-        left = {path: xy for path, xy in _changes(sg, root, "no")[0].items() if path not in before}
-        listed = lambda *args: (x.split("\t", 1) for x in sg.sb.nul_list(sg.sb.git(root, *args)))
-        have, new = {path for _, path in listed("ls-files", "-s", "-z")}, []
-        for about, path in listed("ls-tree", "-r", "-z", "--full-tree", to):
-            full = os.path.join(root, path)
-            if path in have or about.startswith("160000 ") or not os.path.lexists(full) \
-                    or os.lstat(full).st_ctime_ns < began - 10 ** 8:  # a file system's clock can lag
-                continue
-            try:
-                same = about.startswith("120000 ") or sg.sb.worktree_blob(root, path) == about.split(" ")[2]
-            except sg.NotRun:  # a filter's: written since, at a path where git would have refused to start on another's
-                same = True
-            new += [path] * same
-    except (sg.NotRun, OSError) as e:
-        return ["whether git left files changed or missing there cannot be told: " + _reason(e)]
-    hidden = [path for path in hidden if path not in left]
-    if not left and not new and not hidden:
-        return []
-    said, at = [], _ar().word(root)
-    if left:
-        every = "." if len(left) > NAMED and not before else " ".join(map(shlex.quote, left))
-        staged = "--staged --worktree " * any(xy[:1] not in (" ", "?", "") for xy in left.values())  # a hook refused at the end
-        said.append("left these files changed or missing: %s. Once what stopped it works again, a filter most often, bring them "
-                    "back: git -C %s restore %s-- %s" % (_some(left), at, staged, every))
-    if new:
-        said.append("wrote files of %s's, which stop the next move: %s. Delete them" % (default, _some(new)))
-    if hidden:
-        said.append("left %s changed, which no git status shows: look there first" % _some(hidden))
-    return ["git broke the move off and " + ". It also ".join(said)]
+        fields = sg.sb.nul_list(sg.sb.git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev",
+                                          "--ignore-submodules=none", "HEAD", to))
+    except sg.NotRun:
+        return None
+    out = {}
+    for about, path in zip(fields[::2], fields[1::2]):  # :<mode> <mode> <blob> <blob> <letter>
+        had, mode, _, blob, _ = about[1:].split(" ")
+        out[path] = int(had, 8) > 0, mode, blob, os.path.lexists(os.path.join(root, path))
+    return out
+
+
+def _stands_as(sg, root, wanted):
+    """{path: whether what stands there is what <wanted>, {path: (mode, blob)}, says} by content alone; None where a filter
+    covers a file, so that no read tells."""
+    out, files = {}, []
+    for path, (mode, blob) in wanted.items():
+        full = os.path.join(root, path)
+        if mode == "120000" and os.path.islink(full):
+            out[path] = blob == sg.sb.text(sg.sb.git(root, "hash-object", "--stdin", data=os.fsencode(os.readlink(full))))
+        elif mode == "120000" or os.path.islink(full) or not os.path.isfile(full):
+            out[path] = False
+        else:
+            files.append(path)
+    covered = set(sg.sb.filtered_paths(root, files)) if files else set()
+    plain = [path for path in files if path not in covered and "\n" not in path]
+    blobs = sg.sb.git(root, "hash-object", "--stdin-paths", data="".join(path + "\n" for path in plain).encode(
+        "utf-8", "surrogateescape")) if plain else None  # one call, since a move can write thousands
+    out.update((path, blob == wanted[path][1]) for path, blob in zip(plain, sg.sb.text(blobs).split() if plain else ()))
+    for path in (path for path in files if path not in out):
+        try:
+            out[path] = sg.sb.worktree_blob(root, path) == wanted[path][1]
+        except sg.NotRun:
+            out[path] = None
+    return out
+
+
+def _half_made(sg, root, ahead, before, hidden):
+    """{left, new, unsure, hidden, staged} of a move that git broke off, or None: git writes the files one by one and takes
+    none back where a required filter fails, say; of a switch session-branch.py's git has then taken back what it could, and
+    <hidden> are the paths it found otherwise that no status shows. Told by content, never by a time, out of <ahead>, looked at before
+    the move: left are those HEAD has that are gone since or hold the other commit's version, new those it has not, where
+    nothing stood, hidden those of the first that no git status shows, and unsure those of which no read tells whether git
+    wrote them or the user, who can have saved one meanwhile. Whether git wrote its index too (staged), and could then not
+    move HEAD. None of <before>'s, and None where git refused before it wrote anything."""
+    ours = {path: x for path, x in (ahead or {}).items() if path not in before}
+    if not ours:
+        return None
+    now = _changes(sg, root, "no")[0]
+    fields = sg.sb.nul_list(sg.sb.git(root, "diff-index", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev",
+                                      "--ignore-submodules=none", "HEAD"))
+    index = {path: tuple(about.split(" ")[1::2][:2]) for about, path in zip(fields[::2], fields[1::2])}
+    staged = {path for path, (_, mode, blob, _) in ours.items() if index.get(path) == (mode, blob)}
+    marked = {path for tag, _, _, path in _index(sg, root) if tag == "S" or tag.islower()}
+    here = {path for path in ours if os.path.lexists(os.path.join(root, path))}
+    asked = _stands_as(sg, root, {path: (mode, blob) for path, (had, mode, blob, stood) in ours.items() if path in here
+                              and mode not in ("000000", "160000")
+                              and (path in staged or path in now or path in marked or not had and not stood)})
+    got = {"left": [], "new": [], "unsure": [], "hidden": []}
+    for path, (had, mode, _, stood) in ours.items():
+        same = asked.get(path, False)
+        if mode == "160000":  # its entry alone: no call here lets git write into it
+            kind = "left" if path in staged else None
+        elif path not in here:
+            kind = "left" if had and stood else None
+        elif same:
+            kind = "left" if path in staged else "new" if not had else "hidden" if path in marked and path not in now else "left"
+        else:
+            kind = "unsure" if path in staged or same is None else None
+        if kind:
+            got[kind].append(path)
+    got["hidden"] += [path for path in hidden if path not in got["left"] + got["hidden"]]
+    if not (got["left"] or got["new"] or got["hidden"] or any(not ours[path][0] for path in got["unsure"])):
+        return None
+    return dict(got, staged=bool(staged.intersection(got["left"])))
+
+
+INLINE = 1000  # characters of names in one printed command; more go to a file beside the plan
+
+
+def _broken_off(got, root, default, beside):
+    """The lines on _half_made's <got>, each with what to do. No command names more than the files git left, which the user
+    can have changed others of meanwhile, and none is let into a submodule; each name is taken as it is written. Names too
+    many for a line go to a file that starts with the path <beside>."""
+    at, out = _ar().word(root), []
+
+    def listed(paths, name):
+        """(the names for a command, None); or, where they are too many, (None, the file that holds them)."""
+        words = " ".join(map(shlex.quote, paths))
+        if len(words) <= INLINE:
+            return words, None
+        with open(os.open(beside + name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as fh:
+            fh.write(b"".join(os.fsencode(path) + b"\0" for path in paths))
+        return None, _ar().word(beside + name)
+
+    more = " (git -C %s status lists them)" % at
+    if got["left"]:
+        words, file = listed(got["left"], ".left")
+        out.append("git broke the move off and left these files changed or missing: %s. Once what stopped it works again, a "
+                   "filter most often, bring them back: git -C %s --literal-pathspecs -c submodule.recurse=false restore %s%s" % (
+                       _some(got["left"]), at, "--staged --worktree " * got["staged"],
+                       "-- " + words if words else "--pathspec-from-file %s --pathspec-file-nul" % file))
+    if got["new"]:
+        words, file = listed(got["new"], ".new")
+        out.append("git broke the move off and wrote files of %s's, which stop the next move. Delete them: %s" % (
+            default, ", ".join(got["new"]) if words else "cd %s && xargs -0 rm -f -- < %s" % (at, file)))
+    if got["unsure"]:
+        out.append("whether git or you wrote what stands there now cannot be told of %s%s: look at them first" % (
+            _some(got["unsure"]), more * (len(got["unsure"]) > NAMED)))
+    if got["hidden"]:
+        out.append("git broke the move off and left %s changed, which no git status shows: look there first" % _some(got["hidden"]))
+    return out
 
 
 def _fetch(sg, root, at):
@@ -1811,21 +1896,22 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
         entry.update(_by_hand(sg, root, listed, other, at["default"], merged), default_at=other["path"])
         return False
     if to and to != was:
-        found = _in_the_way(sg, root, to, at["default"])
-        if found:
-            entry["stayed"], entry["way"] = found
+        stuck = _in_the_way(sg, root, to, at["default"])
+        if stuck:
+            entry["stayed"], entry["way"] = stuck
             return False
+    before = found if switch else _changes(sg, root, "no")[0] if to and to != was else {}
     mode = sg.sb.mode(root, at["default"]) if specs else {"mode": "off"}
     if mode["mode"] == "on" and mode["branch"]:
         session = sg._Session(
             sg._load_module("specs_git_lines"), root, mode["branch"], at["default"], _full(at["default_ref"]),
             sg.session_subject(None, "/after-merge"), lambda err: entry["notes"].append(_reason(err)),
             lambda base: entry["notes"].append("%s was created at %s for the session files" % (mode["branch"], base)))
-        moved, why = session.wrap(lambda: _move(sg, root, at, switch, unfetched, entry))
+        moved, why = session.wrap(lambda: _move(sg, root, at, switch, unfetched, entry, before))
         if not moved:
             entry["stayed"], entry["way"] = why, GIT_SAYS
     else:
-        _move(sg, root, at, switch, unfetched, entry)
+        _move(sg, root, at, switch, unfetched, entry, before)
     if entry["stayed"] is None:
         with contextlib.suppress(Exception):  # the checkout has moved, whatever can be said of it
             entry["notes"] += _left_behind(sg, root, at["default"]) if sg.sb.rev(root, "HEAD") != was else []
@@ -1874,7 +1960,7 @@ def _settle_repo(sg, op, root, specs, items, seen):
     origin had at <seen>."""
     entry = {"repo_path": items[0]["repo_path"], "kind": "specs" if specs else items[0]["kind"], "switched": False,
              "stayed": None, "stopped": False, "way": None, "default_at": None, "finish": [], "submodules": False,
-             "pulled": None, "pull_error": None, "notes": [], "branches": []}
+             "pulled": None, "pull_error": None, "notes": [], "broken": None, "branches": []}
     at = {field: items[0][field] for field in ("default", "default_ref")}
     said = []  # what the one fetch of this repository gave
 
@@ -1986,6 +2072,10 @@ def cmd_settle(args):
         return 2
     plan["settled"] = _settled(sg, op, plan)
     _save_plan(args.plan, plan)  # what was done is on file whatever becomes of its words
+    for n, entry in enumerate(plan["settled"]["repos"], 1):
+        if entry["broken"]:
+            entry["notes"] += _broken_off(entry["broken"], entry["repo_path"], next(
+                i["default"] for i in plan["items"] if i["repo_path"] == entry["repo_path"]), "%s.%d" % (args.plan, n))
     plan["cleanup"] = _cleanup(sg, plan)
     _say(args.plan, plan)
     return 0
@@ -6127,9 +6217,9 @@ def group_secrets(tmp):
 
     def restored(repo, head, report):
         """What the line on a move broken off names is done, and the run made again: the status between them, the report."""
-        for command in re.findall(r"bring them back: (git -C .*?)(?:\. It also|$)", report, re.MULTILINE):
+        for command in re.findall(r"bring them back: (git -C .*)$", report, re.MULTILINE):
             subprocess.run(["sh", "-ec", command], check=True, capture_output=True, env=_env(tmp))
-        for names in re.findall(r"stop the next move: (.*)\. Delete them", report):
+        for names in re.findall(r"stop the next move\. Delete them: (.*)$", report, re.MULTILINE):
             for file in names.split(", "):
                 os.unlink(os.path.join(repo, file))
         return _out(tmp, repo, "status", "--porcelain"), run(repo, head)[0]
@@ -6148,12 +6238,12 @@ def group_secrets(tmp):
         check(status == "" and "on main, up to date" in again, "from %s: and the next run makes the move: %r %s" % (on, status, again))
     hidden = "left aa.txt changed, which no git status shows: look there first\n"
     once = "test -e .git/once || { : > .git/once; exit 1; }; cat"  # a filter that a network failed, say
-    for smudge, want in ((once, "git broke the move off and " + hidden), ("nosuch", " restore -- mid.bin. It also " + hidden),
+    for smudge, want in ((once, "git broke the move off and " + hidden), ("nosuch", " restore -- mid.bin\n"),
                          (locks[0][1], " restore --staged --worktree -- aa.txt\n")):
         repo, head = world(FEAT, (("filter.turn.smudge", smudge), required, ("filter.turn.clean", "cat")))
         _git(tmp, repo, "update-index", "--assume-unchanged", "aa.txt")
         report = run(repo, head)[0]
-        check(_read(repo, "aa.txt") == "two\n" and want in report and report.count("aa.txt") == (1 if hidden in report else 2)
+        check(_read(repo, "aa.txt") == "two\n" and want in report and (hidden in report or "--staged" in want) and report.count("aa.txt") == (1 if hidden in report else 2)
               and "part-way" not in report, "a file that git status hides, left as git wrote it, is named (%s): %s" % (smudge, report))
     for on in (FEAT, "main"):
         repo, head = world(on, (("filter.turn.smudge", "nosuch"), required))
@@ -6162,10 +6252,11 @@ def group_secrets(tmp):
             _write(os.path.join(repo, "a.txt"), "mine\n")  # an edit that the move does not touch
         report = run(repo, head)[0]
         said = ("git broke the move off and left these files changed or missing: %s. Once what stopped it works again, a filter most "
-                "often, bring them back: git -C ~/%s restore -- %s%s")
+                "often, bring them back: git -C ~/%s --literal-pathspecs -c submodule.recurse=false restore -- %s\n%s")
         at = os.path.basename(repo)
-        check(said % (("mid.bin", at, "mid.bin", "\n") if on == FEAT else ("aa.txt, c.txt, mid.bin", at, "aa.txt c.txt mid.bin",
-                      ". It also wrote files of main's, which stop the next move: b-new.txt. Delete them\n")) in report
+        check(said % (("mid.bin", at, "mid.bin", "") if on == FEAT else ("aa.txt, c.txt, mid.bin", at, "aa.txt c.txt mid.bin",
+                      "  git broke the move off and wrote files of main's, which stop the next move. Delete them: b-new.txt\n"))
+              in report
               and report.count("mid.bin") == 3 and "part-way" not in report,
               "a move broken off half way, from %s: what is left there is named once, and nothing of the user's: %s" % (on, report))
         _git(tmp, repo, "config", "filter.turn.smudge", "cat")
@@ -6539,6 +6630,164 @@ def group_foreign_refs(tmp):
     check(not tracked("gone"), "settle drops the ref of the branch it is done with, where origin deleted it")
     check(tracked("stands", gone=False), "not where origin still has the branch")
     check(tracked("further", beyond=True), "nor where the ref holds a commit nothing merged")
+
+
+def group_settle_broken(tmp):
+    """after-merge.py where a move is broken off half way: what is said of it, and each command it names, run as printed. git
+    leaves a fast-forward as it stands, so most rows start on main; a switch is taken back as far as that can be."""
+    _tools(tmp)
+    allow, made = ("-c", "protocol.file.allow=always"), [0]
+    lib = _repo(tmp, "lib")
+    _git(tmp, lib, "checkout", "-qb", "main")
+    _commit(tmp, lib, "l.txt", "one\n")
+    first = _out(tmp, lib, "rev-parse", "HEAD")
+    _commit(tmp, lib, "l.txt", "two\n")
+    second = _out(tmp, lib, "rev-parse", "HEAD")
+    breaks, locks = "nosuch", "touch .git/HEAD.lock; cat"
+
+    def world(on="main", many=8, smudge=breaks, more=0, mine=lambda repo: None, main=lambda repo: None):
+        """(a checkout on <on>, the merged head): origin's main changes <many> files, two of odd names, and the submodule p,
+        and has <more> new ones and z.bin, which a filter covers, last; then <mine>."""
+        made[0] += 1
+        name = "b%d" % made[0]
+        repo = _clone(tmp, name)
+        _git(tmp, repo, *allow, "submodule", "add", "-q", lib, "p")
+        _git(tmp, os.path.join(repo, "p"), "checkout", "-q", "--detach", first)
+        _write(os.path.join(repo, ".gitattributes"), "*.bin filter=turn\n")
+        files = ["f%d.txt" % n for n in range(many)] + ["a*.txt", ":(x) y.txt", "z.bin"]
+        for file in files + ["ab.txt", "keep.cfg", "README"]:
+            _write(os.path.join(repo, file), "one\n")
+        _git(tmp, repo, "add", "-A")
+        _git(tmp, repo, "commit", "-qm", "base")
+        _git(tmp, repo, "push", "-q", "origin", "main")
+        _git(tmp, repo, "checkout", "-qb", FEAT)
+        _git(tmp, repo, "commit", "-q", "--allow-empty", "-m", "a")
+        head = _out(tmp, repo, "rev-parse", "HEAD")
+        _git(tmp, repo, "push", "-q", "origin", FEAT, "HEAD:refs/pull/7/head")
+        theirs = repo + "-theirs"
+        _git(tmp, tmp, "clone", "-q", os.path.join(tmp, "remote", "acme", name + ".git"), theirs)
+        for file in files + ["new/" + "n" * 40 + "%d.txt" % n for n in range(more)]:
+            _write(os.path.join(theirs, file), "two\n")
+        main(theirs)
+        _git(tmp, theirs, "add", "-Af")
+        _git(tmp, theirs, "update-index", "--cacheinfo", "160000,%s,p" % second)
+        _git(tmp, theirs, "commit", "-qm", "on")
+        _git(tmp, theirs, "push", "-q", "origin", "main")
+        _git(tmp, repo, "checkout", "-q", on)
+        for file in files:  # an older time, so that git asks no filter whether they changed
+            os.utime(os.path.join(repo, file), ns=(10 ** 18 + 1, 10 ** 18 + 1))
+        _git(tmp, repo, "status")
+        for key, value in (("smudge", smudge), ("clean", "cat"), ("required", "true")):
+            _git(tmp, repo, "config", "filter.turn." + key, value)
+        mine(repo)
+        return repo, head
+
+    def settle(repo, head, patch=None):
+        """(settle's entry, its notes on a move broken off)."""
+        entry = _settle(tmp, _planning(repo, head, loose=False), patch=patch)["repos"][0]
+        return entry, [x for x in entry["notes"] if "broke the move off" in x or "cannot be told" in x]
+
+    def follow(repo, notes):
+        """Each command of <notes> run as printed, once what broke the move off is mended."""
+        _git(tmp, repo, "config", "filter.turn.smudge", "cat")
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(os.path.join(repo, ".git", "HEAD.lock"))
+        for note in notes:
+            command, names = note.partition(" bring them back: ")[2], note.partition(" Delete them: ")[2]
+            if command or names.startswith("cd "):
+                subprocess.run(["sh", "-ec", command or names], check=True, capture_output=True, env=_env(tmp))
+            for name in names.split(", ") if names and not names.startswith("cd ") else []:
+                os.unlink(os.path.join(repo, name))
+
+    def recurse(ignore):
+        def mine(repo):
+            _git(tmp, repo, "config", "submodule.recurse", "true")
+            _git(tmp, repo, "config", "submodule.p.ignore", ignore)
+            _git(tmp, os.path.join(repo, "p"), "fetch", "-q")
+            _write(os.path.join(repo, "p", "l.txt"), "mine\n")
+        return mine
+
+    def marked(repo):
+        _git(tmp, repo, "update-index", "--assume-unchanged", "keep.cfg")
+        _write(os.path.join(repo, "keep.cfg"), "mine\n")
+
+    def later(file):
+        return lambda repo: _write(os.path.join(repo, file), "mine\n")
+
+    nothing = lambda repo: None
+    for name, on, smudge, mine, after, file in (
+            ("an edit in a marked file", "main", breaks, marked, nothing, "keep.cfg"),
+            ("an edit in a submodule, which a setting hides", "main", breaks, recurse("all"), nothing, "p/l.txt"),
+            ("the same, git's index written", "main", locks, recurse("all"), nothing, "p/l.txt"),
+            ("the same, hidden in part", "main", locks, recurse("dirty"), nothing, "p/l.txt"),
+            ("the same, from the branch", FEAT, locks, recurse("all"), nothing, "p/l.txt"),
+            ("an edit made after the report", "main", breaks, nothing, later("keep.cfg"), "keep.cfg"),
+            ("one in a file that a name of the list matches as a pattern", "main", breaks, nothing, later("ab.txt"), "ab.txt")):
+        repo, head = world(on, smudge=smudge, mine=mine)
+        entry, notes = settle(repo, head)
+        after(repo)
+        follow(repo, notes)
+        _same((_read(repo, file), [_read(repo, x) for x in ("f0.txt", "f7.txt", "a*.txt", ":(x) y.txt", "z.bin")]),
+              ("mine\n", ["one\n"] * 5), "%s: the commands bring back what git left, and take nothing: %s" % (name, notes))
+        index = [x for x in _out(tmp, repo, "ls-files", "-s", "p").split() if len(x) == 40]
+        _same(index, [first], name + ": and what git's index had of the submodule is taken back, hidden or not")
+        if smudge == breaks:
+            check(sum(map(len, notes)) and " -- . " not in notes[0] + " " and all("f%d.txt" % n in notes[0].partition(
+                "restore ")[2] for n in range(8)), name + ": each file is named in the command")
+    # More names than a line takes.
+    repo, head = world(many=300, more=60)
+    entry, notes = settle(repo, head)
+    check(len(notes) == 2 and "--pathspec-from-file" in notes[0] and " and 298 more" in notes[0] and "xargs -0" in notes[1]
+          and max(map(len, notes)) < 700, "a long list goes to a file that the command reads: %s" % notes)
+    later("keep.cfg")(repo)
+    follow(repo, notes)
+    _same((_out(tmp, repo, "status", "--porcelain"), _read(repo, "keep.cfg")), ("M keep.cfg", "mine\n"), "and it does the same")
+    _git(tmp, repo, "checkout", "-q", "--", "keep.cfg")
+    settle(repo, head)
+    _same((_read(repo, "z.bin"), _read(repo, "new", "n" * 40 + "7.txt")), ("two\n", "two\n"), "after which the move is made")
+
+    # What stood there, or was saved while the run was at it, is not git's: git refuses, and wrote nothing.
+    at_work = """
+real = m._pull
+def pull(*args):
+    with open(%r, "w") as fh:
+        fh.write("mine\\n")
+    return real(*args)
+m._pull = pull
+m.time.time_ns = lambda: 0  # as where a disk's clock runs ahead: each file on it is younger than the move
+"""
+
+    def folder(repo):
+        _write(os.path.join(repo, ".git", "info", "exclude"), "build\n")
+        _write(os.path.join(repo, "build", "a.o"), "mine\n")
+
+    link = lambda repo: os.symlink("README", os.path.join(repo, "build"))
+    for name, mine, main, file in (
+            ("an ignored folder that a program writes to, a link on main", folder, link, "build/b.o"),
+            ("a new file that a filter covers, still being written", later("model.bin"), later("model.bin"), "model.bin"),
+            ("a new one that none covers", later("model.txt"), later("model.txt"), "model.txt"),
+            ("a tracked file, saved meanwhile", nothing, lambda repo: _write(os.path.join(repo, "README"), "two\n"), "README")):
+        for on in (FEAT, "main"):
+            repo, head = world(on, smudge="cat", mine=mine, main=main)
+            entry, notes = settle(repo, head, patch=at_work % os.path.join(repo, file))
+            if not os.path.exists(os.path.join(repo, file)):
+                raise AssertionError("not at work: %r" % entry)
+            _same((notes, _read(repo, file), _read(repo, "f0.txt")), ([], "mine\n", "one\n"), "%s, from %s: git refused, and "
+                  "nothing is said of it" % (name, on))
+            check("would" in (entry["stayed"] or "") + (entry["pull_error"] or ""), "by git's own words: %s %s" % (
+                entry["stayed"], entry["pull_error"]))
+    # One saved while git had begun: of a file that a filter covers no read tells whose it is, so it is in no command.
+    saves = "nosuch=1; test $(cat) = two && printf 'mine\\n' > f0.txt; exit 1"
+    repo, head = world(smudge=saves)
+    entry, notes = settle(repo, head)
+    follow(repo, notes)
+    check(_read(repo, "f0.txt") == "mine\n" and "f1.txt" in notes[0] and "f0.txt" not in " ".join(notes), "a file saved while git "
+          "had begun is no longer git's: %s" % notes)
+    repo, head = world(main=lambda repo: _write(os.path.join(repo, "a-new.bin"), "two\n"),
+                       smudge="test -e .git/once && exit 1; : > .git/once; cat")
+    entry, notes = settle(repo, head)
+    check(len(notes) == 2 and "whether git or you wrote what stands there now cannot be told of a-new.bin: look at them first"
+          == notes[1] and "a-new.bin" not in notes[0], "nor is one that no read tells of: %s" % notes)
 
 
 def group_settle_gone(tmp):
@@ -8462,8 +8711,8 @@ GROUPS = (group_settle_folders, group_settle, group_settle_random, group_report_
           group_report_next, group_records, group_record, group_skill, group_check, group_check_trouble,
           group_check_partial, group_check_records, group_check_folders, group_check_specs, group_check_unhosted,
           group_check_reached, group_check_no_pull_request, group_check_reused_name, group_check_replaced, group_gitlab,
-          group_check_fallback, group_settle_unread, group_secrets, group_settle_held, group_settle_gone, group_fetches,
-          group_foreign_refs,           group_settle_trouble, group_settle_specs, group_pointers, group_prune, group_next, group_waits,
+          group_check_fallback, group_settle_unread, group_secrets, group_settle_held, group_settle_gone, group_settle_broken,
+          group_fetches, group_foreign_refs, group_settle_trouble, group_settle_specs, group_pointers, group_prune, group_next, group_waits,
           group_next_merges, group_selftest)
 AT_MOST = 4  # groups side by side: each runs git by the hundred
 
