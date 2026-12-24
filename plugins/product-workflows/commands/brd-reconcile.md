@@ -1768,7 +1768,8 @@ name first (*A requirement the customer calls missing*). A candidate whose targe
 — every
 candidate onto it was rejected or sent back to the customer — is offered again, save one rejected as
 the customer's own refusal to answer, which that pass's record names: it is reported as declined
-already, with its words. **A pass's list, here
+already, with its words. Nor is one offered whose target a later pass over another file froze a record on: it
+is reported as *answered since by* `[CD#m]`, since an earlier review never replaces a later word. **A pass's list, here
 and wherever an earlier reconciliation record's list is read** — the chain starts below among them —
 **excludes every entry a later pass's `- **Adopts:**` line names as not written**, whatever either
 pass's status: that id may since name another target's record (*A pass an interrupted run left is
@@ -2168,7 +2169,7 @@ strategic question, so no later strategic question covers it again (`/product-wo
 *Plan the sittings*).
 
 **The gate.** Any decision in the digest still unconfirmed when this phase would end → stop. A
-candidate the same-review rule skips, as already reconciled or as declined already, is disposed and
+candidate the same-review rule skips, as already reconciled, declined already or answered since, is disposed and
 does not count; one
 the operator confirmed and the re-affirmation test then recorded is confirmed, a group member held
 takes ask-the-customer, and one whose live
@@ -4646,7 +4647,9 @@ this phase offers.
   `/create-prd`, which writes that file and gates no copy of it, is dropped there with the two: it
   counts the file as found and opens on its existing-PRD question, whose recommended answer stops for
   `/product-workflows:update-prd` (`commands/create-prd.md` Phase 0 step 6, Phase 1 step 2), while the landing
-  printed beside the list says to land the file first. For the same reason `/create-prd` alone is
+  printed beside the list says to land the file first — save on a draft, for which that condition prints no
+  landing and names `/product-workflows:create-prd <SLICE-KEY>` in prose, whose first question starts it
+  again. For the same reason `/create-prd` alone is
   left out where the condition holds on a `prd.md` the slice holds, `/product-workflows:update-prd
   <SLICE-KEY>` named in prose in its place (below). Neither `/create-ard` nor `/specify` consults
   a tracker, and what each
@@ -4657,24 +4660,34 @@ this phase offers.
   address: a second positional token is refused on every route (`CREATE_ARD_ONE_ADDRESS` /
   `SPECIFY_ONE_ADDRESS`), so neither is ever offered with an Epic beside it.
 
-**Advance and re-entry are two lists, not one, and they are mutually exclusive.** Written as a
-single array this phase offered ten options — advancing into the PRD pipeline in the same breath as
-naming four different reasons the route is not finished — which is longer than any other list in
-this plugin by a wide margin and asks the operator to referee a question this run can answer itself.
-Resolve `advance_ready` first, from what **this run actually left behind**, and present exactly one
+**Advance and re-entry are two lists, not one, and they are mutually exclusive.** Resolve `advance_ready` first, from what **this run actually left behind**, and present exactly one
 of the two arrays below.
 
-**`advance_ready: no` where any of these six is true**, each of which is a fact this run holds
-rather than a judgement:
+**`advance_ready: no` where any of these is true**, each of which is a fact this run holds, or reads
+off the files as it leaves them, rather than a judgement:
 
 | Trigger | Why it blocks advancing |
 |---|---|
-| this run **reopened** a `[VD#n]` or `[CD#n]`, an adopted pass's reopening counted as this run's (*Confirm every candidate*) | a `reopened` record "may not be consumed downstream" while it stands (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §3), and all three BRD-route runs consume the register |
-| a `[C]` is still **held for the customer** | the customer has not answered it, so a PRD authored now states a scope they were never asked about |
-| the review **challenged a code claim**, leaving a finding to re-derive | the findings a downstream artifact would cite are known-stale, and only a `--rebaseline` pass replaces them |
+| a `[VD#n]` or `[CD#n]` of this slice's register reads **`reopened`** as this run leaves it — by this run, an earlier one or another BRD's sweep | a `reopened` record "may not be consumed downstream" while it stands (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §3), and all three BRD-route runs consume the register |
+| a `[C]` is still **held for the customer**, or the operator sent back an answer to an `[AS#n]` or an `[SR#n]` — never a `cannot-say`, which is an answer and holds nothing | the customer has not answered it, so a PRD authored now states a scope they were never asked about |
+| the review **challenged a code or a design finding** that does not read `SUPERSEDED` since, or the derivation matrix | the finding is in dispute and a downstream artifact would cite it; `/product-workflows:prd-ground` derives it again, without reading the challenge |
 | a dependent BRD's sweep could only be **recorded, not written** | another BRD still carries a position this run's `[CD#n]` overturns, and nothing in it says so yet |
 | this run, in **contract mode**, froze an answer, and `/product-workflows:brd-package` has something to send — a `[C]` still held, an open `[AS#n]` or a `[VD#n]` on file, the test its *nothing to review* gate applies (its Phase 0 step 8) | an answer recorded from the operator's reading of a contract document reaches the customer only in the register a package ships, the check a misreading meets (`decision-register-format.md` §10), and an open assumption and the delivery team's positions reach them nowhere else. Where that gate would stop, nothing is left to send and this trigger does not fire |
 | a round **stays open on a question `/product-workflows:brd-package`'s rounds gate refuses** — read off the round records by the dispositions once this run's writes land: a *deferred*, *needs grounding* or *untagged* question, a `[V]` deferred on questions this run answered among them, save a `[V]` deferred only on questions still held for the customer, which that gate admits (its Phase 0 step 7) | the delivery team has a position still to take there — a `[V]` whose wait on the customer is over, which `/product-workflows:brd-interview` puts again (its *A deferred `[V]` whose wait is over*), or a question to ground or rewrite — so a PRD authored now states a scope the delivery team has not settled, and the package refuses that round until it is |
+| an entry of this slice's `code-defect-log.md` is **flagged** by a record in this folder and no round record has answered the flag (`code-defect-log-format.md` §7) — a code defect the customer's review disputes, among them | the team has not answered; `/product-workflows:brd-interview` puts the entry again |
+| the operator **sent back** a row on a `[BR#n]` or a `[VD#n]` | no question holds it, so no package asks again; the customer's written reply settles it, taken in by this command |
+| a requirement the customer calls missing was **recorded for a human** | the PRD would leave it out; this command, run again on the same review, puts it again, to take in or reject |
+| section 2 reads **`not-approved`**, or the review names a **blocker** (`blockers`), and no later pass here is over a review that approves, with or without required changes, and names none — on a run that takes up a finished pass, as that pass's record gives them, and none where it says nothing of them, which the run says | nothing in the plugin clears it; the customer does, in a written reply that says they approve, taken in by this command, or in the review of another package (`/product-workflows:brd-package <BRD-KEY>`). Print the row's own words on what would clear it and who clears it |
+| a requirement whose row reads `rejected`, `superseded-by` or `deferred-to`, and that the customer's latest `decided` word asks to have built (`/product-workflows:brd-package`, *Part 6 — Review scope*, says which word is the latest) | the PRD is authored from the register, so it would build what the ledger says we do not; a person settles it: the row set to `covered-here` and landed, or the customer's agreement in a later review |
+
+**What a later run sees of these.** One over any file reads the reopened records, the held questions,
+the open rounds, the flags and the ledger as they then stand. The rest it meets again only over the same
+review: over another file it does not know of them, and `/product-workflows:create-prd` typed by hand is
+stopped by nothing. So, beside either list, name each earlier pass over another file whose record holds a
+challenged finding, a row sent back, a missing requirement recorded for a human, a `not-approved` verdict
+or a blocker, each in that record's words, and say that this run did not read whether it is settled — save
+a row whose target a later pass froze a record on, and a verdict or a blocker a later review approved past,
+as the table reads it.
 
 **A `[CD#n]` the will-change rule held open fires none of the first three, and that is
 deliberate** — the fourth it fires as any record does, where a dependent's sweep it reaches could
@@ -4695,8 +4708,8 @@ decided, the propagation sweep reaches it by that field when the prerequisite's 
 it is named in *what still needs a human* alone.
 
 None true → `advance_ready: yes`. Each re-entry option below is **also** conditioned on its own
-trigger — *Work another round*'s the first or the sixth, *Package again*'s the second or the fifth — and dropped where that trigger did not fire, exactly as the three advance options are dropped
-where the slice fails its ledger tests — so the second array is typically two or three options long, not six.
+trigger — *Work another round*'s the first, the sixth or the seventh, *Package again*'s the second or the fifth — and dropped where that trigger did not fire, exactly as the three advance options are dropped
+where the slice fails its ledger tests — so the second array is typically two or three options long.
 
 **`advance_ready: yes` — the route is finished with this slice and crosses into the PRD
 pipeline.** Print the full list as prose first, per
@@ -4739,18 +4752,22 @@ BRD or slice; beside it, why the three were dropped, in the two bullets' words a
 no requirement of its own, with what each claimed row resolved to and that no command applies; for a slice whose `claims:` names
 no row, `/product-workflows:brd-split <PARENT-KEY>` and, in words, which form applies; the ledger's
 path and `/product-workflows:prd-ground <SLICE-KEY>` in prose; or the slice's `prd.md` landing, as
-*The landed condition* words it, with `/create-prd`'s reason for being dropped beside it — and
+*The landed condition* words it, with `/create-prd`'s reason for being dropped beside it, or, for a draft,
+what that condition names — and
 nothing beyond them: no read of the parent's ledger, no placed-row line and no wait. Then end the
 phase on the *Stop here* option's words, `Stop here — the decisions are frozen and both sweeps are
 recorded`, as a line of its own.
 
+**Beside either list, in prose, print what the review leaves open to read**: its section 11's sentence,
+verbatim; each challenge, as *Apply the required corrections* says; each requirement a record of this run
+corrects, as ground on its earlier text, since no grounding run reads the corrected one; and, on a slice
+that holds no requirement of its own, that a missing one taken in gives it none.
+
 **And, in prose beside the list — either list, whether or not an array follows it — what this run may have changed commercially.**
 **This paragraph is scoped by its own condition and not by the list it sits under**: it is printed
 wherever this run froze at least one `[CD#n]`, on an `advance_ready: no` run as much as on a `yes`
-one. What makes a run `no` is a reopened decision, an open question, an unre-derived finding, an
-unswept dependent, a contract answer no package has carried or a round left open on the delivery
-team's work —
-none of which bears on whether a customer decision landed, and a run that froze two `[CD#n]` and
+one. What makes a run `no` is one of the
+triggers above, none of which bears on whether a customer decision landed, and a run that froze two `[CD#n]` and
 then took `advance_ready: no` has changed exactly what this paragraph is about. **It is not the
 tier** — `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §5 fixes *a settled register* as the
 test `/brd-package` already applies. **On the ordinary path that test was met before this run
@@ -4801,11 +4818,21 @@ Where this run can go next:
   • Package again           — /product-workflows:brd-package <BRD-KEY> <merge-clause>   (<trigger, with the id>)
   • Re-ground a moved claim — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause>  (<trigger, with the id>)
   • Sweep a dependent       — /product-workflows:brd-reconcile <BRD-KEY> @<review-file> <merge-clause>  (<trigger, with the id>)
+  • Take in a written reply — /product-workflows:brd-reconcile <BRD-KEY> @<the customer's reply> --free-text <merge-clause>  (<each row sent back, verdict and blocker, in the customer's words>)
+  • Take in what was recorded for a person — /product-workflows:brd-reconcile <BRD-KEY> @<canonical copy> <merge-clause>  (<each missing requirement>)
 ```
 
+The last two are never options: the first waits for a file the customer has still to send, and both take
+in what this review left. The first stands for an answer to an `[AS#n]` or an `[SR#n]` sent back too, beside
+*Package again*. `<canonical copy>` is the copy *Canonicalise the returned review* wrote. A
+requirement the ledger does not build has no line, only its two ways out beside the list.
+
 ```
-choices: ["Stop here — this run's changes are recorded; the route resumes when the items named above are settled", "Work another round — /product-workflows:brd-interview <BRD-KEY><round-flag>, for the decision this run reopened or the delivery-team question a round still holds open", "Package again — /product-workflows:brd-package <BRD-KEY> <merge-clause>, for what the customer has still to answer or see", "Re-ground a moved claim — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause>"]
+choices: ["Stop here — this run's changes are recorded; the route resumes when the items named above are settled", "Work another round — /product-workflows:brd-interview <BRD-KEY><round-flag>, for the reopened decision, the flagged code defect or the delivery-team question a round still holds open", "Package again — /product-workflows:brd-package <BRD-KEY> <merge-clause>, for what the customer has still to answer or see", "Re-ground a moved claim — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause>"]
 ```
+
+**Where no option but *Stop here* survives, put no question**: print the list, then that option's words
+on a line of their own.
 
 **Where the fourth trigger fired, its option joins the array** after the options above whose
 triggers fired, under the cap below: *"Sweep a dependent — /product-workflows:brd-reconcile <BRD-KEY>
@@ -4834,6 +4861,9 @@ decision reopened elsewhere*); with a round still open, the bare run works an op
   reopened record beside the list as waiting behind *Package again*: the package carries the held
   questions, this command records their answers and closes the round, and the next
   `/brd-interview` run puts the reopened decision's question.
+
+**The same holds of a flagged code defect no round has answered**: that command opens a round for it once
+every round is closed.
 
 ***Work another round* fires on the sixth trigger too**, whether or not this run reopened anything,
 as the resume that works the question holding the round open — a `[V]` whose wait is over, put again
@@ -4953,10 +4983,14 @@ its own, which this run closed — and one this run held again, a defect of it p
 the next package too, its round open again, as does every round open only by questions held for the
 customer; a round left open on a question the package's rounds gate refuses — a `[V]` whose wait on
 the customer is over among them — is settled by `/product-workflows:brd-interview <BRD-KEY><round-flag>`;
-a decision this run reopened is settled by another interview round,
-once every round is closed; a record the sweep reopened in a dependent, by that dependent's own
+a reopened decision, and a flagged code defect, by another interview round,
+once every round is closed; a row sent back, and a `not-approved` verdict or a blocker, by the customer's written
+reply, taken in by this command; a missing requirement recorded for a human, by this command on the same
+review; a requirement the customer wants and the ledger does not build, by a person — and once a flag is answered or
+such a row set, this command run again on the same review makes the offer, where nothing else holds it; a record the sweep reopened in a dependent, by that dependent's own
 interview round; a
-challenged code claim is settled by a grounding pass and by nothing here, and a decision any
+challenged finding is settled by a grounding pass and by nothing here — run on the same review, this
+command holds it back again while the finding stands — and a decision any
 finding of which that pass supersedes is reopened or put again by the next
 `/product-workflows:brd-interview` round where that command's *A decision the re-grounding moved*
 says so; a `[CD#n]` the

@@ -4664,7 +4664,9 @@ Where it is PRD-eligible and *The landed condition* does not hold — the slice'
 not on the default branch, its landing printed beside the list as that lane words it —
 `/product-workflows:create-prd` is dropped with the other two: that run counts the file as found and
 opens on its existing-PRD question, whose recommended answer stops for
-`/product-workflows:update-prd`, while the landing beside the list says to land the file first. There,
+`/product-workflows:update-prd`, while the landing beside the list says to land the file first — save on a
+draft, where the lane prints no landing and names `/product-workflows:create-prd <BRD-KEY>` in prose, whose
+first question starts it again. There,
 and where the slice's ledger was read, its `claims:` names a row and the slice is not PRD-eligible,
 the re-ground pass is the forward route left, and it fits beside `Stop here`:
 

@@ -329,7 +329,7 @@ PRD-eligibility, at least one claimed row `covered-here`, since that command has
 row still `unallocated`. **The second is a landed `prd.md`**:
 where the slice holds one that is not on the specs repo's default branch, `/create-ard` and
 `/specify` stop on it at the PRD gate both run, and `/create-prd` would open on its existing-PRD
-question, whose recommended answer stops for [`/update-prd`](commands/update-prd.md), so the offering run prints that file's
+question (on a draft a stopped run left, it starts again), whose recommended answer stops for [`/update-prd`](commands/update-prd.md), so the offering run prints that file's
 landing in place of all three — on a specs tree that is no git repository there is no branch to
 land it on, and the condition holds. Where the slice's `prd.md` is landed — or in its folder on such
 a tree — `/create-prd` would open on that same question, so it alone is dropped and the offering run

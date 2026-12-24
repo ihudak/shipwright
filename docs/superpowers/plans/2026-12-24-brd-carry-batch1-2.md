@@ -666,6 +666,14 @@ def test_prd_traces_line_is_no_text():
   | a flag, one round open on held questions only | *Work another round* not offered; the flag named as waiting behind *Package again* |
   | `approved`, nothing else | the advance array, the readiness sentence beside it |
 - [ ] **Step 7: Counts.** "any of these six" 1 to 0; "challenged a code claim" 6 to 1, `brd-workflow.md`'s, which is Task 10's (a diagram label stays quoted); "code claim challenged" 1 to 0; "Written as a single array this phase offered ten options" 1 to 0. **Checks**, `check-docs.sh --root .` among them, **then commit** 9a: `feat(brd-reconcile): no PRD offer while a customer's "no" is unsettled (P6-3, P6-4)`. 9b, with the same checks: `fix(product-workflows): a draft PRD is started again, never landed or refreshed (P7-3)`.
+- **9a as built, where it differs from the steps above.**
+  - The first trigger reads the register: any `[VD#n]` or `[CD#n]` that reads `reopened` as the run leaves it, whoever reopened it. The flag's reads every record in the slice's folder. So a run over another file holds for both, which Step 4's sentence would have denied.
+  - Step 4's sentence says what is left: what only the review or its run holds, a later run over another file does not know. That run names each earlier record that still holds such a point, and says that it did not read whether it is settled.
+  - A `not-approved` verdict and a blocker are cleared by a later review that approves and names none, or a re-run over the first review would hold for ever. The way out is printed: the written reply that says they approve, or another package.
+  - The third trigger covers the derivation matrix, and drops a finding that reads `SUPERSEDED` since.
+  - *Take in a written reply* stands for an answer to an `[AS#n]` or `[SR#n]` sent back too.
+  - Phase 4: a candidate whose target a later pass over another file froze a record on is not offered again. Else taking the first review up again for a missing requirement could put an earlier word over the reply that settled it.
+  - Step 3's "unless you run `/product-workflows:prd-ground` for it" is left out: no grounding run reads a corrected requirement.
 
 ### Task 10: What the neighbours say of it
 
