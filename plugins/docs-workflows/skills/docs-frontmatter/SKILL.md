@@ -9,8 +9,17 @@ allowed-tools: Read, Edit, Glob, Grep, Bash, Skill
 
 Apply when creating or editing `.md` pages under any `spaces[].content_root` declared by
 the applicable docs profile. Three conventions, all in the
-page's YAML frontmatter, applied in the same pass: changelog entries, self-hosted-docs
+page's YAML frontmatter, applied in the same pass, each only where it belongs (below): changelog entries, self-hosted-docs
 owners, and the core metadata fields.
+
+**Which pages carry these fields.** §1 and §3 are one kind of site's: the built-in
+default profile's, and any repository whose pages already carry the field — look
+at two or three neighbours before adding one. On any other repository, one
+`/docs-init` scaffolded among them, add none of them: keep `title` and
+`description` right, and `type`, `audience`, `visibility` and `order` where the
+page's neighbours carry them, never writing `unit`, which `/docs-write` or a
+person sets. A page that carries `unit` takes no `changelog:` entry on any site:
+the documentation route keeps its history in the backlog and in git.
 
 ## 0. Read the profile redacted
 
@@ -48,6 +57,9 @@ existing owners.**
 
 1. Read the required IDs (ignore `#` comments and blank lines):
    `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/default-owners.txt`
+   `docs-owner-placeholder` is a stand-in this plugin ships, not an owner: never write
+   it to a page. Where the file holds nothing else, there is no owner to add; leave the
+   `owners:` block as it is, and say so.
 2. If the page has no `owners:` block but one is warranted (most self-hosted pages
    carry owners), add one containing the required IDs.
 3. If an `owners:` block exists, add any required IDs that are missing and leave
@@ -55,7 +67,7 @@ existing owners.**
 
 Pages in a space not listed in `frontmatter.owners_spaces` are out of scope for the owners rule.
 
-## 3. Metadata fields (all pages)
+## 3. Metadata fields (pages of a site that carries them)
 
 Set/validate the core frontmatter fields per the guidelines reference:
 

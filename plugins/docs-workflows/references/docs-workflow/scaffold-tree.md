@@ -43,7 +43,7 @@ docs/
     data-model.md
     limits.md                          #   limits and quotas
     errors.md                          #   error codes
-  integrations/                        # optional
+  integrations/                        #                              type: how-to
   administration/                      # users and roles, security, SSO, billing
   troubleshooting/
     index.md
@@ -68,7 +68,7 @@ docs/
 .github/workflows/docs.yml             # build both, lint, and the two visibility gates
 ```
 
-Four flags or conditions vary this tree. `integrations/` is written when the run has integrations to document — the source-repo set resolved in Phase 2 is what answers that, not a flag. `pricing.md` is written under `--with-pricing`. `accessibility.md` and `security.md` are written under `--with-compliance`. `--public-only` omits `mkdocs.internal.yml` and the whole `docs/internal/` tree, and drops the internal build step and gate 2 from `docs.yml` (`/docs-init` Phase 3's *The flags that vary the tree*). Everything else is unconditional: a portal missing one of the §2 sections is missing it, not customised.
+Three flags vary this tree. `pricing.md` is written under `--with-pricing`. `accessibility.md` and `security.md` are written under `--with-compliance`. `--public-only` omits `mkdocs.internal.yml` and the whole `docs/internal/` tree, and drops the internal build step and gate 2 from `docs.yml` (`/docs-init` Phase 3's *The flags that vary the tree*). Everything else is unconditional: a portal missing one of the §2 sections is missing it, not customised.
 
 **"What's new" is fed, not written from scratch.** Its entries come from the `/release-notes` drafts already sitting in `$SPECS_PATH`, which that command writes for its user to paste wherever release notes are published. `/docs-audit` enumerates a `release` surface per release version from those same drafts (`references/docs-audit/coverage-model.md` §2), so a version with no page shows up as a `missing` unit in the backlog, and `/docs-write` drafts that version's page from the drafts the specs default branch holds, their bytes unchanged — under `whats-new/v<MAJOR>/`, where the placement puts it there, which the generated `nav:` then lists (§4); the per-major page is the hub that links them, each link added by hand, since no command edits that page. `references/release-note-types.md` supplies the section split inside each page — breaking changes, feature updates, fixes — because that reference already owns the destination map and the per-destination prose shape. Nothing is re-derived here.
 
@@ -595,10 +595,10 @@ Created or merged into first, before `vale sync` downloads anything and before e
 The CI workflow's first job is to reproduce the build, so the scaffold writes the dependency file that step installs:
 
 ```
-mkdocs-material
+mkdocs-material>=9,<10
 ```
 
-**One pin is all a `--strict` build needs.** `mkdocs-material` pulls `mkdocs` and the `pymdownx` extensions §5 enables, so every extension in that config resolves from this single requirement. A project adds to this file as it adds plugins; the scaffold does not guess at any. Where the repository has the file already, the scaffold adds that line alone, on a line of its own, and only where the file holds none for `mkdocs-material`.
+**That one line is all a `--strict` build needs.** It keeps to the major version the configs of §5 and §6 are written for, so that CI does not build with another theme one day. `mkdocs-material` pulls `mkdocs` and the `pymdownx` extensions §5 enables, so every extension in that config resolves from this single requirement. A project adds to this file as it adds plugins; the scaffold does not guess at any. Where the repository has the file already, the scaffold adds that line alone, on a line of its own, and only where the file holds none for `mkdocs-material`.
 
 The file is not optional and is not a convenience: `visibility.md` §6's workflow runs `pip install -r requirements-docs.txt`, and a workflow whose first substantive step installs a file the scaffold never wrote fails on the repository's very first CI run.
 
@@ -618,7 +618,7 @@ BasedOnStyles = Vale, Google, write-good
 
 `Packages` load in order, with later entries overriding earlier ones, so a project package added later can override Google's rules without editing them.
 
-After writing the file, run **`vale sync`** to download the packages named by `Packages` into `styles/` — from the repository's top level, in the form `references/toolchain-preflight.md` §2, source 2, gives for a configuration that sets `StylesPath`, as this one does: `(builtin cd '<root>' >/dev/null && unset VALE_CONFIG_PATH && command vale --no-global sync)`. A `.vale.ini` naming a package that was never synced fails at the first lint, which the scaffold's own verification phase surfaces immediately rather than leaving for the first contributor.
+After writing the file and the vocabulary below, run **`vale sync`** to download the packages named by `Packages` into `styles/` — from the repository's top level, in the form `references/toolchain-preflight.md` §2, source 2, gives for a configuration that sets `StylesPath`, as this one does: `(builtin cd '<root>' >/dev/null && unset VALE_CONFIG_PATH && command vale --no-global sync)`. A `.vale.ini` naming a package that was never synced fails at the first lint, which the scaffold's own verification phase surfaces immediately rather than leaving for the first contributor.
 
 **`vale sync` runs in CI as well as locally, and that is not a duplicate.** Sync writes the downloaded packages into `StylesPath` (`styles/`), and those are third-party bundles a repository does not commit — what the scaffold commits under `styles/` is the vocabulary below and nothing else. So a fresh CI checkout has a `.vale.ini` naming packages that are not on disk, and `visibility.md` §6's Vale step therefore runs `vale sync` before `vale docs/`. A workflow that lints without syncing fails on a clean runner while passing on the author's machine, which is the least useful shape a CI failure can take.
 
