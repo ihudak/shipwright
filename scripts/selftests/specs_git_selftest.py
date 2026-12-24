@@ -292,6 +292,52 @@ def selftest(groups=None):
         got = cli("--specs", r.path, "branch-merged", "--ref", "prd/no-such", "--default-ref", "main")
         check(one_not_run_line(got), "branch-merged: a ref that does not resolve exits 2 (%r)" % got)
 
+        # test 4 where git can store no object, as on a read-only mount: a git of the test's own refuses the merge whose
+        # objects would go to the repository, and tells a merge that failed from one that found a difference
+        def refusing(name, body):
+            folder = os.path.join(tmp, "git-" + name)
+            os.mkdir(folder)
+            with open(os.path.join(folder, "git"), "w") as fh:
+                fh.write("#!/bin/sh\nmerge=\nfor a; do [ \"$a\" = merge-tree ] && merge=1; done\n"
+                         "[ -z \"$merge\" ] || { %s\n}\nexec %s \"$@\"\n" % (body, shlex.quote(shutil.which("git"))))
+            os.chmod(os.path.join(folder, "git"), 0o755)
+            return {"PATH": folder + os.pathsep + os.environ.get("PATH", "")}
+        r = case('mount: a "quoted" name')
+        r.git("switch", "-q", "-c", "prd/A-8-x")
+        r.write("f.txt", lines30({10: "branch line 10\n"}))
+        r.commit_all("line 10")
+        r.git("branch", "open")
+        r.git("switch", "-q", "main")
+        r.write("f.txt", lines30({12: "main line 12\n"}))
+        r.commit_all("line 12")
+        r.git("merge", "-q", "--squash", "prd/A-8-x")
+        r.write("more.md", "one file more\n")
+        r.commit_all("squash line 10, with a file more")
+        r.git("switch", "-q", "open")
+        r.write("o.md", "o\n")
+        r.commit_all("open work")
+        r.git("switch", "-q", "main")
+        ask = lambda env, ref="prd/A-8-x": cli("--specs", r.path, "branch-merged", "--ref", ref, "--default-ref", "main", env=env)
+        stored = lambda: sorted(os.path.join(d, f) for d, _, fs in os.walk(os.path.join(r.path, ".git", "objects")) for f in fs)
+        mount = refusing("mount", "[ -n \"$GIT_OBJECT_DIRECTORY\" ] || { echo 'error: unable to create temporary file: "
+                                  "Read-only file system' >&2; exit 128; }")
+        before = stored()
+        got = ask(mount), ask(mount, "open")
+        check([(g["_rc"], g.get("merged"), g.get("test")) for g in got] == [(0, True, 4), (0, False, None)],
+              "branch-merged: test 4 on a read-only mount (%r)" % (got,))
+        check(stored() == before, "branch-merged: test 4 leaves no object in the repository (%r)" % sorted(set(stored()) - set(before)))
+        got = ask({"GIT_ALTERNATE_OBJECT_DIRECTORIES": os.path.join(tmp, "none")})
+        check(got["_rc"] == 0 and got.get("test") == 4, "branch-merged: test 4 beside the caller's own alternates (%r)" % got)
+        got = ask(refusing("failed", "echo 'fatal: it broke' >&2; exit 128"))
+        check(one_not_run_line(got) and "git merge-tree: fatal: it broke" in got["_err"],
+              "branch-merged: a merge that failed is no answer (%r)" % got)
+        got = ask(refusing("silent", "exit 1"))
+        check(one_not_run_line(got), "branch-merged: a merge that names no tree is no answer (%r)" % got)
+        for name, body in (("old", "echo 'fatal: unknown rev --write-tree' >&2; exit 128"), ("older", "exit 129")):
+            got = ask(refusing(name, body))
+            check(got["_rc"] == 0 and got.get("merged") is False,
+                  "branch-merged: a git whose merge-tree has no --write-tree reads unmerged (%s: %r)" % (name, got))
+
     def scenarios_branch_key(tmp):
         cases = [
             ("spec/PRODUCT-1234-2fa-rollout", ["PRODUCT-1234"], "PRODUCT-1234"),
@@ -31409,6 +31455,16 @@ exit 3
             said = (first.stdout + first.stderr).decode("utf-8", "replace")
             command = re.search(r"where it lacks an object, (python3 .*? --folder \.) fetches every version", said)
             check(command is not None, "i_partial_note_%s: no line naming the fetch (%r)" % (which, said[:600]))
+            if os.geteuid() != 0:  # root writes a 0555 folder: the mount cannot be shown read-only here
+                objects = [d for d, _, _ in os.walk(os.path.join(here, ".git", "objects"))]
+                for d in objects:
+                    os.chmod(d, 0o555)
+                words = sb._fetch_command(here)
+                for d in objects:
+                    os.chmod(d, 0o755)
+                check('--specs "<writable path>" --folder . fetches every version where this clone can be written' in words
+                      and shlex.quote(here) in sb._fetch_command(here) and "<writable path>" not in sb._fetch_command(here),
+                      "i_partial_note_%s_mount: on a read-only mount the fetch is one to run elsewhere (%r)" % (which, words))
             if command:
                 fetched = subprocess.run(["sh", "-c", command.group(1)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 again = call()

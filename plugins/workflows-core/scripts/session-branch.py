@@ -456,9 +456,15 @@ def fetch_note(root, args, r):
 
 
 def _fetch_command(root):
-    """The words that name the command which fetches every version of every file a partial clone at <root> lacks."""
-    return ('python3 "%s" fetch --specs %s --folder . fetches every version, and the command can be run again'
-            % (os.path.join(HERE, "lineage.py"), shlex.quote(root)))
+    """The words that name the command which fetches every version of every file a partial clone at <root> lacks: from
+    where it can be written, where <root> is mounted read-only and a fetch could store nothing."""
+    try:
+        here = os.access(os.path.join(root, text(git(root, "rev-parse", "--git-path", "objects"))), os.W_OK)
+    except NotRun:
+        here = True
+    return ('python3 "%s" fetch --specs %s --folder . fetches every version%s, and the command can be run again'
+            % (os.path.join(HERE, "lineage.py"), shlex.quote(root) if here else '"<writable path>"',
+               "" if here else " where this clone can be written, since nothing can be stored here"))
 
 
 def git(root, *args, env=None, data=None, check=True, settings=()):

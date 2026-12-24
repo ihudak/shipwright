@@ -344,12 +344,32 @@ def branch_merged(root, ref, default_ref):
             root, "log", "-p", "--no-renames", "--no-merges", "%s..%s" % (base, default_ref)).stdout))
         if whole in (line.split()[0] for line in since.splitlines() if line.strip()):
             return {"merged": True, "test": 3}
-    if sb.git(root, "diff", "--quiet", base, ref, check=False).returncode == 1:
-        tree = sb.git(root, "merge-tree", "--write-tree", default_ref, ref, check=False)
-        lines = sb.text(tree).splitlines()
-        if tree.returncode == 0 and lines and lines[0] == sb.text(sb.git(root, "rev-parse", default_ref + "^{tree}")):
-            return {"merged": True, "test": 4}
+    if sb.git(root, "diff", "--quiet", base, ref, check=False).returncode == 1 \
+            and _merged_tree(root, default_ref, ref) == sb.text(sb.git(root, "rev-parse", default_ref + "^{tree}")):
+        return {"merged": True, "test": 4}
     return {"merged": False, "test": None}
+
+
+def _merged_tree(root, ours, theirs):
+    """The tree merging <theirs> into <ours> gives, or None where they conflict and on a git whose merge-tree has no
+    --write-tree (before 2.38). NotRun where git compared nothing: that never reads as unmerged. The merge's objects go to
+    a folder of its own, deleted after it, since a read-only mount can store none, not even one it holds already."""
+    objects = os.path.join(root, sb.text(sb.git(root, "rev-parse", "--git-path", "objects")))
+    if ":" in objects or objects.startswith('"'):  # git parts the list at each colon, and takes a quoted entry whole
+        objects = '"%s"' % objects.replace("\\", "\\\\").replace('"', '\\"')
+    also = os.environ.get("GIT_ALTERNATE_OBJECT_DIRECTORIES")
+    try:
+        with tempfile.TemporaryDirectory(prefix="specs-git-") as scratch:
+            r = sb.git(root, "merge-tree", "--write-tree", ours, theirs, check=False, env={
+                "GIT_OBJECT_DIRECTORY": scratch, "GIT_ALTERNATE_OBJECT_DIRECTORIES": objects + (":" + also if also else "")})
+    except OSError as e:
+        raise NotRun("no temporary folder for a merge: %s" % (e.strerror or e))
+    first = sb.text(r).splitlines()[:1]
+    if r.returncode in (0, 1) and first and re.fullmatch("[0-9a-f]{40,64}", first[0]):
+        return first[0] if r.returncode == 0 else None
+    if b"--write-tree" in r.stderr or r.returncode == 129:  # taken for a revision, or for no option
+        return None
+    raise NotRun("git merge-tree: %s%s" % (sb.quoted(r.stderr) or "exit %d" % r.returncode, sb.fetch_note(root, ("merge-tree",), r)))
 
 
 # specs-repo-git §2.2's plugin-branch prefixes, in its order; the selftest fails where they differ.

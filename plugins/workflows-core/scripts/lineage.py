@@ -318,8 +318,13 @@ def _unfetched(specs, path):
     if not _partial_clone(specs):
         return f"{path}: this repository has lost an object it is read from; git fsck names what is missing"
     folder = path.split("/")[0] if path.startswith("specifications/") else posixpath.dirname(path) or "."
-    command = shlex.join(["python3", os.path.abspath(__file__), "fetch", "--specs", os.path.abspath(specs), "--folder", folder])
-    return f"{path}: this clone has not fetched it; run this, which fetches every version of the documents, and start again: {command}"
+    command = shlex.join(["python3", os.path.abspath(__file__), "fetch", "--folder", folder, "--specs"])
+    rc, objects = _git(specs, "rev-parse", "--git-path", "objects")
+    if rc == 0 and not os.access(os.path.join(specs, os.fsdecode(objects.rstrip(b"\n"))), os.W_OK):  # a read-only mount
+        return (f"{path}: this clone has not fetched it, and nothing can be stored here; run this where the clone can be written, "
+                f'which fetches every version of the documents, and start again: {command} "<writable path>"')
+    return (f"{path}: this clone has not fetched it; run this, which fetches every version of the documents, and start again: "
+            f"{command} {shlex.quote(os.path.abspath(specs))}")
 
 
 def fetch(specs, folder):
@@ -4106,6 +4111,15 @@ def test_a_refined_document_compares_with_the_versions_it_was_built_on():
             _check("capture", _cli("capture", *base, "--from-disk", r.prd, "--out", a).returncode == 0)
             p = _cli("resume", *base, "--built", os.path.join(specs, ard), "--capture", a, "--out", b)
             _check("the older copy was never fetched", p.returncode == 1 and "this clone has not fetched it; run this" in p.stderr and not os.path.exists(b), p.stderr)
+            if os.geteuid() != 0:  # root writes a 0555 folder: no mount can be shown read-only here
+                objects = [d for d, _, _ in os.walk(os.path.join(specs, ".git", "objects"))]
+                for d in objects:
+                    os.chmod(d, 0o555)
+                p = _cli("resume", *base, "--built", os.path.join(specs, ard), "--capture", a, "--out", b)
+                for d in objects:
+                    os.chmod(d, 0o755)
+                _check("on a read-only mount, a command to run elsewhere", p.returncode == 1 and "nothing can be stored here; run this where the clone can be written" in p.stderr
+                       and p.stderr.rstrip().endswith('--specs "<writable path>"'), p.stderr)
     _with_repo(partial)
 
     def no_git(tmp):

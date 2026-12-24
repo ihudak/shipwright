@@ -4318,5 +4318,45 @@
     "old": "    re.compile(r\"((?:error|fatal|warning): )(.*)( died of signal \\d+)\", re.DOTALL),",
     "new": "",
     "fails": "i_filter_killed:"
+  },
+  {
+    "id": "merged_tree_store",
+    "group": "branch_merged",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                \"GIT_OBJECT_DIRECTORY\": scratch, ",
+    "new": "                ",
+    "fails": "branch-merged: test 4 on a read-only mount"
+  },
+  {
+    "id": "merged_tree_quoted",
+    "group": "branch_merged",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if \":\" in objects or objects.startswith('\"'):",
+    "new": "    if False:",
+    "fails": "branch-merged: test 4 on a read-only mount"
+  },
+  {
+    "id": "merged_tree_failed",
+    "group": "branch_merged",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if b\"--write-tree\" in r.stderr or r.returncode == 129:",
+    "new": "    if True:",
+    "fails": "branch-merged: a merge that failed is no answer"
+  },
+  {
+    "id": "merged_tree_old_git",
+    "group": "branch_merged",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if b\"--write-tree\" in r.stderr or r.returncode == 129:",
+    "new": "    if False:",
+    "fails": "branch-merged: a git whose merge-tree has no --write-tree"
+  },
+  {
+    "id": "fetch_command_mount",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        here = os.access(os.path.join(root, text(git(root, \"rev-parse\", \"--git-path\", \"objects\"))), os.W_OK)",
+    "new": "        here = True",
+    "fails": "i_partial_note_land_mount:"
   }
 ]
