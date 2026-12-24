@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.136.0] — 2026-12-24
 
-With `dev-workflows` 4.78.0, `docs-workflows` 1.61.0, `product-workflows` 3.108.2 and `security-workflows` 0.13.33. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.78.0, `docs-workflows` 1.62.0, `product-workflows` 3.108.2 and `security-workflows` 0.13.33. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
@@ -32,6 +32,14 @@ With `dev-workflows` 4.78.0, `docs-workflows` 1.61.0, `product-workflows` 3.108.
 
 - **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
 - **SECURITY: where a push to a GitLab fails, the reason names no command of your configuration any more.** It could quote a credential helper's whole command, with a password on it. It holds git's own words alone now, and none of a hook's or a shell's beside them.
+
+## [1.135.1] — 2026-12-24
+
+On its own; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: `code-scanner` no longer shows the address of a remote when it looks whether a clone is a partial one.** A fetch with `--filter` from a URL leaves a remote named by that URL, and the test printed its name, credential included. So did the same test in `read-only-repos` §4, which a caller makes by hand.
 
 ## [1.135.0] — 2026-12-24
 
