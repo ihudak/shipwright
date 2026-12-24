@@ -163,7 +163,7 @@ PE — the whole PRD, after every Epic has merged:
 - **Scan.** One run of the plugin's *Scan codebase* or *Scan changes* job, on one repository at one commit. Its revision stamp identifies it.
 - **Codebase scan.** A *Scan codebase* run, either whole-repository or with a `--scope`.
 - **Change scan.** A *Scan changes* run over a branch's diff.
-- **Covering scan** (for a finding). A scan covers a finding's file when it is a **codebase** scan (`mode: scan`), `verification.status` is `verified`, `revision.dirty` is false, its effort is not `low`, and one of these holds:
+- **Covering scan** (for a finding). A scan covers a finding's file when it is a **codebase** scan (`mode: scan.full`, or `scan` in a report by an older Claude Security), `verification.status` is `verified`, `revision.dirty` is false, its effort is not `low`, and one of these holds:
   - **its scope names the file itself**, and its research coverage is absent or complete;
   - **its scope is the whole repository, or one of the file's parent directories**, and its research coverage is present and complete: `not_reached` 0, `unaccounted` 0, `outside_components` 0, `capped` false.
 

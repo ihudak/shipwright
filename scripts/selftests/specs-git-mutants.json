@@ -1755,8 +1755,8 @@
     "id": "rom_rom_d_remote_preferred",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return min(names, key=lambda name: (name not in remote, name)) if names else None",
-    "new": "    return min(names) if names else None",
+    "old": "            found.append(((not safe, where == \"gone\", only is None, local, name), (name if safe else None, where, full, commit, only is None)))",
+    "new": "            found.append(((not safe, where == \"gone\", only is None, name), (name if safe else None, where, full, commit, only is None)))",
     "fails": "rom_d_remote_preferred:"
   },
   {
@@ -4059,8 +4059,8 @@
     "id": "bring_none",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if done.returncode != 0 or not partial(root) or config(root, \"extensions.partialClone\") != \"origin\" \\",
-    "new": "        if True or config(root, \"extensions.partialClone\") != \"origin\" \\",
+    "old": "    if done.returncode == 0:",
+    "new": "    if False:",
     "fails": "i_bring_land:"
   },
   {
@@ -4099,8 +4099,8 @@
     "id": "bring_failed",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if done.returncode != 0 or not partial(root) or config(root, \"extensions.partialClone\") != \"origin\" \\",
-    "new": "        if not partial(root) or config(root, \"extensions.partialClone\") != \"origin\" \\",
+    "old": "    if done.returncode == 0:",
+    "new": "    if True:",
     "fails": "i_bring_failed:"
   },
   {
@@ -4902,6 +4902,374 @@
     "old": "    return \"%s %s\" % (line, _load_module(\"specs_git_lines\").shown_list(sorted(here & said))) if here & said else line",
     "new": "    return line",
     "fails": "t_merged_ignored:"
+  },
+  {
+    "id": "locate_ask_fetch",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if want or read and sb.partial(root) and not again:",
+    "new": "        if False:",
+    "fails": "loc_ask:"
+  },
+  {
+    "id": "locate_ask_narrow",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        specs = [spec if n == default else \"refs/heads/\" + n for n in want] or ([spec] if default in read else [])",
+    "new": "        specs = [\"+refs/heads/%s:refs/remotes/origin/%s\" % (n, n) for n in want] or ([spec] if default in read else [])",
+    "fails": "loc_ask_narrow:"
+  },
+  {
+    "id": "locate_ask_once_level",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if want or read and sb.partial(root) and not again:",
+    "new": "        if True:",
+    "fails": "loc_ask:"
+  },
+  {
+    "id": "locate_unfetched",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    out[\"unread\"] = [s for s, _ in unread] + [\"origin/\" + n for n in unfetched]",
+    "new": "    out[\"unread\"] = [s for s, _ in unread]",
+    "fails": "loc_unfetched:"
+  },
+  {
+    "id": "locate_unfetched_default",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if default in want and len(want) > 1 and until - time.monotonic() > 0:  # one that cannot be fetched fails them all",
+    "new": "    if False:",
+    "fails": "loc_unfetched_default:"
+  },
+  {
+    "id": "locate_refspec_name",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if name and _OID.match(oid) and not _NO_REF.search(name):",
+    "new": "        if name:",
+    "fails": "loc_refspec_name:"
+  },
+  {
+    "id": "locate_gone",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    gone = {n for n in rest if not other(\"refs/remotes/origin/\" + n)}",
+    "new": "    gone = set()",
+    "fails": "loc_gone:"
+  },
+  {
+    "id": "locate_gone_local",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    out += [(n, oid, \"gone\" if n in gone else \"local\", \"refs/heads/\" + n) for n, oid in held[\"local\"].items()]",
+    "new": "    out += [(n, oid, \"local\", \"refs/heads/\" + n) for n, oid in held[\"local\"].items()]",
+    "fails": "loc_gone_local:"
+  },
+  {
+    "id": "locate_gone_unnamed",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not ctx.host.safe_branch(name):",
+    "new": "    if False:",
+    "fails": "loc_gone_unnamed:"
+  },
+  {
+    "id": "locate_inherited",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if cut is not None and cut == entry(commit):",
+    "new": "    if False:",
+    "fails": "loc_inherited:"
+  },
+  {
+    "id": "locate_inherited_merged",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return host.branch_merged(root, commit, ref)[\"merged\"]",
+    "new": "        return False",
+    "fails": "loc_inherited:"
+  },
+  {
+    "id": "locate_inherited_changed",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if cut is not None and cut == entry(commit):",
+    "new": "    if cut is not None:",
+    "fails": "loc_inherited_changed:"
+  },
+  {
+    "id": "locate_create",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if ctx.create and tid in (\"loc.none\", \"loc.none.no-origin\"):",
+    "new": "    if False:",
+    "fails": "loc_create:"
+  },
+  {
+    "id": "locate_create_unasked",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if ctx.create and tid in (\"loc.none\", \"loc.none.no-origin\"):",
+    "new": "    if ctx.create:",
+    "fails": "loc_create:"
+  },
+  {
+    "id": "locate_path_folder",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return (ctx.path, ctx.path) if file else None",
+    "new": "        return (ctx.path, ctx.path) if sb.nul_list(r) else None",
+    "fails": "loc_path_folder:"
+  },
+  {
+    "id": "rom_ask_once",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if found is None and rec.get(\"origin_asked\"):",
+    "new": "    if False:",
+    "fails": "rom_ask_once:"
+  },
+  {
+    "id": "rom_ask_mark",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    _mark(ctx, origin_asked=\"short\" if short else \"answered\" if asked.kept else None)",
+    "new": "    pass",
+    "fails": "rom_ask_once:"
+  },
+  {
+    "id": "rom_ask_short",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if rec[\"origin_asked\"] != \"answered\":",
+    "new": "        if False:",
+    "fails": "rom_ask_short:"
+  },
+  {
+    "id": "rom_ask_offline",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if ctx.remote != \"origin\" or ctx.read_only or rec.get(\"offline\") or _misrooted_of(ctx) is not None:",
+    "new": "    if ctx.remote != \"origin\" or ctx.read_only or _misrooted_of(ctx) is not None:",
+    "fails": "rom_ask_offline:"
+  },
+  {
+    "id": "rom_ask_misrooted",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if ctx.remote != \"origin\" or ctx.read_only or rec.get(\"offline\") or _misrooted_of(ctx) is not None:",
+    "new": "    if ctx.remote != \"origin\" or ctx.read_only or rec.get(\"offline\"):",
+    "fails": "rom_ask_misrooted:"
+  },
+  {
+    "id": "rom_ask_landed",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if _holds(host, ctx.root, ctx.ref, ctx.path, partial):",
+    "new": "            if False:",
+    "fails": "rom_ask_landed:"
+  },
+  {
+    "id": "rom_ask_live_first",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            found.append(((not safe, where == \"gone\", only is None, local, name), (name if safe else None, where, full, commit, only is None)))",
+    "new": "            found.append(((not safe, only is None, local, name), (name if safe else None, where, full, commit, only is None)))",
+    "fails": "rom_ask_live_first:"
+  },
+  {
+    "id": "rom_inherited",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if only:",
+    "new": "            if False:",
+    "fails": "rom_inherited:"
+  },
+  {
+    "id": "rom_stop_e_gone",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if where == \"gone\":  # E, on a branch origin had and has no longer: no pull request can be open from it",
+    "new": "    if False:",
+    "fails": "rom_stop_e_gone:"
+  },
+  {
+    "id": "rom_stop_e_gone_head",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    drops = [] if ahead or stands else [_cmd(ctx, tid, {\"<branch>\": branch}) for tid, at in (",
+    "new": "    drops = [] if ahead else [_cmd(ctx, tid, {\"<branch>\": branch}) for tid, at in (",
+    "fails": "rom_stop_e_gone_head:"
+  },
+  {
+    "id": "rom_stop_e_unnamed",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return bool(slash) and head in host.prefixes",
+    "new": "    return bool(slash) and host.branch_key(name, [])[\"plugin_branch\"]",
+    "fails": "rom_stop_e_unnamed:"
+  },
+  {
+    "id": "locate_inherited_carrier",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            only = held is not None and kind in (\"here\", \"branch\") and only_inherited(commit, held[1])",
+    "new": "            only = held is not None and kind in (\"here\", \"branch\") and only_inherited(commit, held[0])",
+    "fails": "loc_inherited:"
+  },
+  {
+    "id": "locate_gone_ahead",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    ahead = both and lacks(here, there)",
+    "new": "    ahead = False",
+    "fails": "loc_gone_ahead:"
+  },
+  {
+    "id": "locate_gone_worktree",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    stands = here is not None and (ctx.head == branch or _held(ctx, branch) is not None)",
+    "new": "    stands = here is not None and ctx.head == branch",
+    "fails": "loc_gone_worktree:"
+  },
+  {
+    "id": "locate_orphan",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    apart = [t for t in tips if sb.git(root, \"merge-base\", default, t, check=False).returncode != 0]",
+    "new": "    apart = []",
+    "fails": "loc_orphan:"
+  },
+  {
+    "id": "locate_orphan_folders",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    for step in [s for tip in apart for s in ((\"ls-tree\", \"-r\", \"-d\", \"--name-only\", tip, *under),",
+    "new": "    for step in [s for tip in [] for s in ((\"ls-tree\", \"-r\", \"-d\", \"--name-only\", tip, *under),",
+    "fails": "loc_orphan: a tree:0"
+  },
+  {
+    "id": "locate_shallow",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return None if base.returncode == 1 and _is_shallow(host, root) else False",
+    "new": "        return False",
+    "fails": "loc_shallow:"
+  },
+  {
+    "id": "locate_other_ref",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if got != \"refs/heads/\" + ref[len(\"refs/remotes/origin/\"):]:",
+    "new": "            if False:",
+    "fails": "loc_other_ref:"
+  },
+  {
+    "id": "locate_stale",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "\"<the switch>\": lines.AsIs(sw.text) if mount else None}, not ctx.asked or at == \"stale\", late)])",
+    "new": "\"<the switch>\": lines.AsIs(sw.text) if mount else None}, not ctx.asked, late)])",
+    "fails": "loc_stale:"
+  },
+  {
+    "id": "locate_create_misrooted",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        goes_on = ctx.create and tid == \"loc.none.unasked\"  # nothing was found, so the run that creates it does",
+    "new": "        goes_on = False",
+    "fails": "loc_create_misrooted:"
+  },
+  {
+    "id": "rom_ask_kept",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    _mark(ctx, origin_asked=\"short\" if short else \"answered\" if asked.kept else None)",
+    "new": "    _mark(ctx, origin_asked=\"short\" if short else \"answered\")",
+    "fails": "rom_ask_narrow:"
+  },
+  {
+    "id": "rom_shallow",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    late = lines.fill(\"rom.finding.shallow\", ctx.values) if untold else \"\"",
+    "new": "    late = \"\"",
+    "fails": "rom_shallow:"
+  },
+  {
+    "id": "rom_stop_e_gone_ahead",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    ahead = both and lacks(here, there)",
+    "new": "    ahead = False",
+    "fails": "rom_stop_e_gone_ahead:"
+  },
+  {
+    "id": "rom_stop_e_unnamed_narrow",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return [_say(ctx, say), _cmd(ctx, \"rom.stop.e.unnamed\" if full else \"rom.stop.e.unnamed.origin\")]",
+    "new": "    return [_say(ctx, say), _cmd(ctx, \"rom.stop.e.unnamed\")]",
+    "fails": "rom_stop_e_unnamed_narrow:"
+  },
+  {
+    "id": "rom_shallow_order",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            found.append(((not safe, where == \"gone\", only is None, local, name), (name if safe else None, where, full, commit, only is None)))",
+    "new": "            found.append(((not safe, where == \"gone\", local, name), (name if safe else None, where, full, commit, only is None)))",
+    "fails": "rom_shallow_order:"
+  },
+  {
+    "id": "rom_ask_later",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    _mark(ctx, origin_asked=\"short\" if short else \"answered\" if asked.kept else None)",
+    "new": "    _mark(ctx, **({\"origin_asked\": \"short\" if short else \"answered\"} if short or asked.kept else {}))",
+    "fails": "rom_ask_later:"
+  },
+  {
+    "id": "rom_stop_e_gone_apart",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    ref = (None if ahead and behind else mine if here is not None and not behind and holds(here)",
+    "new": "    ref = (mine if here is not None and holds(here)",
+    "fails": "rom_stop_e_gone_apart:"
+  },
+  {
+    "id": "rom_stop_e_gone_dropped",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    ref = (None if ahead and behind else mine if here is not None and not behind and holds(here)",
+    "new": "    ref = (None if ahead and behind else mine if here is not None and not behind",
+    "fails": "rom_stop_e_gone_dropped:"
+  },
+  {
+    "id": "locate_shallow_order",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                if kind != \"branch\" or only is not None:",
+    "new": "                if True:",
+    "fails": "loc_shallow_order:"
+  },
+  {
+    "id": "locate_cut",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                                              (\"diff\", \"-p\", \"--output=/dev/null\", default, tip, *under))]:",
+    "new": "                                              )]:",
+    "fails": "loc_cut:"
+  },
+  {
+    "id": "locate_vanished",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if now is None or now == heads:",
+    "new": "        if True:",
+    "fails": "loc_vanished:"
   },
   {
     "id": "i_filter_shell_line_args",

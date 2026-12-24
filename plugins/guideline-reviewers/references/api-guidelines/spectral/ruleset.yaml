@@ -4,31 +4,42 @@
 #
 # This file makes the machine-checkable half of `references/api-guidelines/`
 # executable. It is run by the `api-guideline-reviewer` agent as a deterministic
-# pre-pass; whatever it reports is authoritative, and the LLM review passes cover
-# only what a linter cannot express (semantic naming quality, resource
+# pre-pass; whatever it reports is authoritative, but for the enum values that
+# `api-enum-value-upper-snake-case` cannot tell apart, and the LLM review passes
+# cover only what a linter cannot express (semantic naming quality, resource
 # modelling, documentation adequacy).
 #
 # ------------------------------------------------------------------------------
 # HOW AN ORGANIZATION ADOPTS THIS FILE
 # ------------------------------------------------------------------------------
 # EXTEND it; do not edit it in place. Editing in place means every plugin update
-# overwrites your organization's decisions. Instead, put a `.spectral.yaml` at
-# the root of the API repository:
+# overwrites your organization's decisions. Extend a COPY, kept in the API
+# repository: the installed file's path holds the plugin's version, so it changes
+# at the next update and differs on every other machine. Leave the copy unedited,
+# so that a newer one can replace it. At the root of the API repository, in
+# `.spectral.yaml`:
 #
 #     extends:
-#       - <path-or-url-to>/references/api-guidelines/spectral/ruleset.yaml
+#       - ./api-guidelines/ruleset.yaml       # the copy
 #     rules:
-#       # Your prefix instead of the placeholder `Example-`:
+#       # Your spelling instead of the placeholder `Example-Tenant`:
 #       api-tenant-header-canonical-spelling:
+#         message: "Header parameter `{{value}}` is a tenant header not spelled `Acme-Tenant`."
+#         severity: error
+#         resolved: false
+#         given: "$..parameters[?(@ && @.in === 'header')].name"
 #         then:
+#           function: pattern
 #           functionOptions:
 #             notMatch: '^(?!Acme-Tenant$).*[Tt]enant'
-#       api-custom-header-org-prefix:      # and api-response-header-org-prefix
-#         then:
-#           functionOptions:
-#             match: '^(Acme-[A-Z][A-Za-z0-9]*(-[A-Z0-9][A-Za-z0-9]*)*|Accept|...)$'
 #       # Turn a rule off, or re-severity it:
-#       api-operation-id-verb-first: warn
+#       api-operation-id-verb-first: "off"
+#
+# To change any other rule, copy its whole block from this file and change the
+# literal in it; where its `given` starts with `#`, copy this file's `aliases:`
+# block too, since your ruleset cannot see it here. Part of a block, or an alias
+# that is not there, makes Spectral refuse the whole ruleset, and the review then
+# runs without the lint.
 #
 # Five rules carry a placeholder literal that an organization is expected to
 # replace exactly once, and then never again:
@@ -44,7 +55,8 @@
 # Those five are the literals the guideline text calls "the organization's single
 # declared X". They are shipped with the placeholders used throughout
 # `references/api-guidelines/` and in `template/openapi-template.yaml`, so the
-# bundled template lints clean out of the box.
+# bundled template lints clean out of the box. Their blocks use none
+# of this file's `aliases:`, so each can be copied alone.
 #
 # ------------------------------------------------------------------------------
 # WHAT THIS RULESET DELIBERATELY DOES NOT CHECK
@@ -75,9 +87,12 @@
 #      all (OpenAPI.md: only for APIs exposed on the gateway), and whether
 #      `deprecated` must be set (API Versioning.md: only for a deprecated service
 #      version), both depend on facts outside the document.
+#   6. WEBHOOKS AND CALLBACKS. Every rule on an operation (`operationId`, `security`
+#      and scopes, request body, response codes, response headers) reads the
+#      operations under `paths` alone, not those under `webhooks` or `callbacks`.
 #
 # ------------------------------------------------------------------------------
-# SEVERITY MAPPING (Conventions.md § RFC 2119 keywords)
+# SEVERITY MAPPING (rest-api-guidelines/Introduction.md § Conventions)
 # ------------------------------------------------------------------------------
 #   error  <- MUST / MUST NOT / REQUIRED       ("violation is considered a mistake")
 #   warn   <- SHOULD / SHOULD NOT / RECOMMENDED
@@ -115,15 +130,20 @@ rules:
   # Inherited rules re-severitied to match the guidelines' RFC 2119 keywords
   # --------------------------------------------------------------------------
 
-  # Authentication.md: "All API endpoints must be protected by at least one
-  # permission scope." This inherited rule is the one that verifies each scope
-  # named in a `security` requirement is DECLARED in the scheme's `scopes` map
+  # Authentication.md § Permission Scopes: all API endpoints must be protected by
+  # at least one permission scope, but for the public ones. This inherited rule is
+  # the one that verifies each scope named in a `security` requirement is DECLARED
+  # in the scheme's `scopes` map
   # (@stoplight/spectral-rulesets oasSecurityDefined). MUST -> error.
   oas3-operation-security-defined: error
 
   # Swagger Documentation.md § Paths: "A summary and/or description must be
   # provided ... For parameters (query, path, header)." Off by default upstream.
   oas3-parameter-description: warn
+
+  # OpenAPI.md § OperationId: "`operationId` must be present on every operation."
+  # A warning upstream. MUST -> error.
+  operation-operationId: error
 
   # --------------------------------------------------------------------------
   # Document shape and version consistency
@@ -179,7 +199,8 @@ rules:
       major version must be part of every `servers[].url`, as a lowercase `v`
       followed by a decimal integer (`v0.<minor>` during initial development).
       Shape only — see this file's header for why the cross-field AGREEMENT with
-      `info.version` is not checkable here.
+      `info.version` is not checkable here. An API that only people use may go
+      without a version, which this rule cannot tell.
     message: "`servers[].url` `{{value}}` carries no `/v<major>` segment."
     severity: error
     documentationUrl: https://opensource.zalando.com/restful-api-guidelines/#115
@@ -193,7 +214,7 @@ rules:
     description: >-
       API Versioning.md § Version Consistency: the major version must be part of
       the `x-gateway-url` extension wherever that extension is present. Shape
-      only, as above.
+      only, with the same exception as above.
     message: "`x-gateway-url` `{{value}}` carries no `/v<major>` segment."
     severity: error
     documentationUrl: https://opensource.zalando.com/restful-api-guidelines/#115
@@ -292,9 +313,10 @@ rules:
 
   api-enum-value-upper-snake-case:
     description: >-
-      Conventions.md § Field Values: enum values must be single words in
-      UPPER_SNAKE_CASE. This includes enums used in query parameters.
-      Non-string enum members are skipped.
+      Conventions.md § Field Values: enum values must be in UPPER_SNAKE_CASE.
+      This includes enums used in query parameters. Non-string enum members are
+      skipped. The exceptions named there are not told apart here, so the review
+      leaves out a finding on one of them.
     message: "Enum value `{{value}}` must be UPPER_SNAKE_CASE."
     severity: error
     documentationUrl: https://opensource.zalando.com/restful-api-guidelines/#240
@@ -318,7 +340,7 @@ rules:
     then:
       function: pattern
       functionOptions:
-        match: '^(/(\{[a-z0-9]+(-[a-z0-9]+)*\}|[a-z0-9]+(-[a-z0-9]+)*(:[a-z0-9]+(-[a-z0-9]+)*)?))+$'
+        match: '^/$|^(/(\{[a-z0-9]+(-[a-z0-9]+)*\}|[a-z0-9]+(-[a-z0-9]+)*)(:[a-z0-9]+(-[a-z0-9]+)*)?)+$'
 
   api-operation-id-lower-camel-case:
     description: >-
@@ -344,7 +366,7 @@ rules:
     message: "`operationId: {{value}}` does not start with a recognised verb (listWidgets, getWidget, createWidget, …). Extend `api-operation-id-verb-first` if the verb is legitimate."
     severity: warn
     documentationUrl: https://spec.openapis.org/oas/v3.1.0.html#operation-object
-    given: "#ApiOperation.operationId"
+    given: "$.paths[*][get,put,post,delete,options,head,patch,trace].operationId"
     then:
       function: pattern
       functionOptions:
@@ -393,9 +415,10 @@ rules:
     description: >-
       OpenAPI.md § Authentication Context: every operation must carry a
       `security` requirement, either on the operation or inherited from the
-      document-level `security` field. Authentication.md: all API endpoints must
-      be protected by at least one permission scope. This rule is evaluated over
-      the whole document because the inheritance makes it a cross-node question;
+      document-level `security` field. A public endpoint carries `security: []`
+      (Authentication.md § Permission Scopes) and satisfies this rule. This rule is
+      evaluated over the whole document because the inheritance makes it a
+      cross-node question;
       `api-operation-security-explicit` gives the per-operation location.
     message: "At least one operation has no `security` requirement and the document declares no document-level `security` to inherit."
     severity: error
@@ -450,7 +473,9 @@ rules:
     message: "Scope `{{value}}` does not match the permission grammar `{service}:{resource}:{action}` (lowercase kebab-case segments; dots allowed only in the resource segment)."
     severity: error
     documentationUrl: https://www.rfc-editor.org/rfc/rfc6749.html#section-3.3
-    given: "$..security[*][*][*]"
+    given:
+      - "$.security[*][*][*]"
+      - "#ApiOperation.security[*][*][*]"
     then:
       function: pattern
       functionOptions:
@@ -479,7 +504,8 @@ rules:
     severity: error
     documentationUrl: https://cloud.google.com/iam/docs/permissions-reference
     given:
-      - "$..security[*][*][*]"
+      - "$.security[*][*][*]"
+      - "#ApiOperation.security[*][*][*]"
       - "$.components.securitySchemes[*].flows[*].scopes.*~"
     then:
       function: pattern
@@ -823,15 +849,18 @@ rules:
 
   api-response-header-no-x-prefix:
     description: >-
-      The same RFC 6648 ban, applied to response headers and to reusable header
-      components. Split from `api-header-no-x-prefix` only because Spectral
+      The same RFC 6648 ban, applied to the headers of responses and of reusable
+      responses. A key of `components.headers` is an id, not a header name, and
+      is not checked. Split from `api-header-no-x-prefix` only because Spectral
       reaches a response header by its key and a parameter by its `name` field,
       and the two need different messages.
     message: "Response header `{{property}}` uses the deprecated `X-` prefix (RFC 6648)."
     severity: error
     documentationUrl: https://www.rfc-editor.org/rfc/rfc6648.html
     resolved: false
-    given: "$..headers.*~"
+    given:
+      - "#ApiOperation.responses[*].headers.*~"
+      - "$.components.responses[*].headers.*~"
     then:
       function: pattern
       functionOptions:
@@ -855,13 +884,15 @@ rules:
 
   api-response-header-hyphenated-title-case:
     description: >-
-      The same hyphenated-title-case convention, applied to response headers and
-      reusable header components.
+      The same hyphenated-title-case convention, applied to the headers of
+      responses and of reusable responses.
     message: "Response header `{{property}}` should use hyphenated title case (e.g. `Example-Response-Source`, `Retry-After`)."
     severity: warn
     documentationUrl: https://www.rfc-editor.org/rfc/rfc9110.html#section-5.1
     resolved: false
-    given: "$..headers.*~"
+    given:
+      - "#ApiOperation.responses[*].headers.*~"
+      - "$.components.responses[*].headers.*~"
     then:
       function: pattern
       functionOptions:
@@ -882,7 +913,7 @@ rules:
     severity: error
     documentationUrl: https://opensource.zalando.com/restful-api-guidelines/#headers
     resolved: false
-    given: "#ApiHeaderParameter.name"
+    given: "$..parameters[?(@ && @.in === 'header')].name"
     then:
       function: pattern
       functionOptions:
@@ -899,7 +930,7 @@ rules:
     severity: warn
     documentationUrl: https://www.rfc-editor.org/rfc/rfc6648.html
     resolved: false
-    given: "#ApiHeaderParameter.name"
+    given: "$..parameters[?(@ && @.in === 'header')].name"
     then:
       function: pattern
       functionOptions:
@@ -907,15 +938,17 @@ rules:
 
   api-response-header-org-prefix:
     description: >-
-      The same single-prefix rule, applied to response headers and reusable
-      header components — API Context Information.md § Response Context defines
+      The same single-prefix rule, applied to the headers of responses and of
+      reusable responses — API Context Information.md § Response Context defines
       `Example-Response-Source` as a response header, so response headers carry
       the prefix too.
     message: "Response header `{{property}}` is neither a standard header nor prefixed with the organization's declared prefix `Example-`."
     severity: warn
     documentationUrl: https://www.rfc-editor.org/rfc/rfc6648.html
     resolved: false
-    given: "$..headers.*~"
+    given:
+      - "$.paths[*][get,put,post,delete,options,head,patch,trace].responses[*].headers.*~"
+      - "$.components.responses[*].headers.*~"
     then:
       function: pattern
       functionOptions:

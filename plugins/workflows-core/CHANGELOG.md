@@ -5,6 +5,42 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.138.0] — 2026-12-24
+
+Update `security-workflows` to 0.14.0 with this release, on every machine that shares your specs repository. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: the text of a pull request in the specs repository is written to its file with the Write tool**, for every command that opens one. It quotes documents other people wrote, and a line of it could end the shell text that wrote the file, so that the lines after it ran as commands (HEREDOC).
+
+### Changed
+
+- **The security register's format says when a person's decision still stands**: only where git shows the very code that was judged, what guards it and, for a false positive, the line named as evidence. It says how the other places Claude Security lists under a finding, one ID at two places and both names of a whole-repository scan are read, and when a closure is only proposed. A decision's record gains `upheld`, a false positive in `register.json` gains `evidence_commit` (S1-1, S1-3, CE1-1, review of S1).
+- The register's format says that a weakness number of another form than `CWE-<digits>` is shown as unknown, and which file names a verifying scan leaves to a scan of the whole repository (final review).
+
+## [1.137.0] — 2026-12-24
+
+With `product-workflows` 3.110.0 and `dev-workflows` 4.78.1; nothing breaks where one side lags. Known defects, batch K2: a folder or a PRD on another branch or in another clone is no longer reported as missing.
+
+### Changed
+
+- **Before a run says that something is not there, it asks `origin` which branches it has.** A run fetched the default branch alone, so a folder or a document on a branch a teammate had just pushed was reported as never written, and the stop named the command that writes it a second time. Now a stop on a folder it did not find, and a gate on a document that is not on the default branch, ask `origin`, fetch the branches your clone lacks and name the one that holds it. This costs one connection where your clone is up to date, 1.8 to 1.95 seconds over ssh to GitHub when measured, and a second one where it lacks a branch; a gate asks once a run for the documents no branch holds, again for one it stops on, and not at all where the document is on the default branch. The rule stands in one place, `addressing` §3, *When a run may say that something is not there*.
+- **A gate can stop where it went on before**: an optional document, an `ard.md` say, that stands on a branch pushed from another clone was read as never written, and is now named as a document waiting for its merge, as it always was where that branch had been fetched.
+- `specs-git.py locate` takes `--path=<path>`, which looks for a file rather than a key's folder, and `--create`, for a run that creates what it does not find. `docs-workflows`' two commands that stop on a folder with no `prd.md` do not use it yet.
+- A placement stop, on a folder from before the kind prefixes, looks on the other branches for its `prd.md` before it names `/create-prd`.
+- **The environment page says what a fetch or a write still runs.** The family's reads run no program a repository's own configuration names; a fetch, pull, push, commit or switch is ordinary git and does. The page says what to look at in a repository that came with its `.git` folder, and how to write an encryption filter so that its failure shows.
+
+### Fixed
+
+- **A branch deleted on `origin` without a merge is no longer named for merging.** Your clone keeps its ref of such a branch, so a stop asked for a pull request that could not be opened. It now says that `origin` has the branch no longer, and gives both ways on: the push that brings back the newest copy your clone holds, and the commands that delete it here, which are left out where your local branch holds commits `origin` never had. Nothing is pruned or deleted by a run.
+- **A branch that merely still holds a folder the default branch has removed is not named as holding it.** Any branch cut before the removal does, and merging one brings nothing back. The same goes for a branch that was squash-merged before the removal. In a shallow clone git often cannot tell, and the line says so.
+- A document that only a branch with an unusual name holds, one this plugin writes into no command, is no longer taken for missing: the gate names it by its commit.
+
+### Left
+
+- With no network, on a read-only specs mount and under a misplaced `$SPECS_PATH`, `origin` is not asked; the run says so and goes by what your clone holds.
+- `branch-check`'s question about an open branch of the same document still reads your clone's refs alone.
+
 ## [1.136.0] — 2026-12-24
 
 Update `dev-workflows`, `product-workflows` and `security-workflows` with this release: they save texts through the script it changes. Nothing stops where one side lags. From the full review of the family, first wave; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
