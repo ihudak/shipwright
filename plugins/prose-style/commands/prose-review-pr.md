@@ -60,8 +60,8 @@ form this step gives, and where no form is left, stop, saying that git could not
 and, where `git -C '<top>' rev-parse --is-shallow-repository` prints `true`, that the clone is shallow
 and that `git fetch --unshallow`, run there by the user, brings the history the review needs. Never
 quote git's own message: in a partial clone a read fetches, and a fetch that fails can name the
-remote's URL, with any credential in it. A fetch below that prints `FETCH FAILED` stops nothing: go on,
-and say so on step 8's `Reviewed:` line.
+remote's URL, with any credential in it. A fetch below that prints `FETCH FAILED` or
+`BRANCH NOT FETCHED` stops nothing: go on, and say so on step 8's `Reviewed:` line.
 
 **The default branch.** Every command below that names the default branch writes it
 as `main`. Where the repository's is another, put its **name** in `main`'s place:
@@ -96,9 +96,10 @@ whose branch is gone included. Take the line whose ref is exactly one of the thr
 and `git -C '<top>' fetch --no-tags origin '<ref>' 2>/dev/null` brings the commit. Where no line is
 printed, or that fetch fails, there is no `<head>`.
 
-Then look for the commit that merged it. Where there is a `<head>`, write `--remotes=origin` in place of
-`--all` and add `--not <head>` at the end: the host merged it on a branch of `origin`, and a commit of
-the pull request's own, or an old version of one on a local branch, can carry the number too.
+Then look for the commit that merged it. Where there is a `<head>`, write `--remotes=origin --tags` in
+place of `--all` and add `--not <head>` at the end: the host merged it on a branch of `origin`, which a
+tag may outlive, and a commit of the pull request's own, or an old version of one on a local branch, can
+carry the number too.
 
 ```bash
 git -C '<top>' log --no-show-signature --all --format='%H %s' -E --grep='^(Merge pull request #<NUMBER> |Pull request #<NUMBER>:)' --grep='\(#<NUMBER>\)$'
@@ -145,12 +146,13 @@ out and running `/prose-review-docs` on its files.
 
 ```bash
 git -C '<top>' fetch origin 2>/dev/null || echo 'FETCH FAILED'
-git -C '<top>' fetch origin '+refs/heads/<branch>:refs/remotes/origin/<branch>' 2>/dev/null || echo 'FETCH FAILED'
+git -C '<top>' fetch origin '+refs/heads/<branch>:refs/remotes/origin/<branch>' 2>/dev/null || echo 'BRANCH NOT FETCHED'
 git -C '<top>' -c core.fsmonitor=false diff 'origin/main...origin/<branch>' --name-only -- '*.md'
 ```
 
-The second line prints `FETCH FAILED` for a branch `origin` does not hold as well: where the first
-printed nothing and the range is not `origin/<branch>`'s, no fetch failed, and nothing is said.
+The second line prints `BRANCH NOT FETCHED` for a branch `origin` does not hold as well: where no
+`FETCH FAILED` was printed and the range is not `origin/<branch>`'s, no fetch failed, and nothing is
+said.
 
 If the diff is empty, also try `main...<branch>` (local branch) and
 `main...remotes/origin/<branch>`. Where the default branch is not `main`, each form takes its
@@ -208,7 +210,8 @@ stands under `node_modules/`, `vendor/`, `build/` or `dist/`. No file name is ty
 - **`NOT READ`**, or no `FOLDER` line — stop, as step 2 says of a read that was not made.
 
 With no line but `FOLDER`, report "No documentation markdown files were changed in this PR." and stop.
-With no `FILE` line, skip steps 5 to 7, and leave the `Rules:` and count lines out of the report.
+With no `FILE` line, skip steps 5 to 7, and leave the `Rules:`, *Style violations* and
+*Vale findings* lines out of the report.
 
 ### 5. Run prose-style-checker
 
@@ -331,7 +334,7 @@ Output a structured report:
 ## PR review: #<NUMBER> (or branch: <name>)
 
 ### Summary
-- Reviewed: `<head>`, shortened — <the pull request's head on the host; branch <name>; or "the commit whose subject names the pull request; the host gave no head for it, so where it is still open this may be only one of its commits">, compared with <the default branch, as `origin/main`; or, where a commit left in 2a gave the start of the range, the id of that start, shortened>; <"a fetch failed, so it may be out of date", where one did>
+- Reviewed: `<head>`, shortened — <the pull request's head on the host; branch <name>; or "the commit whose subject names the pull request; the host gave no head for it, so where it is still open this may be only one of its commits">, compared with <the default branch, as the range names it; or, where any commit was left in 2a, the id the range starts from, shortened>; <"a fetch failed, so it may be out of date", where one did>
 - Files changed: X documentation files (Y deleted, skipped)
 - Rules: <rules_source — "baseline" or "overlay: <path>">; dialect: <spelling> spelling, <dashes> dashes, each with where it came from — "(overlay)", "(inferred)">
 - Style violations: X (MAJOR: N, MINOR: N, NIT: N)
