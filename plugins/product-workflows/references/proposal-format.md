@@ -212,9 +212,10 @@ requirement** (§14 rule 2). Their headings are `## 20. Exclusions from scope` a
 `## 21. Traceability`. A row of section 21 that maps a requirement is one line of a table and holds the
 story's id, `[US#n]`, and each `[WP#n]` that delivers it: no range of ids, and never the criteria
 alone. A line of section 20 that leaves a story out whole opens, after its list's mark, with the id and
-the story's title in the PRD, `[US#n] <its title>: <the reason>`, one line for each story. Any other
-line leaves out a part, also one that opens with the id and goes on in other words; it is written with
-the part's words first and the id after them.
+the story's title in the PRD, `[US#n] <its title>: <the reason>`, one line for each story. A line that
+leaves out a part is written with the part's words first and the id after them. Any other line, also one
+that opens with the id and goes on in other words, is read for what it says: it leaves out the part it
+names, or, where it names none, the whole story.
 
 **A total is the sum of the figures as printed.** Every figure is rounded once, halves up, to one decimal
 (an FTE to two), and computed with `decimal`, never with binary floating point: 45 hours at −15 % is
@@ -547,8 +548,8 @@ re-authored from it. **Its spine is the driver argument** — the naive baseline
 that, and what the largest single share of the estimate is owed to.
 
 **The spine is not the whole brief.** It also carries, in the customer's own terms and each derived
-rather than written fresh. Its header names the vendor and the client as the proposal's does, and it
-ends with the same footer note:
+rather than written fresh. Its header names the vendor and the client as the proposal's does, an
+umbrella's with §11's sentence on *slice* and *PRD*, and it ends with the same footer note:
 
 | # | Section | Derived from |
 |---|---|---|
@@ -579,7 +580,8 @@ steps in the plugin's words:
 | this folder's route; the tier-1 ceiling | what is missing, and what it does to the range |
 | the operator, for whoever runs this command | <the vendor> |
 
-An umbrella says once, in section 2, what the two words mean:
+An umbrella and its brief each say once, in the header block, after the sentence on the tier, what two
+words mean:
 `a slice is a part of the programme that is specified and priced by itself; its PRD is the document that states what it must do`.
 
 The readiness tier stays by its name: the header says in one sentence what it means.
@@ -726,10 +728,10 @@ A row of the container's own that reads `deferred-to` its own key, or `rejected`
   criterion names the story the PRD holds it under, which is the one its label line names,
   `**For [US#n] — …**`, or `**[US#n] …**` in an older PRD; and a package that is marked `Withdrawn`,
   has 0 hours or stands in no row of the hours table prices nothing. A story that section 21 maps and
-  section 20 names whole, by its id and title (§4.1), is not priced; in a proposal written before §4.1
-  fixed the form, a line there that names the story and no part of it names it whole, and a line of
-  section 21, in a list or a table and under whatever heading, maps what it gives a `[WP#n]`, the story
-  or the requirement itself.
+  section 20 names whole, by its id and title (§4.1), is not priced; a line there in another form that
+  names the story and no part of it names it whole; and in a proposal written before §4.1 fixed the
+  form a line of section 21, in a list or a table and under whatever heading, maps what it gives a
+  `[WP#n]`, the story or the requirement itself.
 
 **The statement** opens `<N> requirements, and <M> more replaced by another`, then gives the seven
 counts in this order, each printed though it is zero: priced; not priced; withdrawn or rejected;

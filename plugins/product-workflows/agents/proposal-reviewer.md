@@ -311,8 +311,8 @@ the bracketed one is a **BLOCKER** on its own, regardless of what any source art
 **The customer can read it** (§11): a command, a plugin's name, an environment variable, a `§`, a
 reference file's name or the file name of a self-review in either artifact, outside the
 `priced-against` comment, is a **BLOCKER**; one of the words §11's table replaces, an id cited
-without its words where it first stands, or a key that leaves out a kind of id, is a
-**RECOMMENDATION**.
+without its words where it first stands, a key that leaves out a kind of id, or an umbrella or its
+brief whose header does not say what *slice* and *PRD* mean, is a **RECOMMENDATION**.
 
 **Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one of
 `prd.md`, a story standing for its criteria, that section 21 maps to no package and section 20 does not
@@ -436,7 +436,8 @@ notes: |
   differently on an umbrella, and each says so where it stands: check 1's opening, check 2's final
   bullet, check 3's sentence on drivers, check 6's umbrella paragraph (§5 grades no umbrella off its
   ladder, so check 6 reads the included slices' tiers instead), check 7's clause on section 4, and
-  check 10's two paragraphs on a slice's live requirements and success measures.
+  check 10's clause on the words *slice* and *PRD* and its two paragraphs on a slice's live requirements
+  and success measures.
 - NEVER return an empty findings list without the per-check account Process step 6 requires.
 - NEVER raise a finding against the `<!-- priced-against … -->` comment that ends a proposal, nor
   count it against §4's or §10's section set. It is machine data the producing command writes and

@@ -1083,8 +1083,9 @@ each section carries at this altitude and what it does not. Two sections are con
 never renders here, this command taking no `--baseline`, and section 23 renders only on a revision
 (§12) — and **every other section renders, a section with nothing to say saying so rather than being
 omitted**. The header block carries the umbrella's readiness tier beside the date, and the mix behind
-that tier (§14), so a reader is never handed a programme number without being told what grade of
-evidence stands behind it (§2), and it carries the `engagement_model` from the profile.
+that tier (§14), with §11's sentence on *slice* and *PRD*, so a reader is never handed a programme
+number without being told what grade of evidence stands behind it (§2), and it carries the
+`engagement_model` from the profile.
 
 **Detail stays in the slice proposals**, and §14 fixes what that leaves the umbrella carrying: the
 slices' lines with their notes, its own `[WP#n]`s, what comes off, the list of shared work,
@@ -1147,13 +1148,13 @@ two reasons applied**, in the report — a brief withheld by the tier and a brie
 are different facts about the run.
 
 Otherwise write `<folder>/proposal-brief.md` from **the same resolved data set as the umbrella, never
-re-authored from it**, rendering §10's six-row section set. Its first section gives the four rows of the
+re-authored from it**, rendering §10's six-row section set. Its header carries §11's sentence on
+*slice* and *PRD*, since this document is read first. Its first section gives the four rows of the
 table *Programme* — the slices, the programme's own packages, what comes off and the total, that total
 with its Low and High, called a credible range and no ceiling — and then argues from section 4's lines:
-what the slices take at face value, what their drivers add, and each slice's largest. Row
-3 does not render here (no
-`--baseline`), and rows 2 and 4–6 are drawn from the umbrella and from the slices it included. **A
-spine-only brief is a defect, not a shorter brief** (§10): every item in its rows that the umbrella
+what the slices take at face value, what their drivers add, and each slice's largest. Row 3 does not
+render here (no `--baseline`), and rows 2 and 4–6 are drawn from the umbrella and from the slices it
+included. **A spine-only brief is a defect, not a shorter brief** (§10): every item in its rows that the umbrella
 carries reaches the brief, and every figure the brief repeats matches the umbrella.
 
 **Archive the prior brief only where this run renders one** (§2) — the prior `proposal-brief.md`
