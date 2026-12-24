@@ -52,7 +52,7 @@ Two rulings of the controller's were wrong and were taken back: that *Start fres
 - **Nothing ran on macOS, on Windows or in zsh.** CI runs the self-tests on macOS once the pull request is open. git was 2.56.1 throughout.
 - **Tools that were not there:** git-lfs, Karma, Playwright, Mocha, SwiftPM, Vale and `acli`. What the texts say of them is from their documentation. GitLab's and Bitbucket Server's refs were imitated in a scratch repository.
 - **The lanes' own figures** that are not in section 2 were read in their reports and not repeated.
-- **Held back:** the fixes of `security-workflows` and `guideline-reviewers` wait for an answer each, and so does the one to `phase-handoff` §2.7 (`to-fix.md`, PR-BODY-TEXT).
+- **Held back:** the fixes of `security-workflows` and `guideline-reviewers` wait for an answer each, and so does the one to `phase-handoff` §2.7. All three came in the next release: `docs/superpowers/verification/2026-12-24-full-review-scan-and-guidelines.md`.
 
 ## 6. After the whole-branch review
 

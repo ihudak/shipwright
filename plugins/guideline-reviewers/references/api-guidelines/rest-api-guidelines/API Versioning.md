@@ -27,7 +27,7 @@ Partner APIs (`x-audience: external-partner`) **must** be versioned. They are us
 
 Internal APIs (`x-audience: company-internal`) **must** be versioned. They are used by other services that rely on the API being backward compatible.
 
-Operational APIs (`x-audience: component-internal`) **may** be versioned. If an API is only ever driven by a human operator, versioning **may** be skipped.
+Operational APIs (`x-audience: component-internal`) **must** be versioned, unless only people use them.
 
 ## Version Updates
 

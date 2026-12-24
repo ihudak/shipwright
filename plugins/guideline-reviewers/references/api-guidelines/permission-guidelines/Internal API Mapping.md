@@ -21,4 +21,4 @@ app-registry:operations.ops:read                   -- permission at API level, t
 app-registry:operations:read                       -- permission at audience-segment level
 ```
 
-Because these permissions are granted to operators rather than to customers, they **must** still be declared in the API's OpenAPI document like any other scope (see [General Mapping](../permission-guidelines/General%20Mapping.md#declaring-permissions-in-the-openapi-document)). An operational endpoint with no `security` requirement is unauthenticated, which on an internal route is a defect, not a shortcut.
+Because these permissions are granted to operators rather than to customers, they **must** still be declared in the API's OpenAPI document like any other scope (see [General Mapping](../permission-guidelines/General%20Mapping.md#declaring-permissions-in-the-openapi-document)). An operational endpoint with no `security` requirement, its own or the document's, is a defect, not a shortcut, on an internal route too. [Authentication](../rest-api-guidelines/Authentication.md#permission-scopes) decides which endpoint may be public, and how it says so.
