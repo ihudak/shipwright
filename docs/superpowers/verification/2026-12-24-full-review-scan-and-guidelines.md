@@ -6,7 +6,7 @@
 
 - **V1.** On `main` at `75e79b8fc`: 19 commits over it, 2 of them merges; 40 files, 2,495 insertions, 441 deletions, `register.py` +1,870 −127 and `check_guidelines.py` +259 −71 among them. No file was added, removed or renamed. The release files came after, in one commit.
 - **V2.** `plugin.json` and `marketplace.json` agree on the three versions.
-- **V3.** Of the review's 392 findings 241 are fixed now, 8 in part, 141 wait for a design, a later release or the work a question allows, and 2 are in `to-fix.md`.
+- **V3.** Of the review's 392 findings 244 are fixed now, 8 in part, 138 wait for a design, a later release or the work a question allows, and 2 are in `to-fix.md`.
 
 ## 2. The self-tests and the gates, run for this record
 
@@ -47,4 +47,4 @@ One builder, one reviewer, two rounds.
 - **No agent run of either guideline reviewer,** and no run of Spectral or ESLint: neither is installed where this was built.
 - **Nothing ran on macOS, on Windows or in zsh.** CI runs `register.py`'s self-test on macOS on the pull request; the scanner's runs on Linux alone.
 - **Known limits.** Said on the page: a flagged line rewritten in another file while its function stayed can let a finding close, and a change inside a function the judged code calls asks nothing. Beside these, what a line stands in is read from its indentation, so code that is not indented has its three lines on either side alone.
-- **Not in this release:** Q1-57, Q1-58 and Q1-60, three places where the bundled guidelines still disagree, which question 23 allows to settle; Q1-33, the repository's own lint script; S1-2 and S1-4, what a second scan and a second `/fix` do with a fix that did not hold.
+- **Not in this release:** Q1-33, the repository's own lint script; S1-2 and S1-4, what a second scan and a second `/fix` do with a fix that did not hold.

@@ -4,7 +4,7 @@
 
 **How to read a line.** The id, the severity, what is wrong, and what became of it. The severity is the one an independent check left; where that check moved it, the first one stands in brackets. A second reader checked every BLOCKER and MAJOR and many of the rest. None was refuted; 14 findings changed their severity, and many a proposed fix was replaced. How the fixes were checked is in `docs/superpowers/verification/2026-12-24-full-review-wave1.md` and, for `security-workflows` and `guideline-reviewers`, in `2026-12-24-full-review-scan-and-guidelines.md` beside it.
 
-**Where the 392 stand:** 241 fixed, 8 fixed in part, 141 that wait for a design, a later release or the work a question allows, 2 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
+**Where the 392 stand:** 244 fixed, 8 fixed in part, 138 that wait for a design, a later release or the work a question allows, 2 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
 
 When a finding that waits is fixed, change its line here in the same commit.
 
@@ -481,10 +481,10 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **Q1-54** MINOR — Bulk operations contradict two other rules. *Fixed: `guideline-reviewers` 1.3.0.*
 - **Q1-55** MINOR — `createdTime` is required in one file and is the example of a bad name in another. *Fixed: `guideline-reviewers` 1.3.0.*
 - **Q1-56** MINOR — An idempotent custom method has no allowed HTTP method. *Fixed: `guideline-reviewers` 1.3.0.*
-- **Q1-57** MINOR — Versioning of operational APIs is mandatory in one file and optional in another, and an example breaks the version rule. *Question 23 is answered; the edit is not made yet.*
-- **Q1-58** MINOR — The error envelope is **should** in one file and **must** in three. *Question 23 is answered; the edit is not made yet.*
+- **Q1-57** MINOR — Versioning of operational APIs is mandatory in one file and optional in another, and an example breaks the version rule. *Fixed: `guideline-reviewers` 1.3.0.*
+- **Q1-58** MINOR — The error envelope is **should** in one file and **must** in three. *Fixed: `guideline-reviewers` 1.3.0.*
 - **Q1-59** MINOR — The words that make a rule binding are defined in a form no file uses. *Fixed: `guideline-reviewers` 1.3.0.*
-- **Q1-60** MINOR — The multi-service example maps a POST to `read`. *Question 23 is answered; the edit is not made yet.*
+- **Q1-60** MINOR — The multi-service example maps a POST to `read`. *Fixed: `guideline-reviewers` 1.3.0.*
 - **Q1-61** NIT — `nextPageKey` is required and optional for page-number paging. *Fixed: `guideline-reviewers` 1.3.0.*
 - **Q1-62** NIT — The guide names a service in the form it forbids. *Fixed: `guideline-reviewers` 1.3.0.*
 - **Q1-63** NIT — The ruleset cites a section that is in another file. *Fixed: `guideline-reviewers` 1.3.0.*

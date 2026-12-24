@@ -50,7 +50,7 @@ Load every guideline file listed below before reviewing — never skip one of th
 
 ### Pass 0: Deterministic lint (Spectral)
 
-Run this **before** Pass 1. It is the only pass that produces machine-checked findings, and its findings are authoritative for the rules it covers, but for the one kind step 4 leaves out.
+Run this **before** Pass 1. It is the only pass that produces machine-checked findings, and its findings are authoritative for the rules it covers, but for the two kinds step 4 leaves out.
 
 **Where it runs.** Partition the spec files by their lint directory, and run steps 1–4 once per partition, in that directory. A spec's lint directory is the nearest directory at or above it, up to its repository's git top level (`git -C '<the spec's directory>' rev-parse --show-toplevel`), that holds a Spectral ruleset of its own — `.spectral.yaml`, `.yml`, `.json`, `.js` or `.mjs`, with or without the leading dot — or a `package.json` that declares `@stoplight/spectral-cli`. A spec with no such ancestor belongs to its repository's top-level partition, linted from the top level itself; a spec in no repository has no top level to bound the walk, so the walk stops at the spec's own directory, and the spec is linted from there, with any other spec in that directory. A monorepo package that keeps its own ruleset or its own Spectral CLI is linted from that package, specs from two such packages are each linted from their own package, and a repository that keeps them at its top level from there, as it is when you are started in it. Your Bash tool starts every call in the session's directory, which need not be the spec's repository, and a `cd` does not persist between calls — while `npx --no-install` resolves the CLI from the directory it runs in, and from any other finds none, or the wrong one — so run each probe and each lint below as one subshell, `(builtin cd '<the partition's directory>' >/dev/null && …)`, inside a single Bash call, naming the partition's specs by absolute path — `builtin cd`, its output discarded, since your Bash tool's shell carries the user's shell functions and aliases, and a `cd` of theirs would otherwise run in its place and could print into what you read. Merge what the partitions report into one set of findings, each keyed by its spec file.
 
@@ -90,7 +90,7 @@ Name the ruleset by its absolute path, as the specs are named: the lint runs fro
 
 The ruleset already encodes the RFC 2119 mapping (`error` ← MUST, `warn` ← SHOULD), so no re-classification is needed. Report each finding with its rule id, so the reader can tell a machine-checked finding from a reasoned one.
 
-**One kind is left out,** of the report and of `lint_findings`: a finding of `api-enum-value-upper-snake-case` on a value that `Conventions.md` § Field Values excepts. The rule cannot tell such a value apart, and it follows the guide.
+**Two kinds are left out,** of the report and of `lint_findings`: a finding of `api-enum-value-upper-snake-case` on a value that `Conventions.md` § Field Values excepts; and one of `api-server-url-major-version` or `api-gateway-url-major-version` on an API whose `x-audience` is `component-internal` and whose own description says that only people use it, which `API Versioning.md` § Where to apply? excepts. The rules cannot tell either apart, and each follows the guide.
 
 ### What Pass 0 covers, and what it therefore removes from Passes 1 and 2
 
@@ -124,7 +124,7 @@ Work through the areas below. Skip any check the "What Pass 0 covers" list above
 
 1. **Version Consistency Check**
    - `info.version` must contain full semantic version
-   - `servers.url` must contain major version (e.g., `/widget-registry/v1`)
+   - `servers.url` must contain major version (e.g., `/widget-registry/v1`), save on an API step 4 excepts
    - `x-gateway-url`, where present, must contain matching major version
    - **The three must agree on the major version** — this is never Spectral's, always yours
 

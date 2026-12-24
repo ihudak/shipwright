@@ -31,10 +31,10 @@ Needs nothing from the other plugins' releases. The ids in brackets are those of
 - The bundled guidance no longer contradicts itself on enum values, bulk operations, locking, paging, focus indicators, help menus and dashboard headings, and the starter template keeps its own rules on long numbers, scopes and service names (Q1-51 to Q1-56, Q1-59, Q1-61 to Q1-67).
 - The manifest's homepage is this plugin's folder in the repository (Q1-70).
 - The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
+- **Three places where the bundled API guidelines disagreed say one thing now.** An operational API must be versioned, unless only people use it. An error response must carry the error envelope, unless the web server itself produced the error. The example of several services on one gateway queries them with GET, so that its `read` permissions follow the rule (Q1-57, Q1-58, Q1-60).
 
 ### Left
 
-- Three places where the bundled API guidelines still disagree come later: whether an operational API is versioned, whether an error response has to carry the envelope, and which action a query sent with POST maps to (Q1-57, Q1-58, Q1-60).
 - `/guideline-reviewer` still runs a repository's own lint script, also where that script rewrites files (Q1-33).
 
 ## [1.2.16] — 2026-12-24

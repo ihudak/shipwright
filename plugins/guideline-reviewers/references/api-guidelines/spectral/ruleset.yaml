@@ -199,7 +199,8 @@ rules:
       major version must be part of every `servers[].url`, as a lowercase `v`
       followed by a decimal integer (`v0.<minor>` during initial development).
       Shape only — see this file's header for why the cross-field AGREEMENT with
-      `info.version` is not checkable here.
+      `info.version` is not checkable here. An API that only people use may go
+      without a version, which this rule cannot tell.
     message: "`servers[].url` `{{value}}` carries no `/v<major>` segment."
     severity: error
     documentationUrl: https://opensource.zalando.com/restful-api-guidelines/#115
@@ -213,7 +214,7 @@ rules:
     description: >-
       API Versioning.md § Version Consistency: the major version must be part of
       the `x-gateway-url` extension wherever that extension is present. Shape
-      only, as above.
+      only, with the same exception as above.
     message: "`x-gateway-url` `{{value}}` carries no `/v<major>` segment."
     severity: error
     documentationUrl: https://opensource.zalando.com/restful-api-guidelines/#115
