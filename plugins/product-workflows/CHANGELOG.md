@@ -5,6 +5,69 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.113.0] — 2026-12-24
+
+Install with `workflows-core` 1.149.0 and `dev-workflows` 4.81.0, **on every machine that shares a specs repository, before a proposal is priced on any of them**. From the full review; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading, and the script and command lines were run on scratch repositories.
+
+**Before the first programme proposal after this update, price every slice again.** In this order:
+
+1. Update the three plugins together, on every machine that shares the specs repository.
+2. Price each slice again with `/product-workflows:prd-proposal`, and merge each. Merge the first before you price the second: the first run may ask which share of a week a part-time role works, and that changes the profile all of them are priced under. The hours stay as they were unless something they rest on has changed. What the new rules alone change is listed as that.
+3. Only then run `/product-workflows:brd-proposal`.
+
+Hardly any proposal an earlier release wrote can be included in a programme as it stands: the script reads the readiness tier at the top and five tables in one fixed form, and no earlier release was told to write them so. In place of a new pricing you can mend one by hand and merge that: add `readiness_tier: <n> · <name>` to the frontmatter at its top where it is missing, and bring its five tables into the new form: `plugins/product-workflows/references/proposal-format.md` §4.1 in the repository has it, and `/product-workflows:brd-proposal` names each table it cannot read, with the line.
+
+**What you will see once:** every programme proposal reads as out of date. So does the proposal of a PRD whose Epics have specifications, whose specifications are named as inputs the earlier release did not record. A changed profile makes every proposal priced before it read as out of date. The next versions your customers get carry a row in the list of changes for the new form and one for rounding, and a programme's also corrects its count of priced requirements and takes back the release campaign it had added over the slices' own.
+
+**Where a proposal reads as out of date because a file was "removed" that is still there, that machine has an older release.** Update it, and do not price again there: the customer would get a revision each time.
+
+### Changed
+
+**`/prd-proposal`, one part of a BRD, or a PRD of its own**
+
+- **It shows you the hours once, by package and role, before it writes anything**, and you can correct a package. The document prints your reason to the customer, in your words. Later revisions carry the difference you set, also under `--redo`, and show it to you each time, to keep, change or take back (P10-13, question 32).
+- **It names each requirement the hours leave out, with the reason.** There are two reasons only: something about it is not decided or not described yet, or somebody else does the work. One of the first kind you can have priced on a figure of your own. It is graded Low, and the customer reads that you set it. Once the open thing is settled, the next run prices it itself (P10-13).
+- **It offers to stop where nothing it priced has changed** since the last proposal, and its figures hold. `--redo`, `--profile` and `--baseline` skip that question (review of P10).
+- **It asks which version the customer has** where the proposal in your folder is not the merged one. That one is archived, and the list of changes is written against it. A draft nobody was sent is overwritten. The version an earlier run put into `revisions/` is offered too, and a folder without git is asked about as well (P10-10, question 33, review of P10).
+- **A PRD whose every Epic has a merged specification counts as fully specified** (P10-16, question 34).
+- **A new revision keeps the numbers of its packages and drivers.** One that is gone stays, marked `Withdrawn`, with the reason. `--redo` works the figures out again and still lists each that moved (P10-11, P10-12). A requirement your customer withdrew is listed as a re-estimate, not as a correction of ours (review of P10).
+- At tier 1 on a slice of a BRD it names the command that raises the tier (P10-26). It no longer offers to price another slice whose proposal waits on a branch, and names the branch (review of P10).
+- The short document for the customer gives the range, every part of the sum, and each requirement that has no price.
+
+**`/brd-proposal`, the whole programme**
+
+- **It says of every requirement what became of it**: priced, not priced, withdrawn or rejected, deferred, in a slice left out, not yet placed, or not readable. A script counts them. Each one that is not priced stands with its words and the reason. Each one that another replaced is named with the one in its place. Until now a requirement a slice had dropped could be called priced (P10-1, P10-15).
+- **Where a requirement was withdrawn, deferred or reworded after its slice was priced, a note says that its hours are still in the price** (P10-1). Beside a slice you include though its inputs have moved, a note says which (review of P10).
+- **It no longer adds a release campaign over the slices' own.** Each slice's test and release stay in its line, and the programme adds only the work that goes across slices. A programme with one included slice has none for designing across, joining or releasing together (CE2-1).
+- **It asks you about work two slices seem to share**, quoting both. What is the same work is counted once, and what comes off has a line of its own. A later run takes your answers over and prints them; `--redo` asks again (P10-2, P10-3).
+- **It asks which version the customer has**, as `/prd-proposal` does (P10-10, question 33).
+- **It finds a slice's proposal that waits on a branch**, a colleague's just pushed too, names the branch, and recommends merging it. It used to call that slice unpriced. Where the merged proposal is out of date, it looks for a newer one on the branches before it recommends pricing the slice again. A branch deleted without a merge counts for nothing, and the run says so (P10-17, review of P10).
+- **It asks whether to keep a slice of which nothing the customer asked for counts as priced**, since its hours stay in the total (review of P10).
+- It names a slice without a PRD, with what that slice needs first, and no longer offers a run that stops (P10-20). With every slice left out it stops (P10-6). A slice that was carved and is not merged yet can be left out (P10-7).
+- Its short document gives the parts of the total, the total itself and its range, and names each requirement that has no price yet. The long one shows each slice's hours by grade and its largest cost driver in words, read from that slice's own proposal (P10-4, P10-5).
+
+**Both**
+
+- **A proposal says so itself while its review has not ended.** Both documents carry `draft: true` at the top until then. A run that was cut off no longer leaves a file the next run calls finished, or that `/brd-proposal` recommends for merging. One that somebody merged all the same is priced again before a programme can include it (review of P10).
+- **A script adds up the tables of a proposal that hold the hours**, before the review and after the last edit. Nothing is handed off while a figure disagrees (P10-14, P10-19, P10-22, P10-23).
+- **The documents speak the customer's words.** They name no command and none of the plugin's own terms, give each id its words, and open the list of requirements with a key. Both name your firm and the customer, and the programme's say what a slice and a PRD are (P10-9, P10-21, P10-24).
+- **A slice can be priced before the last one's pull request is merged.** The run finds the proposal profile on the branch where it waits, and shows it to you as it always does, in place of asking for every field again. It names another branch that holds a different one (P10-8).
+
+**`/epics` and `/specify`**
+
+- **`/epics` asks you before an Epic departs from an architecture Rule.** The question comes before the style check and the review, once for each departure however many Epics make it. It quotes the Rule and says what keeping it would change. *Keep the Rule* changes the Epics. An Epic of this run that is left with nothing to cover is taken back, its draft removed, and the question says so; one that stood before is never removed. *Depart from it* records your reason in them for the architect, and the pull request lists it. One the review finds is asked about too. Until now the writer recorded a departure itself, and you saw it in the report. An Epic an older release drafted can hold a departure nobody was asked about; it is read as chosen (review of D3-2).
+- `/specify` does not ask again about a departure its Epic records (review of D3-2).
+
+### Fixed
+
+- A proposal can no longer be left cut short where the write of its record is cut off, and the record's temporary file is removed (P10-28, P10-29).
+- That you included a slice against the run's advice is said in your report alone. The customer's document says only which of its inputs have moved (P10-25).
+- The review sees where a question the customer has not answered yet is missing from the proposal (P10-18).
+- A finding whose second check settled nothing is no longer evidence for a price (review of the demo route).
+- The pages of both commands name the question each Low package brings (P10-27).
+
 ## [3.112.3] — 2026-12-24
 
 Documentation only. Needs nothing from the other plugins' releases.

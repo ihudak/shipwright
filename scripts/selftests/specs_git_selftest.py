@@ -32329,7 +32329,7 @@ exit 3
 
         # k_gate_nonstop_print (R-AP, R-AQ, NB5): at a site that reads a stopping row without stopping, a stop the run
         # goes on past prints none of its own lines -- require-on-main's frame, which says the run stopped before
-        # reading its input (phase-handoff §3.7's six), and branch-check's stop line, which names a move of the run's
+        # reading its input (phase-handoff §3.7's eight), and branch-check's stop line, which names a move of the run's
         # own checkout (§6.3's two) -- and every other line of the call's print; by hand, a repair that moved HEAD
         # still says so; a return such a site goes on past and stops on later in the same phase prints its frame then
         # (/brd-reconcile's Phase 0 gate on its most recent prompt), never once a repair taken since may have moved the
@@ -32344,7 +32344,7 @@ exit 3
         # paths or that the clone cannot tell -- never by its finding, and Phases 12 and 14 name what clears such a
         # dependent, the branch a re-run starts on holding what the default branch changed there. PH words each rule
         # first; the skill's *What a call returns* and its branch-check JSON note, and /brd-reconcile's sites keep them
-        NONSTOP_PH = "**None of the six prints the frame of a return it goes on past.**"
+        NONSTOP_PH = "**None of the eight prints the frame of a return it goes on past.**"
         NONSTOP_PH_RULE = "it prints every other line of the call's `print`"
         BYHAND_PH = ("where its repair's switch moved HEAD off another branch it prints the line §4.4 gives a `--repair` "
                      "call for that")
@@ -32366,7 +32366,7 @@ exit 3
                      "call's `state`")
         STATE_PH = "state: <the finding of each stop §6.1 made, alone, or null>"
         NONSTOP_SKILL = ("save a stop your command's text goes on past, at a site that reads a stop without stopping: a "
-                         "`require-on-main` stop at one of `workflows-core:phase-handoff` §3.7's six, or a `branch-check` "
+                         "`require-on-main` stop at one of `workflows-core:phase-handoff` §3.7's eight, or a `branch-check` "
                          "stop at one of its §6.3's two; and a `require-on-main` stop your command's text makes in its "
                          "own words, after writing a file of its own in the run (§4.4 there). There print every entry of "
                          "`print` but that stop's own")
@@ -32409,9 +32409,9 @@ exit 3
         def nonstop_problems(skill_text, ph_text, cmd_text):
             problems = []
             s37 = ph_text[ph_text.find("### 3.7 "):ph_text.find("\n## 4.")]
-            six = s37.find("**Six callers read a stopping row without stopping, by design.**")
+            eight = s37.find("**Eight callers read a stopping row without stopping, by design.**")
             rule = s37.find(NONSTOP_PH)
-            if not (0 <= six < rule and NONSTOP_PH_RULE in s37[rule:]):
+            if not (0 <= eight < rule and NONSTOP_PH_RULE in s37[rule:]):
                 problems.append("phase-handoff §3.7 does not keep a stopping row's other lines and withhold its frame")
             if BYHAND_PH not in s37[max(rule, 0):]:
                 problems.append("phase-handoff §3.7's by-hand path says nothing of HEAD after a switching repair")
@@ -32506,7 +32506,7 @@ exit 3
                 ("the skill's forms", skill.replace(FORMS_SKILL, "in most of its forms, names a merge or a switch of "
                                                                   "your run's own checkout"), ph, reconcile,
                  "which forms of a branch-check stop"),
-                ("PH words no rule", skill, ph.replace(NONSTOP_PH, "**Each of the six prints its frame.**"), reconcile,
+                ("PH words no rule", skill, ph.replace(NONSTOP_PH, "**Each of the eight prints its frame.**"), reconcile,
                  "withhold its frame"),
                 ("the rule outside 3.7", skill, ph.replace(NONSTOP_PH, "").replace("### 4.4 ", NONSTOP_PH + "\n\n### 4.4 "),
                  reconcile, "withhold its frame"),

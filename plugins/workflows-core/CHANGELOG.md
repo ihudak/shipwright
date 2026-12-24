@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.149.0] — 2026-12-24
+
+With `product-workflows` 3.113.0 and `dev-workflows` 4.81.0: install the three together. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
+
+**None of this has been run live.** The texts were traced by reading.
+
+### Changed
+
+- **In `/epics` and `/implement`, too, a departure from an architecture Rule is recorded only on your answer.** The question is the one `/design`, `/specify` and `/update-spec` ask since 1.145.0. While `/implement` writes code, it asks as it asks any other decision (review of D3-2).
+- **`/prd-proposal` and `/brd-proposal` may go on where the handoff gate stops others**: to read a proposal profile, or to learn that a slice's proposal waits on a branch (P10-8, P10-17).
+- The next steps after a proposal name the command that raises the tier at tier 1 too, never a pricing run for a slice whose proposal only waits to be merged, on whatever branch, and none for a slice that has no merged PRD (P10-20, P10-26, review of P10).
+
+### Fixed
+
+- The rule on the temporary file a cut-off write can leave names the proposal script's too. Such a file is not committed, and was not before (P10-28).
+
 ## [1.148.1] — 2026-12-24
 
 On its own; nothing breaks where one side lags.
