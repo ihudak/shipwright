@@ -1772,7 +1772,7 @@ offers to ground a child still claiming nothing.
 
 ## Phase 5 — Write `slices.md`
 
-Write `<BRD-dir>/slices.md` in the layout `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §7 fixes — its frontmatter (`kind: slices`, `key:` this BRD's key), then one `##` heading per block type below, in this list's order, each block under its own heading. The layout is structural only: no script parses the file, `/product-workflows:brd-package` reads the slice keys under `## Slices` for its known-key set, and every other reader reads the blocks as prose. **A `slices.md` without `kind: slices` frontmatter is a legacy file** (§7 there): the reconcile path below edits it in place without converting it — deleting a removed slice's block wherever it stands and appending each new block as prose at the end — and only a full write of this phase writes the layout.
+Write `<BRD-dir>/slices.md` in the layout `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §7 fixes — its frontmatter (`kind: slices`, `key:` this BRD's key), then one `##` heading per block type below, in this list's order, each block under its own heading. The layout is structural only: no script parses the file, and every reader reads the blocks as prose. **A `slices.md` without `kind: slices` frontmatter is a legacy file** (§7 there): the reconcile path below edits it in place without converting it — deleting a removed slice's block wherever it stands and appending each new block as prose at the end — and only a full write of this phase writes the layout.
 
 **A full write keeps what earlier runs recorded of the slices and the deferrals that still stand**,
 since readers take a slice's key and a deferral's reason from here. Read the file on disk first, and
