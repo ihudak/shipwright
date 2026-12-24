@@ -31152,10 +31152,15 @@ exit 3
               "i_move_taken_own: a file the user deleted is brought back (%r)" % c.git("status", "--porcelain"))
         c = cut_off("moves-pull", "origin/main~1")
         c.git("checkout", "HEAD", "--", "b/two.md", "README.md")
-        r = sb.git_bounded(c.path, 20, "merge-file", "-h")
+        once = os.path.join(base, "serve-once.sh")  # origin answers the pull's fetch, and not the checkout's after it
+        with open(once, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\n[ -e '%s.served' ] && exit 1\n: > '%s.served'\nexec git upload-pack \"$@\"\n" % (once, once))
+        os.chmod(once, 0o755)
+        c.git("config", "remote.origin.url", "file://" + up.path)
+        c.git("config", "remote.origin.uploadpack", once)
         r = sb.git_bounded(c.path, 20, "pull", "--ff-only", "--no-rebase", "origin", "main")
-        check(r.returncode != 0 and c.git("status", "--porcelain") == "", "i_pull_taken: a pull that failed left files away (%r)"
-              % c.git("status", "--porcelain"))
+        check(r.returncode != 0 and os.path.exists(once + ".served") and c.git("status", "--porcelain") == "",
+              "i_pull_taken: a pull that failed left files away (%d, %r)" % (r.returncode, c.git("status", "--porcelain")))
         said = raised(lambda: sb._restore(c.path, res, "--source=origin/main", "--worktree"))
         check(said is not None and worktree(c, res) == "one\n", "i_restore_empty: an empty file is left (%r)" % said)
         os.unlink(os.path.join(c.path, res))

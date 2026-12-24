@@ -339,7 +339,7 @@ holds, `sort -z` orders them, and `tr` prints a line feed inside a name as `?` b
 becomes a line's end, so a name holding a line feed is still one line and moves no other folder's
 place — or, for a folder only `<default-ref>` holds, `entry <n> of the default branch's listing of
 <P>'s folders`, among the lines its `git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -d
---name-only "<default-ref>" -- "./<P>/"` prints — and gives the remedy: `rename it into
+--name-only "<default-ref>" -- "./<P>/" 2>/dev/null` prints — and gives the remedy: `rename it into
 workflows-core:addressing §2's class — letters, digits and combining marks of any script and
 . _ @ + -, first a letter, a digit or _, no .. — or move it out of <P>`. **Whether it may be an
 Epic folder** — one holding an `epic.md` — is read off a listing of `<P>`'s files, compared as text,
@@ -347,7 +347,7 @@ its name entering no command: in the checkout, a line of
 `(cd "$SPECS_PATH" && find "./<P>" -mindepth 2 -maxdepth 2 -type f -name epic.md -print0) 2>/dev/null | tr '\n\0' '?\n'`
 that is, whole, `./<P>/<its name>/epic.md`, `<its name>` as the listing of `<P>`'s folders printed
 it; on `<default-ref>`, a line of
-`git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -r --name-only "<default-ref>" -- "./<P>/"`
+`git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -r --name-only "<default-ref>" -- "./<P>/" 2>/dev/null`
 that is, whole, `<P>/<its name>/epic.md`. A folder no such line names holds no `epic.md` either
 listing can show, and a caller that says what it leaves out for an Epic leaves it out of that.
 **Whether it may be a slice** — for a caller listing a BRD folder's subdirectories, one holding a

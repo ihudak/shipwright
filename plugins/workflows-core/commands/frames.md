@@ -349,14 +349,19 @@ there.** `<default-ref>` is the ref `${CLAUDE_PLUGIN_ROOT}/references/specs-repo
 Test each index Phase 2 wrote, by its path relative to `$SPECS_PATH`, written with the leading `./`
 that `phase-handoff`'s *Every `<ref>:` object name below is written `<ref>:./<path>`* rule requires
 (without it a specs tree inside a larger repository reads every index as absent, and the handoff
-would fire on an unchanged re-run): it is **absent** where
-`git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>"` fails, and otherwise **differs** by the
-worktree test the consumer gate, `require-on-main`, makes: where
-`git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints nothing,
-`git -C "$SPECS_PATH" diff --quiet <default-ref> -- "./<path>"` exits 1, and where it prints the
+would fire on an unchanged re-run). **Each read below is made by
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH"`, with `2>/dev/null` after it**
+(`${CLAUDE_PLUGIN_ROOT}/references/read-only-repos.md` §9): it runs no program the repository's
+configuration names, and none of git's own message is shown. The index is **absent** where
+`ls-tree --name-only "<default-ref>" -- "./<path>"` exits 0 and prints nothing, and otherwise
+**differs** by the worktree test the consumer gate, `require-on-main`, makes: where
+`ls-files --others -- "./<path>"` prints nothing,
+`diff --quiet "<default-ref>" -- "./<path>"` exits 1, and where it prints the
 path `test -h "$SPECS_PATH/<path>"` exits 0 — a symbolic link, whatever it points at — or
-`git -C "$SPECS_PATH" hash-object -- "<path>"` prints other than
-`git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints. `diff --quiet`
+`hash-object -- "<path>"` prints other than
+`rev-parse --verify --quiet "<default-ref>:./<path>"` prints. **Any other exit of one of these reads
+is no answer**, 125 among them, as on a file a filter such as git-lfs covers: the index then counts as
+differing, so the handoff is offered, never skipped on a read that failed. `diff --quiet`
 alone cannot see an index that is untracked: it exits 0 for a path in neither the ref nor the
 index, which the absent test catches first and would otherwise read as already on the default
 branch, and 1 for an untracked copy of the ref's whatever its bytes, which the blob test reads
