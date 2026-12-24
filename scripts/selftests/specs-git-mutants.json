@@ -928,6 +928,14 @@
     "fails": "redact-url: --undo leaves a session file the run removed"
   },
   {
+    "id": "gate_g_env_line_bytecode",
+    "group": "gate",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if sys.dont_write_bytecode:",
+    "new": "    if False:",
+    "fails": "g_env_line_bytecode:"
+  },
+  {
     "id": "gate_g_env_line_unknown",
     "group": "gate",
     "file": "plugins/workflows-core/scripts/specs-git.py",
@@ -2635,8 +2643,8 @@
     "id": "end_end_not_acted_line",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        if isinstance(entry, dict) and entry.get(\"answer\") == 1 and not entry.get(\"acted\") and entry.get(\"paths\"):",
-    "new": "        if False:",
+    "old": "            if entry.get(\"answer\") == 1 and not entry.get(\"acted\"):",
+    "new": "            if False:",
     "fails": "end_not_acted_line:"
   },
   {
@@ -3187,8 +3195,8 @@
     "id": "end_end_later_declined_line",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
-    "new": "        elif False:",
+    "old": "            elif entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
+    "new": "            elif False:",
     "fails": "end_later_declined_line:"
   },
   {
@@ -3203,24 +3211,64 @@
     "id": "end_end_later_reanswered",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
-    "new": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3):",
+    "old": "            elif entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
+    "new": "            elif entry.get(\"answer\") in (2, 3):",
     "fails": "end_later_reanswered_no_line:"
   },
   {
     "id": "end_end_later_declined_unrenderable",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            paths, clause = entry.get(\"paths\"), lines.PH_T.get(\"hand.next.\" + str(entry.get(\"class\")))",
-    "new": "            paths, clause = entry.get(\"paths\"), lines.PH_T[\"hand.next.\" + str(entry.get(\"class\"))]",
+    "old": "        except Exception:  # an entry this cannot render",
+    "new": "        except AttributeError:",
     "fails": "end_later_declined_unrenderable:"
+  },
+  {
+    "id": "end_end_owed_unrenderable_record",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    for label, entry in consent.items() if isinstance(consent, dict) else ():",
+    "new": "    for label, entry in (consent or {}).items():",
+    "fails": "end_owed_unrenderable: handoff_consent"
+  },
+  {
+    "id": "end_end_owed_unrenderable_mixed",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    except ValueError:  # an absolute path beside a relative one",
+    "new": "    except KeyError:",
+    "fails": "end_owed_unrenderable: four paths, one absolute"
+  },
+  {
+    "id": "end_e_head_branch_tag",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    ref = sb.text(r) if r.returncode == 0 else \"\"",
+    "new": "    ref = \"refs/heads/\" + sb.text(sb.git(root, \"symbolic-ref\", \"--short\", \"-q\", \"HEAD\", check=False)) if r.returncode == 0 else \"\"",
+    "fails": "e_head_branch_tag: the only branch"
+  },
+  {
+    "id": "end_e_resolve_narrowed",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        done = sb.fetch(root, CAP, \"--no-tags\", \"origin\", \"+%s:%s\" % (mine, theirs), refs=(\"HEAD\", mine, theirs))",
+    "new": "        done = sb.fetch(root, CAP, \"origin\", name, refs=(\"HEAD\", mine, theirs))",
+    "fails": "e_resolve_narrowed: narrowed: origin/main"
+  },
+  {
+    "id": "end_e_resolve_narrowed_tags",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        done = sb.fetch(root, CAP, \"--no-tags\", \"origin\",",
+    "new": "        done = sb.fetch(root, CAP, \"origin\",",
+    "fails": "e_resolve_narrowed: narrowed: the fetch brings a tag"
   },
   {
     "id": "end_end_later_declined_old_record",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
-    "new": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is not False:",
+    "old": "            elif entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
+    "new": "            elif entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is not False:",
     "fails": "end_later_declined_old_record:"
   },
   {

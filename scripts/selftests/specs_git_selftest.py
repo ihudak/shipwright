@@ -3371,6 +3371,9 @@ def selftest(groups=None):
         spread = three + ["specifications/PRD-A-2-y/defects.md"]
         check(lines.artifacts(spread) == "4 files under specifications", "l_artifacts: four spanning specifications/ (%r)"
               % lines.artifacts(spread))
+        mixed = three + ["/elsewhere/x.md"]
+        check(lines.artifacts(mixed) == ", ".join(mixed), "l_artifacts: an absolute path among them, no directory holding "
+              "every one: each is named (%r)" % lines.artifacts(mixed))
 
         # l_fix_lines: every §5 Fix part, rendered with its values, is commands only -- no #, no quote left open: this
         # static check is what guards a paste into an interactive zsh, which does not read # as a comment unless
@@ -3815,6 +3818,17 @@ def selftest(groups=None):
             check(got.startswith("Environment: SPECS_PATH=%s (origin %s), " % (real(repo.path), want))
                   and "FAKE0000" not in got,
                   "g_env_line_unknown: the block reads %s for %s with the helper at %s (%r)" % (want, repo.path, root, got))
+
+        # g_env_line_bytecode: a run made with -B writes no bytecode beside the scripts, by the line's child either
+        # (START-PYCACHE)
+        copied = os.path.join(tmp, "env-copied")
+        shutil.copytree(HERE, os.path.join(copied, "scripts"), ignore=shutil.ignore_patterns("__pycache__"))
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX")}
+        subprocess.run([sys.executable, "-B", os.path.join(copied, "scripts", "specs-git.py"), "--specs", plain.path, "start",
+                        "--command", "/idea"], env=dict(env, SPECS_PATH=plain.path, CLAUDE_CODE_SESSION_ID="env-copied",
+                                                        HOME=copied), stdout=subprocess.PIPE, check=True)
+        check(not os.path.exists(os.path.join(copied, "scripts", "__pycache__")),
+              "g_env_line_bytecode: a start made with -B writes __pycache__ beside the script")
 
         # g_unset
         got = gate("")
@@ -5531,6 +5545,46 @@ def selftest(groups=None):
         check(resolve_default(loc.path, False)["default"] == "master", "e_resolve_default: then master")
         loc.git("branch", "-m", "master", "work")
         check(resolve_default(loc.path, False)["default"] == "work", "e_resolve_default: then the current branch")
+
+        # e_head_branch_tag: symbolic-ref --short gives heads/<branch> where a tag has the branch's name (HEAD-BRANCH-TAG)
+        loc.git("tag", "work")
+        check(resolve_default(loc.path, False) == {"default": "work", "default_ref": "refs/heads/work", "remote": "none",
+                                                   "offline": False}, "e_head_branch_tag: the only branch, with a tag of its name, is "
+              "not named as it stands (%r)" % resolve_default(loc.path, False))
+        loc.git("switch", "-q", "-c", "heads/work")
+        check(_head_branch(loc.path) == "heads/work", "e_head_branch_tag: a branch whose own name starts heads/ is named in full")
+        loc.git("switch", "-q", "--detach")
+        check(_head_branch(loc.path) is None, "e_head_branch_tag: a detached HEAD is on no branch")
+        loc.git("symbolic-ref", "HEAD", "refs/tags/work")
+        check(_head_branch(loc.path) is None, "e_head_branch_tag: HEAD naming a ref that is no branch is on no branch")
+        r, env = world(tmp, "e-head-tag")
+        r.git("tag", "main")
+        got = cli("--specs", r.path, "start", "--command", "/idea", "--key", "ACME-1", env=env)
+        check(got.get("branch") == "main" and got.get("print") == [env_line(r.path)],
+              "e_head_branch_tag: a start on the default branch, with a tag of its name, takes it for another's branch (%r)" % got)
+
+        # e_resolve_narrowed: a clone whose refspecs leave the default branch out, and an origin with a tag of its name,
+        # each have the fetch bring origin/<default> up to date; it brings no tag (NARROWED-SPECS)
+        for name, narrow in (("narrowed", True), ("tagged", False)):
+            r, env = world(tmp, "e-resolve-" + name)
+            r.git("branch", "side")
+            r.git("push", "-q", "origin", "side")
+            other = os.path.join(tmp, "e-resolve-%s-other" % name)
+            subprocess.run(["git", "clone", "-q", r.bare, other], check=True)
+            old = r.git("rev-parse", "HEAD")
+            tip = subprocess.run(["git", "-C", other, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty",
+                                  "-m", "a teammate's"], check=True) and Repo(other).git("rev-parse", "HEAD")
+            Repo(other).git("tag", "v1")
+            Repo(other).git("push", "-q", "origin", "main", "v1")
+            if narrow:
+                r.git("remote", "set-branches", "origin", "side")
+            else:
+                Repo(other).git("push", "-q", "origin", old + ":refs/tags/main")
+            got = resolve_default(r.path, True)
+            check(got == {"default": "main", "default_ref": "origin/main", "remote": "origin", "offline": False}
+                  and r.git("rev-parse", "origin/main") == tip,
+                  "e_resolve_narrowed: %s: origin/main is not what the fetch brought (%r)" % (name, got))
+            check(r.git("tag") == "", "e_resolve_narrowed: %s: the fetch brings a tag (%s)" % (name, r.git("tag")))
 
         # e_unsafe_names: a branch name outside the safe class is never taken (DEFAULT-REF-INJECT)
         bad = "evil$(touch${IFS}PWNED)`touch${IFS}PWNED2`;x|y&z'q\"r"
@@ -8142,6 +8196,25 @@ def selftest(groups=None):
                   "template, paths that are no list -- print no Phase handoff line, the Specs repo: line all the same "
                   "(%r)" % ((got.get("_rc"), got.get("_err"), got.get("print")),))
 
+        def end_owed_unrenderable():
+            # OWED-LINES-UNGUARDED: a record edited by hand or cut short, and a producer that declared an absolute path
+            entry = {"class": "gated-stopping", "remote": "origin", "noted": None, "answer": 1, "acted": False, "at": None,
+                     "declined": []}
+            mixed = [HNEW, HD + "/a.md", HD + "/b.md", "/elsewhere/c.md"]
+            for n, consent in enumerate(([dict(entry, paths=[HNEW])], "x", 1, {"": dict(entry, paths=HNEW)},
+                                         {"": dict(entry, paths=[HNEW, 1])}, {"": dict(entry, paths={HNEW: 1})}, {"": [1]})):
+                r, env, s = hand_world("e-owed-unrenderable-%d" % n, handoff_consent=consent)
+                got = run_end(env, "/create-prd", "--started", s)
+                check(got.get("_rc") == 0 and handed(got) == [] and specs_line(got) != "",
+                      "end_owed_unrenderable: handoff_consent %r: no Phase handoff line, the Specs repo: line all the "
+                      "same (%r)" % (consent, (got.get("_rc"), got.get("_err"), got.get("print"))))
+            r, env, s = hand_world("e-owed-mixed", handoff_consent={"a": dict(entry, paths=mixed), "b": dict(entry, paths=[HNEW])})
+            got = run_end(env, "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and handed(got) == [stopped(mixed, label="a"), stopped([HNEW], label="b")]
+                  and specs_line(got) != "",
+                  "end_owed_unrenderable: four paths, one absolute, answered 1 and never acted on: the line names each, and "
+                  "the handoff after it keeps its own (%r)" % ((got.get("_rc"), got.get("_err"), got.get("print")),))
+
         def end_later_declined_old_record():
             # a record an earlier release wrote, its entries holding no later field: one whose decline that release's
             # handoff answer printed and recorded, one it recorded under --later, which recorded no decline; end reads
@@ -8167,6 +8240,7 @@ def selftest(groups=None):
                          ("end_later_declined_labelled", end_later_declined_labelled),
                          ("end_later_declined_silent", end_later_declined_silent),
                          ("end_later_declined_unrenderable", end_later_declined_unrenderable),
+                         ("end_owed_unrenderable", end_owed_unrenderable),
                          ("end_later_declined_old_record", end_later_declined_old_record)):
             case(name, fn)
 
@@ -31009,7 +31083,8 @@ exit 3
                 check(sb.blob(path, "HEAD", deep) == up.git("rev-parse", "HEAD:" + deep),
                       "i_partial_entry: an entry whose blob is missing is not named")
                 said = raised(lambda: sb._fill(path, "HEAD", "security/s/", os.path.join(base, "fill")))
-                check(said is not None and "not in this repository" in said,
+                # git before 2.45 stops at the blob in words of its own; the script then says that the clone is partial
+                check(said is not None and ("not in this repository" in said or "this is a partial clone" in said),
                       "i_partial_fill: a blob the clone lacks is read (%r)" % said)
                 new = subprocess.run(["git", "-C", path, "hash-object", "-w", "--stdin"], input=b"n\n",
                                      stdout=subprocess.PIPE, check=True).stdout.decode().strip()

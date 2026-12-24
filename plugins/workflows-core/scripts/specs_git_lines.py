@@ -1055,12 +1055,16 @@ def _shown(span, value):
 
 def artifacts(paths):
     """phase-handoff §4.1's <artifacts>: the paths comma-separated where three or fewer, else '<n> files under
-    <dir>', <dir> the nearest directory holding every path, repo-relative ('.' where that is the top level); each path
-    written by shown_path. A Shown, which fill() writes as it stands."""
+    <dir>', <dir> the nearest directory holding every path, repo-relative ('.' where that is the top level) -- or
+    comma-separated too where no directory holds them, one path being absolute against §2.9; each path written by
+    shown_path. A Shown, which fill() writes as it stands."""
     paths = [shown_path(p) for p in paths]
-    if len(paths) <= 3:
+    try:
+        common = posixpath.commonpath([posixpath.dirname(p) for p in paths]) if len(paths) > 3 else None
+    except ValueError:  # an absolute path beside a relative one
+        common = None
+    if common is None:
         return Shown(", ".join(paths))
-    common = posixpath.commonpath([posixpath.dirname(p) for p in paths])
     return Shown("%d files under %s" % (len(paths), common or "."))
 
 
