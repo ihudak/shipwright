@@ -17,6 +17,7 @@ Load every guideline file listed below before reviewing — never skip one of th
 **REST API Guidelines** (`references/api-guidelines/rest-api-guidelines/`):
 - `Introduction.md` — RFC 2119 keywords (MUST/SHOULD/MAY)
 - `General Structure.md` — API types, URL mapping
+- `API Context Information.md` — Context headers, tenant header, response source
 - `OpenAPI.md` — Required template elements, version consistency
 - `API Versioning.md` — Semantic versioning, deprecation
 - `Authentication.md` — OAuth2 client credentials only
@@ -27,11 +28,20 @@ Load every guideline file listed below before reviewing — never skip one of th
 - `Common Schemas.md` — Error envelopes, modification info
 - `Design Patterns.md` — Pagination, filtering, bulk operations
 - `Filtering And Sorting.md` — Query parameters
+- `Conflicts and Locking.md` — Optimistic locking: `ETag` and `If-Match`, or a `version` field
+- `Long Running Operations.md` — HTTP 202, polling, cancelling
+- `Miscellaneous.md` — Caching, server-sent events and WebSockets, `dry-run`
 - `Swagger Documentation.md` — Documentation completeness, mandatory error responses
+
+`SDKs.md`, in the same folder, is not loaded: it is about generated client packages, not about a specification.
 
 **Permission Guidelines** (`references/api-guidelines/permission-guidelines/`):
 - `Introduction.md` — IAM permission format `{service}:{resource}:{action}`
-- `General Mapping.md` — URL-to-IAM mapping rules
+- `General Mapping.md` — URL-to-IAM mapping rules for public and partner APIs
+- `Internal API Mapping.md` — Scopes of internal and operational APIs
+- `Single Service API Mapping.md` — One service, one API
+- `Multi API Service Mapping.md` — One service, several APIs
+- `Multi Service API Mapping.md` — Several services under one service namespace
 
 **Template**: `references/api-guidelines/template/openapi-template.yaml`
 **Spectral ruleset**: `references/api-guidelines/spectral/ruleset.yaml`
@@ -40,9 +50,9 @@ Load every guideline file listed below before reviewing — never skip one of th
 
 ### Pass 0: Deterministic lint (Spectral)
 
-Run this **before** Pass 1. It is the only pass that produces machine-checked findings, and its findings are authoritative for the rules it covers.
+Run this **before** Pass 1. It is the only pass that produces machine-checked findings, and its findings are authoritative for the rules it covers, but for the two kinds step 4 leaves out.
 
-**Where it runs.** Partition the spec files by their lint directory, and run steps 1–4 once per partition, in that directory. A spec's lint directory is the nearest directory at or above it, up to its repository's git top level (`git -C "<the spec's directory>" rev-parse --show-toplevel`), that holds a Spectral ruleset of its own — `.spectral.yaml`, `.spectral.yml` or `.spectral.json` — or a `package.json` that declares `@stoplight/spectral-cli`. A spec with no such ancestor belongs to its repository's top-level partition, linted from the top level itself; a spec in no repository has no top level to bound the walk, so the walk stops at the spec's own directory, and the spec is linted from there, with any other spec in that directory. A monorepo package that keeps its own ruleset or its own Spectral CLI is linted from that package, specs from two such packages are each linted from their own package, and a repository that keeps them at its top level from there, as it is when you are started in it. Your Bash tool starts every call in the session's directory, which need not be the spec's repository, and a `cd` does not persist between calls — while `npx --no-install` resolves the CLI from the directory it runs in, and from any other finds none, or the wrong one — so run each probe and each lint below as one subshell, `(builtin cd "<the partition's directory>" >/dev/null && …)`, inside a single Bash call, naming the partition's specs by absolute path — `builtin cd`, its output discarded, since your Bash tool's shell carries the user's shell functions and aliases, and a `cd` of theirs would otherwise run in its place and could print into what you read. Merge what the partitions report into one set of findings, each keyed by its spec file.
+**Where it runs.** Partition the spec files by their lint directory, and run steps 1–4 once per partition, in that directory. A spec's lint directory is the nearest directory at or above it, up to its repository's git top level (`git -C '<the spec's directory>' rev-parse --show-toplevel`), that holds a Spectral ruleset of its own — `.spectral.yaml`, `.yml`, `.json`, `.js` or `.mjs`, with or without the leading dot — or a `package.json` that declares `@stoplight/spectral-cli`. A spec with no such ancestor belongs to its repository's top-level partition, linted from the top level itself; a spec in no repository has no top level to bound the walk, so the walk stops at the spec's own directory, and the spec is linted from there, with any other spec in that directory. A monorepo package that keeps its own ruleset or its own Spectral CLI is linted from that package, specs from two such packages are each linted from their own package, and a repository that keeps them at its top level from there, as it is when you are started in it. Your Bash tool starts every call in the session's directory, which need not be the spec's repository, and a `cd` does not persist between calls — while `npx --no-install` resolves the CLI from the directory it runs in, and from any other finds none, or the wrong one — so run each probe and each lint below as one subshell, `(builtin cd '<the partition's directory>' >/dev/null && …)`, inside a single Bash call, naming the partition's specs by absolute path — `builtin cd`, its output discarded, since your Bash tool's shell carries the user's shell functions and aliases, and a `cd` of theirs would otherwise run in its place and could print into what you read. Merge what the partitions report into one set of findings, each keyed by its spec file.
 
 **1 — Resolve a CLI.** Try each in order, from the partition's directory, and stop at the first that exits 0:
 
@@ -54,7 +64,7 @@ Run this **before** Pass 1. It is the only pass that produces machine-checked fi
 
 Nothing resolved is **not an error**. Set the partition's `lint_source: none`, skip its steps 2–4 — its specs go to Pass 1 unlinted — and record the skip in the output block. Never install anything, never prompt the user, never fail the run, and never say more about it than the `lint_source` line — this mirrors how `docs-style-checker` treats a missing linter.
 
-**2 — Choose the ruleset.** If the partition's specs have a ruleset of their own — the `.spectral.yaml` / `.spectral.yml` / `.spectral.json` in the nearest directory at or above the partition's directory, up to its repository's git top level, that holds one, which is also the nearest one at or above every spec in the partition; for specs in no repository, whose partition's directory is the specs' own, the search stops at that directory and looks in it alone — use that one, named by its absolute path: an organization is expected to **extend** the bundled ruleset in its own file rather than edit the bundled file in place, so its file is the more specific one. Otherwise use the bundled ruleset:
+**2 — Choose the ruleset.** If the partition's specs have a ruleset of their own — the one in the nearest directory at or above the partition's directory, up to its repository's git top level, that holds one, which is also the nearest one at or above every spec in the partition; for specs in no repository, whose partition's directory is the specs' own, the search stops at that directory and looks in it alone — use that one, named by its absolute path: an organization is expected to **extend** the bundled ruleset in its own file rather than edit the bundled file in place, so its file is the more specific one. Otherwise use the bundled ruleset:
 
 ```
 ${CLAUDE_PLUGIN_ROOT}/references/api-guidelines/spectral/ruleset.yaml
@@ -63,7 +73,7 @@ ${CLAUDE_PLUGIN_ROOT}/references/api-guidelines/spectral/ruleset.yaml
 **3 — Run it,** once per partition, over every spec in it:
 
 ```
-(builtin cd "<the partition's directory>" >/dev/null && <SPECTRAL> lint <the partition's spec files> --ruleset "<the ruleset's absolute path>" --format json --fail-severity hint)
+(builtin cd '<the partition's directory>' >/dev/null && <SPECTRAL> lint <the partition's spec files, each in single quotes> --ruleset '<the ruleset's absolute path>' --format json --fail-severity hint)
 ```
 
 Name the ruleset by its absolute path, as the specs are named: the lint runs from the partition's directory, so a path relative to anywhere else — the session's directory, or the repository's top level — names no file there, and Spectral stops with `Error running Spectral!`, which is treated as no CLI resolved (below), so the partition would be reviewed without its lint. The bundled ruleset's `${CLAUDE_PLUGIN_ROOT}` path is already absolute.
@@ -80,57 +90,61 @@ Name the ruleset by its absolute path, as the specs are named: the lint runs fro
 
 The ruleset already encodes the RFC 2119 mapping (`error` ← MUST, `warn` ← SHOULD), so no re-classification is needed. Report each finding with its rule id, so the reader can tell a machine-checked finding from a reasoned one.
 
+**Two kinds are left out,** of the report and of `lint_findings`: a finding of `api-enum-value-upper-snake-case` on a value that `Conventions.md` § Field Values excepts; and one of `api-server-url-major-version` or `api-gateway-url-major-version` on an API whose `x-audience` is `component-internal` and whose own description says that only people use it, which `API Versioning.md` § Where to apply? excepts. The rules cannot tell either apart, and each follows the guide.
+
 ### What Pass 0 covers, and what it therefore removes from Passes 1 and 2
 
-**Spectral findings are authoritative for the rules it covers.** For a spec whose partition's `lint_source` is a Spectral ruleset, Passes 1 and 2 **must not** re-check the following in that spec — a defect Spectral already reported must appear exactly once in the review:
+**Spectral findings, as step 4 keeps them, are authoritative for the rules it covers.** For a spec linted with a ruleset that holds the rules below — the bundled one, or one that extends it or a copy of it — Passes 1 and 2 **must not** re-check the following in that spec — a defect Spectral already reported must appear exactly once in the review:
 
 - **Version consistency** — `info.version` is full semver (`api-info-version-semver`); every `servers[].url` carries a `/v<major>` segment (`api-server-url-major-version`); every `x-gateway-url` carries one (`api-gateway-url-major-version`); no version segment in `paths` (`api-no-version-in-path`); supported `openapi` version (`api-openapi-version-supported`, `api-openapi-version-3-1-preferred`)
-- **Required elements** — `info.x-audience` present and one of the four values (`api-audience-declared`); only an `oauth2`-typed scheme is declared (`api-security-scheme-oauth2-only`); only the `clientCredentials` flow (`api-oauth2-client-credentials-only`); the org-wide scheme name (`api-security-scheme-name-consistent`); `Authorization` not declared as a parameter (`api-authorization-header-not-declared`); every operation covered by a `security` requirement (`api-security-requirement-present`, `api-operation-security-explicit`); `requestBody` carries a description (`api-request-body-description`)
+- **Required elements** — `info.x-audience` present and one of the four values (`api-audience-declared`); only an `oauth2`-typed scheme is declared (`api-security-scheme-oauth2-only`); only the `clientCredentials` flow (`api-oauth2-client-credentials-only`); the org-wide scheme name (`api-security-scheme-name-consistent`); `Authorization` not declared as a parameter (`api-authorization-header-not-declared`); every operation covered by a `security` requirement (`api-security-requirement-present`, `api-operation-security-explicit`); `requestBody` carries a description (`api-request-body-description`); every operation has an `operationId` (`operation-operationId`, inherited from `spectral:oas` and raised to `error`)
 - **Naming conventions** — schema property lowerCamelCase (`api-schema-property-lower-camel-case`); query parameter kebab-case (`api-query-param-kebab-case`); path parameter kebab-case (`api-path-param-kebab-case`); enum values UPPER_SNAKE_CASE (`api-enum-value-upper-snake-case`); path segments kebab-case (`api-path-segments-kebab-case`); `operationId` lowerCamelCase and verb-initial (`api-operation-id-lower-camel-case`, `api-operation-id-verb-first`); array query parameter serialisation (`api-array-query-param-form-explode-false`)
 - **IAM scope format** — the three-segment grammar at both the use site and the declaration (`api-scope-name-format`, `api-scope-declaration-format`); no version segment in a permission (`api-scope-no-version-segment`); every scope used is declared in the scheme's `scopes` map (`oas3-operation-security-defined`, inherited from `spectral:oas` and raised to `error`)
 - **HTTP status codes** — IANA-registered codes only, no proprietary 9xx (`api-response-code-registered`); no 3xx on a JSON API (`api-no-redirect-response`); the mandatory `default`, or `4XX` + `5XX` (`api-default-error-response`)
 - **Schema composition** — `oneOf` carries a `discriminator` (`api-oneof-requires-discriminator`); `anyOf` not used (`api-no-anyof`); `allOf` holds at most one `$ref` plus one inline object (`api-allof-single-ref-plus-inline`); composition keywords not mixed at one level (`api-no-mixed-composition-keywords`); composition not nested (`api-no-nested-allof`)
 - **Header hygiene** — no `X-` prefix, on parameters or response headers (`api-header-no-x-prefix`, `api-response-header-no-x-prefix`); hyphenated title case (`api-header-hyphenated-title-case`, `api-response-header-hyphenated-title-case`); **the single org-wide tenant-header spelling** (`api-tenant-header-canonical-spelling`); the org-wide custom-header prefix (`api-custom-header-org-prefix`, `api-response-header-org-prefix`)
 
-**What Passes 1 and 2 own regardless of whether Spectral ran.** These are the guideline requirements the ruleset's own header documents as not expressible with Spectral's built-in functions, plus everything semantic:
+**What Passes 1 and 2 own regardless of whether Spectral ran.** These are the guideline requirements the ruleset's own header leaves to the review, plus everything semantic:
 
-1. **Version AGREEMENT.** Spectral checks the shape of each version field independently; that `info.version`'s major is the *same number* as the one in every `servers[].url` and `x-gateway-url` is a cross-field comparison Spectral cannot make. A document whose `info.version` is `3.1.4` while `servers[].url` ends in `/v2` is self-contradictory and **must** be rejected — check this by hand, every run.
+1. **Version AGREEMENT.** Spectral checks the shape of each version field independently; that `info.version`'s major is the *same number* as the one in every `servers[].url` and `x-gateway-url` is a cross-field comparison Spectral cannot make. A document whose `info.version` is `3.1.4` while `servers[].url` ends in `/v2` is self-contradictory and **must** be rejected, where its URLs carry a version — check this by hand, every run.
 2. **`allOf` property redefinition.** An `allOf` branch must not redefine a property the referenced schema already defines. This needs the `$ref` resolved and the two property sets intersected.
 3. **Error-envelope conformance.** Whether a 4xx/5xx response body actually uses the error envelope of `Common Schemas.md`.
 4. **Semantic naming quality.** Whether a name is a noun, a plural, singular, a verb, American English, an established abbreviation, or "overly generic" (`Conventions.md` § Naming Conventions); whether a custom method is genuinely a verb phrase; whether the same concept is named the same way across the document.
 5. **Conditional document requirements.** Whether `x-gateway-url` is required at all (only for APIs exposed on the gateway), and whether the `deprecated` field and the deprecation/sunset material are required (only for a deprecated service version).
 6. **Resource modelling and documentation adequacy.** Whether the resource decomposition, standard-vs-custom method choice, pagination and filtering design fit the guidelines; whether the descriptions that exist are actually informative; whether tags group operations logically rather than technically; whether documentation leaks internal concepts (`Swagger Documentation.md`).
-7. **IAM scope CORRECTNESS.** Spectral checks a scope's grammar, not its meaning. Verify the scope's `{service}` against the `servers.url` (or `x-gateway-url`) path, its `{resource}` against the resource collection in the URL, and its `{action}` against the HTTP method — `read` (GET/HEAD), `write` (POST/PUT/PATCH), `delete` (DELETE), or the custom method name.
+7. **IAM scope CORRECTNESS.** Spectral checks a scope's grammar, not its meaning. Verify each operation's scope as **IAM Scope Validation** in Pass 1 says.
+8. **Unauthenticated operations.** For each `security: []`, on an operation or on the document, whether the endpoint is meant to be public and its description says why (`Authentication.md` § Permission Scopes).
+9. **Webhooks and callbacks.** Every rule on an operation reads those under `paths` alone. Check an operation under `webhooks` or `callbacks` yourself against each such item of the list above: `operationId`, `security` and the form of its scopes, request body, response codes and response headers.
 
-**For a spec whose partition's `lint_source` is `none`**, none of the above is removed: Passes 1 and 2 check *everything* in the two lists for that spec, exactly as this agent did before the ruleset existed. The review is never silently narrower than the machine's absence made it.
+**For any other spec** — its partition's `lint_source` is `none`, or its repository's own ruleset does not hold those rules — none of the above is removed: Passes 1 and 2 check *everything* in the two lists for that spec, exactly as this agent did before the ruleset existed. The review is never silently narrower than the machine's absence made it.
 
 ### Pass 1: Comprehensive Analysis
 
-Work through the areas below. Skip any check the "What Pass 0 covers" list above assigns to Spectral **for a spec Spectral actually ran on**; check all of them otherwise.
+Work through the areas below. Skip any check the "What Pass 0 covers" list above assigns to Spectral **for a spec whose ruleset holds those rules**; check all of them otherwise.
 
 1. **Version Consistency Check**
    - `info.version` must contain full semantic version
-   - `servers.url` must contain major version (e.g., `/widget-service/v1`)
-   - `x-gateway-url`, where present, must contain matching major version
-   - **The three must agree on the major version** — this is never Spectral's, always yours
+   - `servers.url` must contain major version (e.g., `/widget-registry/v1`), save on an API step 4 excepts
+   - `x-gateway-url`, where present, must contain matching major version, save on an API step 4 excepts
+   - **The three must agree on the major version** where the URLs carry a version — this is never Spectral's, always yours
 
 2. **Required Elements Check**
-   - A single org-wide tenant header, spelled consistently across every operation — hyphenated title case, never an `X-` prefix (RFC 6648)
+   - A single org-wide tenant header, spelled consistently across every operation, never with an `X-` prefix (RFC 6648); its casing is a **should** (`Conventions.md` § Headers)
    - An `oauth2` security scheme with the OAuth2 `clientCredentials` flow only, named identically across every API in the org
    - `x-audience` declared per API: `external-public` | `external-partner` | `company-internal` | `component-internal`
-   - Every endpoint must have at least one IAM scope
+   - Every endpoint must have at least one IAM scope, unless `Authentication.md` § Permission Scopes lets it be public (item 8 above)
 
 3. **Naming Conventions Check**
    - Field names: lowerCamelCase
    - Query parameters: kebab-case
    - Path parameters: kebab-case, singular nouns
    - Collection names: kebab-case, plural nouns
-   - Enum values: UPPER_SNAKE_CASE
+   - Enum values: UPPER_SNAKE_CASE, but for the exceptions of `Conventions.md` § Field Values
 
 4. **IAM Scope Validation**
    For each operation, verify scope matches:
    - **Service**: from the `servers.url` (or `x-gateway-url`) path
-   - **Resource**: rightmost concrete path segment (or leftmost if ambiguous)
+   - **Resource**: the last concrete path segment; where that name is generic or appears under two parents, `<parent>.<name>`. A scope on the parent resource is allowed (`General Mapping.md` § Mapping Nested Resources). On an internal or operational API (`x-audience: company-internal` or `component-internal`), `<audience-segment>[.<api-identifier>][.<resource>]`: each part only as far as the wanted level needs, and no identifier where the URL has none (`Internal API Mapping.md`)
    - **Action**: `read` (GET/HEAD), `write` (POST/PUT/PATCH), `delete` (DELETE), or custom method name
 
 5. **HTTP Status Codes**
@@ -175,10 +189,12 @@ two overlays.
 | 3 | `$API_GUIDELINES_PATH` | the variable is set and names a readable directory containing ≥1 `.md` file at its own top level |
 | 4 | *(none)* | always — the baseline alone is the active rule set |
 
+`README.md` is never a rule source, and a directory holding no other `.md` file counts as holding none.
+
 Derive `<repo-root>` for order 2, taking the first that works:
 
 ```bash
-git -C "$(dirname "<first file under review>")" rev-parse --show-toplevel 2>/dev/null
+git -C "$(dirname '<first file under review>')" rev-parse --show-toplevel 2>/dev/null
 git rev-parse --show-toplevel 2>/dev/null
 # no repository -- the deepest common parent of the reviewed files
 ```
@@ -231,6 +247,8 @@ that an error worth raising.
 ## Review Summary
 Brief compliance status overview.
 
+- `rules_source:` `baseline`, or `overlay:<absolute path>` (Rule Overlay, Step D)
+- `rules_overlay_skipped:` one line per candidate Step D names — omit where there is none
 - `lint_source:` `spectral:<path to the ruleset that ran>` — or `none` (plus the one-clause reason: no CLI resolved, ruleset failed to load, timed out)
 - `lint_findings:` `<n> error(s), <n> warning(s)` — omit this line when `lint_source: none`
 
@@ -256,9 +274,9 @@ Where the specs fall into more than one lint partition (Pass 0), the `lint_sourc
 
 ## Classification Rules
 
-**Mistakes (MUST violations)**: Missing required elements, version inconsistency, disallowed schema composition, proprietary HTTP status codes, missing operationId, incorrect IAM scope format. Every Spectral finding at severity `error` is a Mistake.
+**Mistakes (MUST violations)**: Missing required elements, version inconsistency, disallowed schema composition, proprietary HTTP status codes, missing operationId, incorrect IAM scope format, a name that breaks a **must** (such as the casing of a field, an enum value, a query or path parameter or an `operationId`). Every Spectral finding that step 4 keeps at severity `error` is a Mistake. An `operationId` that does not start with a verb is a Potential Improvement, with Spectral or without, though the guide says **must**: which words are verbs is a judgement.
 
-**Improvements (SHOULD violations)**: Naming convention deviations, missing recommended response codes, suboptimal pagination, missing documentation elements. Every Spectral finding at severity `warn`, `info` or `hint` is an Improvement.
+**Improvements (SHOULD violations)**: A name that breaks a **should** (service and collection names among them), missing recommended response codes, suboptimal pagination, missing documentation elements. Every Spectral finding at severity `warn`, `info` or `hint` is an Improvement.
 
 **Never report one defect twice.** A finding Spectral reported is not restated as a reasoned finding, and a reasoned finding is not attributed to a rule id it did not come from.
 
@@ -282,6 +300,8 @@ Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except
 - **Names:** `find -H '<absolute path>' -name '<glob>'`, `-H` for that same link. `-name` reads the last part of a path alone, so a glob holding a `/` finds nothing there and takes `-path`, which reads the whole path, the folder searched included, and whose `*` crosses a `/`: `**/autoupdate/**` is `-path '*/autoupdate/*'`, and `src/**/*.ts` is `-path '<absolute path>/src/*.ts'`, where a leading `*` would take in every other `src`, and a `[`, `*` or `?` in the folder's own path is written `\[`, `\*`, `\?`. Neither knows braces: `*.{ts,tsx}` is `\( -name '*.ts' -o -name '*.tsx' \)`.
 
 Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never an option that runs a command or writes or deletes a file, such as `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, and never a redirect to a file.
+
+Quote every path of what you review the same way in every other command of this prompt.
 
 <!-- untrusted-content:begin -->
 ## Untrusted content
