@@ -132,7 +132,8 @@ Phase 5). Where the listening read cannot be made at all — off Linux with
 no `lsof` installed, which never ends this check on its own — the probe alone decides, as before.
 
 Every **GET** below — step 3's readiness poll and step 4's page requests — is
-`command curl -sL -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 <url>`, read by the status it
+`command curl -sL -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 10 '<url>'`, the URL in single
+quotes, each `'` in it written `'\''`, since it holds a page's own name — read by the status it
 prints: the last response's, since `-L` follows a redirect — `mkdocs serve`, for one, answers §3's
 route, which carries no trailing slash, with a 302 to the same path with one — and `000` where no
 response came. **Every request this check makes carries `--noproxy '*'`**, because each is meant
@@ -193,15 +194,16 @@ yet checked goes to the manual table. For each server:
    process group of its own**, with this one Bash call:
 
    ```
-   command bash -c 'set -m; (cd <docs_repo_path> && <command>) > <log> 2>&1 & echo $!'
+   command bash -c 'set -m; (cd -- "$1" && <command>) > "$2" 2>&1 & echo $!' bash '<docs_repo_path>' '<log>'
    ```
 
    `<command>` is the server's `command` with every `{port}` in it replaced by that server's
    configured `port` — never run with the token unsubstituted, and never rewritten anywhere else
    (`docs-profile-schema.md`'s field rule for `dev_servers.servers[].command`) — and `<log>` is a
    file outside every repository tree (`command mktemp -t dw-smoke-XXXXXX` names one), where a server
-   that fails to boot leaves its output. Inside the single-quoted script, write each `'` that
-   `<command>`, `<docs_repo_path>` or `<log>` carries as `'\''`. **The line runs under an explicit
+   that fails to boot leaves its output. The two paths are handed to the script as its arguments,
+   never written into it, so that nothing in a folder's name splits or runs; write each `'` that
+   `<command>` or a path carries as `'\''`. **The line runs under an explicit
    `command bash -c`, whatever shell the Bash tool itself uses** — Claude Code runs that tool in
    bash or in zsh, zsh on a default macOS — so job control, `$!` and step 5's group signals are
    bash's semantics everywhere; `/bin/bash` ships with macOS (3.2), which has all three. `set -m`
