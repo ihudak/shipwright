@@ -311,14 +311,17 @@ nothing in the checkout — its `locate` call fetches `<default>` itself and rea
 4. **Detect a prior run, once the feature folder is settled** — here on an Epic address; on a PRD
    address after Phase 2 Step A, which can re-point it at an Epic, so that no question is asked about,
    and nothing written into, a PRD folder's `_session.md` the run will not go on from. If the folder
-   holds a `_session.md` and no finished `specification.md` (Phase 2 Step A says when one is), record that a
-   resume is available — Phase 1 step 2 asks the user resume-vs-fresh — and, before anything reads it, run
-   `workflows-core:session-hygiene` §6's *Redact the record before reading it* on it
+   holds a `specification.md` that is finished and not handed off, or a `_session.md` beside one that is
+   not finished or beside none (Phase 2 Step A says when one is either), record which, a
+   resume being available — Phase 1 step 2 asks the user resume-vs-fresh — and, before anything reads it, run
+   `workflows-core:session-hygiene` §6's *Redact the record before reading it* on that `_session.md`
    (`Skill(skill: "workflows-core:reference", args: "session-hygiene resume-environment")`), which writes
    the origin URL an earlier release recorded there over in its redacted form, printing the line it
    prints; where that call fails, §6's *Stop* follows. Where it wrote the file over — it printed the credential line — note the file's path among the run's **redacted session files**, which *Ending early* puts back on a stop. Otherwise this is a
-   fresh run; where a finished specification's `_session.md` stands there, no stage of it is left to
-   resume, so the run says so in one line, does not open it, and replaces it at its own first write.
+   fresh run; where a `_session.md` stands there beside a specification that was finished and handed
+   off, nothing of it is left to resume, so the run says so in one line, does not open it, and replaces
+   it at its own first write — never before Phase 5's *Existing specification* question is answered, a
+   gap Phase 3 records being held until then.
 
 `/specify` is **cwd-agnostic**, like `/epics` — it reads the specs tree and writes specs to
 an absolute `$SPECS_PATH`-rooted directory, so it does not require cwd to be inside either.
@@ -572,6 +575,18 @@ Use `choices` arrays; 2–4 options, and never author an "Other" option — the 
    On resume, Phase 5 begins at the first unsettled stage instead of the header, once what changed in the
    inputs since the settled stages were built on them is settled (Phase 2.5, *Record and check lineage*).
 
+   **Where step 4 recorded a specification that is finished and not handed off**, ask this instead:
+   ```
+   choices: ["Hand it off — only the handoff is left (Recommended)", "Start fresh — discard the prior session", "Cancel"]
+   ```
+   *Hand it off* goes on from the session as a resume does, and from Phase 2.5 straight to Phase 7,
+   whose checks and offer are all that is left: step 3 below, where it was not asked yet, is not asked,
+   and nothing is scanned, asked or reviewed again. What Phase 7 and the Final report name of the
+   phases left out, the review's verdict among it, is read from the specification and `_session.md`,
+   and what neither holds is named as not on record. Where Phase 2.5 names an input that changed since
+   the settled stages were built on it, the run goes on through Phases 3 to 7 as any resume does, step
+   3 asked then.
+
 3. **Repo refresh policy** (governs Phase 4's `code-scanner` dispatches) — asked **after** step 4 below
    has settled `$REPOS_PATH`, and only where step 4 did not take *Proceed without code scan*, since then
    no repository is scanned and nothing is refreshed: execute `refresh-question` (`Skill(skill: "workflows-core:reference", args: "scan-refresh refresh-question")`) with `session_repo` as that reference's §1 finds it, `asks: true` and `scan_list: unknown` — Phase 3 derives the repositories after this question, and its gate can add one. Where the session's own repository stands on a branch other than its default, it asks the four-option question, which recommends reading that repository at its default branch by ref, its checkout left where it stands, wherever the run can tell its default branch.
@@ -784,16 +799,24 @@ is the only command that writes one at all.
   such dir exists — this keeps a human-adjusted Epic dir slug from mis-displaying as ○ not-started.
   Compute each Epic's status from `/specify`'s **done-predicate** against that resolved folder.
   **A `specification.md` is finished** where its frontmatter carries `upstreams:`, which Phase 7
-  stamps once the review is over, or it is the default branch's copy (`workflows-core:phase-handoff`
-  §3.2, *Worktree matches the ref*), or only `<default-ref>` holds one; any other is a draft, left by
-  a run that stopped before its handoff. On `prd_outside` (Phase 0), where nothing is stamped, any
+  stamps once the review is over, or where, carrying none, it is the default branch's copy
+  (`workflows-core:phase-handoff` §3.2, *Worktree matches the ref*) or HEAD's copy of one
+  `<default-ref>` holds too, or where only `<default-ref>` holds one; any other is a draft, left by
+  a run that stopped before that stamp. **A finished one is not handed off** where HEAD holds neither
+  it nor the `_session.md` beside it as the folder has them — for each, `<path>` relative to `$SPECS_PATH`,
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<path>" 2>/dev/null`
+  exits 0 and prints nothing, or
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- "./<path>" 2>/dev/null`
+  exits 1 — since its run stopped at the handoff's question, or was told to leave git to the user. On `prd_outside` (Phase 0), where nothing is stamped, any
   `specification.md` in the folder is ● here, and none is finished for Phase 0 step 4:
   - **○ not started** — no `specification.md` and no `_session.md` there → selectable.
   - **◐ in progress** (resume) — a `_session.md` or a draft `specification.md` exists there, and no
     finished one → selectable
     as a resume; the per-Epic stage-level resume then runs in Phase 5 from that `_session.md`, where
-    there is one (resume *stacks* on the picker, per the shared pattern).
-  - **● done** — a finished `specification.md` exists there → shown greyed, **not** default-selectable;
+    there is one (resume *stacks* on the picker, per the shared pattern); or a finished
+    `specification.md` that is not handed off, its row saying *finished, not handed off* → selectable,
+    its handoff offered by Phase 1 step 2, never a rewrite.
+  - **● done** — a finished `specification.md` exists there, handed off → shown greyed, **not** default-selectable;
     selecting it rewrites that Epic's specification behind Phase 5's *Existing specification* guard —
     every existing copy archived first, or a stop where it is published. In the prose list, label this
     row *done — selecting it rewrites it behind an archive*, the ● rule `epic-picker` defers to.
@@ -1176,7 +1199,7 @@ rewrite it.
 
 Walk the stages in order, authoring `specification.md` live against `${CLAUDE_PLUGIN_ROOT}/references/specification-format.md`, applying the no-hard-wrap prose convention in `Skill(skill: "workflows-core:reference", args: "prose-formatting")`:
 
-1. Header + **Problem statement** — the frontmatter as `specification-format.md` § Frontmatter gives it, save `upstreams:`, an earlier copy's included; Phase 7 adds the lineage record
+1. Header + **Problem statement** — the frontmatter as `specification-format.md` § Frontmatter gives it, save `upstreams:`, an earlier copy's left out and its `accepted:` kept; Phase 7 adds the lineage record
 2. **Scope** (In/Out)
 3. **User stories** (`[Uxx]`)
 4. **Acceptance criteria** (`[ACxx]`, EARS)

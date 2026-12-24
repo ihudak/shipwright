@@ -68,8 +68,9 @@ folder** — never a status somebody declared — save for an Epic the run itsel
 this run has finished*, below):
 
 - **○ not started** — neither the command's output artifact nor its resume file is there → selectable.
-- **◐ in progress** — a resume file or a draft of the artifact exists, and no finished one → selectable as a resume.
-- **● done** — the artifact is there, finished → shown greyed and not default-selectable; selecting it does what
+- **◐ in progress** — a resume file or a draft of the artifact exists, and no finished one → selectable as a resume;
+  or a finished one that is not handed off → selectable, for its handoff.
+- **● done** — the artifact is there, finished and handed off → shown greyed and not default-selectable; selecting it does what
   the command's own ● rule says — `/specify` rewrites the specification behind an archive, and stops on a
   published one. For `/implement` and `/dev-workflows:fix` the artifact is a record — an `implementation.md` holding at least one
   block, never a file holding only its heading (`references/implementation-format.md` §1).
@@ -77,15 +78,24 @@ this run has finished*, below):
 **Finished, or a draft.** A command that writes its document before its run is over leaves one behind
 wherever the run stops, so the file alone does not say that the work is done. A document its command
 stamps with a lineage record (`${CLAUDE_PLUGIN_ROOT}/references/document-lineage.md` §5 step 2) is
-**finished** where the folder's copy carries `upstreams:` in its frontmatter, or is the default
-branch's copy (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3.2, *Worktree matches the ref*),
-or where only the default branch holds one. Any other copy is a **draft**. The stamp comes last, and
+**finished** where the folder's copy carries `upstreams:` in its frontmatter; or where, carrying none,
+as a document written before the record existed does, it is the default branch's copy
+(`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3.2, *Worktree matches the ref*) or HEAD's copy
+of one the default branch holds too; or where only the default branch holds one. Any other copy is a **draft**. The stamp is the run's last write to it, and
 `/specify`'s and `/design`'s first write over an earlier copy leaves its `upstreams:` out, so a rewrite
 that stopped half way is a draft too. Where the command stamps nothing — on a PRD folder outside the specs repository's
 work tree — the file's presence decides.
 
-**An Epic this run has finished** — its handoff offered in the command's *Next Epic* loop, whatever
-the answer — is ● whatever the checkout holds, since the branch the next Epic's handoff cuts can take
+**Finished, and not handed off.** The stamp comes before the handoff's question, which can wait for
+hours, so a run can end between the two. In a git repository, a finished document is **not handed
+off** where HEAD does not hold it as the folder has it, nor, where the command keeps a resume file,
+that file either: another command's notes can change the document alone. Only the handoff is left, so
+its row is ◐ and says *finished, not handed off*, and the next run on it offers that handoff and
+recommends no rewrite. A handoff the user declined, to handle git themselves, reads the same until
+they commit.
+
+**An Epic this run has finished** — its handoff offered, whatever the answer, in a command that has a
+*Next Epic* loop — is ● whatever the checkout holds, since the branch the next Epic's handoff cuts can take
 its files out of the working tree. That loop's picker leaves it out, and any option that takes no Epic
 with it; `/specify`'s and `/design`'s *Next Epic* sections say how the loop ends.
 
