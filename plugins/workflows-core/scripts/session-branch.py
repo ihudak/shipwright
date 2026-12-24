@@ -3011,7 +3011,7 @@ def _pulled(root, seconds, name):
         if r.returncode == 0 and config(root, "submodule.recurse", as_bool=True) == "true":  # as git pull does then
             r = _git_bounded(root, max(0.0, until - time.monotonic()), "submodule", "update", "--recursive", "--checkout")
     except NotRun as e:
-        raise NotRun(re.sub("^git (?:fetch|merge) ", "git pull ", str(e))) from None
+        raise NotRun(re.sub("^git (?:fetch|merge|submodule) ", "git pull ", str(e))) from None
     return r
 
 

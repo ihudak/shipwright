@@ -19191,12 +19191,53 @@ def selftest(groups=None):
                 "the file's content stands, and the re-test names it on row C′", (question(q) and got.get("row") == "C′"
                 and got.get("files") == ["notes/local.txt"] and got.get("repair") == "failed"
                 and stands_at(r, "notes/local.txt") == "mine\n", repr((q.get("row"), got))))
-            stood = gate(env)
+            stood = gate(env, "--started", s)
             say("rr_ignored_elsewhere_named: known here, row C′ names it at the gate, with the commands that take it, and offers no "
                 "repair", (stood.get("row") == "C′" and stood.get("files") == ["notes/local.txt"] and stood.get("ask") is None
                 and any(" add -f -- " in c and "notes/local.txt" in c for c in stood.get("remedy") or []), repr(stood)))
 
         case("rr_ignored_elsewhere", ignored_elsewhere)
+
+        # rr_blocking_shapes: what stands in a move's way without its path: a file where the move needs a folder, a file in a
+        # folder where it needs a file; and an ignored session file, which no lift takes
+        def blocking_shapes():
+            r, env, s = c_world("blocking-shapes")
+            o = clone(r, "rr-blocking-shapes-o2")
+            hid = "specifications/PRD-ACME-1-x/dev-workflows/feedback/x.md"
+            for p in ("notes/n.md", "cache", "way/off.md", hid):
+                o.write(p, "a teammate's\n")
+            o.commit_all("NOISSUE files")
+            o.git("push", "-q", "origin", "main")
+            r.write(".git/info/exclude", "/notes\n/cache/\nfeedback/\n/other/\n")
+            for p in ("notes", "cache/a b.txt", "way", "other/x", hid):
+                r.write(p, "mine\n")
+            r.git("fetch", "-q", "origin")
+            got = _load_module("specs_git_handoff")._blocking(_handoff_host(), r.path, "main", "origin/main", "origin", "on", PRD)
+            say("rr_blocking_shapes: each file in the way is named, by its own path, and no other", (
+                got == sorted(["cache/a b.txt", "notes", hid, "way"]), repr(got)))
+
+        case("rr_blocking_shapes", blocking_shapes)
+
+        # rr_passes_behind: the gated file is origin's here already, and the repair's pull is refused all the same: the
+        # re-test passes, and the return says that main stays behind
+        def passes_behind():
+            r, env, s = c_world("passes-behind")
+            r.git("fetch", "-q", "origin")
+            r.git("branch", "-f", "main", "origin/main")
+            q = gate(env, "--started", s)
+            o = clone(r, "rr-passes-behind-o2")
+            o.write("notes/local.txt", "a teammate's\n")
+            o.commit_all("NOISSUE notes")
+            o.git("push", "-q", "origin", "main")
+            r.write(".git/info/exclude", "local.txt\n")
+            r.write("notes/local.txt", "mine\n")
+            got = shell(on(q, "1"), env)
+            told = "\n".join(got.get("print") or [])
+            say("rr_passes_behind: a re-test that passes after a pull git refused prints the line that says main stays behind", (
+                question(q) and got.get("row") == "A" and got.get("stopped") is False and "could not fast-forward main (" in told
+                and "notes/local.txt" in told and stands_at(r, "notes/local.txt") == "mine\n", repr(got)))
+
+        case("rr_passes_behind", passes_behind)
 
         # rr_autostash: merge.autoStash set, and a file origin's main changed changed here after the question: the repair's
         # pull is refused and names it, with no conflict left in it, nothing in the index and no stash entry

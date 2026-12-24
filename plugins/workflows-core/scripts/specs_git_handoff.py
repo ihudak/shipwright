@@ -285,22 +285,28 @@ def _names(host, root, *args):
 
 
 def _blocking(host, root, default, ref, remote, mode, path):
-    """§3.3 row C′'s dirt: the paths dirty here -- a change to a tracked one against HEAD, staged or not, and an
-    untracked one, one an ignore rule hides among them save the gated <path>, which the rows read for themselves; in session-branch mode not the session files, which the repair lifts -- that
-    the switch to <default> or the pull --ff-only after it changes: those git refuses to carry, or the pull to
-    overwrite. A path a filter driver applies to that no read could tell was changed is not counted, unless what is staged
+    """§3.3 row C′'s dirt: the paths dirty here that the switch to <default> or the pull --ff-only after it changes, those git
+    refuses to carry, or to overwrite -- a change to a tracked one against HEAD, staged or not; an untracked one; and one an
+    ignore rule hides, save the gated <path>, which the rows read for themselves -- and an untracked or hidden one that
+    stands where the move needs a folder, or in one where it needs a file. In session-branch mode not the session files,
+    which the repair lifts, save the hidden ones. A path a filter driver applies to that no read could tell was changed is not counted, unless what is staged
     there differs from HEAD: git, which runs the filter, refuses a changed one. Read from SPECS_PATH (--relative), sorted."""
     changed, unread = _changed(host, root, "HEAD", [], relative=True)
     staged = _names(host, root, "diff", "--cached", "--name-only", "-z", "--relative", "--no-renames", "HEAD") if unread else set()
     # an unread path may be unchanged: left out, since git's switch or pull, which runs the filter, refuses a changed
     # one and that refusal is reported
-    dirty = (set(changed) - (set(unread) - staged)) | _names(host, root, "ls-files", "--others", "--exclude-standard", "-z")
+    dirty = set(changed) - (set(unread) - staged)
+    others = _names(host, root, "ls-files", "--others", "--exclude-standard", "-z")
+    if mode == "on":
+        dirty, others = ({p for p in x if not host.sb.classify(p)} for x in (dirty, others))
+    others |= _names(host, root, "ls-files", "--others", "--ignored", "--exclude-standard", "-z") - {path}  # no lift takes one
     target = "refs/heads/" + default if host.sb.rev(root, "refs/heads/" + default) else ref
     moves = _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", "HEAD", target)
     if remote == "origin" and target != ref:
         moves |= _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", target, ref)
-    blocks = dirty & moves | set(ignored(host, root, sorted(moves - {path})))  # each move refuses an ignored file in its way too
-    return sorted(p for p in blocks if mode != "on" or not host.sb.classify(p))
+    above = {p: {p.rsplit("/", n)[0] for n in range(1, p.count("/") + 1)} for p in others | moves}
+    needed = set().union(*(above[p] for p in moves))  # a file where a move needs a folder, or in one where it needs a file
+    return sorted(dirty & moves | {p for p in others if p in moves or p in needed or above[p] & moves})
 
 
 def _misrooted(host, root, rec, notice):
@@ -869,6 +875,7 @@ def _repair(ctx):
         return done("C", finding, [ctx.path], form=lambda: _form_c(ctx), repair="failed")
     _mark(ctx, gate_repaired=ctx.path)
     why = _moves(ctx)
+    behind = why[1] if why is not None and why[0] != "switch" else None  # git's line of a pull that failed
     if why is not None and why[0] == "diverged":  # no fast-forward can bring <default> level: the re-test names it
         why = None
     if why is not None and why[0] == "pull" and why[2] and _blocking(host, ctx.root, ctx.default, ctx.ref, ctx.remote, _mode(ctx)[0], ctx.path):
@@ -889,6 +896,8 @@ def _repair(ctx):
             first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
             out = done("G", lines.fill("rom.finding.g.unread", dict(ctx.values, **{"<git's first line>": first})),
                        [ctx.path], form=lambda: [], repair="failed")
+    if behind and not out.get("stopped"):  # the gated path is <default-ref>'s all the same, and <default> stays behind
+        out["print"] = [lines.fill("pre.pull-failed", {"<default>": ctx.default, "<git's first error line>": behind})] + out["print"]
     if getattr(ctx, "switched", False) and out.get("stopped"):
         out["print"] = [lines.fill("rom.repair.moved", ctx.values)] + out["print"]
     out["print"] = list(ctx.notes) + out["print"]
@@ -964,7 +973,7 @@ def _moves(ctx):
                 with _no_lazy_fetch():
                     ahead = sb.git(root, "merge-base", "--is-ancestor", "refs/heads/" + default, ref, check=False)
                 if ahead.returncode == 1:
-                    return "diverged", None, False
+                    return "diverged", _refused_over(ctx, p), False
                 return "pull", _refused_over(ctx, p), True
         return None
 

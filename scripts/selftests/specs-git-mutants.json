@@ -3971,8 +3971,8 @@
     "id": "i_blocking_unread",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    dirty = (set(changed) - (set(unread) - staged)) |",
-    "new": "    dirty = set(changed) |",
+    "old": "    dirty = set(changed) - (set(unread) - staged)",
+    "new": "    dirty = set(changed)",
     "fails": "i_blocking_unread:"
   },
   {
@@ -5451,8 +5451,8 @@
     "id": "rr_ignored_elsewhere_unnamed",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    blocks = dirty & moves | set(ignored(host, root, sorted(moves - {path})))  # each move refuses an ignored file in its way too",
-    "new": "    blocks = dirty & moves",
+    "old": "    others |= _names(host, root, \"ls-files\", \"--others\", \"--ignored\", \"--exclude-standard\", \"-z\") - {path}  # no lift takes one",
+    "new": "    others |= set()",
     "fails": "rr_ignored_elsewhere_named:"
   },
   {
@@ -5470,5 +5470,21 @@
     "old": "        if r.returncode == 0 and config(root, \"submodule.recurse\", as_bool=True) == \"true\":  # as git pull does then",
     "new": "        if False:",
     "fails": "t_catch_up_submodule:"
+  },
+  {
+    "id": "rr_blocking_exact_path",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return sorted(dirty & moves | {p for p in others if p in moves or p in needed or above[p] & moves})",
+    "new": "    return sorted(dirty & moves | {p for p in others if p in moves})",
+    "fails": "rr_blocking_shapes:"
+  },
+  {
+    "id": "rr_passes_behind_silent",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if behind and not out.get(\"stopped\"):  # the gated path is <default-ref>'s all the same, and <default> stays behind",
+    "new": "    if False:",
+    "fails": "rr_passes_behind:"
   }
 ]
