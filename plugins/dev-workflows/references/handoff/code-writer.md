@@ -59,13 +59,14 @@ class: SIGNIFICANT         # SIMPLE | MODERATE | SIGNIFICANT | HIGH-RISK — the
 scratch_checkout: HEAD     # HEAD | none. HEAD on task_shape: bug work: every run of the repro (and of
                            # the build it needs), a probe or a trimmed fixture goes in a scratch checkout
                            # of HEAD, the tree before the change, as bug-diagnosis.md's single rule sends
-                           # every such run of code-writer's — on each dispatch of the run, the first
+                           # every such run of code-writer's — on each dispatch that carries it, the first
                            # included, before the run has made any edit as after it, since code-writer
                            # never runs one against the working tree. A test this run created or
                            # changed it never runs, in any tree: a step that runs one is left to the
                            # caller, which runs it once the review gate has cleared — at SIMPLE, which
                            # has none, in its Phase 3.5 (Steps, below).
-                           # none on any other work: it runs none of them.
+                           # none on any other work, and on /implement's mode: fix dispatches: it runs
+                           # none of them.
 pre_existing_dirty: [src/notes.txt]
                            # inline. The paths /implement keeps out of the run's commit (its
                            # pre_existing_dirty): those dirty before the run's first edit, the user's
@@ -100,7 +101,7 @@ report_file: /tmp/dw-impl-code-AbC123
                            # else.
 ```
 
-**The resume note.** Where `/implement` resumes a stopped run and dispatches `code-writer` again for the step group, or the fix attempt, the earlier run died in, the request above ends with one line more after its last field, verbatim:
+**The resume note.** Where `/implement` resumes a stopped run and dispatches `code-writer` again for the step group, or the fix attempt, the earlier run died in, or `/fix` dispatches it once more for a report it could not read, the request above ends with one line more after its last field, verbatim:
 
 ```
 Resume note: An earlier attempt may have partly edited the files this task covers; read them as they stand and complete the work.
