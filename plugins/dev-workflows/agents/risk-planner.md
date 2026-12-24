@@ -109,6 +109,7 @@ _or_ "Ranking withheld — no red-capable repro. Tried: [what you tried, and wha
 - **Dependency blast radius**: [...]
 - **Rollback story**: [how to revert; is it reversible?]
 - **Test adequacy**: [what must be verified; mention regressions to guard against]
+- **ARD departures**: [each `[AD#n]` Rule a step cannot keep, why, and what keeping it would change, or "none"; omit where the brief names no ARD]
 - **Unresolved scan themes**: [for each entry in the brief's `Unresolved scan themes`, name it and how the plan treats its location as unknown — e.g. gate a step on confirming which repo owns it — or "none — no unresolved themes in the brief"]
 
 ### Assumptions
