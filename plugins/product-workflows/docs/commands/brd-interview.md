@@ -31,8 +31,8 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
 - **`<BRD-KEY>`** (mandatory) — the slice whose questions this run decides. `resolve-address` searches every
   level it bounds (three) — a root, a slice, an idea-route PRD folder or an Epic folder alike — because a root has to resolve before it can be
   refused by name; format-validated only, never checked against a tracker. **Only a slice is
-  interviewed**: a resolved root stops with `BRD_INTERVIEW_ROOT_LEVEL`, naming
-  [`/brd-split`](brd-split.md) as the way to carve one, and an idea-route PRD folder — a `PRD-`
+  interviewed**: a resolved root stops with `BRD_INTERVIEW_ROOT_LEVEL`, naming the slices it is
+  carved into, or [`/brd-split`](brd-split.md) as the way to carve one where it has none, and an idea-route PRD folder — a `PRD-`
   folder no BRD carved, carrying no `brd-link.md` — stops with `BRD_INTERVIEW_NOT_A_SLICE`, naming
   [`/create-ard`](create-ard.md) and [`/specify`](specify.md) as the way that route goes on, once its PRD is on the default branch wherever the specs tree is a git repository — after [`/create-prd`](create-prd.md), its handoff merged, where the folder holds none yet. An `EPIC-` folder stops with `BRD_INTERVIEW_EPIC_LEVEL`, naming the slice the Epic sits in where it sits in one — or, where that slice's `brd-link.md` names no `parent:`, the run stops with `BRD_INTERVIEW_BRD_LINK_NO_PARENT` on that slice instead.
 - **A slice whose `brd-link.md` names its `parent:`.** [`/brd-split`](brd-split.md) writes a `parent:` into every slice's `brd-link.md`; one a hand edit left with none stops the run with `BRD_INTERVIEW_BRD_LINK_NO_PARENT` in Phase 0, before anything is read through it. The stop names the file, prints `git log -p` on it to find the commit that carried the line, and says to restore the line and land it — or, where no commit carried it, to write it by hand as the key of the BRD folder the slice sits in, or to report it. A legacy folder with no kind prefix whose `brd-link.md` names no `parent:` beside its ledger or inventory is read as a BRD container instead, as before (the [`coverage-ledger-format`](../reference/references.md) reference states the stop once).
@@ -49,7 +49,8 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   recorded. Where it names the package and a later open round holds a question the packaging step
   refuses, it names that round's `--round` resume before the package too, since that step reads
   every round — and likewise for an open round owed a question or a defect line, which that step
-  cannot see. With no flag the run works the lowest open round with something to move: a
+  cannot see. A number that is neither on file nor the next stops with `BRD_INTERVIEW_NO_SUCH_ROUND`,
+  naming the rounds on file. With no flag the run works the lowest open round with something to move: a
   question the packaging step would refuse — deferred, needing grounding or untagged, save a
   question deferred only on questions held for the customer — or a requirement-defect question
   round 1 owes, or a defect line a question held for the customer owes. Where no open round has
@@ -252,9 +253,9 @@ parent's defect log where Phase 10 wrote a resolution into it.
 
 **Strategic sittings come first where one sitting cannot hold the questions.** Once the registry has merged what it can, the run counts the round's open `[V]`s, every open question held for the customer that no package has carried yet, and, of those, the ones that are not strategic themselves and that no strategic question groups yet. Where the `[V]`s are more than one budget, it says so before the first question, its customer count taking every one of those, grouped or not — `Questions for a person after merging: <N> ([V] <n>, [C] <n>). Plan: strategic sittings first, then the detailed walk. Expected agent dispatches: question-planner 1 per sitting + answer-applier 1 per answer.` — and `question-planner` groups the open questions under a few strategic questions, each a plain question with why it is asked, the questions its answer decides, its options and the answer it recommends, never grouping a question twice. A strategic sitting puts those to you, one at a time like any `[V]` and at most a budget of them, with no table and no code-defect question; each answer you give by choosing an option closes every open question it covers as an applied decision that reads on its own, then `answer-applier` reads the rest against it. Deferring a strategic question closes nothing, and asking to split it drops it, its questions left to be asked one by one. After each strategic sitting and its end-of-sitting list the run asks whether to hold another strategic sitting or go to the detailed questions: another is recommended while more than twice the budget of `[V]`s are still open and fewer than three strategic sittings have run, the detailed questions otherwise. Another strategic sitting is planned as it opens, over what is still open; where nothing more groups, the run says so and goes on to the detailed questions. A question a strategic question covers is never grouped again: what its answer did not close, or what it covers where you deferred or split it, is asked one by one. Nothing is lost: every question a strategic answer did not close is still there, in its own words, for the detailed walk. Where the questions held for the customer that are not strategic themselves and that no strategic question groups yet are more than one budget, the same plans also write strategic questions for the customer — each held like any other, with the questions it covers and the answer your team would propose — whether or not your own questions needed strategic sittings; you never answer them. A strategic question is a question of the round being worked, numbered after its last question, and its record lines say why it was asked and what it covers.
 
-**A stopped run resumes with its answers kept.** The run keeps a run folder outside every repository: the round as it was generated, the registry and every answer recorded in it, and the two agents' results. A run stopped mid-way — by an abort, by stopping at a sitting's budget, at a compaction or a restart — offers on its next start to resume, and the resumed run puts no answered question again and goes on at the next unanswered one. Your handoff choice is acted on once, so a resumed run never branches, pushes or opens a pull request twice; and on a run that finishes, the session maintenance, the feedback, the cost entry and the resume pointer are each recorded once made, so a resumed run makes none of them a second time. A stop's own cost entry is not recorded as made, so the session that finishes the run measures its own spend. Choosing *Start over*, or running without a run folder, works from the round records alone, as before.
+**A stopped run resumes with its answers kept.** The run keeps a run folder outside every repository: the round as it was generated, the registry and every answer recorded in it, and the two agents' results. A run stopped mid-way — by an abort, by stopping at a sitting's budget, at a compaction or a restart — offers on its next start to resume, and the resumed run puts no answered question again and goes on at the next unanswered one. Your handoff choice is acted on once, so a resumed run never branches, pushes or opens a pull request twice; and on a run that finishes, the session maintenance, the feedback, the cost entry and the resume pointer are each recorded once made, so a resumed run makes none of them a second time. A stop's own cost entry is not recorded as made, so the session that finishes the run measures its own spend. Another session that resumes the run, or starts it over, takes it over: the first one stops at its next step with `BRD_INTERVIEW_RUN_TAKEN_OVER` and writes nothing more — no cost entry, no terminal commit and no final report. Choosing *Start over*, or running without a run folder, works from the round records alone, as before.
 
-**The register records its lineage**: the exact version (git blob id) of the slice's two grounding files and its `brd/brd-inventory.md` the run read, never another BRD's files or this run's own interview records. Before anything is decided, the run checks the grounding up its chain: where a grounding file was built from an inventory that has since changed, or carries no lineage record yet, it shows what moved and asks whether to re-ground first or proceed, recording your answer in the register. **A run that finds no question still re-stamps the register** and offers the handoff where that changed it: after a `--rebaseline` whose new findings raise nothing, that is what tells every later command the register was checked against the grounding as it now stands. A run that only resumes an open round keeps the register's record as it stands, since an earlier run generated that round's questions.
+**The register records its lineage**: the exact version (git blob id) of the slice's two grounding files and its `brd/brd-inventory.md` the run read, never another BRD's files or this run's own interview records. Before anything is decided, the run checks the grounding up its chain: where a grounding file was built from an inventory that has since changed, or carries no lineage record yet, it shows what moved and asks whether to re-ground first or proceed, recording your answer in the register; stopping there is `BRD_INTERVIEW_UPSTREAM_STALE`, and a record that cannot be made or read stops the run with `BRD_INTERVIEW_LINEAGE_FAILED`. **A run that finds no question still re-stamps the register** and offers the handoff where that changed it: after a `--rebaseline` whose new findings raise nothing, that is what tells every later command the register was checked against the grounding as it now stands. A run that only resumes an open round keeps the register's record as it stands, since an earlier run generated that round's questions.
 
 ## What it needs
 
@@ -269,8 +270,9 @@ parent's defect log where Phase 10 wrote a resolution into it.
   and no customer to decide with, so the stop sends it on along the idea route — `/create-ard` or
   `/specify`, each of which reads the folder's `grounding/` findings wherever `/prd-ground` wrote
   them. A resolved root stops with
-  `BRD_INTERVIEW_ROOT_LEVEL`, naming `/brd-split <BRD-KEY> "<how to cut it>"` to carve a slice and
-  then `/brd-interview <SLICE-KEY>` on it; where the root already carries decisions or interview
+  `BRD_INTERVIEW_ROOT_LEVEL`, naming the slices it is carved into and `/brd-interview <SLICE-KEY>`
+  for the one to decide — or, where it has none, `/brd-split <BRD-KEY> "<how to cut it>"` to carve
+  one first; where the root already carries decisions or interview
   records, the stop names those files and leaves them in
   place, unread.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level
@@ -355,6 +357,7 @@ parent's defect log where Phase 10 wrote a resolution into it.
 - **Every finding block is well-formed.** The record's field set is closed to the finding record's own —
   `id`, `claim`, `verdict`, `prior_verdict`, `evidence`, `control`, `commit`, `altitude`, `horizon`, `class`, `cites`, `prerequisite` and `consumed_by` — plus `outcome` and `notes`; a block carrying any other
   key stops the run with `BRD_INTERVIEW_MALFORMED_FINDING`. The keys that occur are the verifier's own return fields — `own_verdict` above all, and `control_outcome` beside it, the verifier's own judgement of whether a finding's `control` fired. `own_verdict` is a
+  verifier **return** field, and a block carrying it states two verdicts at once. That matters more
   here than anywhere else on the route: every `[G]` is answered from the findings and from nothing
   else, so such a finding freezes a `[VD#n]` against whichever half the run happened to read, and
   [`/brd-package`](brd-package.md) then puts that decision in front of the customer.
@@ -417,7 +420,9 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice:
   question source would ask, where none is on file**: as the single header line `# Decision register: <BRD-KEY>`
   wherever no round recorded a decision, so `/brd-package` finds the register it gates on.
 - `interview/round-<N>.md` — the round's append-only record: every question in the order it was
-  written, its tag, on a question that puts a decision on file again that decision on its own
+  written, its tag, on every `[V]` and `[C]` the findings it carries, each with its verdict, on a
+  line labelled `- **Findings:**`, which a later run reads back when it puts a deferred question
+  again, on a question that puts a decision on file again that decision on its own
   line labelled `- **Re-puts:**`, whatever the tag, and on every other `[V]` the same line reading
   `none`, written by the write that first records the question as `[V]` — its first write, or the
   one recording a re-tag from `[G]` or a rewrite out of *untagged* — so a deferred `[V]` whose
@@ -479,7 +484,8 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice:
   defect raised, or a rejected row's question carrying the defect it cites — the `[DEF#n]` it asks
   about, alone on its own line labelled `- **Requirement defect:**`, which `/brd-reconcile` copies
   into the `settles` field of the `[CD#n]` that answers it and every slice reads to know the defect
-  is asked; and, where that defect sits on a row drawn from an image, the image's path relative to
+  is asked — one line for each, a question merged into this one bringing its own, as it brings its
+  rejected row's; and, where that defect sits on a row drawn from an image, the image's path relative to
   `brd/` on the next line, labelled `- **Defect image:**`, which
   [`/brd-package`](brd-package.md) renders so the customer can find the picture; and, for a question
   putting a `[CD#n]` again — one the will-change rule held, one this command reopened because a
@@ -495,8 +501,9 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice:
   decision and proposes nothing again, a line labelled `- **Proposal withdrawn:**` beneath it; where
   one shows the question was yours to
   decide all along, it carries a line labelled `- **Re-tagged:**` with the cause, and is no question
-  for the customer any more — no package renders it. An entry a package has already carried is
-  never changed: its proposal, or its withdrawal, goes into its round's record alone. A strategic
+  for the customer any more — no package renders it. An entry a package has already carried keeps
+  its question as the customer holds it: its proposal, or its withdrawal, goes into its round's record alone, and only a
+  requirement defect or a rejected row it turns out to ask about is added to it. A strategic
   question for the customer carries, with its options, a line labelled `- **Why we ask:**`, one
   labelled `- **Covers:**` naming the held questions its answer decides, and a
   `- **Proposed answer:**` line giving the answer the plan recommends and why, which a proposal one
@@ -632,7 +639,11 @@ option is picked.
   already determines is recorded as applied. Never across a tag, never a question a package has
   already carried to the customer, never a question that puts a decision on file again, and never a
   held `[C]` whose entry is already written, which the next package would carry whatever was
-  recorded here.
+  recorded here. A question merged into another leaves it every requirement defect and rejected row
+  it asked about, so the one answer settles them all. And a question a requirement defect or a
+  rejected row raised is never dropped as changing nothing, since only the customer can answer it: it
+  is dropped only where a question a package has carried asks it already, and what it asked about then
+  goes onto that question's entry.
 - **Phase 5 — a re-tag needs a cause.** A `[G]` grounding cannot settle is re-tagged only against a
   named `NOT-PROVABLE` finding or an `unprovable` verifier outcome — naming every finding on it that
   could not settle it, where several repositories each hold one — and never while another
@@ -677,7 +688,8 @@ option is picked.
   closes what it covers; nothing is closed on a guess. The end-of-sitting list shows every question closed without being asked singly, each
   applied one grouped by the decision it follows, and the operator confirms it all or names what
   to reopen — a reopened applied answer or table row takes every answer applied from it back to
-  the queue with it, and nothing it lists was recorded as decided before that answer. A question
+  the queue with it, a question it had narrowed or re-tagged goes back to how it stood, one answered, applied or
+  deferred since in the narrowed words is asked again, and nothing it lists was recorded as decided before that answer. A question
   you reopen there, or name as an exception to a table, is put to you singly for the rest of the
   run: no later plan applies it or tables it again, no strategic answer closes it through what it
   covers, and no later answer is read against it.
@@ -795,7 +807,7 @@ option is picked.
   `[C]` still waiting on a customer. The resume rule and the closure rule are stated in the same
   vocabulary so they cannot drift apart.
 
-A run that stops — on a refusal under *What it needs*, a gate above, a `Cancel` or an abort that ends the run, or a stop at a sitting's budget — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer, and makes no next-step offer. That commit holds only the session's own bookkeeping, so the decisions the stopped run took are not written; they stay in its run folder, which the stop keeps and names, and running the command again offers to resume with them — or, started over or without a run folder, they are lost, as above. Cancelling the handoff is not a stop: the files stay written and the run goes on to its next-step offer. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+A run that stops — on a refusal under *What it needs*, a gate above, a `Cancel` or an abort that ends the run, or a stop at a sitting's budget — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer, and makes no next-step offer. That commit holds only the session's own bookkeeping, so the decisions the stopped run took are not written; they stay in its run folder, which the stop keeps and names, and running the command again offers to resume with them — or, started over or without a run folder, they are lost, as above. `BRD_INTERVIEW_NO_SUCH_ROUND`, `BRD_INTERVIEW_ROUND_STILL_OPEN` and `BRD_INTERVIEW_ALL_DELEGATED` come before any decision, and leave no run folder. Cancelling the handoff is not a stop: the files stay written and the run goes on to its next-step offer. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 ## What it does not do
 

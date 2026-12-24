@@ -89,6 +89,14 @@
 # matched this file, per-file counts differ in those three files alone, and no other
 # placeholder or concrete ID moved.
 #
+# 2026-12-24 (the full review's P9-1, P9-7 and P9-9): regenerated at +2 [ACxx], +1 [TCxx] and +3 [Uxx], from two
+# files of plugins/product-workflows/: references/specification-format.md, which now says how an Epic's
+# specification names an item of the PRD-level one (+1 [ACxx], +2 [Uxx]), where a test case's open questions stand
+# (+1 [TCxx]) and how an update closes the questions of an item that is not live (+1 [ACxx]); and
+# commands/update-spec.md, whose upstream diff now covers the PRD-level specification (+1 [Uxx]). Verified before
+# regenerating: the census at the parent commit matched this file, per-file counts differ in those two files alone,
+# by exactly those six placeholders, and no other placeholder or concrete ID moved.
+#
 # Regenerate, preserving this header:
 #   ( grep '^#' scripts/spec-id-baseline.txt; \
 #     grep -rhoE '\[U0[0-9]+\]|\[AC0[0-9]+\]|\[TC0[0-9]+\]|\[Uxx\]|\[ACxx\]|\[TCxx\]' \
@@ -105,11 +113,11 @@
       2 [AC02]
       2 [AC03]
       2 [AC04]
-     39 [ACxx]
+     41 [ACxx]
       2 [TC01]
       1 [TC03]
       1 [TC07]
-     32 [TCxx]
+     33 [TCxx]
       6 [U01]
       3 [U02]
-     40 [Uxx]
+     43 [Uxx]

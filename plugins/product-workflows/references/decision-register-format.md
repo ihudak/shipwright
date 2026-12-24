@@ -89,7 +89,7 @@ contract_source: ["<document>", "<version or date>", "<location>"]   # only wher
 | `argumentation` | why — **mandatory**, §2 |
 | `evidence` | the `[CG#n]`/`[DG#n]` findings the decision rests on, per `workflows-core:grounding-format` §2; the list is what §6 inspects. **Never omitted: a decision resting on no finding writes `evidence: []`**, the one form, so a record with no evidence is never mistaken for one whose field was lost. The field applies to every decision, so `[]` is a known value — a list with nothing in it — and not the not-applicable case `workflows-core:grounding-format` §2.1 omits a field for. An `[AS#n]` carries its why-no-evidence statement here instead (§7). **A `[CD#n]` copies it**, as `altitude` below is copied and for the same reason — the customer's answer carries no finding list of its own: from the held `[C]` question's own `- **Findings:**` line (`commands/brd-interview.md`, *Hold every `[C]`*) and nothing else in the entry, so `evidence: []` there says the question was put against no finding and never that a line could not be read |
 | `defects` | the `[CDF#n]` code-defect entries this record turns on, per `references/code-defect-log-format.md`; omitted when absent. **Never in `evidence`** — §6's will-change rule inspects that list, and a non-finding id in it would silently change what D19 fires on |
-| `settles` | the `[DEF#n]` requirement-defect entries a `[CD#n]` answers — the one the `[C]` question it answers was raised by (`references/interview-tagging.md` §1), or, for a question about a row rejected on a defect, the one it carries (`commands/brd-interview.md`, *Round 1 is generated from the grounding*), copied by `/brd-reconcile` from that question's held entry — its `- **Requirement defect:**` line, and nothing else in it — never inferred from the customer's answer. **Only ever on a `[CD#n]`**: a requirement defect is in the customer's statement and is settled by the customer. Omitted when absent |
+| `settles` | the `[DEF#n]` requirement-defect entries a `[CD#n]` answers — every one the `[C]` question it answers asks about: the one it was raised by (`references/interview-tagging.md` §1), the one a question about a row rejected on a defect carries (`commands/brd-interview.md`, *Round 1 is generated from the grounding*), and each one a question merged into it, or dropped because it asks the same already, left to it (that command's *Hold every `[C]`*) — copied by `/brd-reconcile` from that question's held entry, its `- **Requirement defect:**` lines, one for each, and nothing else in it, and never inferred from the customer's answer. **Only ever on a `[CD#n]`**: a requirement defect is in the customer's statement and is settled by the customer. Omitted when absent |
 | `altitude` | which level the decision sits at, so the spec's §7 altitude routing can send it to the right downstream artifact. **The test is that artifact**: `product` where the answer is the PRD's to state (`commands/create-prd.md`), `architecture` where it is the ARD's (`commands/create-ard.md`), `implementation` where it is the specification's (`commands/specify.md`) — the three commands that each read the register filtered on the value that is theirs. **A `[CD#n]` copies it** from what its answer answers — the held `[C]` question's own `- **Altitude:**` line, which `commands/brd-interview.md` decides by this same test when it holds the question, or an `[AS#n]`'s field — because the customer's answer carries no altitude of its own (`commands/brd-reconcile.md`, *Freeze the customer decisions*) |
 | `conditional_on` | omitted unless the decision depends on a prerequisite — §5 |
 | `status` | one of the five in §3 |
@@ -330,8 +330,8 @@ and has to be shown it again — which is exactly
 what §1's starting-at-`none` rule is for, and what lets `commands/create-prd.md`,
 `commands/create-ard.md` and `commands/specify.md` report the record as unconsumed at their own
 altitude. **`altitude` stays**: re-deciding moves the answer, never the level the question sits at.
-**`id` and `settles` stand** — the record's identity, and the `[DEF#n]` the `[C]` question it
-answers was raised by, which the answer's being re-taken does not change. That is all sixteen.
+**`id` and `settles` stand** — the record's identity, and every `[DEF#n]` the `[C]` question it
+answers asks about, which the answer's being re-taken does not change. That is all sixteen.
 
 A **re-decision**, taken by the run that reopened the record or by a
 later one, writes its argumentation after the `Reopened` paragraph: why the change moves the answer,
@@ -500,7 +500,7 @@ detail an author may settle for themselves. All sixteen are accounted for here.
 | `altitude` | **As-is**: an assumption sits at a level like anything else, and the spec's §7 routing needs it for the same reason |
 | `conditional_on` | **As-is**, and omitted when absent: an assumption can rest on a prerequisite's decision exactly as a position can, and §5's sweep must be able to reach it for exactly the same reason |
 | `defects` | **As-is**, and omitted when absent: an assumption can turn on a known code defect exactly as a position can, and the customer who reads the assumption needs the same access to what would have to be repaired |
-| `settles` | **Not applicable.** An assumption answers no question, so it settles no requirement defect; a customer who confirms one does so in a `[CD#n]`, which carries `settles` only where the question it answers was raised by or carries a defect |
+| `settles` | **Not applicable.** An assumption answers no question, so it settles no requirement defect; a customer who confirms one does so in a `[CD#n]`, which carries `settles` only where the question it answers asks about a defect |
 | `status` | **Narrowed vocabulary**, from §3's five: an `[AS#n]` reaches `open`, `superseded` and `withdrawn` only. `decided` cannot apply — an assumption is never settled by being chosen; when the customer confirms it, the confirmation is a `[CD#n]` and the assumption is `superseded` by it (below). `reopened` follows `decided`, so it is unreachable too |
 | `consumed_by` | **As-is**, with the same starting-at-`none` rule |
 | `round` | **As-is where there is one, and omitted where there is not.** An assumption recorded in an interview round carries that round. One recorded outside any round — `/create-prd` writing a customer-authority gap at PRD authoring (below) — **omits the field entirely**, per `workflows-core:grounding-format` §2.1's rule that a field which does not apply is omitted rather than written empty. It is not given the last closed round's number, which would claim it was in front of whoever answered that round, and not given an invented value, which `/brd-package` would read as a round and demand a round record for |
@@ -597,8 +597,9 @@ same way, by the decision that contradicts it, and everything that was built on 
 round record*, and in one order: `code-defect-log.md`, then `decisions.md`, then
 `interview/customer-questions.md`, then `interview/round-<N>.md` **last** — after it only the
 record of each other round this write adds a line to: a state for a question of that round the run
-closed without asking, naming the `[VD#n]` it applied there, and its proposal, withdrawal and
-re-tag lines (§9) — the log first, so a counted decision never cites a `[CDF#n]` that is on
+closed without asking, naming the `[VD#n]` it applied there, its proposal, withdrawal and
+re-tag lines (§9), and the `requirement defects:` line naming a defect line it appends to an entry of
+that round — the log first, so a counted decision never cites a `[CDF#n]` that is on
 no file. **The round record is the commit point**: a round's deliverables count only once its
 record names them. Two writes sit outside that
 order, each keyed to the record so that no interruption can falsify it: a **baseline** line,
@@ -750,6 +751,7 @@ Does the export write one row per settled transaction today, as requirement 4.1 
 
 How does the export reach one row per transaction: by splitting each batch as it exports, or by recording each transaction as it settles?
 
+- **Findings:** [CG#2] AMENDED
 - **Re-puts:** none
 - **State:** decided — [VD#1]
 
@@ -757,6 +759,7 @@ How does the export reach one row per transaction: by splitting each batch as it
 
 [CG#3] reads CONFIRMED, but its verifier outcome is `unprovable`: its two blind re-derivations disagreed about which clock the nightly cut-off reads. Which clock does the cut-off use?
 
+- **Findings:** [CG#3] CONFIRMED
 - **Re-puts:** none
 - **State:** deferred — waiting on the hosting team to say which timezone the job host runs in
 
@@ -764,12 +767,14 @@ How does the export reach one row per transaction: by splitting each batch as it
 
 Which invoices should one month's export cover?
 
+- **Findings:** [CG#4] CONFIRMED
 - **State:** held for the customer — `interview/customer-questions.md`, Round 1, question 4
 
 ### 5. [V] — [BR#2]
 
 Does a reversed transaction appear in the export as a row of its own?
 
+- **Findings:** [CG#2] AMENDED
 - **Re-puts:** none
 - **State:** applied — [VD#2], from [VD#1]
 
@@ -777,6 +782,7 @@ Does a reversed transaction appear in the export as a row of its own?
 
 Does the export also read the credit-note ledger the refunds service keeps, or the invoice table alone?
 
+- **Findings:** [CG#4] CONFIRMED
 - **Re-puts:** none
 - **State:** deferred — turns on whether one month's export covers credit notes, which question 4 asks the customer
 - **Blocked-on:** 1/4
@@ -910,6 +916,13 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   stands on*). The
   last line being the question's state, the question is held for the customer again, and its round
   open again, whatever the round's last `Status:` line says (below).
+- **`- **Findings:**`** stands on every `[V]` and `[C]` of the round record, beneath its text —
+  or beneath the state of the re-tag or rewrite that made it one: the
+  findings the question itself carries, each with the verdict it had when the line was written, or
+  `none` — written once, by the write that first records the question `[V]` or `[C]`, and naming none
+  of a question merged into it, which has its own. A later `commands/brd-interview.md` run's question
+  registry reads a question's findings off it, and off a record written without one, off the
+  question's entry or text.
 - **`- **Re-puts:**`** stands on every `[V]` and on every question that puts a record again, above
   the question's first state — save on a `[V]` reached by a re-tag or a rewrite, where the write
   that records it appends the line, reading `none`, beneath that state, or, out of `[C]`, beneath
@@ -945,11 +958,14 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   lines too, and a held `[C]`'s proposal, which it reads from the round record (below). **The options
   the customer is offered are part of the question as it will be put**, a plain list under it on no
   labelled line, which `commands/brd-reconcile.md` records as the answering `[CD#n]`'s
-  `options_considered` (§1).
+  `options_considered` (§1). **An entry carries one `- **Requirement defect:**` line for each defect
+  it asks about, and one `- **Rejected row:**` line for each rejected row**: a question merged into it
+  brings its own, and either may be added to a held entry already on file, one a package has
+  carried included (`commands/brd-interview.md`, *One question per row* and *Hold every `[C]`*).
 - **Three lines record what a delivery-team answer did to a held `[C]`**
   (`workflows-core:question-budget` §8), each beneath the question's last line in its round record
   and beneath its entry's last line in the question set — save on an entry a package has already
-  carried, which is never edited, so its round record alone carries the line.
+  carried, which takes none of the three, so its round record alone carries the line.
   **`- **Proposed answer:** <text> — follows <decision-id>`** is the answer the delivery team would
   give, for the customer to confirm or correct, and the decision it follows — a bare id for this
   register's, the qualified prose spelling `<BRD-KEY> [VD#n]` for another's (§4); it answers
@@ -978,7 +994,7 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
 - **A strategic question** (`workflows-core:question-budget` §7; `commands/brd-interview.md`'s
   *Plan the sittings*) — a `[V]` put in a strategic sitting, or a `[C]` held for the customer —
   sits at its own position in the round, under the same heading as any question, and carries two
-  lines of its own, written once with its first write, beneath its text and above its first state
+  lines of its own, written once with its first write, beneath its `- **Findings:**` line and above its first state
   and any `- **Re-puts:**` line: **`- **Why we ask:** <text>`**, what the questions it covers share
   and what their answers turn on; and **`- **Covers:** <round>/<position>, …`**, the questions its
   answer determines, of any round. A strategic `[C]` carries a third beneath them, above its first
@@ -989,13 +1005,14 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   out because its decision does not read `decided`, the package puts this planned answer in its
   place again: it follows no decision, so no decision's status tests it.
   Its entry in the question set carries the same three lines, after its `- **Findings:**` and
-  `- **Altitude:**` lines, and its options as a plain list, as any entry's are; it carries no
+  `- **Altitude:**` lines, and its options as a plain list, as any entry's are; it is written with no
   `- **Rejected row:**`, `- **Requirement defect:**`, `- **Defect image:**` or `- **Re-puts:**`
   line. Each question a strategic `[V]`'s answer closes through its coverage carries
   `- **State:** applied — [VD#n], from [VD#m]`, `[VD#m]` the strategic answer, in its own round's
   record.
 - **The scope paragraph, a question's text and a state's explanation are prose** for whoever reads
-  the record; no command parses them.
+  the record; no command parses them, save a question's text for the findings it names where the
+  record has no `- **Findings:**` line (above).
 
 ## 10. An answer the customer already gave in a contract document
 
@@ -1008,7 +1025,7 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
 1. its last state in its round record is *held for the customer* (§9) — or *answered by the customer*, where that question's live record (`commands/brd-reconcile.md`, *Confirm every candidate*, *Every target resolves to its question's live record*) is a `[CD#n]` taken `contract` reading `decided` or `open`: a contract answer to correct (below) — and it carries no `- **Re-tagged:**` line;
 2. it carries no `- **Re-puts:**` line: an answer to a question that puts a record again acts on that record (`commands/brd-reconcile.md`, *Freeze the customer decisions* step 3), and that path stays with a returned review;
 3. no answer was frozen against it but, on a correction, that contract answer: no `[CD#n]` frozen `open` for want of its reason that an earlier reconciliation record lists as answering it;
-4. on a held entry, its question has not stopped applying: where it carries a `- **Requirement defect:**` line, not every such line names a defect the parent's `brd/brd-defect-log.md` resolves `withdrawn`. A contract answer to correct (test 1's second arm) is not held to it: its entry has a record of its own, so its question takes an answer as a returned review's answer to such an entry is taken (`commands/brd-reconcile.md`, *Confirm every candidate*, *An entry that does have a record of its own takes the array its live record takes*) — a correction of an answer that withdrew the entry's requirement among them, the misreading that does most harm (*A contract answer is corrected the same way*, below);
+4. on a held entry, its question has not stopped applying: where it carries a `- **Requirement defect:**` line, not every such line names a defect the parent's `brd/brd-defect-log.md` resolves `withdrawn`, or the entry asks about another requirement (`commands/brd-reconcile.md`, *Confirm every candidate*, *A held entry whose requirement defects were all withdrawn earlier*). A contract answer to correct (test 1's second arm) is not held to it: its entry has a record of its own, so its question takes an answer as a returned review's answer to such an entry is taken (`commands/brd-reconcile.md`, *Confirm every candidate*, *An entry that does have a record of its own takes the array its live record takes*) — a correction of an answer that withdrew the entry's requirement among them, the misreading that does most harm (*A contract answer is corrected the same way*, below);
 5. no other answer of the same run takes it.
 
 An entry failing any of them is named with the test it fails, and stays as it is — a held one for a package to put. A strategic `[C]`, one carrying a `- **Covers:**` line, is taken like any other and closes its own question alone: no answer is applied from a contract answer to another question, so each question it covers takes a passage of its own or stays held.
@@ -1017,7 +1034,7 @@ An entry failing any of them is named with the test it fails, and stays as it is
 
 - the passage is long enough to state an answer rather than a phrase the file happens to hold: at least six words — six runs of characters between whitespace — or, where it holds no whitespace at all, as in a language written without spaces, at least twelve characters; or, shorter than that, a passage the operator confirms is a whole row, cell or clause of the document, which the show-back then says. Whatever its length, quote the whole clause, sentence, row or cell that answers the question;
 - the place holds no token of a class `references/bundle-packaging.md` §1.2 tabulates — a `§` among them, so a section is written `section 3.1` or `clause 3.1` — and no bracketed identifier, a `[BR#n]` or any other: it is the operator's words, frozen into the register with the record and shipped in every package, where the plugin-free scan reads them as the package's own (§1, `contract_source`);
-- a path names a file under `$SPECS_PATH` that the default branch holds — `ls-tree --name-only "<default-ref>" -- "./<path>"`, made as the reading command's *Git reads* paragraph has every read of the specs repository made, prints it, `<default-ref>` the ref the preflight resolved — so that a later reader can open it; a path git could not look up there is said to be so and asked again, and a path outside the specs tree, naming no file, or naming one only the working tree holds is asked again: land the file first, or give the document by its title. On a specs tree that is no git repository, the file on disk is taken;
+- a path names a file under `$SPECS_PATH` that the default branch holds — `ls-tree --name-only "<default-ref>" -- './<path>'`, each `'` it holds written `'\''`, made as the reading command's *Git reads* paragraph has every read of the specs repository made, prints it, `<default-ref>` the ref the preflight resolved — so that a later reader can open it. **Every command of the run that names the file single-quotes it so**, whatever quotes the reading command shows around a path: the customer can have chosen the name, and inside double quotes a `$(` or a backtick in it would run. **The passage goes into no command**: a program that looks for it reads it from a file the Write tool wrote. A path git could not look up there is said to be so and asked again, and a path outside the specs tree, naming no file, or naming one only the working tree holds is asked again: land the file first, or give the document by its title. On a specs tree that is no git repository, the file on disk is taken;
 - where that file is readable as UTF-8 text, the passage occurs in it — the default branch's copy — once every run of whitespace on either side is collapsed to one space and a typographic quote is read as a straight one — the test *Correct it* applies to a copy out of a returned review (`commands/brd-reconcile.md`, *Confirm every candidate*);
 - a file that is not text — a spreadsheet, a PDF — and a document given by its title cannot be checked: the show-back and the record say so, and the operator's confirmation is then the whole check.
 

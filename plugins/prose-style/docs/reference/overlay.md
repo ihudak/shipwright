@@ -8,12 +8,12 @@ The first of these that resolves is the overlay, and the search stops there — 
 
 | Order | Source | Resolves when |
 |---|---|---|
-| 1 | `--rules <path>` on a command, or the `rules_path` a calling plugin passes | it is a readable directory holding at least one `.md` file |
+| 1 | `--rules <path>` on a command, or the `rules_path` a calling plugin passes | it is a readable directory holding at least one `.md` file other than `README.md` |
 | 2 | `<repo-root>/.prose-style/rules/` | the same |
 | 3 | `$PROSE_STYLE_PATH` | the same |
 | 4 | *(none)* | always — the baseline alone is the rule set |
 
-`<repo-root>` is the repository the checked files belong to: the one a calling plugin names, where it checks a copy kept outside its repository, as `/release-notes` does with its draft; otherwise the repository holding the first file checked, then the working directory's, and, outside any repository, the deepest directory holding every checked file.
+`<repo-root>` is the repository the checked files belong to: the one the calling command names, where it checks a copy kept outside its repository, as `/prose-review-pr` does with a pull request's files and `/release-notes` with its draft; otherwise the repository holding the first file checked, then the working directory's, and, outside any repository, the deepest directory holding every checked file.
 
 **Every miss is a silent fall-through.** A missing `.prose-style/` directory, an unset `$PROSE_STYLE_PATH`, an unreadable path, a directory with no markdown in it — each falls through to the next order with no error, warning or question. The only report is the `Rules:` line in the review's summary. Nothing in this plugin fails because your style guide is not configured.
 
@@ -30,7 +30,7 @@ Per file name:
 | An overlay file's name matches no baseline file | It is read as an additional rule source, at overlay authority |
 | A baseline file has no overlay counterpart | It is fully in force |
 
-Only `.md` files in the overlay directory are rules; a `source.yml`, a README or an editor's leftovers are ignored. An overlay can therefore add rules, tighten them, contradict them and switch them off, without editing anything the plugin ships.
+Only `.md` files in the overlay directory are rules; `README.md`, a `source.yml` or an editor's leftovers are ignored. An overlay can therefore add rules, tighten them, contradict them and switch them off, without editing anything the plugin ships.
 
 **A heading a calling plugin names as fixed is never checked.** A plugin writing a format whose section headings are fixed — a PRD's `## User Stories`, an Epic's `## Independent Test` — passes those headings, and no rule, the overlay's included, raises anything on them, because renaming one would break every check and reader that finds the section by it.
 
@@ -44,7 +44,7 @@ Two baseline rules pick a side of a split: the spelling variant (American Englis
 Rules: baseline; dialect: british spelling (inferred), spaced dashes (inferred)
 ```
 
-**Inference sees only the files under review.** `/prose-review-pr` infers from the files a pull request changed, so a wholly British page added to an American repository is held to its own British; `/prose-review-docs` infers from every file you name; a plugin that checks one short draft usually finds too little evidence and raises nothing. An overlay is the way to fix the dialect once for every file, whatever is under review.
+**Inference sees only the files under review.** `/prose-review-pr` infers from the files a pull request changed, so a wholly British page added to an American repository is held to its own British; `/prose-review-docs` infers from every file you name, each repository's on its own; a plugin that checks one short draft usually finds too little evidence and raises nothing. An overlay is the way to fix the dialect once for every file, whatever is under review.
 
 ## A worked example
 
@@ -78,6 +78,8 @@ Your organization says "workspace" where the product used to say "tenant", write
 | Term | Why |
 |---|---|
 | click | Acme Desktop is mouse-only; "click" is accurate. |
+
+## Spelling
 
 | ❌ Avoid | ✅ Use instead | Severity |
 |---|---|---|

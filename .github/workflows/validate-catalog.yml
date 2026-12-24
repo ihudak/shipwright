@@ -203,6 +203,11 @@ jobs:
         # /implement splits its review by the design's pieces, and /design checks the design's section, whoever wrote it, through this script.
         run: python3 plugins/dev-workflows/scripts/pieces.py --selftest
 
+      - name: Self-test the test-report reader
+        # The test baseline of /implement, /fix, /upgrade and /vuln takes a Maven or Gradle suite's results from it. Its
+        # failure mode is silent: an earlier run's report read as this run's shows a test passing that never ran.
+        run: python3 plugins/dev-workflows/scripts/test-reports.py --selftest
+
       - name: Self-test the architecture harvest
         # /product-workflows:harvest-decisions writes the team knowledge base with it. Its
         # failure mode is silent: a rule that stopped matching harvests nothing, or a
@@ -420,6 +425,11 @@ jobs:
         # job: a test that printed nothing, or one stopped at its time limit, counted as passed, or what
         # it started left running. This runs it on tests made for it, and none of the shipped ones.
         run: python3 scripts/selftests/run-shipped.py --selftest
+
+      - name: No self-test leaves git's own clean-up running beside it
+        # A recent git starts it after a commit and does not wait for it. Its lock file comes and goes while a
+        # self-test deletes, copies or lists the repository, which then fails now and again: one run of many.
+        run: python3 scripts/selftests/run-shipped.py --check
 
       - name: Self-test the acli drift check
         # acli-drift.yml runs scripts/check-acli-drift.py weekly against the latest acli, to catch the

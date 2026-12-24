@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.136.0] — 2026-12-24
+## [1.137.0] — 2026-12-24
 
-With `product-workflows` 3.109.0 and `dev-workflows` 4.77.3; nothing breaks where one side lags. Known defects, batch K2: a folder or a PRD on another branch or in another clone is no longer reported as missing.
+With `product-workflows` 3.110.0 and `dev-workflows` 4.78.1; nothing breaks where one side lags. Known defects, batch K2: a folder or a PRD on another branch or in another clone is no longer reported as missing.
 
 ### Changed
 
@@ -26,6 +26,44 @@ With `product-workflows` 3.109.0 and `dev-workflows` 4.77.3; nothing breaks wher
 
 - With no network, on a read-only specs mount and under a misplaced `$SPECS_PATH`, `origin` is not asked; the run says so and goes by what your clone holds.
 - `branch-check`'s question about an open branch of the same document still reads your clone's refs alone.
+
+## [1.136.0] — 2026-12-24
+
+Update `dev-workflows`, `product-workflows` and `security-workflows` with this release: they save texts through the script it changes. Nothing stops where one side lags. From the full review of the family, first wave; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: no document can end the shell text in which a run saves an answer or an agent's result.** The end mark was a fixed word, so a line of a customer's requirement, a file an agent reads or a scanned source could end the text, and the shell ran the lines after it. `run-folder.py` now draws a random mark for each session. A run you stopped before the update resumes as before (HEREDOC).
+- **SECURITY: a date or a time in a `/conformance` or an implementation record is checked before a command uses it.** One that held `$(…)` ran. A conformance record whose date is not in the form `YYYY-MM-DD` is named as malformed (D4-5).
+- **SECURITY: the text of the pull request that `/init-architecture`, `/promote-decisions` or `/apply-decisions` opens is written with the Write tool**, never in a shell text that one of its lines could end (HEREDOC).
+- **SECURITY: the shared rules for recording what a scan read check the branch or commit the agent names, and quote it** (final review).
+
+### Changed
+
+- **The Epic list tells a finished document from a draft and from one that was never handed off**, and leaves out the Epics the run has finished. `/design` and `/specify` use it to offer you the handoff that is left (D3-1, P9-3, P9-4).
+- **A PRD-level specification counts as an input of its Epics' specifications.** One that reaches the default branch while `/specify` or `/update-spec` works on an Epic is named (P9-1).
+- After `/idea` over a folder that holds a PRD, the next step named is `/update-prd`; after `/update-spec` on a PRD, `/update-spec` for each Epic's specification the change reaches (P7-7, P9-1).
+- `question-planner` counts the findings of merged questions, and keeps a question that only the customer can answer (P4-1, P4-5).
+
+### Fixed
+
+- **The line that says how to resume a stopped run keeps the options you typed** (P3-8, D3-13).
+- **A review finding you deferred, or ticked off later, no longer makes the documents built on that specification or Epic ask about a change** (review of P9).
+- A third branch of one name gets a number. The commands that follow this rule used to fail there (D1-10).
+- A branch deleted on origin is recognised in every language of git (D4-11).
+- The rule by which `/prd-ground`, its verifier and the customer prove a clone unchanged compares with the commit, so a staged change shows, and works where the repository holds a file named `HEAD` (P3-5).
+- The description of a picture that was replaced since is replaced with it (review of P7).
+- A drafted ADR has its title and its rejected alternatives filled in, keeps no placeholder of the template, and no longer says that its pull request changes the glossary (P11-8, P11-9).
+- An ADR without an `id:` has one name everywhere: the `ADR-0004` that opens its file's name, else the whole name (P11-10).
+- The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
+
+## [1.135.2] — 2026-12-24
+
+Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **The self-tests of `git-read.py` and `specs-git.py` can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while a test copied the repository, or between the two listings that show that a call wrote nothing. The self-tests' git no longer starts that clean-up; nor does the self-test of `forge.py`, `lineage.py`, `run-folder.py`, `session-branch.py`, `sibling-epics.py`, `tree-snapshot.py` or `weakness-classes.py`.
 
 ## [1.135.1] — 2026-12-24
 

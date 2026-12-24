@@ -248,7 +248,7 @@ class _Repos:
         kw = {"stdin": subprocess.DEVNULL, **({} if "input" not in kw else {"stdin": None}), **kw}
         if kw["stdin"] is None:
             del kw["stdin"]
-        r = subprocess.run(["git", "-C", repo, "-c", "protocol.file.allow=always", *args], env=env or self.env,
+        r = subprocess.run(["git", "-C", repo, "-c", "protocol.file.allow=always", "-c", "maintenance.auto=false", *args], env=env or self.env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
         if check and r.returncode:
             raise RuntimeError("git %s: %r" % (" ".join(args), r.stderr))

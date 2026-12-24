@@ -1,6 +1,6 @@
 # Environment reference
 
-[Getting started](../getting-started.md) says what each variable is *for* and what to export before your first run. This page says what each variable **is** — its default, where that default comes from, what happens when it is unset, what happens when it points somewhere the plugin cannot read or write, and the directory layout it expects underneath it. This page documents five user-settable variables, each below: the plugin reads four, and documents `$DOCS_PATH` only because its git finish says it never touches it. One more setting it reads is yours to set, and the companion `workflows-core` plugin documents it on its own environment page, not this one: `WORKFLOWS_FABLE_ESCALATION`, which `/implement` alone reads, to settle whether a `HIGH-RISK` change's code is written on Fable — `ask`, the default, `always` or `never` ([`/implement`](../commands/implement.md#who-writes-the-code)). The run flags' environment defaults, `WORKFLOWS_SKIP_COSTS`, `WORKFLOWS_SKIP_FEEDBACK` and `WORKFLOWS_ENFORCE_MODEL`, are read by `workflows-core`, whose own environment page documents them.
+[Getting started](../getting-started.md) says what each variable is *for* and what to export before your first run. This page says what each variable **is** — its default, where that default comes from, what happens when it is unset, what happens when it points somewhere the plugin cannot read or write, and the directory layout it expects underneath it. This page documents seven user-settable variables, each below: the plugin reads four of its own, adds an option to two of your build tools', `$GRADLE_OPTS` and `$MAVEN_OPTS`, and documents `$DOCS_PATH` only because its git finish says it never touches it. One more setting it reads is yours to set, and the companion `workflows-core` plugin documents it on its own environment page, not this one: `WORKFLOWS_FABLE_ESCALATION`, which `/implement` alone reads, to settle whether a `HIGH-RISK` change's code is written on Fable — `ask`, the default, `always` or `never` ([`/implement`](../commands/implement.md#who-writes-the-code)). The run flags' environment defaults, `WORKFLOWS_SKIP_COSTS`, `WORKFLOWS_SKIP_FEEDBACK` and `WORKFLOWS_ENFORCE_MODEL`, are read by `workflows-core`, whose own environment page documents them.
 
 ## `$SPECS_PATH`
 
@@ -85,9 +85,19 @@
 
 **Directory layout.** Not applicable — this variable configures a branch-name segment, not a filesystem location.
 
+## `$GRADLE_OPTS` and `$MAVEN_OPTS`
+
+- **`$GRADLE_OPTS`** and **`$MAVEN_OPTS`** — Gradle's and Maven's own variables, holding options for the Java process each starts; no default.
+
+**Resolution.** For each test baseline and each check against it, the plugin runs your test command with what you have set, plus one option at the end: `-Dorg.gradle.caching=false` for Gradle, `-Dmaven.build.cache.enabled=false` for Maven. A build cache would hand back an earlier run's test results in place of a run. Your own shell and every other build keep your value.
+
+**When unset.** The command gets that one option alone.
+
+**Directory layout.** Not applicable — these hold options, not paths.
+
 ## Directory layout
 
-The four directory-valued variables above expect this layout. `$GIT_USER_INITIALS` holds a string, not a path, so it does not appear here. `$DEV_WORKFLOWS_COST_PRICES`, the price-table override, is read by the `workflows-core` plugin, which ships the cost subsystem, and is documented on its environment page rather than this one.
+The four directory-valued variables above expect this layout. `$GIT_USER_INITIALS`, `$GRADLE_OPTS` and `$MAVEN_OPTS` hold no path, so they do not appear here. `$DEV_WORKFLOWS_COST_PRICES`, the price-table override, is read by the `workflows-core` plugin, which ships the cost subsystem, and is documented on its environment page rather than this one.
 
 ```
 
