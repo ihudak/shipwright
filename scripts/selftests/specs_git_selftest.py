@@ -33411,7 +33411,7 @@ exit 3
         gate = _load_module("specs_git_handoff")
 
         def blocking():
-            return gate._blocking(_handoff_host(), r.path, "main", "refs/heads/main", None, "off")
+            return gate._blocking(_handoff_host(), r.path, "main", "refs/heads/main", None, "off", "none.md")
 
         def listed():
             done = sb.git(r.path, "switch", "-q", "main", check=False)
