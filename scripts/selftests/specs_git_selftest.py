@@ -2737,7 +2737,8 @@ def selftest(groups=None):
               "l_loc_pins: with no addressing text every loc. template fails, naming addressing.md (%r)" % got)
 
         # DOC-D-G1's batch 3, as main merged it (docs-workflows 1.56.0, 43d95e635): PH §4.0's advisory row, word for
-        # word, and §4.3's advisory array's second option, which the scripted handoff keeps as that batch ships them.
+        # word, and §4.3's advisory array's second option, which the scripted handoff keeps as that batch ships them;
+        # with the reader DOC-D-G2 added to the row, /docs-workflows:docs-drift (docs-workflows 1.59.0).
         DOCDG1_ROW = (
             '| **advisory** | no §3.4 row, **but** a command reads the artifact and never gates on it | '
             'nothing stops **because of the decline**. The reader reads the working copy, so it still sees '
@@ -2748,8 +2749,8 @@ def selftest(groups=None):
             "speaks of the working copy: `_conformance.md`'s record — a PRD's, which `/dev-workflows:ready` "
             "reads on the default branch, and a PRD's or an Epic's, which `/product-workflows:create-ard` "
             'reads there — and `release-notes.md`, which `/docs-workflows:docs-audit`, '
-            '`/dev-workflows:ready` and `/docs-workflows:docs-write` read on the default branch, are the two '
-            'cases that print one. `grounding/baselines.md`, which `/product-workflows:brd-package` reads on '
+            '`/dev-workflows:ready`, `/docs-workflows:docs-write` and `/docs-workflows:docs-drift` read on the '
+            'default branch, are the two cases that print one. `grounding/baselines.md`, which `/product-workflows:brd-package` reads on '
             'the default branch alone (its Phase 0 step 8a), is a third such reader, whose producer prints '
             'no line for it: `/product-workflows:prd-ground` hands it off with the gated grounding files, '
             'under the stopping array in every mode (§4.1 bullet 1), whose second option promises no later '

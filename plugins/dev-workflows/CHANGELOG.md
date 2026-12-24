@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.76.3] — 2026-12-24
+## [4.76.4] — 2026-12-24
 
 With `workflows-core` 1.133.0; nothing breaks where one side lags.
 
@@ -16,6 +16,13 @@ With `workflows-core` 1.133.0; nothing breaks where one side lags.
 ### Changed
 
 - `git-read.py`, the shared script the prompt hook and the secret scan read git through, gains a `changes` form that no command uses yet, and shows no credential in its own messages.
+## [4.76.3] — 2026-12-23
+
+Pages only; no command changes. With `docs-workflows` 1.59.0.
+
+### Changed
+
+- The page on roles says that `/docs-workflows:docs-verify` also takes a page marked out of date, and that `/docs-workflows:docs-drift` finds the pages a change in what they rest on may have made wrong, *What's new* pages among them.
 
 ## [4.76.2] — 2026-12-23
 

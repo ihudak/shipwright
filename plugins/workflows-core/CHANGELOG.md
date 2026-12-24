@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.133.0] — 2026-12-24
 
-GIT-READ-CONFIG batch C1, with `dev-workflows` 4.76.3, `product-workflows` 3.106.3, `docs-workflows` 1.58.2 and `security-workflows` 0.13.28; nothing breaks where one side lags. In an ordinary clone with no filter such as git-lfs, only what *Fixed* names changes.
+GIT-READ-CONFIG batch C1, with `dev-workflows` 4.76.4, `product-workflows` 3.106.3, `docs-workflows` 1.59.2 and `security-workflows` 0.13.28; nothing breaks where one side lags. In an ordinary clone with no filter such as git-lfs, only what *Fixed* names changes.
 
 ### Added
 
@@ -25,11 +25,22 @@ GIT-READ-CONFIG batch C1, with `dev-workflows` 4.76.3, `product-workflows` 3.106
 - **SECURITY: a small Python program in five of the shared references no longer runs a module lying in the folder you work in.** Python looks there first for what a program typed on the command line imports, so a cloned repository that holds a `json.py` ran it. Every such program now runs isolated, and reads its arguments as UTF-8 under any locale.
 - **SECURITY: a filter's command line, which can hold a password, is no longer printed** where the filter fails while a session file is committed.
 - **In session-branch mode, commits that origin refused are no longer said to be on the session branch while a file of theirs was left out of it.** The commands printed to drop those commits would have dropped the only copy of that file. This was so in any repository, with a filter or without.
+- **On a read-only mount of the specs repository, a merged branch is no longer taken for one still open.** Where only the last of the four tests finds the merge, as after a squash that took in one file more, `branch-merged` answered *not merged* there, since git could store nothing. It now keeps what the test writes in a temporary folder, on every clone. **A merge git could not make is no answer**: it used to read as *not merged*, and now the call says why it could not tell.
+- **The command that fetches what a partial clone lacks names a clone it can work in.** On a read-only mount, where the fetch can store nothing, the line now says to run it where the clone can be written.
 - **A message of `git-read.py`'s own shows no address's credential.** git quotes a setting it cannot read, and a remote named by its URL puts one there.
 
 ### Left
 
 - git's own messages under `git-read.py`, once the command has become git, are git's: a setting git cannot read is still quoted whole there, as every git command in that repository does.
+## [1.132.3] — 2026-12-23
+
+With `docs-workflows` 1.59.0. Texts only: no command runs differently, and nothing breaks where one side lags.
+
+### Changed
+
+- **The family map** says how a finished documentation page that has gone wrong comes back: you mark its unit `stale`, and `/docs-verify` checks the page again, or `/docs-write` puts a *What's new* page together again from its drafts.
+- **The handoff's list of what reads a `release-notes.md` on the default branch alone** gains `/docs-drift`, which compares a version's *What's new* page with its drafts there, and says that `/docs-write` reads every file there that holds the version, whether the backlog names it or not. So a draft you declined to hand off is on no such page, and no drift report names it.
+- The page on code grounding, and the `code-scanner` agent's own text, say that `/docs-verify` reads the code for a page marked `stale` too.
 
 ## [1.132.2] — 2026-12-24
 

@@ -11,7 +11,7 @@ page, which puts its frontmatter and its markers before that body's bytes.
   backlog-lines.py check --repo <top>
   backlog-lines.py moved --repo <top> --base <name> --id <id> [--id <id> ...] [--own-moves] [--records]
   backlog-lines.py edit  --repo <top> --id <id> --status <status> [--page-path <rel>] [--from <status>]
-                         [--walkthrough <id>] [--block <token>]
+                         [--walkthrough <id>] [--block <token>] [--clear-stale-reason]
   backlog-lines.py export --repo <clone> --commit <oid> --out <dir> --manifest <file> [--whole]
                          [--path <rel> ...] [--omit <rel> ...]
   backlog-lines.py walk-check  --repo <top> --id <id> [--record [--roles <file>] [--covers <file>] | --claims <file>]
@@ -28,8 +28,8 @@ page, which puts its frontmatter and its markers before that body's bytes.
   backlog-lines.py id-class --id <id>
   backlog-lines.py nav-test  --repo <top> --file <rel> --page <rel> --root <rel> --row <row> [--internal]
   backlog-lines.py nav-added --repo <top> --copy <file> --file <rel> --page <rel> --root <rel> --row <row>
-  backlog-lines.py release-drafts --specs <abs> --commit <oid> --path <rel> [--path <rel> ...]
-                         [--title <version> | --version-index <k> --out <abs>]
+  backlog-lines.py release-drafts --specs <abs> --commit <oid> [--path <rel> ...]
+                         [--title <version> [--find] | --version-index <k> --out <abs>]
   backlog-lines.py release-page --repo <top> --id <id> --root <rel> --page <rel> --version <version>
                          --commit <oid> --path <rel> [--path <rel> ...] --review-by <date> --today <date>
                          --body <abs> --sha256 <hex> [--order --major <digits>]
@@ -69,23 +69,29 @@ refs/remotes/origin/<base>, else refs/heads/<base>, and reads HEAD's branch itse
 moved it after HEAD's branch left it: where the unit's status in the base's backlog, read by object id and tested as a
 kept ref's is below, but to the working backlog's 8 MiB in place of 1 MiB, differs from its working status and from its
 status at every merge base of HEAD with the base (`git merge-base --all`), read the same way -- no backlog or no entry
-there being a status that differs. No merge base is read where no unit's status in the base's backlog differs from its
-working status, and the base moves nothing where a merge base's backlog is the base's own blob. An absent backlog on
-the base, or an entry absent there, moves nothing. Where no merge base can be read -- none (an orphan branch, a shallow
-clone), or a merge base's backlog unreadable -- the lifecycle order tells: missing, captured, drafted, verified and
-published, the backlog-format reference's section 3 statuses less stale, in the order its rows move a unit forward,
-which --selftest holds to that section's table. A unit whose status in the base's backlog is later in that order than
-its working status, or outside it -- stale, or a status this release does not know -- is presumed the base's move,
-since no shipped command moves a unit back along it but one, and a hand edit the rest -- though, without a merge
-base, the base's capture of a unit the working backlog holds missing reads alike with the working branch's own
-/docs-capture --discard of that capture, which the order cannot tell from it, and takes as the base's move, failing
-closed. A unit missing in the base's backlog and captured in the working one is presumed too, as that one command's
-move, /docs-capture --discard's captured to missing, which that table holds -- though without a merge base it reads
-alike with a capture the working branch made and the base never had, which the order cannot tell from it, and takes
-as the move, failing closed. The base names either in presumed, never in moved. One whose status there is otherwise
-earlier, or, its status there being in the order, whose working status is outside it, is untold, and the base is
-unreadable and moves nothing; so is
-a base whose own backlog cannot be read -- above 8 MiB,
+there being a status that differs. A limit: a unit the base took out of a status and put back at it since, stale to
+verified and to stale again, stands there as at the merge base, and is named nowhere; backlog-format section 3's
+stale_reason is what makes git stop at that merge. No merge base is read where no unit's status in the base's backlog
+differs from its working status, and the base moves nothing where a merge base's backlog is the base's own blob. An
+absent backlog on the base, or an entry absent there, moves nothing. Where no merge base can be read -- none (an orphan
+branch, a shallow clone), or a merge base's backlog unreadable -- the lifecycle order tells: missing, captured, drafted,
+verified and published, the backlog-format reference's section 3 statuses less stale, in the order its rows move a unit
+forward, which --selftest holds to that section's table. A unit whose status in the base's backlog is later in that
+order than its working status, or outside it -- stale, or a status this release does not know -- is presumed the base's
+move, since no shipped command moves a unit back along it but one, and a hand edit the rest -- a way back through stale,
+which a person's mark opens and /docs-verify or /docs-write ends, reads alike without a merge base, and is taken as the
+base's too, failing closed. And, without a merge base, the base's capture of a unit the working backlog holds missing
+reads alike with the working branch's own /docs-capture --discard of that capture, which the order cannot tell from it,
+and takes as the base's move, failing closed. A unit missing in the base's backlog and captured in the working one is
+presumed too, as that one command's move, /docs-capture --discard's captured to missing, which that table holds --
+though without a merge base it reads alike with a capture the working branch made and the base never had, which the
+order cannot tell from it, and takes as the move, failing closed. So is a unit stale in the working backlog and drafted,
+verified or published in the base's, the statuses that table's rows reach from stale, as the move that took it out of
+stale -- though without a merge base it reads alike with a mark the working branch made and the base never had, which
+moved takes as that move too, failing closed. The base names each of the three in presumed, never in moved. One whose
+status there is otherwise earlier, or, its status there being in the order, whose working status is outside it and is
+not so presumed over, is untold, and the base is unreadable and moves nothing; so is a base whose own backlog cannot be
+read -- above 8 MiB,
 recorded in the tree as anything but a regular file, out of shape, holding one of the ids twice, or giving one a status
 outside the status class -- or on which, or on whose merge bases, git fails or times out. Every merge base is read
 before any is judged, and an id a readable one holds at the base's own status is told all the same, as moving nothing,
@@ -94,14 +100,16 @@ lacks -- one that is no ancestor of it -- is read as the base is, by the same ru
 is seen; a local <base> that is an ancestor of origin/<base>, which then holds every move it holds, is not read, nor one
 HEAD is on, and one git cannot place is unreadable. Nor is a local <base> that origin/<base> dropped: before it reads
 one that is no ancestor of origin/<base>, moved reads the 100 newest entries of origin/<base>'s reflog, `git reflog show
---no-show-signature --format=%H -n 100 refs/remotes/origin/<base> --`, and runs `git merge-base --is-ancestor <local
+--format=%H -n 100 refs/remotes/origin/<base> --`, and runs `git merge-base --is-ancestor <local
 tip> <entry>` on each entry but origin/<base>'s own tip, each once, until one exits 0; where one does, origin/<base>
 once held the local <base>'s tip and, force-pushed, holds it no longer, so the local <base> is not read -- its records
 neither -- and is named in dropped. No reflog, an expired one, one git does not give, one holding an entry outside the
 object-id class, whose entries are then never asked, or no entry that holds the tip leaves it read. A limit: a
 branch merged into the local <base> alone, its pull request then closed, was never on origin/<base>, so its move is
 named as an unpushed move is, since nothing either history holds tells the two apart. It lists `git for-each-ref
---sort=-committerdate` over refs/heads and refs/remotes/origin, each ref with its object id, full name and short name,
+--sort=-committerdate` over refs/heads and refs/remotes/origin, each ref with its object id, full name and short name --
+exit 2 where git says that it cannot read one but origin/HEAD, or lacks its commit; one it passes over without a word, as a folder of
+refs it may not open, or one whose name it takes for no ref's, is not seen here either --
 and drops refs/remotes/origin/HEAD, HEAD's branch, <base> and origin/<base> -- by full name, since git shortens
 refs/remotes/origin/HEAD to "origin" and shortens a ref another one shadows to "heads/..." or "remotes/..." -- and
 every ref whose short name is outside the branch class, ^[A-Za-z0-9_][A-Za-z0-9._/@+-]*$, which is counted in
@@ -202,19 +210,21 @@ nowhere, the one --repo names, where its listed path is --repo's real path or re
 that directory. Each path is resolved by os.path.realpath in a thread joined for no longer than a git call is given
 (above), since a hung mount can hold it. Each other worktree is asked in its own directory, with GIT_CEILING_DIRECTORIES
 naming the parent of its real path, so that git, where that worktree holds no repository of its own, never answers from
-one above it, in this order: `git rev-parse --path-format=absolute --git-common-dir --absolute-git-dir`, exit 0 and two
-absolute paths -- where the second's real path is --repo's own git directory, the worktree is --repo's, skipped as
+one above it -- a main worktree listed by its git directory with GIT_DIR naming that, and unreadable unless git names
+another folder as its work tree --, in this order: `git rev-parse --path-format=absolute --git-common-dir
+--absolute-git-dir`, exit 0 and two absolute paths -- where the second's real path is --repo's own git directory, the
+worktree is --repo's, skipped as
 above, and otherwise the first's real path must be this repository's common directory, both read the same way once in
---repo, so that a repository git finds there that is not this one is never read as its worktree; `git config -z
---name-only --get-regexp '^filter\..*\.(clean|process|required)$'`, exit 0, or 1 where it names none; `git -c
-core.fsmonitor=false status --porcelain -z --untracked-files=all --ignored=traditional --ignore-submodules=dirty --
-':(literal)<path>'...`, every --id's path in that one call, exit 0, run with each key that listing named set through
-GIT_CONFIG_COUNT -- clean and process empty, required false -- so that no filter program, fsmonitor hook or submodule's
-own status runs, whatever .gitattributes routes to one; `git symbolic-ref -q HEAD`, exit 0 on a branch and 1 detached;
+--repo, so that a repository git finds there that is not this one is never read as its worktree; `git
+status --porcelain -z --untracked-files=all --ignored=traditional -- ':(literal)<path>'...`, every --id's path in that
+one call, exit 0; `git symbolic-ref -q HEAD`, exit 0 on a branch and 1 detached;
 and, on a detached HEAD, read as a ref is, `git merge-base --is-ancestor HEAD <base oid>`, exit 0 merged and 1 not, and,
 where it is not merged, `git ls-tree -z --full-tree HEAD -- <path>...`, exit 0. It holds an id's record where its status
 names that id's path, or a path under it -- as an entry, untracked, ignored or changed, or as a rename's or a copy's
-source -- or where its HEAD is detached, not merged, and its tree holds an entry at the path that is no base member's
+source, save one changed in the work tree alone that a filter driver covers: no filter is run, so git-read.py's
+changes() is asked whether anything wrote it since git last looked at it, and one that something wrote is unknown, the
+worktree listed in unreadable_worktrees, while one that nothing wrote is not held -- or where its HEAD is detached, not
+merged, and its tree holds an entry at the path that is no base member's
 and not --repo's HEAD's, compared as a ref's is (above); a merged detached HEAD's committed records are the base's, and
 so is an unmerged one's entry that a base member holds, its mode and object id the same, and --repo's branch's is one
 that --repo's HEAD holds so, though its status still counts; and one whose record is committed on its branch and
@@ -231,26 +241,27 @@ byte, but base's presumed, why and dropped, which came after it.
 
 edit writes one unit's move. It refuses, exit 3, the file untouched: a backlog out of shape; an --id no entry or two
 entries hold; where --from is given, an entry whose status: is another -- tested before the refusals after it; where
---page-path is given, an entry with no page_path: line, or a page_path already set to another path (null, ~ and an
-empty value are unset); where --walkthrough is given, an entry with no walkthrough: line, or a walkthrough already set
-to another id, unset as page_path is -- or, for --walkthrough null, the one spelling YAML reads as no string it takes,
+--page-path is given, an entry with no page_path: line, or a page_path already set to another path (null, ~ and an empty
+value are unset); where --walkthrough is given, an entry with no walkthrough: line, or a walkthrough already set to
+another id, unset as page_path is -- or, for --walkthrough null, the one spelling YAML reads as no string it takes,
 which clears the walkthrough instead, one holding a block or a value this reader cannot read as text; where --block is
-given, an entry with no blocked_by: line, or a blocked_by
-holding anything but [] or an empty value; and a backlog that changed while it read it. Where the unit already holds
-the values asked for, it writes nothing, no comment either -- the file keeps its bytes and its mtime -- and prints
-changed and protected empty.
+given, an entry with no blocked_by: line, or a blocked_by holding anything but [] or an empty value; where
+--clear-stale-reason is given, an entry whose stale_reason: line holds a block; and a backlog that changed while it read
+it. Where the unit already holds the values asked for, it writes nothing, no comment either -- the file keeps its bytes
+and its mtime -- and prints changed and protected empty.
 Otherwise it replaces the status: value -- and the page_path value where --page-path is given and page_path is unset,
-the walkthrough value where --walkthrough is given and walkthrough is unset -- or, for --walkthrough null, by null
-where walkthrough is set, the move /docs-capture --discard writes, captured to missing, an unset one left as it is --
-and the blocked_by value, by [<token>],
-where --block is given -- keeping each line's indent, key, trailing comment and line ending and every other byte; writes
-the comment `# prettier-ignore` directly above each top-level key check names in unprotected (above), so that Prettier,
+the walkthrough value where --walkthrough is given and walkthrough is unset -- or, for --walkthrough null, by null where
+walkthrough is set, the move /docs-capture --discard writes, captured to missing, an unset one left as it is -- and the
+blocked_by value, by [<token>], where --block is given, and the stale_reason value, whatever one-line value it is, by
+null, where --clear-stale-reason is given, an unset one left as it is and an entry with no such line taking none --
+keeping each line's indent, key, trailing comment and line ending and every other byte; writes the comment
+`# prettier-ignore` directly above each top-level key check names in unprotected (above), so that Prettier,
 run by a hook of the commit that takes the edit, leaves the file in shape; checks that the result reads back as that
 edit, in shape, each of those keys holding what was asked; and writes it atomically, a new file beside the backlog
 renamed over it. Immediately before the rename it reads the backlog again and refuses, exit 3, one that no longer holds
 the bytes it read; after it, it reads the backlog back and requires the bytes it wrote. That narrows the window in which
 another writer's change is lost to the instant between the last read and the rename; it does not close it. Then it runs
-`git -C <top> diff -U0 --no-color --no-ext-diff --no-textconv -- .dev-workflows/docs-backlog.yml`. Where the lines that
+`git -C <top> diff -U0 --no-color -- .dev-workflows/docs-backlog.yml`. Where the lines that
 diff removes and adds are not exactly the lines it changed, all inside the entry, and the comments it wrote -- or git
 cannot show them -- it writes back the bytes it read, by the same rename, only where the file still holds what it wrote,
 reads them back, and exits 4; where the file no longer holds what it wrote, it writes nothing back and exits 2; and
@@ -259,16 +270,16 @@ It prints {"first": <n>, "last": <n>, "changed": [<n>...], "protected": [<key>..
 the lines it changed, each numbered as in the file it read, and the keys it wrote the comment above, in file order; on
 exit 3 {"refused": "<why>", "line": <n>|null, "reason": "<word>"|null}, <why> one of
 shape, id-absent, id-twice, status-differs, no-page-path, page-path-set, no-walkthrough, walkthrough-set, no-blocked-by,
-blocked and changed-while-reading, and line, where it is not null, the line out of shape, the line refused or, for a key
-the entry lacks, the entry's first; on exit 4 the same object as on exit 0 and "undone": "<why>" before it, <why>
-hunk-outside or diff-failed.
+blocked, stale-reason-block and changed-while-reading, and line, where it is not null, the line out of shape, the line
+refused or, for a key the entry lacks, the entry's first; on exit 4 the same object as on exit 0 and "undone": "<why>"
+before it, <why> hunk-outside or diff-failed, the second too where a filter driver covers the backlog and makes other
+content of it.
 
 export writes one commit of a source repository under --out as regular files, and a manifest of them, for the reader a
 command names: /docs-verify's claim reader, and /docs-capture's skeleton planner. Each reads them with Read, Grep and
 Glob and runs nothing. --repo must be a clone's top level: <repo>/.git exists -- tested before
-any git call, since a directory laid out as a git directory can be committed into any repository, and git run in it
-would run the commands its config names -- and `git -c safe.bareRepository=explicit -C <repo> rev-parse --show-toplevel`
-prints <repo>'s resolved path. Every git call export makes takes that form. It refuses, exit 3, commit-absent, where
+any git call, since a directory laid out as a git directory can be committed into any repository -- and `git -C <repo>
+rev-parse --show-toplevel` prints <repo>'s resolved path. It refuses, exit 3, commit-absent, where
 `cat-file -e <oid>^{commit}` fails. Before any git call it opens --out's parent and --manifest's, each a real directory,
 without following a link, and it makes both relative to those descriptors, so a parent swapped for a link meanwhile
 carries nothing elsewhere. It lists `ls-tree -r -z -l --full-tree <oid>`, each --path a pathspec `:(literal)<p>` where
@@ -277,11 +288,13 @@ or composed (_as_held) -- a listing git does not give within 30 seconds, as on a
 first each path under an --omit, whatever its mode, counting it under each --omit it lies under and printing none: an
 --omit is compared by its segments, every empty and . segment dropped, as backlog-run.md section 5 step 6's filter
 compares a root -- so ./docs/ omits as docs does, docs-extra/x.py lies under no --omit docs, and a path equal to an
---omit naming a file is under it. Then it leaves out, counting each and printing none: a symbolic link (link); a submodule (submodule); any other mode but 100644 and
-100755 (other); a name not strict UTF-8, holding an empty, . or .. segment, a segment .git in any case, a control
+--omit naming a file is under it. Then it leaves out, counting each and printing none: a symbolic link (link); a
+submodule (submodule); any other mode but 100644 and 100755 (other); a name not strict UTF-8, holding an empty, . or ..
+segment, a segment .git in any case, a control
 character, U+2028, U+2029 or a bidirectional control, or above 4,096 bytes, or whose written path under --out reaches
 the file system's PATH_MAX, so that no reader could open it by its absolute path (name); and a blob above 1 MiB (large).
-Where the clone lacks a blob it would write -- a partial clone's, which the listing sizes BAD -- it refuses, exit 3,
+Where the clone lacks a blob it would write -- a partial clone's, which the listing sizes BAD, or, on a git before 2.45,
+fails on -- it refuses, exit 3,
 blob-absent. Where what remains is above 50,000 files or 512 MiB (536,870,912 bytes) it refuses, exit 3, over-cap. None
 of these refusals creates anything. Otherwise it makes --out, mode 0700, and writes each file under it at its repository
 path: each directory made, mode 0700, and opened relative to its parent's descriptor without following a link; each file
@@ -542,9 +555,8 @@ record-form, with the line and reason of the file as it stands, where that would
 or change a value or a hand's comment -- a list holding a collection, a pair, an empty item or a text walk-new would
 not write among them; too-large; and changed-while-reading. It runs no git.
 
-A walkthrough's blob, and its copy's, is the object id git gives its bytes: `git -C <top> -c
-credential.interactive=false hash-object --no-filters --stdin`, the bytes on its stdin and nothing written to the object
-store, in the environment below, GIT_ASKPASS empty and SSH_ASKPASS_REQUIRE=never besides. walk-retarget, walk-remove
+A walkthrough's blob, and its copy's, is the object id git gives its bytes: `git -C <top> hash-object --no-filters
+--stdin`, the bytes on its stdin and nothing written to the object store. walk-retarget, walk-remove
 and walk-attest ask for it before they write, and where git does not answer with an object id, each exits 2, nothing
 written, as walk-restore does. walk-retarget, walk-remove and walk-attest make that call after every refusal but
 changed-while-reading, which the last read before the rename gives after it; walk-restore makes it for the walkthrough
@@ -681,7 +693,7 @@ no file under .github/ or .vitepress/, and no file whose name is on that list, i
 ending .json, text that is not one JSON value as a strict reader reads it -- json.loads, with no key twice in one
 object, since a JSON reader keeps the last of two equal keys, and no NaN, Infinity or -Infinity -- so that a JSON file
 nav-test passes is one whose held write nav-added can check by the same reading; sibling, the file holding, as a whole
-token, the reference of no page git tracks under --root (`git -c core.fsmonitor=false ls-files -z --
+token, the reference of no page git tracks under --root (`git ls-files -z --
 ':(literal)<root>'`) -- a page a path ending .md or .mdx, in the relative-path class, neither --page nor --file, whose
 name without its extension is none of index, readme and _index in any case; and visibility, with --internal, the
 file not under <root>/internal/ (internal/ where --root is .). A whole token is a maximal run of characters none of
@@ -749,8 +761,8 @@ counting; and changed where neither neighbour is a sibling: the nearest line at 
 after it, with no line shallower between them, lines deeper, blank, comments or inside a construct passed over, that
 opens an entry of the run's shape -- as many lines, the same keys after its first, and the same first key but under
 nav-config and pages, where the first key is the entry's title, and free -- whose value in a line that holds the page's
-reference in the run equals a form, of the same kind as the page's there, of a page git tracks under --root (`git -c
-core.fsmonitor=false ls-files -z`) other than --page and --file, an index page among them, its kind the path, the
+reference in the run equals a form, of the same kind as the page's there, of a page git tracks under --root (`git
+ls-files -z`) other than --page and --file, an index page among them, its kind the path, the
 permalink, the doc id or the path from --root, as it is or without its extension, with or without ./. A Markdown target
 takes a write only where the whole file with the run, and the copy, is a plain summary: every line blank, spaces only;
 an ATX heading at column 0, # to ######, then a space and text or nothing; a thematic break at column 0, exactly ---,
@@ -786,8 +798,10 @@ one way's run passes, since each gives the file's bytes; otherwise the reason is
 release-drafts reads a release's drafts for /docs-write: each --path, a release-notes.md under the specifications tree
 of --specs, the specs repository's top level, at --commit, by object id as moved reads a backlog -- `git ls-tree -z
 --full-tree <commit> -- ':(literal)<path>'`, then `git cat-file -s` and `git cat-file blob` on the object id it lists --
-so no filter or textconv runs, nothing is fetched and the working tree is never read; a <path> outside ASCII is asked for
-in either spelling, decomposed or composed (_spellings). A path the tree holds no entry at is absent, never refused.
+so no filter or textconv runs, nothing is fetched and the working tree is never read; a <path> outside ASCII that the tree
+does not hold so is looked for in its other spelling, composed for decomposed or the reverse (_tree_path), and is named in
+every print as --path gave it. A path the tree holds no entry at is absent, never refused; and so is one that names, in
+another spelling, a file an earlier --path named, so that no draft is read twice.
 It takes every --path's entry and size first, in --path's order, before it reads any blob, and
 refuses, exit 3, file, the first whose entry is no regular file's blob -- a symbolic link's, whose blob is its target's
 name, a tree's or a submodule's (not-regular) --, whose blob cat-file -s sizes above 1 MiB (too-large), whatever the
@@ -879,9 +893,30 @@ other file read, an absent one staying in absent alone; "sections", {"Breaking c
 first appearance in the body's order (below), printed only where it is in workflows-core:addressing section 1's key
 grammar, ^[A-Z][A-Z0-9_]*(-[0-9]+)+$, and otherwise named nowhere; and "major", --title's leading ASCII digits after one
 optional leading v, as a string, or null where it opens with no digit. Where title_index is null, files is [], lacking
-every file read, each section 0 and keys_twice []. With --version-index <k>, a place in versions, and --out it writes
-entry <k>'s body to --out and prints {"version_index": <k>, "files": [...], "lacking": [...], "sections": {...},
-"keys_twice": [...], "sha256": "<hex>"}, those four as --title prints them for that entry, and sha256 the body's SHA-256
+every file read, each section 0 and keys_twice []. With --find beside --title, --path may be left out, and the version's
+other drafts files are looked for too. A candidate is a file, or a symbolic link, named release-notes.md under the
+commit's specifications tree that no --path names -- a folder there that is a link or a submodule is not entered, and is
+named nowhere -- in the order `git ls-tree -r -z --full-tree <commit> -- ':(literal)specifications/'` lists them, and a
+file is read by its object id as a --path's is. One whose bytes do not hold --title's text, less a v that opens it
+before a digit -- as it stands, or with a NUL between its characters, as UTF-16 has it -- is passed over, named nowhere.
+One that holds it is found where a version heading in it is --title, and doubtful where a --path's file would be
+refused, which here refuses nothing, by that refusal's reason: one of the outline's, not-utf8 or control. Read, with no
+heading that is --title, it is doubtful by the reason heading where a level-1 heading of it outside the version class
+holds that text as a number of its own, as # 2.4 — 2026-12-01 does for 2.4 and # 2.4.1 — 2026-12-20 does not, or where a
+version heading in it is --title but for that v, as v2.4 and 2.4 are to each other; and passed over otherwise, a version
+heading that is any other text being another version. One that is not read is doubtful whether or not it holds that
+text, since nobody knows: link, a symbolic link, whose target is not followed; not-read, git not giving its blob, as in
+a clone that lacks it; too-large, above 1 MiB; and too-large-total, above what the --path files and the files found
+before it leave of 16 MiB, of which a file passed over, or doubtful, uses none. It then prints what --title prints for
+the --path files and, after them, the found ones, as if --path had named those too, so that title_index, files, lacking,
+sections and keys_twice hold for a body call given those paths in that order; and, after major, "found": [<path>...],
+the found files, in that listing's order, "doubtful": [{"path": <path>, "reason": "<word>"}...], first each file of
+lacking that is doubtful by the reason heading, by the rule for a candidate, in --path's order, and then the doubtful
+candidates, in that listing's, and "outside": <n>, the candidates whose path is outside the release-artifact-path class,
+which it prints nowhere, counted where their bytes hold that text or are not read. A --path's file is refused as without
+--find, before any candidate is looked for. With --version-index <k>, a place in versions, and --out it writes entry
+<k>'s body to --out and prints {"version_index": <k>, "files": [...], "lacking": [...], "sections": {...}, "keys_twice":
+[...], "sha256": "<hex>"}, those four as --title prints them for that entry, and sha256 the body's SHA-256
 in lowercase hexadecimal. The body is, for each section in that order that holds a draft, `## <name>` and a \n, a blank
 line before it but the first, then each of its drafts -- from each file in --path's order, each of its parts under that
 heading and each of their sections of that name, in file order -- a blank line before each, and after that blank line,
@@ -924,8 +959,8 @@ inside <top>/<root>. Under --order --major <digits> it refuses order where the p
 is not exactly whats-new/v<digits>, or <digits> is not --version's major, its leading ASCII digits after one optional
 v -- which an internal unit's page, under <root>/internal/, never passes. It refuses exists where the page's directory
 exists and any entry has the page's name there, a link naming nothing among them. Every refusal so far is made before
-anything is made or written. Then the convention read: it lists the pages git tracks under --root, `git -c
-core.fsmonitor=false ls-files -z -- ':(literal)<root>'`, each path ending .md, and takes the page's directory, or,
+anything is made or written. Then the convention read: it lists the pages git tracks under --root, `git
+ls-files -z -- ':(literal)<root>'`, each path ending .md, and takes the page's directory, or,
 where the listing holds no such page directly in it, the nearest directory above it within --root that holds one --
 none at all giving neither answer, and a directory the listing names that does not exist neither -- and reads at
 most 200 of its pages, in the listing's order, each through that directory's descriptor above: a regular file by
@@ -1003,8 +1038,9 @@ that holds a surrogate -- bytes that are not strict UTF-8 -- and held to backlog
 release-artifact-path class -- specifications, one folder or more, each opening with a letter, a digit or _ and holding
 letters, digits, combining marks and . _ @ + - alone and no .., then release-notes.md -- and reaches git as that text's
 UTF-8 bytes, no other argument decoded so by the script itself (each is decoded as UTF-8, below); --title is in the
-version class; --version-index is in ^[1-9][0-9]{0,8}$, given with --out and never with --title, one past versions
-being exit 2; and --out is held as export's. release-page's
+version class; at least one --path is given, save under --find, which is given with --title alone; --version-index is in
+^[1-9][0-9]{0,8}$, given with --out and never with --title, one past versions being exit 2; and --out is held as
+export's. release-page's
 --repo is held, as nav-test's is, to being a git work tree's top level; each argument it writes into the page --
 --version, --commit, each --path, --review-by and --today -- is read as UTF-8 whatever the locale's codec, as
 release-drafts' --path is, before any class test, and one that holds a surrogate refuses the run, exit 3, encoding,
@@ -1012,7 +1048,8 @@ nothing read or run; then --id is in the unit-id class, --root and --page are he
 the version class, --commit in the object-id class, each --path in the release-artifact-path class, --review-by and
 --today in ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the absolute-path class, --sha256 in
 ^[0-9a-f]{64}$, and --major in ^[0-9]{1,20}$, given with --order and never without it. id-class answers for its --id
-rather than refusing it. --own-moves, --records, --whole, --record, --prune, --internal and --order take no value;
+rather than refusing it. --own-moves, --records, --clear-stale-reason, --whole, --record, --prune, --internal, --find
+and --order take no value;
 export takes --whole, a --path, or both, and any --omit beside them; align takes --right and exactly one of --left and --left-record, and --id with
 --left alone; a walk verb takes every flag its usage line names outside brackets, exactly one of two in parentheses, and
 the flags bracketed after --record only with it, --answer then required. A flag given twice (--id to moved, --path and --omit
@@ -1027,7 +1064,8 @@ branch class, a worktree's path in the absolute-path class, a status moved presu
 version's digits, a --path in the relative-path class, a stamp's page and blob in the page-path and object-id classes,
 walk-retarget's, walk-remove's, walk-restore's and walk-attest's blob in the object-id class, walk-retarget's field, a
 key of a step's expect in the line shape's key grammar, a step number, a capture's image in the image-path class,
-nav-test's sibling, a page git tracks, in the relative-path class, release-drafts' --path in its release form, version
+nav-test's sibling, a page git tracks, in the relative-path class, release-drafts' --path, and each path --find finds or
+doubts, in its release form, version
 heading in the version class, key in the key grammar, major's digits and body's SHA-256, and release-page's --page, in
 the page-path class, each directory it made, a leading part of that --page, its page's SHA-256, its convention read's
 two booleans and its order's number. A value that fails is counted, never printed, not even in an error; an observed
@@ -1046,18 +1084,23 @@ release-page, the page --page names and each directory it makes on its path; it 
 shell, with a 30-second timeout per call, or less where a budget has less left -- export's one cat-file --batch, 300
 seconds, and moved's calls after its listing under its 240-second budget, its --records read's of the other worktrees
 and the refs under a 20-second one besides (above) -- in its own environment less every variable whose name starts with
-GIT_, plus GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0 and GIT_NO_LAZY_FETCH=1, and, for a call moved --records makes in
-another worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's real path, and for its status there
-GIT_CONFIG_COUNT and its keys, which set no filter program to run, and for the blob walk-retarget, walk-remove,
-walk-restore and walk-attest ask for, GIT_ASKPASS empty and SSH_ASKPASS_REQUIRE=never, its call given -c
-credential.interactive=false. Git's stderr is never printed.
+GIT_, plus GIT_ASKPASS empty, SSH_ASKPASS_REQUIRE=never and LC_ALL=C, and, for a call moved --records makes in another
+worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's real path and, for a main worktree listed by its
+git directory, GIT_DIR naming that; LANGUAGE is dropped. Each git call is git-read.py's inert read, that script standing
+beside this one: it runs no program the repository's configuration names -- a file-system monitor, a filter, a textconv,
+an external diff, a hook and gpg among them -- writes no index but the one a diff refreshes, reaches no remote and asks
+nothing, and an object a partial clone lacks is a failed call. It is made once a run for each repository, worktree and
+clone, by a few git calls that list its configuration, and again once the run has written a file; each of those calls,
+at most four, and of the calls of git-read.py's changes(), at most eight where no submodule stands at a record's path,
+is given its share of the time one call has. Where it cannot be made -- the configuration cannot be read, or git is
+older than 2.31 and that names a filter or merge driver -- git counts as not answering. Git's stderr is never printed.
 
 Exit 0: it ran, and the answer is the one JSON object on stdout -- for check, the shape in or out. Exit 2: it could not
 run -- an argument outside its class, a usage error, --repo no directory or no work tree's top level, .dev-workflows or
 the backlog refused as above or unreadable, git not run or not answering where moved must have an answer (HEAD, the
-base, the branch list, and under --records the ls-tree of a base or a ref answering out of its form, or a ref's object
-id outside its class), the working backlog out of shape or not holding an --id once (moved), a write that failed (the
-backlog unchanged), export's
+base, the branch list -- a branch git cannot read among them --, and under --records the ls-tree of a base or a ref
+answering out of its form, or a ref's object id outside its class), the working backlog out of shape or not holding an
+--id once (moved), a write that failed (the backlog unchanged), export's
 own -- --repo no clone's top level, --out or --manifest refused as above, git not listing the commit or not giving a
 blob as it listed it, or a write of the export that failed, a partial --out then left --, a walk verb's own --
 walkthroughs or the walkthrough, or under --record, or where walk-new takes from it, records or the record, refused as
@@ -1070,10 +1113,11 @@ the record that failed, the file as it was, or one not reading back as written -
 --right names outside its class, a --left record_step with no --id, records or the record refused as above or unreadable
 --, nav-test's and nav-added's own -- git not listing the pages under --root, or the file --copy names outside its class
 --, release-drafts' own -- --specs no directory, git not run in --specs or not naming it a work tree's top level,
---commit naming no commit there, git not listing a --path at it in its form or not giving a blob as it listed it or
-sized it, a --version-index past versions, an entry --out names when it is made, or the body's write failing, the file
-it made removed where --out still names it, as its paragraph says --, release-page's own -- the file --body names
-outside its class, the working backlog out of shape, the unit's type, audience or visibility absent or outside its
+--commit naming no commit there, git not listing a --path at it in its form, or, under --find, the specifications tree,
+as in a clone made without folders, or not giving a --path's blob as it listed it or sized it, a --version-index past
+versions, an entry --out names when it is made, or the body's write failing, the file it made removed where --out still
+names it, as its paragraph says --, release-page's own -- the file --body names outside its class, the working backlog
+out of shape, the unit's type, audience or visibility absent or outside its
 class, a directory on --page's path that cannot be read or made, git not listing the pages under --root, the page's
 write failing, or a directory it made not removed by it after a refusal or a failure, or swapped for another writer's
 entry, each as its paragraph says -- or an internal error; stdout is empty and stderr holds one line, "backlog-lines:
@@ -1147,7 +1191,8 @@ print one JSON object holding refused as outline, with path, line and reason, or
 drafts file /docs-write cannot draft from: at its unit test 9 the unit is not actionable, a run named for it stopping
 and --next and --batch passing it over. Any other answer -- another exit but 0, an exit 3 whose print is not such an
 object, or an exit 0 whose print is not one JSON object holding the members the caller reads -- is no answer, never read
-as no version, no draft or a body: at unit test 9 it stops the run under every selector, never a pass-over. At
+as no version, no draft or a body: at unit test 9 it stops the run under every selector, never a pass-over. A file
+--find names in doubtful, or counts in outside, may hold a draft of the version, and is never read as holding none. At
 /docs-write's Phase 5 the body call exiting anything but 0 ends the unit, and so does a print whose files, lacking,
 sections or keys_twice differ from the --title print the run held; a file at --out after an exit but 0 is never read.
 release-page exiting 3, its print one JSON object holding refused as one of its eight words, wrote nothing, no page and
@@ -1227,6 +1272,7 @@ import contextlib
 import datetime
 import errno
 import hashlib
+import importlib.util
 import io
 import json
 import posixpath
@@ -1238,7 +1284,27 @@ import threading
 import time
 import unicodedata
 
+sys.dont_write_bytecode = True  # so loading git-read.py leaves no __pycache__ beside it
+
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load(name):
+    """The script `name`, beside this file, as a module; where it cannot be loaded, a run ends here."""
+    try:
+        spec = importlib.util.spec_from_file_location(name[:-len(".py")].replace("-", "_"), os.path.join(HERE, name))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    except Exception as e:
+        if __name__ != "__main__":  # drift-compare.py loads this file, and names the one that is missing
+            raise ImportError(name, name=name) from e
+        sys.stderr.write("backlog-lines: not run (%s, beside this script, could not be loaded)\n" % name)
+        sys.exit(2)
+
+
+GR = _load("git-read.py")
+
 BACKLOG_DIR = ".dev-workflows"
 BACKLOG_NAME = "docs-backlog.yml"
 BACKLOG_PATH = BACKLOG_DIR + "/" + BACKLOG_NAME
@@ -1397,7 +1463,8 @@ RN_HEADING_RE = re.compile(r" {0,3}(#{1,6})(?:[ \t]|$)")  # a heading's line, ma
 RN_FENCE_RE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")  # a fence's opening line: its run, then its info string
 RN_FENCE_END_RE = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")  # a fence's closing line
 MAJOR_RE = re.compile(r"v?([0-9]+)", re.ASCII)  # --title's major: its leading digits after one optional v (R11)
-# Why release-drafts refuses a file, exit 3: out of the outline; and its entry, its size or its bytes (file).
+# Why release-drafts refuses a file, exit 3: out of the outline; and its entry, its size or its bytes (file). Each but
+# not-regular is a reason --find doubts a file for too; not-read, link and heading are that list's own.
 OUTLINE_REASONS = ("before-version", "version-text", "section", "level", "fence", "comment", "html", "nested")
 FILE_REASONS = ("too-large", "too-large-total", "not-regular", "not-utf8", "control")
 # release-page (F6-D5 step 5, R12): what its convention read reads at most -- the tracked Markdown pages of one
@@ -1436,6 +1503,11 @@ LIFECYCLE = ("missing", "captured", "drafted", "verified", "published")
 # as a later status is presumed a forward one -- which also takes a capture the working branch made, and the base
 # never had, for a discard, failing closed. --selftest holds it to BF's table.
 BACKWARD = (("captured", "missing"),)
+# What BF section 3's rows reach from stale, less stale, in LIFECYCLE's order: where no merge base can be read, a base
+# holding a unit at one of them that the working backlog holds at stale is presumed to have moved it on -- which also
+# takes a mark the working branch made, and the base never had, for one the base took back, failing closed. --selftest
+# holds it to BF's table.
+AFTER_STALE = ("drafted", "verified", "published")
 EXPORT_FILE_CAP = 1048576  # bytes: a larger blob is not exported, counted large
 EXPORT_FILES_CAP = 50000  # files: an export that would write more is refused, over-cap
 EXPORT_BYTES_CAP = 536870912  # bytes: an export that would write more is refused, over-cap
@@ -1500,10 +1572,11 @@ DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", re.ASCII)  # --review-by and
 # IMAGE_PATH: a capture's image as a path, with no empty, . or .. segment and at most IMAGE_PATH_CAP bytes besides.
 IMAGE_PATH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*\.(png|jpg|jpeg|gif|webp|svg)", re.ASCII)
 SINGLE_FLAGS = ("--repo", "--base", "--status", "--page-path", "--own-moves", "--from", "--walkthrough",
-                "--block", "--commit", "--out", "--manifest", "--whole", "--page", "--blob", "--at", "--n",
+                "--block", "--clear-stale-reason", "--commit", "--out", "--manifest", "--whole", "--page", "--blob",
+                "--at", "--n",
                 "--answer", "--record", "--roles", "--covers", "--after", "--records", "--left", "--right",
                 "--left-record", "--file", "--root", "--row", "--copy",
-                "--internal", "--specs", "--title", "--version-index", "--version", "--review-by", "--today",
+                "--internal", "--specs", "--title", "--find", "--version-index", "--version", "--review-by", "--today",
                 "--body", "--sha256", "--order", "--major", "--was", "--attestation", "--keep", "--claims",
                 "--prune")  # each taken once: a second refuses the run
 # backlog-run.md section 3's X: the characters its relative-path and absolute-path classes, and export's names, refuse.
@@ -1568,11 +1641,14 @@ WHY_BLOCK = "--block is outside the status class"
 WHY_DIR = "<top>/.dev-workflows is not a real directory (absent, or a symbolic link)"
 WHY_FILE = "the backlog is not a regular file (absent, a symbolic link, or another kind of file)"
 WHY_READ = "the backlog could not be read"
-WHY_NO_GIT = "git could not be run in --repo"
+# git-read.py's own reason is not printed: it can quote what git said. The one cause a person cannot see is named.
+NO_READ = ", or did not give the configuration there: a git before 2.31 cannot where that names a filter or merge driver"
+WHY_NO_GIT = "git could not be run in --repo" + NO_READ
 WHY_NOT_TOP = "--repo is not the top level of a git work tree"
 WHY_HEAD = "git could not read HEAD in --repo"
 WHY_NO_BASE = "--base names neither origin/<base> nor a local branch <base>"
-WHY_LIST = "git could not list the branches of --repo"
+WHY_LIST = ("git could not list the branches of --repo, or could not read one of them: git for-each-ref there names a "
+            "damaged one")
 WHY_WORKING_SHAPE = "the working backlog is out of shape (run check)"
 WHY_WORKING_ID = "an --id is not held by exactly one unit of the working backlog"
 WHY_WRITE = "the backlog could not be written; it is unchanged"
@@ -1655,7 +1731,7 @@ WHY_COPY = "the --copy file is outside its class: no regular file, a symbolic li
 WHY_NAV_LIST = "git could not list the pages under --root"
 WHY_SPECS = "--specs is outside the absolute-path class"
 WHY_SPECS_DIR = "--specs is not a directory"
-WHY_SPECS_GIT = "git could not be run in --specs"
+WHY_SPECS_GIT = "git could not be run in --specs" + NO_READ
 WHY_SPECS_TOP = "--specs is not the top level of a git work tree"
 WHY_SPECS_COMMIT = "--commit names no commit in --specs"
 WHY_RELEASE_PATH = ("--path is not UTF-8, or is outside the release-artifact-path class "
@@ -1664,6 +1740,7 @@ WHY_TITLE = "--title is outside the version class"
 WHY_VERSION_INDEX = "--version-index is not a whole number from 1"
 WHY_VERSION_PAST = "--version-index names no version the drafts list"
 WHY_DRAFTS_TREE = "git could not list a --path at --commit, or answered outside its form"
+WHY_DRAFTS_FIND = "git could not list the specifications tree at --commit, or answered outside its form"
 WHY_DRAFTS_BLOB = "git did not give a drafts file's blob as its listing named it"
 WHY_BODY_WRITE = "the body could not be written in full; --out is not to be read"
 WHY_RP_VERSION = "--version is outside the version class"
@@ -2196,6 +2273,7 @@ def _replace_at(dfd, name, data, mode, expect, read_now):
         os.replace(tmpname, name, src_dir_fd=dfd, dst_dir_fd=dfd)
         tmpname = None
         _IO["writes"] += 1
+        _READS.clear()
         with contextlib.suppress(OSError):
             os.fsync(dfd)
     finally:
@@ -2218,43 +2296,69 @@ def _write_backlog(top, data, mode, expect):
 # ---- git ----
 
 # git on macOS composes a path outside ASCII it is given, and so finds nothing where a tree holds the path decomposed;
-# under this option it takes the path as spelled, and finds nothing where the tree holds it composed (_spellings).
+# under this option it takes the path as spelled, and finds nothing where the tree holds it composed (_spellings). Only
+# for a path in a tree: a call that reads the work tree needs the setting the repository has.
 AS_SPELLED = ("-c", "core.precomposeunicode=false")
-GIT_SET = {"GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1"}
-# backlog-run.md section 4's settings that GIT_SET lacks, for _hash_blob's call: git runs no askpass program, and ssh
-# asks through none.
+# Set for every git call, beside what git-read.py sets: git runs no askpass program, and ssh asks through none.
 NO_ASK = {"GIT_ASKPASS": "", "SSH_ASKPASS_REQUIRE": "never"}
-# The variables _git_env adds while moved --records asks git in another worktree -- GIT_CEILING_DIRECTORIES, and, for
-# its status there, GIT_CONFIG_COUNT and its keys and values -- or while _hash_blob asks git for a blob, NO_ASK; and the
-# timeout _mgit gives the one call it makes (None: GIT_TIMEOUT). Each empty or None otherwise.
+# What _git_env adds while moved --records asks git in another worktree, GIT_CEILING_DIRECTORIES and, for a main worktree
+# listed by its git directory, GIT_DIR; and the timeout _mgit gives the one call it makes (None: GIT_TIMEOUT). Each empty or None otherwise.
 _ENV = {}
-_CALL = {"timeout": None}
+_CALL = {"timeout": None, "said": b""}  # said: the last call's stderr, never printed: cmd_moved reads its listing's
+# git-read.py's inert read of each repository a verb asks, by its path and _ENV as it stood. main empties it, and so does
+# each file written, since a repository's configuration can include a file of its own.
+_READS = {}
 
 
 def _git_env():
-    """The script's environment less every GIT_ variable -- so a stray GIT_DIR, GIT_WORK_TREE or GIT_INDEX_FILE never
-    points git away from <top> -- plus no prompt, no optional lock and no fetch of an object a partial clone lacks; and,
-    while moved --records asks git in another worktree, _ENV: GIT_CEILING_DIRECTORIES naming that worktree's parent, so
-    that git, finding no repository there, never answers from one above it, and, for its status, each filter driver's
-    clean and process set empty and required false (_worktree_held)."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(GIT_SET)
+    """The environment git-read.py's inert read is made from: the script's less every GIT_ variable -- so a stray GIT_DIR,
+    GIT_WORK_TREE or GIT_INDEX_FILE never points git away from <top> -- plus NO_ASK and, while moved --records asks git in
+    another worktree, _ENV: GIT_CEILING_DIRECTORIES naming that worktree's parent, so that git, finding no repository
+    there, never answers from one above it; and GIT_DIR for the main worktree listed by its git directory. LC_ALL=C, and
+    no LANGUAGE, since cmd_moved reads git's own words."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "LANGUAGE"}
+    env.update(NO_ASK, LC_ALL="C")
     env.update(_ENV)
     return env
 
 
-def _git(top, *args, data=None):
-    """(git's exit code, its stdout) for `git -C <top> <args>`, an argument list and no shell, within GIT_TIMEOUT
-    seconds, or the fewer _mgit gives it; None where git cannot be started or does not finish. Its stdin is empty, or
-    holds `data` where that is given. Its stderr is discarded, never printed."""
+def _slice(calls):
+    """The seconds each of `calls` git calls gets that git-read.py makes one after another, so that all of them take no
+    longer than one call may here: GIT_TIMEOUT, or the fewer _mgit gives it or _BUDGET leaves."""
+    limit = _CALL["timeout"]
+    if limit is None:
+        left = _left()
+        limit = GIT_TIMEOUT if left is None else max(0, min(GIT_TIMEOUT, left))
+    return limit / calls
+
+
+def _read(top):
+    """git-read.py's inert read of the repository at `top`: a read that runs no program its configuration names, and
+    fetches nothing. Each worktree and each clone has its own, since each has a configuration of its own. GR.NotRun where
+    git does not give that configuration, or is older than 2.31 where it names a filter or merge driver."""
+    key = (top, *sorted(_ENV.items()))
+    if key not in _READS:
+        _READS[key] = GR.inert(top, _git_env(), _slice(4))  # the most calls it makes where it makes a read
+    return _READS[key]
+
+
+def _git(top, *args, settings=(), data=None):
+    """(git's exit code, its stdout) for git's `args` in `top`, the subcommand first, under _read, an argument list and
+    no shell, within GIT_TIMEOUT seconds, or the fewer _mgit gives it, what _read takes among them; None where that read
+    cannot be made, or git cannot be started or does not finish. `settings` are git's own options, such as -c <key>=<value>.
+    Its stdin is empty, or holds `data` where that is given. Its stderr is never printed."""
     _IO["git"] += 1
-    stdin = {"stdin": subprocess.DEVNULL} if data is None else {"input": data}
+    _CALL["said"] = b""
+    until = time.monotonic() + (GIT_TIMEOUT if _CALL["timeout"] is None else _CALL["timeout"])
     try:
-        r = subprocess.run(["git", "-C", top, *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                           env=_git_env(), timeout=GIT_TIMEOUT if _CALL["timeout"] is None else _CALL["timeout"],
-                           **stdin)
-    except (OSError, subprocess.SubprocessError):
+        read = _read(top)
+        r = GR.run(read, *args, settings=settings, input=data, capture_output=True, timeout=max(0, until - time.monotonic()))
+    except (GR.NotRun, OSError, subprocess.SubprocessError):
         return None
+    _CALL["said"] = r.stderr
+    # a git before 2.45 answers no, exit 1, to a merge-base for which it could not read a commit, and says so on stderr
+    if args[0] == "merge-base" and r.returncode == 1 and b"error: Could not read " in r.stderr:
+        return 128, r.stdout
     return r.returncode, r.stdout
 
 
@@ -2267,6 +2371,19 @@ def _spellings(path):
 def _same_path(name, path):
     """Whether `name`, bytes git printed, is `path` in either spelling."""
     return unicodedata.normalize("NFC", name.decode("utf-8", "surrogateescape")) == unicodedata.normalize("NFC", path)
+
+
+def _tree_path(path, names):
+    """`path` as a tree spells it, `names(folder)` the names, as text, of what lies in a folder of that tree, given with a
+    / at its end, or empty for the whole: each segment as given where it stands there so, else the one there that is it
+    in another form, composed before any other; and from the first that is not there, as given. git finds a decomposed
+    name by no composed path, on macOS too, and on Linux a composed one by no decomposed path."""
+    out = ""
+    for seg in path.split("/"):
+        nfc = unicodedata.normalize("NFC", seg)
+        same = [n for n in (() if seg.isascii() else names(out)) if unicodedata.normalize("NFC", n) == nfc]
+        out += min(same, key=lambda n: (n != seg, n != nfc, n), default=seg) + "/"
+    return out[:-1]
 
 
 def _require_top(top, why_git=WHY_NO_GIT, why_top=WHY_NOT_TOP):
@@ -2289,17 +2406,10 @@ def _oid(r):
 
 
 def _hash_blob(top, data):
-    """The object id git gives `data` as a blob in <top>'s object format: `git -C <top> -c credential.interactive=false
-    hash-object --no-filters --stdin`, the bytes on its stdin and nothing written to the object store, with
-    backlog-run.md section 4's settings -- GIT_SET's, and NO_ASK's while it runs -- so it asks nothing.
-    NotRun(WHY_WALK_HASH) where git does not answer with one."""
-    _ENV.update(NO_ASK)
-    try:
-        r = _git(top, "-c", "credential.interactive=false", "hash-object", "--no-filters", "--stdin", data=data)
-    finally:
-        for key in NO_ASK:
-            _ENV.pop(key, None)
-    oid = _oid(r)
+    """The object id git gives `data` as a blob in <top>'s object format: `git hash-object --no-filters --stdin`, the
+    bytes on its stdin and nothing written to the object store. NotRun(WHY_WALK_HASH) where git does not answer with
+    one."""
+    oid = _oid(_git(top, "hash-object", "--no-filters", "--stdin", data=data))
     if oid is None:
         raise NotRun(WHY_WALK_HASH)
     return oid
@@ -2510,12 +2620,13 @@ def _by_order(tip, own, differ):
     """The lifecycle order's answer for the ids in `differ`, where no merge base's backlog can be read (F2-D2):
     (presumed, untold) -- presumed {id: the base's status} for each id whose base status is later in LIFECYCLE than
     its working status, or outside LIFECYCLE, or is a BACKWARD row's `to` where its working status is that row's
-    `from`; untold whether any other id is left, its base status earlier."""
+    `from`, or is in AFTER_STALE where its working status is stale; untold whether any other id is left, its base
+    status earlier, or its working status one nothing here places."""
     presumed, untold = {}, False
     for uid in differ:
         theirs, ours = tip[uid], own[uid]
         if theirs not in LIFECYCLE or (ours in LIFECYCLE and LIFECYCLE.index(theirs) > LIFECYCLE.index(ours)) or (
-                (ours, theirs) in BACKWARD):
+                (ours, theirs) in BACKWARD) or (ours == "stale" and theirs in AFTER_STALE):
             presumed[uid] = theirs
         else:
             untold = True
@@ -2595,10 +2706,8 @@ def _dropped(top, base, base_oid, local_oid):
     --is-ancestor <local tip> <entry>` finds holds it, exiting 0 -- and so was force-pushed without it; origin/<base>'s
     own tip is not asked, nor an entry twice. False where there is no reflog, an expired one, one git does not give,
     one holding an entry outside the object-id class, or no entry that holds the tip. _Spent where the budget ends
-    first. --no-show-signature keeps log.showSignature from running gpg.program on a commit the remote gave, and from
-    writing its text into the entries; the closing -- keeps a work-tree path named as the ref from making the ref
-    ambiguous."""
-    r = _mgit(top, "reflog", "show", "--no-show-signature", "--format=%H", "-n", str(REFLOG_CAP),
+    first. The closing -- keeps a work-tree path named as the ref from making the ref ambiguous."""
+    r = _mgit(top, "reflog", "show", "--format=%H", "-n", str(REFLOG_CAP),
               "refs/remotes/origin/" + base, "--")
     if r is None or r[0] != 0:
         return False
@@ -2678,16 +2787,22 @@ def _not_ordinary(held, ordinary):
     return {uid for uid, entry in held.items() if entry not in ordinary.get(uid, ())}
 
 
+def _record_id(name, paths):
+    """The id in `paths` -- {path: id} -- whose record path `name` is, or lies under; None where there is none."""
+    return next((uid for path, uid in paths.items() if name == path or name.startswith(path + b"/")), None)
+
+
 def _status_held(out, paths):
-    """The ids whose record path, or a path under it, a worktree's `git status --porcelain -z` answer `out` names:
-    each entry's path, and after a rename's or a copy's its source's, resolved against `paths`. None where the answer is
-    outside its form: an entry not XY SP <path> NUL, X and Y each in STATUS_XY, a rename or a copy with no source after
-    it, or a path that is none of those asked, nor under one."""
+    """(the ids whose record path, or a path under it, a worktree's `git status --porcelain -z` answer `out` names, those
+    of them it names as changed in the work tree alone): each entry's path, and after a rename's or a copy's its
+    source's, resolved against `paths`. None where the answer is outside its form: an entry not XY SP <path> NUL, X and Y
+    each in STATUS_XY, a rename or a copy with no source after it, or a path that is none of those asked, nor under
+    one."""
     if out == b"":
-        return set()
+        return set(), set()
     if not out.endswith(b"\0"):
         return None
-    fields, held, i = out[:-1].split(b"\0"), set(), 0
+    fields, held, written, i = out[:-1].split(b"\0"), set(), set(), 0
     while i < len(fields):
         entry = fields[i]
         if len(entry) < 4 or entry[2:3] != b" " or not all(c in STATUS_XY for c in entry[:2]):
@@ -2699,12 +2814,12 @@ def _status_held(out, paths):
                 return None
             names.append(fields[i])
         for name in names:
-            uid = next((u for p, u in paths.items() if name == p or name.startswith(p + b"/")), None)
+            uid = _record_id(name, paths)
             if uid is None:
                 return None
-            held.add(uid)
+            (written if entry[:2] == b" M" else held).add(uid)
         i += 1
-    return held
+    return held | written, written - held
 
 
 def _worktree_list(out):
@@ -2722,10 +2837,6 @@ def _worktree_list(out):
     return listed
 
 
-FILTER_KEYS = r"^filter\..*\.(clean|process|required)$"  # the filter drivers' keys a worktree's status must not run
-FILTER_KEY_RE = re.compile(r"filter\..*\.(clean|process|required)", re.DOTALL)  # FILTER_KEYS', an empty name too
-
-
 def _git_dirs(where):
     """(the common git directory, the git directory), each the real path of what git finds at `where`, by one `git
     rev-parse --path-format=absolute --git-common-dir --absolute-git-dir` -- exit 0, two absolute paths, each with its
@@ -2741,28 +2852,20 @@ def _git_dirs(where):
     return None if None in dirs else dirs
 
 
-def _filter_overrides(where):
-    """GIT_CONFIG_COUNT, and a GIT_CONFIG_KEY_<n> and GIT_CONFIG_VALUE_<n> for each filter driver's clean, process and
-    required key the configuration git reads at `where` holds -- `git config -z --name-only --get-regexp` over
-    FILTER_KEYS, exit 0 with each key and a NUL, or exit 1 and nothing, none set -- its value empty, or false for
-    required, so that a status there runs no filter program, whatever .gitattributes routes to it. The environment
-    carries each key whole, which -c cannot where a driver's name holds = or a space. None where git does not answer so.
-    _Spent where the budget ends first."""
-    r = _mgit(where, "config", "-z", "--name-only", "--get-regexp", FILTER_KEYS)
-    if r is None or r[0] not in (0, 1) or (r[0] == 1 and r[1] != b""):
-        return None
-    if r[0] == 1:
-        return {}
-    if not r[1].endswith(b"\0"):
-        return None
-    keys = [os.fsdecode(k) for k in r[1][:-1].split(b"\0")]
-    if not all(FILTER_KEY_RE.fullmatch(k) for k in keys):
-        return None
-    env = {"GIT_CONFIG_COUNT": str(len(keys))}
-    for n, key in enumerate(keys):
-        env["GIT_CONFIG_KEY_%d" % n] = key
-        env["GIT_CONFIG_VALUE_%d" % n] = "false" if key.endswith(".required") else ""
-    return env
+def _filtered_records(path, specs, paths, written):
+    """What becomes of the ids in `written`, whose records the worktree's status names as changed in the work tree alone,
+    where its configuration defines a filter driver: (those changed, those that cannot be told). No filter is run, so
+    where one covers a record the status compares what stands there with what the filter made of it. git-read.py's
+    changes() then says which of them something wrote since git last looked at it: whether that changed it only the
+    filter could tell, and one that nothing wrote has not changed. None of them can be told where that call fails."""
+    try:
+        listed, doubt = GR.changes(_read(path), *specs, untracked="no", timeout=_slice(8))
+    except GR.NotRun:
+        return set(), written
+    changed, unsure = set(), set()
+    for _, names in listed:
+        (unsure if names[0] in doubt else changed).update(_record_id(os.fsencode(name), paths) for name in names)
+    return written & changed, written & unsure - changed
 
 
 def _worktree_held(path, real, paths, mine, base_oid, ordinary):
@@ -2773,12 +2876,11 @@ def _worktree_held(path, real, paths, mine, base_oid, ordinary):
     worktree, under GIT_TIMEOUT and the budgets (_mgit), with GIT_CEILING_DIRECTORIES naming the parent of `real`, so
     that git, where the worktree holds no repository of its own, answers from none above it. In order: _git_dirs,
     whose common directory must be `mine`'s, this repository's, so that a repository git finds there that is
-    another's is never read as this one's worktree; the
-    filter drivers (_filter_overrides); `git -c core.fsmonitor=false status --porcelain -z --untracked-files=all
-    --ignored=traditional --ignore-submodules=dirty -- ':(literal)<path>'...`, every id's path in that one call, run
-    with those drivers set to nothing, so that neither a filter, a fsmonitor hook, nor a submodule's own status runs,
-    exit 0 -- its entries naming a record, or a path under it, untracked, ignored or changed there, or a rename's or a
-    copy's source, are held whatever the calls after it give; `git symbolic-ref -q HEAD`, exit 0 on a branch and 1
+    another's is never read as this one's worktree; `git status --porcelain -z --untracked-files=all
+    --ignored=traditional -- ':(literal)<path>'...`, every id's path in that one call, exit 0 -- its entries naming a
+    record, or a path under it, untracked, ignored or changed there, or a rename's or a copy's source, are held whatever
+    the calls after it give, save one a filter covers whose change no call can tell (_filtered_records), which is
+    unknown; `git symbolic-ref -q HEAD`, exit 0 on a branch and 1
     detached; and, on a detached HEAD, read as a ref is, `git merge-base --is-ancestor HEAD <base oid>`, exit 0 merged
     and 1 not, and where it is not merged `git ls-tree -z --full-tree HEAD -- <path>...`, exit 0 in its form, whose
     entries are held too, save each whose mode and object id a base member read, or --repo's HEAD, holds at that path
@@ -2792,27 +2894,31 @@ def _worktree_held(path, real, paths, mine, base_oid, ordinary):
     if ":" in parent:
         return held, False, False
     asked = [p.decode("ascii") for p in paths]
+    specs = [":(literal)" + p for p in asked]
     _ENV["GIT_CEILING_DIRECTORIES"] = parent
+    if real == mine[0]:  # the main worktree, listed by its git directory, which git is told to take for none it finds
+        _ENV["GIT_DIR"] = real
     try:
         dirs = _git_dirs(path)
         if dirs is not None and dirs[1] == mine[1]:  # --repo's own, listed by its git directory
             return None
         if dirs is None or dirs[0] != mine[0]:
             return held, False, False
-        overrides = _filter_overrides(path)
-        if overrides is None:
-            return held, False, False
-        _ENV.update(overrides)
-        try:
-            r = _mgit(path, "-c", "core.fsmonitor=false", "status", "--porcelain", "-z", "--untracked-files=all",
-                      "--ignored=traditional", "--ignore-submodules=dirty", "--", *(":(literal)" + p for p in asked))
-        finally:
-            for key in overrides:
-                del _ENV[key]
+        if real == mine[0]:  # read where the configuration says where its work tree is: git takes this folder for it else
+            top = _mgit(path, "rev-parse", "--show-toplevel")
+            if top is None or top[0] != 0 or _realpath(os.fsdecode(top[1][:-1])) in (None, real):
+                return held, False, False
+        r = _mgit(path, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored=traditional", "--", *specs)
         status = _status_held(r[1], paths) if r is not None and r[0] == 0 else None
         if status is None:
             return held, False, False
-        held |= status
+        named, written = status
+        unknown = set()
+        if written and _read(path).drivers:
+            held |= named - written
+            changed, unknown = _filtered_records(path, specs, paths, written)
+            named = named - written | changed
+        held |= named
         head = _mgit(path, "symbolic-ref", "-q", "HEAD")
         if head is None or head[0] not in (0, 1):
             return held, len(held) == len(paths), False
@@ -2825,7 +2931,7 @@ def _worktree_held(path, real, paths, mine, base_oid, ordinary):
                 if tree is None or tree is BAD:
                     return held, len(held) == len(paths), False
                 held |= _not_ordinary(tree, ordinary)
-        return held, True, False
+        return held, unknown <= held, False
     except _Spent:
         return held, len(held) == len(paths), True
     finally:
@@ -2918,7 +3024,7 @@ def _records(top, members, refs, odd, ids):
     ahead, false only where `git merge-base --is-ancestor <oid> HEAD` exits 0, and true where it does not, does not
     answer, or the budget ends before it does -- the ref read all the same, and every ref after it counted. A member or
     a ref whose ls-tree exits other than 0, or does not answer, is a tree git cannot read here -- as in a treeless
-    clone, whether or not its promisor could answer, since git is run with GIT_NO_LAZY_FETCH and fetches nothing -- so
+    clone, whether or not its promisor could answer, since git fetches nothing here -- so
     its records are unknown, never "no record", and the read goes on (R11b): a member is returned among the members
     unread, as is one the budget ends before; a ref in the class among the refs unread, by its index; a ref outside the
     class is counted in unread. So is every ref past the cap, each the budget ends before its record is found, and each
@@ -3033,14 +3139,18 @@ def cmd_moved(top, base, ids, own_moves=False, records=False):
         if base_oid is not None:
             base_name = name
             break
-    if base_oid is None:
-        raise NotRun(WHY_NO_BASE)
     # The full name is listed beside the short one, and the drops compare full names: the short name of
     # refs/remotes/origin/HEAD is "origin", and a local branch can shadow another ref's short name.
     r = _git(top, "for-each-ref", "--sort=-committerdate", "--format=%(objectname) %(refname) %(refname:short)",
              "refs/heads", "refs/remotes/origin")
-    if r is None or r[0] != 0:
+    # git exits 0 over a ref whose content it cannot read, and says so on stderr alone; one whose commit the clone lacks
+    # fails the call. Either could be the base, which the rev-parse above answered for as for none, or hold a move.
+    # origin/HEAD is dropped below, whatever it holds.
+    damaged = set(re.findall(rb"ignoring broken ref (\S+)", _CALL["said"])) - {b"refs/remotes/origin/HEAD"}
+    if r is None or r[0] != 0 or damaged:
         raise NotRun(WHY_LIST)
+    if base_oid is None:
+        raise NotRun(WHY_NO_BASE)
     drop = {"refs/remotes/origin/HEAD", "refs/heads/" + base, "refs/remotes/origin/" + base, head_ref}
     # remaining: the refs in the branch class, newest first, which the status read takes; every_ref: those and the refs
     # outside the class, in the listing's order, each (object id, short name, index in remaining) -- the name and the
@@ -3275,7 +3385,22 @@ def _clear(entry, key, texts, absent, taken):
     return None
 
 
-def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, block=None):
+def _clear_reason(entry, texts):
+    """Write null over the entry's stale_reason in `texts`, whatever value stands on its line: a reason is a person's
+    free text, so none is refused for how it is quoted, as _clear refuses one it cannot read. Left as it is where it is
+    already unset, or where the entry has no such key, since a mark need not hold one. The refusal where a block stands
+    under the key, which no one line's edit takes out (stale-reason-block, at its line); None otherwise. edit's
+    --clear-stale-reason: the way out of stale."""
+    item = entry.keys.get("stale_reason")
+    if item is None or _is_unset(item):
+        return None
+    if item.had_child:
+        return _refuse("stale-reason-block", item.line)
+    texts[item.line - 1] = _replace(texts[item.line - 1], item.value, "null")
+    return None
+
+
+def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, block=None, clear_reason=False):
     _require_top(top)
     data, mode = _read_backlog(top)
     try:
@@ -3309,6 +3434,10 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         if not ((bb.value.kind == "empty" and not bb.had_child) or (bb.value.kind == "flow" and bb.value.text == "[]")):
             return _refuse("blocked", bb.line)
         texts[bb.line - 1] = _replace(texts[bb.line - 1], bb.value, "[" + block + "]")
+    if clear_reason:
+        refused = _clear_reason(entry, texts)
+        if refused is not None:
+            return refused
     changed = [k + 1 for k, (a, b) in enumerate(zip(shape.texts, texts)) if a != b]
     result = {"first": entry.first, "last": entry.last, "changed": changed, "protected": []}
     if not changed:  # the unit already holds these values: nothing is written, and the file keeps its bytes and mtime
@@ -3338,6 +3467,7 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
                                              else _scalar_text(keys["walkthrough"].value) != walkthrough))
             or (block is not None and (keys["blocked_by"].value.kind, keys["blocked_by"].value.text)
                 != ("flow", "[" + block + "]"))
+            or (clear_reason and "stale_reason" in keys and not _is_unset(keys["stale_reason"]))
             or not all(entry.first <= k <= entry.last for k in changed) or _unprotected(after)):
         raise NotRun(WHY_INTERNAL)
     try:
@@ -3356,12 +3486,13 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         raise NotRun(WHY_RACED)
     why = None
     try:
-        r = _git(top, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--", BACKLOG_PATH)
+        r = _git(top, "diff", "-U0", "--no-color", "--", BACKLOG_PATH)
         lines = _diff_lines(r[1]) if r is not None and r[0] == 0 else None
         if lines is None:
             why = "diff-failed"
         elif lines != (set(changed), {now(k) for k in changed} | {n + k for k, (n, _) in enumerate(bare)}):
-            why = "hunk-outside"
+            # under a filter the lines above are not the ones a commit would store: git could not show those
+            why = "diff-failed" if GR.filtered(_read(top), [BACKLOG_PATH], _slice(4)) else "hunk-outside"
     except Exception:  # whatever went wrong after the write, the write is undone
         why = "diff-failed"
     if why is None:
@@ -3386,7 +3517,6 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
 
 # ---- export ----
 
-XGIT = ("git", "-c", "safe.bareRepository=explicit", "-C")  # every git call export makes in a source repository
 # A search tool reads the first three as rules that hide other files, and the Grep tool passes over the other five
 # wherever they stand: a segment of any of these names, in any case, is written with RENAMED_SUFFIX appended.
 RENAMED = (b".gitignore", b".ignore", b".rgignore", b".svn", b".hg", b".bzr", b".jj", b".sl")
@@ -3394,18 +3524,6 @@ RENAMED_SUFFIX = b".exported"
 SKIP_ERRNOS = (errno.EEXIST, errno.ENAMETOOLONG)  # a name taken under case folding, or a segment too long: skipped
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _DIR_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | _NOFOLLOW
-
-
-def _xgit(repo, *args):
-    """_git for a source repository: `git -c safe.bareRepository=explicit -C <repo> <args>`, the same environment,
-    timeout and discarded stderr."""
-    _IO["git"] += 1
-    try:
-        r = subprocess.run([*XGIT, repo, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, env=_git_env(), timeout=GIT_TIMEOUT)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return r.returncode, r.stdout
 
 
 def _abs_path(s):
@@ -3587,9 +3705,10 @@ def _export_files(repo, keep, out_dir, out_base, skipped):
         if keep:
             _IO["git"] += 1
             try:
-                proc = subprocess.Popen([*XGIT, repo, "cat-file", "--batch"], stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=_git_env())
-            except (OSError, subprocess.SubprocessError):
+                read = _read(repo)
+                proc = subprocess.Popen(GR.argv(read, "cat-file", "--batch"), stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=read.env)
+            except (GR.NotRun, OSError, subprocess.SubprocessError):
                 raise NotRun(WHY_NO_GIT)
 
             def expire():
@@ -3678,7 +3797,7 @@ def _as_held(repo, commit, path):
     by the path's own spelling and something by the other; `path` itself in every other case. NotRun where git lists no
     tree."""
     for spelled in () if path.isascii() else _spellings(path):
-        r = _xgit(repo, *spelled, "ls-tree", "-z", "--full-tree", commit, "--", ":(literal)" + path)
+        r = _git(repo, "ls-tree", "-z", "--full-tree", commit, "--", ":(literal)" + path, settings=spelled)
         if r is None or r[0] != 0:
             raise NotRun(WHY_TREE)
         if r[1] and spelled:
@@ -3736,13 +3855,13 @@ def cmd_export(repo, commit, out, manifest, whole, paths, omits=()):
 def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whole, paths, omits=()):
     if not os.path.lexists(os.path.join(repo, ".git")):  # before any git call: see the docstring
         raise NotRun(WHY_CLONE)
-    r = _xgit(repo, "rev-parse", "--show-toplevel")
+    r = _git(repo, "rev-parse", "--show-toplevel")
     if r is None:
         raise NotRun(WHY_NO_GIT)
     top = r[1].rstrip(b"\n")
     if r[0] != 0 or not top or os.path.realpath(os.fsdecode(top)) != os.path.realpath(repo):
         raise NotRun(WHY_CLONE)
-    r = _xgit(repo, "cat-file", "-e", commit + "^{commit}")
+    r = _git(repo, "cat-file", "-e", commit + "^{commit}")
     if r is None:
         raise NotRun(WHY_NO_GIT)
     if r[0] != 0:
@@ -3750,7 +3869,12 @@ def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whol
     held = {p: _as_held(repo, commit, p) for p in (*paths, *omits)}
     specs = [] if whole else ["--"] + [":(literal)" + held[p] for p in paths]
     spelled = () if "".join(specs).isascii() else AS_SPELLED
-    r = _xgit(repo, *spelled, "ls-tree", "-r", "-z", "-l", "--full-tree", commit, *specs)
+    r = _git(repo, "ls-tree", "-r", "-z", "-l", "--full-tree", commit, *specs, settings=spelled)
+    if r is not None and r[0] != 0:
+        # with every tree here, it is a blob's size that is not: a git before 2.45 fails on it, and a later one prints BAD
+        trees = _git(repo, "ls-tree", "-r", "-z", "--full-tree", commit, *specs, settings=spelled)
+        if trees is not None and trees[0] == 0:
+            return 3, {"refused": "blob-absent", "files": None, "bytes": None}
     if r is None or r[0] != 0:
         raise NotRun(WHY_TREE)
     path_max = _path_max(out_dir)
@@ -5339,6 +5463,7 @@ def _create_walk(top, wid, data, place=WALK_PLACE):
         except FileExistsError:
             return False
         _IO["writes"] += 1
+        _READS.clear()
         with contextlib.suppress(OSError):
             os.fsync(wfd)
         return True
@@ -6943,9 +7068,8 @@ def _nav_json_tokens(text):
 def _nav_pages(top, root, page, file, index):
     """The pages git tracks under `root`, in `git ls-files`' order: each a tracked path ending .md or .mdx, in the
     relative-path class, neither `page` nor `file`, and, unless `index`, whose name without its extension is none of
-    NAV_INDEX in any case. NotRun(WHY_NAV_LIST) where git does not list them. core.fsmonitor is off, so no hook the
-    repository names runs; :(literal) is defence alone, since --root, a prefix of --page, holds no pathspec magic."""
-    r = _git(top, "-c", "core.fsmonitor=false", "ls-files", "-z", "--", ":(literal)" + root)
+    NAV_INDEX in any case. NotRun(WHY_NAV_LIST) where git does not list them. :(literal) is defence alone, since --root, a prefix of --page, holds no pathspec magic."""
+    r = _git(top, "ls-files", "-z", "--", ":(literal)" + root)
     if r is None or r[0] != 0:
         raise NotRun(WHY_NAV_LIST)
     pages = []
@@ -8283,14 +8407,15 @@ class _RdBlocks:
         return None
 
 
-def _rd_outline(data):
+def _rd_outline(data, heads=None):
     """A drafts file read in release-notes' outline (the docstring's release-drafts paragraph): ({each version
     heading it holds, in first-appearance order: an array('q') of its sections, under every part it heads, in file
     order, each three numbers -- its name's place in RN_SECTIONS, the offset of its first line, the offset after its
     last -- or () where it heads none}, the level-1 headings it counts in outside_class). Each line is read once and
     none is held, and a repeated heading adds nothing but its sections' spans, which _rd_drafts reads again. Every
     line of a section passes through _rd_tag, a fresh _RdBlocks at each ## heading, so only a heading it reads at the
-    section's top level is one of the outline's. _Outline at the first line out of the outline."""
+    section's top level is one of the outline's. `heads`, a list where it is given, takes the text of each heading
+    counted in outside_class. _Outline at the first line out of the outline."""
     parts, version, sec, outside, blocks, in_part = {}, None, None, 0, None, False
     for n, (start, stop, text) in enumerate(_rd_lines(data), 1):
         if sec is not None and _rd_tag(n, text, blocks) != "heading":
@@ -8313,6 +8438,8 @@ def _rd_outline(data):
                     parts.setdefault(v, ())
                 else:
                     outside += 1
+                    if heads is not None:
+                        heads.append(v)
                 continue
             if not in_part:
                 raise _Outline(n, "before-version")
@@ -8441,15 +8568,15 @@ def _rd_joins(tail, head):
 
 def _rd_entry(read, version):
     """(files, lacking, sections, keys_twice, body) for `version` -- None for none -- over `read`, each file read
-    at the commit, in --path's order, as (its path, its bytes, its parts) (F6-D3, R11): the files holding a version
-    heading equal to it, every other file lacking it; each section's drafts, from each file, each of its parts under
-    that heading and each of their sections of that name, in that order, each written into its section's body as it
-    is read, no draft held apart; each key two or more drafts hold, in the key class, by first appearance in the
-    body's order; and the body: each section in RN_SECTIONS' order that holds a draft, its heading `## <name>` and a
-    \\n, a blank line before each but the first, then each of its drafts, a blank line before each, and after that
-    blank line, before a draft _rd_joins finds would be read on inside what the draft before it in that section
-    leaves open, the line <!-- --> and another blank line; and directly after a draft whose tail is a fence its list
-    item leaves open, the line <!-- -->, before the next draft's blank line or, after a section's last draft, the
+    at the commit, in --path's order, and then those --find found, as (its path, its bytes, its parts) (F6-D3, R11): the
+    files holding a version heading equal to it, every other file lacking it; each section's drafts, from each file,
+    each of its parts under that heading and each of their sections of that name, in that order, each written into its
+    section's body as it is read, no draft held apart; each key two or more drafts hold, in the key class, by first
+    appearance in the body's order; and the body: each section in RN_SECTIONS' order that holds a draft, its heading `##
+    <name>` and a \\n, a blank line before each but the first, then each of its drafts, a blank line before each, and
+    after that blank line, before a draft _rd_joins finds would be read on inside what the draft before it in that
+    section leaves open, the line <!-- --> and another blank line; and directly after a draft whose tail is a fence its
+    list item leaves open, the line <!-- -->, before the next draft's blank line or, after a section's last draft, the
     next section's. Each section keeps its previous draft's tail across parts and files, a superseded note none."""
     files, lacking = [], []
     bodies, counts = [bytearray() for _ in RN_SECTIONS], [0] * len(RN_SECTIONS)
@@ -8492,24 +8619,136 @@ def _rd_entry(read, version):
 
 
 def _rd_tree(specs, commit, path):
-    """The commit's tree entry at `path`, (mode, type, object id), by `ls-tree` as moved reads a backlog's; None
-    where it holds none, in either spelling (_spellings). NotRun where git does not list it in its form. The path reaches
-    git as its UTF-8 bytes, a literal pathspec."""
-    for spelled in _spellings(path):
-        r = _git(specs, *spelled, "ls-tree", "-z", "--full-tree", commit, "--", b":(literal)" + path.encode("utf-8"))
+    """The commit's tree entry at `path`, (mode, type, object id, the path as the tree spells it), by `ls-tree` as moved
+    reads a backlog's; None where it holds none, in either spelling (_tree_path). NotRun where git does not list it in
+    its form. The path reaches git as its UTF-8 bytes, a literal pathspec, and as spelled (AS_SPELLED)."""
+    def listed(at):
+        r = _git(specs, "ls-tree", "-z", "--full-tree", commit, "--", b":(literal)" + at.encode("utf-8"),
+                 settings=() if path.isascii() else AS_SPELLED)
         if r is None or r[0] != 0 or (r[1] and not r[1].endswith(b"\0")):
             raise NotRun(WHY_DRAFTS_TREE)
-        if r[1]:
-            break
-    entries = [LS_TREE_RE.fullmatch(record) for record in r[1].split(b"\0")[:-1]]
-    if len(entries) > 1 or any(m is None or not _same_path(m.group(4), path) for m in entries):
+        entries = [LS_TREE_RE.fullmatch(record) for record in r[1].split(b"\0")[:-1]]
+        if None in entries:
+            raise NotRun(WHY_DRAFTS_TREE)
+        return entries
+    held, entries = path, listed(path)
+    if not entries and not path.isascii():
+        held = _tree_path(path, lambda folder: [
+            m.group(4).rpartition(b"/")[2].decode("utf-8", "surrogateescape") for m in listed(folder)])
+        entries = [] if held == path else listed(held)
+    if len(entries) > 1 or any(m.group(4) != held.encode("utf-8") for m in entries):
         raise NotRun(WHY_DRAFTS_TREE)
-    return (entries[0].group(1), entries[0].group(2), entries[0].group(3).decode("ascii")) if entries else None
+    return (entries[0].group(1), entries[0].group(2), entries[0].group(3).decode("ascii"), held) if entries else None
 
 
-def _rd_content(path, data):
+def _rd_files(specs, commit):
+    """Each regular file of the commit's specifications tree, (its path, as bytes, its object id), and each symbolic
+    link in it, None in that id's place, in git's order, by one `ls-tree -r`. NotRun where git does not list the whole
+    of it in its form: a folder the clone lacks fails the call, so a part of the tree is never read as the whole."""
+    r = _git(specs, "ls-tree", "-r", "-z", "--full-tree", commit, "--", ":(literal)specifications/")
+    if r is None or r[0] != 0 or (r[1] and not r[1].endswith(b"\0")):
+        raise NotRun(WHY_DRAFTS_FIND)
+    entries = [LS_TREE_RE.fullmatch(record) for record in r[1].split(b"\0")[:-1]]
+    if any(m is None for m in entries):
+        raise NotRun(WHY_DRAFTS_FIND)
+    return [(m.group(4), m.group(3).decode("ascii") if m.group(1) in FILE_MODES else None) for m in entries
+            if m.group(1) in FILE_MODES + (b"120000",) and m.group(2) == b"blob"]
+
+
+def _rd_blob(specs, oid):
+    """A candidate's bytes by its object id, or the word for why they are not read: too-large, sized first, or not-read
+    where git does not give them, as in a clone that lacks the blob."""
+    size = _blob_size(specs, oid)
+    if size is not None and size > DRAFTS_FILE_CAP:
+        return "too-large"
+    data = None if size is None else _blob_bytes(specs, oid, size)
+    return "not-read" if data is None else data
+
+
+def _rd_candidates(files, named):
+    """--find's candidates among `files`, a commit's files and links as _rd_files gives them: (rows, beyond), rows the
+    (path, object id) of each release-notes.md under specifications/ in _release_path's class that `named`, the paths
+    --path names as the commit spells them, does not hold, and beyond the object id of each outside that class, whose
+    path is never printed (_rd_outside counts them)."""
+    rows, beyond = [], []
+    for raw, oid in files:
+        if raw.startswith(b"specifications/") and raw.endswith(b"/release-notes.md"):
+            path = raw.decode("utf-8", "replace")  # U+FFFD is in no class: a name that is not UTF-8 is outside it
+            if not _release_path(path):
+                beyond.append(oid)
+            elif path not in named:
+                rows.append((path, oid))
+    return rows, beyond
+
+
+def _rd_number(version):
+    """A version less a v that opens it before a digit, the one text that # v2.4 and # 2.4 share."""
+    return version[1:] if version[0] in "vV" and version[1:2].isdigit() else version
+
+
+def _rd_holds(data, version):
+    """Whether a file's bytes hold the version's number (_rd_number), which is ASCII: as it stands, or with NULs between
+    its characters, as UTF-16 writes it -- such a file is no drafts file, and may hold a draft all the same."""
+    text = _rd_number(version).encode("ascii")
+    return text in data or (b"\0" in data and text in data.replace(b"\0", b""))
+
+
+def _rd_holding(rows, read, version, room, parse=None):
+    """--find's answer over its candidates, or over the files --path names, `rows` as (path, object id, or what `read`
+    takes for one): (found, doubtful) -- found each one a heading of `version` stands in, as _rd_entry takes a file
+    read, (path, bytes, parts); doubtful {"path", "reason"} for each that may hold a draft of it and is not read as one.
+    `read(object id)` gives a candidate's bytes, or too-large or not-read, its reason then, whether or not it holds the
+    version's number; link is the reason of one with no object id, a symbolic link; and so is too-large-total the reason
+    of one longer than `room`, the bytes left for found files, which a found one alone uses up. Any other that does not
+    hold that number (_rd_holds) is passed over. One that does, and that _rd_content refuses, has that refusal's reason;
+    and one it reads, no heading of `version` in it, is passed over too, save where a level-1 heading outside the
+    version class holds that number as one of its own, as # 2.4 — 2026-12-01 does for 2.4 and # 2.4.1 — 2026-12-20 does
+    not, or a version heading is it but for a v, as v2.4 and 2.4 are to each other: heading, since its drafts are likely
+    the version's, under a heading that is not it. `parse(object id, path, bytes)` gives what _rd_parsed does, for a
+    caller that keeps it. It makes no git call."""
+    found, doubtful, number = [], [], _rd_number(version)
+    alone = re.compile(r"(?<![0-9])(?<![0-9]\.)" + re.escape(number) + r"(?![0-9]|\.[0-9])")  # 2.4, never in 2.4.1
+    for path, oid in rows:
+        data = "link" if oid is None else read(oid)
+        reason = data if isinstance(data, str) else "too-large-total" if len(data) > room else None
+        if reason is None:
+            if not _rd_holds(data, version):
+                continue
+            got, heads = _rd_parsed(path, data) if parse is None else parse(oid, path, data)
+            if not isinstance(got, dict):
+                if version in got[0]:
+                    found.append((path, data, got[0]))
+                    room -= len(data)
+                    continue
+                if not (any(alone.search(head) for head in heads) or got[0].keys() & {number, "v" + number, "V" + number}):
+                    continue
+                reason = "heading"
+            else:
+                reason = got["reason"]
+        doubtful.append({"path": path, "reason": reason})
+    return found, doubtful
+
+
+def _rd_outside(beyond, read, version):
+    """How many of `beyond`, _rd_candidates' object ids of the files at a path never printed, may hold a draft of the
+    version: their bytes hold its number (_rd_number), or `read` does not give them, or they are symbolic links."""
+    count = 0
+    for oid in beyond:  # one file's bytes held at a time
+        data = "link" if oid is None else read(oid)
+        count += isinstance(data, str) or _rd_holds(data, version)
+    return count
+
+
+def _rd_parsed(path, data):
+    """(what _rd_content gives of a drafts file, the text of each heading _rd_outline counts in outside_class)."""
+    heads = []
+    return _rd_content(path, data, heads), heads
+
+
+def _rd_content(path, data, heads=None):
     """A drafts file's bytes read: exit 3's object where they are not strict UTF-8 (not-utf8), hold a control
-    character RN_CONTROL_RE names (control) or are out of the outline (outline); otherwise _rd_outline's answer."""
+    character RN_CONTROL_RE names (control) or are out of the outline (outline); otherwise _rd_outline's answer, `heads`
+    as it takes it."""
     try:
         data.decode("utf-8")
     except UnicodeDecodeError:
@@ -8517,7 +8756,7 @@ def _rd_content(path, data):
     if RN_CONTROL_RE.search(data):
         return {"refused": "file", "path": path, "reason": "control"}
     try:
-        return _rd_outline(data)
+        return _rd_outline(data, heads)
     except _Outline as o:
         return {"refused": "outline", "path": path, "line": o.line, "reason": o.reason}
 
@@ -8563,6 +8802,7 @@ def _create_at(dfd, base, data, mode, why):
         with contextlib.suppress(OSError):
             os.close(fd)
     _IO["writes"] += 1
+    _READS.clear()
 
 
 def _rd_create(out, body):
@@ -8579,19 +8819,20 @@ def _rd_create(out, body):
         os.close(dfd)
 
 
-def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None):
+def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None, find=False):
     _require_top(specs, WHY_SPECS_GIT, WHY_SPECS_TOP)
     r = _git(specs, "cat-file", "-e", commit + "^{commit}")
     if r is None:
         raise NotRun(WHY_SPECS_GIT)
     if r[0] != 0:
         raise NotRun(WHY_SPECS_COMMIT)
-    absent, sized, total = [], [], 0
+    absent, sized, total, names = [], [], 0, set()  # names: each file's path as the commit spells it
     for path in paths:  # every entry and size first, before any blob is read
         entry = _rd_tree(specs, commit, path)
-        if entry is None:
+        if entry is None or entry[3] in names:  # a file named in two spellings is read by the first
             absent.append(path)
             continue
+        names.add(entry[3])
         if entry[0] not in FILE_MODES or entry[1] != b"blob":
             return 3, {"refused": "file", "path": path, "reason": "not-regular"}
         size = _blob_size(specs, entry[2])
@@ -8602,16 +8843,26 @@ def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None):
             return 3, {"refused": "file", "path": path,
                        "reason": "too-large" if size > DRAFTS_FILE_CAP else "too-large-total"}
         sized.append((path, entry[2], size))
-    read, outside = [], 0
+    read, outside, parsed = [], 0, {}
     for path, oid, size in sized:
         data = _blob_bytes(specs, oid, size)
         if data is None:
             raise NotRun(WHY_DRAFTS_BLOB)
-        got = _rd_content(path, data)
+        got, _ = parsed[path] = _rd_parsed(path, data)
         if isinstance(got, dict):
             return 3, got
         read.append((path, data, got[0]))
         outside += got[1]
+    more = {}
+    if find:
+        rows, beyond = _rd_candidates(_rd_files(specs, commit), names)
+        found, doubtful = _rd_holding(rows, lambda oid: _rd_blob(specs, oid), title, DRAFTS_TOTAL_CAP - total)
+        held = {path: data for path, data, _ in read}  # each read as drafts, so heading is the one doubt there can be
+        _, near = _rd_holding(zip(held, held), held.get, title, DRAFTS_TOTAL_CAP, lambda _, path, data: parsed[path])
+        more = {"found": [path for path, _, _ in found], "doubtful": near + doubtful,
+                "outside": _rd_outside(beyond, lambda oid: _rd_blob(specs, oid), title)}
+        read += found  # from here on, each is read as if --path had named it after the others
+        outside += sum(_rd_outline(data)[1] for _, data, _ in found)
     versions, places = [], {}  # places: each heading's 1-based place in versions
     for path, _, parts in read:
         for v in parts:
@@ -8633,7 +8884,7 @@ def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None):
         files, lacking, sections, twice, _ = _rd_entry(read, title if k is not None else None)
         major = MAJOR_RE.match(title)
         obj.update({"title_index": k, "files": files, "lacking": lacking, "sections": sections, "keys_twice": twice,
-                    "major": major.group(1) if major else None})
+                    "major": major.group(1) if major else None}, **more)
     return 0, obj
 
 
@@ -8844,8 +9095,8 @@ def _rp_conventions(top, root, dsegs, fds):
     directory above it within --root, carries it, read by _rp_conv_page: at most PAGE_CONV_PAGES pages, in the
     listing's order, each through the descriptor _rp_levels opened for its directory, so no directory on the way is a
     link. A directory the listing names that does not exist gives (False, False). NotRun(WHY_NAV_LIST) where git does
-    not list the pages; core.fsmonitor is off, so no hook the repository names runs."""
-    r = _git(top, "-c", "core.fsmonitor=false", "ls-files", "-z", "--", ":(literal)" + root)
+    not list the pages."""
+    r = _git(top, "ls-files", "-z", "--", ":(literal)" + root)
     if r is None or r[0] != 0 or (r[1] and not r[1].endswith(b"\0")):
         raise NotRun(WHY_NAV_LIST)
     pages = {}
@@ -9056,6 +9307,7 @@ def _args(argv):
     ep.add_argument("--from", dest="from_status")
     ep.add_argument("--walkthrough")
     ep.add_argument("--block")
+    ep.add_argument("--clear-stale-reason", action="store_true")
     xp = sub.add_parser("export", add_help=False, allow_abbrev=False)
     xp.add_argument("--repo")
     xp.add_argument("--commit")
@@ -9097,6 +9349,7 @@ def _args(argv):
     for flag in ("--specs", "--commit", "--title", "--version-index", "--out"):
         rp.add_argument(flag)
     rp.add_argument("--path", action="append")
+    rp.add_argument("--find", action="store_true")
     gp = sub.add_parser("release-page", add_help=False, allow_abbrev=False)
     for flag in ("--repo", "--root", "--page", "--version", "--commit", "--review-by", "--today", "--body", "--sha256",
                  "--major"):
@@ -9162,7 +9415,8 @@ def _args(argv):
     if a.verb == "moved":
         return cmd_moved, (a.repo, a.base, list(dict.fromkeys(a.id)), a.own_moves, a.records)
     if a.verb == "edit":
-        return cmd_edit, (a.repo, a.id[0], a.status, a.page_path, a.from_status, a.walkthrough, a.block)
+        return cmd_edit, (a.repo, a.id[0], a.status, a.page_path, a.from_status, a.walkthrough, a.block,
+                          a.clear_stale_reason)
     if a.verb == "align":
         return cmd_align, (a.repo, a.right, a.left, a.id[0] if a.id else None, a.left_record)
     _fresh(a.out, WHY_OUT)
@@ -9285,14 +9539,14 @@ def _rd_args(a):
     """release-drafts' (function, arguments), every flag checked before anything is read or run: each --path read
     as UTF-8 whatever the locale's codec, then held to its class (_rd_path), and no other argument decoded so here,
     each decoded as UTF-8 at the script's start (_utf8_restart_argv)."""
-    if (a.specs is None or a.commit is None or not a.path or (a.version_index is None) != (a.out is None)
-            or (a.title is not None and a.version_index is not None)):
+    if (a.specs is None or a.commit is None or not (a.path or a.find) or (a.version_index is None) != (a.out is None)
+            or (a.title is not None and a.version_index is not None) or (a.find and a.title is None)):
         raise NotRun(WHY_USAGE)
     if not _abs_path(a.specs):
         raise NotRun(WHY_SPECS)
     if OBJECT_ID_RE.fullmatch(a.commit) is None:
         raise NotRun(WHY_COMMIT)
-    paths = [_rd_path(p) for p in a.path]
+    paths = [_rd_path(p) for p in a.path or ()]
     if None in paths:
         raise NotRun(WHY_RELEASE_PATH)
     for ok, why in ((a.title is None or VERSION_RE.fullmatch(a.title) is not None, WHY_TITLE),
@@ -9305,7 +9559,7 @@ def _rd_args(a):
     if a.out is not None:
         _fresh(a.out, WHY_OUT)
     return cmd_release_drafts, (a.specs, a.commit, list(dict.fromkeys(paths)), a.title,
-                                None if a.version_index is None else int(a.version_index), a.out)
+                                None if a.version_index is None else int(a.version_index), a.out, a.find)
 
 
 def _date(s):
@@ -9367,6 +9621,7 @@ def _drop_stdout():
 def main(argv):
     if argv == ["--selftest"]:
         return selftest()
+    _READS.clear()
     try:
         verb, args = _args(argv)
         code, obj = verb(*args)
@@ -9589,12 +9844,14 @@ def _moved_ok(top, *ids, base="main", own_moves=False, bases=None):
     return obj
 
 
-def _edit(top, uid, status, page_path=None, frm=None, walkthrough=None, block=None):
+def _edit(top, uid, status, page_path=None, frm=None, walkthrough=None, block=None, clear=False):
     argv = ["edit", "--repo", top, "--id", uid, "--status", status]
     for flag, value in (("--page-path", page_path), ("--from", frm), ("--walkthrough", walkthrough),
                         ("--block", block)):
         if value is not None:
             argv += [flag, value]
+    if clear:
+        argv.append("--clear-stale-reason")
     return _call(argv)
 
 
@@ -10119,14 +10376,16 @@ def case_edit_refused_content(tmp):
         _eq(_get(top), data.encode("utf-8"), name + " untouched")
 
 
-def _with(name, wrapper, thunk):
-    """thunk() with this module's global `name` replaced by `wrapper`; the original comes back however it ends."""
-    real = globals()[name]
-    globals()[name] = wrapper
+def _with(name, wrapper, thunk, module=None):
+    """thunk() with the global `name` of this module, or of `module`, replaced by `wrapper`; the original comes back
+    however it ends."""
+    space = globals() if module is None else vars(module)
+    real = space[name]
+    space[name] = wrapper
     try:
         return thunk()
     finally:
-        globals()[name] = real
+        space[name] = real
 
 
 def case_edit_changed_while_reading(tmp):
@@ -11100,13 +11359,20 @@ def _orphan_w(tmp, base_pairs, work_pairs, name="top"):
     return top
 
 
+# BF section 3's rows that hold stale, as (from, to).
+STALE_EDGES = (("published", "stale"), ("verified", "stale"), ("drafted", "stale"), ("stale", "drafted"),
+               ("stale", "verified"))
+
+
 def case_moved_lifecycle_order_pinned(tmp):
     """BF section 3's table, read from the reference itself. LIFECYCLE, the order moved reads a base's status by where
     no merge base can be read, is BF's six statuses less stale, in BF's order; the table names those six and no
     other; and every row whose From and To both lie in the order goes forward in it, save BACKWARD's, each of which
     the table holds -- /docs-capture --discard's captured -> missing, which moved presumes as it presumes a forward
-    move (moved_presumed_discard). So another backward edge between the five, or a status BF adds, fails here first --
-    which is what DOC-D-G2's new edges must re-read (F2-D2's Risks)."""
+    move (moved_presumed_discard). The rows that hold stale are STALE_EDGES and no other, and what the table reaches
+    from stale, less stale, is AFTER_STALE, which moved presumes over a working stale
+    (moved_presumed_status_outside_five). So another edge of stale, another backward edge between the five, or a status
+    BF adds, fails here first, and _by_order is read again (F2-D2's Risks)."""
     with open(BF_PATH, encoding="utf-8") as fh:
         text = fh.read()
     sec = text[text.index("\n## 3. The unit status lifecycle\n"):text.index("\n## 4. ")]
@@ -11129,6 +11395,11 @@ def case_moved_lifecycle_order_pinned(tmp):
     _eq([(a, b) for a, b in inner if LIFECYCLE.index(b) <= LIFECYCLE.index(a) and (a, b) not in BACKWARD], [],
         "every row between the five goes forward in the order, save BACKWARD's")
     _eq([e for e in BACKWARD if e not in inner], [], "BF's table holds each row BACKWARD names")
+    _eq(sorted(e for e in edges if "stale" in e), sorted(STALE_EDGES), "BF's rows that hold stale")
+    reach = {"stale"}
+    while any(a in reach and b not in reach for a, b in edges):
+        reach |= {b for a, b in edges if a in reach}
+    _eq(AFTER_STALE, tuple(s for s in LIFECYCLE if s in reach), "what BF's table reaches from stale, in the order")
 
 
 def case_moved_presumed_shallow(tmp):
@@ -11156,8 +11427,10 @@ def case_moved_presumed_orphan(tmp):
 def case_moved_presumed_status_outside_five(tmp):
     """F2-D2: a base status outside the five -- stale, or retired, in the status class and a value this release does
     not know -- is presumed, against a working missing, a working drafted and a working stale alike: BF section 3 has a
-    reader leave a unit at a status it does not know alone, and here that is not working it. A base status in the five
-    over a working status outside them is untold, since the order cannot place the working one."""
+    reader leave a unit at a status it does not know alone, and here that is not working it. Over a working stale, so is
+    a base at each of AFTER_STALE, which that section's rows reach from stale. Any other base status in the five over a
+    working status outside them is untold: missing or captured over stale, which no row reaches from it, and each of the
+    five over retired, which nothing places."""
     for status in ("stale", "retired"):
         for work in ("missing", "drafted", "stale"):
             if status == work:
@@ -11167,10 +11440,42 @@ def case_moved_presumed_status_outside_five(tmp):
             _eq(got["base"], _base_member(presumed={"U-1": [{"base": "main", "status": status}]},
                                           why={"main": "merge-base"}), "%s over %s" % (status, work))
             _eq((got["moved"], got["unreadable"]), ({}, []), "%s over %s" % (status, work))
-    top = _orphan_w(tmp, [("U-1", "drafted")], [("U-1", "stale")], "drafted-stale")
-    got = _moved_all(top, "U-1")
-    _eq((got["moved"], got["unreadable"], got["base"]),
-        ({}, ["main"], _base_member(unreadable=["main"], why={"main": "merge-base"})), "drafted over stale")
+    for work in ("stale", "retired"):
+        for status in LIFECYCLE:
+            name = "%s over %s" % (status, work)
+            top = _orphan_w(tmp, [("U-1", status)], [("U-1", work)], name.replace(" ", "-"))
+            got = _moved_all(top, "U-1")
+            told = work == "stale" and status in ("drafted", "verified", "published")
+            _eq(got["base"], _base_member(presumed={"U-1": [{"base": "main", "status": status}]} if told else None,
+                                          unreadable=[] if told else ["main"], why={"main": "merge-base"}), name)
+            _eq((got["moved"], got["unreadable"]), ({}, [] if told else ["main"]), name)
+
+
+def case_moved_stale_edges(tmp):
+    """Each of STALE_EDGES, where a merge base can be read: a unit main moved along it after HEAD's branch left is
+    named, and one HEAD's branch moved along it is not. A limit: a round trip on main, stale to verified and back to
+    stale, is named neither where HEAD's branch still holds the unit at stale nor where it moved it to verified, since
+    main then holds the unit at the merge base's own status."""
+    for frm, to in STALE_EDGES:
+        name = "%s-%s" % (frm, to)
+        top = _repo(tmp, _units(("U-1", frm), ("U-2", "missing")), name)
+        _fx(top, "branch", "w")
+        _commit_units(top, "main moves U-1", ("U-1", to), ("U-2", "missing"))
+        _fx(top, "switch", "-q", "w")
+        _eq(_moved_ok(top, "U-1", "U-2", own_moves=True), _moved_json({"U-1": ["main"]}), name + " on main")
+        _fx(top, "switch", "-q", "-c", "own", "main~1")
+        _commit_units(top, "this branch moves U-1", ("U-1", to), ("U-2", "missing"))
+        _fx(top, "update-ref", "refs/heads/main", "main~1")
+        _eq(_moved_ok(top, "U-1", "U-2", own_moves=True), _moved_json({}), name + " on HEAD's branch")
+    top = _repo(tmp, _units(("U-1", "stale")), "round-trip")
+    _fx(top, "branch", "w")
+    _commit_units(top, "main takes U-1 out of stale", ("U-1", "verified"))
+    _commit_units(top, "main marks U-1 stale again", ("U-1", "stale"))
+    _fx(top, "switch", "-q", "w")
+    _note(top, "w moves on")
+    _eq(_moved_ok(top, "U-1", own_moves=True), _moved_json({}), "a round trip on main, U-1 at stale here")
+    _commit_units(top, "w verifies U-1", ("U-1", "verified"))
+    _eq(_moved_ok(top, "U-1", own_moves=True), _moved_json({}), "a round trip on main, U-1 at verified here")
 
 
 def case_moved_presumed_order_untold(tmp):
@@ -11639,6 +11944,73 @@ def case_edit_walkthrough_cleared(tmp):
                   frm="captured", walkthrough="null")
 
 
+def case_edit_clear_stale_reason(tmp):
+    """--clear-stale-reason: null over the unit's stale_reason, whatever one-line value stands there -- plain, quoted
+    either way, holding what this reader cannot read as text (an escape), a flow collection --, its indent, its trailing
+    comment and a CRLF ending kept, beside the move of the status, in the one edit; another unit's reason, and a key of
+    that name nested in this one, stand. An unset one, or a unit without the key, is no refusal: the status alone
+    changes. A block under the key is refused, stale-reason-block, its line, and a unit another writer moved,
+    status-differs, before it, nothing written. Without the flag the reason stands as it was. A clear written wrong is
+    caught before the write, exit 2; and an edit that would change nothing writes nothing."""
+    stale = MINI.replace("status: missing", "status: stale")
+    for name, value, tail in (
+            ("plain", "a screen changed", ""), ("single", "'it''s old'", ""),
+            ("double", '"published; a.md 1..2; x"', ""),
+            ("escaped", '"the \\"Pay\\" button; C:\\\\x # no comment"', ""),
+            ("commented", '"published; it moved"', "   # by hand"), ("hash", '"a # b"', ' # "c"'), ("empty", '""', ""),
+            ("flow", "[a, 'b']", "")):
+        for eol in ("\n", "\r\n"):
+            line = STATUS6.replace("missing  ", "stale  ") + "    stale_reason: %s" + tail + "\n"
+            data = MINI.replace(STATUS6, line % value).replace("\n", eol)
+            want = MINI.replace(STATUS6, line.replace("status: stale", "status: verified") % "null").replace("\n", eol)
+            label = name + ("-crlf" if eol == "\r\n" else "")
+            top = _repo(tmp, data, label)
+            code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
+            _eq((code, err), (0, ""), label)
+            _eq(_obj(out), _edited(3, 9, [6, 7]), label)
+            _eq(_get(top), _bprot(want).encode("utf-8"), label)
+    kept = stale.replace("    page_path: null\n", '    stale_reason: "old"\n    page_path: null\n')
+    top = _repo(tmp, kept, "kept")
+    code, out, err = _edit(top, "U-001", "verified", frm="stale")
+    _eq((code, err, _obj(out)), (0, "", _edited(3, 9, [6])), "without the flag")
+    _eq(_get(top), _bprot(kept.replace("status: stale", "status: verified")).encode("utf-8"), "without the flag")
+    near = kept.replace("    blocked_by: []\n", '    notes:\n      stale_reason: "mine"\n    blocked_by: []\n'
+                        '  - id: U-002\n    status: stale\n    stale_reason: "theirs"\n')
+    top = _repo(tmp, near, "near")
+    code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
+    _eq((code, err, _obj(out)), (0, "", _edited(3, 11, [6, 7])), "its own alone")
+    _eq(_get(top), _bprot(near.replace("status: stale", "status: verified", 1).replace('"old"', "null")).encode("utf-8"),
+        "its own alone")
+    for name, line in (("absent", ""), ("null", "    stale_reason: null\n"), ("tilde", "    stale_reason: ~ # none\n"),
+                       ("unset", "    stale_reason:\n")):
+        data = stale.replace("    page_path: null\n", line + "    page_path: null\n")
+        top = _repo(tmp, data, "unset-" + name)
+        code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
+        _eq((code, err, _obj(out)), (0, "", _edited(3, 9 if line else 8, [6])), "unset " + name)
+        _eq(_get(top), _bprot(data.replace("status: stale", "status: verified")).encode("utf-8"), "unset " + name)
+        before = _stat(top)
+        code, out, err = _edit(top, "U-001", "verified", clear=True)
+        _eq((code, err, _obj(out)["changed"], _IO["writes"], _stat(top)), (0, "", [], 0, before), "again " + name)
+    for name, lines in (("map", "    stale_reason:\n      why: it moved\n"),
+                        ("list", "    stale_reason: # two\n      - it moved\n      - and again\n")):
+        data = stale.replace("    page_path: null\n", lines + "    page_path: null\n")
+        top = _repo(tmp, data, name)
+        _edit_refused(top, data, {"refused": "stale-reason-block", "line": 7, "reason": None}, "U-001", "verified",
+                      frm="stale", clear=True)
+        _edit_refused(top, data, {"refused": "status-differs", "line": 6, "reason": None}, "U-001", "verified",
+                      frm="drafted", clear=True)
+    top, real = _repo(tmp, kept, "wrong"), _replace
+    got = _with("_replace", lambda line, value, new: real(line, value, "nil" if new == "null" else new),
+                lambda: _edit(top, "U-001", "verified", frm="stale", clear=True))
+    _eq(got, (2, "", "backlog-lines: not run (%s)\n" % WHY_INTERNAL), "a clear written wrong")
+    _eq((_IO["writes"], _get(top)), (0, kept.encode("utf-8")), "a clear written wrong: nothing written")
+    for extra in (["--clear-stale-reason", "--clear-stale-reason"], ["--clear-stale-reason=x"],
+                  ["--clear-stale-reason", "x"]):
+        code, out, err = _call(["edit", "--repo", top, "--id", "U-001", "--status", "verified"] + extra)
+        _refused(code, out, err, WHY_USAGE)
+        _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % (extra,))
+
+
 def case_edit_readback_pinned(tmp):
     """edit's read-back of what it is about to write catches a walkthrough value written wrong: with _replace wrapped
     so that the walkthrough line takes U-002 in place of null -- --walkthrough null, /docs-capture --discard's move
@@ -12090,6 +12462,18 @@ def _held_spelled(top, held):
     return _fx(top, "rev-parse", "HEAD").strip()
 
 
+def _on_a_mac(thunk):
+    """thunk() with the script's git composing each argument it is given, as git on macOS does save under AS_SPELLED, in a
+    source repository too; on macOS itself that changes nothing."""
+    def composing(real):
+        def git(top, *args, settings=(), **more):
+            if AS_SPELLED[1] not in settings:
+                args = [unicodedata.normalize("NFC", os.fsdecode(a)) for a in args]
+            return real(top, *args, settings=settings, **more)
+        return git
+    return _with("_git", composing(_git), thunk)
+
+
 def _composes(top, commit, path):
     """Whether this git composes a path it is given, as on macOS: it finds `path`, spelled decomposed, held composed."""
     return _fx(top, "ls-tree", commit, "--", path) != ""
@@ -12316,14 +12700,14 @@ def case_export_out_refused(tmp):
     parent, moved, elsewhere = os.path.join(tmp, "p"), os.path.join(tmp, "p.moved"), os.path.join(tmp, "elsewhere")
     for p in (parent, elsewhere):
         os.mkdir(p)
-    real_xgit = _xgit
+    real_git = _git
 
-    def swapping(repo, *args):  # another process swaps --out's parent for a link while git lists the tree
+    def swapping(repo, *args, **kw):  # another process swaps --out's parent for a link while git lists the tree
         if args[0] == "ls-tree":
             os.rename(parent, moved)
             os.symlink(elsewhere, parent)
-        return real_xgit(repo, *args)
-    obj, _ = _with("_xgit", swapping, lambda: _export_ok(top, oid, os.path.join(parent, "out"),
+        return real_git(repo, *args, **kw)
+    obj, _ = _with("_git", swapping, lambda: _export_ok(top, oid, os.path.join(parent, "out"),
                                                          os.path.join(parent, "out.files"), "--whole"))
     _eq((sorted(os.listdir(moved)), os.listdir(elsewhere), obj["files"]), (["out", "out.files"], [], 1),
         "written in the directory tested, nothing through the link")
@@ -12405,13 +12789,13 @@ def case_export_no_filter_run(tmp):
     _eq(_files(out), {k.encode("utf-8"): v for k, v in files.items()}, "each file's raw blob bytes")
     _eq(obj["files"], 3)
     _true(not os.path.lexists(sentinel), "no filter or textconv ran")
-    real = _xgit
+    real = _git
 
-    def lying(repo, *args):  # the last file's listed size one short, its blob's last byte a line feed
-        r = real(repo, *args)
+    def lying(repo, *args, **kw):  # the last file's listed size one short, its blob's last byte a line feed
+        r = real(repo, *args, **kw)
         return (r[0], r[1].replace(b"      6\tb.md", b"      5\tb.md")) if args[0] == "ls-tree" else r
     out2, man2 = os.path.join(d, "out2"), os.path.join(d, "out2.files")
-    code, stdout, err = _with("_xgit", lying, lambda: _export(top, oid, out2, man2, "--whole"))
+    code, stdout, err = _with("_git", lying, lambda: _export(top, oid, out2, man2, "--whole"))
     _refused(code, stdout, err, WHY_BLOB)
     _true(not os.path.lexists(man2), "a blob not as listed: no manifest written")
     tree_oid = _fx(top, "rev-parse", oid + "^{tree}").strip()
@@ -12515,12 +12899,12 @@ def case_export_blob_absent(tmp):
         _eq(_obj(stdout), {"refused": "blob-absent", "files": None, "bytes": None}, flags)
         _eq(os.listdir(d), [], "%r: nothing created" % (flags,))
     _eq(sorted(os.listdir(os.path.join(clone, ".git", "objects", "pack"))), packs, "no fetch made")
-    real = _xgit
+    real = _git
 
-    def sized(repo, *args):  # the listing gives the absent blob a size: cat-file --batch then lacks it
-        r = real(repo, *args)
+    def sized(repo, *args, **kw):  # the listing gives the absent blob a size: cat-file --batch then lacks it
+        r = real(repo, *args, **kw)
         return (r[0], r[1].replace(b"    BAD\ta.txt", b"      4\ta.txt")) if args[0] == "ls-tree" else r
-    code, stdout, err = _with("_xgit", sized, lambda: _export(clone, old, out, man, "--path", "a.txt"))
+    code, stdout, err = _with("_git", sized, lambda: _export(clone, old, out, man, "--path", "a.txt"))
     _eq((code, err), (3, ""))
     _eq(_obj(stdout), {"refused": "blob-absent", "files": None, "bytes": None})
     _true(not os.path.lexists(man), "no manifest written")
@@ -17696,12 +18080,13 @@ def _settle(held, copy):
     return ran.returncode, (json.loads(out) if out.strip() else None)
 
 
-def _dv_program(tail):
-    """docs-verify.md's program whose closing quote `tail` follows, read from the command's own bytes."""
-    with open(DV_PATH, encoding="utf-8") as fh:
-        dv = fh.read()
-    _eq(dv.count(tail), 1, "docs-verify.md holds %r once" % tail[:40])
-    return dv.split(tail, 1)[0].rsplit(INLINE_LEAD, 1)[1]
+def _dv_program(tail, path=DV_PATH):
+    """The program of docs-verify.md, or of the command at `path`, whose closing quote `tail` follows, read from the
+    command's own bytes."""
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    _eq(text.count(tail), 1, "%s holds %r once" % (os.path.basename(path), tail[:40]))
+    return text.split(tail, 1)[0].rsplit(INLINE_LEAD, 1)[1]
 
 
 SETTLE_PAGE = ("---\ntitle: Policies\n---\nAlpha beta gamma.\nRepeat me here.\nSomething else.\nRepeat me here.\n"
@@ -19088,7 +19473,6 @@ def _records_budget_counted(tmp, clock):
     for what, test in (("a base's records ls-tree", lambda c: c[:2] == ("ls-tree", "-z") and c[-2:] == asked),
                        ("the worktree listing", lambda c: c[:2] == ("worktree", "list")),
                        ("a common directory", lambda c: c[:2] == ("rev-parse", "--path-format=absolute")),
-                       ("a worktree's filter drivers", lambda c: c[:2] == ("config", "-z")),
                        ("a worktree's status", lambda c: "status" in c),
                        ("a worktree's symbolic-ref", lambda c: c[:2] == ("symbolic-ref", "-q")),
                        ("a detached HEAD's merged test", lambda c: c[:3] == ("merge-base", "--is-ancestor", "HEAD")),
@@ -19402,6 +19786,305 @@ def case_moved_records_worktree_uncommitted(tmp):
     _eq(_moved_records(sep, "U-1"), _recs(), "--repo made with --separate-git-dir: its own record, and sep-w1 read")
 
 
+def _hostile(tmp, top, covers):
+    """A git-read.py _Lab whose programs the configuration of the repository at `top` names, one of each kind it knows,
+    its attributes `covers`, lines of bytes: each program leaves its mark where git runs it (lab.marks())."""
+    os.mkdir(os.path.join(tmp, "lab"))
+    lab = GR._Lab(os.path.join(tmp, "lab"))
+    config = GR._HOSTILE + b"".join(v.config for v in lab.vectors() if v.repo == "r" and not v.skip)
+    lab.put(os.path.join(top, ".git", "config"), config, "ab")
+    lab.put(os.path.join(top, ".git", "info", "attributes"), covers)
+    lab.program(os.path.join(top, ".git", "hostile", "post-index-change"), "exit 0", "hook-dir")
+    return lab
+
+
+def case_git_runs_no_program(tmp):
+    """No verb runs a program a repository's own configuration names: a file-system monitor, a filter, one in a driver
+    whose name is not UTF-8 and one a worktree's own configuration alone defines, a hook, an external diff, a textconv,
+    or gpg, each of which plain git runs at the calls this script makes. Under a UTF-8 locale and under C. Each verb
+    answers all the same, but that a changed record a filter covers makes its worktree unreadable."""
+    ids = ("U-1", "U-2", "U-3", "U-4")
+    top = _repo(tmp, _units(*((uid, "missing") for uid in ids)))
+    for uid in ids[:3]:
+        _rput(top, "a record\n", uid)
+    for rel in ("docs/a.md", "docs/nav.yml", "specifications/PRD-1/release-notes.md"):
+        os.makedirs(os.path.dirname(os.path.join(top, rel)), exist_ok=True)
+        with open(os.path.join(top, rel), "w", encoding="utf-8") as fh:
+            fh.write("- docs/a.md\n")
+    _fx(top, "add", "-A")
+    _fx(top, "commit", "-qm", "all")
+    oid = _fx(top, "rev-parse", "HEAD").strip()
+    tree, _, rest = _fx(top, "cat-file", "commit", oid).partition("\n")
+    head, _, message = rest.partition("\n\n")
+    signed = _fx_in(top, ("%s\nparent %s\n%s\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n iQ\n -----END PGP SIGNATURE-----\n\n%s"
+                          % (tree, oid, head[head.index("author "):], message)).encode(), "hash-object", "-t", "commit", "-w",
+                    "--stdin").strip()
+    wt, wt2 = os.path.join(tmp, "wt"), os.path.join(tmp, "wt2")
+    for path in (wt, wt2):
+        _fx(top, "worktree", "add", "-q", "-b", os.path.basename(path), path)
+    _fx(top, "update-ref", "--create-reflog", "refs/remotes/origin/main", signed)
+    _fx(top, "update-ref", "refs/remotes/origin/main", oid)
+    _fx(top, "switch", "-q", "-c", "work")
+    _fx(top, "update-ref", "refs/heads/main", signed)
+    _fx(top, "config", "extensions.worktreeConfig", "true")
+    lab = _hostile(tmp, top, b".dev-workflows/records/U-1.yml filter=clean\n.dev-workflows/records/U-2.yml filter=ev\xffil\n"
+                             b".dev-workflows/records/U-3.yml filter=own\n.dev-workflows/docs-backlog.yml filter=ev\xffil diff=command\n"
+                             b"docs/* filter=clean diff=textconv\nspecifications/** filter=smudge diff=textconv\n")
+    _fx(wt2, "config", "--worktree", "filter.own.clean", "mark-sub-clean")
+    _rput(wt, "a record\n", "U-4")
+    _rput(wt2, "b record\n", "U-3")
+    names = [REC_TREE_PATH + uid + ".yml" for uid in ids]
+    kept = {name: os.environ.get(name) for name in ("PATH", "LC_ALL")}
+    os.environ["PATH"] = lab.env["PATH"]
+    try:
+        for calls, marks in (((wt2, ("status", "--", *names[:3])), {"fsmonitor", "clean", "odd-clean", "sub-clean"}),
+                             ((top, ("status",)), {"hook-dir"}),
+                             ((top, ("diff", "--", BACKLOG_PATH, "docs/a.md")), {"fsmonitor", "odd-clean", "command"}),
+                             ((top, ("reflog", "show", "--format=%H", "origin/main")), {"gpg"})):
+            lab.before(calls[0])
+            if calls[1][0] == "diff":
+                with open(os.path.join(top, BACKLOG_PATH), "ab") as fh:
+                    fh.write(b"# x\n")
+            lab.git(calls[0], *calls[1], check=False)
+            _true(marks <= set(lab.marks()), "plain git %s runs %s: %s" % (calls[1][0], sorted(marks), lab.marks()))
+        for locale in ("C", "C.UTF-8"):
+            os.environ["LC_ALL"] = locale
+            _put(top, _units(*((uid, "missing") for uid in ids)))
+            for where in (top, wt, wt2):
+                lab.before(where)
+            code, out, err = _moved(top, *ids, records=True)
+            _eq((code, err), (0, ""), "moved")
+            got = _obj(out)
+            _eq((got["base"]["dropped"], got["records"]["worktrees"], got["records"]["unreadable_worktrees"]),
+                (["main"], {"U-4": [wt]}, [wt2]), "moved --records")
+            _eq(_moved(top, "U-1", own_moves=True)[0], 0, "moved --own-moves")
+            _eq(_edit(top, "U-1", "drafted")[::2], (0, ""), "edit")
+            d, out, man = _xdir(tempfile.mkdtemp(dir=tmp))
+            _eq(_export_ok(top, oid, out, man, "--whole")[0]["files"], 7, "export")
+            _eq(_hash_blob(top, b"x"), _fx_in(top, b"x", "hash-object", "--stdin").strip(), "the blob a walk verb asks for")
+            _eq(_nav_pages(top, "docs", "docs/b.md", "docs/nav.yml", True), ["docs/a.md"], "the pages nav-test lists")
+            _eq(_rp_conventions(top, "docs", ["docs"], []), (False, False), "the pages release-page lists")
+            _eq(_drafts(top, oid, "specifications/PRD-1/release-notes.md")[0], 3, "release-drafts, which refuses its outline")
+            _eq(_drafts(top, oid, title="1.0", find=True)[0], 0, "release-drafts --find")
+            _eq(lab.marks(), [], "programs the script's git ran under " + locale)
+    finally:
+        for name, value in kept.items():
+            os.environ.pop(name, None)
+            if value is not None:
+                os.environ[name] = value
+
+
+def case_git_called_one_way(tmp):
+    """Outside their self-tests, this script and drift-compare.py start no process but by GR.run and the one Popen of
+    GR.argv, so that a verb added to either makes its git calls by git-read.py's inert read."""
+    for name, want in (("backlog-lines.py", ["subprocess.Popen(GR.argv(read, 'cat-file', '--batch')"]), ("drift-compare.py", [])):
+        with open(os.path.join(HERE, name), encoding="utf-8") as fh:
+            code = fh.read().split("\n# ==== selftest ====\n")
+        _eq(len(code), 2, name + ": one self-test")
+        calls = [ast.unparse(node) for node in ast.walk(ast.parse(code[0])) if isinstance(node, ast.Call) and re.match(
+            r"subprocess\.(run|Popen|call|check_\w+|getoutput)|os\.(system|popen|spawn\w+|posix_spawn\w*)", ast.unparse(node.func))]
+        _eq([one[:len(w)] for one, w in zip(calls, want)], want, name)
+        _eq(len(calls), len(want), name + ": %s" % calls)
+
+
+def case_moved_records_worktree_states(tmp):
+    """Each state a worktree can hold a record in is read as a plain git status, which runs the filter, reads it: the
+    record named or not. Only one is unknown that a filter covers, that something wrote since git last looked at it, and
+    whose content, with nothing of it staged, is not the content git holds."""
+    def link(p):
+        os.remove(p)
+        os.symlink("elsewhere", p)
+
+    def wrote(data):
+        def write(p):
+            with open(p, "wb") as fh:
+                fh.write(data)
+        return write
+
+    def both(*steps):
+        def run(p, git):
+            for step in steps:
+                step(p) if callable(step) else git(*step)
+        return run
+    add, old = ("add", "-A", "-f"), b"a record\n"
+    states = {"as committed": both(), "touched": both(lambda p: os.utime(p, (1, 1))), "edited": both(wrote(b"edited\n")),
+              "edited at its size": both(wrote(b"b record\n")), "staged": both(wrote(b"edited\n"), add),
+              "staged and edited": both(wrote(b"edited\n"), add, wrote(b"again\n")),
+              "staged and written back": both(wrote(b"edited\n"), add, wrote(old)),
+              "written back": both(wrote(b"edited\n"), wrote(old)), "deleted": both(os.remove),
+              "deleted and staged": both(os.remove, add), "out of the index": both(("rm", "-q", "--cached", "U.yml")),
+              "a link": both(link), "a link, staged": both(link, add), "a folder": both(os.remove, os.mkdir, lambda p: wrote(b"x")(
+                  os.path.join(p, "x"))), "executable": both(lambda p: os.chmod(p, 0o755)),
+              "assumed unchanged": both(("update-index", "--assume-unchanged", "U.yml"), wrote(b"edited\n")),
+              "skipped": both(("update-index", "--skip-worktree", "U.yml"), os.remove),
+              "renamed": both(("mv", "U.yml", "V.yml")), "copied by intent": both(lambda p: wrote(old)(p.replace("U.yml", "V.yml")),
+                                                                                  ("add", "-N", "V.yml"))}
+    unsure = {"cat": {"edited", "edited at its size", "executable"}}
+    unsure["shouts"] = unsure["cat"] | {"touched", "written back"}
+    for name, clean in (("none", None), ("shouts", "tr a-z A-Z"), ("cat", "cat")):
+        top = _repo(tmp, _units(("U", "missing"), ("V", "missing"), ("W", "missing")), name)
+        if clean:
+            _fx(top, "config", "filter.f.clean", clean)
+            _fx(top, "config", "filter.f.smudge", "cat" if clean == "cat" else "tr A-Z a-z")
+            with open(os.path.join(top, ".gitattributes"), "w", encoding="utf-8") as fh:
+                fh.write("U.yml filter=f\n")
+        _commit_record(top, "U", "the record")
+        want, unread, wts = {"U": [], "V": []}, [], {}
+        for k, (state, make) in enumerate(states.items()):
+            wt = wts[state] = os.path.join(tmp, "%s-%d" % (name, k))
+            _fx(top, "worktree", "add", "-q", "-b", "b%d" % k, wt)
+            _fx(wt, "status")
+            os.utime(_rpath(wt, "U"), (2, 2))
+            _fx(wt, "update-index", "-q", "--refresh")  # so that what the index holds of it is of another second
+            make(_rpath(wt, "U"), lambda *a, wt=wt: _fx(_rdir(wt), *a))
+        got = _moved_records(top, "U", "V")  # before plain git looks at them, and writes down what it found
+        for state, wt in wts.items():
+            named = _fx(wt, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored=traditional", "--no-renames")
+            for uid in ("U", "V"):
+                if uid == "U" and state in unsure.get(name, ()):
+                    unread.append(wt)
+                elif REC_TREE_PATH + uid + ".yml" in named:
+                    want[uid].append(wt)
+        _eq({uid: sorted(got["worktrees"].get(uid, ())) for uid in want}, {uid: sorted(v) for uid, v in want.items()},
+            name + ": the worktrees that hold each record")
+        _eq(got["unreadable_worktrees"], _in_order(top, *unread), name + ": those that cannot be told")
+
+
+def case_moved_refs_git_cannot_read(tmp):
+    """A branch git cannot read is never one that is not there: one that holds garbage or nothing, which git leaves out of
+    its listing with exit 0, and one that names a commit the clone lacks, each as origin/<base>, as the local <base> with
+    origin/<base> and without, or as another, is exit 2. A name no branch can have, and origin/HEAD naming a branch that is
+    gone, are none."""
+    top = _repo(tmp, _units(("U-1", "missing")))
+    _fx(top, "switch", "-q", "-c", "work")
+    head = _fx(top, "rev-parse", "HEAD").strip()
+
+    def held(ref, text):
+        path = os.path.join(top, ".git", ref)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+        return path
+    for text in ("1" * 40, "garbage", ""):
+        for remote in (None, head):
+            for ref in ("refs/remotes/origin/main", "refs/heads/main", "refs/heads/docs/x", "refs/remotes/origin/docs/x"):
+                path = held(ref, text)
+                if remote is not None and ref != "refs/remotes/origin/main":
+                    held("refs/remotes/origin/main", remote)
+                for records in (False, True):
+                    _refused(*_moved(top, "U-1", records=records), WHY_LIST)
+                os.remove(path)
+                held("refs/heads/main", head)
+                if os.path.exists(os.path.join(top, ".git", "refs/remotes/origin/main")):
+                    os.remove(os.path.join(top, ".git", "refs/remotes/origin/main"))
+    path = held("refs/remotes/origin/HEAD", "garbage")
+    _eq(_moved_records(top, "U-1"), _recs(), "origin/HEAD, which moved drops from its read, damaged")
+    os.remove(path)
+    _fx(top, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")  # as a fetch that prunes leaves it
+    held("refs/heads/docs/x (copy)", head)
+    _fx(top, "update-ref", "refs/remotes/origin/main/x", head)  # a branch under the base's name is not the base
+    _eq(_moved_records(top, "U-1"), _recs(), "nothing git cannot read")
+    os.remove(os.path.join(top, ".git", "refs/heads/main"))
+    _refused(*_moved(top, "U-1"), WHY_NO_BASE)
+
+
+def case_moved_records_configuration_in_budget(tmp):
+    """Reading a worktree's configuration is part of its read: git-read.py's calls for it, four at most, share what the
+    worktrees' half of RECORDS_BUDGET leaves, and one that takes it all leaves that worktree and each after it unreadable.
+    Its own read of what changed, eight at most, shares it too."""
+    top = _repo(tmp, _units(("U-1", "missing")))
+    with open(os.path.join(top, ".gitattributes"), "w", encoding="utf-8") as fh:
+        fh.write("*.yml filter=f\n")
+    _fx(top, "config", "filter.f.clean", "tr a-z A-Z")
+    _fx(top, "config", "filter.f.smudge", "tr A-Z a-z")
+    _commit_record(top, "U-1", "the record")
+    wts = [os.path.join(tmp, name) for name in ("a", "b")]
+    for path in wts:
+        _fx(top, "worktree", "add", "-q", "-b", "b" + os.path.basename(path), path)
+        os.utime(_rpath(path, "U-1"), (1, 1))
+    given, clock, inert, changes = [], _VirtualClock(), GR.inert, GR.changes
+
+    def opening(repo, env, timeout, takes=0):
+        if repo in wts:
+            given.append((repo, timeout))
+            clock.advance(takes)
+            if takes > timeout * 4:
+                raise GR.NotRun("git config did not answer")
+        return inert(repo, env, GIT_TIMEOUT)
+
+    def reading(read, *specs, timeout, takes=0, **kw):
+        given.append((read.repo, timeout))
+        clock.advance(takes)
+        if takes > timeout * 8:
+            raise GR.NotRun("git status did not answer")
+        return changes(read, *specs, timeout=GIT_TIMEOUT, **kw)
+
+    def run(opened=0, read=0):
+        given.clear()
+        return _with("RECORDS_BUDGET", 16, lambda: _with("_clock", clock.read, lambda: _with(
+            "inert", lambda *a: opening(*a, takes=opened), lambda: _with("changes", lambda *a, **kw: reading(
+                *a, takes=read, **kw), lambda: _moved_records(top, "U-1"), GR), GR)))
+    both = _in_order(top, *wts)
+    _eq((run()["unreadable_worktrees"], [t for r, t in given if r == both[0]]), (both, [2.0, 1.0]), "eight seconds shared")
+    _eq((run(read=9)["unreadable_worktrees"], [r for r, _ in given]), (both, [both[0]] * 2), "a read that takes them all")
+    late = _with("_read", lambda top_, read=_read: (time.sleep(0.2), read(top_))[1], lambda: _with(
+        "GIT_TIMEOUT", 0.1, lambda: _git(top, "rev-parse", "HEAD")))
+    _eq((late, _git(top, "rev-parse", "HEAD")[0]), (None, 0), "opening it that took a call's whole time leaves the call none")
+    _eq((run(opened=5)["unreadable_worktrees"], given), (both, [(both[0], 2.0), (both[0], 0.375), (both[1], 0.75)]),
+        "the first takes five, the second has what is left")
+
+
+def case_edit_filtered_backlog(tmp):
+    """The backlog under a filter driver: the edit stands where the content git holds is the file's own, as under a filter
+    that changes nothing; and is undone, exit 4, diff-failed, where the filter makes other content of it, since git could
+    show the lines a commit would change only by running it."""
+    for name, clean, want in (("cat", "cat", 0), ("shouts", "tr a-z A-Z", 4)):
+        ran = os.path.join(tmp, name + "-ran")
+        top = _repo(tmp, MINI, name)
+        _fx(top, "config", "filter.f.clean", "sh -c 'echo x >> \"%s\"; %s'" % (ran, clean))
+        with open(os.path.join(top, ".gitattributes"), "w", encoding="utf-8") as fh:
+            fh.write("*.yml filter=f\n")
+        os.utime(os.path.join(top, BACKLOG_PATH), (1, 1))
+        _fx(top, "add", "-A")
+        _fx(top, "commit", "-qm", "filtered")
+        os.remove(ran)
+        before, opened, inert = _get(top), [], GR.inert
+
+        def opening(repo, env, timeout):
+            opened.append(_get(top) == before)
+            return inert(repo, env, timeout)
+        code, out, err = _with("inert", opening, lambda: _edit(top, "U-001", "drafted"), GR)
+        _eq((code, err, _obj(out).get("undone"), _get(top) == before, os.path.exists(ran)),
+            (want, "", "diff-failed" if want else None, bool(want), False), name)
+        _eq(opened[:2], [True, False], "the configuration read again after the write, which one can include")
+
+
+def case_moved_records_main_listed_by_git_dir(tmp):
+    """The main worktree of a repository made with --separate-git-dir is listed by its git directory, and is unreadable,
+    from a linked one, until its own configuration says where its work tree is; that of a submodule's repository, whose
+    configuration always says so, is read."""
+    main, store, linked = (os.path.join(tmp, name) for name in ("main", "store.git", "linked"))
+    os.makedirs(main)
+    _fx(main, "init", "-q", "-b", "main", "--separate-git-dir", store)
+    _put(main, _units(("U-1", "missing")))
+    _fx(main, "add", "-A")
+    _fx(main, "commit", "-qm", "backlog")
+    _fx(main, "worktree", "add", "-q", "-b", "w", linked)
+    _rput(main, "a record\n", "U-1")
+    _eq(_moved_records(linked, "U-1"), _recs(unreadable_worktrees=[store]), "nothing leads to its work tree")
+    _fx(main, "config", "extensions.worktreeConfig", "true")
+    _fx(main, "config", "--worktree", "core.worktree", main)
+    _eq(_moved_records(linked, "U-1"), _recs(worktrees={"U-1": [store]}), "its configuration does")
+    os.remove(_rpath(main, "U-1"))
+    _eq(_moved_records(linked, "U-1"), _recs(), "and it holds none")
+    sub, sup = _repo(tmp, _units(("U-1", "missing")), "sub"), _repo(tmp, _units(("U-9", "missing")), "super")
+    _fx(sup, "-c", "protocol.file.allow=always", "submodule", "-q", "add", sub, "docs")
+    docs, other = os.path.join(sup, "docs"), os.path.join(tmp, "docs-w")
+    _fx(docs, "worktree", "add", "-q", "-b", "w", other)
+    _rput(docs, "a record\n", "U-1")
+    _eq(_moved_records(other, "U-1"), _recs(worktrees={"U-1": [os.path.join(sup, ".git", "modules", "docs")]}), "a submodule's")
+
+
 def case_moved_records_worktree_detached(tmp):
     """F3-D3, a detached HEAD read as a ref is: d, detached at a commit on no ref, cut from main's tip -- ahead of the
     base, so not merged -- holds U-1's record in its tree, which counts, and U-4's untracked, which counts too -- the
@@ -19455,7 +20138,7 @@ def case_moved_records_worktree_merged_uncounted(tmp):
     whose clean and process programs, in the user's global configuration, are required, and the submodule's own
     configuration names a filter for its file -- and a driver whose name holds = and spaces is configured too: none of
     them runs, though git would hash each worktree's racily clean record, nor where w2's record is rewritten at its
-    size, which then counts as changed. A record path that begins as another id's does, U-1.yml's, is resolved whole:
+    size: only the filter could tell whether it changed, so w2 is unreadable. A record path that begins as another id's does, U-1.yml's, is resolved whole:
     w3's untracked U-1.yml record counts for U-1.yml, never for U-1 -- w3's .git file now naming this repository's git
     directory through a symbolic link, which still reads as this repository's worktree (M1)."""
     top = _repo(tmp, _units(("U-1", "missing"), ("U-1.yml", "missing"), ("U-2", "missing"), ("U-3", "missing")))
@@ -19494,7 +20177,7 @@ def case_moved_records_worktree_merged_uncounted(tmp):
     with open(_rpath(w2, "U-1"), "wb") as fh:
         fh.write(same.upper())
     os.utime(_rpath(w2, "U-1"), (time.time() + 5,) * 2)
-    _eq(_moved_records(top, "U-1", "U-2"), dict(want, worktrees={"U-1": [w2]}), "w2's record rewritten at its size")
+    _eq(_moved_records(top, "U-1", "U-2"), dict(want, unreadable_worktrees=[w2]), "w2's record rewritten at its size")
     _true(not os.path.exists(ran), "no filter ran on a changed record")
     with open(_rpath(w2, "U-1"), "wb") as fh:
         fh.write(same)
@@ -19515,7 +20198,7 @@ def case_moved_records_worktree_merged_uncounted(tmp):
     with open(_rpath(w2, "U-3"), "wb") as fh:
         fh.write(same.upper())
     os.utime(_rpath(w2, "U-3"), (time.time() + 5,) * 2)
-    _eq(_moved_records(top, "U-1", "U-3"), _recs(base={"U-1": ["main"], "U-3": ["main"]}, worktrees={"U-3": [w2]}),
+    _eq(_moved_records(top, "U-1", "U-3"), _recs(base={"U-1": ["main"], "U-3": ["main"]}, unreadable_worktrees=[w2]),
         "a driver named by the empty name: listed, set to nothing, every worktree read")
     _true(not os.path.exists(ran), "no filter ran, the empty-named one neither")
 
@@ -19527,7 +20210,7 @@ def case_moved_records_worktree_unreadable(tmp):
     listed in its place, the ceiling naming the parent of its real path (M4); one under a directory whose name holds a
     colon, which no ceiling can name, asked nothing; one whose directory now holds a repository of its own, and one
     whose .git file names another repository's git directory, each holding an untracked U-1 record, since neither common
-    directory is this repository's (M1); and, by a forced answer, the common directory, the filter drivers' listing, a
+    directory is this repository's (M1); one whose configuration git does not give; and, by a forced answer, the common directory, a
     status, a symbolic-ref, a detached HEAD's merged test or its ls-tree exiting other than as each must, not answering,
     or answering outside its form -- no space after a status entry's letters among them. A worktree marked prunable, its
     .git file gone, is skipped, asked nothing, and so is a bare repository's entry. A listing that exits 129, as git
@@ -19596,8 +20279,6 @@ def case_moved_records_worktree_unreadable(tmp):
                                                     (0, b"??x" + (REC_TREE_PATH + "U-1.yml\0").encode("ascii")),
                                                     (0, b"Z  " + (REC_TREE_PATH + "U-1.yml\0").encode("ascii")))),
             ("symbolic-ref", lambda a_: a_[:1] == ("symbolic-ref",), ((128, b""), None)),
-            ("the filter drivers' listing", lambda a_: a_[:1] == ("config",),
-             ((128, b""), None, (1, b"x"), (0, b"filter.x.clean"), (0, b"core.editor\0"))),
             ("the common directory", lambda a_: a_[:2] == ("rev-parse", "--path-format=absolute"),
              ((128, b""), None, (0, b"relative/.git\n"), (0, (os.path.join(top, ".git") + "\n/x\n/y\n").encode()),
               (0, os.path.join(top, ".git").encode()), (0, b"/x\n/x\n"))),
@@ -19610,6 +20291,12 @@ def case_moved_records_worktree_unreadable(tmp):
             code, out, err = _with("_git", forced, lambda: _moved(top, "U-1", records=True))
             _eq((code, err, _obj(out)["records"]), (0, "", _recs(unreadable_worktrees=[g])),
                 "%s answering %d: g unreadable" % (what, k))
+    def refusing(repo, env, timeout, real=GR.inert):  # as where git does not give g's configuration
+        if repo == g:
+            raise GR.NotRun("not given")
+        return real(repo, env, timeout)
+    code, out, err = _with("inert", refusing, lambda: _moved(top, "U-1", records=True), GR)
+    _eq((code, err, _obj(out)["records"]), (0, "", _recs(unreadable_worktrees=[g])), "its configuration not given: g unreadable")
     for k, answer in enumerate(((129, b""), None, (0, b"junk\0\0"), (0, b"worktree " + g.encode() + b"\0"),
                                 (0, b"worktree " + g.encode() + b"\0\0\0"), (0, b""),
                                 (128, b"worktree " + g.encode() + b"\0\0"), (0, b"worktree \0\0"))):
@@ -20603,13 +21290,15 @@ def _drafts_repo(tmp, files, name="specs"):
     return _src(tmp, {p: d.encode("utf-8") if isinstance(d, str) else d for p, d in files.items()}, name)
 
 
-def _drafts(specs, commit, *paths, title=None, index=None, out=None):
+def _drafts(specs, commit, *paths, title=None, index=None, out=None, find=False):
     argv = ["release-drafts", "--specs", specs, "--commit", commit]
     for p in paths:
         argv += ["--path", p]
     for flag, value in (("--title", title), ("--version-index", index), ("--out", out)):
         if value is not None:
             argv += [flag, str(value)]
+    if find:
+        argv.append("--find")
     return _call(argv)
 
 
@@ -20733,6 +21422,48 @@ def case_release_drafts_accented_folder(tmp):
     _eq(_drafts_ok(specs, oid, at % "o\u0308", RD_A)["absent"], [at % "o\u0308"], "one the commit lacks")
 
 
+def case_release_drafts_accented_find(tmp):
+    """One drafts file is one file, however --path and the commit spell its folder, decomposed or composed, and whatever
+    git the machine has: named the one way and held the other, it is read, found by no second name and in absent
+    nowhere, and doubted under the name --path gave; the body call reads it so too; named both ways, it is read once,
+    the later name in absent; and one no --path names is found as the commit spells it. Where the commit holds a folder
+    under each spelling, which only git's index makes here, they are two files, each by its own name."""
+    at, forms = "specifications/PRD-Schl%sssel/release-notes.md", ("u\u0308", "\u00fc")
+    other = "specifications/PRD-7-%s/release-notes.md"
+    near = RD_24A.replace("# 2.4", "# 2.4 \u2014 2026-12-01")
+    both, _ = _drafts_repo(tmp, {"README.md": "x\n"}, "both")
+    two = _held_spelled(both, {at % form: text for form, text in zip(forms, (RD_24A, RD_24B))})
+    bare, _ = _drafts_repo(tmp, {"README.md": "x\n"}, "bare")
+    deep = "specifications/%s/PRD-1-\u00e9/release-notes.md"
+    oid = _held_spelled(bare, {deep.replace("1", "2") % forms[0]: RD_23, deep % forms[1]: RD_24A})
+    got = _drafts_ok(bare, oid, deep % forms[0], title="2.4", find=True)
+    _eq((got["absent"], got["found"]), ([deep % forms[0]], [deep % forms[1]]), "the folder of the name given, before its twin")
+    for k, held in enumerate(forms):
+        specs, _ = _drafts_repo(tmp, {RD_C: RD_23}, "specs%d" % k)
+        oid = _held_spelled(specs, {at % held: RD_24A, other % ("e\u0301", "\u00e9")[k]: near})
+        for asked in forms:
+            path, also = at % asked, other % ("e\u0301", "\u00e9")[forms.index(asked)]
+            twin = at % forms[forms.index(asked) - 1]
+
+            def look():
+                got = _drafts_ok(specs, oid, path, also, title="2.4", find=True)
+                _eq([got[key] for key in ("absent", "files", "lacking", "found", "doubtful", "outside")], [
+                    [], [path], [also], [], [{"path": also, "reason": "heading"}], 0], "named")
+                _eq(got["sections"]["Fixes"], 1, "its drafts, once")
+                made, body = _drafts_body(tmp, specs, oid, path, also, index=got["title_index"])
+                _eq((made["files"], made["lacking"], body), ([path], [also], b"## Fixes\n\nFixed a.\n"), "the body call")
+                got = _drafts_ok(specs, oid, path, twin, title="2.4", find=True)
+                _eq((got["files"], got["absent"], got["found"], got["sections"]["Fixes"]), ([path], [twin], [], 1), "named both ways")
+                _eq(_drafts_found(specs, oid)[0], [at % held], "found as the commit spells it")
+                got = _drafts_ok(both, two, path, title="2.4", find=True)
+                _eq((got["files"], got["found"]), ([path, twin], [twin]), "a folder under each spelling")
+            for how, run in (("this machine's git", lambda thunk: thunk()), ("a Mac's", _on_a_mac)):
+                try:
+                    run(look)
+                except (_Fail, NotRun) as e:
+                    raise _Fail("held %a, asked %a, %s: %s" % (held, asked, how, e))
+
+
 def case_release_drafts_title_index(tmp):
     """R11: --title prints the 1-based index of the entry equal to it, and that entry's files, lacking files,
     section counts and twice-drafted keys, equal to what --version-index then prints, and writes nothing; major is
@@ -20769,6 +21500,238 @@ def case_release_drafts_title_index(tmp):
     got = _drafts_ok(specs, oid, RD_A, bare, title="1.2")
     _eq({k: got[k] for k in RD_ENTRY}, dict(entry, files=[RD_A, bare], lacking=[]),
         "a file holding the heading with no section under it holds it")
+
+
+RD_D = "specifications/PRD-4/release-notes.md"
+RD_24A = RD_TITLE + "\n# 2.4\n\n## Fixes\n\n" + "Fixed a.\n\n# 2.5\n\n## Fixes\n\nFixed later.\n"
+RD_24B = "# 2.4\n\n## Feature updates\n\nNew b.\n\n## Fixes\n\nFixed b.\n\n# Appendix one\n"
+RD_23 = "# 2.3\n\n## Fixes\n\nFixed c.\n"
+RD_BAD = "# 9.9\n\n## Notes\n\nSince 2.4, a note.\n"  # out of the outline at its ## line: section
+
+
+def _drafts_found(specs, oid, *paths, title="2.4"):
+    """--find's three keys, over `paths`: (found, doubtful as (path, reason) pairs, outside)."""
+    got = _drafts_ok(specs, oid, *paths, title=title, find=True)
+    _true(all(list(d) == ["path", "reason"] for d in got["doubtful"]), "a doubtful entry's keys")
+    return got["found"], [(d["path"], d["reason"]) for d in got["doubtful"]], got["outside"]
+
+
+def case_release_drafts_find(tmp):
+    """--find: every release-notes.md of the commit's specifications tree that no --path names and that holds a heading
+    of --title's version is found, in git's order, and read as if --path had named it after the named ones: the print is
+    --title's over the named files, then the found, with found, doubtful and outside after its keys; so title_index
+    holds for a body call given those paths, whose body holds both files' drafts. A file of another version, one whose
+    text alone names it, and a file of another name are nowhere. --path may be left out, and a commit with no
+    specifications tree gives nothing. The commit is read, never the working tree, and nothing is written."""
+    other = "specifications/PRD-10/release-notes.md"  # between PRD-1 and PRD-2 in git's order
+    specs, oid = _drafts_repo(tmp, {
+        RD_A: RD_24A, RD_B: RD_24B, RD_C: RD_23, other: "# 2.3\n\n## Fixes\n\nGone in 2.4, as 12.4 and 2.40 said.\n",
+        "specifications/PRD-5/notes.md": RD_24B, "docs/PRD-6/release-notes.md": RD_24B, "release-notes.md": RD_24B})
+    _put_files(specs, {"specifications/PRD-7/release-notes.md": RD_24B.encode("utf-8")})
+    code, out, err = _drafts(specs, oid, RD_A, title="2.4", find=True)
+    _eq((code, err, _IO["writes"]), (0, "", 0), "exit 0, nothing written")
+    _true(RD_C not in out and other not in out, "a file of 2.3 is nowhere")
+    got, both = _obj(out), _drafts_ok(specs, oid, RD_A, RD_B, title="2.4")
+    _eq(list(got), list(both) + ["found", "doubtful", "outside"], "--find's keys, after --title's")
+    _eq(got, dict(both, found=[RD_B], doubtful=[], outside=0), "--title's print over the named file, then the found")
+    _eq((got["files"], got["lacking"], got["title_index"], got["sections"]["Fixes"], got["outside_class"]),
+        ([RD_A, RD_B], [], 1, 2, 1), "files, lacking, title_index, a section's drafts, headings outside the class")
+    _eq(_drafts_body(tmp, specs, oid, RD_A, RD_B, index=got["title_index"])[1],
+        b"## Feature updates\n\nNew b.\n\n## Fixes\n\nFixed a.\n\nFixed b.\n", "the body call over them")
+    _eq(_drafts_ok(specs, oid, title="2.4", find=True), dict(both, found=[RD_A, RD_B], doubtful=[], outside=0),
+        "no --path: both found")
+    got = _drafts_ok(specs, oid, RD_C, RD_D, RD_B, title="2.4", find=True)
+    _eq((got["files"], got["lacking"], got["absent"], got["found"], got["title_index"]),
+        ([RD_B, RD_A], [RD_C], [RD_D], [RD_A], 2), "the named first, one lacking and one absent among them")
+    _eq(_drafts_ok(specs, oid, RD_C, title="7.0", find=True),
+        dict(_drafts_ok(specs, oid, RD_C, title="7.0"), found=[], doubtful=[], outside=0), "a version nobody holds")
+    code, out, err = _drafts(specs, oid, RD_A, RD_C, title="2.4", find=False)
+    _eq((code, "found" in out, "doubtful" in out, "outside\"" in out), (0, False, False, False), "without the flag")
+    bare, bare_oid = _src(tmp, {"README.md": b"# 2.4\n"}, "bare")
+    _eq(_drafts_found(bare, bare_oid), ([], [], 0), "no specifications tree")
+
+
+def case_release_drafts_doubtful(tmp):
+    """--find names, and never refuses for, a file that may hold a draft of the version and cannot be read as drafts:
+    one whose bytes hold its text and are out of the outline, not UTF-8 -- UTF-16 among them, which holds that text a
+    NUL after each character -- or hold a control character, by the reason a named one is refused for, and none whose
+    bytes lack that text; one that reads as drafts, no heading of the version in it, by the reason heading where a
+    level-1 heading outside the version class holds it as a number of its own, or one in the class is it but for a v
+    before the number, whichever of the two has the v, and not where a comment in a code block, the file's title, or the
+    heading of a version whose number holds it does, and so a file --path names too, before the others, in lacking all the
+    same; and, whether they hold it or not, one whose blob the clone lacks
+    (not-read), one above 1 MiB (too-large), and one past what the named files and the found ones before it leave of
+    DRAFTS_TOTAL_CAP (too-large-total), of which a file passed over, or doubtful, uses none; and a symbolic link of that
+    name, whose target git does not follow (link). A path outside the class is counted in outside where its bytes hold
+    the text or cannot be read, a link among them, and printed nowhere. A named file is refused as without --find."""
+    paths = {k: "specifications/P-%s/release-notes.md" % k
+             for k in ("bad", "bom", "ctl", "lone", "nul", "sec", "utf16")}
+    specs, oid = _src(tmp, dict({RD_A: RD_24A.encode(), RD_C: RD_23.encode(), RD_D: RD_BAD.encode(),
+                                 paths["bad"]: b"# 2.4\n\n## Fixes\n\nFixed \xff.\n",
+                                 paths["bom"]: RD_24B.encode("utf-16"), paths["ctl"]: b"# 2.4\r# 2.4\n",
+                                 paths["lone"]: b"Fixed \xff.\n", paths["nul"]: RD_24B.encode("utf-16-le"),
+                                 paths["sec"]: RD_BAD.replace("2.4", "2.3").encode(),
+                                 paths["utf16"]: RD_23.encode("utf-16")}))
+    want = [(paths["bad"], "not-utf8"), (paths["bom"], "not-utf8"), (paths["ctl"], "control"),
+            (paths["nul"], "control"), (RD_D, "section")]
+    want.sort()
+    _eq(_drafts_found(specs, oid, RD_A), ([], want, 0), "each by the reason a named one takes")
+    _drafts_refused(tmp, specs, oid, [RD_D], {"refused": "outline", "path": RD_D, "line": 3, "reason": "section"})
+    code, out, err = _drafts(specs, oid, RD_D, title="2.4", find=True)
+    _eq((code, _obj(out), err), (3, {"refused": "outline", "path": RD_D, "line": 3, "reason": "section"}, ""),
+        "a named file refuses under --find too")
+    _eq(_drafts_ok(specs, oid, RD_A, title="2.4", find=True)["files"], [RD_A], "a doubtful file is not read into it")
+
+    fixes, rows = "\n\n## Fixes\n\nFixed x.\n", {
+        "date": "# 2.4 — 2026-12-01%s", "word": "# 2.3%s\n# Release 2.4%s",
+        "other": "# 2.3%s\n# Appendix 9%s\nSince 2.4.\n",
+        "code": "# Appendix 9%s\n" + RD_F + "sh\n# build 2.4 now\n" + RD_F + "\n", "next": "# v2.4%s\n# 2.40%s",
+        "title": RD_TITLE.replace("slug", "2.4") + "\n# 2.3%s\n# Appendix 9%s",
+        "more": "# 2.4.1 — 2026-12-20%s\n# 12.4 (beta)%s\n# 2.40 — x%s\n# 3.2.4 (x)%s", "zero": "# 2.4%s",
+        "z-cap": "# V2.4%s", "z-bad": RD_BAD}
+    names = {k: "specifications/H-%s/release-notes.md" % k for k in rows}
+    specs, oid = _drafts_repo(tmp, {names[k]: v.replace("%s", fixes) for k, v in rows.items()}, "headings")
+    close = {k: (names[k], "section" if k == "z-bad" else "heading") for k in ("date", "next", "word", "z-bad", "z-cap", "zero")}
+    for title, held in (("2.4", "zero"), ("v2.4", "next"), ("V2.4", "z-cap")):
+        _eq(_drafts_found(specs, oid, title=title), ([names[held]], [one for k, one in close.items() if k != held], 0),
+            "a heading that is %s but for a date, a word or a v" % title)
+    for k in ("date", "next"):  # named for 2.4 beside one of 2.4.1: # 2.4 — 2026-12-01, and # v2.4
+        got = _drafts_ok(specs, oid, names["more"], names[k], title="2.4", find=True)
+        _eq((got["files"], got["found"], got["lacking"], [(d["path"], d["reason"]) for d in got["doubtful"]], got["outside"]), (
+            [names["zero"]], [names["zero"]], [names["more"], names[k]], [close[k], *(
+                one for j, one in close.items() if j not in (k, "zero"))], 0), "a named file lacking it, its heading that of " + k)
+
+    over, gone, link = ("specifications/%s/release-notes.md" % name for name in "LGK")
+    big = b"x" * DRAFTS_FILE_CAP
+    for name, text in (("held", b"# 2.4\n"), ("not-held", b"# 2.3\n")):  # the text test is not reached by either
+        specs, oid = _src(tmp, {RD_A: RD_24A.encode(), over: text + big, gone: text + b"\nlacked\n",
+                                link: "../A/notes.md", "specifications/a b/release-notes.md": "../A/notes.md",
+                                "specifications/K/notes.md": "release-notes.md"}, name)
+        blob = _fx(specs, "rev-parse", oid + ":" + gone).strip()
+        os.remove(os.path.join(specs, ".git", "objects", blob[:2], blob[2:]))
+        _eq(_drafts_found(specs, oid), ([RD_A], [(gone, "not-read"), (link, "link"), (over, "too-large")], 1), name)
+        _drafts_refused(tmp, specs, oid, [link], {"refused": "file", "path": link, "reason": "not-regular"})
+
+    first, last = "specifications/A0/release-notes.md", "specifications/Z/release-notes.md"
+    files = {first: RD_23, RD_A: RD_24A, RD_B: RD_24B, RD_D: RD_BAD, last: RD_24A}
+    specs, oid = _drafts_repo(tmp, files, "room")
+    a, b, d = len(RD_24A.encode()), len(RD_24B.encode()), len(RD_BAD)
+    _true(len(RD_23) < d < min(a, b), "the 2.3 file the shortest, the bad one the next")
+    for cap, named, found, doubtful in (
+            (2 * a + b, (), [RD_A, RD_B, last], [(RD_D, "section")]),
+            (2 * a + b, (RD_A,), [RD_B, last], [(RD_D, "section")]),
+            (2 * a + b - 1, (), [RD_A, RD_B], [(RD_D, "section"), (last, "too-large-total")]),
+            (a, (RD_A,), [], [(p, "too-large-total") for p in (first, RD_B, RD_D, last)]),
+            (a + d, (RD_A,), [], [(RD_B, "too-large-total"), (RD_D, "section"), (last, "too-large-total")])):
+        _eq(_with("DRAFTS_TOTAL_CAP", cap, lambda: _drafts_found(specs, oid, *named)), (found, doubtful, 0),
+            "%r named, a total cap of %d" % (named, cap))
+
+    odd = ("specifications/release-notes.md", "specifications/a b/release-notes.md",
+           "specifications/.x/release-notes.md", "specifications/PRD-1/a..b/release-notes.md")
+    specs, oid = _drafts_repo(tmp, dict({RD_A: RD_24A}, **{p: RD_24B for p in odd[:3]}, **{odd[3]: RD_23}), "outside")
+    _eq(_drafts_found(specs, oid), ([RD_A], [], 3), "three outside the class hold the text, a fourth does not")
+    held = _fx(specs, "rev-parse", oid + ":" + odd[0]).strip()
+    _commit_entry(specs, "100644", held, "specifications/\udcff/release-notes.md")  # in the index alone
+    lacked = _fx_in(specs, b"no word of it\n", "hash-object", "-w", "--stdin").strip()
+    oid = _commit_entry(specs, "100644", lacked, "specifications/c d/release-notes.md")
+    code, out, err = _drafts(specs, oid, title="2.4", find=True)
+    _eq((code, err, _obj(out)["outside"]), (0, "", 4), "a name that is not UTF-8 is outside too")
+    _true(not any(w in out for w in ("a b", ".x", "udcff", "c d", "specifications/release-notes.md")), "none printed")
+    os.remove(os.path.join(specs, ".git", "objects", lacked[:2], lacked[2:]))
+    _eq(_drafts_found(specs, oid), ([RD_A], [], 5), "one outside that cannot be read is counted")
+
+
+def case_release_drafts_find_args(tmp):
+    """--find without --title, given twice, with --version-index, or as --find=<value> is exit 2, nothing read or run;
+    so is a call with neither --path nor --find. In a clone made without folders git cannot list the tree, exit 2 with
+    a line of its own, never an empty answer, and one listing the tree out of its form is so too; in a clone made
+    without file contents each file is not-read."""
+    specs, oid = _drafts_repo(tmp, {RD_A: RD_24A, RD_B: RD_24B})
+    base = ["release-drafts", "--specs", specs, "--commit", oid]
+    out = os.path.join(tmp, "release-body.md")
+    for args in (["--find"], ["--path", RD_A, "--find"], ["--title", "2.4", "--find", "--find"], ["--title", "2.4"],
+                 ["--path", RD_A, "--version-index", "1", "--out", out, "--find"],
+                 ["--title", "2.4", "--version-index", "1", "--out", out, "--find"],
+                 ["--title", "2.4", "--out", out, "--find"], ["--title", "2.4", "--find=x"],
+                 ["--title", "2.4", "--find", "x"]):
+        code, stdout, err = _call(base + args)
+        _refused(code, stdout, err, WHY_USAGE)
+        _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % (args,))
+    _true(not os.path.lexists(out), "no body")
+    _fx(specs, "config", "uploadpack.allowFilter", "true")
+    for spec in ("tree:0", "tree:2", "blob:none"):
+        clone = os.path.join(tmp, spec.replace(":", "-"))
+        _fx(tmp, "-c", "protocol.file.allow=always", "clone", "-q", "--no-checkout", "--filter=" + spec,
+            "file://" + specs, clone)
+        if spec == "blob:none":
+            _eq(_drafts_found(clone, oid), ([], [(RD_A, "not-read"), (RD_B, "not-read")], 0), spec)
+            continue
+        code, stdout, err = _drafts(clone, oid, title="2.4", find=True)
+        _refused(code, stdout, err, WHY_DRAFTS_FIND)
+    real = _git
+    for tail in (b"x\0", b"100644 blob %s\tspecifications/a/release-notes.md" % (b"1" * 40)):
+        def git(top, *args, tail=tail):
+            got = real(top, *args)
+            return (got[0], got[1] + tail) if args[0] == "ls-tree" and "-r" in args else got
+        code, stdout, err = _with("_git", git, lambda: _drafts(specs, oid, title="2.4", find=True))
+        _refused(code, stdout, err, WHY_DRAFTS_FIND)
+
+
+def case_release_drafts_read_by_docs_write(tmp):
+    """docs-write.md's two programs that read release-drafts' prints, each run from the command's own bytes, its
+    arguments in the command's order, over what release-drafts printed: unit test 9's over a --title --find print, and
+    Phase 5's over the body call's, given the named files and then the found. Of the files the unit names one holds the
+    version, two lack it and are doubted at heading, for a date and for a v, and one is absent; of the others one is
+    found, one is doubted since its blob is lacking, and one is counted in outside. Each program takes its print, and
+    the first gives on each member as release-drafts printed it. A forged print is refused: one doubting a named file
+    at heading that holds the version, or one lacking it by another reason; and a body call's that leaves out a lacking
+    file the held print has, or names a file that was not given."""
+    dated, vee, gone, lost = ("specifications/P-%s/release-notes.md" % k for k in ("dated", "v", "gone", "lost"))
+    specs, oid = _drafts_repo(tmp, {
+        RD_A: RD_24A, RD_B: RD_24B, dated: RD_24A.replace("# 2.4", "# 2.4 — 2026-12-01"),
+        vee: RD_24A.replace("# 2.4", "# v2.4"), lost: "# 2.4\n\n## Fixes\n\nNobody can read it.\n",
+        "specifications/a b/release-notes.md": RD_24B})
+    blob = _fx(specs, "rev-parse", oid + ":" + lost).strip()
+    os.remove(os.path.join(specs, ".git", "objects", blob[:2], blob[2:]))
+    title, body = (os.path.join(tmp, "release-%s.json" % k) for k in ("title", "body"))
+    first = _dv_program("' '<the exit release-drafts printed>' '<scratch>/<unit id>/release-title.json' '<version>' "
+                        "'<path>' …", DW_PATH)
+    second = _dv_program("' '<scratch>/<unit id>/release-body.json' '<scratch>/<unit id>/release-title.json' '<k>' "
+                         "'<path>' …", DW_PATH)
+
+    def put(path, held):
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(held, fh)
+
+    def read(program, *args):
+        """(the exit of `program` over `args`, the JSON it printed)."""
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, *args], capture_output=True,
+                             stdin=subprocess.DEVNULL, timeout=60)
+        return ran.returncode, _obj(ran.stdout.decode("ascii"))
+    named = [dated, RD_A, vee, gone]
+    shown = _drafts_ok(specs, oid, *named, title="2.4", find=True)
+    _eq([shown[k] for k in ("files", "lacking", "absent", "found", "outside")],
+        [[RD_A, RD_B], [dated, vee], [gone], [RD_B], 1], "the --find print")
+    doubts = [{"path": p, "reason": r} for p, r in ((dated, "heading"), (vee, "heading"), (lost, "not-read"))]
+    _eq(shown["doubtful"], doubts, "the files it doubts")
+    for forged, what in (({"path": RD_A, "reason": "heading"}, "a named file that holds the version"),
+                         ({"path": vee, "reason": "section"}, "one lacking it, by another reason")):
+        put(title, dict(shown, doubtful=[doubts[0], forged, doubts[2]]))
+        _eq(read(first, "0", title, "2.4", *named), (1, {"answer": False}), "forged, doubting " + what)
+    put(title, shown)
+    keys = ("title_index", "major", "files", "lacking", "absent", "sections", "keys_twice", "found", "doubtful",
+            "outside")
+    _eq(read(first, "0", title, "2.4", *named), (0, {k: shown[k] for k in keys}), "the --find print, taken as it is")
+
+    k, paths = str(shown["title_index"]), named + shown["found"]
+    wrote = _drafts_body(tmp, specs, oid, *paths, index=k)[0]
+    for forged, want, what in (({"lacking": [vee]}, (1, {"differs": ["lacking"]}), "a lacking file left out"),
+                               ({"files": [RD_A, lost]}, (2, {"answer": False}), "a file that was not given")):
+        put(body, dict(wrote, **forged))
+        _eq(read(second, body, title, k, *paths), want, "a forged body print, " + what)
+    put(body, wrote)
+    _eq(read(second, body, title, k, *paths), (0, {"sha256": wrote["sha256"], "files": [RD_A, RD_B]}),
+        "the body call's print, taken")
 
 
 def case_release_drafts_unreleased_set_aside(tmp):
@@ -21413,9 +22376,9 @@ def case_release_drafts_file_refused(tmp):
     sizes = [len(head + b"Fixed \xff.\n"), len(head) + len(b"Fixed\x00.\n")]
     calls, real = [], _git
 
-    def watch(top, *args):
+    def watch(top, *args, **kw):
         calls.append(args)
-        return real(top, *args)
+        return real(top, *args, **kw)
     first_control = next(iter(controls))
     code, out, err = _with("DRAFTS_TOTAL_CAP", sum(sizes) - 1, lambda: _with(
         "_git", watch, lambda: _drafts(specs, oid, RD_B, first_control, fine)))
@@ -22432,8 +23395,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_units_twice_out, case_units_flow_out, case_units_empty_ok, case_under_indent_out, case_id_quoted_out,
          case_duplicate_id, case_symlink_refused, case_not_regular_refused,
          case_moved_lifecycle_order_pinned, case_moved_presumed_shallow, case_moved_presumed_orphan,
-         case_moved_presumed_status_outside_five, case_moved_presumed_order_untold, case_moved_presumed_discard,
-         case_moved_why_causes,
+         case_moved_presumed_status_outside_five, case_moved_stale_edges, case_moved_presumed_order_untold,
+         case_moved_presumed_discard, case_moved_why_causes,
          case_moved_base_read_to_shape_cap, case_moved_dropped_after_force_push, case_moved_dropped_needs_reflog,
          case_moved_budget_spent, case_moved_on_branch,
          case_ref_name_outside_class, case_ref_unreadable, case_absent_not_moved, case_twenty_cap,
@@ -22453,7 +23416,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_local_base_holds_working_branch, case_local_base_same_draft_on_origin, case_local_base_head_on_it,
          case_local_base_shallow_unknown, case_ref_named_as_a_base,
          case_edit_from_refused, case_edit_from_ok, case_edit_walkthrough_unset, case_edit_walkthrough_other,
-         case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_readback_pinned,
+         case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_clear_stale_reason,
+         case_edit_readback_pinned,
          case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
          case_edit_no_blocked_by_key, case_edit_record_noop, case_edit_new_flags_bad_args,
          case_export_whole_tree, case_export_links_not_followed, case_export_submodule_skipped,
@@ -22515,6 +23479,9 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_moved_records_outside_class_counted, case_moved_records_blobless_hundredth,
          case_moved_records_worktree_uncommitted, case_moved_records_worktree_detached,
          case_moved_records_worktree_merged_uncounted, case_moved_records_worktree_unreadable,
+         case_moved_records_main_listed_by_git_dir,
+         case_moved_records_worktree_states, case_moved_records_configuration_in_budget,
+         case_moved_refs_git_cannot_read, case_git_called_one_way, case_git_runs_no_program, case_edit_filtered_backlog,
          case_moved_records_caps_pinned, case_moved_records_base_and_refs, case_moved_records_ahead_false,
          case_moved_records_merged_ref_left_out, case_moved_records_unkept_ref_seen, case_moved_records_any_object,
          case_moved_records_one_ls_tree_per_ref, case_moved_records_unreadable_base, case_moved_records_bad_args,
@@ -22529,6 +23496,9 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_nav_added_run_too_long_refused, case_nav_added_two_runs_refused, case_nav_added_no_reference_refused,
          case_nav_added_crlf_held,
          case_release_drafts_listing, case_release_drafts_accented_folder, case_release_drafts_title_index,
+         case_release_drafts_find, case_release_drafts_accented_find,
+         case_release_drafts_doubtful, case_release_drafts_find_args,
+         case_release_drafts_read_by_docs_write,
          case_release_drafts_unreleased_set_aside,
          case_release_drafts_heading_class, case_release_drafts_body_sections,
          case_release_drafts_scope_and_superseded, case_release_drafts_legacy_kept, case_release_drafts_keys_twice,
