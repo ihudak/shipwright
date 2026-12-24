@@ -3851,8 +3851,8 @@
     "id": "i_undo_filtered",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    wrote = sorted(filtered - _as_recorded(root, sorted(filtered)))",
-    "new": "    wrote = []",
+    "old": "        if path in recorded:",
+    "new": "        if path in filtered:",
     "fails": "i_undo_filtered:"
   },
   {
@@ -4083,7 +4083,7 @@
     "id": "i_move_sparse",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    paths = [p for p in paths if p not in skipped or os.path.lexists(os.path.join(root, p))]",
+    "old": "    paths = [p for p in paths if tags.get(p) not in (\"S\", \"s\") or os.path.lexists(os.path.join(root, p))]",
     "new": "    pass",
     "fails": "i_move_sparse:"
   },
@@ -4171,16 +4171,16 @@
     "id": "i_move_attrs_gain",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if mode is not None and filtered_paths(root, [path]):  # by an attributes file put back before it",
-    "new": "        if False:",
+    "old": "        if path in modes and (path in filtered or filtered_paths(root, [path])):  # by an attributes file put back before it",
+    "new": "        if path in modes and path in filtered:",
     "fails": "i_move_attrs_dropped:"
   },
   {
     "id": "i_move_attrs_order",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "key=lambda p: posixpath.basename(p) != \".gitattributes\"",
-    "new": "key=lambda p: posixpath.basename(p) == \".gitattributes\"",
+    "old": "posixpath.basename(p) != \".gitattributes\"))",
+    "new": "posixpath.basename(p) == \".gitattributes\"))",
     "fails": "i_move_attrs_dropped:"
   },
   {
@@ -4771,7 +4771,7 @@
     "id": "i_undo_at_once",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    wrote |= _written_as(root, {p: goes[p][1] for p in paths if goes[p] and p not in covered and not missing(p)})",
+    "old": "    wrote |= _written_as(root, {p: goes[p][1] for p in paths if goes[p] and p not in covered and not look.missing(p)})",
     "new": "",
     "fails": "i_undo_at_once:"
   },
@@ -4787,8 +4787,8 @@
     "id": "i_undo_folder_held",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                left.append(\"a folder stands in the place of %s\" % p)",
-    "new": "                return True",
+    "old": "                return \"a folder stands in the place of %s\" % path, False",
+    "new": "                return None",
     "fails": "i_undo_folder_held:"
   },
   {
@@ -5835,7 +5835,7 @@
     "id": "undo_look_write",
     "group": "undo",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        batch = [p for p in batches.pop(0) if as_found(p)]",
+    "old": "        batch = [p for p in batches.pop(0) if free(p)]",
     "new": "        batch = batches.pop(0)",
     "fails": "undo_look_write:"
   },
@@ -5843,7 +5843,7 @@
     "id": "undo_look_removal",
     "group": "undo",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if as_found(p):",
+    "old": "        if free(p):",
     "new": "        if True:",
     "fails": "undo_look_removal:"
   },
@@ -5851,7 +5851,7 @@
     "id": "undo_way",
     "group": "undo",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if blocked(p):",
+    "old": "        if self._blocked(path):",
     "new": "        if False:",
     "fails": "undo_way_merge:"
   },
@@ -5891,7 +5891,7 @@
     "id": "undo_own_step",
     "group": "undo",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            found.update((p, None) for p in batch if _stands(root, p) is None)  # taken away by that call, to be written",
+    "old": "            look.found.update((p, None) for p in batch if _stands(root, p) is None)  # taken away by that call, to be written",
     "new": "            pass",
     "fails": "undo_own_step:"
   },
@@ -5902,5 +5902,45 @@
     "old": "            batches[:0] = [[p] for p in batch if p in still]",
     "new": "            batches[:0] = [[p] for p in batch]",
     "fails": "undo_own_step:"
+  },
+  {
+    "id": "undo_replay_look",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        why = look.barred(path, path in modes)",
+    "new": "        why = None",
+    "fails": "undo_replay_look:"
+  },
+  {
+    "id": "undo_replay_unread",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return made is not None and (_link_aware_blob if os.path.islink(full) else _filter_stores)(root, path) == made",
+    "new": "        return True",
+    "fails": "undo_replay_unread:"
+  },
+  {
+    "id": "undo_replay_hidden",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if why and why[0] and (not why[1] or tags.get(path, \"H\") != \"H\"):  # what _would_overwrite does not name, or not why",
+    "new": "        if why and why[0] and not why[1]:",
+    "fails": "undo_replay_hidden:"
+  },
+  {
+    "id": "undo_replay_way",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if why and why[0] and (not why[1] or tags.get(path, \"H\") != \"H\"):  # what _would_overwrite does not name, or not why",
+    "new": "        if False:",
+    "fails": "undo_replay_way:"
+  },
+  {
+    "id": "undo_replay_late",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if free is None or free():",
+    "new": "    if True:",
+    "fails": "undo_replay_late:"
   }
 ]
