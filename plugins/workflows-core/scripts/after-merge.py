@@ -1737,7 +1737,7 @@ def _half_made(sg, root, ahead, before, failed):
                               and mode not in (none, "160000")
                               and (path in staged or path in now or path in marked or had == none and not stood)})
     untouched = sg.sb._stat_equal(root, [path for path in asked if path in marked and asked[path] is None])
-    got = {"left": [], "folder": [], "new": [], "index": [], "unsure": [], "hidden": []}
+    got = {"left": [], "folder": [], "new": [], "index": [], "theirs": [], "unsure": [], "hidden": []}
     for path, (had, mode, _, stood) in ours.items():
         same = asked.get(path, False)
         if mode == "160000" and had in (none, mode):
@@ -1757,9 +1757,9 @@ def _half_made(sg, root, ahead, before, failed):
             got[kind].append(path)
     if not (begun or got["left"] or got["folder"] or got["new"] or got["index"]):  # another alone is no sign that git had begun
         return None
-    for kind, paths in (("hidden", getattr(failed, "hidden", ())), ("theirs", [path for path, _ in getattr(failed, "left", ()) if path])):
+    for kind, paths in (("hidden", failed.hidden), ("theirs", [path for path, _ in failed.left if path])) if begun else ():
         named = set(sum(got.values(), []))  # each once
-        got[kind] = got.get(kind, []) + [path for path in paths if path not in named]
+        got[kind] += [path for path in paths if path not in named]
     seen = set(now).union(sg.sb.nul_list(sg.sb.git(root, "ls-files", "-o", "--exclude-standard", "-z")))
     return dict(got, veiled=[path for path in got["left"] + got["new"] + got["theirs"] if path not in seen])
 
@@ -4852,7 +4852,7 @@ def _planning(repo, head, **kw):
 
 
 # A patch of _settle's: session-branch.py's git takes nothing back of a move that broke off, as where its time was over.
-GAVE_UP = "m._sg().sb._took_back = lambda *args: ['a file could not be put back']\n"
+GAVE_UP = "m._sg().sb._took_back = lambda *args: [(None, 'a file could not be put back')]\n"
 
 
 def _settle(tmp, *items, specs=None, said=None, **kw):
@@ -6954,6 +6954,20 @@ def group_settle_meanwhile(tmp):
             check(len(told) == 1 and told[0].count("s/in.txt") == 1 and "look whether anything of yours stands in their place by now, "
                   "and bring them back" in told[0] and "restore" not in " ".join(entry["notes"]), "what was in that folder is named "
                   "once, with no command that would take the file: %s" % told)
+        # What somebody saved or staged is named by its path, a file that git ignores among it.
+        def ignored(repo):
+            _write(os.path.join(repo, ".git", "info", "exclude"), "*.ign\n")
+
+        repo, head = world("saved%d" % n, on, ("f.txt", "g.txt"), {"f.txt": "two\n", "g.txt": "two\n", "n.ign": "two\n"},
+                           once % "echo mine | tee f.txt n.ign > /dev/null", ignored)
+        entry = _settle(tmp, _planning(repo, head, loose=False))["repos"][0]
+        _same(([_read(repo, x) for x in ("f.txt", "g.txt", "n.ign")], [x for x in entry["notes"] if "fast-forwarded" not in x]), (
+            ["mine\n", "one\n", "mine\n"], [
+                "git broke the move off and left these files changed or missing: z.bin. Once what stopped it works again, a filter "
+                "most often, look whether anything of yours stands in their place by now, and bring them back",
+                "git broke the move off, and what somebody wrote or staged meanwhile stays as it is: f.txt, n.ign (git status does "
+                "not show n.ign). Look at that before you run this command again"]), "from %s: what was saved stays and is named, each "
+              "once, and what git status does not show is said so" % on)
         # All is put back, and what stands otherwise no git status shows.
         def marked(repo):
             _git(tmp, repo, "update-index", "--assume-unchanged", "keep.cfg")

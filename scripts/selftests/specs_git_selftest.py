@@ -34269,11 +34269,13 @@ exit 3
         WAYS = {"merge": ("merge", "--ff-only", "--no-overwrite-ignore", "refs/remotes/origin/main"),
                 "switch": ("switch", "--no-guess", "next"),
                 "pull": ("pull", "--ff-only", "--no-rebase", "origin", "refs/heads/main")}
-        made = [0]
+        LOCKED = "touch .git/HEAD.lock; cat"
+        made, why = [0], {}  # why: of the last broken_off, {path left: the words on it}
 
-        def world(one, two, meanwhile=""):
+        def world(one, two, meanwhile="", stop="exit 1"):
             """A checkout of a commit that holds <one>, {path: text}, beside a branch and an origin whose commit has <two>
-            besides, None for a path it drops; the filter runs the shell lines <meanwhile> in the checkout, once, and fails."""
+            besides, None for a path it drops; the filter runs the shell lines <meanwhile> in the checkout, once, and then
+            <stop>: it fails, or, by LOCKED, git writes every file and its index and then cannot move HEAD."""
             made[0] += 1
             r = new_repo(base, "w%d" % made[0])
             for n, files in enumerate((dict(one, **{".gitattributes": "*.bin filter=turn\n", "zz.bin": "one\n"}), dict(two, **{"zz.bin": "two\n"}))):
@@ -34293,7 +34295,7 @@ exit 3
             r.git("reset", "-q", "--hard", "HEAD~1")
             script = os.path.join(base, "filter%d.sh" % made[0])
             with open(script, "w", encoding="utf-8") as fh:
-                fh.write("cd %s\nif ! test -e .git/once; then : > .git/once; %s\nfi\nexit 1\n" % (shlex.quote(r.path), meanwhile))
+                fh.write("cd %s\nif ! test -e .git/once; then : > .git/once; %s\nfi\n%s\n" % (shlex.quote(r.path), meanwhile, stop))
             for k, v in (("clean", "cat"), ("smudge", "sh " + shlex.quote(script)), ("required", "true")):
                 r.git("config", "filter.turn." + k, v)
             return r
@@ -34302,6 +34304,8 @@ exit 3
             got = sb.git_bounded(r.path, 60, *WAYS[how]) if how == "pull" else sb.git(r.path, *WAYS[how], check=False)
             if got.returncode == 0:
                 raise AssertionError("not broken off: %s" % how)
+            why.clear()
+            why.update(getattr(got, "left", ()))
             return got.stderr.decode("utf-8", "replace").split("\n")[0]
 
         def holds(r, rel):
@@ -34319,17 +34323,20 @@ exit 3
         def left(r):
             return sorted(x[3:] for x in sb.nul_list(sb.git(r.path, "status", "--porcelain", "-z", "--untracked-files=all")))
 
-        def after(name, step):
-            """Until the call it returns: <step>() is run once, when session-branch.py's <name> has returned."""
-            real, done = getattr(sb, name), []
+        def after(name, step, before=False, on=sb):
+            """Until the call it returns: <step>() is run once, when session-branch.py's <name> has returned, or <before> it
+            is called; <on> holds it."""
+            real, done = getattr(on, name), []
 
             def fn(*a, **k):
+                if before and not done:
+                    done.append(step())
                 got = real(*a, **k)
                 if not done:
                     done.append(step())
                 return got
-            setattr(sb, name, fn)
-            return lambda: setattr(sb, name, real)
+            setattr(on, name, fn)
+            return lambda: setattr(on, name, real)
 
         # L1: git restore removes what stands where the folder of a file it writes was
         for how in WAYS:
@@ -34436,6 +34443,197 @@ exit 3
             sb._written_back = real
         check(left(r) == ["zz.bin"] and said.count(".txt") == 0,
               "undo_own_step: what the first try itself took away or put back is taken for somebody's (%r, %r)" % (left(r), said))
+
+        def staging(r, rel):
+            """Somebody writes <rel>, stages it and writes on, where nothing but a folder or a file stood."""
+            def step():
+                full = os.path.join(r.path, rel)
+                if os.path.isdir(full):
+                    shutil.rmtree(full)
+                r.write(rel, "staged\n")
+                r.git("add", "-f", "--", rel)
+                r.write(rel, MINE)
+            return step
+
+        # X1: git keeps no entry beside one in its folder's place, so what somebody stages takes others out of the index
+        for stop in ("exit 1", LOCKED):
+            for rel, one, two in (("s", {"s/x.txt": "one\n"}, {"s/x.txt": None}), ("s", {"s/x.txt": "one\n"}, {"s/x.txt": None, "s": "two\n"}),
+                                  ("p/in.txt", {"p": "one\n"}, {"p": None})):
+                for how in ("merge", "switch"):
+                    r = world(dict(one, **{"a.txt": "one\n"}), dict(two, **{"a.txt": "two\n"}), stop=stop)
+                    undo = after("_took_back", staging(r, rel), before=True)
+                    try:
+                        said = broken_off(r, how)
+                    finally:
+                        undo()
+                    lost = next(iter(one))
+                    check(r.git("show", ":" + rel, check=False) == "staged" and holds(r, rel) == MINE and holds(r, "a.txt") == "one\n"
+                          and why.get(lost) == lost + " is staged as deleted",
+                          "undo_index: the staged version of %s is lost (%s, %s: %r, %r)" % (rel, how, stop[:5], r.git("status", "--porcelain"), said))
+            r = world({"p": "one\n", "s/x.txt": "one\n"}, {"p": None, "p/in.txt": "two\n", "s/x.txt": None, "s": "two\n"}, stop=stop)
+            broken_off(r)
+            check(left(r) == ([] if stop == LOCKED else ["zz.bin"]), "undo_index_back: git's own entry in a folder's place is taken "
+                  "for somebody's (%r)" % left(r))
+        # X3: the executable bit alone, set before the look
+        for mode, stays in (("true", True), ("false", False)):
+            r = world({"a.txt": "one\n", "b.txt": "one\n"}, {"a.txt": "two\n", "b.txt": "two\n", "new.txt": "two\n"}, "chmod +x a.txt new.txt")
+            r.git("config", "core.fileMode", mode)
+            said = broken_off(r)
+            check([holds(r, x) for x in ("a.txt", "new.txt", "b.txt")] == (["two\n", "two\n", "one\n"] if stays else ["one\n", None, "one\n"]),
+                  "undo_mode: an executable bit somebody set is taken for git's, or core.fileMode is not asked (%s: %r)" % (mode, said))
+        # X5: each path that is left, and why; the message has the first alone
+        r = world({"a.txt": "one\n", "b.txt": "one\n", "p": "one\n"}, {"a.txt": "two\n", "b.txt": "two\n", "p": None, "p/q/in.bin": "two\n"},
+                  "printf 'x\\n' > a.txt; printf 'x\\n' > b.txt; mkdir -p p/q")
+        said = broken_off(r)
+        check(why == {"a.txt": "a.txt stands changed", "b.txt": "b.txt stands changed", "p": "a folder stands in the place of p, with no "
+                      "file in it"} and said == "error: it can have stopped part-way: a.txt stands changed; and 2 more",
+              "undo_left: the result does not say each path it left, and why (%r, %r)" % (why, said))
+        r = world({"p": "one\n"}, {"p": None, "p/q/in.bin": "two\n"}, "mkdir -p p/q; echo x > p/q/mine")
+        broken_off(r)
+        check(why.get("p") == "a folder stands in the place of p", "undo_left: a folder that holds a file is said to hold none (%r)" % why)
+
+        # The replay's own putting back, after a read-tree that stopped part-way (_undo_partial), by the same rule. What
+        # read-tree wrote is laid down by hand; <late> is saved before the undo looks, <save> once it has.
+        def undone(one, two, late=None, save=None, mark=None):
+            """(the checkout, what _undo_partial raised or "", what _would_overwrite then names)."""
+            r = world(one, two)
+            old, tip = r.git("rev-parse", "HEAD"), r.git("rev-parse", "next")
+            for k in ("smudge", "clean"):
+                r.git("config", "filter.turn." + k, "cat")
+            r.git("status")
+            if mark:
+                r.git("update-index", "--assume-unchanged", mark)
+
+            def lay(files):
+                for rel, body in files.items():
+                    full = os.path.join(r.path, rel)
+                    if os.path.isdir(full):
+                        shutil.rmtree(full)
+                    elif os.path.lexists(full):
+                        os.unlink(full)
+                    if body is not None:
+                        r.write(rel, body)
+                    elif "/" in rel and not os.listdir(os.path.dirname(full)):
+                        os.rmdir(os.path.dirname(full))
+            lay({**two, "zz.bin": "two\n"})
+            lay(late or {})
+            undo = after("barred", lambda: lay(save or {}), before=True, on=sb._Look)
+            try:
+                sb._undo_partial(r.path, old, tip)
+                said = ""
+            except NotRun as e:
+                said = str(e)
+            finally:
+                undo()
+            return r, said, sb._would_overwrite(r.path, old, tip)
+
+        files = {"a.md": "one\n", "z.md": "one\n", "gone.md": "one\n", "p.bin": "one\n", "gone.bin": "one\n"}
+        other = {"a.md": "two\n", "z.md": "two\n", "gone.md": None, "p.bin": "two\n", "gone.bin": None, "new.md": "two\n", "new.bin": "two\n"}
+        r, said, way = undone(files, other)
+        check(left(r) == [] and (said, way) == ("", []), "undo_replay_back: not all that read-tree wrote is put back (%r, %r)" % (left(r), said))
+        for rel in ("z.md", "gone.md", "new.md", "p.bin", "gone.bin", "new.bin"):
+            r, said, way = undone(files, other, save={rel: MINE})
+            check(holds(r, rel) == MINE and left(r) == way == [rel] and said == "",
+                  "undo_replay_look: %s, saved after the look, is lost, or not named (%r, %r, %r)" % (rel, holds(r, rel), way, said))
+        for rel in ("z.md", "p.bin", "gone.bin", "new.bin"):
+            r, said, way = undone(files, other, late={rel: MINE})
+            check(holds(r, rel) == MINE and left(r) == way == [rel] and said == "",
+                  "undo_replay_unread: %s, saved before the look, is taken for read-tree's, or not named (%r, %r, %r)" % (rel, holds(r, rel), way, said))
+        for kind, when in (("md", "late"), ("md", "save"), ("bin", "late"), ("bin", "save")):
+            inner = "s/x." + kind
+            r, said, way = undone({inner: "one\n", "a.md": "one\n"}, {inner: None, "a.md": "two\n"}, **{when: {"s": MINE}})
+            check(holds(r, "s") == MINE and holds(r, "a.md") == "one\n" and "%s could not be put back (" % inner in said and way == ["s", inner],
+                  "undo_replay_way: a file made where the folder of %s was (%s) is lost, or not named (%r, %r)" % (inner, when, holds(r, "s"), said))
+        for rel in ("f.bin", "f.md"):
+            r, said, way = undone({rel: "one\n"}, {rel: None, rel + "/in.md": "two\n"})
+            check(left(r) == [] and said == "", "undo_replay_folder: %s, which read-tree made a folder of, is not put back (%r, %r)" % (rel, left(r), said))
+        r, said, way = undone({"f.bin": "one\n"}, {"f.bin": None, "f.bin/in.md": "two\n"}, save={"f.bin/mine.md": MINE})
+        check(holds(r, "f.bin/mine.md") == MINE and "a folder stands in the place of f.bin" in said,
+              "undo_replay_folder: a folder is taken away with somebody's file in it, or not named (%r, %r)" % (left(r), said))
+        r, said, way = undone(files, other, save={"z.md": MINE}, mark="z.md")
+        check(holds(r, "z.md") == MINE and "z.md could not be put back (z.md was changed meanwhile)" in said,
+              "undo_replay_hidden: a file that a mark hides is lost, or not named (%r, %r)" % (holds(r, "z.md"), said))
+        # Reading what is to be written takes git calls of its own, so the second look comes after them.
+        real = sb.git
+
+        def reading(root, *args, **k):
+            got = real(root, *args, **k)
+            if args[:2] == ("cat-file", "--filters") and args[2].endswith(":z.md"):
+                with open(os.path.join(root, "z.md"), "w", encoding="utf-8") as fh:
+                    fh.write(MINE)
+            return got
+        sb.git = reading
+        try:
+            r, said, way = undone(files, other)
+        finally:
+            sb.git = real
+        check(holds(r, "z.md") == MINE and left(r) == way == ["z.md"], "undo_replay_late: z.md, saved while its version was read, "
+              "is lost, or not named (%r, %r)" % (holds(r, "z.md"), way))
+        r = world({"a.md": "one\n", "b.md": "one\n"}, {"a.md": "two\n", "b.md": "two\n", "new.md": "two\n"})
+        for rel in ("a.md", "b.md", "new.md"):
+            r.write(rel, "two\n")
+        for rel in ("a.md", "new.md"):
+            os.chmod(os.path.join(r.path, rel), 0o755)
+        sb._undo_partial(r.path, r.git("rev-parse", "HEAD"), r.git("rev-parse", "next"))
+        check([holds(r, x) for x in ("a.md", "new.md", "b.md")] == ["two\n", "two\n", "one\n"], "undo_replay_mode: an executable bit "
+              "somebody set is taken for read-tree's (%r)" % left(r))
+        # A clean filter that fails tells nothing: the file stays, and is named.
+        r = world(files, other)
+        old, tip = r.git("rev-parse", "HEAD"), r.git("rev-parse", "next")
+        r.git("status")
+        r.git("config", "filter.turn.clean", "exit 3")
+        r.write("p.bin", MINE)
+        try:
+            sb._undo_partial(r.path, old, tip)
+            said = ""
+        except NotRun as e:
+            said = str(e)
+        check(holds(r, "p.bin") == MINE and "p.bin could not be put back (" in said,
+              "undo_replay_told: what no filter tells is taken for read-tree's (%r, %r)" % (holds(r, "p.bin"), said))
+        if os.name == "posix" and os.geteuid() != 0:  # the move itself, stopped by a folder no one can write
+            r = world(dict(files, **{"ro/y.txt": "one\n"}), dict(other, **{"ro/y.txt": "two\n"}))
+            for k in ("smudge", "clean"):
+                r.git("config", "filter.turn." + k, "cat")
+            r.git("status")
+            os.chmod(os.path.join(r.path, "ro"), 0o555)
+            def moved(r, undo):
+                """What move_branch says, or raises, of a move that a folder no one can write stops."""
+                for k in ("smudge", "clean"):
+                    r.git("config", "filter.turn." + k, "cat")
+                r.git("status")
+                os.chmod(os.path.join(r.path, "ro"), 0o555)
+                try:
+                    return sb.move_branch(r.path, "main", r.git("rev-parse", "HEAD"), r.git("rev-parse", "next"), True), ""
+                except NotRun as e:
+                    return None, str(e)
+                finally:
+                    undo()
+                    os.chmod(os.path.join(r.path, "ro"), 0o755)
+
+            undo = after("barred", lambda: r.write("a.md", MINE), before=True, on=sb._Look)
+            try:
+                got = sb.move_branch(r.path, "main", r.git("rev-parse", "HEAD"), r.git("rev-parse", "next"), True)
+            finally:
+                undo()
+                os.chmod(os.path.join(r.path, "ro"), 0o755)
+            check(holds(r, "a.md") == MINE and left(r) == ["a.md"] and got == {"reason": "would-overwrite", "path": "a.md", "paths": ["a.md"]},
+                  "undo_replay_move: a move of the branch that stopped loses a file saved meanwhile, or does not name it (%r, %r)" % (got, left(r)))
+            # what somebody staged meanwhile is not read-tree's index, so the rest is put back, and it is named
+            for rel, one, two in (("s", {"s/x.md": "one\n"}, {"s/x.md": None}), ("p/in.md", {"p": "one\n"}, {"p": None}),
+                                  ("a.md", {}, {}), ("n.md", {}, {"n.md": "two\n"})):
+                r = world(dict(one, **{"a.md": "one\n", "b.md": "one\n", "ro/y.txt": "one\n"}), dict(two, **{"a.md": "two\n", "b.md": "two\n", "ro/y.txt": "two\n"}))
+                real, done = sb.git, []
+
+                def staged_then(root, *args, **k):
+                    got = real(root, *args, **k)
+                    if args[:3] == ("read-tree", "-m", "-u") and not done:
+                        done.append(staging(r, rel)())
+                    return got
+                sb.git = staged_then
+                got, said = moved(r, lambda: setattr(sb, "git", real))
+                check(r.git("show", ":" + rel, check=False) == "staged" and holds(r, rel) == MINE and holds(r, "b.md") == "one\n"
+                      and "index and files moved" not in said and (rel in (got or {}).get("paths", []) or next(iter(one), "?") in said),
+                      "undo_replay_index: %s, staged meanwhile, is taken for read-tree's index (%r, %r, %r)" % (rel, got, said, r.git("status", "--porcelain")))
 
     def scenarios_selftest(tmp):
         """The selftest's own command line: one group alone, the partial line, the refusals, and the file's absence."""
