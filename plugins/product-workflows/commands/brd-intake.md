@@ -229,7 +229,9 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
      whose rows the new read no longer finds repeating each other is dropped (Phase 4) — and **every ledger
      disposition is replaced with `unallocated`** (Phase 5): no disposition is kept. The one
      exception is a read that finds no requirement at all, which leaves the inventory, the defect log
-     and the ledger exactly as they stand (Phase 3's `EMPTY`).
+     and the ledger exactly as they stand (Phase 3's `EMPTY`). **With `--sort-existing`, each of
+     `prd-seed.md`, `ard-seed.md` and `spec-seed.md` already in the folder is written again whole**
+     (Phase 6), any edit made to it since replaced: name each.
 
    Where the ledger holds any row not `unallocated`, name the dispositions that last point destroys:
    how many rows carry each terminal disposition and which `[BR#n]`s they are — `covered-by`,
@@ -1485,7 +1487,7 @@ them landing on the row only through Phase 4's existing human confirmation:
   assertion worth grounding, never what settles it; and `ambiguity`, when the BRD uses a term the
   shipped documentation uses for something else, so two competent readers would implement it
   differently. A raised candidate is walked, logged and numbered exactly like one `brd-reader`
-  returned — save that it carries no `confidence`, so its question recommends no answer (Phase 4)
+  returned — save that it carries no `confidence`, so a question of its own recommends no answer (Phase 4)
   — and one the operator does not log leaves nothing, the same way.
 
 **`docs_references` — what the product already ships and documents — is reported, never written.**
@@ -1887,10 +1889,17 @@ candidate's (below)**, so no candidate is put with wording of the run's own:
 - *The wording is clear — nothing to ask* — "Not logged; nothing goes to the customer about this wording."
 - *Cancel* — "End the run here, before any defect is logged."
 
-**Save on an `unsourced` candidate**, which no interview puts to the customer: there the first two
-read "Logged as an open [DEF#n]; grounding settles it later, built from this reason." and "Logged
-with a reason you narrow first; grounding settles it later." — the rest of the walk's wording would
-promise the operator a customer question that never comes.
+**Save on an `unsourced` candidate**, which no interview puts to the customer: the wording above would
+promise the operator a customer question that never comes, so its array is
+
+```
+choices: ["Log it — grounding settles it<recommended>", "Log it, about a narrower point (you'll be prompted)", "The wording is clear — nothing to ask<recommended>", "Cancel"]
+```
+
+its first two options standing for *Ask the customer about this* and *Ask the customer, about a
+narrower point* wherever this phase names those, and described as "Logged as an open [DEF#n];
+grounding settles it later, built from this reason." and "Logged with a reason you narrow first;
+grounding settles it later."
 
 **A candidate on a row drawn from an image is put with its picture.** Show the image's path relative
 to `brd/`, the *Depicts* sentence of its section in `brd/brd-figures.md`, and the part of that
@@ -1942,7 +1951,7 @@ never meets it twice for one sitting:
   asking, one question at a time, the open candidates in rank order; the list and the tail table are
   sitting 1's alone.
 - ***Stop here and continue later*** — set `walk-sitting` to `<the next sitting>:0` first, then
-  stop: `BRD_INTAKE_WALK_STOPPED: the defect walk stopped after sitting <s>, with <k> candidate(s) still open; every answer given is kept, and nothing is logged yet. Run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>' again and resume the run to go on with sitting <s + 1>.`
+  stop: `BRD_INTAKE_WALK_STOPPED: the defect walk stopped after sitting <s>, with <k> candidate(s) still open; every answer given is kept, and nothing is logged yet. This BRD is ready for /product-workflows:brd-split once the walk ends and its coverage ledger is written. Run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>' again and resume the run to go on with sitting <s + 1>.`
   `run-stop-line` keeps the folder, so the next run of the command resumes the walk there. Where the
   run folder is unavailable, say beside the array that stopping loses this walk's answers — a later
   run walks every candidate again — and end that stop with
@@ -2094,7 +2103,9 @@ still a rewrite the run has to name.
 Only when `--sort-existing <dir>` was given (Phase 0/1). Read the hand-written package at `<dir>`
 and sort its sections **by altitude** — product-level content (what / why / for-whom) into
 `<BRD-dir>/prd-seed.md`, architecture-level content into `<BRD-dir>/ard-seed.md`, and
-implementation-level content into `<BRD-dir>/spec-seed.md`.
+implementation-level content into `<BRD-dir>/spec-seed.md`. **A seed carries no frontmatter**,
+whatever the package's files open with: a `kind:` and a `key:` there would make the seed the file this
+BRD folder's own key is read from (`workflows-core:addressing` §4).
 
 **These land on the BRD root, and every consumer resolves a slice — so say where they are.** `<BRD-dir>`
 is always a root `BRD-` container (Phase 0 step 7 stops on a slice with `BRD_INTAKE_SLICE`, and on

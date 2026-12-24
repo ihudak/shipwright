@@ -20,7 +20,8 @@ Four forms, and a markdown document uses all of them:
 - a `[[wikilink]]` — bare (`[[notes]]`), aliased (`[[notes|see this]]`), or embedded (`![[shot.png]]`);
 - a markdown inline image or link — `![alt](<target>)` and `[text](<target>)`, angle-bracketed
   (`[text](<my file.png>)`) or not, with any title after the target ignored;
-- a reference-style definition — `[label]: <target>`, wherever in the document the definition sits;
+- a reference-style definition — `[label]: <target>`, wherever in the document the definition sits,
+  save one whose label opens with `^`: that is a footnote, and its text is no target;
 - an HTML `<img src="<target>">`.
 
 The embedded wikilink is the form a converted BRD most often carries: Obsidian writes a pasted image
