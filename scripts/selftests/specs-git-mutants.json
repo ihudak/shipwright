@@ -395,7 +395,7 @@
     "id": "start_t_b4_no_remote",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    return bool(rec[\"default\"]) and rec[\"default_ref\"] == \"origin/\" + rec[\"default\"]",
+    "old": "    return _at_origin(rec[\"default_ref\"], rec[\"default\"])",
     "new": "    return bool(rec[\"default\"])",
     "fails": "t_b4_no_remote:"
   },
@@ -963,15 +963,15 @@
     "id": "end_g0_rescue_taken",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    values = {\"<SPECS_PATH>\": specs, \"<sha7>\": sha[:7], \"<YYYY-MM-DD>\": rescue, \"<branch>\": rejoin or \"\"}",
-    "new": "    values = {\"<SPECS_PATH>\": specs, \"<sha7>\": sha[:7], \"<YYYY-MM-DD>\": day, \"<branch>\": rejoin or \"\"}",
+    "old": "\"<YYYY-MM-DD>\": _free_day(specs, \"rescue/\"), \"<branch>\": rejoin or \"\"}",
+    "new": "\"<YYYY-MM-DD>\": _today(), \"<branch>\": rejoin or \"\"}",
     "fails": "e_g0_rescue: rescue/<date> taken"
   },
   {
     "id": "end_refused_name_taken",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            v[\"<YYYY-MM-DD>\"] = _session_files_day(f.get(\"specs\"))",
+    "old": "            v[\"<YYYY-MM-DD>\"] = _free_day(f.get(\"specs\"), \"session-files-\")",
     "new": "            v[\"<YYYY-MM-DD>\"] = _today()",
     "fails": "e_refused_name: session-files-<date> taken, the remedy names session-files-<date>-2"
   },
@@ -5251,8 +5251,8 @@
     "id": "locate_stale",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "\"<the switch>\": lines.AsIs(sw.text) if mount else None}, not ctx.asked or at == \"stale\", late)])",
-    "new": "\"<the switch>\": lines.AsIs(sw.text) if mount else None}, not ctx.asked, late)])",
+    "old": "\"<the switch>\": lines.AsIs(sw.text) if mount else None}, not ctx.asked or at == \"stale\", late)",
+    "new": "\"<the switch>\": lines.AsIs(sw.text) if mount else None}, not ctx.asked, late)",
     "fails": "loc_stale:"
   },
   {
@@ -5890,9 +5890,9 @@
   {
     "id": "bcheck_bc_own_submodule_said",
     "group": "bcheck",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    left = ctx.host.submodules_line(ctx.root, ctx.sb.submodules_behind(ctx.subs))",
-    "new": "    left = None",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "submodules_named_after(a.specs, lambda: branch_check_cli(a))",
+    "new": "branch_check_cli(a)",
     "fails": "bc_own_submodule: submodule.recurse set"
   },
   {
@@ -6011,8 +6011,8 @@
     "id": "t_catch_up_submodule_said",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        return submodules_line(root, sb.submodules_behind(sb.submodules_named(root, stood, \"HEAD\")))",
-    "new": "        return None",
+    "old": "    if line and line not in (out.get(\"print\") or []):",
+    "new": "    if False:",
     "fails": "t_catch_up_submodule: hidden"
   },
   {
@@ -6098,9 +6098,9 @@
   {
     "id": "rom_repair_rr_submodule",
     "group": "rom_repair",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                ctx.notes.append(left)",
-    "new": "                pass",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "submodules_named_after(a.specs, lambda: require_on_main_cli(a))",
+    "new": "require_on_main_cli(a)",
     "fails": "rr_submodule:"
   },
   {
@@ -6178,9 +6178,161 @@
   {
     "id": "bcheck_bc_switch_submodule",
     "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if sub in (\"switch\", \"read-tree\"):  # under submodule.recurse git would check each submodule out too, over a file ignored in it",
+    "new": "    if sub == \"read-tree\":",
+    "fails": "bc_switch_submodule: a submodule that stands"
+  },
+  {
+    "id": "t_switch_submodule",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if sub in (\"switch\", \"read-tree\"):  # under submodule.recurse git would check each submodule out too, over a file ignored in it",
+    "new": "    if False:",
+    "fails": "t_switch_submodule: B4"
+  },
+  {
+    "id": "t_switch_submodule_said",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            print(json.dumps(submodules_named_after(a.specs, lambda: start(",
+    "new": "            print(json.dumps((lambda _, f: f())(a.specs, lambda: start(",
+    "fails": "t_switch_submodule: B4"
+  },
+  {
+    "id": "r_submodule",
+    "group": "replay",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if sub in (\"switch\", \"read-tree\"):  # under submodule.recurse git would check each submodule out too, over a file ignored in it",
+    "new": "    if sub == \"switch\":",
+    "fails": "r_submodule:"
+  },
+  {
+    "id": "r_submodule_said",
+    "group": "replay",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        return submodules_named_after(a.specs, lambda: replay(",
+    "new": "        return (lambda _, f: f())(a.specs, lambda: replay(",
+    "fails": "r_submodule:"
+  },
+  {
+    "id": "e_submodule",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            print(json.dumps(submodules_named_after(a.specs, lambda: end(",
+    "new": "            print(json.dumps((lambda _, f: f())(a.specs, lambda: end(",
+    "fails": "e_submodule:"
+  },
+  {
+    "id": "hact_cut_submodule",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "submodules_named_after(a.specs, lambda: handoff_cli(a))",
+    "new": "handoff_cli(a)",
+    "fails": "hact_cut_submodule:"
+  },
+  {
+    "id": "t_g1_submodule_half",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if any(p not in in_head and entries.get(p, \"\").startswith(\"160000 \") for p in rest):",
+    "new": "    if False:",
+    "fails": "t_g1_submodule_half: moved"
+  },
+  {
+    "id": "t_g1_submodule_whole",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if any(p not in in_head and entries.get(p, \"\").startswith(\"160000 \") for p in rest):",
+    "new": "    if True:",
+    "fails": "t_g1_submodule_half: removed"
+  },
+  {
+    "id": "rom_ignored_beside",
+    "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            ctx.subs = sb.submodules_named(root, mine, ctx.theirs)",
-    "new": "            ctx.subs = [x for x in sb.submodules_named(root, mine, ctx.theirs) if sb.submodules_behind([x])]",
-    "fails": "bc_switch_submodule:"
+    "old": "            fix = _merge_meets(ctx, fix, tree) + fix",
+    "new": "            fix = list(fix)",
+    "fails": "rom_ignored_beside_bp:"
+  },
+  {
+    "id": "rom_ignored_beside_e",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "           \"rom.stop.e.merge\": (\"refs/heads/<default>\", \"refs/heads/<branch>\")}",
+    "new": "           }",
+    "fails": "rom_ignored_beside_e:"
+  },
+  {
+    "id": "rom_ignored_beside_wt",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        hidden = ignored(ctx.host, tree or ctx.root, [p for p in paths if p != ctx.path])",
+    "new": "        hidden = ignored(ctx.host, ctx.root, [p for p in paths if p != ctx.path])",
+    "fails": "rom_ignored_beside_d_wt:"
+  },
+  {
+    "id": "r_rejected_meets",
+    "group": "replay",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        f[\"meets\"] = _pull_meets(run[\"specs\"], branch, (result or {}).get(\"refused\"))",
+    "new": "        pass",
+    "fails": "r_rejected_meets: named"
+  },
+  {
+    "id": "r_rejected_meets_wt",
+    "group": "replay",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    root = refused[\"path\"] if refused and refused.get(\"reason\") == \"checked-out\" else specs",
+    "new": "    root = specs",
+    "fails": "r_rejected_meets: worktree"
+  },
+  {
+    "id": "e_resolve_taken",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        ref = \"refs/remotes/\" + ref",
+    "new": "        pass",
+    "fails": "e_resolve_taken: a tag"
+  },
+  {
+    "id": "t_catch_up_taken",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return bool(default) and ref in (\"origin/\" + default, \"refs/remotes/origin/\" + default)",
+    "new": "    return bool(default) and ref == \"origin/\" + default",
+    "fails": "t_catch_up_taken:"
+  },
+  {
+    "id": "e_g0_rescue_origin",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "              for ref in (\"refs/heads/\", \"refs/remotes/origin/\")):",
+    "new": "              for ref in (\"refs/heads/\",)):",
+    "fails": "e_g0_rescue: a name origin alone"
+  },
+  {
+    "id": "rom_stop_i_rescue_origin",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "              for r in (\"refs/heads/\", \"refs/remotes/origin/\")):",
+    "new": "              for r in (\"refs/heads/\",)):",
+    "fails": "rom_stop_i_rescue: a name origin alone"
+  },
+  {
+    "id": "loc_path_own",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    own = ctx.path is not None and posixpath.basename(ctx.path) == \"prd.md\" and name.startswith(\"prd/\")",
+    "new": "    own = False",
+    "fails": "loc_path_own:"
+  },
+  {
+    "id": "loc_path_two",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        rest = others[[b[2] for b in others].index(name) + 1:] if ctx.path is not None else []",
+    "new": "        rest = []",
+    "fails": "loc_path_two:"
   }
 ]

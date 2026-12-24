@@ -317,9 +317,10 @@ and this one can leave none. `<P>` is the BRD folder's path relative to `$SPECS_
 
 `<branch>` is what `git -C "$SPECS_PATH" branch --show-current` prints, a name in the safe class
 wherever a case after the second prints it; `<rescue>` is `rescue/<YYYY-MM-DD>`, `<YYYY-MM-DD>` today's date, where
-`git -C "$SPECS_PATH" show-ref --verify --quiet "refs/heads/rescue/<YYYY-MM-DD>"` exits non-zero,
-and otherwise `rescue/<YYYY-MM-DD>-<m>`, `<m>` the lowest from 2 that the same read, of `refs/heads/rescue/<YYYY-MM-DD>-<m>`, finds free —
-reads the stop makes before it prints, since `switch -c` refuses a name already taken, and the
+neither `refs/heads/rescue/<YYYY-MM-DD>` nor `refs/remotes/origin/rescue/<YYYY-MM-DD>` is there, each read with
+`git -C "$SPECS_PATH" show-ref --verify --quiet`, and otherwise `rescue/<YYYY-MM-DD>-<m>`, `<m>` the lowest from 2 for
+which the same two reads find neither — reads the stop makes before it prints, since a push of a name `origin` holds could
+land on a colleague's branch, and `switch -c` refuses a name already taken here, and the
 commands after it, on that refusal, have nothing to run on; and `<switch>` is
 `'git -C "$SPECS_PATH" switch --no-overwrite-ignore <default>'` in the form that §6.1 stop prints it, the branch-check
 this command runs at Phase 0 having loaded it.

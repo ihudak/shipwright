@@ -490,6 +490,8 @@ def _command(root, args, env, settings):
     if (scratch or sub in READS) and os.path.isdir(root):
         read = _inert(root)
         return git_read.argv(read, sub, *args[1:], settings=settings), {**read.env, **(env or {})}
+    if sub in ("switch", "read-tree"):  # under submodule.recurse git would check each submodule out too, over a file ignored in it
+        settings = (*settings, "-c", "submodule.recurse=false")
     if sub == "switch":  # git would write over a file the repository ignores without a word: it refuses, and names it
         args = (sub, "--no-overwrite-ignore", *args[1:])
     if sub == "fetch":  # under submodule.recurse git would fetch in each submodule too, and fail with one it cannot reach
@@ -3015,8 +3017,8 @@ def _pulled(root, seconds, name):
     leave its conflict in the file, exit 0; the setting, which an older git ignores where it refuses --no-autostash, has it
     refuse that as well. A <name> in full is fetched into the ref it is then merged from, so no other fetch of this clone can
     come between the two; a plain one is merged as FETCH_HEAD has it. No tag comes along, as none comes with `git pull origin
-    <name>`: one named like the branch would stand here from then on. No submodule comes along either: the caller names
-    each it leaves behind (submodules_behind). The CompletedProcess of the half that ended it."""
+    <name>`: one named like the branch would stand here from then on. No submodule comes along either (submodules_named).
+    The CompletedProcess of the half that ended it."""
     ref = re.sub("^refs/heads/", "refs/remotes/origin/", name)
     until = time.monotonic() + seconds
     try:
@@ -3033,8 +3035,8 @@ def submodules_named(root, old, new):
     """What submodules_behind reads after a move of the checkout from commit <old> to <new>, or one that ends so: for each
     submodule <new> names otherwise than <old> does, whatever its `ignore` setting, (its path from the top level, where it
     stands on disk, <new>'s commit of it, whether <old> names one there). [] unless submodule.recurse is set: git's own
-    pull brings them along then. No pull or merge here does, and the caller names them (specs-git.py's submodules_line):
-    `submodule update` writes over a file an ignore rule hides in one, and takes no option that keeps it."""
+    switch and pull bring them along then. No switch, pull, merge or replay here does, and specs-git.py names them
+    (submodules_named_after): git writes over a file an ignore rule hides in one, and takes no option that keeps it."""
     if not old or config(root, "submodule.recurse", as_bool=True) != "true":
         return []
     raw = nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", "--ignore-submodules=none", old, new))

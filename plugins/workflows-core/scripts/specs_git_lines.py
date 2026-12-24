@@ -248,6 +248,9 @@ T = {
     # <whose number> in app.register-move, by the move's side.
     "app.register-move.run": "the local number",
     "app.register-move.remote": "origin's number",
+    # On the rejected row, after its remedy: what the pull it names writes over (specs-git.py's _pull_meets).
+    "app.rejected.meets": "; first save what an ignore rule hides at <path list>, which that pull writes over without a word",
+    "app.rejected.unread": "; that pull writes over a file an ignore rule hides without a word, and whether one stands in its way could not be read, so look first (git status --ignored)",
     "app.upstream-error": "; its upstream could not be set (<upstream_error>)",
     # row.moved's <why>, by the first that holds.
     "app.why.later-refused": "a later attempt could not take origin's newer commits in: <reason clause>",
@@ -364,7 +367,7 @@ T = {
     "pre.host-key.unnamed": "Specs preflight: the fetch from origin failed host-key verification — ssh could not match its host's key to one this machine's known_hosts holds, so nothing can be fetched from origin or pushed to it here until it can, and this run tests merges against the ref it last fetched. That host is not named here, since origin's URL or ssh's configuration names it by no plain host name: run ssh-keyscan with that host into a file, print the fingerprint of each key it holds with ssh-keygen -lf, and check that each is one published for that host before you trust it; then, where known_hosts holds a key for it that changed, remove that key with ssh-keygen -R, and append the file to ~/.ssh/known_hosts, in a ~/.ssh of mode 700. Where ssh reads that host's keys from elsewhere — a HostKeyAlias or UserKnownHostsFile in its configuration, or an ssh command git runs from core.sshCommand or GIT_SSH_COMMAND — add the key where that setup reads it instead.",
     "pre.pull-failed": "Specs preflight: could not fast-forward <default> (<git's first error line>); the run goes on from it as it stands",
     # §3.4's, for row C's repair and branch-check too (submodules_line).
-    "pre.submodules": "Submodules: what stands at <path list> is not the commit this checkout names for it, since no pull or merge this plugin makes updates a submodule. git -C \"<SPECS_PATH>\" submodule update --init --recursive --checkout -- <path list> does; it writes over a file an ignore rule hides in one, without a word, and moves one off a commit no branch there holds, so save such a file or commit first.",
+    "pre.submodules": "Submodules: what stands at <path list> is not the commit this checkout names for it, since no switch, pull, merge or replay this plugin makes updates a submodule. git -C \"<SPECS_PATH>\" submodule update --init --recursive --checkout -- <path list> does; it writes over a file an ignore rule hides in one, without a word, and moves one off a commit no branch there holds, so save such a file or commit first.",
     "pre.leave-failed": "Specs preflight: could not switch from merged <branch> to <default> (<git's first error line>)",
     # In these three, <the first line of its stderr> is the line the entry point's CLI prints on stderr:
     # specs-git: not run (<why>).
@@ -939,6 +942,8 @@ PH_T = {
     # Its first bracket holds no placeholder: the renderer keeps it where origin was not asked, or did not answer, so that
     # nothing here says what the branch holds now, and drops it where origin was (R-AH, narrowed), before fill().
     "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Merge it, then re-run; do not author <folder> again.",
+    # After either line of a branch, where a second branch that ranks with it holds the file too (_loc_rank).
+    "loc.branch.also": "<branch> holds <folder> too: which of the two to merge first is yours to say.",
     "loc.branch.mount": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Merge it, then bring <default> up to date in the repository this mount shows, since a run on the mount fetches nothing (<the switch>, then git -C \"<SPECS_PATH>\" fetch origin \"+refs/heads/<default>:refs/remotes/origin/<default>\" && git -C \"<SPECS_PATH>\" merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>), then re-run; do not author <folder> again.",
     # Where origin was asked and no longer has the branch: <the push> and <the delete> rom.stop.e.gone.push and the
     # rom.stop.e.gone.local and .tracking rendered; .unnamed for a name outside the safe class.

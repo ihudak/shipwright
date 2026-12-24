@@ -36,9 +36,10 @@ Write the body of one proposed organisation ADR from the team decisions it promo
    - how many teams decided it, from `signals`, or how many folders depart, from `evidence`;
    - for `superseding`: that this ADR proposes to supersede `<supersedes.id> <supersedes.title>`, and the evidence that teams depart from it, by count and kind.
 3. **Decision.**
-   - One record: its **Rule**, as written.
+   - One record: its **Rule**, as written, save what the last bullet of this step takes out.
    - A cluster: the rule the records share, stated once, never stronger than any record's own.
    - `superseding`: the replacement rule the conflicting records share; with no records, the replacement the departures share, as their evidence states it — never one they do not state. Where they say what they cannot follow and not what should hold instead, write the narrowest rule that allows them and keeps the rest of the old one, and end it with `[NEEDS CLARIFICATION: <what the architect has to decide>]`.
+   - **A relative link and an `[AD#n]` in a Rule you copy mean nothing in the architecture repository.** Take both out and change nothing else. A relative link becomes its words alone. An `[AD#n]`, as in a Rule that opens `Read with [AD#n]: …`, becomes what that decision requires, in the words of its **Rule** in the record's source ARD — for a record of `scope: prd` alone, since in an Epic's or an area's ARD the number can mean a decision of the PRD's own ARD, which you are not given. For any other record, and where the source holds no such decision, write in its place `[NEEDS CLARIFICATION: <record id> rests on [AD#n] of its team — state here what that decision requires]`.
 4. **Consequences.** Positive and negative, from **Prevents** and **Alternatives**, then the follow-ups:
    - for `superseding`: `<supersedes.id>` becomes superseded only when this ADR is accepted, and is not edited before then;
    - for a promotion: the team records stay as they are, and `/product-workflows:promote-decisions` records the outcome on them.
@@ -47,7 +48,7 @@ Write the body of one proposed organisation ADR from the team decisions it promo
 7. **Read the file once more.** No placeholder of the template is left but those step 1 keeps for a human: under a heading the records say nothing for, write `None recorded.`
 
 Never write:
-- a link into the specs repository (it does not resolve from the architecture repository);
+- a link into the specs repository (it does not resolve from the architecture repository; step 3 says what a copied Rule has in its place);
 - a team's internal detail beyond what the rule needs;
 - a claim the records do not support.
 

@@ -955,8 +955,7 @@ def _moves(ctx):
     -- or "pull" -- git refused it, or its cap ended it (refused false, line text.pull-capped) -- line git's first error
     line, redacted; or "diverged" where the pull failed, its cap aside, and the local <default> holds commits
     <default-ref> lacks (merge-base --is-ancestor exits 1, a read of refs, never of git's words, whatever git's reason),
-    which no fast-forward can bring level. A submodule the pull left behind
-    is named in ctx.notes. Its reads run with GIT_NO_LAZY_FETCH=1, its moves as the call found it.
+    which no fast-forward can bring level. Its reads run with GIT_NO_LAZY_FETCH=1, its moves as the call found it.
     ctx.switched is set where the switch went through from another branch, never on a switch onto the branch HEAD
     already stood on."""
     host, sb, lines, root, default, ref = ctx.host, ctx.sb, ctx.lines, ctx.root, ctx.default, ctx.ref
@@ -977,7 +976,6 @@ def _moves(ctx):
         ctx.switched = before != default
         if origin:
             named = "refs/heads/" + default if known else default  # in full: origin can hold a tag of the plain name
-            stood = sb.rev(root, "HEAD")
             p = sb.git_bounded(root, PULL_CAP, "pull", "--ff-only", "--no-rebase", "origin", named)
             if p.returncode == 124:
                 return "pull", lines.T["text.pull-capped"], False
@@ -987,10 +985,6 @@ def _moves(ctx):
                 if ahead.returncode == 1:
                     return "diverged", _refused_over(ctx, p), False
                 return "pull", _refused_over(ctx, p), True
-            with _no_lazy_fetch():
-                left = host.submodules_line(root, sb.submodules_behind(sb.submodules_named(root, stood, "HEAD")))
-            if left:
-                ctx.notes.append(left)
         return None
 
     with _as_called(ctx):
@@ -1186,6 +1180,36 @@ def _hidden(ctx, tree=None):
     return seen[tree]
 
 
+# The two sides of each merge a stop names that can make a commit, by its line's tid: the branch it runs on, and what it
+# merges. git keeps a file an ignore rule hides from a switch and a fast-forward alone. Not C″'s pull, which row C′ stops
+# ahead of on any file in its way (_blocking).
+_MERGES = {"rom.stop.merge": ("HEAD", "<default-ref>"),
+           "rom.stop.d.pull": ("refs/heads/<branch>", "refs/remotes/origin/<branch>"),
+           "rom.stop.d.wt.pull": ("refs/heads/<branch>", "refs/remotes/origin/<branch>"),
+           "rom.stop.e.merge": ("refs/heads/<default>", "refs/heads/<branch>")}
+
+
+def _merge_meets(ctx, fix, tree):
+    """The lines that open a stop's <fix> for what its merge would write over at any path but the gated one, whose own
+    read is _hidden's: rom.ignored for each copy an ignore rule hides, in the checkout at <tree> -- SPECS_PATH's where
+    None -- at a path the merge brings (what its other side changed since the two parted, or, where they share no commit
+    here, every path they differ on); or loc.ignored.unread where that cannot be read. [] where <fix> names no merge of
+    _MERGES, and where <tree>'s folder is not there, as _hidden finds none."""
+    sides = next((_MERGES[t] for line in fix for t in line.tids if t in _MERGES), None)
+    if sides is None or not os.path.isdir(tree or ctx.root):
+        return []
+    ours, theirs = (re.sub("<[a-z-]+>", lambda m: ctx.values[m.group()], side) for side in sides)
+    try:
+        with _no_lazy_fetch():
+            base = ctx.sb.git(ctx.root, "merge-base", ours, theirs, check=False)
+            paths = _bc_diff(ctx, *((ours + "..." + theirs,) if base.returncode == 0 else (ours, theirs)))
+        hidden = ignored(ctx.host, tree or ctx.root, [p for p in paths if p != ctx.path])
+    except ctx.host.not_run as e:
+        return [_say(ctx, "loc.ignored.unread", {"<git's first line>": _first_said(ctx.host, e)}, (), tree)]
+    return [_say(ctx, "rom.ignored", {"<path>": p, "<rule>": ctx.lines.Shown(ctx.lines.shown_path(hidden[p]))},
+                 ("rom.ignored.add", "rom.ignored.commit"), tree) for p in paths if p in hidden]
+
+
 def _midrun_lines(ctx):
     """§4.4's *Under an open run*: one rom.midrun line for each run _others_open finds, oldest first, naming no command
     -- what stands in a stop's Fix: in place of the row's own, and, as a return's open_runs, in place of what a caller's
@@ -1213,7 +1237,8 @@ def _stop(ctx, row, finding, form, out, runs):
     <form>() builds -- or, where another run of the session is open on HEAD's branch, the mid-run form, <runs>
     (_midrun_lines); else opened, where a line of them is a WARNS template and a copy of the
     gated path an ignore rule hides stands in the checkout it runs in (_hidden: SPECS_PATH's, or the worktree row D's
-    form names), by that copy's line (rom.ignored), the row's own commit of it dropped (_OWN_COMMIT), and before it, on
+    form names), by that copy's line (rom.ignored), the row's own commit of it dropped (_OWN_COMMIT), then the lines for
+    each other copy a merge it names would write over (_merge_meets), and before them, on
     a read-only mount where they name a command, the read-only line -- then the re-run clause, each line after the
     first indented under it; If ignored:, the row's -- Not done: rom.stop.not-done.moved on every row, in place of the
     row's own, where row C's repair switched HEAD off another branch (ctx.switched). Sets out's remedy, every command the Fix: part names in its order,
@@ -1226,6 +1251,7 @@ def _stop(ctx, row, finding, form, out, runs):
         tree = getattr(ctx, "moved", None)
         if any(set(line.tids) & lines.WARNS for line in fix):
             rule = _hidden(ctx, tree)
+            fix = _merge_meets(ctx, fix, tree) + fix
             if rule is not None:
                 fix = [line for line in fix if not set(line.tids) & _OWN_COMMIT]
                 fix.insert(0, _say(ctx, "rom.ignored", {"<rule>": lines.Shown(lines.shown_path(rule))},
@@ -1248,12 +1274,12 @@ def _stop(ctx, row, finding, form, out, runs):
                 _render(ctx, "rom.stop.if-ignored." + {"D": "d", "E": "e"}.get(row, key)))})])
 
 
-def _free(ctx, base, remote):
-    """<base>, else <base>-<m>, <m> the lowest from 2, where refs/heads/ -- and, with <remote>, refs/remotes/origin/ --
-    holds none of that name (specs-repo-git §5's *The Fix names a free branch*; §4.4's C″)."""
+def _free(ctx, base):
+    """<base>, else <base>-<m>, <m> the lowest from 2, where neither refs/heads/ nor refs/remotes/origin/ holds that name
+    (specs-repo-git §5's *The Fix names a free branch*; §4.4's C″)."""
     name, m = base, 2
     while any(ctx.sb.git(ctx.root, "show-ref", "--verify", "--quiet", r + name, check=False).returncode == 0
-              for r in ("refs/heads/",) + (("refs/remotes/origin/",) if remote else ())):
+              for r in ("refs/heads/", "refs/remotes/origin/")):
         name, m = "%s-%d" % (base, m), m + 1
     return name
 
@@ -1355,7 +1381,7 @@ def _form_i(ctx):
                          "refs/remotes")
     fix = []
     if unsafe or keep or _hidden(ctx) is not None:
-        name = _free(ctx, "rescue/" + ctx.host.today(), False)
+        name = _free(ctx, "rescue/" + ctx.host.today())
         fix.append(_cmd(ctx, "rom.stop.i.rescue", {"<YYYY-MM-DD>": name[len("rescue/"):]}))
     if ctx.default:
         sw, held = _switch(ctx)
@@ -1506,7 +1532,7 @@ def _form_cdoubleprime(ctx):
         shown = lines.Shown("; ".join(lines.shown_path(ctx.host.redact_text(ctx.sb.text(
             ctx.sb.git(root, "log", "--oneline", "-1", c)))) for c in others))
         fix.append(_say(ctx, "rom.stop.cdoubleprime.publishes", {"<commits>": shown}))
-    new = _free(ctx, "update/" + ctx.host.today(), True)
+    new = _free(ctx, "update/" + ctx.host.today())
     fix += [_cmd(ctx, "rom.stop.cdoubleprime.push"), _say(ctx, "rom.stop.cdoubleprime.protected.say"),
             _cmd(ctx, "rom.stop.cdoubleprime.branch", {"<new-branch>": new}),
             _cmd(ctx, "rom.stop.cdoubleprime.push-new", {"<new-branch>": new})]
@@ -1932,7 +1958,7 @@ def _bc_ctx(host, root, command, folders, started, prefix, reuse_later, notice, 
         host=host, sb=sb, lines=host.lines, root=root, top=g["top"], read_only=g["state"] == "read-only",
         command=command, started=started, rec=rec, prefix=prefix, reuse_later=reuse_later, notice=notice,
         ended=list(ended), given=list(folders), folders=rels, roots=roots, head=head, default=d["default"],
-        ref=d["default_ref"], remote=d["remote"], notes=[], switched=False, own=None, subs=[], switches=False,
+        ref=d["default_ref"], remote=d["remote"], notes=[], switched=False, own=None, switches=False,
         values={"<default>": d["default"], "<default-ref>": d["default_ref"], "<branch>": head, "<command>": command})
 
 
@@ -2074,7 +2100,6 @@ def _bc_own(ctx, lead, asked, short):
         lead.append(lines.fill("bc.parted", {"<branch>": head, lines.placeholder("bc.parted", "<your <branch>"): 0}))
         return None
     _mode(ctx)  # read, with what follows, before the call's first write
-    ctx.subs = sb.submodules_named(root, "refs/heads/" + head, ctx.theirs)
     runs = [r for r in _others_open(ctx) if r[1].get("started") not in ctx.ended]
     if not has:
         _bc_behind(ctx)  # where the merge then fails, the check goes on to this read: one that raises does so unanswered
@@ -2122,10 +2147,8 @@ def _bc_merge(ctx):
 
 
 def _bc_brought(ctx, branch):
-    """The lines after a fast-forward that went through (_bc_merge), ctx.subs what submodules_named read before the
-    call's first write; where each stands is read now, since a switch before the merge moves a submodule along."""
-    left = ctx.host.submodules_line(ctx.root, ctx.sb.submodules_behind(ctx.subs))
-    return [ctx.lines.fill("bc.brought", {"<branch>": branch, "<sha7>": ctx.theirs[:7]})] + ([left] if left else [])
+    """The line after a fast-forward that went through (_bc_merge)."""
+    return [ctx.lines.fill("bc.brought", {"<branch>": branch, "<sha7>": ctx.theirs[:7]})]
 
 
 def _first_said(host, e):
@@ -2225,7 +2248,6 @@ def branch_switch(host, root, command, folders, started, prefix, branch, misroot
             ctx.lags = {0: "apart", 2: None}.get(said, "parted")
         if ctx.lags == "behind":
             brings = list(dict.fromkeys(brings + _bc_diff(ctx, mine, ctx.theirs)))
-            ctx.subs = sb.submodules_named(root, mine, ctx.theirs)
         words, cmds = _bc_warn(ctx, brings)
         _mode(ctx)
         if words and not ctx.ended:  # D15's copy stops the switch before any move: a call with no answer asks nothing
@@ -2519,10 +2541,18 @@ def _loc_find(ctx, commit):
     return found[0] if found else None
 
 
+def _loc_rank(ctx, name, where):
+    """What puts one branch before another whatever their dates: one origin still has before one it has no longer, and,
+    where the file looked for is a prd.md, one under prd/, the PRD's own, before any other, which was cut from it and
+    lands its own document with the PRD."""
+    own = ctx.path is not None and posixpath.basename(ctx.path) == "prd.md" and name.startswith("prd/")
+    return (where == "gone", not own)
+
+
 def _loc_refs(ctx):
     """The branches locate reads after HEAD, the local <default> and <default-ref>, every one but <default> (_branches),
-    as origin holds them where it was asked: [(shown, commit, name, where, full)], newest commit first, a branch origin
-    has no longer after every other, one of origin's before a local one of the same date, then by name. <shown> is
+    as origin holds them where it was asked: [(shown, commit, name, where, full)], by _loc_rank, then newest commit
+    first, one of origin's before a local one of the same date, then by name. <shown> is
     origin/<name> where origin's ref names it, <name> for a local one. _Unread where git cannot list them."""
     sb = ctx.sb
     got = _branches(ctx.host, ctx.root, ctx.default, ctx.asked)
@@ -2534,7 +2564,7 @@ def _loc_refs(ctx):
     out = []
     for name, oid, where, full in got:
         local = full is not None and full.startswith("refs/heads/")
-        out.append(((where == "gone", -when.get(oid, 0), local, _loc_bytes(name)),
+        out.append(((_loc_rank(ctx, name, where), -when.get(oid, 0), local, _loc_bytes(name)),
                     (name if local else "origin/" + name, oid, name, where, full)))
     return [b for _, b in sorted(out, key=lambda x: x[0])]
 
@@ -2711,9 +2741,10 @@ def _locate(ctx, out):
     <default-ref> is where <default-ref> removed it. A ref read once per commit. A ref that cannot be
     read is unread: HEAD, the local <default> or <default-ref> ends the search there, since a later ref's line would
     assert what it could not read; any other is passed over, and a listing of the others that fails is unread as
-    "the other branches". Where none holds it: _loc_none."""
+    "the other branches". Where a second branch of the same rank holds the file a path names, the line names that one too
+    (loc.branch.also): which to merge first is not the date's to say. Where none holds it: _loc_none."""
     sb, root, lines = ctx.sb, ctx.root, ctx.lines
-    seen, unread, untold = {}, [], []
+    seen, unread, untold, others = {}, [], [], []
     steps = [("HEAD", sb.rev(root, "HEAD"), "head", None)]
     if ctx.remote == "origin":
         if ctx.head != ctx.default:
@@ -2783,11 +2814,17 @@ def _locate(ctx, out):
         mount = ctx.read_only and ctx.remote == "origin" and ctx.misrooted is None
         sw, held = _switch(ctx) if mount else (None, None)
         mount = mount and sw is not None
+        rest = others[[b[2] for b in others].index(name) + 1:] if ctx.path is not None else []
+        also = search([(shown, oid, "branch", (other, where, full)) for shown, oid, other, where, full in rest
+                       if other != name and _loc_rank(ctx, other, where) == _loc_rank(ctx, name, at)])[0]
+        also = also if also and also[2][0] != name else None  # a search that finds none gives the first untold again
         out.update(where="branch", branch=name, pr=n, print=[lines.PH_T["rom.stop.read-only"]] * mount + [
             line.text for line in (_held_lines(ctx, held) if mount else [])] + [_loc_branch_line(
                 ctx, "loc.branch.mount" if mount else "loc.branch", {
                     "<folder>": sh, "<branch>": lines.Shown(lines.shown_path(name)), "<n>": n,
-                    "<the switch>": lines.AsIs(sw.text) if mount else None}, not ctx.asked or at == "stale", late)])
+                    "<the switch>": lines.AsIs(sw.text) if mount else None}, not ctx.asked or at == "stale", late)
+                + (" " + _render(ctx, "loc.branch.also", {
+                    "<folder>": sh, "<branch>": lines.Shown(lines.shown_path(also[2][0]))}) if also else "")])
     else:
         out.update(where="default", print=_loc_move(ctx, kind == "here", sh))
     return out
