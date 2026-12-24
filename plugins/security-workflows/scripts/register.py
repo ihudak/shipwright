@@ -196,7 +196,12 @@ def _segment(name):
 def regdir(specs, slug):
     if not _segment(slug):
         raise Unrunnable("REGISTER_BAD_SLUG: %r is not one path segment of [A-Za-z0-9._-]" % (slug,))
-    return os.path.join(specs, "security", slug)
+    top = os.path.join(specs, "security", slug)
+    for d in (os.path.dirname(top), top, os.path.join(top, "runs"), os.path.join(top, "scans")):
+        if os.path.islink(d):
+            raise Unrunnable("REGISTER_LINKED: %s in the specs repository is a symbolic link, and a register is never kept"
+                             " through one -- put a real folder in its place" % os.path.relpath(d, specs))
+    return top
 
 
 def _json(path):
@@ -208,9 +213,18 @@ def _json(path):
 
 
 def _write(path, text):
+    """Write a file whole: under another name beside it, then renamed over it, so a run cut off leaves no half of it, and a
+    symbolic link in its place is replaced and never followed."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
+    part = "%s.%s.part" % (path, os.urandom(4).hex())
+    fh = open(part, "x", encoding="utf-8", newline="\n")
+    try:
+        with fh:
+            fh.write(text)
+        os.replace(part, path)
+    except BaseException:
+        os.unlink(part)
+        raise
 
 
 def _dump(obj):
@@ -743,6 +757,8 @@ def _apply(specs, slug, st, r, num, canon, by_origin):
         if not _segment(scan.get("folder")):
             raise Unrunnable("REGISTER_UNREADABLE: run %s names scan folder %r, which is not one path component"
                              % (r["_file"], scan.get("folder")))
+        if not isinstance(scan.get("commit"), str) or not COMMIT_RE.match(scan["commit"]):
+            raise Unrunnable("REGISTER_UNREADABLE: run %s names a scan commit that is not a commit id" % r["_file"])
         if not any(s["id"] == scan["id"] for s in st["scans"]):
             st["scans"].append(dict(scan, seq=seq))
         _, found = load_scan(os.path.join(regdir(specs, slug), "scans", scan["folder"]), scan.get("listed") is True)
@@ -2877,6 +2893,57 @@ def case_a_percent_sign_in_a_name_is_read_back(tmp):
     for written, read in (("src/100%.py", "src/100%.py"), ("src/%41.py", "src/%41.py"), ("a%25%FF.py", "a%25%FF.py")):
         _scan(specs, "s3", c2, [("v3:cc", written, 1, "CWE-89", "HIGH")])
         assert load_scan(os.path.join(specs, "security", "code", "scans", "s3"))[1][0]["path"] == read, written
+
+
+def case_a_link_in_the_registers_place_is_never_written_through(tmp):
+    """Whoever can push to the specs repository can commit a link where the register's files or folders stand."""
+    specs, repo, c1 = _setup(tmp)
+    _scan(specs, "s1", c1, [("v3:aa", "src/a.py", 10, "CWE-89", "HIGH")])
+    _run(specs, repo, "s1")
+    top, out = os.path.join(specs, "security", "code"), os.path.join(tmp, "outside")
+    kept = {n: open(os.path.join(top, n), encoding="utf-8").read() for n in ("register.json", "register.md")}
+    _wf(out, "note", "mine\n")
+    for name in kept:
+        os.unlink(os.path.join(top, name))
+        os.symlink(os.path.join(out, "note"), os.path.join(top, name))
+    old = os.umask(0o027)
+    try:
+        rebuild(specs, "code")
+    finally:
+        os.umask(old)
+    assert open(os.path.join(out, "note"), encoding="utf-8").read() == "mine\n", "the file a link names is not written"
+    for name, text in kept.items():
+        p = os.path.join(top, name)
+        assert not os.path.islink(p) and open(p, encoding="utf-8").read() == text, name
+        assert os.stat(p).st_mode & 0o777 == 0o640, "the mode the umask gives, as before"
+    assert sorted(os.listdir(top)) == ["register.json", "register.md", "runs", "scans"], "no part of a write is left"
+    for rel in ("security", "security/code", "security/code/runs", "security/code/scans"):
+        p, away = os.path.join(specs, rel), os.path.join(out, os.path.basename(rel))
+        os.rename(p, away)
+        os.symlink(away, p)
+        before = sorted(os.listdir(away))
+        for call in ((rebuild, specs, "code"), (plan, specs, "code", repo, "s1", None, "2026-10-16"),
+                     (plan, specs, "code", repo, None, None, "2026-10-16")):
+            e = _refuses("REGISTER_LINKED", *call)
+            assert rel in e, e
+        assert sorted(os.listdir(away)) == before, rel
+        os.unlink(p)  # the remedy the stop names: a real folder there
+        os.rename(away, p)
+        rebuild(specs, "code")
+    assert sorted(_state(specs)) == [1]
+
+
+def case_a_record_naming_no_commit_is_refused(tmp):
+    """/security-workflows:scan writes a finding's last-seen commit into a git command."""
+    specs, repo, c1 = _setup(tmp)
+    _scan(specs, "s1", c1, [("v3:aa", "src/a.py", 10, "CWE-89", "HIGH")])
+    _, res = _run(specs, repo, "s1")
+    rec = _json(os.path.join(specs, res["record"]))
+    for bad in ("$(touch PWNED)", "--output=x", c1 + "\n", "HEAD", None, 7):
+        _wf(specs, res["record"], _dump(dict(rec, scan=dict(rec["scan"], commit=bad))))
+        _refuses("REGISTER_UNREADABLE", rebuild, specs, "code")
+    _wf(specs, res["record"], _dump(rec))
+    assert rebuild(specs, "code")["findings"][1]["last_seen"]["commit"] == c1
 
 
 def case_unreplayable_record_is_never_written(tmp):
