@@ -139,6 +139,16 @@ def reminded(tmp, env, check):
             check("changelog reminder, %s, filter %s" % (state, clean), r.returncode == 0 and (b"changelog: newest" in r.stdout) == (
                 want or only_the_filter) and (want or only_the_filter or not r.stdout), "%r, plain git says %r" % (r.stdout, listed))
             shutil.rmtree(top)
+    # the list of owners the plugin ships names a stand-in alone, which the reminder never asks for: the cases on owners run
+    # beside a list a team has put a name of its own in
+    shipped, plugin = plugin, os.path.join(tmp, "plugin-with-owners")
+    for part in ("hooks", os.path.join("references", "docs-profiles")):
+        shutil.copytree(os.path.join(shipped, part), os.path.join(plugin, part))
+    os.mkdir(os.path.join(plugin, "scripts"))
+    shutil.copy(os.path.join(shipped, "scripts", "git-read.py"), os.path.join(plugin, "scripts"))
+    ids = ["docs-team", "docs-leads"]
+    with open(os.path.join(plugin, "references", "docs-profiles", "default-owners.txt"), "a", encoding="utf-8") as fh:
+        fh.write("\n".join(ids) + "\n")
     # where git gives no answer, the changelog is passed over, and the page's owners are still asked for
     top = tempfile.mkdtemp(dir=tmp)
     page = os.path.join(top, "docs", "page.md")
@@ -154,15 +164,16 @@ def reminded(tmp, env, check):
         r = subprocess.run(["bash", os.path.join(plugin, "hooks", "changelog-owners-reminder.sh")], env={**env, "CLAUDE_PLUGIN_ROOT": plugin},
                            input=json.dumps({"tool_input": {"file_path": page}}).encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         check("owners reminder, git configuration %s" % ("damaged" if text else "whole"),
-              r.returncode == 0 and b"owners: add" in r.stdout and b"changelog" not in r.stdout, r.stdout)
+              r.returncode == 0 and b"with docs-team, docs-leads" in r.stdout and b"changelog" not in r.stdout, r.stdout)
+    r = subprocess.run(["bash", os.path.join(shipped, "hooks", "changelog-owners-reminder.sh")], env={**env, "CLAUDE_PLUGIN_ROOT": shipped},
+                       input=json.dumps({"tool_input": {"file_path": page}}).encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    check("owners reminder, the list as the plugin ships it", r.returncode == 0 and not r.stdout, r.stdout)
     # the ordinary ways a page and a profile are written, and the two pages that take no changelog entry: a page git holds,
     # changed, each time. (name, the profile's text, the page's path, its frontmatter, whether an entry of today and
     # whether an owner is asked for)
     day = datetime.date.today().isoformat()
     block = "spaces:\n  - id: a\n    content_root: docs\n    snippet_root: docs/_snippets\n"
     owned = "frontmatter:\n  owners_spaces: [a]\n"
-    with open(os.path.join(plugin, "references", "docs-profiles", "default-owners.txt"), encoding="utf-8") as fh:
-        ids = [ln.strip() for ln in fh if ln.strip() and not ln.startswith("#")]
     for name, profile, at, front, entry, owner in (
             ("an entry in double quotes", block, "docs/p.md", 'changelog:\n  - "%s Renamed: A is now B."\n' % day, False, False),
             ("an entry in single quotes", block, "docs/p.md", "changelog:\n  - '%s Renamed: A is now B.'\n" % day, False, False),
