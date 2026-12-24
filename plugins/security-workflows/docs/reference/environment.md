@@ -26,4 +26,4 @@
 - `_security.md` in a PRD or Epic folder is the unit note a run addressed by a key appends to.
 - A run addressed by a key files its cost entry under the unit's PRD folder ([Session cost](session-cost.md)).
 
-**What the plugin does not read.** There is no `REPOS_PATH` here: the preflight's `Environment:` line above names its value, as it does wherever the preflight runs, and nothing in a scan uses it. A run addressed by a key scans the code repository this session is open in, `git rev-parse --show-toplevel` from the working directory; a run addressed by a path scans that path's repository; and `--import <dir>` takes the repository holding `<dir>`.
+**What the plugin does not read.** There is no `REPOS_PATH` here: the preflight's `Environment:` line above names its value, as it does wherever the preflight runs, and nothing in a scan uses it. A run addressed by a key scans the code repository this session is open in, `git rev-parse --show-toplevel` from the working directory; and a run addressed by a path scans that path's repository. `--import <dir>` changes neither, wherever `<dir>` lies.

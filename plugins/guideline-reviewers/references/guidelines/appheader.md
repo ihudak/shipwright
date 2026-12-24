@@ -3,14 +3,14 @@
 **Sources:** [Material 3: Top app bar](https://m3.material.io/components/top-app-bar/guidelines) · [Material 3: Tabs](https://m3.material.io/components/tabs/guidelines) · [Material 3: Menus](https://m3.material.io/components/menus/guidelines) · [Apple HIG: Navigation bars](https://developer.apple.com/design/human-interface-guidelines/navigation-bars) · [Apple HIG: Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) · [Apple HIG: Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) · [Fluent 2](https://fluent2.microsoft.design/) · [APG: Tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) · [APG: Menu Button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/) · [WCAG 2.2 SC 3.2.3 Consistent Navigation](https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation.html) · [WCAG 2.2 SC 3.2.6 Consistent Help](https://www.w3.org/WAI/WCAG22/Understanding/consistent-help.html)
 
 ## Summary
-Defines the mandatory shape of the app header — the persistent bar at the top of an application that carries first-level navigation. Material calls it a **top app bar**, Apple splits the same responsibilities across the **navigation bar** and **toolbar**, and Fluent calls it the **header**. Whatever the platform name, it holds the app identity, the app's tabs (if any), and the app-level menus: settings where the app has them, and help, always. Its contents and their order stay identical on every page of the app, which is what WCAG SC 3.2.3 and SC 3.2.6 require.
+Defines the mandatory shape of the app header — the persistent bar at the top of an application that carries first-level navigation. Material calls it a **top app bar**, Apple splits the same responsibilities across the **navigation bar** and **toolbar**, and Fluent calls it the **header**. Whatever the platform name, it holds the app identity, the app's tabs (if any), and the app-level menus: settings where the app has them, and help, always. Its contents and their order stay identical on every page of the app: WCAG SC 3.2.3 and SC 3.2.6 ask for the constant order, and that a help entry is there at all is this guideline's own rule.
 
 ## Mandatory Rules
 
 ### DO
 - Render the app header on every page of the app with identical contents and identical ordering (SC 3.2.3 Consistent Navigation)
 - Include the app identity (logo and/or app name), the app's tabs where it has more than one top-level area, and the app-level menus
-- Include a help entry point in every app, in the same relative position on every page (SC 3.2.6 Consistent Help)
+- Include a help entry point in every app, in the same relative position on every page (SC 3.2.6 Consistent Help covers the position alone)
 - Make the app identity a link to the app's home destination — the landing page for a single-area app, the first tab for a tabbed app
 - Place app-level menus at the trailing edge of the bar (right in LTR, left in RTL), with help outermost and settings inboard of it
 - Give every icon-only control in the header an accessible name and a tooltip carrying identical text (see `accessibility.md`)
@@ -51,16 +51,16 @@ Use when the app has several top-level areas, distinct personas, or distinct acc
 - Every tab is keyboard-reachable, shows an active state, and exposes `aria-selected`
 - Beyond roughly five top-level areas, prefer a navigation rail or drawer to a tab set ([Material 3: Navigation drawer](https://m3.material.io/components/navigation-drawer/guidelines))
 
-### Scenario 3: App with app-wide actions (recommended, not enforced)
+### Scenario 3: App with app-wide actions (optional)
 Use when one or two actions must remain reachable from every page of the app.
-- **Note**: This scenario is a recommendation; it is not gated in review
+- **Note**: Having such actions is optional; the cap on their number is not
 - Parts: app identity, tab set (if applicable), one or two action items, app-level menus
 - Hard cap of two action items; further actions go into an overflow menu
 
 ### Help menu contents
 Where the design system does not prescribe the entries, the conventional set is: what's new, getting started, documentation, keyboard shortcuts, share feedback, and about this app.
 - Hide an entry that has no destination rather than rendering it disabled or dead
-- Keep the entry order identical across every app in a suite (SC 3.2.6 Consistent Help)
+- Keep the entry order identical across every app in a suite
 
 ---
 
