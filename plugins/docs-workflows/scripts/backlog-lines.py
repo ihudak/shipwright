@@ -70,8 +70,10 @@ moved it after HEAD's branch left it: where the unit's status in the base's back
 kept ref's is below, but to the working backlog's 8 MiB in place of 1 MiB, differs from its working status and from its
 status at every merge base of HEAD with the base (`git merge-base --all`), read the same way -- no backlog or no entry
 there being a status that differs. A limit: a unit the base took out of a status and put back at it since, stale to
-verified and to stale again, stands there as at the merge base, and is named nowhere; backlog-format section 3's
-stale_reason is what makes git stop at that merge. No merge base is read where no unit's status in the base's backlog
+verified and to stale again, stands there as at the merge base, and is named nowhere. What makes git stop at that merge is
+the second mark's own stale_reason, or the trace edit left (below), where the second mark kept it (backlog-format
+section 3); a mark with neither, as where the unit was moved by hand and no trace written, or where the comment was
+removed with the mark, is lost there. No merge base is read where no unit's status in the base's backlog
 differs from its working status, and the base moves nothing where a merge base's backlog is the base's own blob. An
 absent backlog on the base, or an entry absent there, moves nothing. Where no merge base can be read -- none (an orphan
 branch, a shallow clone), or a merge base's backlog unreadable -- the lifecycle order tells: missing, captured, drafted,
@@ -254,7 +256,10 @@ the walkthrough value where --walkthrough is given and walkthrough is unset -- o
 walkthrough is set, the move /docs-capture --discard writes, captured to missing, an unset one left as it is -- and the
 blocked_by value, by [<token>], where --block is given, and the stale_reason value, whatever one-line value it is, by
 null, where --clear-stale-reason is given, an unset one left as it is and an entry with no such line taking none --
-keeping each line's indent, key, trailing comment and line ending and every other byte; writes the comment
+keeping each line's indent, key, trailing comment and line ending and every other byte; where it takes the unit out of
+stale, leaves its trace, ` # out of stale <YYYY-MM-DDTHH:MM:SSZ>`, the time in UTC, at the end of the stale_reason: line,
+after a comment that stands there, or of the status: line in an entry with no such key, in place of an earlier trace on
+either line, so that git stops at a merge with a branch that moved the unit too; writes the comment
 `# prettier-ignore` directly above each top-level key check names in unprotected (above), so that Prettier,
 run by a hook of the commit that takes the edit, leaves the file in shape; checks that the result reads back as that
 edit, in shape, each of those keys holding what was asked; and writes it atomically, a new file beside the backlog
@@ -1557,6 +1562,8 @@ LS_TREE_MODES = (b"100644", b"100755", b"120000", b"040000", b"160000")  # a fil
 LS_TREE_TYPES = (b"blob", b"tree", b"commit")
 BRANCH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", re.ASCII)  # read-only-repos section 3's class
 STAMP_AT_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", re.ASCII)  # STAMP_AT: --at
+TRACE = " # out of stale "  # what the trace of an edit out of stale opens with, its time after it (_leave_trace)
+TRACE_RE = re.compile(r" +# out of stale [0-9][0-9TZ:. +-]*(?= #|\Z)")  # one in a comment, its time in any such form
 STEP_N_RE = re.compile(r"[1-9][0-9]{0,8}", re.ASCII)  # a step number: a walkthrough's `- n:`, --n and --after
 JSON_KEY_RE = re.compile(r"[a-z_][a-z0-9_]{0,31}", re.ASCII)  # a key of a target or an expect walk-new writes
 DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}", re.ASCII)  # a not-done step's target in a record: _digest's
@@ -3400,6 +3407,28 @@ def _clear_reason(entry, texts):
     return None
 
 
+def _utc_now():
+    """The time now, in UTC and to the second, as a stamp gives one: a trace's, which --selftest replaces."""
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _leave_trace(entry, held, texts, at):
+    """Write TRACE and `at` at the end of the entry's stale_reason: line in `texts`, `held` as this edit changed it, or
+    of its status: line where it has no such key: what makes git stop where another branch moved the unit too, since the
+    lines two branches change then meet (backlog-format section 3). An earlier trace in the comment of either line is
+    taken off, a person's own words kept, and so are the other line's bytes where it holds none."""
+    status, home = entry.keys["status"], entry.keys.get("stale_reason", entry.keys["status"])
+    for item in {status.line: status, home.line: home}.values():
+        k = item.line - 1
+        end = len(texts[k]) - len(held[k]) + item.value.end  # where the value ends, as this edit wrote it
+        line, cr = texts[k], "\r" * texts[k].endswith("\r")
+        tail = line[end:len(line) - len(cr)]
+        left = TRACE_RE.sub("", tail)
+        if item is home:
+            left = left.rstrip(" ") + TRACE + at
+        texts[k] = line[:end] + left + cr
+
+
 def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, block=None, clear_reason=False):
     _require_top(top)
     data, mode = _read_backlog(top)
@@ -3438,6 +3467,9 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         refused = _clear_reason(entry, texts)
         if refused is not None:
             return refused
+    out_of_stale = _utc_now() if st.value.text == "stale" != status else None
+    if out_of_stale is not None:
+        _leave_trace(entry, shape.texts, texts, out_of_stale)
     changed = [k + 1 for k, (a, b) in enumerate(zip(shape.texts, texts)) if a != b]
     result = {"first": entry.first, "last": entry.last, "changed": changed, "protected": []}
     if not changed:  # the unit already holds these values: nothing is written, and the file keeps its bytes and mtime
@@ -3468,6 +3500,8 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
             or (block is not None and (keys["blocked_by"].value.kind, keys["blocked_by"].value.text)
                 != ("flow", "[" + block + "]"))
             or (clear_reason and "stale_reason" in keys and not _is_unset(keys["stale_reason"]))
+            or (out_of_stale is not None and not after.texts[keys.get("stale_reason", keys["status"]).line - 1].rstrip(
+                "\r").endswith(TRACE + out_of_stale))
             or not all(entry.first <= k <= entry.last for k in changed) or _unprotected(after)):
         raise NotRun(WHY_INTERNAL)
     try:
@@ -9844,6 +9878,9 @@ def _moved_ok(top, *ids, base="main", own_moves=False, bases=None):
     return obj
 
 
+EDIT_AT = "2026-12-24T09:30:00Z"  # the time _edit's clock gives
+
+
 def _edit(top, uid, status, page_path=None, frm=None, walkthrough=None, block=None, clear=False):
     argv = ["edit", "--repo", top, "--id", uid, "--status", status]
     for flag, value in (("--page-path", page_path), ("--from", frm), ("--walkthrough", walkthrough),
@@ -9852,7 +9889,7 @@ def _edit(top, uid, status, page_path=None, frm=None, walkthrough=None, block=No
             argv += [flag, value]
     if clear:
         argv.append("--clear-stale-reason")
-    return _call(argv)
+    return _with("_utc_now", lambda: EDIT_AT, lambda: _call(argv))
 
 
 # ---- the shape ----
@@ -9943,7 +9980,7 @@ def case_formatter_stops_pinned(tmp):
     with open(DA_PATH, encoding="utf-8") as fh:
         phase = fh.read().split("\n## Phase 5 ", 1)[1].split("\n## Phase 5.5 ", 1)[0]
     _eq(phase.count("backlog-lines.py\" check --repo '<top>'"), 1, "/docs-audit's Phase 5 runs check, once")
-    for word in ('`"shape": "ok"`', "`unprotected` empty", "`%s`" % IGNORE_LINE, "each comment a person wrote",
+    for word in ('`"shape": "ok"`', "`unprotected` empty", "`%s`" % IGNORE_LINE, "carry each comment Phase 0 held",
                  "where `units` is another number"):
         _true(word in phase, "/docs-audit's Phase 5 names " + word)
 
@@ -11951,8 +11988,10 @@ def case_edit_clear_stale_reason(tmp):
     that name nested in this one, stand. An unset one, or a unit without the key, is no refusal: the status alone
     changes. A block under the key is refused, stale-reason-block, its line, and a unit another writer moved,
     status-differs, before it, nothing written. Without the flag the reason stands as it was. A clear written wrong is
-    caught before the write, exit 2; and an edit that would change nothing writes nothing."""
-    stale = MINI.replace("status: missing", "status: stale")
+    caught before the write, exit 2; and an edit that would change nothing writes nothing. Each edit that takes the unit
+    out of stale leaves its trace, TRACE and the time, at the end of the stale_reason: line, unset or not, or, in an entry
+    without that key, of the status: line."""
+    stale, trace = MINI.replace("status: missing", "status: stale"), TRACE + EDIT_AT
     for name, value, tail in (
             ("plain", "a screen changed", ""), ("single", "'it''s old'", ""),
             ("double", '"published; a.md 1..2; x"', ""),
@@ -11962,7 +12001,8 @@ def case_edit_clear_stale_reason(tmp):
         for eol in ("\n", "\r\n"):
             line = STATUS6.replace("missing  ", "stale  ") + "    stale_reason: %s" + tail + "\n"
             data = MINI.replace(STATUS6, line % value).replace("\n", eol)
-            want = MINI.replace(STATUS6, line.replace("status: stale", "status: verified") % "null").replace("\n", eol)
+            want = MINI.replace(STATUS6, (line.replace("status: stale", "status: verified") % "null")[:-1] + trace + "\n"
+                                ).replace("\n", eol)
             label = name + ("-crlf" if eol == "\r\n" else "")
             top = _repo(tmp, data, label)
             code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
@@ -11972,22 +12012,25 @@ def case_edit_clear_stale_reason(tmp):
     kept = stale.replace("    page_path: null\n", '    stale_reason: "old"\n    page_path: null\n')
     top = _repo(tmp, kept, "kept")
     code, out, err = _edit(top, "U-001", "verified", frm="stale")
-    _eq((code, err, _obj(out)), (0, "", _edited(3, 9, [6])), "without the flag")
-    _eq(_get(top), _bprot(kept.replace("status: stale", "status: verified")).encode("utf-8"), "without the flag")
+    _eq((code, err, _obj(out)), (0, "", _edited(3, 9, [6, 7])), "without the flag")
+    _eq(_get(top), _bprot(kept.replace("status: stale", "status: verified").replace('"old"', '"old"' + trace)).encode(
+        "utf-8"), "without the flag")
     near = kept.replace("    blocked_by: []\n", '    notes:\n      stale_reason: "mine"\n    blocked_by: []\n'
                         '  - id: U-002\n    status: stale\n    stale_reason: "theirs"\n')
     top = _repo(tmp, near, "near")
     code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
     _eq((code, err, _obj(out)), (0, "", _edited(3, 11, [6, 7])), "its own alone")
-    _eq(_get(top), _bprot(near.replace("status: stale", "status: verified", 1).replace('"old"', "null")).encode("utf-8"),
-        "its own alone")
+    _eq(_get(top), _bprot(near.replace("status: stale", "status: verified", 1).replace('"old"', "null" + trace)).encode(
+        "utf-8"), "its own alone")
     for name, line in (("absent", ""), ("null", "    stale_reason: null\n"), ("tilde", "    stale_reason: ~ # none\n"),
                        ("unset", "    stale_reason:\n")):
         data = stale.replace("    page_path: null\n", line + "    page_path: null\n")
         top = _repo(tmp, data, "unset-" + name)
         code, out, err = _edit(top, "U-001", "verified", frm="stale", clear=True)
-        _eq((code, err, _obj(out)), (0, "", _edited(3, 9 if line else 8, [6])), "unset " + name)
-        _eq(_get(top), _bprot(data.replace("status: stale", "status: verified")).encode("utf-8"), "unset " + name)
+        _eq((code, err, _obj(out)), (0, "", _edited(3, 9 if line else 8, [6, 7] if line else [6])), "unset " + name)
+        home = line[:-1] or "# missing|drafted"
+        _eq(_get(top), _bprot(data.replace("status: stale", "status: verified").replace(home, home + trace, 1)).encode(
+            "utf-8"), "unset " + name)
         before = _stat(top)
         code, out, err = _edit(top, "U-001", "verified", clear=True)
         _eq((code, err, _obj(out)["changed"], _IO["writes"], _stat(top)), (0, "", [], 0, before), "again " + name)
@@ -12009,6 +12052,128 @@ def case_edit_clear_stale_reason(tmp):
         code, out, err = _call(["edit", "--repo", top, "--id", "U-001", "--status", "verified"] + extra)
         _refused(code, out, err, WHY_USAGE)
         _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % (extra,))
+
+
+def case_edit_stale_trace(tmp):
+    """The trace an edit out of stale leaves (backlog-format section 3): exactly ` # out of stale <time>`, one space
+    before its #, the time _utc_now's, UTC to the second. It takes an earlier one's place, wherever that stands in the
+    comment of either line, a time a person wrote another way among them, so that a unit holds one; a person's own words
+    stay, theirs before it. An edit that leaves no stale -- another status, or stale to stale -- writes none and leaves
+    one that stands there; a trace written wrong is caught before the write."""
+    old, new = TRACE + "2026-12-01T10:00:00Z", TRACE + EDIT_AT
+    keyless = MINI.replace(STATUS6, "    status: stale%s\n")
+    keyed = MINI.replace(STATUS6, "    status: stale%s\n    stale_reason: %s\n")
+    for name, data, want in (
+            ("an earlier one", keyed % ("", "null" + old), ("", "null" + new)),
+            ("a person's words before it", keyed % ("", '"x" # ask Ann' + old), ("", "null # ask Ann" + new)),
+            ("a person's words after it", keyed % ("", '"x"' + old + "  # ask Ann  "), ("", "null # ask Ann" + new)),
+            ("a time by hand", keyed % ("", "null   # out of stale 2026-12-24 14:05"), ("", "null" + new)),
+            ("words like it", keyed % ("", "null # out of stale since May"), ("", "null # out of stale since May" + new)),
+            ("a reason that holds it", keyed % ("", '"x # out of stale 2026-12-01"'), ("", "null" + new)),
+            ("one on the status line", keyed % (old, '"x"'), ("", "null" + new)),
+            ("the status line's words", keyed % ("  # ours  " + old + " # and mine ", '"x"'),
+             ("  # ours # and mine ", "null" + new)),
+            ("the status line untouched", keyed % ("  # ours  ", '"x"'), ("  # ours  ", "null" + new)),
+            ("no key", keyless % "", (new,)), ("no key, an earlier one", keyless % old, (new,)),
+            ("no key, words", keyless % (" # by Ann " + old), (" # by Ann" + new,))):
+        for eol in ("\n", "\r\n"):
+            top = _repo(tmp, data.replace("\n", eol), (name + repr(eol)).replace("\\", ""))
+            code, out, err = _edit(top, "U-001", "drafted", frm="stale", clear=True)
+            form = (keyed if len(want) == 2 else keyless).replace("status: stale", "status: drafted")
+            _eq((code, err, _get(top).decode("utf-8")), (0, "", _bprot((form % want).replace("\n", eol))), name)
+            _eq(_obj(out)["changed"], [6, 7][:len(want)], name)
+    for name, frm, to in (("marked again", "verified", "stale"), ("no stale in it", "verified", "published")):
+        top = _repo(tmp, keyed.replace("stale%", frm + "%") % (" # ours", "null" + old), name)
+        code, out, err = _edit(top, "U-001", to, frm=frm)
+        _eq((code, err, _get(top).decode("utf-8")), (0, "", _bprot(keyed.replace("stale%", to + "%") % (
+            " # ours", "null" + old))), name)
+    for form, had in ((keyed, ("", '"x"')), (keyless, "")):  # stale to stale, as a walk that settles nothing writes it
+        top = _repo(tmp, form % had, "blocked %d" % len(had))
+        code, out, err = _edit(top, "U-001", "stale", frm="stale", block="claims-unresolved")
+        _eq((code, err, _get(top).decode("utf-8")), (0, "", _bprot((form % had).replace("[]", "[claims-unresolved]"))),
+            "still stale")
+    top = _repo(tmp, keyless % "", "clock")
+    before = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+    code, out, err = _call(["edit", "--repo", top, "--id", "U-001", "--status", "verified"])
+    got = re.search("    status: verified" + TRACE + "(.*)\n", _get(top).decode("utf-8")).group(1)
+    _true(STAMP_AT_RE.fullmatch(got) is not None, "the clock's form")
+    _true(before <= datetime.datetime.strptime(got, "%Y-%m-%dT%H:%M:%S%z") <= datetime.datetime.now(
+        datetime.timezone.utc), "the clock's time")
+    top = _repo(tmp, keyed % ("", '"x"'), "wrong")
+    got = _with("_leave_trace", lambda entry, held, texts, at: None, lambda: _edit(top, "U-001", "verified", clear=True))
+    _eq(got, (2, "", "backlog-lines: not run (%s)\n" % WHY_INTERNAL), "no trace written")
+    _eq(_IO["writes"], 0, "no trace written: nothing is")
+
+
+def case_edit_trace_stops_merge(tmp):
+    """Where two branches move one unit, the trace makes git stop (backlog-format section 3), whichever side merges the
+    other, with a stale_reason: key and without one. A What's new page put together again on one branch and verified by
+    hand on the other: without the trace the first branch's backlog ends as it began and the merge is clean, the unit
+    verified. And a unit verified on a branch while the default branch took it out of stale and marked it again, with no
+    reason of its own: git stops while the second mark keeps the comment. Where the comment went with the mark the merge
+    is clean, and the mark is lost: the limit that section states."""
+    def entry(status, reason=None):
+        return MINI.replace(STATUS6, "    status: %s\n" % status + (
+            "" if reason is None else "    stale_reason: %s\n" % reason))
+
+    def mark(top, status, reason=None):
+        """The unit's status: set by hand to `status`, its comment kept, and, where `reason` is one, its stale_reason:
+        line written anew."""
+        text = _get(top).decode("utf-8")
+        text = re.sub("(?m)^    status: [a-z]+", "    status: " + status, text)
+        if reason is not None:
+            text = re.sub("(?m)^    stale_reason: .*$", "    stale_reason: " + reason, text)
+        _put(top, text)
+        _fx(top, "commit", "-qam", status)
+
+    def edit(top, status, at):
+        code, _, err = _with("_utc_now", lambda: at, lambda: _call([
+            "edit", "--repo", top, "--id", "U-001", "--status", status, "--from", "stale", "--clear-stale-reason"]))
+        _eq((code, err), (0, ""), "the edit")
+        _fx(top, "commit", "-qam", status)
+
+    def merged(top, into, other):
+        """(git's exit code, the unit's status where it is 0) of merging `other` into `into`, taken back after it."""
+        _fx(top, "switch", "-q", "--detach", into)
+        try:
+            _fx(top, "merge", "-q", "--no-ff", "-m", "merge", other)
+            code, status = 0, re.search("(?m)^    status: ([a-z]+)", _get(top).decode("utf-8")).group(1)
+        except subprocess.CalledProcessError as e:
+            code, status = e.returncode, None
+            _eq(_fx(top, "ls-files", "-u").count(BACKLOG_PATH), 3, "a conflict in the backlog")
+            _fx(top, "merge", "--abort")
+        _fx(top, "reset", "-q", "--hard", into)
+        return code, status
+    stopped = (1, None)
+    for key, reason in (("no key", None), ("a key", "null")):
+        kept = _bprot(entry("drafted", reason))
+        top = _repo(tmp, kept, "news " + key)
+        for name in ("again", "hand"):
+            _fx(top, "branch", name)
+        _fx(top, "switch", "-q", "again")
+        mark(top, "stale", None if reason is None else '"its drafts changed"')
+        edit(top, "drafted", "2026-12-24T09:00:00Z")
+        _fx(top, "switch", "-q", "hand")
+        mark(top, "verified")
+        _eq([merged(top, *two) for two in (("again", "hand"), ("hand", "again"))], [stopped] * 2, "What's new, " + key)
+        _fx(top, "switch", "-q", "again")
+        _put(top, kept)
+        _fx(top, "commit", "-qam", "no trace")
+        _eq(merged(top, "again", "hand"), (0, "verified"), "What's new, no trace, " + key)
+        for first in (None, "null", '"one reason"')[(reason is not None):(1 + 2 * (reason is not None))]:
+            top = _repo(tmp, _bprot(entry("stale", first)), "round " + key + str(first)[:4])
+            _fx(top, "branch", "work")
+            edit(top, "verified", "2026-12-24T10:00:00Z")
+            mark(top, "stale")
+            _fx(top, "switch", "-q", "work")
+            edit(top, "verified", "2026-12-24T11:00:00Z")
+            _eq([merged(top, *two) for two in (("main", "work"), ("work", "main"))], [stopped] * 2,
+                "marked again, the comment kept, %s, %s" % (key, first))
+            _fx(top, "switch", "-q", "main")
+            _put(top, _bprot(entry("stale", first)))
+            _fx(top, "commit", "-qam", "the comment removed")
+            _eq([merged(top, *two) for two in (("main", "work"), ("work", "main"))], [(0, "verified")] * 2,
+                "marked again, the comment removed, %s, %s" % (key, first))
 
 
 def case_edit_readback_pinned(tmp):
@@ -23417,6 +23582,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_local_base_shallow_unknown, case_ref_named_as_a_base,
          case_edit_from_refused, case_edit_from_ok, case_edit_walkthrough_unset, case_edit_walkthrough_other,
          case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_clear_stale_reason,
+         case_edit_stale_trace, case_edit_trace_stops_merge,
          case_edit_readback_pinned,
          case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
          case_edit_no_blocked_by_key, case_edit_record_noop, case_edit_new_flags_bad_args,

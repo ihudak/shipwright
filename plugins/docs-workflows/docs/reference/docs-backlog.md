@@ -22,7 +22,7 @@ Four commands — `/docs-capture`, `/docs-write`, `/docs-verify` and [`/docs-dri
 
 **A commit that takes such a backlog through Prettier before that reformats it.** The commands' stop then says that a formatter has probably rewritten the file. Run `/docs-audit --refresh` once and commit what it writes: it reads the reformatted file, keeps everything you own in it, and writes it back in shape with the comments. Mending the one line the stop names is not enough: a formatter leaves many such lines, and does it again at the next commit. Where the refresh cannot read the file either, a line was left unfinished by hand: mend the line the refresh names, then refresh.
 
-**Your own comments stay.** A refresh writes the file anew and puts each comment you wrote back with the entry it stood on, or, where that entry is gone, above the block it was in. Write a comment on a whole block above its `# prettier-ignore` line, never between that line and the block.
+**Your own comments stay.** A refresh writes the file anew and puts each comment back with the entry it stood on — above it, or at the end of its line — or, where that entry is gone, above the block it was in. Write a comment on a whole block above its `# prettier-ignore` line, never between that line and the block.
 
 **Another formatter does not read that comment.** Set it to leave `.dev-workflows/` alone, in its own settings, before you put anything back.
 
@@ -80,7 +80,7 @@ stateDiagram-v2
     stale_reason: "published; src/orders/new.tsx 3f6c2a7..9b1d0e4; label \"Add item\" is now \"Add a line\""
 ```
 
-It gives the status the unit had, the file that changed with the two commits it was compared between, and what changed. `/docs-drift` prints both lines for you to paste, and a few words of your own do as well. Keep it on one line, in double quotes, a `"` inside it written `\"`, and in the unit once: put a new reason in place of the one that stands there. The command that corrects the page sets it to `null`; where you move the unit yourself, you do. Step 8 of [The documentation route](../docs-workflow.md) says what to do with a page that has gone wrong, from the mark to the page being live again.
+It gives the status the unit had, the file that changed with the two commits it was compared between, and what changed. `/docs-drift` prints both lines for you to paste, and a few words of your own do as well. Keep it on one line, in double quotes, a `"` inside it written `\"`, and in the unit once: put a new reason in place of the one that stands there. The command that corrects the page sets it to `null` and leaves a comment after it, `# out of stale` and the time — at the end of the `status:` line where the unit has no `stale_reason`. Where you move the unit yourself, you write both. The comment makes git stop at a merge with a branch that moved the same unit, so leave it where it stands when you mark the page again. Step 8 of [The documentation route](../docs-workflow.md) says what to do with a page that has gone wrong, from the mark to the page being live again, and what to keep where git stops.
 
 **There is deliberately no arrow from `drafted` to `published`, and that missing arrow is doing real work.** `drafted` means a page exists whose claims have not been walked — the writing pass leaves markers behind exactly where it could not confirm something. If a page could go straight from there to `published`, the coverage figure would go green over the pages nobody checked, which is the one number in this file worth having. The only route runs through `verified`.
 
