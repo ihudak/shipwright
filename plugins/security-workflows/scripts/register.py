@@ -70,8 +70,8 @@ reopen (a fixed finding reported
 again, unless the scan comes before its last-seen commit or before the commit of the scan that closed it),
 findings whose file is gone at a commit later than their last sighting, each marked via: moved as a closure is,
 and naming as renamed the file's new name where the scan did not cover it, or null where git cannot tell -- each
-closure and each gone file naming as elsewhere the other files that hold the same code now, or null where the
-search for it could not be made in time --
+closure and each gone file naming as elsewhere the other files its flagged line newly stands in, or null where the
+search for it could not be made in time, and a closure as function: gone that its function left its file --
 and, as unverifiable, the findings
 about which nothing is recorded because this clone cannot place their last sighting (the last-seen commit
 absent and no squash found after it: one of the finding's unit, or, for a finding raised for no unit and last
@@ -123,7 +123,7 @@ record holds yet, each marked provisional -- the moves the first run that record
 the [SEC#n] of every origin a record allocated, another name for a finding included: register.json names each finding
 by one origin only.
 verify-scope: prints, of the findings being fixed: as files, the file of each one --ref is later than the last
-sighting of, or its new name where it was renamed, with each other file that holds its code now, where its blob at --ref differs from the one last seen -- or, where no blob was recorded, the
+sighting of, or its new name where it was renamed, with each other file its flagged line newly stands in, where its blob at --ref differs from the one last seen -- or, where no blob was recorded, the
 trees of the last-seen commit and --ref hold different files there, the mode included; as
 gone, an entry for each one whose file is gone at a --ref later than its last sighting, marked via: moved as plan
 marks one; as unreachable, the ids --ref is not
@@ -183,11 +183,9 @@ COMMIT_RE = re.compile(r"^[0-9a-f]{7,40}\Z", re.ASCII)
 DIGITS_RE = re.compile(r"^[0-9]+\Z", re.ASCII)
 CLAUDE_ID_RE = re.compile(r"^v3:([0-9a-f]{64})\Z", re.ASCII)
 LOCATION_RE = re.compile(r"(\S+):(\d+)", re.ASCII)
-# The first line of a named function: a word for one, or a name, its parameters and a brace, after no word for a branch or a
-# loop. A callback is none: what comes before it in the function it stands in is as much a guard of its lines.
-FUNCTION_RE = re.compile(rb"""^\s*(?:[\w.<>]+\s+)*(?:def|function|func|fn|fun|sub)\b[\s*]*\w
-    |^(?!.*\bfunction\b)[\s}]*(?!(?:else\s+)?(?:if|for|foreach|while|switch|catch|with|using|lock|synchronized|match|when)\b)
-    [^=]*\w\s*\([^=]*\)[^()=]*\{$""", re.VERBOSE)
+# The first line of a function that a word names as one. A callback or a closure is none: what comes before it in the
+# function it stands in is as much a guard of its lines.
+FUNCTION_RE = re.compile(rb"^\s*(?:[\w.<>]+\s+)*(?:def|function|func|fn|fun|sub)\b[\s*]*\w")
 # A line that opens what holds functions or values, and runs no line before another: a class or the like, a literal, a key.
 HOLDER_RE = re.compile(rb"""^\s*(?:(?:public|private|protected|internal|static|final|abstract|sealed|export|default|data|partial|open
     |pub(?:\([\w ]+\))?|type\s+\w+)\s+)*(?:class|interface|struct|enum|trait|impl|namespace|module|mod|package|object|union|extension)\b
@@ -499,9 +497,7 @@ def _still_at(read, was, line, now):
                 return None, WHY["changed"]
             olds = [k for k in olds if at(old, k + s) == want]
             news = [k for k in news if at(new, k + s) == want]
-    # Its function, or, with no named one, the outermost head that runs lines one after another.
-    head = next((k for k in heads if FUNCTION_RE.search(old[k - 1].rstrip())), None) or next(
-        (k for k in reversed(heads) if not HOLDER_RE.search(old[k - 1].rstrip())), line)
+    head = _function(old, line, heads) or line
     if any(old[k - 1].strip() and to(k) is None for k in range(head, line)):
         return None, WHY["function"]
     return there, None
@@ -524,31 +520,51 @@ def _evidence_stands(read, taken, text, sha, edited):
 
 
 def _elsewhere(read, g, sha, left):
-    """The places of other files at sha that hold the seven lines a finding was last seen at, whitespace aside, each
-    {path, line}: code that left its file is not fixed. None where this clone cannot tell, or where the seconds in `left`,
-    which every search of a run draws on, ran out."""
-    began, text = time.monotonic(), _lines(read, g["last_seen"].get("blob"))
-    block = _block(text, g["line"])
-    words = sorted({each.strip() for each in text[max(g["line"] - 4, 0):g["line"] + 3]} - {b""}) if block else []
+    """The places of other files at sha where the flagged line stands, its indentation aside, and stood at fewer at the
+    finding's last sighting, each {path, line}: a fix puts that line into no other file. None where this clone cannot tell,
+    or where the seconds in `left`, which every search of a run draws on, ran out."""
+    began, last = time.monotonic(), g["last_seen"]
+    text, held = _lines(read, last.get("blob")), present(read, last["commit"])
+    flagged = text[g["line"] - 1].strip() if text and 1 <= g["line"] <= len(text) else b""
+    same = lambda lines: [n for n, each in enumerate(lines, 1) if each.strip() == flagged]
     try:
-        if not words or left[0] <= 0:
+        if not flagged or left[0] <= 0:
             return None
-        r = _git_read().run(read, "grep", "-l", "-z", "-a", "-F", "--no-color", "--all-match", *(a for w in words for a in ("-e", w)),
-                            sha, capture_output=True, timeout=left[0])
+        r = _git_read().run(read, "grep", "-l", "-z", "-a", "-F", "--no-color", "-e", flagged, sha, capture_output=True, timeout=left[0])
         if r.returncode > 1:
             return None
         out = []
         for name in filter(None, r.stdout.split(b"\0")):
             path = name.split(b":", 1)[1].decode("utf-8", "surrogateescape")
-            there = _lines(read, blob(read, sha, path)) if path != g["path"] else []
+            now, was = blob(read, sha, path), blob(read, last["commit"], path) if held else None
+            if path == g["path"] or now == was:
+                continue
+            there = _lines(read, now)
             if there is None or time.monotonic() - began > left[0]:
                 return None
-            out += [{"path": path, "line": n} for n in range(1, len(there) + 1) if _block(there, n) == block]
+            if len(same(there)) > len(same(_lines(read, was) or [])):
+                out += [{"path": path, "line": n} for n in same(there)]
         return out
-    except (subprocess.TimeoutExpired, ValueError):  # ValueError: a NUL in a line, which no argument can hold
+    except (subprocess.TimeoutExpired, ValueError):  # ValueError: a NUL in the line, which no argument can hold
         return None
     finally:
         left[0] -= time.monotonic() - began
+
+
+def _function(text, line, heads):
+    """The first line of the function a line stands in: the nearest head that a word names as one, or, with none, the
+    outermost head that runs lines one after another. None where it stands in none."""
+    return next((k for k in heads if FUNCTION_RE.search(text[k - 1].rstrip())), None) or next(
+        (k for k in reversed(heads) if not HOLDER_RE.search(text[k - 1].rstrip())), None)
+
+
+def _function_gone(read, g, now):
+    """Whether the function a finding was last seen in is no longer in its file, by its first line: a fix leaves it there,
+    and code that moved away does not. False where it stood in none, or where that cannot be told."""
+    was, line = g["last_seen"].get("blob"), g["line"]
+    old, to = _lines(read, was), _follow(read, was, now) if was and now else None
+    head = _function(old, line, _within(old, line)[1]) if old and to and 1 <= line <= len(old) else None
+    return head is not None and to(head) is None
 
 
 def _renamed(read, g, sha):
@@ -1076,17 +1092,20 @@ def _apply(specs, slug, st, r, num, canon, by_origin):
             # /dev-workflows:implement line comes back in /fix form; it names the register's slug, which is what
             # /security-workflows:scan passes as --repo-name.
             links["followup"] = _followup_line(g["id"], g["cwe"], g["path"], g["line"], links.get("patch"), st["repo"], unit)
+        # An older record marks no decision as upheld, and asked no judgement again either.
+        upheld = _same_evidence(g, d) and d.get("upheld", not (scan or {}).get("listed"))
         g["status"] = d["status"]
         g["owner"] = d.get("owner") if d["status"] == "accepted-risk" else None
         g["review_by"] = d.get("review_by") if d["status"] == "accepted-risk" else None
         g["confirmed"] = bool(d.get("confirmed")) if d["status"] in REVIEWED else None
-        st["judged"].pop(g["origin"], None)
+        before_it = st["judged"].pop(g["origin"], None)
         if d["status"] in REVIEWED:
             # The code the person saw: the place the finding had in that person's register, which is this one's, or, before
             # a merge, the one that named the finding as the decision does. Where the two differ under one name, neither.
             mine = st["sight"].get(d["origin"])
             st["guessed"].discard(g["origin"])
-            st["judged"][g["origin"]] = dict(mine, taken=mine) if mine and (d["origin"] != g["origin"] or mine == _spot(g)) else None
+            taken = before_it["taken"] if upheld and before_it else mine
+            st["judged"][g["origin"]] = dict(mine, taken=taken) if mine and (d["origin"] != g["origin"] or mine == _spot(g)) else None
         if d["status"] == "reopened":
             for k in LINKS:  # what the fix left behind no longer holds; the history keeps it
                 g["links"].pop(k, None)
@@ -1580,8 +1599,9 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
                 # fix, so a closure reached only through one is proposed, for a person to confirm; one reached only
                 # through the keyless leg is marked too, since nothing records that its fix merged. Nor beside a new
                 # finding in the file, which an incomplete fix or another CWE for the same line leaves behind.
-                entry = dict({"id": g["id"], "auto": g["status"] == "fixing" and later == "ancestor"}, **beside(g), **elsewhere(g))
-                entry["auto"] = entry["auto"] and "beside" not in entry and "elsewhere" not in entry
+                entry = dict({"id": g["id"], "auto": g["status"] == "fixing" and later == "ancestor"}, **beside(g), **elsewhere(g),
+                             **({"function": "gone"} if _function_gone(read, g, blob(read, sha, g["path"])) else {}))
+                entry["auto"] = entry["auto"] and not {"beside", "elsewhere", "function"} & set(entry)
                 if later == "moved":
                     entry["via"] = "moved"
                 out["closable"].append(entry)
@@ -1799,6 +1819,11 @@ def _match_reopens(p, m):
     return m["id"] in next(e for e in p["possibly_same"] if e["plugin_id"] == m["plugin_id"]).get("reopens", [])
 
 
+def _same_evidence(g, d):
+    """Whether a decision holds a false positive to the evidence it stands on, as a confirmation does."""
+    return g["status"] == d["status"] == "false-positive" and d.get("evidence") == g["history"][-1]["evidence"]
+
+
 def _match_unchanged(p, m):
     """Whether the row a confirmed match answers is the very code a person judged, by its unchanged."""
     return m["id"] in next(e for e in p["possibly_same"] if e["plugin_id"] == m["plugin_id"]).get("unchanged", [])
@@ -1843,6 +1868,11 @@ def commit(specs, slug, p, dec, by, kind, unit, at, role="sec", repo_name=None, 
     user = resolve(p, dec, allocated, matched, role)
     newer = scan and (scan.get("newer") or any("place" in e for e in allocated + matched))
     decided = {d["origin"] for d in user}
+    asked = {e["id"] for e in p.get("recheck", [])}
+    for d in user:
+        g = held.get(d["origin"])
+        if g and g["id"] not in asked and _same_evidence(g, d):
+            d["upheld"] = True  # its line is still the one of the commit it was given at
     # A place the plan gave a finding a person then says is the fixed copy is the next one's that has none.
     again = p["again"] if scan else []
     for c, gone in zip(p.get("copies", []), _copies_fixed(p, {d["id"] for d in user if d["status"] == "fixed"})):
@@ -2090,6 +2120,9 @@ def render(st):
 def rebuild(specs, slug):
     st = replay(specs, slug)
     obj = dict(st, findings=[st["findings"][k] for k in sorted(st["findings"])])
+    for g in obj["findings"]:
+        if g["status"] == "false-positive" and st["judged"].get(g["origin"]):
+            g["evidence_commit"] = st["judged"][g["origin"]]["taken"]["commit"]  # where the line its evidence names is read
     del obj["sight"], obj["judged"], obj["guessed"]  # how the replay follows a judgement to its code: the records hold it, and no reader needs it
     _write(os.path.join(regdir(specs, slug), "register.json"), _dump(obj))
     _write(os.path.join(regdir(specs, slug), "register.md"), render(st))
@@ -3197,6 +3230,7 @@ def case_renumbering_moves_only_the_colliding_record(tmp):
 
 
 BLOCK = "".join("  step %d\n" % i for i in range(1, 8))  # the seven lines Claude Security's ID hashes, its line the fourth
+FIXED = BLOCK.replace("step 4", "safe")
 
 
 def _with(repo, *parts):
@@ -3230,7 +3264,7 @@ def case_one_id_at_two_places_is_two_findings(tmp):
     one, two = res["ids"]["v3:aa"], res["ids"]["v3:aa.2"]
     assert (_state(specs)[one]["line"], _state(specs)[two]["line"]) == (up, low)
     # Neither reported any more: both close.
-    c2, _ = _with(repo, 30)
+    c2, _ = _with(repo, 6, FIXED, 13, FIXED, 3)
     _scan(specs, "s2", c2, [("v3:bb", "src/b.py", 1, "CWE-79", "LOW")])
     p, _ = _run(specs, repo, "s2")
     assert sorted((e["id"], e["auto"]) for e in p["closable"]) == sorted([(one, True), (two, True)]), p["closable"]
@@ -3415,6 +3449,118 @@ def case_a_false_positive_rests_on_the_line_its_evidence_names(tmp):
     assert _asked(p) == [1] and "evidence" in p["recheck"][0]["why"] and "clone" in p["recheck"][0]["why"], p["recheck"]
 
 
+def case_a_confirmed_false_positive_keeps_the_line_its_evidence_names(tmp):
+    """The Security Engineer confirms with the evidence on file, whose line number is still the one of the Dev's commit."""
+    clean = "def clean(q):\n    q = q.strip()\n    return escape(q)\n"
+    text = "".join("line %d\n" % i for i in range(1, 31))
+    fp = {"status": "false-positive", "reason": "it is escaped", "evidence": "src/clean.py:3 escapes it"}
+
+    def confirmed(name, scan):
+        """Judged by the Dev, a line put above the evidence, then confirmed: in the run of a scan, or in a triage after it."""
+        specs, repo, _ = _setup(os.path.join(tmp, name))
+        _change(repo, "src/clean.py", clean)
+        c1 = _change(repo, "src/a.py", text)
+        _scan(specs, "s1", c1, [_aa(15)])
+        commit(specs, "code", plan(specs, "code", repo, "s1", None, "2026-10-16"), {"decisions": [dict(fp, target="plugin:v3:aa")]},
+               "Dev", "scan", None, "2026-10-16T08:00:00Z", role="dev")
+        _scan(specs, "s2", _change(repo, "src/clean.py", "import re\n" + clean), [_aa(15)])
+        _, res = _run(specs, repo, "s2", {"decisions": [dict(fp, target="id:1")]} if scan else None)
+        if not scan:
+            _, res = _run(specs, repo, None, {"decisions": [dict(fp, target="id:1")]}, kind="triage")
+        return specs, repo, c1, res["record"]
+
+    held = lambda specs: json.loads(open(os.path.join(specs, "security", "code", "register.json"), encoding="utf-8").read())["findings"][0]
+    for k, (scan, older) in enumerate(((True, False), (False, False), (True, True), (False, True))):
+        specs, repo, c1, record = confirmed(str(k), scan)
+        assert _state(specs)[1]["confirmed"] is True and held(specs)["evidence_commit"] == c1, held(specs)
+        if older:  # a record written before an upheld decision was marked says it by the evidence alone
+            rec = _json(os.path.join(specs, record))
+            assert rec["decisions"][-1].pop("upheld") is True, rec["decisions"]
+            if scan:
+                del rec["scan"]["listed"]
+            _wf(specs, record, _dump(rec))
+        _scan(specs, "s3", _g(repo, "rev-parse", "HEAD"), [_aa(15)])
+        assert not plan(specs, "code", repo, "s3", None, "2026-10-16")["recheck"], (scan, older)
+        c4 = _change(repo, "src/clean.py", "import re\n" + clean.replace("escape(q)", "q"))
+        _scan(specs, "s4", c4, [_aa(15)])
+        p = plan(specs, "code", repo, "s4", None, "2026-10-16")
+        assert _asked(p) == [1] and "evidence" in p["recheck"][0]["why"], (scan, older, p["recheck"])
+        # Judged again there, by the same words: they name that commit's line now.
+        _run(specs, repo, "s4", {"decisions": [dict(fp, target="id:1")]})
+        assert held(specs)["evidence_commit"] == c4
+        _scan(specs, "s5", _change(repo, "src/b.py", "x = %d\n" % (20 + k)), [_aa(15)])
+        assert not plan(specs, "code", repo, "s5", None, "2026-10-16")["recheck"]
+    specs, repo, c1, _ = confirmed("other", True)
+    _run(specs, repo, None, {"decisions": [dict(fp, target="id:1", evidence="src/clean.py:4 escapes it")]}, kind="triage")
+    assert held(specs)["evidence_commit"] == _g(repo, "rev-parse", "HEAD"), "other words name the line of the commit they were given at"
+    _run(specs, repo, None, {"decisions": [{"target": "id:1", "status": "open"}]}, kind="triage")
+    assert "evidence_commit" not in held(specs)
+
+
+def case_a_guard_above_a_closure_counts_in_every_language(tmp):
+    rows = lambda n, pad: "".join("%sstep%d()\n" % (pad, i) for i in range(n))
+    for k, (name, head, guard, rest) in enumerate((
+            ("Go", "func Get(ctx C, r *R) error {\n", "\tif !r.Admin {\n\t\treturn deny\n\t}\n",
+             rows(4, "\t") + "\treturn db.View(func(tx *Tx) error {\n" + rows(5, "\t\t") + "\t\trun(q)\n\t})\n}\n"),
+            ("Go, go func()", "func (s *S) Get(w W, r *R) {\n", "\tif !r.Admin {\n\t\treturn\n\t}\n",
+             rows(4, "\t") + "\tgo func() {\n" + rows(5, "\t\t") + "\t\trun(q)\n\t}()\n}\n"),
+            ("Kotlin", "suspend fun get(r: Req): Res {\n", "    if (!r.admin) return deny()\n",
+             rows(4, "    ") + "    withContext(Dispatchers.IO) {\n" + rows(5, "        ") + "        run(q)\n    }\n}\n"),
+            ("Swift", "func get(r: Req) {\n", "    guard r.admin else { return }\n",
+             rows(4, "    ") + "    queue.async(group: g) {\n" + rows(5, "        ") + "        run(q)\n    }\n}\n"),
+            ("Java", "class V {\n  void get(Req r) {\n", "    if (!r.admin()) return;\n",
+             rows(4, "    ") + "    pool.submit(new Runnable() {\n      public void run() {\n" + rows(5, "        ")
+             + "        run(q)\n      }\n    });\n  }\n}\n"))):
+        before = "x = 1\n\n" + head + guard + rest
+        why = _asks_after(os.path.join(tmp, "%d" % k), before, "x = 1\n\n" + head + rest)
+        assert why and "same function" in why, (name, why)
+        assert _asks_after(os.path.join(tmp, "%dx" % k), before, "x = 2\n\n" + head + guard + rest) is None, name
+
+
+def case_a_flaw_is_not_fixed_where_its_function_or_its_line_went(tmp):
+    """A fix leaves the function where it was, and puts the flagged line into no other file."""
+    one, two = "def one():\n    return 1\n\n\n", "\n\ndef two():\n    return 2\n"
+    long = "def h(req):\n    a()\n    b()\n    c()\n    sql = 'x' + req.q\n    cur.execute(sql)\n    d()\n    e()\n    f()\n    return 1\n"
+    short = "def h(req):\n    sql = 'x' + req.q\n    cur.execute(sql)\n    return 1\n"
+    calls = "    sql = 'x' + req.q\n    cur.execute(sql)\n"
+    helper = "def run(q):\n    sql = 'x' + q\n    cur.execute(sql)\n"
+    at = lambda text: next(n for n, each in enumerate(text.splitlines(), 1) if "cur.execute(sql)" in each)
+    there = lambda text: [{"path": "src/q.py", "line": at(text)}]
+    safe = long.replace("'x' + req.q", "'x=?'").replace("execute(sql)", "execute(sql, req.q)")
+    for k, (name, func, old, new, more) in enumerate((
+            ("a long function moved", long, "", "import db\n\n\n" + long, {"function": "gone"}),
+            ("a short one moved", short, "", "import db\n\n" + short, {"function": "gone"}),
+            ("moved, a line beside it edited", long, "", "import db\n\n\n" + long.replace("d()", "d2()"), {"function": "gone"}),
+            ("moved, the flagged line edited", long, "", long.replace("cur.execute(sql)", "db.execute(sql)"), {"function": "gone"}),
+            ("the call taken into a helper", long, long.replace(calls, "    q.run(req.q)\n"), helper, {}),
+            ("fixed in place", long, safe, "", None),
+            ("fixed in place, a line that holds more elsewhere", long, safe, "def rows():\n    all = cur.execute(sql)\n", None),
+            ("fixed in place, and its head changed", long, safe.replace("h(req)", "h(req, more)"), "", {"function": "gone"}))):
+        specs, repo, _ = _setup(os.path.join(tmp, str(k)))
+        _scan(specs, "s1", _change(repo, "src/a.py", one + func + two), [_aa(at(one + func))])
+        _run(specs, repo, "s1", {"decisions": [{"target": "plugin:v3:aa", "status": "fixing"}]})
+        _wf(repo, "src/q.py", new or "nothing\n")
+        c2 = _change(repo, "src/a.py", one + old + two)
+        found = {"elsewhere": there(new)} if "    cur.execute(sql)\n" in new else {}
+        want = {"id": 1, "auto": more is None, **found, **(more or {})}
+        assert verify_scope(specs, "code", repo, "HEAD", None)["files"] == ["src/a.py"] + (["src/q.py"] if found else []), name
+        for scan in ("s2", "s3"):
+            _scan(specs, scan, c2, [])
+            p, _ = _run(specs, repo, scan)
+            assert p["closable"] == ([want] if scan == "s2" or more is not None else []), (name, p["closable"])
+        assert _state(specs)[1]["status"] == ("fixed" if more is None else "fixing"), name
+    # A copy that stood in another file all along moved nowhere; one more of it there did.
+    for k, (copies, more) in enumerate(((1, {}), (2, {"elsewhere": [{"path": "src/q.py", "line": 3}, {"path": "src/q.py", "line": 6}]}))):
+        specs, repo, _ = _setup(os.path.join(tmp, "copy%d" % k))
+        _change(repo, "src/q.py", helper)
+        _scan(specs, "s1", _change(repo, "src/a.py", one + long + two), [_aa(at(one + long))])
+        _run(specs, repo, "s1", {"decisions": [{"target": "plugin:v3:aa", "status": "fixing"}]})
+        _wf(repo, "src/q.py", helper * copies + "more\n")
+        _scan(specs, "s2", _change(repo, "src/a.py", one + safe + two), [])
+        p = plan(specs, "code", repo, "s2", None, "2026-10-16")
+        assert p["closable"] == [{"id": 1, "auto": not more, **more}], p["closable"]
+
+
 def case_a_line_ending_is_no_change_of_code(tmp):
     text = "def f():\n    guard()\n" + "".join("    line %d\n" % i for i in range(9)) + "    run(q)\n    end()\n"
     assert _asks_after(os.path.join(tmp, "to"), text, text.replace("\n", "\r\n")) is None
@@ -3458,7 +3604,7 @@ def case_a_flaw_that_left_its_file_is_never_closed_by_itself(tmp):
                 if gone:
                     assert p["gone"] and p["gone"][0]["elsewhere"] == entry["elsewhere"], p["gone"]
                 else:
-                    assert p["closable"] == [dict(entry, auto=False)], p["closable"]
+                    assert p["closable"] == [dict(entry, auto=False, function="gone")], p["closable"]
                 assert _state(specs)[1]["status"] == "fixing"
     # Fixed where it stood, and nowhere else: it closes. Where the search runs out of time, or this clone cannot make it, it asks.
     specs, repo = start("in-place")
@@ -3738,7 +3884,7 @@ def case_after_a_person_named_the_fixed_copy_the_one_left_is_known(tmp):
     _scan(specs, "s3", c3, [_aa(left), _aa(pasted)])
     _run(specs, repo, "s3", {"decisions": [{"target": "plugin:v3:aa.3", "status": "fixing"}]})
     assert {n: g["status"] for n, g in _state(specs).items()} == {1: "fixed", 2: "fixing", 3: "fixing"}, _state(specs)
-    c4, (left,) = _with(repo, 22, "B", 5)
+    c4, (left,) = _with(repo, 22, "B", 5, "def new():\n", FIXED)
     _scan(specs, "s4", c4, [_aa(left)])
     p = plan(specs, "code", repo, "s4", None, "2026-10-16")
     assert not p["copies"] and p["closable"] == [{"id": 3, "auto": True}], p
@@ -3849,7 +3995,7 @@ def case_where_one_of_two_copies_is_fixed_a_person_says_which(tmp):
 def case_a_copy_judged_where_it_stands_leaves_the_fixed_one_known(tmp):
     """The Dev's change scan asked again for the accepted copy, in the file as the fix leaves it: the other one is the fixed one."""
     specs, repo = _two_copies(tmp, JUDGED[0], {"status": "fixing"})
-    c2, (left,) = _with(repo, 8, "B", 20)
+    c2, (left,) = _with(repo, 8, "B", 13, FIXED, 3)
     _scan(specs, "s2", c2, [_aa(left)], mode="scan.changes")
     p, _ = _run(specs, repo, "s2", {"decisions": [dict(JUDGED[0], target="id:1")]})
     assert [e["id"] for e in p["recheck"]] == [1] and not p["copies"], p
@@ -6391,8 +6537,9 @@ HELP = {
             " decides it), copies (each {slots, gone, places}: the"
             " findings that share one block of code, how many of them are fixed, and the lines it still stands at),"
             " closable (each {id, auto}: auto only for a fixing finding whose last-seen"
-            " commit the scan descends from, and never beside a finding in its file that may be the same flaw, which beside names, nor where the same code stands in other files,"
-            " which elsewhere names, {path, line}, or null where that could not be searched in time; each finding"
+            " commit the scan descends from, and never beside a finding in its file that may be the same flaw, which beside names, nor where its flagged line newly stands in other files,"
+            " which elsewhere names, {path, line}, or null where that could not be searched in time, nor with function: gone,"
+            " where the function it stood in is no longer in its file; each finding"
             " of a copies entry is one marked via: copies; one later only through a squash of its unit is proposed; one raised for no"
             " unit and last seen off the default branch, later only through a later commit of --default-ref outside the"
             " sighting's base, is proposed and marked via: moved -- the default branch has moved on past the sighting,"
@@ -6418,7 +6565,7 @@ HELP = {
                " register.json does not carry -- to its finding's [SEC#n].",
     "verify-scope": "Print {files, gone, unverifiable, unreachable}: files, of the findings being fixed at a --ref later"
                     " than their last sighting, whose file changed by --ref (by blob, or by the two commits' trees where no"
-                    " blob was recorded), or was renamed, the new name, and each other file that holds its code now; gone, an {id} entry for each whose file is gone at a --ref later than its last"
+                    " blob was recorded), or was renamed, the new name, and each other file its flagged line newly stands in; gone, an {id} entry for each whose file is gone at a --ref later than its last"
                     " sighting, marked via: moved where, raised for no unit and last seen off --ref, only a later commit"
                     " of --ref makes it later;"
                     " unreachable, the ids --ref is not later than the last sighting of, which this clone holds, so a"
