@@ -16,7 +16,7 @@ Update `security-workflows` to 0.14.0 with this release, on every machine that s
 ### Changed
 
 - **The security register's format says when a person's decision still stands**: only where git shows the very code that was judged, what guards it and, for a false positive, the line named as evidence. It says how the other places Claude Security lists under a finding, one ID at two places and both names of a whole-repository scan are read, and when a closure is only proposed. A decision's record gains `upheld`, a false positive in `register.json` gains `evidence_commit` (S1-1, S1-3, CE1-1, review of S1).
-- The register's format says that a report is tested whole before any of it is copied, and that a weakness number of another form is shown as unknown (final review).
+- The register's format says that a weakness number of another form than `CWE-<digits>` is shown as unknown, and which file names a verifying scan leaves to a scan of the whole repository (final review).
 
 ## [1.137.0] — 2026-12-24
 
