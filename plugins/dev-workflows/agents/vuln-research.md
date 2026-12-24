@@ -39,8 +39,8 @@ For each CVE in the input handoff:
 
 5. **Affected, and fixed?** — Hold each installed version against every range the record gives (`nvd-api.md`, *Deriving the safe version*), and record them all in `vulnerable_range:`.
    - **None is inside a range** → `status: NOT_AFFECTED`, `error:` naming the installed versions and the ranges they lie outside.
-   - **One is inside, and no released version above it lies outside every range** → `status: NO_FIX`, `error:` saying that the library is used and still vulnerable, and that no fixed release exists.
-   - **Otherwise** `current_version:` is the vulnerable version the change moves — the direct dependency's where that one is vulnerable, else the copy another package brings in, which `introduced_by:` names — and `safe_version:` the lowest released version above it that lies outside every range, never one below `current_version`. A patch bump is preferred to a minor one, and a major one is taken only where no other exists.
+   - **One is inside, and no stable release above it lies outside every range** → `status: NO_FIX`, `error:` saying that the library is used and still vulnerable, and that no fixed release exists.
+   - **Otherwise** `current_version:` is the vulnerable version the change moves — the direct dependency's where that one is vulnerable, else the copy another package brings in, which `introduced_by:` names — and `safe_version:` the lowest stable release above it that lies outside every range, never one below `current_version`. A patch bump is preferred to a minor one, and a major one is taken only where no other exists.
 
 6. **Assemble output** — Produce one report entry per CVE (see `${CLAUDE_PLUGIN_ROOT}/references/handoff/vuln-research.md` output format). Each `files` entry carries `old:`, the text its change replaces, copied from the file as it stands, and `new:`, what replaces it; `old:` is `null` where the change adds what the file does not hold.
 

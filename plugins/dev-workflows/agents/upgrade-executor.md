@@ -66,7 +66,7 @@ read counts as absent, and `notes` says so.
 
 2. **Build** — Run the project build (compile only). On failure see "Build failure" below.
 
-3. **Verify** — **In a Python project, first see that the tests will run on the new version**: `'<that python>' -m pip show '<component>'`, `<that python>` as `install-time-code.md`'s *Into which Python* finds it, or `uv pip show` where uv keeps the project's environment. Where it still shows the old version, or there was no environment to install into, run no verify: return `status: TESTS_NOT_RUN`, `notes` naming the environment and the version it holds. A pass there would vouch for the old version. Otherwise invoke `test-baseliner` in `verify` mode, passing the input handoff's `baseline_block` —
+3. **Verify** — **Where the component is a Python package, first see that the tests will run on the new version**: `'<that python>' -m pip show '<component>'`, `<that python>` as `install-time-code.md`'s *Into which Python* finds it, or `uv pip show` where uv keeps the project's environment. Where it still shows the old version, or there was no environment to install into, run no verify: return `status: TESTS_NOT_RUN`, `notes` naming the environment and the version it holds. A pass there would vouch for the old version. Otherwise invoke `test-baseliner` in `verify` mode, passing the input handoff's `baseline_block` —
    the whole `## Test Baseline` block, whose `### Suites` rows are what separate a suite that regressed from
    one that could not run at either end — and a `Project root:` line set to the input handoff's own `repo:` value, which is the
    root the orchestrator's capture scanned (`commands/upgrade.md` Phase 2 prep step 2 sends that same path).

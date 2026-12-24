@@ -93,7 +93,7 @@ Use `web_fetch` to retrieve the page and extract the affected software table.
 
 ## Maven Central / package registries — finding the lowest safe version
 
-Once the safe version floor is known, take the lowest released version at or above it that no range contains, from the registry's own list:
+Once the safe version floor is known, take the lowest stable release at or above it that no range contains, from the registry's own list:
 
 - **Maven/Gradle**: `https://repo1.maven.org/maven2/<groupId, each . a />/<artifactId>/maven-metadata.xml` (each `<version>`). Not `search.maven.org`, whose index lags behind the repository by whole releases
 - **npm**: `https://registry.npmjs.org/<package>`  (`.versions` keys list all published versions)
