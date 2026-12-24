@@ -1636,8 +1636,9 @@ def catch_up(root, default, default_ref, on_write=None, wrap=None):
 
 
 def _pull_line(root, default):
-    """`pull --ff-only --no-rebase origin refs/heads/<default>`, capped at 60 s, standing on <default>: None where it
-    succeeded, else its pre.pull-failed line -- git's first error line in its parenthesis, or the capped pull's words.
+    """`pull --ff-only --no-rebase origin refs/heads/<default>`, made by its two halves (sb._pulled), capped at 60 s,
+    standing on <default>: None where it succeeded, else its pre.pull-failed line -- in its parenthesis git's first error
+    line, with the files in its way (_switch_refused), an ignored one included, or the capped pull's words.
     The pull the catch-up makes, and B2's and B4's after their switch (specs-repo-git §3.5). The branch is named in full
     where this clone knows it on origin, since git takes origin's tag of that name for the plain one."""
     known = sb.rev(root, "refs/remotes/origin/" + default)
@@ -1645,12 +1646,12 @@ def _pull_line(root, default):
     if p.returncode == 0:
         return None
     lines = _load_module("specs_git_lines")
-    why = lines.T["text.pull-capped"] if p.returncode == 124 else _first_line(p, error=True)
+    why = lines.T["text.pull-capped"] if p.returncode == 124 else _switch_refused(root, p)
     return lines.fill("pre.pull-failed", {"<default>": default, "<git's first error line>": why})
 
 
 def _switch_refused(root, r):
-    """git's first error line of the refused switch <r> (_first_line), and, where it opens a list of files, those of them
+    """git's first error line of the refused switch or pull <r> (_first_line), and, where it opens a list of files, those of them
     that are changed or untracked here, an ignored one included, which no git status lists: none is taken out of git's
     words alone."""
     line = _first_line(r, error=True)
@@ -1900,7 +1901,9 @@ def _row_line(lines, row, f):
                 t, v["<identity>"] = t[:t.index("to land the commits")] + remedy, f.get("identity")
             if f.get("record_kind") == "config" and 'rm "<record>"' in t:
                 t = _swap(t, 'rm "<record>"', T["app.record-unset"]).replace("<record>", T["app.record-key"])
-        here = 'git -C "<SPECS_PATH>" switch <branch>'
+        here = 'git -C "<SPECS_PATH>" switch --no-overwrite-ignore <branch>'
+        if "session-files-<YYYY-MM-DD>" in t and here not in t:
+            raise ValueError("render: %r is not in %r" % (here, row))
         if here in t:  # its last steps run in the worktree that has <branch> checked out, where that is another one
             elsewhere = _refused_elsewhere(f.get("specs"), f.get("branch"))
             if elsewhere is not None:
@@ -3875,7 +3878,9 @@ def _make_default_fix(lines, specs, default, ref, block):
     no configuration write, its upstream set best-effort behind a `;`, then `switch --no-guess`, so git's guess, whose
     upstream write half-moves the checkout where .git/config cannot be written (§3.5), is never reached, and the line
     runs again after a refused switch. Judged each time a block is printed: a form an earlier print made is turned back
-    into the plain switch first, so the start's block and the end's repeat of it each name what the clone needs then.
+    into the plain switch first, so the start's block and the end's repeat of it each name what the clone needs then. Under
+    it, judged so too, fix.held or fix.prunable where another worktree has <default> checked out, since git refuses the
+    switch while it does (specs_git_handoff's _held).
     Any other block, or one with no default to name, is returned as it is."""
     if not block or not default or not ref:
         return block
@@ -3891,6 +3896,10 @@ def _make_default_fix(lines, specs, default, ref, block):
         if text == switch or text.startswith(switch + " "):
             missing = sb.rev(specs, "refs/heads/" + default) is None and sb.rev(specs, ref) is not None
             rows[i] = pad + (made + text[len(switch):] if missing else text)
+            held = _load_module("specs_git_handoff").held_by(sb, specs, default)
+            if held:  # the record keeps the block without this line, so no earlier print's stands here
+                rows.insert(i + 1, " " * len(pad) + lines.fill("fix." + held[0], dict(values, **{
+                    "<worktree>": lines.AsIs(lines.sq_path(held[1]))})))
         return "\n".join(rows)
     return block
 

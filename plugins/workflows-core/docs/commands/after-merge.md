@@ -92,7 +92,7 @@ Where the checkout stands on another branch, or on a merged one that stays, it s
 - **another run of this session still open there**, in the specs repository — let it finish, or, where you stopped it, run this command in a new session;
 - **the default branch checked out in another worktree** — see *Limits* below.
 
-Git itself can break the move off half way, most often because a filter failed. Of a switch, the run then puts back what it can. The report names the files that are still changed or missing, with the command that brings those back, and no other, once the filter works again; those git wrote that you have to delete first; those that changed though `git status` does not show it; and those of which it cannot tell whether git wrote them or you.
+Git itself can break the move off half way, most often because a filter failed. The run then puts back what it can. The report names the files that are still changed or missing, with the command that brings those back, and no other, once the filter works again; those git wrote that you have to delete first; those that changed though `git status` does not show it; and those of which it cannot tell whether git wrote them or you.
 
 Where one of these kept the run from cleaning up anywhere, and a later run can, the report is short: what is in the way, and `Next:` with what to do before you run the command again. The checks, the resume pointers and the next command come with that run.
 

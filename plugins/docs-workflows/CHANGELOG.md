@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.62.0] — 2026-12-24
 
-Install with `workflows-core` 1.140.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.142.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
@@ -16,6 +16,14 @@ Install with `workflows-core` 1.140.0. Beside an older one the documentation bra
 ### Changed
 
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+
+## [1.61.4] — 2026-12-24
+
+With `workflows-core` 1.141.0; nothing breaks where one side lags.
+
+### Fixed
+
+- The switches a run names for you, back to the branch you started on or onto a new one, and those `/document` and `/release-notes` print for the specs repository, keep a file the repository ignores: git refuses and names it, where it wrote over it without a word. A push names its branch in full, which git needs beside a tag of its name. HEAD's branch is read with `git branch --show-current`, which such a tag does not change.
 
 ## [1.61.3] — 2026-12-24
 

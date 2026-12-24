@@ -5,9 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.14.3] — 2026-12-24
+
+No command changes (`workflows-core` 1.142.0). The pages say where `/workflows-core:after-merge` fits: once an Epic's pull request has merged, it brings the code checkout back to its default branch and says where no scan ran on the merged work.
+
 ## [0.14.2] — 2026-12-24
 
-No command changes (`workflows-core` 1.140.0). The pages say where `/workflows-core:after-merge` fits: once an Epic's pull request has merged, it brings the code checkout back to its default branch and says where no scan ran on the merged work.
+With `workflows-core` 1.141.0; nothing breaks where one side lags.
+
+### Fixed
+
+- `/scan`'s switch to an Epic's branch, and its fast-forward, no longer write over a file the repository ignores: git refuses, names it, and the run stops as *Cancel* does. Its fetches of the Epic's branch and of the specs repository's default branch name the branch in full, since the short name brings a tag of that name in its place.
 
 ## [0.14.1] — 2026-12-24
 

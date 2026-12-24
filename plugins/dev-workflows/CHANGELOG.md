@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [4.79.0] — 2026-12-24
 
-Install with `workflows-core` 1.140.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.142.0. Beside an older one your code is committed, pushed and put in a pull request as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
@@ -16,6 +16,16 @@ Install with `workflows-core` 1.140.0. Beside an older one your code is committe
 ### Changed
 
 - The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+
+## [4.78.3] — 2026-12-24
+
+With `workflows-core` 1.141.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **A switch or a fast-forward `/implement`, `/fix`, `/upgrade` or `/vuln` makes in your code repository no longer writes over a file the repository ignores.** A branch that had stopped tracking a local settings file, left for one that still tracks it, lost your copy without a word. git now refuses and names the file, and the run stops as on any refused switch.
+- A push names its branch in full, `refs/heads/<name>`, since git refuses the short name beside a tag of it, and so does the fetch of a unit's own branch, which brought the tag. HEAD's branch is read with `git branch --show-current`: beside a tag of its name, `/fix` and the commit step took a release branch for one named `heads/<name>`.
+- `/conformance` and `/implement` print commands that keep an ignored file and name the branch in full. `/design` takes the commit a scan read from the branch, never from a tag of its name.
 
 ## [4.78.2] — 2026-12-24
 
