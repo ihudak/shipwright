@@ -46,7 +46,7 @@ The **signal-positive** form. It answers *"which existing docs repository am I w
 choices: ["Use <the directory found>", "Use $DOCS_PATH — <path>", "Enter the documentation repository's path (you'll be prompted)", "Cancel"]
 ```
 
-No row is marked `(Recommended)`. The second stands only where `${DOCS_PATH:-/workspace/docs}` passes rung 3's test, `<path>` being its value; where it lies in the very repository found, nothing is asked, since the variable names it. *Use …* takes that directory as its rung would; *Enter the documentation repository's path* asks as rung 5 does; *Cancel* resolves nothing (next).
+No row is marked `(Recommended)`. The second stands only where `${DOCS_PATH:-/workspace/docs}` passes rung 3's test, `<path>` being its value. **Nothing is asked where `$DOCS_PATH` is set and names a directory of the same repository**, `git -C '<dir>' rev-parse --show-toplevel` printing one path for both, so that a submodule or a clone inside the directory found counts as another: the variable says which repository holds the documentation. The answer is then `$DOCS_PATH` where it passes rung 3's test, as that rung would take it, and otherwise the directory found. *Use …* takes that directory as its rung would; *Enter the documentation repository's path* asks as rung 5 does; *Cancel* resolves nothing (next).
 
 **Where *Cancel* is chosen at rung 2, 4 or 5, no repository is resolved, and the calling command takes its own stop route for that case** — the one its text states for a Cancel at this ladder (`/docs-audit` Phase 0 step 2 and `/docs-brand`'s stop route do), else its ordinary stop, its message `No documentation repository resolved.` A run handed its repository as rung 1 — as an `--inline` caller's contract requires of it — never reaches rungs 2 to 5, so never meets this Cancel.
 
@@ -89,7 +89,7 @@ One list, tested by both entry points. **It is the docs-signal list `/document` 
 
 **A script's name alone** is the one signal that says little: a directory whose only signal is a `package.json` script matching `*:start`, `*:build` or `*:lint` that does not open with `docs:`, such as an application's `web:build`. §1 asks about it at rungs 2 and 4.
 
-The set is deliberately generous. A false positive costs a question where it is a script's name alone, and otherwise shows in the line that says which rung answered; a false negative sends a command to the wrong directory, which costs a scaffold or an edit in a source tree.
+The set is deliberately generous. A false positive costs a question where it is a script's name alone, and otherwise shows in the line that says which rung answered, and at `/docs-init` it costs a refusal; a false negative sends a command to the wrong directory, which costs a scaffold or an edit in a source tree.
 
 ---
 
