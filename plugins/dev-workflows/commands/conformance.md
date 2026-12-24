@@ -488,6 +488,9 @@ the same `document:`. A Dev entry whose `[DD#k]` now names another requirement �
 after a record that never merged was discarded — is asked as any other. On a PRD run, `requirement withdrawn` and
 `orphaned` entries are listed, never asked — their decision no longer bears on a requirement — and a
 `fixed` entry is listed and recorded `resolved`, never asked: its discrepancy is gone.
+**An entry of the unit's own record at `status: resolved` whose requirement is a discrepancy again is no decided
+entry**: its decision answered a discrepancy that went away. It is asked as any other item is, on a PRD run beside the
+Dev entry its `ruling:` names, its earlier decision shown, and keeps its `[DD#n]` (`conformance-format.md` §5).
 
 **Group the discrepancies that share a cause.** Two items asked with the plain decision array below — an Epic run's, or a PRD item with no Dev entry — share a cause where each has an evidence location in **one shared location**: the same `file:line` at the same commit, or ranges of lines in one file at the same commit that overlap. A **cluster** is the items whose evidence holds one such location, never a chain of pairwise overlaps: in the order of Phase 1 (b)'s list — never the order the walk asks in, so every session forms the same clusters — each item not yet in a cluster starts one at the first of its evidence locations that another item not yet in a cluster also holds, and every later item not yet in a cluster holding that location joins it. An item joins at most one cluster, the first in that order; a cluster of two or more is asked once, and every other item is asked on its own. The cluster's location is that one shared location, as the starting item's evidence gives it (its `file:line`, or its whole range where ranges overlap) — the question names it, each entry's `shared-cause:` records it and Phase 5's follow-up names it — so one fix there settles every item of it. An item whose evidence is `evidence: none — searched …` names no location and joins no cluster; an item with a Dev entry, or a `stale` one, is always asked on its own, since each carries a decision of its own to confirm, and so is a mitigation (below), which joins no cluster.
 
@@ -611,6 +614,19 @@ deletes a requirement. Where the run folder is open (Phase 0 step 3a), nothing b
   § *Re-queuing a confirmed fix* writes where its §5 dedupe would otherwise skip it. A line that only
   a session branch carries (`workflows-core:specs-repo-git` §8) is not seen here, so it is queued
   again, and the two stand side by side once that branch merges.
+- **A fix the run still finds undone is asked for again** → where an entry of the unit's own record decided `fix-code` is
+  carried forward because this run confirmed its discrepancy again, or was at `resolved` and is decided *Fix the code*
+  again (Phase 4), look for its line in the `follow-ups.md` of the unit the line names, as checked out, at `<default-ref>`, and on a
+  `conformance/` branch that carries that unit's record, and for each line that asked for it again, the same text ending
+  `— confirmed: …`. Where one of these lines is open in a copy and ticked in none, it still asks, and nothing is queued.
+  Otherwise — each ticked, as by the run that committed a fix, or never written because the preview cancelled it — it is a
+  follow-up item for Phase 8 again: the entry's line, ending
+  `— confirmed: <KEY>/[DD#n] @ <commit7>`, `<KEY>` this record's own and `<commit7>` the first seven characters of the
+  commit its repository was traced at (`workflows-core:followup-emission` § *Re-queuing a confirmed fix*). A line a cluster
+  shares is queued once, naming its first entry. A carried-forward entry's `effect:` stays as it is, and the report marks
+  the entry `asked for again — still found at <commit7>`: the fix is not in that commit, or did not hold. **Never for what
+  the PE overruled**: on an Epic run, an entry holding `superseded-by:`, or whose line a `withdraws:` of the PRD folder's
+  record holds, read as `${CLAUDE_PLUGIN_ROOT}/references/followup-readback.md` §1 reads one, is asked for by nobody.
 - **Amend the document on a design's `[DT#N]`** → no note on either run, a PRD run confirming an Epic run's proposal included; its `effect:` is `conformance-format.md` §3's, naming `/dev-workflows:design <KEY>`.
 - **Amend the document — on a PRD run**, a `[DT#N]` aside → add a `- [ ]` note under an `## Engineering review` heading
   (created at the end of the document where it has none) on the document holding the requirement —
@@ -639,7 +655,8 @@ deletes a requirement. Where the run folder is open (Phase 0 step 3a), nothing b
   `follow-up proposed: `, verbatim, from whichever copy of its record this run read — the
   Dev's branch included — one field per line, whether or not this run can tick it. Then withdraw it
   per `workflows-core:followup-emission` § *Withdrawing a follow-up* wherever the checkout's
-  `follow-ups.md` holds the line, with the reason `(requirement withdrawn)` or `(orphaned)` where one
+  `follow-ups.md` holds the line, or that line asked for again by its own record's run
+  (`— confirmed: <that record's key>/[DD#n] @ <commit7>`), with the reason `(requirement withdrawn)` or `(orphaned)` where one
   applies. A line the checkout does not hold yet — on a Dev's unmerged branch, or a session branch
   (`workflows-core:specs-repo-git` §8) — is named in the report: the read-back of `/dev-workflows:fix` and `/dev-workflows:implement`
   skips it by its `withdraws:` (their Phase 1) until a later PRD run ticks it, once the checkout holds
@@ -662,6 +679,10 @@ deletes a requirement. Where the run folder is open (Phase 0 step 3a), nothing b
   brings it.
 - **A `stale` entry the PE marks resolved, and every `fixed` entry** → `resolved` on the PRD record's
   entry, ruling `resolved <EPIC-KEY>/[DD#k]`.
+- **A `fix-code` entry this run marks `resolved`** — this record's own, or on a PRD run an Epic's `fixed` one — → its line,
+  and that line ending `— confirmed: …`, is ticked wherever the checkout's `follow-ups.md` holds it open, with nothing added
+  (`${CLAUDE_PLUGIN_ROOT}/references/followup-readback.md` §5): the fix may have been committed by hand, or its tick may
+  not have reached this checkout. A line a cluster shares is ticked only once no entry that carries it still asks for its fix.
 
 **Where each threat stands** is worked out here, once, on a `traced` run alone, from what this run holds — no state is asked about.
 
@@ -709,7 +730,7 @@ line `/dev-workflows:fix` and `/dev-workflows:implement` print, always have an e
 
 **The snapshot — where the run folder is open** (Phase 0 step 3a). Before this phase writes anything, compose what it writes and what Phases 5.5 to 7 take from it, and write each file with `put <folder> 'scratch/p5/<name>' --from -` (`workflows-core:run-folder` §5), in this order, `report.md` last since it stands for the whole snapshot:
 1. `conformance.md` — `_conformance.md` whole, exactly as *Write `_conformance.md`* writes it, before *Then accept into it* adds its links, its `At:` the `started_at` Phase 0 step 3a carries;
-2. `writes.md` — each other write this phase makes, one line each, in the order the bullets above make them, each path relative to `$SPECS_PATH`: `supersede <the Epic record's path> <its [DD#k]> <the superseded-by value>` for each mark; `note <n> <the document's path> <the note's line, as appended>` for each `## Engineering review` note, `<n>` counting the notes from `1`; and `withdraw <the follow-ups.md path> <the line, as the checkout holds it> <the suffix its tick appends>` for each follow-up withdrawn and each `withdraws:` line ticked;
+2. `writes.md` — each other write this phase makes, one line each, in the order the bullets above make them, each path relative to `$SPECS_PATH`: `supersede <the Epic record's path> <its [DD#k]> <the superseded-by value>` for each mark; `note <n> <the document's path> <the note's line, as appended>` for each `## Engineering review` note, `<n>` counting the notes from `1`; `withdraw <the follow-ups.md path> <the line, as the checkout holds it> <the suffix its tick appends>` for each follow-up withdrawn and each `withdraws:` line ticked; and `tick <the follow-ups.md path> <the line, as the checkout holds it>` for each line of an entry marked `resolved`;
 3. `followups.md` — each `fix-code` item Phase 8 persists, one line each: its line, then the folder and the key of the unit it names;
 4. `handoff.md` — `class:` and the class Phase 6 presents, `gated — stopping` or `advisory`; then `above:` and the lines Phase 6 prints above its array that this phase's decisions settle — the `withdraws:` line, the `/dev-workflows:ready` line and the `/product-workflows:create-ard` line, each where Phase 6 prints it, in the order it prints them; then `body_facts:` and Phase 6's `body_facts`, save the maintenance edits Phase 5.5 adds, one per line;
 5. last, `report.md` — Phase 7's report from its `### Scope` section to its end, as Phase 7 prints it, that section made of the inventory's `report:` and the verdicts' `## Not traced`, save `### Phase handoff`, `### Pre-handoff maintenance (Phase 5.5)`, `### Next step` and `### Context hygiene`, each written as its heading alone, for Phase 7 to fill, and save each path under the specs repository, written `@@SPECS_PATH@@/<its path relative to $SPECS_PATH>` (Phase 0 step 3a); then, where the verdicts' `## Notices` hold any, `Untrusted-content notices:` and each notice, verbatim, on its own line.
@@ -719,7 +740,7 @@ From here on every later step reads what it takes from Phases 1 to 5 from these 
 **Guarded, where the run folder is open** (Phase 0 step 3a). Each write of this phase is made from the snapshot, never composed again, and each is an effect (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`), made in this order, so a resumed run makes none twice — a `done` effect is skipped:
 - **`p5-supersede`**, where `writes.md` holds a `supersede` line — every mark: `none` → `effect <folder> p5-supersede start`; each mark, as the bullets above write it — an overrule's, and that of an overrule held back that this run, a later PRD run, applies; `effect <folder> p5-supersede done`. `started` — an earlier session began the marks and never recorded their end → each mark again, save one whose entry already carries that `superseded-by:` value; then `done`.
 - **`p5-note-<n>`**, for each `note` line, `<n>` its number — that note alone: `none` → `effect <folder> p5-note-<n> start`; the note appended, under an `## Engineering review` heading made at the end of its document where it has none, and a `specification.md`'s header set as *Amend the document* says; `effect <folder> p5-note-<n> done`. `started` → append it only where the document holds no line equal to the note's — which names its `<KEY>/[DD#n]`, so stands for this note alone — and set that header again, then `done`.
-- **`p5-withdraw`**, where `writes.md` holds a `withdraw` line — every withdrawal and tick: `none` → `effect <folder> p5-withdraw start`; each, wherever the checkout's `follow-ups.md` holds its line open (`workflows-core:followup-emission` § *Withdrawing a follow-up*); `effect <folder> p5-withdraw done`. `started` → each again: a line an earlier session ticked is no longer open, so none is ticked twice; then `done`.
+- **`p5-withdraw`**, where `writes.md` holds a `withdraw` or a `tick` line — every withdrawal and tick: `none` → `effect <folder> p5-withdraw start`; each, wherever the checkout's `follow-ups.md` holds its line open (`workflows-core:followup-emission` § *Withdrawing a follow-up*); `effect <folder> p5-withdraw done`. `started` → each again: a line an earlier session ticked is no longer open, so none is ticked twice; then `done`.
 - **`p5-record`** — the record, then its links: `none` → `effect <folder> p5-record start`; `command cat -- "<folder>/scratch/p5/conformance.md" >| "$SPECS_PATH/<unit_folder>/_conformance.md"`, `<unit_folder>` the inventory's; then *Then accept into it*, its check file `<folder>/<the inventory's lineage_check>`, where that names one; `effect <folder> p5-record done`. A redirection, never a copy, so the file takes the session's umask, or keeps its own mode, never `put`'s `0600`; `>|` overrides `noclobber`. `started` → write it again and accept again, which leaves the same bytes and links whatever that session left; then `done`. `done` → skip it, so a resumed run never writes over a record an earlier session wrote and, it may be, handed off.
 
 Where the run folder is unavailable, each write is made as above, unguarded.
@@ -870,7 +891,7 @@ Emit the terminal report:
 [only where `threat_input` is not `none` — or omit: the record's `Threats:` line, then the line Phase 5's *A run that could not read every source holds none back* gives, where it gives one, then, in one flat list, each line of its `## Threats` whose state is not `verified` or `accepted`, each ending with its owner's route, as the *Next step* below gives it — a line Phase 5 found answered already (*Answered already*) giving `answered by the architect <date> — /product-workflows:create-ard puts it again once what sent it back changes` in place of the architect's route for its being sent back, every other route it takes standing, the PA's for an accepted part `review due` among them]
 
 ### Discrepancies
-[each [DD#n]: requirement, verdict, what shipped, decision and status — each entry of a cluster marked with the cluster's shared location and its other [DD#n]s, and whether the cluster was decided whole or split; carried-forward entries marked so, and on a PRD run each of a unit traced under *Trace anyway* — an Epic, or the PRD itself where it has no Epic folder — marked as traced where its merge was not shown]
+[each [DD#n]: requirement, verdict, what shipped, decision and status — each entry of a cluster marked with the cluster's shared location and its other [DD#n]s, and whether the cluster was decided whole or split; carried-forward entries marked so, each `fix-code` entry whose fix is asked for again marked as Phase 5 says, and each `resolved` one with its follow-up ticked; and on a PRD run each of a unit traced under *Trace anyway* — an Epic, or the PRD itself where it has no Epic folder — marked as traced where its merge was not shown]
 
 ### Dev's entries — PRD run only
 [every Epic entry with the PE's ruling and its flag, or as not traced, the listed-only ones included; each entry this run could not mark because an unmerged `conformance/` branch carries that Epic's newer record — read from that branch, or overruled on the merged copy under *Use the merged record instead* — and each follow-up line the checkout does not hold yet, naming the branch it is on where known: a later PRD run applies each held-back overrule once no `conformance/` branch carries that Epic's record, and ticks each such line once the checkout holds it — its `withdraws:` field keeps `/dev-workflows:fix` and `/dev-workflows:implement` from building it meanwhile; each held-back ruling a later run found on a reused `[DD#k]` naming another requirement, as not applied; each confirmed `fix-code` entry whose follow-up line the checkout lacks but a `conformance/` branch holds open, beside that branch, as queued nothing because the line arrives with that branch (Phase 5); omit on an Epic run]

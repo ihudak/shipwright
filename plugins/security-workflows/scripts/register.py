@@ -58,7 +58,9 @@ for the register (or, as already_recorded with recorded_on, that this register o
 branch holds the scan already) -- new findings, findings reported again (each finding carrying a reported
 plugin ID, with history: whether the scan's commit comes before the finding's last-seen commit, so the
 sighting moves nothing), possibly-same matches to confirm (each with its candidates, those the match would
-move nothing for as history, and the fixed ones it would reopen as reopens), as recheck the false positives and
+move nothing for as history, the fixed ones it would reopen as reopens, and the fixing ones it would show unfixed as
+still), as still_reported the fixing findings it reports again, each with the unit whose open follow-up line asks for
+the fix as queued, or null, as recheck the false positives and
 accepted risks reported again where git does not show the very code judged, as copies the findings that share such a block where fewer copies of it stand now, for a person to say which
 is fixed, findings a covering scan closes
 (auto: a fixing finding whose last-seen commit the scan descends from, in a file where the scan reports nothing
@@ -80,7 +82,8 @@ seen off the default branch, any commit of --default-ref outside the sighting's 
 later but whether the
 file changed, or is there, cannot be told (no blob recorded, and one of the two commits absent; or a folder's tree
 this partial clone has not fetched) -- plus the open
-findings, as pending_fix each finding at fix -- which has no follow-up written -- and, given --followups, the
+findings, as pending_fix each finding at fix -- which has no follow-up that still asks -- each still reported that no
+open line of a unit's follow-ups.md asks for, and, given --followups, the
 --unit's follow-ups.md, each fixing finding no task line there, open or ticked and naming the register's
 repository, carries under a number held for it or as its own line, as its run wrote it, save a finding the scan
 closes or proposes fixed, the accepted risks past their review-by date, as renumbered the moves no run record holds
@@ -154,6 +157,7 @@ import ntpath
 import os
 import posixpath
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -220,11 +224,12 @@ WHY = {
     "near": "it is the same kind of flaw within 10 lines of code a person judged",
 }
 TASK_RE = re.compile(r"^\s*- \[[ xX]\] ", re.ASCII)  # a follow-ups task line, open or ticked
+UNIT_RE = re.compile(r"`/dev-workflows:(?:fix|implement) ([A-Z][A-Z0-9_]*(?:-\d+)+)`", re.ASCII)  # the run a line asks for
 REPO_RE = re.compile(r"repository `([^`]*)`")
 SEC_RE = re.compile(r"\[SEC#(\d+)\]", re.ASCII)
 PATCH_RE = re.compile(r"^F\d+\.patch\Z", re.ASCII)
 SAFE_PATH_RE = re.compile(r"^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*\Z", re.ASCII)
-LINKS = ("followup", "patch", "fixed_in_scan")
+LINKS = ("followup", "patch", "fixed_in_scan", "still_reported")
 SCAN_KEYS = ("folder", "id", "commit", "date", "base", "mode", "scope", "effort", "verified", "dirty", "counted", "complete",
              "covering", "id_version")
 # git-read.py adds what makes a read inert. git refuses GIT_LITERAL_PATHSPECS beside another of its kind.
@@ -874,13 +879,16 @@ def _uncovered(scan, path):
 
 # ---- follow-up lines ----
 
-def _followup_line(n, cwe, path, line, patch, repo_name, unit, untested=False):
-    """A follow-up line (with a unit) or a /fix prompt line (without), from structured fields only."""
+def _followup_line(n, cwe, path, line, patch, repo_name, unit, untested=False, still=None):
+    """A follow-up line (with a unit) or a /fix prompt line (without), from structured fields only. `still` is the commit a
+    scan found the flaw at again after its fix was queued: naming it tells the line from the one that is ticked."""
     loc = ("`%s:%d`" % (path, line)) if SAFE_PATH_RE.match(path) else "the location register.md records"
     cwe = cwe if CWE_RE.match(cwe) else "CWE unknown"
     start = (", starting from `%s`" % patch) if patch else ", with no patch from the scan"
     if patch and untested:
         start += " (verified on review only: no test in the project's suite exercises it)"
+    if isinstance(still, str) and COMMIT_RE.match(still):
+        start += ", still reported at `%s`" % still[:7]
     if unit:
         return ("- [ ] Run `/dev-workflows:fix %s` from repository `%s`: fix [SEC#%d] (%s) at %s%s"
                 " — raised by /security-workflows:scan" % (unit, repo_name, n, cwe, loc, start))
@@ -1144,7 +1152,8 @@ def _apply(specs, slug, st, r, num, canon, by_origin):
             # /dev-workflows:fix form, with the finding's number now -- so a line an earlier release built as a
             # /dev-workflows:implement line comes back in /fix form; it names the register's slug, which is what
             # /security-workflows:scan passes as --repo-name.
-            links["followup"] = _followup_line(g["id"], g["cwe"], g["path"], g["line"], links.get("patch"), st["repo"], unit)
+            links["followup"] = _followup_line(g["id"], g["cwe"], g["path"], g["line"], links.get("patch"), st["repo"], unit,
+                                               still=links.get("still_reported"))
         # An older record marks no false positive as upheld or not, and asked a judgement again only on a match.
         upheld = _same_evidence(g, d) and d.get("upheld", d["origin"] not in {
             e["origin"] for e in (r.get("matched", []) if scan else []) if not e.get("history")})
@@ -1170,6 +1179,8 @@ def _apply(specs, slug, st, r, num, canon, by_origin):
                 g["links"].pop(k, None)
         if d["status"] == "fix":
             g["links"].pop("followup", None)  # a finding to fix has no follow-up written: a cancelled line was not
+            if "still_reported" in links:
+                g["links"].pop("patch", None)  # the fix that did not hold
         g["links"].update(links)
         g["history"].append({"status": d["status"], "at": r["at"], "by": r["by"], "reason": d.get("reason", ""),
                              "evidence": d.get("evidence", ""), "role": r.get("role"), "run": seq, "links": links})
@@ -1383,6 +1394,28 @@ def _carried(path, slug):
     return out, tasks
 
 
+def _open_lines(specs, slug, more=None):
+    """[(task, numbers, unit)] of the lines a /fix or an /implement would read back: each open task line of a follow-ups.md
+    among the units' folders, or of `more`, that names repository `slug` and the unit whose run it asks for. A line ticked in
+    one copy and open in another is ticked. A file that cannot be read holds none: a row then asks for its line again."""
+    paths = [os.path.join(d, "follow-ups.md") for top in ("specifications", "specs", "vis")  # specs-repo-git section 2.1's roots
+             for d, _, names in os.walk(os.path.join(specs, top)) if "follow-ups.md" in names]
+    lines, ticked = {}, set()
+    for path in paths + ([more] if more else []):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        for line in filter(TASK_RE.match, text.splitlines()):
+            unit = UNIT_RE.search(line)
+            if not line.lstrip().startswith("- [ ]"):
+                ticked.add(_task(line))
+            elif unit and slug in REPO_RE.findall(line):
+                lines[_task(line)] = ({int(n) for n in SEC_RE.findall(line)}, unit.group(1))
+    return [(task, *rest) for task, rest in lines.items() if task not in ticked]
+
+
 def _own_lines(recs, canon):
     """Each finding's own follow-up line as the run that recorded it wrote it, by the origin canon names the finding by:
     the links.followup of the latest decision that carries one, cleared where a later decision returns the finding to
@@ -1417,6 +1450,8 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
     recs = records(specs, slug)
     st = _replay(specs, slug, recs)
     fs = st["findings"]
+    _, canon, _, _, _, numbers_of, _ = _numbering(recs)
+    line_of = _own_lines(recs, canon)
     # Run records another branch holds and this checkout lacks: their numbers are taken already, and so is every
     # number their merge will move a finding to. Number them with this checkout's, as the replay will, and with the
     # record this run's commit writes: it holds the checkout's moves no record holds yet, in its renumbered, and sorts
@@ -1438,7 +1473,8 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
            "scan": None, "already_recorded": False, "recorded_on": None, "id_version_changed": False,
            "new": [], "again": [], "possibly_same": [], "closable": [], "not_reported": [], "not_judged": [], "reopen": [],
            "recheck": [], "copies": [],
-           "gone": [], "unverifiable": [], "open": [], "pending_fix": [], "review_due": [], "unconfirmed": []}
+           "gone": [], "unverifiable": [], "open": [], "still_reported": [], "pending_fix": [], "review_due": [],
+           "unconfirmed": []}
     ordered = [fs[k] for k in sorted(fs)]
     if scan_folder:
         meta, found = load_scan(os.path.join(regdir(specs, slug), "scans", scan_folder))
@@ -1460,12 +1496,23 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
         # sighting; a fixed finding reported again is reopened unless the sighting is history for it or comes before
         # the commit of the scan that closed it. A recorded commit this clone lacks is passed over.
         closed_at = {s["id"]: s["commit"] for s in st["scans"]}
-        hist = {}
+        hist, asked_for = {}, _open_lines(specs, slug, followups)
 
         def history(g):
             if g["id"] not in hist:
                 hist[g["id"]] = _before(read, sha, g["last_seen"].get("commit"))
             return hist[g["id"]]
+
+        def still(g):
+            """Whether this scan comes after the last sighting of a finding whose fix is queued: reported here, its fix is
+            not in the scanned commit, or did not hold."""
+            last = g["last_seen"]["commit"]
+            return g["status"] == "fixing" and not sha.startswith(last) and _later(read, g, sha, default_sha) is not False
+
+        def queued(g):
+            """The unit whose open follow-up line asks for a finding's fix, or None."""
+            mine, line = numbers_of.get(g["origin"], {g["id"]}), _task(line_of.get(g["origin"]))
+            return next((key for task, numbers, key in asked_for if numbers & mine or task == line), None)
 
         def reopens(g):
             return g["status"] == "fixed" and not history(g) and not _before(
@@ -1567,6 +1614,7 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
                     entry["why"] = f["why"] or WHY["same" if entry["unchanged"] else "near"]
                 entry["history"] = [g["id"] for g in cands if history(g)]
                 entry["reopens"] = [g["id"] for g in cands if reopens(g)]
+                entry["still"] = [{"id": g["id"], "queued": queued(g)} for g in cands if still(g)]
                 out["possibly_same"].append(entry)
             else:
                 entry["suggested"] = "fix" if f["severity"] in ("CRITICAL", "HIGH") else "open"
@@ -1663,26 +1711,29 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
                 out["closable"].append(entry)
             else:
                 out["not_reported"].append(g["id"])
-    # A fix nobody queued is offered again: a finding at fix has no follow-up written, and, given the unit's
+        copied = {c["id"] for c in out["closable"]}  # of several copies, a person says which is fixed
+        out["still_reported"] = [{"id": n, "commit": sha, "queued": queued(fs[n])}
+                                 for n in sorted({e["id"] for e in out["again"]} - copied) if still(fs[n])]
+    # A fix is offered again where a later scan still reports its finding and no open line asks for it, since the tick of
+    # a line says only that its change was committed. So is one nobody queued: a finding at fix has no follow-up written, and, given the unit's
     # follow-ups file, neither has a fixing one that no task line there carries, either under a number held for it or
     # as its own line, as its run wrote it -- a run cut off between its commit and the follow-up write. After a
     # collision a line under a number held for another finding may name either finding: it stands for this one only
     # where it is that own line, written with the number the finding had then and not corrected yet. A finding this
     # scan closes, or proposes fixed, is no fix to queue: its closure answers it.
-    carried, tasks, held, own = None, set(), {}, {}
-    if followups is not None:
-        carried, tasks = _carried(followups, slug)
-        _, canon, _, _, _, held, _ = _numbering(recs)
-        own = _own_lines(recs, canon)
+    carried, tasks = _carried(followups, slug) if followups is not None else (None, set())
+    failed = {e["id"] for e in out["still_reported"] if e["queued"] is None}
     closing = {c["id"] for c in out["closable"] + out["gone"]}
     for g in ordered:
-        if unit is not None and unit not in g["units"]:
+        if g["id"] in failed:
+            out["pending_fix"].append(g["id"])
+        if g["id"] in failed or unit is not None and unit not in g["units"]:
             continue
         if g["status"] in ("open", "reopened"):
             out["open"].append(g["id"])
         if g["id"] not in closing and (g["status"] == "fix" or (
-                g["status"] == "fixing" and carried is not None and not held.get(g["origin"], {g["id"]}) & carried
-                and _task(own.get(g["origin"])) not in tasks)):
+                g["status"] == "fixing" and carried is not None and not numbers_of.get(g["origin"], {g["id"]}) & carried
+                and _task(line_of.get(g["origin"])) not in tasks)):
             out["pending_fix"].append(g["id"])
         if g["status"] == "accepted-risk" and g.get("review_by") and g["review_by"] < today:
             out["review_due"].append(g["id"])
@@ -1879,6 +1930,12 @@ def _match_reopens(p, m):
     return m["id"] in next(e for e in p["possibly_same"] if e["plugin_id"] == m["plugin_id"]).get("reopens", [])
 
 
+def _match_still(p, m):
+    """Whether a confirmed match shows a fix that did not hold, and that no open line asks for: its row's still names it."""
+    row = next(e for e in p["possibly_same"] if e["plugin_id"] == m["plugin_id"])
+    return {"id": m["id"], "queued": None} in row.get("still", [])
+
+
 def _same_evidence(g, d):
     """Whether a decision holds a false positive to the evidence it stands on, as a confirmation does."""
     return g["status"] == d["status"] == "false-positive" and d.get("evidence") == g["history"][-1]["evidence"]
@@ -1944,6 +2001,15 @@ def commit(specs, slug, p, dec, by, kind, unit, at, role="sec", repo_name=None, 
             again = [{k: v for k, v in e.items() if k != "guess"} if any(e["id"] in ids for ids in c["slots"]) else e for e in again]
     p = dict(p, again=again)
     auto = []
+    # A fix that did not hold goes back to fix, where every run offers it, until a person decides it.
+    for n in [e["id"] for e in p.get("still_reported", []) if e["queued"] is None] + [m["id"] for m in matched if _match_still(p, m)]:
+        links = {"still_reported": scan["commit"]}
+        if of(n) not in decided:
+            auto.append(_auto(n, of(n), "fix", "still reported by scan %s, at %s: its fix is not in that commit, or did not hold"
+                              % (scan["id"], scan["commit"][:7]), links))
+        for d in user:
+            if d["origin"] == of(n) and d["status"] == "fix":
+                d["links"].update(links)
     for e in p.get("recheck", []):
         if of(e["id"]) not in decided:
             auto.append(_auto(e["id"], of(e["id"]), "open", "the judgement no longer stands, by scan %s: %s" % (scan["id"], e["why"])))
@@ -1973,7 +2039,7 @@ def commit(specs, slug, p, dec, by, kind, unit, at, role="sec", repo_name=None, 
     if repo_name is not None:
         for d, line, patch in _followups(specs, slug, p, st, allocated, matched, user, repo_name, unit):
             lines.append(line)
-            links = {"followup": line}
+            links = dict({k: v for k, v in d["links"].items() if k == "still_reported"}, followup=line)
             if patch:
                 links["patch"] = patch
             user.append(_auto(d["id"], d["origin"], "fixing", "follow-up written", links))
@@ -2034,7 +2100,7 @@ def _followups(specs, slug, p, st, allocated, matched, user, repo_name, unit):
     info = {g["origin"]: (g["cwe"], g["path"], g["line"], None) for g in st["findings"].values()}
     # A finding this record reopens keeps no patch: the one recorded before the reopen is the fix that regressed.
     reopened = {origins[n] for n in p["reopen"]} | {m["origin"] for m in matched if _match_reopens(p, m)}
-    kept = {g["origin"]: g["links"].get("patch") for g in st["findings"].values() if g["origin"] not in reopened}
+    kept = {g["origin"]: g["links"] for g in st["findings"].values() if g["origin"] not in reopened}
     for e in p["again"]:
         info[origins[e["id"]]] = (e["cwe"], e["path"], e["line"], e["fid"])
     new = {e["plugin_id"]: e["origin"] for e in allocated + matched}
@@ -2051,7 +2117,12 @@ def _followups(specs, slug, p, st, allocated, matched, user, repo_name, unit):
             rel = "security/%s/scans/%s/patches/%s.patch" % (slug, p["scan"]["folder"], fid)
             if os.path.isfile(os.path.join(specs, rel)):
                 patch = rel
-        old = kept.get(d["origin"])
+        # Nor does one still reported after its fix: that patch did not hold.
+        old, still = kept.get(d["origin"], {}).get("patch"), kept.get(d["origin"], {}).get("still_reported")
+        if "still_reported" in d["links"]:
+            old, still = None, d["links"]["still_reported"]
+        elif still:
+            d["links"]["still_reported"] = still
         if patch is None and isinstance(old, str):
             # This scan made no patch for it: the one a run recorded for it before -- a fix whose line the preview
             # cancelled, or whose run was cut off before writing it, never reopened since -- still names the fix. It is
@@ -2061,7 +2132,7 @@ def _followups(specs, slug, p, st, allocated, matched, user, repo_name, unit):
                     and parts[4] == "patches" and PATCH_RE.match(parts[5]) and os.path.isfile(os.path.join(specs, old)):
                 patch = old
         untested = bool(patch) and _patch_untested(specs, patch)
-        out.append((d, _followup_line(d["id"], cwe, path, line, patch, repo_name, unit, untested), patch))
+        out.append((d, _followup_line(d["id"], cwe, path, line, patch, repo_name, unit, untested, still), patch))
     return out
 
 
@@ -3015,6 +3086,219 @@ def case_fixing_finding_whose_line_was_never_written_is_offered_again(tmp):
     r = subprocess.run([sys.executable, "-I", me, "plan", "--specs", specs, "--slug", "code", "--repo", repo, "--unit",
                         "ACME-1-01", "--followups", os.path.join(specs, "none.md")], capture_output=True, text=True)
     assert r.returncode == 0 and json.loads(r.stdout)["pending_fix"] == [1], (r.stdout, r.stderr)
+
+
+def _queue(tmp, name, unit="ACME-1-01", patch=False):
+    """A finding of src/a.py:10 with its fix queued by a scan of c1, its line open in its unit's follow-ups.md where it has one."""
+    specs, repo, c1 = _setup(os.path.join(tmp, name))
+    _scan(specs, "s1", c1, [_aa(10)])
+    if patch:
+        _wf(specs, "security/code/scans/s1/patches/F1.patch", "diff\n")
+    res = commit(specs, "code", plan(specs, "code", repo, "s1", unit, "2026-10-16"),
+                 {"decisions": [{"target": "plugin:v3:aa", "status": "fix"}]}, "Dev", "scan", unit, "2026-10-16T08:00:00Z", "dev", "code")
+    if unit:
+        _lines_of(specs, res["followups"][0])
+    return specs, repo, c1, res["followups"][0]
+
+
+def _lines_of(specs, *lines, unit="ACME-1-01"):
+    _wf(specs, "specifications/PRD-ACME-1-x/EPIC-%s-y/follow-ups.md" % unit, "# Follow-ups\n\n" + "".join(each + "\n" for each in lines))
+
+
+def _tick(line):
+    return line.replace("- [ ]", "- [x]", 1)
+
+
+def _still(specs, repo, folder, unit="ACME-1-01", dec=None, **kw):
+    """(what the plan says of [SEC#1], what the run then built) for a scan, or a triage, that names no file of follow-ups."""
+    p = plan(specs, "code", repo, folder, unit, "2026-10-16", **kw)
+    _AT[0] += 1
+    at = (datetime.datetime(2026, 10, 16, 9) + datetime.timedelta(minutes=_AT[0])).strftime("%Y-%m-%dT%H:%M:%SZ")
+    res = commit(specs, "code", p, dec or {}, "Dev", "scan" if folder else "triage", unit, at, "dev", "code")
+    return p["still_reported"], p["pending_fix"], res["followups"]
+
+
+def case_a_fix_that_did_not_hold_is_asked_for_again(tmp):
+    """The tick of a follow-up says its change was committed; a later scan that still reports the finding asks for it again."""
+    fix, later = {"decisions": [{"target": "id:1", "status": "fix"}]}, {}
+    for unit in ("ACME-1-01", None):  # a run on the unit's key, and one on the repository's path
+        specs, repo, c1, first = _queue(tmp, "a%s" % unit, patch=True)
+        assert "starting from" in first
+        c2 = _change(repo, "src/b.py", "x = 2\n")
+        _scan(specs, "s2", c2, [_aa(10)])
+        assert _still(specs, repo, "s2", unit) == ([{"id": 1, "commit": c2, "queued": "ACME-1-01"}], [], []), "its line is open"
+        _lines_of(specs, _tick(first))
+        _scan(specs, "s2b", c2, [_aa(10)])
+        assert _still(specs, repo, "s2b", unit) == ([], [], []), "a second scan of that commit says nothing of what was committed since"
+        assert _still(specs, repo, None, unit) == ([], [], []) and _state(specs)[1]["status"] == "fixing"
+        c3 = _change(repo, "src/b.py", "x = 3\n")
+        _scan(specs, "s3", c3, [_aa(10)])
+        assert _still(specs, repo, "s3", unit) == ([{"id": 1, "commit": c3, "queued": None}], [1], [])
+        g = _state(specs)[1]
+        assert (g["status"], g["links"]) == ("fix", {"still_reported": c3}), "undecided, it waits, without the patch that did not hold"
+        assert c3[:7] in g["history"][-1]["reason"]
+        for u in (unit, None):  # and every run offers it, a triage without a scan among them
+            assert plan(specs, "code", repo, None, u, "2026-10-16")["pending_fix"] == [1]
+        _, _, (line,) = _still(specs, repo, None, unit, fix)
+        assert ", with no patch from the scan, still reported at `%s`" % c3[:7] in line, line
+        assert line.startswith("- [ ] Run `/dev-workflows:fix ACME-1-01`" if unit else "Fix [SEC#1]") and _task(line) != _task(first)
+        assert _state(specs)[1]["links"]["followup"] == line and _state(specs)[1]["status"] == "fixing"
+        # Decided at once, with a patch of this scan's own, and once more after that one did not hold either.
+        if unit:
+            _lines_of(specs, _tick(first), _tick(line))
+        c4 = _change(repo, "src/b.py", "x = 4\n")
+        _scan(specs, "s4", c4, [_aa(10)])
+        _wf(specs, "security/code/scans/s4/patches/F1.patch", "diff\n")
+        still, pending, (again,) = _still(specs, repo, "s4", unit, fix)
+        assert (still[0]["queued"], pending) == (None, [1])
+        assert "starting from `security/code/scans/s4/patches/F1.patch`, still reported at `%s`" % c4[:7] in again, again
+        rebuild(specs, "code")
+        _lines_of(specs, _tick(first), _tick(line), again) if unit else None
+        _scan(specs, "s5", _change(repo, "src/a.py", "fixed\n"), [])
+        assert _still(specs, repo, "s5", unit)[:2] == ([], []) and _state(specs)[1]["status"] == "fixed", "a fix that held closes it"
+        _scan(specs, "s6", _change(repo, "src/b.py", "x = 6\n"), [_aa(10)])
+        assert _still(specs, repo, "s6", unit) == ([], [], []) and _state(specs)[1]["links"] == {}, "reopened, it starts afresh"
+        _, _, (new,) = _still(specs, repo, None, unit, fix)
+        assert "still reported" not in new, new
+
+
+def case_what_is_no_word_on_a_fix_asks_for_nothing(tmp):
+    aside = lambda repo, at: _g(repo, "checkout", "-q", "-B", "aside", at) or _change(repo, "src/z.py", "z = 1\n", "aside")
+    # A commit that is not later than the last sighting holds no fix made after it.
+    specs, repo, c1, first = _queue(tmp, "aside")
+    c2 = _change(repo, "src/b.py", "x = 2\n")
+    _scan(specs, "s2", c2, [_aa(10)])
+    _still(specs, repo, "s2")
+    _lines_of(specs, _tick(first))
+    _scan(specs, "s3", aside(repo, c1), [_aa(10)])
+    assert _still(specs, repo, "s3")[:2] == ([], []) and _state(specs)[1]["status"] == "fixing"
+    # One before it is history, and a finding a person judged, or decided later, is asked by its own row.
+    specs, repo, c1, first = _queue(tmp, "history")
+    c2 = _change(repo, "src/b.py", "x = 2\n")
+    _scan(specs, "s2", c2, [_aa(10)])
+    _still(specs, repo, "s2")
+    _lines_of(specs, _tick(first))
+    _scan(specs, "s3", c1, [_aa(10)])
+    assert _still(specs, repo, "s3")[:2] == ([], [])
+    specs, repo, c1, first = _queue(tmp, "open")
+    _run(specs, repo, None, {"decisions": [{"target": "id:1", "status": "open"}]}, kind="triage")
+    _scan(specs, "s2", _change(repo, "src/b.py", "x = 2\n"), [_aa(10)])
+    p = plan(specs, "code", repo, "s2", "ACME-1-01", "2026-10-16")
+    assert (p["still_reported"], p["pending_fix"], p["open"]) == ([], [], [1])
+
+
+def case_which_line_still_asks_for_a_fix(tmp):
+    """The lines a /fix or an /implement would read back, in whatever unit's file, and no other."""
+    specs, repo, c1, first = _queue(tmp, "x")
+    c2 = _change(repo, "src/b.py", "x = 2\n")
+    _scan(specs, "s2", c2, [_aa(10)])
+
+    def queued(*lines, unit="ACME-1-01"):
+        shutil.rmtree(os.path.join(specs, "specifications"))
+        _lines_of(specs, *lines, unit=unit)
+        got = [plan(specs, "code", repo, "s2", u, "2026-10-16")["still_reported"][0]["queued"] for u in ("ACME-1-01", None)]
+        assert got[0] == got[1], got
+        return got[0]
+    assert queued(first) == "ACME-1-01"
+    assert queued(first.replace("ACME-1-01", "ACME-7-02"), unit="ACME-7-02") == "ACME-7-02", "queued for another unit"
+    assert queued(first.replace(":fix ", ":implement ")) == "ACME-1-01", "an earlier release's form"
+    assert queued(first.replace("src/a.py:10", "src/a.py:14")) == "ACME-1-01", "its number stands for it, whatever the rest says"
+    assert queued(_tick(first)) is None and queued(_tick(first) + " — done") is None and queued() is None
+    assert queued(first, _tick(first)) is None, "one line, open in one copy and ticked in the other, is done"
+    assert queued(_tick(first), first.replace("src/a.py:10", "src/a.py:14")) == "ACME-1-01", "two lines, one of them open"
+    assert queued(first.replace("`code`", "`other`")) is None and queued(first.replace("[SEC#1]", "[SEC#12]")) is None
+    assert queued("- [ ] fix [SEC#1] in repository `code` by hand") is None, "no run reads back a line that names no unit"
+    shutil.rmtree(os.path.join(specs, "specifications"))
+    _wf(specs, "vis/ACME-1-01/follow-ups.md", first + "\n")  # where an earlier release kept a unit's folder
+    assert plan(specs, "code", repo, "s2", None, "2026-10-16")["still_reported"][0]["queued"] == "ACME-1-01"
+    # A finding of a run on a path has a prompt line, which no file holds: nothing says that anyone still has it.
+    specs, repo, c1, prompt = _queue(tmp, "path", unit=None)
+    assert prompt.startswith("Fix [SEC#1]")
+    c2 = _change(repo, "src/b.py", "x = 2\n")
+    _scan(specs, "s2", c2, [_aa(10)])
+    assert _still(specs, repo, "s2", None)[:2] == ([{"id": 1, "commit": c2, "queued": None}], [1])
+
+
+def case_a_fix_that_never_reached_the_scanned_branch_is_asked_for_again(tmp):
+    """Its pull request was closed, or a rebase dropped its commit, after its line was ticked."""
+    specs, repo, c1, first = _queue(tmp, "rebased")
+    _g(repo, "checkout", "-q", "-b", "epic")
+    c2 = _change(repo, "src/b.py", "x = 2\n", "work [ACME-1-01]")
+    _scan(specs, "s2", c2, [_aa(10)])
+    _still(specs, repo, "s2", default_ref="main")
+    _change(repo, "src/a.py", "fixed\n", "the fix [ACME-1-01]")
+    _lines_of(specs, _tick(first))
+    _g(repo, "checkout", "-q", "-B", "epic", c1)  # rebased without it: the sighting's own commit is on no branch either
+    r2 = _change(repo, "src/b.py", "x = 22\n", "work [ACME-1-01]")
+    _scan(specs, "s3", r2, [_aa(10)])
+    assert _still(specs, repo, "s3", default_ref="main") == ([{"id": 1, "commit": r2, "queued": None}], [1], [])
+    # On the default branch, where the pull request never merged: asked at the second scan there, the first being later than
+    # no sighting, since the branch it was made on is no part of it.
+    specs, repo, c1, first = _queue(tmp, "closed")
+    _g(repo, "checkout", "-q", "-b", "epic")
+    _scan(specs, "s2", _change(repo, "src/b.py", "x = 2\n", "work [ACME-1-01]"), [_aa(10)])
+    _still(specs, repo, "s2", default_ref="main")
+    _change(repo, "src/a.py", "fixed\n", "the fix [ACME-1-01]")
+    _lines_of(specs, _tick(first))
+    _g(repo, "checkout", "-q", "main")
+    for k, pending in enumerate(([], [1])):
+        m = _change(repo, "src/z.py", "z = %d\n" % k, "main moves on")
+        _scan(specs, "m%d" % k, m, [_aa(10)])
+        assert _still(specs, repo, "m%d" % k, None, default_ref="main")[1] == pending, k
+    # In a clone that never held that commit too, where nothing places the last sighting.
+    specs, repo, c1, first = _queue(tmp, "lost")
+    g = _state(specs)[1]
+    far = _clone(os.path.join(tmp, "lost"), repo, "far")
+    _g(far, "checkout", "-q", "--orphan", "new")
+    o = _change(far, "src/a.py", "".join("line %d\n" % i for i in range(1, 41)), "orphan")
+    _g(far, "update-ref", "-d", "refs/heads/main")
+    lone = os.path.join(tmp, "lost", "lone")
+    _g(tmp, "clone", "-q", "--single-branch", "-b", "new", "file://" + far, lone)
+    _lines_of(specs, _tick(first))
+    _scan(specs, "s2", o, [_aa(10)])
+    p = plan(specs, "code", lone, "s2", "ACME-1-01", "2026-10-16")
+    assert not present(_open(lone), g["last_seen"]["commit"]) and p["pending_fix"] == [1], p
+
+
+def case_a_match_onto_a_fix_that_did_not_hold_asks_for_it_again(tmp):
+    """An incomplete fix changes the code round the line, and with it the ID."""
+    for k, (ticked, dec, status, lines) in enumerate(((True, None, "fix", 0), (True, "fix", "fixing", 1), (True, "open", "open", 0),
+                                                      (False, None, "fixing", 0))):
+        specs, repo, c1, first = _queue(tmp, "m%d" % k)
+        _lines_of(specs, _tick(first) if ticked else first)
+        c2 = _change(repo, "src/a.py", "".join("line %d\n" % i if i != 11 else "changed\n" for i in range(1, 41)))
+        _scan(specs, "s2", c2, [("v3:bb", "src/a.py", 10, "CWE-89", "HIGH")])
+        p = plan(specs, "code", repo, "s2", "ACME-1-01", "2026-10-16")
+        assert p["possibly_same"][0]["still"] == [{"id": 1, "queued": None if ticked else "ACME-1-01"}] and not p["pending_fix"], p
+        d = {"matches": [{"plugin_id": "v3:bb", "id": 1}], "decisions": [{"target": "id:1", "status": dec}] if dec else []}
+        res = commit(specs, "code", p, d, "Dev", "scan", "ACME-1-01", "2026-10-16T09:00:00Z", "dev", "code")
+        g = _state(specs)[1]
+        assert (g["status"], len(res["followups"])) == (status, lines), (k, g, res)
+        if dec == "fix":
+            assert "still reported at `%s`" % c2[:7] in res["followups"][0]
+        # A different finding leaves the old one as it is.
+        r = plan(specs, "code", repo, None, "ACME-1-01", "2026-10-16")
+        assert r["pending_fix"] == ([1] if status == "fix" else []), r
+
+
+def case_a_number_that_moves_keeps_what_its_line_says(tmp):
+    """The line the replay builds under a finding's new number still says where the flaw was found again."""
+    specs, repo, c1, first = _queue(tmp, "r")
+    _lines_of(specs, _tick(first))
+    c2 = _change(repo, "src/b.py", "x = 2\n")
+    _scan(specs, "s2", c2, [_aa(10)])
+    _still(specs, repo, "s2", dec={"decisions": [{"target": "id:1", "status": "fix"}]})
+    _scan(specs, "s0", c1, [("v3:zz", "src/b.py", 1, "CWE-79", "HIGH")])
+    p = plan(specs, "code", repo, "s0", None, "2026-10-16")
+    earlier = dict(p, base_id=1, next_id=1, next_seq=1)
+    other = os.path.join(tmp, "o")
+    os.makedirs(other)
+    _copy_register(specs, other, ("scans",))
+    res = commit(other, "code", dict(earlier, base_seq=1, origins={}), {}, "Dev", "scan", None, "2026-10-16T07:00:00Z", "dev", "code")
+    shutil.copy(os.path.join(other, res["record"]), os.path.join(specs, "security", "code", "runs"))
+    g = _state(specs)[2]
+    assert g["links"]["followup"].startswith("- [ ] Run `/dev-workflows:fix ACME-1-01`") and "[SEC#2]" in g["links"]["followup"]
+    assert "still reported at `%s`" % c2[:7] in g["links"]["followup"], g["links"]
 
 
 def case_a_record_hands_git_nothing_but_object_ids(tmp):
@@ -4152,7 +4436,7 @@ def case_after_a_person_named_the_fixed_copy_the_one_left_is_known(tmp):
     c3, (left, pasted) = _with(repo, 22, "B", 5, "def new():\n", "B")
     _scan(specs, "s3", c3, [_aa(left), _aa(pasted)])
     _run(specs, repo, "s3", {"decisions": [{"target": "plugin:v3:aa.3", "status": "fixing"}]})
-    assert {n: g["status"] for n, g in _state(specs).items()} == {1: "fixed", 2: "fixing", 3: "fixing"}, _state(specs)
+    assert {n: g["status"] for n, g in _state(specs).items()} == {1: "fixed", 2: "fix", 3: "fixing"}, _state(specs)
     c4, (left,) = _with(repo, 22, "B", 5, "def new():\n", FIXED)
     _scan(specs, "s4", c4, [_aa(left)])
     p = plan(specs, "code", repo, "s4", None, "2026-10-16")
@@ -4460,7 +4744,7 @@ def case_a_flaw_listed_under_another_is_a_finding_of_its_own(tmp):
     _scan(specs, "s2", c2, [b], also={1: [a]})
     p, _ = _run(specs, repo, "s2", kind="verify")
     assert [(e["id"], e["under"]) for e in p["again"]] == [(1, "F1")] and p["closable"] == [{"id": 2, "auto": True}], p
-    assert [_state(specs)[n]["status"] for n in (1, 2, 3)] == ["fixing", "fixed", "open"], _state(specs)
+    assert [_state(specs)[n]["status"] for n in (1, 2, 3)] == ["fix", "fixed", "open"], _state(specs)  # still reported: asked for again
     # An also_at that cannot be read is a place unread, never a place clean.
     path = os.path.join(specs, "security", "code", "scans", "s2", JSONL)
     rec = json.loads(open(path, encoding="utf-8").read())
@@ -5285,7 +5569,7 @@ def case_several_findings_carry_one_plugin_id(tmp):
         _copy_register(b, a)
         fs = rebuild(a, "code")["findings"]
         assert {n: (g["origin"], g["plugin_id"], g["status"]) for n, g in fs.items()} == {
-            1: ("s0:v3:aa", "v3:a2", "fixing"), 2: ("sB:v3:a2", "v3:a2", "open")}, (order, fs)
+            1: ("s0:v3:aa", "v3:a2", "fix"), 2: ("sB:v3:a2", "v3:a2", "open")}, (order, fs)
         m = _change(repo, "src/a.py", "".join("M %d\n" % i for i in range(1, 41)), "chore: m", "2026-10-15T11:00:00+00:00")
         _scan(a, "s3", m, [("v3:a2", "src/a.py", 12, "CWE-89", "HIGH")], scope=["src"])
         p = plan(a, "code", repo, "s3", None, "2026-10-16", default_ref="main")
@@ -5296,7 +5580,7 @@ def case_several_findings_carry_one_plugin_id(tmp):
         assert [(e["plugin_id"], e["id"], e["origin"]) for e in rec["again"]] == [("v3:a2", 1, "s0:v3:aa"), ("v3:a2", 2, "sB:v3:a2")]
         fs = _state(a)
         assert fs[1]["reported_by"] == ["s0", "sA", "s3"] and fs[2]["reported_by"] == ["sB", "s3"], (order, fs)
-        assert fs[1]["status"] == "fixing" and fs[2]["status"] == "open", (order, fs)
+        assert fs[1]["status"] == "fix" and fs[2]["status"] == "open", (order, fs)
         # A third branch, cut before either, rejects the same match and allocates v3:a2 as well. Its allocation gives
         # way to the earliest allocation carrying v3:a2 -- B's [SEC#2], whichever record sorts first -- never to
         # [SEC#1], which carries it through the match C rejected; and its default open has no premise there.
@@ -5308,7 +5592,7 @@ def case_several_findings_carry_one_plugin_id(tmp):
         st = rebuild(a, "code")
         fs = st["findings"]
         assert sorted(fs) == [1, 2] and st["renumbered"] == [], (order, fs, st["renumbered"])
-        assert (fs[1]["status"], fs[1]["reported_by"]) == ("fixing", ["s0", "sA", "s3"]), (order, fs[1])
+        assert (fs[1]["status"], fs[1]["reported_by"]) == ("fix", ["s0", "sA", "s3"]), (order, fs[1])
         assert (fs[2]["status"], fs[2]["reported_by"]) == ("open", ["sB", "sC", "s3"]), (order, fs[2])
         assert [h["status"] for h in fs[2]["history"]] == ["open"], "C's default open is not applied again"
 
@@ -5427,7 +5711,7 @@ def case_undone_give_way_moves_on_and_never_returns(tmp):
 def case_alias_lands_on_the_earliest_allocation_in_every_order(tmp):
     # [SEC#1] carries v3:a2 through A's confirmed match; B and C each reject that match and allocate v3:a2 as new.
     # The later of B and C gives way to the earlier allocation, never to [SEC#1], whichever order the three records
-    # sort in: C's false positive lands on the allocated finding, and [SEC#1] stays fixing.
+    # sort in: C's false positive lands on the allocated finding, and [SEC#1] stays to fix.
     fp = {"decisions": [{"target": "plugin:v3:a2", "status": "false-positive", "evidence": "src/a.py:3 guards it"}]}
     for i, (ra, rb, rc_at, dec) in enumerate((("09:00", "09:05", "09:10", fp), ("09:05", "09:00", "09:10", fp),
                                                ("09:00", "09:05", "09:03", {}))):
@@ -5455,7 +5739,7 @@ def case_alias_lands_on_the_earliest_allocation_in_every_order(tmp):
         st = rebuild(a, "code")
         fs = st["findings"]
         assert sorted(fs) == [1, 2] and st["renumbered"] == [], (i, fs, st["renumbered"])
-        assert (fs[1]["status"], fs[1]["reported_by"]) == ("fixing", ["s0", "sA"]), (i, fs[1])
+        assert (fs[1]["status"], fs[1]["reported_by"]) == ("fix", ["s0", "sA"]), (i, fs[1])
         assert fs[2]["origin"] == ("sC:v3:a2" if rc_at < rb else "sB:v3:a2"), (i, fs[2])
         assert sorted(fs[2]["reported_by"]) == ["sB", "sC"] and fs[2]["status"] == ("false-positive" if dec else "open"), (i, fs[2])
 
@@ -6801,7 +7085,11 @@ HELP = {
             " findings that hold the same ID and as place the scan's own ID, and with history: the"
             " scan comes before the finding's last sighting, and the sighting moves nothing), possibly_same (with"
             " candidates, history -- the candidates a match moves nothing for -- and reopens -- the fixed candidates a"
-            " match reopens -- and unchanged, a judged one whose very code git shows there, and why it is asked, where one is judged), recheck (each {id, why}: a false"
+            " match reopens -- and still, {id, queued} of each fixing candidate a match shows unfixed, as in still_reported,"
+            " and unchanged, a judged one whose very code git shows there, and why it is asked, where one is judged),"
+            " still_reported (each {id, commit, queued}: a fixing finding this scan, which may come after its last sighting,"
+            " reports again, and the unit whose open follow-up line asks for its fix, or null: that fix is then not in the"
+            " commit, or did not hold, and commit returns the finding to fix unless the run decides it), recheck (each {id, why}: a false"
             " positive or an accepted risk reported where git does not show the very code judged, open again unless the run"
             " decides it), copies (each {slots, gone, places}: the"
             " findings that share one block of code, how many of them are fixed, and the lines it still stands at),"
@@ -6819,7 +7107,7 @@ HELP = {
             " where this scan does not cover it); unverifiable (the findings"
             " this scan records nothing about: their last sighting cannot be"
             " placed in this clone, or the scan is later but whether the file changed, or is there, cannot be told); open,"
-            " pending_fix (each finding at fix, and with --followups each fixing finding no task line in that file"
+            " pending_fix (each finding at fix, each still_reported that no open line asks for, and with --followups each fixing finding no task line in that file"
             " carries under a number held for it or as its own line, as its run wrote it, save one the scan closes or"
             " proposes fixed), review_due, unconfirmed; origins (the origin of every [SEC#n] the plan saw). already_recorded comes with"
             " recorded_on: \"this register\", or \"another branch\" where a reserved run record holds the scan.",
