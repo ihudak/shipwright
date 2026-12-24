@@ -3651,9 +3651,57 @@
     "id": "i_put_back_stood",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if stood is not None and not os.path.lexists(full):",
+    "old": "        if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):",
     "new": "        if False:",
     "fails": "i_put_back_stood: required true"
+  },
+  {
+    "id": "i_restore_empty",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):",
+    "new": "        if stood is not None and not os.path.lexists(full):",
+    "fails": "i_restore_empty:"
+  },
+  {
+    "id": "i_restore_none",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        elif stood is None and os.path.isfile(full) and not os.path.islink(full):",
+    "new": "        elif False:",
+    "fails": "i_restore_none:"
+  },
+  {
+    "id": "i_put_back_lacks",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    git(root, \"cat-file\", \"-s\", want)",
+    "new": "    pass",
+    "fails": "i_put_back_lacks:"
+  },
+  {
+    "id": "i_move_taken",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        _brought_back(root, missing)  # a switch's",
+    "new": "        pass",
+    "fails": "i_move_taken:"
+  },
+  {
+    "id": "i_pull_taken",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        _brought_back(root, missing)  # however the call ended; after one that went through nothing is gone",
+    "new": "        pass",
+    "fails": "i_pull_taken:"
+  },
+  {
+    "id": "i_move_taken_own",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return set(nul_list(git(root, \"ls-files\", \"--deleted\", \"-z\", \"--\", \":/\", check=False)))",
+    "new": "    return set()",
+    "fails": "i_move_taken_own:"
   },
   {
     "id": "i_put_back_required",

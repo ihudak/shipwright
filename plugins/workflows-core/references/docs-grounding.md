@@ -95,7 +95,7 @@ docs grounding: OFF (<reason>)
 
 Choose the fallback form by the observed cause: a failed probe establishes no coverage result, so it never uses the no-collection/build-advice form. None of the forms above carry the off switch inline — consumer commands state it separately (e.g. "off switch: --no-docs") alongside the verbatim line, per each command's own plan/approval step.
 
-**Docs-checkout staleness.** A fresh index over a stale checkout still grounds on stale docs, and a read-only docs mount cannot be pulled from inside the container. One pure read — `git -C "$docs_root" log -1 --format=%cI`, skipped silently when the root is not a git checkout — appends the clause when the newest commit is more than **14 days** old. That threshold is shared with `${CLAUDE_PLUGIN_ROOT}/references/read-only-repos.md` §5, so the two move together.
+**Docs-checkout staleness.** A fresh index over a stale checkout still grounds on stale docs, and a read-only docs mount cannot be pulled from inside the container. One pure read — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$docs_root" log -1 --format=%cI 2>/dev/null` (`workflows-core:read-only-repos` §9), skipped silently where it exits other than 0, as when the root is not a git checkout — appends the clause when the newest commit is more than **14 days** old. That threshold is shared with `${CLAUDE_PLUGIN_ROOT}/references/read-only-repos.md` §5, so the two move together.
 
 **Shadow detection.** `qmd status` prints `Index: <path>` as its first line, which step 3.5 already parses. When that path is not the user-scope `~/.cache/qmd/index.sqlite`, a project-local `.qmd` index in the current directory is shadowing it — name that cause rather than reporting a generic miss. A `qmd init` run by hand in a working repo silently disables docs grounding, and the failure is otherwise indistinguishable from never having built an index.
 
@@ -131,7 +131,7 @@ them (`workflows-core:run-folder` §5), so a resumed run passes the same bytes. 
 by version with `--attach scratch/<prefix>-docs-grounder/docs-version.txt`, written before each
 `dispatch` call:
 - a line `commit <sha>`, `<sha>` being what `git -C "<docs_root>" rev-parse HEAD` prints, where it
-  prints one and `git -C "<docs_root>" --no-optional-locks status --porcelain -- .` prints nothing and
+  prints one and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<docs_root>' changes -- .` prints nothing and
   exits 0; otherwise a line `files`, then the blob of each markdown file under the root, from
   `(builtin cd "<docs_root>" && find . -type f -name '*.md' -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done)`;
 - then a line `index <retrieval> <documents> <vectors>`: the `retrieval` step 4 returned, and the

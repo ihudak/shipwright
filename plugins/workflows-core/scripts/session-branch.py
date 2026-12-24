@@ -487,11 +487,33 @@ def _fetch_command(root):
                "" if here else " where this clone can be written, since nothing can be stored here"))
 
 
+def _gone_before(root, args):
+    """The tracked files the work tree at <root> lacks before `git <args>`, a switch or a pull in a partial clone; None for
+    any other call, which _brought_back then leaves alone."""
+    if args[0] not in ("switch", "pull") or not os.path.isdir(root) or not partial(root):
+        return None
+    return set(nul_list(git(root, "ls-files", "--deleted", "-z", "--", ":/", check=False)))
+
+
+def _brought_back(root, missing):
+    """After a switch or a pull that failed, each file it took away put back from the index; <missing> is what
+    _gone_before gave before it. In a partial clone git removes the files the commit it goes to lacks and only then
+    fetches those that commit adds, so where origin does not answer it ends with HEAD unmoved and those files gone
+    (measured on git 2.56.1), and the next commit of the session files could take one for deleted. Their contents were
+    checked out, so nothing is fetched."""
+    if missing is not None:
+        gone = sorted(set(nul_list(git(root, "ls-files", "--deleted", "-z", "--", ":/", check=False))) - missing)
+        for i in range(0, len(gone), 500):
+            git(root, "restore", "--worktree", "--", *[":(literal)" + p for p in gone[i:i + 500]], check=False)
+
+
 def git(root, *args, env=None, data=None, check=True, settings=()):
     """git <args> at <root> as _command builds it, git's own options <settings> ahead of the subcommand; its
     CompletedProcess. NotRun where <check> and it does not exit 0, carrying the CompletedProcess as `result`. On macOS git
     composes a path ls-tree and cat-file are given: a tree can hold it decomposed, and a disk one the tree holds composed. So
-    such a path is asked for as spelled, and where that finds nothing as the clone's own setting has it."""
+    such a path is asked for as spelled, and where that finds nothing as the clone's own setting has it. A switch that
+    fails takes no file away (_brought_back)."""
+    missing = _gone_before(root, args)
     twice = args[:1] in (("ls-tree",), ("cat-file",)) and not all(a.isascii() for a in args)
     try:
         for spelled in (("-c", "core.precomposeunicode=false"), ()) if twice else ((),):
@@ -503,6 +525,8 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
     finally:
         if _may_change(args, env):
             forget()
+    if r.returncode != 0:
+        _brought_back(root, missing)  # a switch's
     if check and r.returncode != 0:
         e = NotRun("git %s: %s%s" % (" ".join(args[:2]), quoted(r.stderr), fetch_note(root, args, r)))
         e.result = r
@@ -1514,8 +1538,9 @@ def _restore(root, path, *how):
     """`git restore <how> -- <path>`: a checkout of that file, a write, so a filter driver that applies to it runs. In two
     things stricter than a restore by hand, since nobody is looking. A driver with a smudge or a process is taken as
     required: where one that is not fails, git writes what it stores, a pointer or an encrypted text, as if it were the
-    file. And where git fails with the copy that stood at <path> already removed, as it does where a required filter
-    fails, that copy is written back before NotRun is raised: a session file that is gone can read as one a run deleted."""
+    file. And where git fails, the copy that stood at <path> is written back before NotRun is raised: git removes it
+    before a required filter fails, and leaves an empty file where it cannot read the content, and either can read as a
+    run's own change."""
     full = os.path.join(root, path)
     stood = _bytes_of(root, path) if os.path.isfile(full) and not os.path.islink(full) else None
     env, first = {}, int(os.environ.get("GIT_CONFIG_COUNT") or 0)
@@ -1525,8 +1550,10 @@ def _restore(root, path, *how):
     try:
         git(root, "restore", *how, "--", ":(literal)" + path, env=env or None)
     except NotRun:
-        if stood is not None and not os.path.lexists(full):
+        if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):
             write_bytes(root, path, stood)
+        elif stood is None and os.path.isfile(full) and not os.path.islink(full):
+            _remove_file(root, path)
         raise
 
 
@@ -1534,9 +1561,11 @@ def write_through(root, commit, path):
     """Write <path> as <commit>, or a tree, holds it where a filter driver applies to it, that driver run (_restore), and
     record what was written, so that a later read knows the copy without the filter. From the index where that holds the
     same version: git then records the file as looked at, which a restore from a commit does not. NotRun, the copy that
-    stood there still there, where the filter fails, and where a folder on <path> is a symbolic link."""
+    stood there still there, where the filter fails, where a partial clone lacks the content, which nothing here fetches,
+    and where a folder on <path> is a symbolic link."""
     _refuse_folder_link(root, path)
     want = blob(root, commit, path)
+    git(root, "cat-file", "-s", want)
     held = nul_list(git(root, "ls-files", "-s", "-z", "--", ":(literal)" + path))
     same = [entry.split()[1:3] for entry in held] == [[want, "0"]]
     made = _made_with(root, path)
@@ -2737,8 +2766,10 @@ def git_bounded(root, seconds, *args, bring=False, settings=()):
     where it comes while the group is being ended. One sent while git starts is passed on once it has
     started, and one recorded before git starts raises NotRun with git never started. One that comes as
     git exits by itself, before the loop looks again, is left recorded and git's own result returned:
-    the call has run to its end, and a push that landed is never reported as not pushed. Returns a
-    CompletedProcess, its returncode 124 where the cap ended git."""
+    the call has run to its end, and a push that landed is never reported as not pushed. A pull that
+    fails, at the cap too, takes no file away (_brought_back). Returns a CompletedProcess, its returncode
+    124 where the cap ended git."""
+    missing = _gone_before(root, args)
     cmd, env = _bringing(root, args) if bring else _command(root, args, None, settings)
     mine = {}
     for s in _SIGNALS:
@@ -2785,6 +2816,7 @@ def git_bounded(root, seconds, *args, bring=False, settings=()):
             signal.signal(s, signal.SIG_DFL if h is None else h)
         if mine:  # outside replay nothing else reads what was recorded
             del _pending[:]
+        _brought_back(root, missing)  # however the call ended; after one that went through nothing is gone
 
 
 def ref_transaction(root, branch, message=None):

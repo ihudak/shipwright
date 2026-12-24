@@ -31051,6 +31051,7 @@ exit 3
             check(os.path.exists(os.path.join(r.path, costs[0])) and worktree(r, costs[0]) == "one\n",
                   "i_put_back_stood: required %s: the copy that stood there is gone, or is what git stores" % required)
             check([worktree(r, rel) for rel in (costs[1], res)] == ["two\n"] * 2, "i_put_back_rest: required %s: not put back" % required)
+            r.git("status")  # git looks at the copy put back, so that a read can tell it
             said = raised(lambda: sb.align(r.path, head, tip))
             check(said is None and worktree(r, costs[0]) == "one\n", "i_align_fails: required %s: (%r)" % (required, said))
             sb.commit(r.path, "session/aa", "main", "m")
@@ -31102,6 +31103,71 @@ exit 3
                 said = raised(lambda: sb.tree_with(path, up.git("rev-parse", "HEAD^{tree}"),
                                                    ["100644 %s\t%s" % (new, "specifications/PRD-A-1-x/new.md")]))
                 check(said is None, "i_partial_write_tree: a tree over blobs the clone lacks is not written (%r)" % said)
+
+        # a switch, a pull and a put-back in a partial clone whose origin does not answer: git takes files away before it
+        # fetches, and a restore leaves an empty file, so what stood there is there again once the call has failed
+        up = new_repo(base, "moves-up")
+        up.git("config", "uploadpack.allowFilter", "true")
+        for rel in ("a/one.md", "b/two.md", res):
+            up.write(rel, "one\n")
+        up.commit_all("one")
+        up.git("switch", "-q", "-c", "prd/A-1-x")
+        up.write("only/here.md", "here\n")
+        up.commit_all("the branch's")
+        up.git("switch", "-q", "main")
+        up.git("rm", "-q", "a/one.md")
+        for rel in ("b/two.md", "c/three.md", res):
+            up.write(rel, "two\n")
+        up.commit_all("two")
+
+        def cut_off(name, at):
+            path = os.path.join(base, name)
+            subprocess.run(["git", "clone", "-q", "--filter=blob:none", "-b", "prd/A-1-x", "file://" + up.path, path], check=True)
+            c = Repo(path)
+            for k, v in (("user.email", "t@example.invalid"), ("user.name", "t")):
+                c.git("config", k, v)
+            if at:
+                c.git("switch", "-q", "-C", "main", at)
+            else:
+                c.git("branch", "--no-track", "main", "origin/main")
+            c.git("config", "remote.origin.url", "file://" + path + "-gone")
+            c.write("README.md", "mine\n")
+            os.unlink(os.path.join(path, "b/two.md"))  # the user's own deletion, which is no part of any move
+            return c
+
+        c = cut_off("moves-switch", None)
+        plain = subprocess.run(["git", "-C", c.path, "switch", "--no-guess", "main"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        check(plain.returncode != 0, "i_move_taken_fixture: the switch went through")
+        c = cut_off("moves-switch-2", None)
+        os.unlink(os.path.join(c.path, "README.md"))
+        c.git("checkout", "HEAD", "--", "b/two.md", "README.md")
+        r = sb.git(c.path, "switch", "--no-guess", "main", check=False)
+        check(r.returncode != 0 and c.git("status", "--porcelain") == "" and c.git("branch", "--show-current") == "prd/A-1-x",
+              "i_move_taken: a switch that failed left files away (%r)" % c.git("status", "--porcelain"))
+        c = cut_off("moves-switch-3", None)
+        os.unlink(os.path.join(c.path, "only/here.md"))
+        c.git("checkout", "HEAD", "--", "b/two.md")
+        sb.git(c.path, "switch", "--no-guess", "main", check=False)
+        check(c.git("status", "--porcelain").split("\n") == ["M README.md", " D only/here.md"],
+              "i_move_taken_own: a file the user deleted is brought back (%r)" % c.git("status", "--porcelain"))
+        c = cut_off("moves-pull", "origin/main~1")
+        c.git("checkout", "HEAD", "--", "b/two.md", "README.md")
+        r = sb.git_bounded(c.path, 20, "merge-file", "-h")
+        r = sb.git_bounded(c.path, 20, "pull", "--ff-only", "--no-rebase", "origin", "main")
+        check(r.returncode != 0 and c.git("status", "--porcelain") == "", "i_pull_taken: a pull that failed left files away (%r)"
+              % c.git("status", "--porcelain"))
+        said = raised(lambda: sb._restore(c.path, res, "--source=origin/main", "--worktree"))
+        check(said is not None and worktree(c, res) == "one\n", "i_restore_empty: an empty file is left (%r)" % said)
+        os.unlink(os.path.join(c.path, res))
+        said = raised(lambda: sb._restore(c.path, res, "--source=origin/main", "--worktree"))
+        check(said is not None and not os.path.lexists(os.path.join(c.path, res)), "i_restore_none: a file is made where none stood")
+        c.git("checkout", "HEAD", "--", res)
+        c.git("config", "filter.x.clean", "cat")
+        c.git("config", "filter.x.smudge", "cat")
+        c.write(".git/info/attributes", "resume.md filter=x\n")
+        said = raised(lambda: sb.write_through(c.path, "origin/main", res))
+        check(said is not None and "partial clone" in said and worktree(c, res) == "one\n",
+              "i_put_back_lacks: a content the clone lacks (%r, %r)" % (said, worktree(c, res)))
 
         # --- a submodule, as a plain status lists it (git-read's changes) ---
         inner = new_repo(base, "sm-inner")
