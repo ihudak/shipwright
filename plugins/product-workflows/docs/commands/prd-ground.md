@@ -80,9 +80,11 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   comma-separated token — a slug, or an absolute path to a clone — so the run asks nothing about
   them, a repository named twice being ground once, at the first clone given; without it the run lists the clones under `$REPOS_PATH` as candidates and asks — all but
   the specs repository and the documentation root, which are no code, though either may still be
-  named. The list holds one clone to a repository: where you have a second clone of one, or a
-  worktree, it names the clone the run would ground and, beside it, the others as not ground unless
-  you type their path instead. It asks on every run not given this flag, a re-run included — save a run that resumes,
+  named. The list holds one clone for each repository, two clones being one repository only where
+  their `origin` is the same: where you have a second clone or a worktree, it names the clone the run
+  would ground and, beside it, the others as not ground unless you type their path instead. One run
+  grounds one repository of a name: where two share one — an `api` in each of two organisations — the
+  list shows both, the run offers no *all*, and it asks which one you mean wherever you name it. It asks on every run not given this flag, a re-run included — save a run that resumes,
   which takes the answer it recorded itself while the question it would ask, with its list of
   clones, is unchanged ([Stopping and resuming](#stopping-and-resuming)); where the folder's
   `grounding/baselines.md` records some of the clones listed, but not all, it offers those first, as
@@ -750,7 +752,7 @@ A session can end in the middle of a run — a crash, a container restart, usage
 
 **Blind verification.** Each blind `mode: derive` result is saved apart from every grounder's result, and in that mode the verifier reads nothing else in the folder but the claim-list files its dispatch attaches, which hold the requirements' ids and text and no finding's answer. A resumed run reuses this run's own verification and never an earlier run's: *Start over* deletes the folder, and a run that finishes removes it.
 
-**When it stops, and when it finishes.** A stop the run takes once its folder is open keeps the folder and prints, after its own message, `Run folder kept: <folder> — run /product-workflows:prd-ground <the arguments> again to resume.`, with the arguments you typed, less `--from-split` — save `PRD_GROUND_RUN_TAKEN_OVER`, and Phase 0's held ledger stop (an uncommitted change to `coverage-ledger.md` on your default branch) on a run that has only just made its folder, which removes the folder, since it holds nothing yet. After `PRD_GROUND_WRITE_RECORD_LOST`, which resuming would only meet again, the line says so and names *Start over* instead. A stop earlier in Phase 0 prints no such line: the run has not opened its folder yet, and one an earlier session kept stays as it was. A run that finishes removes its folder just before its terminal commit, or says in a `NOTE:` why it could not, in which case a later run removes it with the other old folders below; where another session took the run over at that point, it prints a `NOTE:` and ends there, with no terminal commit and no last part of the final report. A folder no session has written for 30 days is removed by the next run of any command that keeps one.
+**When it stops, and when it finishes.** A stop the run takes once its folder is open keeps the folder and prints, after its own message, `Run folder kept: <folder> — run /product-workflows:prd-ground <the arguments> again to resume.`, with the arguments you typed, less `--from-split`, and with any change the stop asks for — save `PRD_GROUND_RUN_TAKEN_OVER`, and Phase 0's held ledger stop (an uncommitted change to `coverage-ledger.md` on your default branch) on a run that has only just made its folder, which removes the folder, since it holds nothing yet. After `PRD_GROUND_WRITE_RECORD_LOST`, which resuming would only meet again, the line says so and names *Start over* instead. A stop earlier in Phase 0 prints no such line: the run has not opened its folder yet, and one an earlier session kept stays as it was. A run that finishes removes its folder just before its terminal commit, or says in a `NOTE:` why it could not, in which case a later run removes it with the other old folders below; where another session took the run over at that point, it prints a `NOTE:` and ends there, with no terminal commit and no last part of the final report. A folder no session has written for 30 days is removed by the next run of any command that keeps one.
 
 ## See also
 

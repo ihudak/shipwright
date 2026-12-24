@@ -38,7 +38,7 @@ behaviour, not the behaviour.
 
 **`--no-code` is a run mode, not a step skip.** It exists so a BRD whose code grounding is already verified can gain the design grounding it is missing — the state `/brd-split`'s design-presence gate reports — without re-deriving what is already on file. Under it, **`<BRD-dir>/grounding/code-grounding.md` is read-only for the whole run**: this invocation produces no `[CG#n]` at all, its finding set is the new `[DG#n]` only, and every `[CG#n]` already on file keeps the verdict, evidence and verifier outcome it carries — never renumbered by Phase 5, never re-dispatched by Phase 7, never rewritten by Phase 8. Phases 1 and 3 still run in full, because a class-4 `[DG#n]` is pinned to the commit of the `[CG#n]` it cites and Phase 7 re-derives it against that repository. Documentation grounding is off for this run, and so is the derivation matrix: Phase 8 appends both into that same read-only file. Four flag states are refused rather than reconciled, all in Phase 0 step 2.
 
-**Ending early.** Every stop this run takes once it has started — each Phase 0 stop but `PRD_GROUND_TYPED_ONLY` and a start `python3` cannot run (its `PRD_GROUND_*` stops, step 7a's lineage stops among them, a `RUN_FLAGS_*` stop, and every stop a shared reference's return leads it to take — an address stop, `branch-check`'s, a `require-on-main` gate's), the `$SPECS_PATH` and `$REPOS_PATH` *Cancel*s, Phase 1's *Cancel*s, Phase 3's typed *cancel* (an answer, not one of that phase's stops), every stop Phase 8 takes but `PRD_GROUND_RUN_TAKEN_OVER` (its lineage stamp's `PRD_GROUND_LINEAGE_FAILED`, say — a Phase 8 stop never takes Phase 11's route for a stop in Phase 3, 5 or 7, and the files Phase 8 wrote before it stay written and uncommitted, since the tail commits only the bookkeeping paths), and any other answer that ends the run — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 11's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. Two routes stand where a stop's own text names them: `PRD_GROUND_TYPED_ONLY` and `PRD_GROUND_RUN_TAKEN_OVER` take no tail at all (Phase 0 steps 0 and 10), the second in whichever phase it is taken — nor does a start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail — and any other stop in Phase 3, 5 or 7 comes to Phase 11, which states its members — `PRD_GROUND_DOC_EVIDENCE` among Phase 5's, taken where Phase 5 applies Phase 4.5's rule before its design pass. `emit-block` still fires wherever a stop's own text calls it, at the halt. Where a stop says nothing is written, that means the run's own work: the cost entry is bookkeeping and is written all the same — save on `PRD_GROUND_RUN_TAKEN_OVER` and a start `python3` cannot run, which write not even that. **Every stop taken once Phase 0 step 10 has opened the run folder** — Phase 1's *Cancel*s and every later stop, `PRD_GROUND_RUN_TAKEN_OVER` aside — runs `run-stop-line` (`Skill(skill: "workflows-core:reference", args: "run-folder run-stop-line")`) right after its own message: it logs the stop, by its code where it has one, and prints the `Run folder kept:` line, `<command>` there being `/product-workflows:prd-ground` with its arguments as typed, less `--from-split` and its value — its start-over form on `PRD_GROUND_WRITE_RECORD_LOST`, which a resume meets again (Phase 0 step 10). A stop before step 10 prints no such line: there is no folder yet. The stop message, the `Run folder kept:` line where one prints, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. Phase 9's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the files stay written, and the run goes on through Phases 10 and 11.
+**Ending early.** Every stop this run takes once it has started — each Phase 0 stop but `PRD_GROUND_TYPED_ONLY` and a start `python3` cannot run (its `PRD_GROUND_*` stops, step 7a's lineage stops among them, a `RUN_FLAGS_*` stop, and every stop a shared reference's return leads it to take — an address stop, `branch-check`'s, a `require-on-main` gate's), the `$SPECS_PATH` and `$REPOS_PATH` *Cancel*s, Phase 1's *Cancel*s, Phase 3's typed *cancel* (an answer, not one of that phase's stops), every stop Phase 8 takes but `PRD_GROUND_RUN_TAKEN_OVER` (its lineage stamp's `PRD_GROUND_LINEAGE_FAILED`, say — a Phase 8 stop never takes Phase 11's route for a stop in Phase 3, 5 or 7, and the files Phase 8 wrote before it stay written and uncommitted, since the tail commits only the bookkeeping paths), and any other answer that ends the run — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 11's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. Two routes stand where a stop's own text names them: `PRD_GROUND_TYPED_ONLY` and `PRD_GROUND_RUN_TAKEN_OVER` take no tail at all (Phase 0 steps 0 and 10), the second in whichever phase it is taken — nor does a start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail — and any other stop in Phase 3, 5 or 7 comes to Phase 11, which states its members — `PRD_GROUND_DOC_EVIDENCE` among Phase 5's, taken where Phase 5 applies Phase 4.5's rule before its design pass. `emit-block` still fires wherever a stop's own text calls it, at the halt. Where a stop says nothing is written, that means the run's own work: the cost entry is bookkeeping and is written all the same — save on `PRD_GROUND_RUN_TAKEN_OVER` and a start `python3` cannot run, which write not even that. **Every stop taken once Phase 0 step 10 has opened the run folder** — Phase 1's *Cancel*s and every later stop, `PRD_GROUND_RUN_TAKEN_OVER` aside — runs `run-stop-line` (`Skill(skill: "workflows-core:reference", args: "run-folder run-stop-line")`) right after its own message: it logs the stop, by its code where it has one, and prints the `Run folder kept:` line, `<command>` there being `/product-workflows:prd-ground` with its arguments as typed, less `--from-split` and its value, changed as the stop's own message says where it names a flag to add or drop, or a repository to leave out — its start-over form on `PRD_GROUND_WRITE_RECORD_LOST`, which a resume meets again (Phase 0 step 10). A stop before step 10 prints no such line: there is no folder yet. The stop message, the `Run folder kept:` line where one prints, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. Phase 9's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the files stay written, and the run goes on through Phases 10 and 11.
 
 ---
 
@@ -998,12 +998,12 @@ the manual path:
    that a later stop does not waste.
 1. **Name the repositories in scope.** **Where `--repos` named them, take those names and skip the prompt.**
    Otherwise build step 2's map first and put the prompt with its candidates beside it: one
-   line for each slug the map holds — the slug and its clone's path — so an operator who does not know the code
-   layout confirms a list rather than recalling names. **Several clones of one slug** — a second
-   clone of a repository, or a worktree of it — **are one repository and one line**: its clone is the
-   one step 3's preference picks among those not left off below, and each other is named after it, by
-   path, as not ground unless its absolute path is typed in its place, there and in each option's
-   `description` that names the clone. **Leave two clones off the list, and say so
+   line for each repository the map holds — its slug and its clone's path — so an operator who does not know the code
+   layout confirms a list rather than recalling names. **Several clones of one repository
+   (*One repository or two*, below) take one line**: its clone is the one step 3's preference picks among those not left off
+   below, and each other is named after it, by path, as `another clone, not ground — type its path to
+   ground it instead`, in the list and in each option's `description` that names the clone. **Two
+   repositories of one slug take a line each.** **Leave two clones off the list, and say so
    beside it**: the specs repository (`git -C "$SPECS_PATH" rev-parse --show-toplevel`) and the
    documentation root (`--docs <path>`, else `${DOCS_PATH:-/workspace/docs}`, under `--no-docs`
    too). Match each by `realpath`, never by the path as written: a clone is left off where its
@@ -1016,7 +1016,13 @@ the manual path:
    operator may type, here or in `--repos`. **The question is asked on every run that reaches
    it — every run not given `--repos` — a re-run included**: no answer is carried over from an
    earlier run, and none is reused from memory; only a run that resumed (Phase 0 step 10) takes
-   the answer it recorded itself, through gate `p1-repos` below. **Where
+   the answer it recorded itself, through gate `p1-repos` below. **Where two lines share a slug**, no
+   run can ground both (step 3), so no array that offers them all fits. Ask this one in place of every
+   array below, naming each such slug, and the paths it stands for, in the question's own text:
+   ```
+   choices: ["Name the ones in scope (you'll be prompted)", "Cancel"]
+   ```
+   worded and acted on as in the arrays below. Otherwise, **where
    `<BRD-dir>/grounding/baselines.md` records a repository the list holds** — an entry's `repo` slug
    matching a listed clone's slug — those clones are the ones an earlier run of this command ground
    this folder against, so they are offered first, and the operator still confirms, **unless they
@@ -1056,9 +1062,11 @@ the manual path:
    under each entry of `$REPOS_PATH` where `test -e '<dir>/.git'` succeeds — tested before any git call names the directory, and `<dir>` single-quoted in both commands, each `'` it holds written `'\''` (`workflows-core:read-only-repos` §0) — run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 5 git -c safe.bareRepository=explicit -C '<dir>' remote get-url origin 2>/dev/null | sed -E -n '$!q; s#/+$##; s#\.git$##; s#.*[/:@]##; p'` (`workflows-core:bounded-run`),
    one command, so origin's URL never reaches the run's output: it prints that clone's slug, `workflows-core:components` §1's — the URL's last path segment, what follows its last `/`, `:` or `@` once a trailing `/` and then `.git` are stripped. Skip directories with no `.git` or where it prints nothing — no `origin`, a call that fails or times out, or a URL holding a line break. **Never
    assume a `<base>/<slug>` directory name** — resolution is always by remote slug.
-3. **An entry beginning `/` is an absolute path to a clone** — from `--repos`, or typed at step 1 — and is never matched against the map: it is resolved as *Specify a different absolute path for this repo* resolves one below. Resolve each other named repo against the map: one match → use it; multiple matches → auto-prefer
-   basename ending `-repo`, then `_repo`/`_fast`, then alphabetically last (show candidates before
-   proceeding); zero matches → escalate per the `Repo unresolved (zero matches) — /prd-ground` rule
+   Where a slug has more than one clone, *One repository or two* (after step 4) says which of them are
+   one repository; the slug never does.
+3. **An entry beginning `/` is an absolute path to a clone** — from `--repos`, or typed at step 1 — and is never matched against the map: it is resolved as *Specify a different absolute path for this repo* resolves one below. Resolve each other named repo against the map: one match → use it; multiple matches, all of one repository (*One repository or two*, below) → auto-prefer
+   a clone whose `.git` is a folder before a worktree, whose `.git` is a file (`test -d '<dir>/.git'`), then basename ending `-repo`, then `_repo`/`_fast`, then alphabetically last (show candidates before
+   proceeding); matches of more than one repository → ask *Which of them* (below); zero matches → escalate per the `Repo unresolved (zero matches) — /prd-ground` rule
    in `Skill(skill: "workflows-core:reference", args: "escalation-rules scan")`:
    ```
    choices: ["Skip and continue without this repo", "I'll clone it — wait", "Cancel", "Specify a different absolute path for this repo (you'll be prompted)"]
@@ -1075,8 +1083,25 @@ the manual path:
    `grounding/baselines.md` (`workflows-core:grounding-format` §4 step 1) — save where Phase 3's
    rename test (*A clone with no readable `origin`, renamed*) finds the file recording the clone
    under an earlier name and the operator confirms it, when that earlier name is the slug.
-   **One slug is one repository of the run, ground once**: where a name or a path resolves to a slug
-   the run's set holds already, the clone the set holds stands, and one line names the path not ground.
+   **One run grounds one repository of each slug, once**, since a slug is all
+   `grounding/baselines.md` tells repositories apart by. Where an entry resolves to a repository the
+   run's set holds already, the clone the set holds stands: where the entry's is a different folder,
+   by `realpath`, one line names it as another clone, not ground; where it is the same folder, nothing
+   is said. ***Which of them.*** Where a name matches
+   more than one repository, or an entry is another repository of a slug the set holds, ask which to
+   ground, saying in the question's own text that they share a name, and that this folder's grounding
+   holds one repository of each name, so the others are left out:
+   ```
+   choices: ["<clone 1>", "<clone 2>", "Cancel"]
+   ```
+   One option per repository, the absolute path of the clone preferred of it, up to three before *Cancel*; past three, the
+   third is `Another of them (you'll be prompted for its path)`, its `description` naming every one
+   (`workflows-core:epic-picker` *The cap*). None is marked, and the one chosen takes the slug's place
+   in the set. The question goes through `run-gate`, gate `p1-which-<the slug's id form>`
+   (`p45-which-<the slug's id form>` in Phase 4.5), its shown text the array, then each repository's
+   path, one per line; *Cancel* ends the run and is not recorded. **An entry Phase 4.5 adds is never
+   asked about against the set**, whose repositories are pinned by then: the set's stands, and one line
+   names the entry's as another repository of that name, not ground.
 4. Empty final list (every repo skipped or missing) → escalate per the `No repos derivable — /epics`
    rule in `workflows-core:escalation-rules`, whose `/prd-ground` variant
    this is:
@@ -1086,6 +1111,36 @@ the manual path:
    *List repos to check manually* asks in plain text for the repositories' short names, each
    resolved by step 3; *Cancel* ends the run before anything is written. It goes through
    `run-gate`, gate `p1-manual` (Phase 0 step 10), its shown text that array.
+
+**One repository or two.** Two clones are one repository only where their origins are one: a slug is
+the last part of an address, and two organisations can each hold an `api`. Run this for each clone
+that shares a slug with another, or with one the run's set holds, `<dir>` written as in step 2:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 5 git -c safe.bareRepository=explicit -C '<dir>' remote get-url origin 2>/dev/null | python3 -I -X utf8 -c '
+import hashlib, os, re, sys
+u = sys.stdin.read().rstrip("\n")
+m = re.match(r"([a-z][a-z0-9+.-]*)://([^/?#]*)([^?#]*)", u, re.I)
+if not u or "\n" in u:
+    sys.exit()
+if m and m[1].lower() != "file":
+    port = {"ssh": ":22", "https": ":443", "http": ":80", "git": ":9418"}.get(m[1].lower(), ":")
+    host, path = m[2].rpartition("@")[2].lower().removesuffix(port), m[3]
+elif not m and re.match(r"[^/]+:", u):
+    host, path = u.split(":", 1)
+    host = host.rpartition("@")[2].lower()
+else:
+    host, path = "", os.path.realpath(os.path.join(sys.argv[1], m[3] if m else u))
+path = path.strip("/").removesuffix(".git").rstrip("/")
+print(hashlib.sha256((host + "/" + path).encode()).hexdigest()[:12])
+' '<dir>'
+```
+
+It prints a digest of the origin's host and path, and nothing of the address itself. **Two clones are
+one repository where each prints a digest and the two are equal, or where both are one folder by
+`realpath`, and two otherwise**: a clone that prints none has no origin to compare. An address spelled
+in two ways the program does not equate, by an ssh host alias say, reads as two repositories, and is
+asked about.
 
 Read-only throughout (`workflows-core:read-only-repos`) — this command never
 switches a branch, fetches, or pulls any repository it resolves here; Phase 3 reads whatever
@@ -1536,7 +1591,7 @@ be given one. The digest is consumed by this orchestrator alone, in exactly two 
    text the array, then one line per lead, `<page> <subsystem>`, in the order listed.
    *Add repositories* asks at once, in plain text, for one or more repository names or
    absolute paths, one per line or space-separated; a free-text answer to the array that names them
-   is taken as that list. Each is resolved by Phase 1 step 3, its zero-match escalation included,
+   is taken as that list. Each is resolved by Phase 1 step 3, its questions included,
    and joins the run's repository set. Then, before Phase 5: **re-print Phase 1's cost statement**
    with the new K, since the one printed first understates the run; where the set now holds more than one repository, apply Phase 2's SIGNIFICANT floor and update the `model_routing` block's `classification` and `reason` to say so; run Phase 3's steps 1–3 and the
    bullets that follow them on each added repository; **re-run *No two repositories share a pin*
@@ -2805,7 +2860,7 @@ finding exactly as hard as any other without being told which it is.
 **Batch statuses**, from either dispatch:
 
 - **`OK`** — act on each finding's own `status`, below.
-- **`COMMIT_MISMATCH`** — a repository moved between Phase 3's pin and this dispatch. Stop:
+- **`COMMIT_MISMATCH`** — a repository moved, or a file in it changed or could not be read, between Phase 3's pin and this dispatch. Stop:
   `PRD_GROUND_VERIFY_COMMIT_MISMATCH: <the batch's finding ids> could not be verified — <repo> is at <resolved-HEAD>, not the pinned <commit>. Re-run '/product-workflows:prd-ground <KEY> --rebaseline' from a clean tree.`
   Where the two commits are equal, the clause after the dash reads `<repo>'s files have changed, or could not be read, since this run pinned it`.
   **Under `--no-code` the same message names the re-run without the mode** — `'/product-workflows:prd-ground <KEY> --rebaseline'`, no `--no-code` — since that mode refuses the flag the remedy requires, and the finding that failed here is pinned to a repository the design pass cannot re-pin on its own.
