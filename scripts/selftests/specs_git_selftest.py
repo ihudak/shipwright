@@ -12959,9 +12959,30 @@ def selftest(groups=None):
         with open(path, "w", encoding="utf-8", errors="surrogateescape") as fh:
             fh.write("\n".join(out) + "\n")
 
+    last_start = {}
+
     def start_(env, command, *args, specs=None):
-        return cli("--specs", env["SPECS_PATH"] if specs is None else specs, "start", "--command", command, *args,
-                   env=env)
+        got = cli("--specs", env["SPECS_PATH"] if specs is None else specs, "start", "--command", command, *args,
+                  env=env)
+        last_start[env["CLAUDE_CODE_SESSION_ID"], command] = got
+        return got
+
+    def backdate(env, command, seconds=120):
+        """The record of <command>'s run started <seconds> earlier, as a start that ran then would have saved it: two
+        runs of one command then hold two started stamps. Its new started. Where no record stands, the start that was to
+        save it did not run -- the disk full, say, or the Environment: line's 60 s passed, on a loaded machine -- so the
+        failure names what that start said."""
+        state = _flow()[0]
+        with in_env(env):
+            session = env["CLAUDE_CODE_SESSION_ID"]
+            rec = state.load(session, command)
+            if rec is None:
+                got = last_start.get((session, command)) or {}
+                raise AssertionError("%s's start saved no record: exit %s, %s%s" % (
+                    command, got.get("_rc"), got.get("_err", "").strip(), got.get("error") or ""))
+            rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
+            state.save(session, command, rec)
+        return rec["started"]
 
     def scenarios_midrun(tmp):
         """specs-repo-git §3.5's run typed mid-run (MIDRUN-B4), §4 step 1's here form, and the record's identity
@@ -13055,16 +13076,6 @@ def selftest(groups=None):
 
         def stamp_of(started):
             return started.replace("-", "").replace(":", "")
-
-        def backdate(env, command, seconds=120):
-            """The record of <command>'s run started <seconds> earlier, as a start that ran then would have saved it:
-            two runs of one command then hold two started stamps. Its new started."""
-            with in_env(env):
-                session = env["CLAUDE_CODE_SESSION_ID"]
-                rec = state.load(session, command)
-                rec["started"] = time.strftime(STAMP_FMT, time.gmtime(time.time() - seconds))
-                state.save(session, command, rec)
-            return rec["started"]
 
         def drop(env, command):
             """The record of <command>'s run removed, as prune or a /clear would leave an abandoned run's."""
@@ -15542,16 +15553,6 @@ def selftest(groups=None):
             with in_env(env):
                 return state.find(env["CLAUDE_CODE_SESSION_ID"], command, started)[1]
 
-        def backdate(env, command, seconds=120):
-            """The record of <command>'s run started <seconds> earlier, so that a later start holds another stamp.
-            Its new started."""
-            with in_env(env):
-                session = env["CLAUDE_CODE_SESSION_ID"]
-                rec = state.load(session, command)
-                rec["started"] = time.strftime(STAMP_FMT, time.gmtime(time.time() - seconds))
-                state.save(session, command, rec)
-            return rec["started"]
-
         def cmd_file(c):
             """The command file of <c> -- plugins/*/commands/<name>.md -- under the repository; None where none."""
             plugins = os.path.join(repo, "plugins")
@@ -15616,21 +15617,19 @@ def selftest(groups=None):
 
         # ask_end_after_reads (the final review's I2): the answer call ends the named run's protection after every read
         # that decides the start's writes, immediately before its first save -- so a read failing after the question's
-        # test, the mid-run search's (open_runs_of's second call, made to raise here, in this process), raises with no
-        # run's protection ended and nothing saved: the exit 2 it leads to did nothing. The same answer then starts
+        # test, the search for this command's own parked runs (_restarts, made to raise here, in this process), raises
+        # with no run's protection ended and nothing saved: the exit 2 it leads to did nothing. The same answer then
+        # starts
         def end_after_reads():
             r, env = aworld("ask-end-late")
             spec = start_(env, "/specify", "--key", "ACME-1")
             stamp = spec.get("started")
-            real, calls, raised = g["open_runs_of"], [], []
+            real, raised = g["_restarts"], []
 
             def failing(*a, **kw):
-                calls.append(1)
-                if len(calls) == 2:
-                    raise OSError("injected: the mid-run search could not read the records")
-                return real(*a, **kw)
+                raise OSError("injected: the search for this command's parked runs could not read the records")
 
-            g["open_runs_of"] = failing
+            g["_restarts"] = failing
             try:
                 with in_env(env):
                     try:
@@ -15638,12 +15637,12 @@ def selftest(groups=None):
                     except OSError as e:
                         raised.append(str(e))
             finally:
-                g["open_runs_of"] = real
+                g["_restarts"] = real
             rec_spec = record(env, "/specify") or {}
-            check(raised and len(calls) == 2 and rec_spec.get("protects") is not False
+            check(raised and rec_spec.get("protects") is not False
                   and rec_spec.get("ask_ended_by") is None and record(env, "/create-ard") is None,
                   "ask_end_after_reads: a read failing after the question's test ends no run's protection and saves "
-                  "nothing (%r)" % ((raised, len(calls), rec_spec.get("protects"), rec_spec.get("ask_ended_by")),))
+                  "nothing (%r)" % ((raised, rec_spec.get("protects"), rec_spec.get("ask_ended_by")),))
             again = start_(env, "/create-ard", "--key", "ACME-1", "--ended", stamp)
             rec_spec = record(env, "/specify") or {}
             check(again.get("started") and again.get("ask") is None and again.get("midrun") is None
@@ -15721,10 +15720,10 @@ def selftest(groups=None):
             check("ask" in resumed and resumed.get("ask") is None and resumed.get("started"),
                   "ask_resume_not_asked: a --resume that finds its record is not asked (%r)" % resumed)
             bad = start_(env6b, "/specify", "--key", "ACME-1", "--resume", "--started", s6b.get("started") or "",
-                         "--ended", s6b.get("started") or "")
+                         "--ended", "yesterday")
             check(one_not_run_line(bad) and bad["_err"].startswith("specs-git: not run (usage: ")
                   and "--ended" in bad["_err"] and "unrecognized" not in bad["_err"],
-                  "ask_ended_usage: --ended with --resume --started is a usage error (%r)" % bad)
+                  "ask_ended_usage: an --ended that is no started stamp is a usage error (%r)" % bad)
 
         case("ask_w6", w6)
 
@@ -15836,6 +15835,9 @@ def selftest(groups=None):
             """HEAD's branch and commit, and every local branch with its commit: what a move changes."""
             return (r.git("symbolic-ref", "-q", "--short", "HEAD", check=False), r.git("rev-parse", "HEAD"),
                     r.git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/"))
+
+        def on_branch(r):
+            return r.git("symbolic-ref", "-q", "--short", "HEAD", check=False)
 
         def spec_branch(r):
             """SPEC, with one commit of its own, pushed with -u, HEAD left on it."""
@@ -16059,6 +16061,80 @@ def selftest(groups=None):
                   "under its own stamp, the second run's <command>.json byte for byte (%r, %r)" % (got, new_rec))
 
         case("ask_rerun_no_identity_change_parked", parked_rerun)
+
+        # ask_continued (SRG §3.5's *A re-run asks before it moves*): the call that goes on with a start asks too, before
+        # each move left. In each world a start stops before its B4 leave of SPEC with nothing open, /feedback is typed
+        # and left open, and the call the stopped one named is made: it moves nothing and asks, its answer call that same
+        # call with --ended; made again while /feedback stands, it asks again; the answer call makes the move.
+        # rerun and first: /document's re-run and /specify's first start, each stopped at --budget 0; replay: a re-run
+        # that handed out the replay of HEAD's branch, whose own next goes on; logging: /prompt, one of the five that are
+        # never asked at their start; stale: /specify's, its record saved 20 minutes ago, so its preflight runs afresh
+        # and is still never typed mid-run under a run opened since; late and logging-late: the same two, answered 20
+        # minutes after the question, so the answer call's preflight runs afresh
+        def saved_long_ago(env, command):
+            """The record of <command>'s run, as it stands, saved 20 minutes ago: past resumable's 15."""
+            with in_env(env):
+                rec, real = state.load(env["CLAUDE_CODE_SESSION_ID"], command), state._now
+                state._now = lambda: time.strftime(STAMP_FMT, time.gmtime(time.time() - 1200))
+                try:
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], command, rec)
+                finally:
+                    state._now = real
+
+        def continued(kind):
+            if kind in ("rerun", "replay"):
+                w = rerun_world("replay" if kind == "replay" else "b4", "after", open_run=False, tag="-cont-" + kind)
+                r, env, command = w["r"], w["env"], "/document"
+                got = start_(env, command, "--key", "ACME-2", "--started", w["first"], "--rerun", "--budget", "0")
+                if kind == "replay":  # stopped before the push too, so go on until the rejected push hands it out
+                    handed = got
+                    while " --resume" in ((handed.get("next") or {}).get("run") or ""):
+                        handed = shell(handed["next"]["run"], env)
+                    got = shell((handed.get("next") or {}).get("run") or "false", env)
+                    check("replay --for start" in ((handed.get("next") or {}).get("run") or "") and on_branch(r) == SPEC,
+                          "ask_continued: replay: the re-run hands out the replay of HEAD's branch (%r)" % handed)
+            else:
+                r, env = aworld("ask-cont-" + kind)
+                spec_branch(r)
+                age(r)
+                command = "/prompt" if kind.startswith("logging") else "/specify"
+                got = start_(env, command, *([] if command == "/prompt" else ["--key", "ACME-2"]), "--budget", "0")
+            going_on = (got.get("next") or {}).get("run") or ""
+            stopped = " --resume" in going_on and on_branch(r) == SPEC and got.get("ask") is None
+            if kind == "stale":
+                saved_long_ago(env, command)
+            fb = start_(env, "/feedback").get("started")
+            before = standing(r)
+            asked = shell(going_on or "false", env)
+            again = shell(going_on or "false", env) if kind != "stale" else asked
+            runs = "/feedback, started %s" % fb
+            wait = lines.fill("ask.wait", {"<runs>": runs, "<branch>": SPEC,
+                                           "<the move>": lines.fill("ask.rerun.b4", {"<target>": SPEC})})
+            ask = asked.get("ask") or {}
+            answer = ((ask.get("on") or {}).get("1") or {}).get("run") or "false"
+            check(stopped and asked.get("_rc") == 0 and asked.get("error") is None and asked.get("next") is None
+                  and ask.get("kind") == "moving" and [x.get("started") for x in ask.get("runs") or []] == [fb]
+                  and ask.get("choices") == MOVING_CHOICES
+                  and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
+                  and shlex.split(answer) == shlex.split(going_on) + ["--ended", fb]
+                  and again.get("ask") == ask and standing(r) == before
+                  and (record(env, "/feedback") or {}).get("protects") is True,
+                  "ask_continued: %s: the call that goes on with a start asks before the move left, and again while that "
+                  "run stands, moving nothing (%r, %r)" % (kind, got, asked))
+            if kind.endswith("late"):
+                saved_long_ago(env, command)
+            answered = following(shell(answer, env), env)
+            fb_rec = record(env, "/feedback") or {}
+            check(answered.get("_rc") == 0 and answered.get("ask") is None and answered.get("error") is None
+                  and answered.get("next") is None and on_branch(r) == "main"
+                  and answered.get("b4_left") == SPEC and answered.get("stay") is None and answered.get("midrun") is None
+                  and fb_rec.get("protects") is False
+                  and (fb_rec.get("ask_ended_by") or {}).get("command") == command,
+                  "ask_continued: %s: the answer call ends that run's protection and makes the move (%r, %r)"
+                  % (kind, answered, fb_rec))
+
+        for cont_kind in ("rerun", "first", "replay", "logging", "stale", "late", "logging-late"):
+            case("ask_continued_" + cont_kind, lambda k=cont_kind: continued(k))
 
         # ask_handoff_lazy: specs_git_handoff.py loads only where a re-run reaches a move, so a copy of the script
         # without it still runs a primitive and a first start
@@ -17006,15 +17082,6 @@ def selftest(groups=None):
             if tree is not None:
                 extra["tree"] = tree
             return S("rom.ignored", ("rom.ignored.add", "rom.ignored.commit"), **extra)
-
-        def backdate(env, command, seconds):
-            """The record of <command> started <seconds> earlier; its new started."""
-            with in_env(env):
-                session = env["CLAUDE_CODE_SESSION_ID"]
-                rec = state.load(session, command)
-                rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
-                state.save(session, command, rec)
-            return rec["started"]
 
         def session_files(env):
             """Every file of the session's record directory, by name: its bytes."""
@@ -18548,14 +18615,6 @@ def selftest(groups=None):
             seed(env, "/specify", keys=["ACME-1-01"], **fields)
             return stamp(env)
 
-        def backdate(env, command, seconds):
-            with in_env(env):
-                session = env["CLAUDE_CODE_SESSION_ID"]
-                rec = state.load(session, command)
-                rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
-                state.save(session, command, rec)
-            return rec["started"]
-
         def main_changes(r, name, files):
             o = clone(r, "rr-" + name)
             for p, body in files.items():
@@ -19336,14 +19395,6 @@ def selftest(groups=None):
         def own(env, **fields):
             seed(env, "/specify", keys=["ACME-1"], **fields)
             return stamp(env)
-
-        def backdate(env, command, seconds):
-            with in_env(env):
-                session = env["CLAUDE_CODE_SESSION_ID"]
-                rec = state.load(session, command)
-                rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
-                state.save(session, command, rec)
-            return rec["started"]
 
         def session_files(env):
             with in_env(env):

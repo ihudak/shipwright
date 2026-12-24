@@ -2099,9 +2099,25 @@
     "id": "ask_midrun_ending_kept",
     "group": "ask",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                         if full not in ending_at and (full not in mine or _keys_differ(o, keys))]",
-    "new": "                         if (full not in mine or _keys_differ(o, keys))]",
-    "fails": "ask_finished:"
+    "old": "                         and not (run[\"goes_on\"] and o.get(\"started\") in ended)]",
+    "new": "                         ]",
+    "fails": "ask_continued: logging-late: the answer call"
+  },
+  {
+    "id": "ask_continued_first",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    run[\"goes_on\"] = rerun or (resume and old is not None)",
+    "new": "    run[\"goes_on\"] = rerun",
+    "fails": "ask_continued: first: the call that goes on"
+  },
+  {
+    "id": "ask_continued_stale_typed_midrun",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            elif command in ASK_EXEMPT:",
+    "new": "            else:",
+    "fails": "ask_continued: stale: the call that goes on"
   },
   {
     "id": "locate_runs_after_ancestry",

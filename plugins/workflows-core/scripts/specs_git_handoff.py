@@ -18,10 +18,10 @@ onto it, asking first where another run of the session is open on HEAD's branch 
 the branch recorded in the run's record; then §2.3's stage (an ignored declared path staged with add -f [M7]), §2.4's
 commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
 next where §2.6 runs; and handoff_pr, §2.6's pull request for the branch act left -- B78's probe, the open, and §4.1's
-line of the row it reaches. specs-git.py loads it only for require-on-main, branch-check, ignored, locate and handoff, and
-where a start --rerun reaches one of its moves (_before_move), as specs_git_tail.py is loaded only by tail and end --profile, so a
-copy of that script without this module still runs its primitives and every start but a re-run's moves. Its functions take as host the namespace
-specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
+line of the row it reaches. specs-git.py loads it only for require-on-main, branch-check, ignored, locate and handoff,
+and where a start that is not its run's first reaches one of its moves (_before_move), as specs_git_tail.py is loaded
+only by tail and end --profile, so a copy of that script without this module still runs its primitives and every first
+start. Its functions take as host the namespace specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
 specs_git_lines, pinned to the reference that words it, so no wording lives here. Python standard library only.
 """
 
@@ -40,8 +40,8 @@ VERSION = 1
 
 
 def others_open(host, specs, session, own_started, ended, move):
-    """specs-repo-git §3.5's *A re-run asks before it moves*, made before one move of the checkout -- a re-run's, row
-    C's repair (phase-handoff §3.3's *Row C's repair*), branch-check's switch (§6.2's *Switch*), or the handoff's switch
+    """specs-repo-git §3.5's *A re-run asks before it moves*, made before one move of the checkout -- a re-run's or a
+    continuation's, row C's repair (phase-handoff §3.3's *Row C's repair*), branch-check's switch (§6.2's *Switch*), or the handoff's switch
     or cut -- in its act call, before the move itself (§2.2's *The move asks first*), its consent step asking nothing
     (§4.3's *The consent step asks no question about another open run*): the open-run
     test (host.open_runs_of) on HEAD's branch in the repository whose top level is <specs>, over every record of the
