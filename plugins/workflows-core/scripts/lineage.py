@@ -4552,6 +4552,27 @@ def test_inventory_rows():
     _check("inventory frontmatter not a move", compare("inventory", INVENTORY, fm) == {"added": [], "changed": [], "withdrawn": []})
 
 
+def test_prd_behind_its_inventory():
+    """A slice given another requirement leaves its PRD behind; a new source name does not (document-lineage §4)."""
+    def body(r):
+        inv = f"{r.dir}/brd/brd-inventory.md"
+        os.makedirs(os.path.join(r.root, r.dir, "brd"))
+        r.write(inv, INVENTORY)
+        r.commit()
+        r.write(r.prd, PRD)
+        stamp(r.root, "main", os.path.join(r.root, r.prd), capture(r.root, "main", [inv], []))
+        r.commit()
+        r.write(inv, INVENTORY.replace("key: PRD-2\n", 'key: PRD-2\nsource: "brd/source/v2.md"\n'))
+        r.commit()
+        _check("source renamed is no move", check(r.root, "main", [r.prd])["stale"] == [])
+        r.write(inv, INVENTORY + "| [BR#3] | The report can be exported. | 3. Export | |\n")
+        r.commit()
+        res = check(r.root, "main", [r.prd])
+        _check("a requirement given later", [(s["upstream"], s["added"]) for s in res["stale"]] == [(inv, ["[BR#3]"])], json.dumps(res))
+        _check("its reviser", res["highest"]["reviser"].startswith("/product-workflows:update-prd"), json.dumps(res))
+    _with_repo(body)
+
+
 def test_stamp_register_without_frontmatter():
     def body(r):
         gr = f"{r.dir}/code-grounding.md"
