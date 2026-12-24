@@ -211,7 +211,7 @@ one** — `claude-sonnet-4-6` reads the same in their configuration and in a tie
 fires on every model id, and where one sits in the customer's naming a grounding block records,
 §6.3 puts it to the operator rather than stopping on it. **Three more of these a customer's material
 can hold as its own**: a bare `D<n>`, D30 retention; an agent's filename, their `docs/code-review.md`;
-and a path variable, a `$DOCS_PATH` their script reads. §6.3 does the same with each. **A model id inside a prerequisite's package copied
+and a path variable, a `$DOCS_PATH` their script reads. §6.3 says where each of them goes to that ruling. **A model id inside a prerequisite's package copied
 in is no stop**: that package is never rewritten (§5), so its text reaches the customer as written
 whether or not it already has, and a copy of it in this bundle exposes nothing it does not.
 `commands/brd-package.md`'s *Assemble the bundle* rule 7 names each such hit in the run's Final
@@ -887,7 +887,7 @@ frontmatter (§1.1), and the prompt parts rendered from them. **It is recognised
 by what it names, never by its shape.** In a fixed field — a `source_anchor` (the inventory's
 column, or the anchor an inventory or ledger row's `text` carries, `references/brd-format.md` §2,
 `references/coverage-ledger-format.md` §2), a figures section heading, a *Linked from* line, a
-manifest map line — it counts as written. Anywhere else in this package's writing only two things
+manifest map line, a picture's target in the prompt's part 11 — it counts as written. Anywhere else in this package's writing only two things
 count: a path carrying its prefix and naming a file the capture holds, with whatever follows its
 ` › `, and a filename that is the bundled name of a captured file. **Nothing else in this package's
 own prose is a locator.** A pathless heading or section number there — `see §3.4 of brd-format`,
@@ -927,7 +927,10 @@ the customer's code, configuration, frames or documents — beside the requireme
 comes from, or as what a command run against the repository searches for — are the
 customer's naming (`workflows-core:grounding-format` §2.3), and such a token there is theirs: a
 requirement that summaries be written by `claude-sonnet-4-6`, one that asks for D30 retention, the
-`docs/code-review.md` and the `$DOCS_PATH` their repository holds.
+`docs/code-review.md` and the `$DOCS_PATH` their repository holds. **A path variable counts only in the
+`claim`, or in a value quoted from a file of theirs**: one in an evidence entry's `path`, which is
+written from the repository's root, or naming the folder a command ran in, `git -C "$REPOS_PATH/…"`, is
+the run's own and stays a stop, and so is one whose line does not show which it is.
 A hit of the plugin-free scan on one there is reported, grouped as rule 4 fixes, and
 put to the operator on the question below, and so is the same text where a part of the prompt
 renders it from there. **The span is recognised by where the token sits, never by the token**,

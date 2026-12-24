@@ -316,7 +316,7 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its exact name, and the inlined schema | the one-new-file rule, the `Package reviewed` line section 1 repeats, and the rendered schema |
-| 11 | What this session cannot settle | the ledger, the prerequisites, the review's own limits, every `out-of-scope` `[CDF#n]`, and every picture `/brd-intake` recorded as *not checked* |
+| 11 | What this session cannot settle | the ledger, the prerequisites, the review's own limits, every `out-of-scope` `[CDF#n]`, and every picture nobody checked or no file holds |
 
 **Parts 8 and 9 are the two that are easy to lose and expensive to omit.** A package that names its
 own weak points gets a review worth having; one that does not gets a rubber stamp. And a customer
@@ -397,7 +397,8 @@ mark on it.
   the grounding files, the figures file and your customer's own files. Whatever in them would stop the
   package, or that you would hold it over, is put to you here, before you have gone through a single
   finding: a run that stops names every repair at once, and a ruling you give here is not asked for
-  again over the bundle.
+  again over the bundle. A captured file it cannot read stops the run here too, with `BRD_PACKAGE_NAME_REFUSED`
+  (*the copies*, below).
 - **Phase 0 — the customer block.** Part 7 opens with the `question-budget` reference's customer
   block, read in Phase 0 from between its two markers and from nowhere else in that reference, and
   the run stops there, before the self-review, with `BRD_PACKAGE_CUSTOMER_BLOCK_MISSING` where the
@@ -500,7 +501,7 @@ mark on it.
   inventory or ledger `text` cell, an inventory row's anchor, a captured path and the heading path
   after it, a captured file's bundled name — and whether it sits in a prerequisite's file, and the run
   rules on the spans position cannot place, such as a transcription's quoted text. A hit stops the run with `BRD_PACKAGE_PROMPT_LEAK`, naming the token, where
-  it landed — a part of the prompt, the note, or a bundle document and its line — and the artifact it
+  it landed — a part of the prompt, the note, a bundle document and its line, or a document the package is built from and its line — and the artifact it
   came from. The scan stops on a model id too, which needs no plugin to read but, where it records
   what your tooling ran on, tells your customer which tooling produced the package: a grounding file
   an earlier `/prd-ground` run wrote can carry its tier line, and the stop's repair for such a model
@@ -512,7 +513,9 @@ mark on it.
   content below, and anywhere else the stop asks you to quote it beside that record, or to name the
   model by it. The same goes for three more names your customer's material can hold: one made of a D and a number,
   as in *D30 retention*; <!-- docs-vocab-ok: a retention period as a customer writes it, no decision id --> a file named as one of this family's agents is, `docs/code-review.md`; and
-  `$DOCS_PATH`, `$REPOS_PATH` or `$SPECS_PATH` in their own scripts. A finding's evidence path counts as quoting it. Two exceptions. A
+  `$DOCS_PATH`, `$REPOS_PATH` or `$SPECS_PATH` in their own scripts. A finding's evidence path counts as quoting
+  the first two; a variable there is this family's own, and stops the run, as does one the finding does not
+  show to be quoted from a file of theirs. Two exceptions. A
   model id inside a prerequisite's package copied in is not a stop: that package is never
   rewritten, so its text reaches your customer as written whether or not it already has, and the
   run names each such hit in its final report — the bundled filename and line, *… which is never

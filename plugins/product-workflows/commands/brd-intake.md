@@ -213,7 +213,8 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
      and its resolution (Phase 4); the transcription of every image whose bytes are unchanged
      (Phase 2.5); every account the operator gave for a section or an image holding no row,
      where the section's file or the image is unchanged and it still holds none, save one given for
-     an image nobody had read and this run reads (Phase 2.5); every row a
+     an image nobody had read and this run reads (Phase 2.5), and one that opens `not checked`, asked
+     about again (Phase 3); every row a
      quote of the operator's added, which no read returns and which the run reports in its own
      words rather than as one it failed to re-extract (Phase 3); and every `restates` note the
      inventory holds whose two rows the new read still finds repeating each other (Phase 4);
@@ -349,35 +350,35 @@ ends the run. Such a picture is one whose link resolved to no file, whatever the
 (`linked-sources.md` §4): one a conversion never wrote out, one embedded in the text, one on the
 web. Neither is ever read — an *other* file is copied, but Phase 2.5 reads images and Phase 3
 markdown, and no later command of the route opens it; the picture is not even copied — so an
-obligation stated inside either goes unseen and stays so, and converting the file, or writing the
+obligation stated inside either reaches no requirement, and converting the file, or writing the
 picture out as a file, is the one check that catches that.
 **Taking the recommendation therefore costs this run**: it ends having written nothing, and the
 operator who means to capture today answers *Proceed*, whose substance is recorded. Say both where
 the question is put, not only here, and name every such file by path, and every such picture by its
 target as the walk records it and the file that links it, in the question's own text,
-since both options turn on them. Say there too that, where nobody has looked at one of them, that can be
-typed as the answer, and is recorded as *not checked*.
+since the options turn on them. Where it names a picture, say there too that every package cut from
+this BRD names it to the customer as one we could not read, and asks what it requires
+(`commands/brd-package.md`, *Part 11*), whichever way of going on is taken.
 
 ```
-choices: ["Stop and convert or write them out first — this run ends here, having written nothing (Recommended)", "Proceed — none of them carries an obligation (recorded)", "Use a different key or path (you'll be prompted)"]
+choices: ["Stop and convert or write them out first — this run ends here, having written nothing (Recommended)", "Proceed — none of them carries an obligation (recorded)", "Proceed — nobody has checked them (recorded as not checked)", "Use a different key or path (you'll be prompted)"]
 ```
 
 *Stop and convert* ends the run with nothing written:
 `BRD_INTAKE_UNREAD_ATTACHMENTS: this run would leave part of the document unread. <what is unread>Then re-run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>'.`
 `<what is unread>` is each of these two that applies, in this order, a space after it:
 - `<k> linked file(s) are neither markdown nor an image and would be copied but never read: <paths>. Convert each (markdown for a document, PNG for a picture), check the conversion against the original, and replace the link to the original, in the file that links it, with a link to the converted file.` — `<k>` how many *other* files the taken set holds, `<paths>` each of them;
-- `<p> picture(s) the text refers to are in no file this run can read: <targets>. Write each out as an image file and link it from its place in the text. For a Word document, convert it again in its own folder with 'pandoc <document>.docx -t gfm --extract-media=. -o <document>.md', which does both.` — `<p>` how many such pictures, `<targets>` each as the question named it, `<document>` left as it stands.
+- `<p> picture(s) the text refers to are in no file this run can read: <targets>. Write each out as an image file and link it from its place in the text, or, where two files bear its name, link the one meant by its path. For a Word document, the command beneath this message, run in the folder of the markdown file this run was given, does both. It writes over that file: keep any correction you made in it.` — `<p>` how many such pictures, `<targets>` each as the question named it. Print beneath the message, on a line of its own, `pandoc '<document>.docx' -t gfm --extract-media=. -o '<the markdown file this run was given>'`, `<document>` left as it stands and that file by its name, each `'` in it written `'\''`.
 
 It is an operator halt, not a plugin gap, so `emit-block` does not fire — Phase 9 makes the same call
 for every Phase 0 stop. **Converting is the operator's checked step for the same reason Phase 0 step 3
 refuses to convert the document**: an unchecked conversion would silently become part of the record —
 which is the half of the reason above that outlives the choice, and why the marker sits where it does.
-*Proceed* copies the files, reads none of them, and records the answer's substance in the final report —
-*none of them carries an obligation*, not the option's label — exactly as Phase 3's *"They hold no
-obligation"* answer is recorded; an answer to go on although nobody has looked is *Proceed* too, and
-is recorded as *not checked*. **A typed answer** — the harness's free-text option, which no array
+Either *Proceed* copies the files, reads none of them, and records the answer's substance in the final report —
+*none of them carries an obligation*, or *not checked*, not the option's label — exactly as Phase 3's
+answers are recorded. **A typed answer** — the harness's free-text option, which no array
 can decline (`workflows-core:escalation-rules` §0) — **is acted on as the option it expresses**, and
-recorded in the operator's own words where it is *Proceed*'s; where it expresses none of the three,
+recorded in the operator's own words where it is a *Proceed*'s; where it expresses none of the four,
 the question is asked again. It is never taken for any option by default. Where there is neither
 such a file nor such a picture, this question is not asked.
 
@@ -1204,7 +1205,8 @@ Act on the result's `status`:
   each section or image whose key the inventory's `accounts:` map holds (`brd-format.md` §2), where
   Phase 2 recorded its file **unchanged** — the file a section sits in, the document judged against
   `document:`, or the image itself. Such an item's account is **carried** as it stands, and it is not
-  asked about again; an item in a file recorded
+  asked about again, save one that opens `not checked`, which is asked about again in the same form,
+  what it says shown beside it; an item in a file recorded
   **replaced** has its entry dropped and is asked about
   afresh — §2's carry rule and drop, the account read off the map alone: an image's *Rows* line shows an account
   and is never read back as one. Where nothing is left, nothing is asked. Otherwise put one question
@@ -1350,9 +1352,9 @@ choices: ["Finished with this item — the rows shown are all it binds", "Quote 
 
   - ***They hold no obligation*** records the item's account in the answer's substance, never the
     option's label — *they hold no obligation*.
-  - ***Not checked*** records the account `not checked`, and the run goes on: this run's report, each
-    later intake's and each slice's package then name the picture as one nobody has checked
-    (`brd-format.md` §2). Say in the option's `description` that a copy of the picture the run can
+  - ***Not checked*** records the account `not checked`, and the run goes on: this run's report and
+    each slice's package then name the picture as one not checked, and each later intake asks about
+    it again (`brd-format.md` §2). Say in the option's `description` that a copy of the picture the run can
     read, and a re-run, are what turn an obligation in it into a row.
   - ***Quote the sentence that binds***, and ***Quote another***, ask in plain text for one span
     stating **one** obligation — a sentence, or the clause of one that states it — and show beside
@@ -1437,7 +1439,8 @@ choices: ["Finished with this item — the rows shown are all it binds", "Quote 
     as a quote and checked as above; words to the effect that the item holds no obligation, where it
     holds no row, are recorded as its account, in the operator's own words; words to the effect that
     nobody has looked at an image that was not read, or that it does hold something, are recorded as
-    `not checked — <those words>`; words to the effect that
+    `not checked — <those words>` — and an image's question says that what is typed there stands beside
+    the picture in a file the customer receives; words to the effect that
     it is finished, where it holds one, finish it; a *Cancel* cancels. Anything else is asked again,
     and no answer is ever taken for an option by default.
   - ***Cancel*** ends the run before this phase writes anything.
@@ -2413,8 +2416,7 @@ no transcription at all — every one it dispatched that came back `read: false`
 re-used whose *Read* line still records a failed read — each with the reason on record**, since a
 re-used one counts under `reused` and appears in `not read` on no run after the first, so the counts
 line alone would say a run read everything it has; by path each image this run captured whose account
-opens *not checked*, asked this run or carried, as one nobody has checked, so that any requirement it
-states is in no row; and how many sections on file carry the *Not
+opens *not checked*, so that any requirement it states is in no row; and how many sections on file carry the *Not
 captured by the current run* marker (Phase 2.5); how many linked markdown files were read beside the
 document (Phase 3); on a re-run, the reconciliation — ids preserved, every id minted by `[BR#n]`
 with its text, each text change old → new, each answer to the same-or-new question, and each row

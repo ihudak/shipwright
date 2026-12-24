@@ -112,7 +112,7 @@ them is.
    artifact it came from, so what ships and the record it was built from stay one text. A model the
    customer's own requirement, code, configuration or documents name is theirs, and is never
    removed. What is reported is the token, where it landed — a part of the prompt, the
-   delivery note, or a bundle document and its line — and the artifact it came from. **Two exceptions, neither of which stops
+   delivery note, a bundle document and its line, or a document the package is built from and its line — and the artifact it came from. **Two exceptions, neither of which stops
    the run outright.** **The customer's own words and naming** — verbatim customer content and
    customer-derived locators, both as `bundle-packaging.md` §6.3 defines them, for the four classes that
    section names, a model id and a bare `D<n>` among them, the customer's naming a grounding block records, and, wherever it sits, a token the scanner reads
@@ -839,7 +839,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
     Phase 2 writes one — the log's opening line is read; a BRD intaken before the log existed holds
     exactly one file there, and that file is it; and a log written before its layout was fixed is
     read by the rule that section gives for one (`brd-format.md` §1.1). The log is not a bundle
-    document. The *Assemble the bundle* phase reads it: its *Captured links that do not resolve as
+    document. The prompt's part 11 reads it, for the pictures no file holds, and so does the *Assemble the bundle* phase: its *Captured links that do not resolve as
     written* table is how an image a captured file reaches through a `[[wikilink]]` or from outside
     the document's own directory is found (`bundle-packaging.md` §2.1), and where the manifest finds
     the target as written it names beside a captured file, markdown or image (rule 6). Only a link
@@ -921,9 +921,11 @@ cannot review, and they will not tell you that — they will review it anyway, b
     `--source-dir` is as Phase 8's `place` call takes it: the scanner finds and reads the customer's
     captured files there itself, so no name of theirs is typed, and it passes over the frontmatter that
     opens a document given, which the rendered copy loses. **Read every group as *The plugin-free scan*
-    (Phase 6) says.** Where any is a stop, print its `BRD_PACKAGE_PROMPT_LEAK` once for each, so one run
-    names every repair, `<where>` being `a document this package is built from` and `<artifact>` that
-    document, by its path, and its line; then end the run. Otherwise put what
+    (Phase 6) says.** `refused` lists what it could not read of the capture, by position: no token there
+    was looked for, and no package can carry it. Where that list holds an entry, print the `place`
+    call's `BRD_PACKAGE_NAME_REFUSED` over it, as *Assemble the bundle* words it; where any group is a stop,
+    print its `BRD_PACKAGE_PROMPT_LEAK` once for each, so one run names every repair, `<where>` being `a document this package is built from` and `<artifact>` that
+    document, by its path, and its line; then, after either, end the run. Otherwise put what
     `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §6.3 covers to the operator's ruling, once:
     it holds for the same token in that document's copy in the bundle, which Phase 8 does not ask about again.
 
@@ -1432,7 +1434,7 @@ so does each part's own text below.
 | 8 | What could still move | the prerequisites resolved above, every live `conditional_on` position, a `[VD#n]` or a `[CD#n]`, and open `conditional_on` assumption (D20), every live position applied from another BRD's decision (`applied_from`), and every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its name, and the inlined schema | the D13 rule, the `Package reviewed` line, and `render-schema` below |
-| 11 | What this session cannot settle | the ledger, the prerequisites, every `out-of-scope` `[CDF#n]`, every picture nobody checked, and the review's own limits |
+| 11 | What this session cannot settle | the ledger, the prerequisites, every `out-of-scope` `[CDF#n]`, every picture nobody checked or no file holds, and the review's own limits |
 
 **No fixed sentence this command renders carries an identifier with a number in it.** Every sentence
 this command writes the same way into every package — part 1's capability line, locating instruction
@@ -1856,9 +1858,18 @@ scope is still open — which is cheaper for both sides than meeting it after de
 
 **And every image whose *Rows* line in the figures file opens `accounted for — not checked`**
 (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2), by its bundled filename, under a sub-heading
-of its own and one line saying that nobody on our side could read these pictures of the customer's,
+of its own and one line saying that what these pictures of the customer's show was not checked on our side,
 so whatever they require is in no requirement of this package, and asking for each such requirement
-as a `missing` row in the review's section 4. Where there is none, say nothing of it.
+as a `missing` row in the review's section 4.
+
+**And, under that sub-heading, every picture their files refer to that no file here holds**: each row
+of `brd/brd-link-log.md`'s *Links not copied* — the parent's log, one hop — whose reason is `url`,
+`unreadable` or `ambiguous` and whose link is a picture's
+(`${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §4, read in the captured file the row names).
+Name each target once, decoded and as written, with the bundled name of the file that links it, and
+say that this package holds no copy of it that could be read. Name it whatever the operator answered at
+`/product-workflows:brd-intake`, since no file keeps that answer. A log written before it had that
+table names none. Where neither kind of picture is there, leave the sub-heading out.
 
 ### The plugin-free scan
 
@@ -1912,9 +1923,11 @@ scan. Every group is read by its `span`:
 - `none` — a stop, save where the hit sits in a span §6.3 names that position alone cannot place: a
   figures section's *Text*, *Says* or *Flow*, or its heading or *Linked from* line; a manifest map
   line; a `[CD#n]`'s quoted `argumentation`, its `chosen` where that quotes an answer, or the first two members of its `contract_source`, never its place, which is the operator's words; for a model
-  id, a bare `D<n>`, an agent's filename or a path variable alone, a grounding block's `claim`, an
-  evidence entry's `path` or a value one of its fields quotes; or a part of the prompt
-  rendered from one of these or from an inventory or ledger `text` cell. Read the line to tell.
+  id, a bare `D<n>` or an agent's filename alone, a grounding block's `claim`, an
+  evidence entry's `path` or a value one of its fields quotes, and for a path variable alone that
+  `claim` or a value quoted from a file of theirs, never a `path`; a picture's target in part 11; or a part of the prompt
+  rendered from one of these or from an inventory or ledger `text` cell. **Read every line the group
+  lists**: one outside such a span, or that does not show which it is, is a stop, whatever the others are.
 
 **`prerequisite: true` changes one class and no span**: a model id in a prerequisite's file is named
 in the Final report and left as packaged (rule 7), whatever its span; every other class is read by
@@ -1943,7 +1956,7 @@ Every group whose `certain` is `true` is read by its span as above. A `§` the s
 out, counted in `omitted_locator_sections`, sits in §6.3 rule 1's fixed position and is no hit at
 all.
 
-`BRD_PACKAGE_PROMPT_LEAK: <where> carries <token>, from <artifact> — <why>. Where <token> is a § quoting the customer's own section number with no captured path, write it as the path and the section, source/<basename> › § <n>, which bundle-packaging.md §6.3 rule 1 exempts. Where <token> is a model id that records what a run, a pass or a tool of yours ran on — a tier line, a note saying which model a pass used — remove the line or the clause naming it from <artifact> by hand: no field of the record holds that model, so nothing else changes, and workflows-core:grounding-format §2.3 sanctions the edit in a grounding file. Where <token> is a model, a D<n>, a file or a path variable the customer's own requirement, code, configuration or documents name, it is theirs and is never removed: in a grounding file, quote it beside the requirement id, or the path, it comes from, which bundle-packaging.md §6.3 puts to your ruling; anywhere else, reword the sentence around it to say the same without the token, by the record that names it. Either way, commit the edit to the specs repository's default branch, and re-run.`
+`BRD_PACKAGE_PROMPT_LEAK: <where> carries <token>, from <artifact> — <why>. Where <token> is a § quoting the customer's own section number with no captured path, write it as the path and the section, source/<basename> › § <n>, which bundle-packaging.md §6.3 rule 1 exempts. Where <token> is a model id that records what a run, a pass or a tool of yours ran on — a tier line, a note saying which model a pass used — remove the line or the clause naming it from <artifact> by hand: no field of the record holds that model, so nothing else changes, and workflows-core:grounding-format §2.3 sanctions the edit in a grounding file. Where <token> is a path variable that opens a path or names a command's folder, write the path from the repository's root, or "<repo>" in the command. Where <token> is a model, a D<n>, a file or a path variable the customer's own requirement, code, configuration or documents name, it is theirs and is never removed: in a grounding file, quote it beside the requirement id, or the path, it comes from, which bundle-packaging.md §6.3 puts to your ruling; anywhere else, reword the sentence around it to say the same without the token, by the record that names it. Either way, commit the edit to the specs repository's default branch, and re-run.`
 
 `<where>` is `the rendered prompt, in part <n>` here, `the delivery note` over the note, what Phase 0
 step 12 says over the documents the package is built from, and the
@@ -1970,7 +1983,7 @@ the parts of the figures file, the inventory, the coverage ledger and the regist
 or quote their words — and **customer-derived locators**, the customer's names for their own files,
 headings and links, in the positions §6.3 recognises them in, this package's own writing included.
 For a model id, a bare `D<n>`, an agent's filename and a path variable alone it covers a third span, which §6.3 defines too: **the customer's naming a grounding
-block records** — a block's `claim`, an evidence entry's `path`, and what a field of it quotes from the customer's code,
+block records** — a block's `claim`, an evidence entry's `path`, save for a path variable, which is never theirs there, and what a field of it quotes from the customer's code,
 configuration, frames or documents beside where it comes from, in the grounding file or where a part
 of this prompt renders it from there — where a requirement names D30 retention, or a configuration line the model
 the customer's own product uses. A hit inside any of these is not a leak this package committed. It
@@ -1991,7 +2004,7 @@ image does not, or a quotation saying something the customer did not — and eve
 stays a hard stop exactly as above, save one. **These two sets, with the grounding block's span and the
 uncertain readings beside them, are the plugin-free scan's only exemptions bar that one, and each covers a class of content rather
 than one file** — the citation-resolution check (Phase 8 rule 8, `bundle-packaging.md` §6) carries
-the same two over the same spans, a model id being nothing it tests, one of a different shape for
+the same two over the same spans, the grounding block's four classes being nothing it tests, one of a different shape for
 `[SR#n]` (§6.3), and, for the reason this scan exempts a model id below, none of its stops on what a
 prerequisite's package copied in holds of its own, which it names instead (*Assemble the bundle*
 rule 8) — and they exist because the
@@ -2442,10 +2455,10 @@ or a copy that failed, among its causes.
    Every argument is something this run already holds, and none is derived from a filename:
    `--prereq-key` for every prerequisite Phase 2 carried and `--copied-key` for each whose package
    rule 5 copied in — §6.1's vacuity guard reads that second set; `--known-key` for this slice's
-   `parent:` and each slice the parent's `slices.md` names — the `### <SLICE-KEY>` headings under its
-   `## Slices`, or, in a legacy file without `kind: slices` frontmatter, each slice key its slice
-   blocks name (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §7) — and, for each copied prerequisite, its
-   own `parent:`, that parent's `slices.md` slices, read the same way, and its `depends-on:` keys (rule 5 reads its
+   `parent:` and each other slice of that parent — found by the positive `brd-link.md` parent test
+   (`commands/brd-split.md` Phase 0) over the parent's folder, a subdirectory whose name fails that
+   test's class left out, each key read from the slice's `brd-link.md` — and, for each copied prerequisite, its
+   own `parent:`, that parent's other slices, found the same way, and its `depends-on:` keys (rule 5 reads its
    `brd-link.md`) — the other BRDs a qualified reference or a structured field may name; `--record`
    the record the `place` call wrote, as rule 7 passes it, from which the scanner reads the
    captured names and paths rule 7's scan reads, each captured markdown file's basename, which

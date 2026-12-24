@@ -109,7 +109,8 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   it. Where a linked file is neither markdown nor an image, or the text refers to a picture that is in no file the run
   can read, it names each and recommends stopping to convert it or write it out
   (`BRD_INTAKE_UNREAD_ATTACHMENTS` on *Stop and convert*), because nothing would read it. You can go on instead, recording that
-  none of them carries an obligation, or, typed as your answer, that nobody has checked. A run then
+  none of them carries an obligation, or that nobody has checked them. Either way, each package [`/brd-package`](brd-package.md)
+  builds from this BRD names such a picture to your customer and asks what it requires. A run then
   asks you to confirm: *Proceed with <folder>*, which it recommends, *Use a different key or path*,
   or *Cancel*. *Use a different key or path* asks for the other one, ends the run and prints the
   command to type with it.
@@ -296,10 +297,10 @@ slice's `/brd-reconcile`, which waits at its gate on the defect log.
   quote again, record that it holds nothing, or stop. **A picture the run could not read has nothing to
   quote**, so its question tells you to open it, recommends no answer, and offers *They hold no
   obligation*, *Not checked* or *Cancel*. *Not checked* keeps it from passing for a picture that requires
-  nothing: this run's report and each later intake's name it, and so does the prompt [`/brd-package`](brd-package.md)
-  sends your customer. Every account is kept in the inventory — an
+  nothing: the final report names it, each later intake asks about it again, and the prompt `/brd-package`
+  builds puts it to your customer. What you type about a picture stands beside it in a file your customer receives. Every account is kept in the inventory — an
   image's also shown on its line in the figures file — so a re-run over an unchanged file does not
-  ask about the same section or image again, while a changed file's accounts, and that of an image read for the first time, are asked afresh. On a
+  ask about the same section or image again, while a changed file's accounts, and that of an image read for the first time or recorded *not checked*, are asked afresh. On a
   first intake the rows are numbered once, after the last read and any row a quote added, in reading
   order. **Section granularity is
   the point and was measured**: real BRDs carry fifty or sixty headings under about fifteen

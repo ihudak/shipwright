@@ -447,7 +447,7 @@ copied from its parent's rows and never reconciled against a source (§2.1).
 
 **`accounts:` records the operator's answer for each top-level section that holds no row and each
 image that neither yields nor illustrates one** (§2.2 relations 2 and 3), so a re-run over an
-unchanged file does not ask about the same item again. One entry per item the operator accounted
+unchanged file does not ask about the same item again, save a picture nobody checked. One entry per item the operator accounted
 for. **A section is keyed** as relation 2 names it — its heading path in the one form §2.2 fixes,
 prefixed for a linked markdown file by the file's path relative to `brd/` and ` › `, exactly as an
 anchor into that file is written, and, for a file with no heading at all, which is one section, by
@@ -458,12 +458,13 @@ that effect; or, for an image that was not read and that nobody has checked, `no
 ` — ` and the operator's words after it where they typed any. **Key and value are double-quoted YAML strings**, so a `"` inside either is written
 `\"` and a `\` is written `\\` — the example above carries one — and nothing else in them is
 escaped. `/brd-intake` Phase 3 writes the map with the rows, in the same act as `captured:`, and
-nothing else writes it, save that its Phase 2.5 takes out the entry of an image an earlier run could
-not read and this one has: an entry for every item that run accounted for, asked or carried, and every
+nothing else writes it. It holds an entry for every item that run accounted for, asked or carried, and every
 entry already on file for an item in a file that run did not capture, kept as it stands; an item
-that now holds or illustrates a row has no entry. **A later run carries an item's account, and does
+that now holds or illustrates a row has none. Phase 2.5 alone takes one out: that of an image an
+earlier run could not read and this one has read. **A later run carries an item's account, and does
 not ask again, only where its Phase 2 recorded the item's file unchanged** — the file a section sits
-in, or the image itself — and the item still holds or illustrates no row; a section of the document
+in, or the image itself — and the item still holds or illustrates no row, and the account does not
+open `not checked`, which is asked about again; a section of the document
 is judged by the document's own state, against `document:` as above. **Every write of the map drops
 the entry of every item in a file Phase 2 recorded replaced**, save one that run asked afresh — the
 write after the coverage step, and the one relation 1's stop makes before anything is asked
@@ -475,12 +476,12 @@ account (§1.2) and is never where one is read from. A slice's inventory carries
 either, for the reason above.
 
 **`not checked` says that what the picture states is in no row, never that it states nothing**, and
-each later reader takes it so. A later intake carries it as it carries any account, and its Final
-report names the picture every time. There being no row, `/brd-split` has nothing of it to allocate,
+each later reader takes it so. A later intake asks about the picture again, since somebody may have
+looked by then, and its Final report names each one still so. There being no row, `/brd-split` has nothing of it to allocate,
 and `/prd-ground` and `/brd-interview`, which work from rows, neither ground nor ask anything about
 it. `/brd-package` puts it to the one party who can still say: each slice's prompt
-names the picture as one nobody on the delivery side could read (`commands/brd-package.md`,
-*Part 11*). A copy of the picture that can be read, and a `/brd-intake` run over it, give what it
+names the picture as one not checked on the delivery side, beside each picture `brd/brd-link-log.md`
+names that no file here holds (`commands/brd-package.md`, *Part 11*). A copy of the picture that can be read, and a `/brd-intake` run over it, give what it
 holds its rows.
 
 **`quoted:` records which rows came from a span the operator quoted**, so a later run can tell a row
@@ -612,7 +613,7 @@ artifact.** It is made visible at intake instead, and nothing is stored to find 
 are checked from `source_anchor`, the document and its linked markdown, and the images from
 `brd/brd-figures.md` and the `illustrates` list `brd-reader` returns beside its rows. The one thing
 kept is the operator's answer about each section or image the check names, in §2's `accounts:`, so
-an unchanged file is not asked about twice. A first design had the reader account for every heading
+an unchanged file is not asked about twice, save a picture nobody checked. A first design had the reader account for every heading
 it passed; measured against real intakes that is fifty-odd
 accounts of "this section holds context", which buries the one case worth seeing. **`brd-reader`
 does give a one-line reason for each top-level section it took no row from** (its
@@ -885,7 +886,7 @@ as a flow sequence holding the string `BR#1`, so a reader comparing the entry wi
 this spelling — bare `BR#1`, or `[BR#1]` unquoted — is read id by id, each `BR#<n>` in it naming
 `[BR#<n>]`, and `/brd-split` writes it in this spelling the next time it writes the list. Other
 fields sit beside these four where a command writes one — `depends-on:`, which
-`commands/prd-ground.md` and `commands/brd-package.md` merge in, and `reason:`, which
+`commands/prd-ground.md` and `commands/brd-package.md` merge in, and `reason:`, a double-quoted string, which
 `commands/brd-split.md` Phase 4.5 writes.
 
 ### 2.3 The table files, and the one cell encoding they share

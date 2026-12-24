@@ -130,7 +130,8 @@ and the caller rules on the rest:
 
 --source-dir reads the working documents a bundle is rendered from, before anything is built: DIR/brd holds the
 capture, whose files the script finds itself -- each markdown file read whole as a captured-file, by its path relative
-to brd/, and every path of it a --captured-path -- and a frontmatter block that opens a file given is not read, since
+to brd/, and every path of it a --captured-path, what it cannot read there listed under refused as place lists it --
+and a frontmatter block that opens a file given is not read, since
 the rendered copy loses it.
 
 and prerequisite: true where the file's name begins with a --prereq-key key and "-". An inventory
@@ -626,7 +627,7 @@ def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_
     files = [(name, full, captured, source_dir is not None) for name, full in _files(paths)]
     if source_dir is not None:
         brd = os.path.join(os.path.abspath(source_dir), "brd")
-        held, _ = _captured(brd)
+        held, refused = _captured(brd)
         captured_paths += held
         files += [(n, os.path.join(brd, n), {os.path.basename(n)}, False) for n in held if n.lower().endswith(DOC_EXT)]
     hits, omitted = [], 0
@@ -645,7 +646,10 @@ def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_
             groups.append(index[k])
         index[k]["count"] += 1
         index[k]["lines"].append(h["line"])
-    return {"files": len(files), "omitted_locator_sections": omitted, "groups": groups}
+    out = {"files": len(files), "omitted_locator_sections": omitted, "groups": groups}
+    if source_dir is not None:
+        out["refused"] = refused
+    return out
 
 
 
@@ -3360,6 +3364,14 @@ def sources_selftest(check):
         code, r, _ = call(os.path.join(sl, "grounding"))
         check("sources: without it a bundle's file is read whole, as before",
               code == 0 and [g["token"] for g in r["groups"]] == ["/brd-package", "claude-opus-5-5", "D6"])
+        check("sources: a capture it can read whole refuses nothing; without --source-dir there is no such list",
+              call(sl, "--source-dir", t)[1].get("refused") == [] and "refused" not in r)
+        os.symlink("orders.md", os.path.join(brd, "source", "a.md"))
+        os.mkfifo(os.path.join(brd, "source", "my notes", "pipe.md"))
+        code, r, _ = call(os.path.join(sl, "decisions.md"), "--source-dir", t)
+        check("sources: what it cannot read in the capture is listed as place lists it, by position, and the rest is read",
+              code == 0 and r.get("refused") == _captured(brd)[1] and [(e["folder"], e["kind"], e["position"]) for e in r["refused"]]
+              == [("source", "link", 1), ("source/my notes", "other", 1)] and r["files"] == 3)
         code, r, err = call(os.path.join(sl, "decisions.md"), "--source-dir", sl)
         check("sources: a folder that holds no capture is refused (exit 2)", code == 2 and r == {} and "no brd/source/" in err)
 
