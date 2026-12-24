@@ -82,7 +82,7 @@ DEVIATION_RE = re.compile(r"^\s*[-*]\s*ARD deviation:\s*\[AD[#-](\d+)\]\s*(.*?)\
 KEY = r"[A-Z][A-Z0-9_]*(?:-\d+)+"
 KEY_RE = re.compile("^%s$" % KEY)
 # an area part as an area ARD's name gives it: letters, digits and marks of any script and . _ @ + -
-RECORD_ID = KEY + r"(?:-(?:[\w.@+-]|[^\x00-\x7f])+?)?-AD\d+"
+RECORD_ID = KEY + r"(?:-[\w.@+\-\x80-\U0010ffff]{1,255}?)?-AD\d+"  # one class, since two that share a letter try each letter both ways; no longer than a file's name
 SUPERSEDES_RE = re.compile(r"\[((%s)\b[^\]]*)\]\(([^)]*)\)" % RECORD_ID)
 VI_ARD_RE = re.compile(r"^([A-Z][A-Z0-9_]*-\d+)(?:-([a-z0-9][a-z0-9-]*))?_ARD\.md$")
 VI_FOLDER_RE = re.compile(r"^([A-Z][A-Z0-9_]*-\d+)")
