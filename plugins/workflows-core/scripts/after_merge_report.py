@@ -215,7 +215,7 @@ def _before_leaving(item, got):
 
 def _elsewhere(got):
     """That another worktree has the branch, whose delete waits for that."""
-    return "; it is checked out at %s: once it no longer is, run this command again" % short(got["at"])
+    return "; " + _tilde(got["held"])
 
 
 def _unlike(item, got, gone):
