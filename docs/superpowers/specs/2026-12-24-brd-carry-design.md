@@ -117,6 +117,8 @@ Batch 2 is the largest. It changes the confirmation walk and the freeze of the r
 
 **2026-12-24, 14:59: the fourth of the five properties that keep an inferred decision out of the register is reworded.** `/brd-reconcile` put every confirmation one at a time. The maintainer approved up to four on one screen: "Each keeps its own quotation and its own answer. The October review would need about 8 screens instead of 26. The downside is that people read four quotations at once less closely", and points that affect each other never share a screen. No bulk answer comes back. The contract walk stays one at a time.
 
+**At the same hour** he approved that confirmed answers are kept where a run is cut off. They lie in a run folder on the operator's machine, from the reader's dispatch until the pass reads `frozen`; one is used again only where the question and every record it names read the same, byte for byte; and nothing is frozen before the whole set is answered, so the third property stands.
+
 ---
 
 # Annex: the exact rules

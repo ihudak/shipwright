@@ -14,7 +14,8 @@ is the route's last command in the ordinary case, but not the end of every slice
 decision sends the slice back to [`/brd-interview`](brd-interview.md), a question still held for the
 customer to [`/brd-package`](brd-package.md), and a challenged code or design finding to
 [`/prd-ground --rebaseline`](prd-ground.md), each of which leads back here. It runs again on the
-same review itself in five cases: to finish a run cancelled or stopped partway, where the re-run
+same review itself in five cases: to finish a run cancelled or stopped partway, where the re-run goes on
+after the answers you had given ([*Stopping and resuming*](#stopping-and-resuming)), and
 skips what the earlier pass already froze and offers the rest — a run that stopped after freezing
 leaves its pass open in `reconciliation-<date>.md`, listing what it froze and what that freeze was
 to supersede or reopen, and recording each correction and each sweep item as it is disposed, and each banner as it is written; the
@@ -501,7 +502,7 @@ The run puts the review's decisions to you up to four at a time. **Each keeps it
 - **Two that bear on one another never share a screen**: two answers to one question, two that pull against each other, one that cites the other, one that drops a requirement the other is about, two that would reopen the same decision of yours. The later one waits for a later screen, so numbers can skip — 5, 6, 7, 9 — and its question then says what you answered to the first.
 - **Some stand alone**: an answer with the answers applied from it; a missing requirement, while the run asks whether an earlier review brought it; and a decision whose quotation is too long for the dialog, which is printed whole above its question.
 - **An answer settles its own question only.** Reject one, or send one back to the customer, and the others stand as you gave them. What an answer calls for — your reason for a rejection, the corrected row — is asked after the screen, one at a time. Words the run cannot read as an option put that one question again, alone.
-- **Typing `cancel` in any of them stops the walk**, and no answer on that screen counts.
+- **Typing `cancel` in any of them stops the walk**, and no answer on that screen counts. The answers of the screens before it are kept ([*Stopping and resuming*](#stopping-and-resuming)).
 
 The contract walk (below) stays one answer at a time: you type each of its answers in from the document.
 
@@ -591,7 +592,7 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   long as the image's bytes are unchanged.
 - **Phase 4 — the confirmation gate.** No `[CD#n]` is written while any decision the reader returned
   is unconfirmed (`BRD_RECONCILE_UNCONFIRMED`). The run says first how many decisions it will put, and
-  numbers them, up to four to a screen ([*Up to four to a screen*](#up-to-four-to-a-screen)); a walk cut short keeps nothing. Each question shows every row that gives the
+  numbers them, up to four to a screen ([*Up to four to a screen*](#up-to-four-to-a-screen)); a walk cut short keeps its answers for the next run ([*Stopping and resuming*](#stopping-and-resuming)). Each question shows every row that gives the
   answer, whole above the question where the dialog cannot hold it, any other decision it pulls against, and what confirming it does. The four values are
   `confirm`, `correct`, `reject` and `ask-the-customer`. A requirement the customer calls missing takes
   one of three — taken in as a `[CD#n]` with no `[BR#n]` of its own, recorded for a human, or rejected —
@@ -609,8 +610,8 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   The family's shared question rules name this picker for that reason:
   the prompt's free-text option is supplied by the harness and no picker can decline it, so a picker through which customer authority enters the register — this one, the missing-reason picker, the conflicting-answer picker, the propagation sweep's and contract mode's confirmation picker — is protected by what the run does with
   the answer rather than by what the array leaves out. Typing `cancel` at any question of the walk stops the run with **nothing
-  frozen** (`BRD_RECONCILE_WALK_ABORTED`) — save where a missing reason is asked about, whose own *Cancel* goes back to the candidate — and each question says so. No record exists until the freeze phase, so an aborted walk loses its confirmations and
-  a re-run re-offers every candidate; the stop names that re-run, on the review's copy in the slice's folder.
+  frozen** (`BRD_RECONCILE_WALK_ABORTED`) — save where a missing reason is asked about, whose own *Cancel* goes back to the candidate — and each question says so. No record exists until the freeze phase. The answers of the screens before it are kept on your machine,
+  and the stop names the re-run that goes on after them, on the review's copy in the slice's folder.
 - **Phase 4 — a resumed run never re-asks what it already settled.** Every target is first
   resolved to its question's **live record**: the earliest record frozen against it — the one its
   first answer names, an answer frozen `open` for want of its reason on a question still held, the
@@ -827,7 +828,23 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   dependent that pass could only record — otherwise merging that dependent's pull request, which is
   exactly what unblocks the sweep, would never let it land.
 
-A run that stops — on a refusal under *What it needs*, a gate above, or a *Cancel* or an abort that ends the run — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. That commit holds only the session's own bookkeeping: what the run wrote after the returned review's handoff stays in the folder uncommitted. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling either handoff is not a stop: the run goes on. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+A run that stops — on a refusal under *What it needs*, a gate above, or a *Cancel* or an abort that ends the run — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. That commit holds only the session's own bookkeeping: what the run wrote after the returned review's handoff stays in the folder uncommitted. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling either handoff is not a stop: the run goes on. A stop during the walk keeps the answers given and prints where they lie ([*Stopping and resuming*](#stopping-and-resuming)). Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+
+## Stopping and resuming
+
+**A walk that is cut off goes on where it stopped.** A session can end in the middle of the confirmations: you type `cancel`, the conversation is compacted, a container restarts. So the run keeps its working state in a **run folder**, which it opens just before it reads the review: the review as its reader read it, and each answer as you give it, screen by screen. Run the command again on the same review, on the same machine, and it says how many answers it holds and offers to go on after them. At most the screen you were looking at is asked again. Choose *Start over* to answer every question afresh; it deletes the kept answers.
+
+**Nothing is frozen until every decision has its answer**, whether you gave them in one session or in three. Once they are frozen the folder is removed: from there the pass in `reconciliation-<date>.md` is what a re-run goes on from.
+
+**A kept answer is used again only where the question would read exactly the same**, and where every record it names — a ledger row, a requirement defect, a decision, the question as it was put — still reads as it did when you answered. Where one has changed, that question is asked again, with what has changed, and so is a later one whose text gave your earlier answer, if that answer changes.
+
+**The walk starts over, and the run says why,** where the review's file is not the one the answers were given to, by its name and its content; where the package's self-review, the inventory or the customer's document has changed; or where only one of the two runs was given `--free-text`. A folder keeps one walk for a slice. So where another review's walk is unfinished and that review still stands in the folder, the run asks first whether to delete its answers, or to stop so that you can finish it (`BRD_RECONCILE_WALK_WAITING`).
+
+**Two runs at once on one review.** The second one finds the first one's walk and says that another session may still be running it. Resume it there, and the first stops at its next step with `BRD_RECONCILE_RUN_TAKEN_OVER`, writing nothing more. Where another run has frozen the review's answers since this one began, this one freezes nothing and stops with `BRD_RECONCILE_FROZEN_MEANWHILE`; run it again once the other has ended, and it goes on from what that one froze.
+
+**Who sees the answers, and where the customer's words lie.** The folder is on your machine alone, outside every repository, readable by you only, and nothing in it is ever committed. A colleague, or you on another machine, starts the walk from its first question. While it stands, it holds text of the customer's that did not lie there before: the review's rows, quoted in the questions, and the entries of your records beside them. A walk nobody takes up again is removed 30 days after its last write, by the next run of any command that keeps such a folder; delete the folder the stop names to remove it sooner. Where it lives, and how to keep it across a container restart, is on `workflows-core`'s own environment page. Where no folder can be made, the run prints one `NOTE:` line and goes on without one, and a walk cut short then starts again from its first question.
+
+The contract walk keeps no answers: typed `cancel`, or cut off, it starts again.
 
 ## The two sweeps
 
@@ -1110,6 +1127,7 @@ short and every option on it names something this run genuinely left.
 - [References](../reference/references.md) — the plugin's own formats this command applies: the customer review schema (the twelve sections the returned review carries, and the one-new-file rule that makes section 12 the only channel for a change to a package document), the decision register format (the `[CD#n]` record, the mandatory `argumentation`, the two causes that may reopen a decision, `conditional_on`, and the will-change rule the freeze applies to a `[CD#n]`), interview tagging (the `[C]` tag and the round vocabulary whose terminal disposition *answered by the customer* this command writes), the coverage ledger format (the dispositions, and the roll-up behind the ledger line every run ends with), the BRD format (the four defect resolutions, all of which this command writes — `customer-amended <SLICE-KEY> <date>`, `withdrawn`, and `resolved-by: <SLICE-KEY>/[CD#n]` for a defect whose question the customer answered, the first and the last qualified by the slice's key because each slice keeps its own reviews and numbers its own decisions, and `open` only back over a `withdrawn` it puts back — and the slice's one-hop inheritance of its parent's defect log) and bundle packaging (why the committed bundle is the permanent record, and therefore why nothing inside it is bannered).
 - The `document-lineage` reference (shipped in `workflows-core`, listed on its References page) — the lineage record the register carries, and the upstream
   check run on the grounding files.
+- The `run-folder` reference (shipped in `workflows-core`, listed on its References page) — the run folder this command keeps while you confirm a review's decisions.
 - [Agents](../reference/agents.md) — `customer-review-reader`'s and `impl-maintenance`'s full
   contracts.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
