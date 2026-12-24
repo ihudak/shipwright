@@ -77,7 +77,7 @@ The agent returns a Markdown block, not YAML — this is the exact structure
 - **Mode**: capture
 - **Status**: OK                 <!-- OK | PARTIAL | RUN_FAILED | COMMAND_NOT_FOUND | NO_TESTS -->
 - **Framework**: Maven
-- **Command**: `./mvnw test -q`
+- **Command**: `./mvnw test -q -Dmaven.test.failure.ignore=true`
 - **Total**: 47 | **Passing**: 47 | **Failing**: 0 | **Skipped**: 0
 
 ### Pre-existing failures
@@ -91,7 +91,7 @@ none
 none
 
 ### Suites
-Maven | pom.xml | `./mvnw test -q` | OK | Total 47, Passing 47, Failing 0, Skipped 0
+Maven | pom.xml | `./mvnw test -q -Dmaven.test.failure.ignore=true` | OK | Total 47, Passing 47, Failing 0, Skipped 0
 ```
 
 **A repository with more than one suite baselines all of them**, which the block
@@ -174,16 +174,18 @@ covering more than one of one framework
 holds and every unit of a divided candidate such a fold took, with the fact that
 its identifiers are not attributed to them, a `Make` wrapper one level did not
 settle, a CTest candidate with no configured tree, the file and step each declared
-suite was read from, an identifier one suite printed more than once, a
+suite was read from, an identifier one suite printed more than once, a suite
+whose passing tests are not named, a test report that could not be read, a
 best-effort suite recorded by its exit status, "no runner found" with the files
 read. **Two of those read, from the `Status` and `### Suites` alone, exactly like
 a suite that genuinely failed** — a carve-out that did not fire and a best-effort
 command that printed no count and exited non-zero, each leaving a `RUN_FAILED`
 row with a command beside it — so a caller that reports a failed suite without
-reading this section reports the wrong cause. **Six more stand beside a return
+reading this section reports the wrong cause. **Seven more stand beside a return
 whose every row reads `OK`**: the unsettled `Make` wrapper, the fold's
 unattributed identifiers, a qualifying marker a non-recursing container kept out
-of the candidate set, a duplicated identifier, a suite recorded by its exit
+of the candidate set, a duplicated identifier, a suite whose passing tests are
+not named, a suite recorded by its exit
 status alone, and a declared suite — which is what
 the marked lines below are for, and why they are read on every status rather than
 on the ones a caller already stops at. Verify mode has carried the same
@@ -195,7 +197,7 @@ moved between the two calls, never that anything about it failed.
 
 **A line opening with the literal `CAVEAT: ` is a note whose harm the `Status`,
 the counts and the test lists cannot show, and a caller surfaces every one of
-them on every status — `OK` and `NO_TESTS` included.** Six of the kinds that
+them on every status — `OK` and `NO_TESTS` included.** Seven of the kinds that
 carry the mark can stand beside a green return: a `Make` fold's identifiers,
 which are not attributed to what printed them — the candidates it folded, or
 the units of a divided candidate it took, the wrapper rule being asked before
@@ -210,6 +212,8 @@ Cargo workspace member outside the default set `cargo test` at that root runs,
 or one of the six cases the rows for .NET, PHPUnit, sbt, Mix, Dart and CTest
 add (capture step 1); an identifier one suite printed more than once, where the
 lists record it once and a loss of one copy is masked by the other; a suite
+whose passing tests are not named, as Karma's are not, which verify compares by
+count, so a test lost while another is added goes unseen; a suite
 recorded by its exit status alone — a `Make` suite, or a declared or hinted one
 naming no runner of the table, whose output yielded no count or no test name —
 where one identifier stands for every test; and a declared suite, whose command
@@ -261,7 +265,7 @@ it:** whatever else a caller sends, the `verify` call gets the whole block.
 - **Mode**: verify
 - **Status**: REGRESSIONS              <!-- OK | PARTIAL | REGRESSIONS | RUN_FAILED | COMMAND_NOT_FOUND -->
 - **Framework**: Maven
-- **Command**: `./mvnw test -q`
+- **Command**: `./mvnw test -q -Dmaven.test.failure.ignore=true`
 - **Comparison status**: exact         <!-- exact | best-effort | invalid -->
 - **Total**: 47 | **Passing**: 46 | **Failing**: 1 | **Skipped**: 0
 - **Baseline passing**: 47 | **Regressions**: 1 | **Missing from run**: 0 | **New failures**: 0
@@ -282,7 +286,7 @@ none
 none
 
 ### Suites
-Maven | pom.xml | `./mvnw test -q` | OK | Total 47, Passing 46, Failing 1, Skipped 0
+Maven | pom.xml | `./mvnw test -q -Dmaven.test.failure.ignore=true` | OK | Total 47, Passing 46, Failing 1, Skipped 0
 
 ### Current passing tests
 [Maven] com.example.BarTest#testLogin
@@ -295,7 +299,9 @@ Maven | pom.xml | `./mvnw test -q` | OK | Total 47, Passing 46, Failing 1, Skipp
   all because the suite is new since the baseline, and one whose baseline row is
   `OK` but which contributed no passing test — each of which `### Notes` names
 - `REGRESSIONS` — one or more baseline tests now fail, or are missing from the
-  run entirely; see the `### Regressions` / `### Missing from run` lists. A suite
+  run entirely; see the `### Regressions` / `### Missing from run` lists. Where a
+  suite's passing tests are not named, a lower passing count is one
+  `### Missing from run` entry, `<n> fewer passing tests, names not printed`. A suite
   the baseline recorded `OK` with at least one passing test and that aborts here
   lands here too, because those tests are then unaccounted for — it ran before
   this change and does not now

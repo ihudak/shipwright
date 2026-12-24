@@ -91,7 +91,9 @@ tagged line not — dividing it:
   `code-writer`'s: step 5's re-run of the repro, against the working tree; then the
   **red-capability check** — the reviewed regression test from step 4, run in a scratch checkout of
   `HEAD`, the pre-change tree, with that test file copied in at its own path, must fail there on its
-  assertion of this bug's symptom, not on a symbol only the change adds. On `/implement` two paths
+  assertion of this bug's symptom, not on a symbol only the change adds — read from its output or the
+  report it writes, never from its exit status alone, since the Maven command `test-baseliner` runs
+  exits 0 over a failing test. On `/implement` two paths
   reach it, both on bug work (`task_shape: bug`) alone: Phase 3B step 8 on SIGNIFICANT / HIGH-RISK
   work, and, at every class, a plan step `code-writer` left to the caller that runs a test the run
   created or changed and expects it to fail — the repro written as a new test, a test-first step —
