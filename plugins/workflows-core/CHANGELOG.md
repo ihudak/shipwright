@@ -32,6 +32,27 @@ GIT-READ-CONFIG batch P-core. Nothing breaks where another plugin lags. In an or
 - Where git's own checkout, not this plugin, left the stored text of a file in place, because a filter failed without a word, a run still appends to that text and commits it, as before. Only git-lfs's pointer is told by its form.
 - A read of the specs repository's commits by name (`git show <branch>:<file>`) that a shared reference writes for a command stays plain git, its message discarded: it runs nothing in a full clone, and in a `--filter` clone it fetches, as the run's own start has.
 
+## [1.134.3] — 2026-12-24
+
+Known defects, batch K1, on its own; nothing breaks where one side lags.
+
+### Fixed
+
+- **A run on a branch that shares its name with a tag knows its branch.** With a tag `main` beside the branch `main`, a start took the checkout for a branch the plugin had not made, printed that notice, never brought it up to date and pushed nothing from it; and in a specs repository with no origin, no `main` and no `master`, it named a default branch that does not exist. Beside such a tag, session files are now committed, and pushed where there is an origin, as anywhere else.
+- **A specs clone narrowed to other branches is no longer read at an old default branch.** After `git remote set-branches origin <another branch>`, the fetch a start makes succeeded and left `origin/<default>` where it stood, so the run's gates read an old commit and said nothing. The fetch now names the ref it writes (`specs-repo-git` §3.2). So it does where origin has a tag of the default branch's name, which hid the branch from the fetch and from the pull after it; a pull or push a stop prints for you to run still uses the plain name.
+- **A handoff the run's record cannot give no longer stops the run's end.** Where the record held a handoff that could not be read, or one that declared four or more files with an absolute path among them, `specs-git.py end` stopped with exit 2 before it committed anything. It now passes over the first, names each file of the second, and commits and reports the session files as ever.
+- **SECURITY: with an older git, 2.43 on Ubuntu 24.04 among them, a filter's command line, which can hold a password, is no longer printed** where the filter's program is missing. 1.134.0 closed this for later versions of git alone.
+- `specs-git.py start`, run with `python3 -B`, writes no `__pycache__` into the plugin.
+
+## [1.134.2] — 2026-12-24
+
+With `docs-workflows` 1.60.0; nothing breaks where one side lags. Texts alone.
+
+### Changed
+
+- `bounded-run`'s list of the calls that end after a set time names the pull `docs-workflows`' commands make.
+- `document-lineage` and the page on the references say that `/document` and `/release-notes` check the lineage of what they read on a read-only specs folder too, where its default branch can be read.
+
 ## [1.134.1] — 2026-12-24
 
 With `dev-workflows` 4.76.6, `product-workflows` 3.107.2 and `security-workflows` 0.13.30; nothing breaks where one side lags.

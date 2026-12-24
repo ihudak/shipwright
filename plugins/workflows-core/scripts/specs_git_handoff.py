@@ -700,7 +700,8 @@ def _moves(ctx):
 
     def move():
         with _no_lazy_fetch():  # its reads, of refs and commits, as every read of the gate (phase-handoff §3.6)
-            make = not sb.rev(root, "refs/heads/" + default) and ref and sb.rev(root, ref)
+            known = ref and sb.rev(root, ref)
+            make = not sb.rev(root, "refs/heads/" + default) and known
             before = host.head_branch(root)
         if make:
             sb.git(root, "branch", "--no-track", default, ref, check=False)
@@ -711,7 +712,8 @@ def _moves(ctx):
             return "switch", _refused_over(ctx, r), True
         ctx.switched = before != default
         if origin:
-            p = sb.git_bounded(root, PULL_CAP, "pull", "--ff-only", "--no-rebase", "origin", default)
+            named = "refs/heads/" + default if known else default  # in full: origin can hold a tag of the plain name
+            p = sb.git_bounded(root, PULL_CAP, "pull", "--ff-only", "--no-rebase", "origin", named)
             if p.returncode == 124:
                 return "pull", lines.T["text.pull-capped"], False
             if p.returncode != 0:
@@ -1076,8 +1078,8 @@ def _form_g(ctx, unread=None):
         extra = {"<folder>": folder, "<script dir>": os.path.dirname(ctx.host.session_branch_script)}
         return [_say(ctx, "rom.stop.g.read.say", extra), _cmd(ctx, "rom.stop.g.read", extra)]
     sb, root, origin = ctx.sb, ctx.root, ctx.remote == "origin"
-    on = sb.git(root, "symbolic-ref", "--short", "-q", "HEAD", check=False)
-    if (on.returncode == 0 and sb.text(on) == ctx.default
+    on = sb.git(root, "symbolic-ref", "-q", "HEAD", check=False)
+    if (on.returncode == 0 and sb.text(on) == "refs/heads/%s" % ctx.default
             and sb.git(root, "rev-parse", "--verify", "--quiet", "HEAD", check=False).returncode != 0):
         return [_cmd(ctx, "rom.stop.g.commit")] + ([_cmd(ctx, "rom.stop.g.push")] if origin else [])
     if not origin:

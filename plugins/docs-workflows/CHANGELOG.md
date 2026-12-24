@@ -5,6 +5,47 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.60.0] — 2026-12-24
+
+With `workflows-core` 1.134.2, which changes texts alone. **Update this plugin on every machine that works on your documentation repository.** An older version leaves nothing in the backlog that makes git stop where two people moved one page, and takes a *What's new* page of this version for one that somebody has edited. On a read-only specs folder, `/release-notes` also needs `workflows-core` 1.134.0 or later to see that a branch has been merged.
+
+**None of this has been run live on a real project.** The scripts passed their own tests, and the commands' calls were run on scratch repositories, with no agent taking part.
+
+### Fixed
+
+- **SECURITY: a failed branch switch no longer shows the address of `origin`.** In a partial clone (`git clone --filter=…`) git's message can quote that address, with a password or token in it. Seven commands and an agent repeated git's message; now they name only the files or the other worktree in the way, with what to do about each. Such a switch can also have taken files out of your folder before it failed: the run names them, with the command that puts them back.
+- **A page with an open question can no longer pass as checked because a formatter broke the question's marker over two lines.** Prettier does that with `proseWrap: always`. `/docs-verify` did not count such a marker, and could set the page to `verified`.
+- **`/docs-verify` takes the pages `/docs-write` drafted in a repository that wraps its lines.** It refused every one of them.
+- **A run no longer replaces a file that git ignores in your documentation repository.** Where the default branch has come to track a file of that name, the switch to that branch, or the pull, wrote over yours without a word. The run now names the file, and stops or asks: move it away and run again.
+- **Where `origin` has renamed its default branch, `/docs-write`, `/docs-verify` and `/docs-capture`, the backlog commands, work from the new one**, and say so. They went on reading the old branch. In a clone that fetches only some branches, they compared with an old state of the default branch. Where you stand on your old `main` or `master` and it holds no commit the current default lacks, a run now starts its branch from the current default, without asking.
+- **A clone made with `git clone --depth` or `--single-branch` before such a rename works too**, in the backlog commands and in `/docs-drift`. It follows the old branch alone, so git refused to fetch anything into it. The run now fetches the new default branch alone; a backlog command also names the command that has your clone follow it.
+- **Your clones may lie under more than one folder.** `$REPOS_PATH` could always hold a list with colons between; `/docs-audit`, `/docs-drift`, `/docs-init`, `/docs-brand` and the backlog commands read it as one folder, and found no clone or asked you about each.
+- **`/docs-audit --refresh` no longer marks a unit `[surface-removed]` because it could not read a repository**: one mounted read-only, one whose `origin` does not answer, one you skipped or left out. It keeps what the backlog holds of it, and the report names it. No later refresh took that mark back. A repository that is gone for good leaves by its entry under `source_repos[]` in the profile.
+- **Where you answer *None* to the audit's question about your repositories, no empty list is written to the profile.** The next refresh would have dropped everything found in code.
+- **A tutorial that lost a feature is marked once**, and no longer reported anew at every refresh. Take the feature out of its `journey:`, then clear the mark.
+- **On a read-only specs folder, `/document` and `/release-notes` read the default branch**, and no longer whatever branch that folder stands on. A PRD that has not been merged is named with the commands that land it and bring it there.
+- **Where the PRD folder cannot be written, `/document` and `/release-notes` ask at the start for another directory**, and the report says how to copy the drafts in. The work was done first, and then could not be saved.
+- **Two people can no longer lose a page's `stale` mark at a merge without a word.** A command that takes a page out of `stale` leaves a comment on that line, `# out of stale <time>`, so that git stops where another branch moved the same page. Step 8 of the documentation route says which lines to keep.
+- **`/docs-write` places a page in an `mkdocs.yml` that Prettier has formatted**, where a long setting in brackets is spread over several lines.
+- **Prettier leaves the notes on a *What's new* page as they are.** Two comment lines stand round them now, which your readers do not see. Until now a formatted page counted as edited by hand, and `/docs-write` would not put it together again.
+
+### Changed
+
+- **`/docs-drift` lists a *What's new* page whose title does not name the version it was compared with.**
+- **The backlog names a repository as your profile does**, and no longer by its folder. Where the two differ, the first refresh changes the name and lists each page that still gives the old one: write the new name there.
+- **`/docs-brand` offers only folders that are git repositories.** Name any other with `--from`.
+- **The pull onto your default branch asks for nothing, and gives up after 60 seconds.** It could wait without end. If you type a password or a passphrase for `origin`, `/docs-write`, `/docs-verify`, `/docs-capture`, `/docs-init`, `/docs-brand` and `/docs-profile` now say that the pull failed, and ask how to go on: unlock your key in the ssh agent, or have git remember the password, before you run them. `/document` still lets git ask, when it fetches.
+- **In a shallow clone that does not hold the default branch**, the first run fetches that branch with its history, within the same 60 seconds.
+
+### Known limits
+
+- **A mark without a reason can still be lost at a merge** where somebody moved the page by hand and left no such comment. Give a mark its reason.
+- **A *What's new* page can read as edited though nobody changed it**, where Prettier formatted it before it had the two lines, where another formatter did, or where one of its notes holds the same pair of comments. Correct it by hand, as step 8 says.
+- **In a clone of your code, a run can still replace a file that git ignores**, where the default branch has come to track a file of that name: the scan switches that clone to its default branch and pulls it. Keep a copy of such a file outside the clone.
+- **In a partial clone (`git clone --filter=…`) a run can still wait at the switch to the default branch**, where git has to fetch files and `origin` does not answer. Make that switch once in your own terminal, then run again. A full clone never waits there.
+- **Where a folder inside your documentation repository is mounted read-only, git leaves its old files there at a switch, and says nothing.** The run goes on, and your build reads them. `git status` lists files that nobody changed. Run where the whole repository can be written.
+- **A Docusaurus site with HTML comments switched off may not build with such a page.** They are on by default in Docusaurus 3, and Docusaurus 4 is to switch them off: set `markdown.mdx1Compat.comments` to `true`. This is from its documentation, not from a build.
+
 ## [1.59.3] — 2026-12-24
 
 With `workflows-core` 1.134.0; nothing breaks where one side lags.
@@ -12,6 +53,7 @@ With `workflows-core` 1.134.0; nothing breaks where one side lags.
 ### Changed
 
 - `git-read.py`, the shared script `/docs-drift` reads git through, gains a `changes` form that no command uses yet, and shows no credential in its own messages.
+
 ## [1.59.2] — 2026-12-24
 
 ### Fixed
