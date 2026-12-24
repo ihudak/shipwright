@@ -1696,13 +1696,10 @@ def _stands_as(sg, root, wanted):
         else:
             files.append(path)
     covered = set(sg.sb.filtered_paths(root, files)) if files else set()
-    plain = [path for path in files if path not in covered and "\n" not in path]
-    blobs = sg.sb.git(root, "hash-object", "--stdin-paths", data="".join(path + "\n" for path in plain).encode(
-        "utf-8", "surrogateescape")) if plain else None  # one call, since a move can write thousands
-    out.update((path, blob == wanted[path][1]) for path, blob in zip(plain, sg.sb.text(blobs).split() if plain else ()))
-    for path in (path for path in files if path not in out):
+    same = sg.sb._written_as(root, {path: wanted[path][1] for path in files if path not in covered})  # one call for thousands
+    for path in files:
         try:
-            out[path] = sg.sb.worktree_blob(root, path) == wanted[path][1]
+            out[path] = path in same or sg.sb.worktree_blob(root, path) == wanted[path][1]
         except sg.NotRun:
             out[path] = None
     return out
@@ -1711,22 +1708,23 @@ def _stands_as(sg, root, wanted):
 def _half_made(sg, root, ahead, before, failed):
     """What git left of a move it broke off, the call <failed>, or None: it writes the files one by one and takes none back
     where a required filter fails, say. session-branch.py's git has then taken back what it could. Where that was not all,
-    its result has `gits`, and in `hidden` the paths it found otherwise that no status shows. Told by content, never by a
-    time, out of <ahead>, looked at before the move, less <before>, where the user has changes. As {
+    its result has `gits`, in `left` each path that is left, with the reason, and in `hidden` those of them that no status
+    shows. All but these are told by content, never by a time, out of <ahead>, looked at before the move, less <before>, where
+    the user has changes. As {
       left      the files HEAD has that are gone since, or hold the other commit's version
       folder    those in whose place a folder stands, which goes with all in it where the file is brought back
       new       the files HEAD has not, where nothing stood, or a folder that git made way with
       index     those of which the other commit's version is staged alone: a submodule, into which no call here lets git
                 write, and a file that a sparse checkout leaves out
-      veiled    those of left that no git status shows, and those of new that git ignores
+      theirs    those of its `left` that are none of the others, since what stands or is staged there is somebody's
+      veiled    those of left and of theirs that no git status shows, and those of new that git ignores
       unsure    those of which no read tells whether git wrote them or the user, who can have saved one meanwhile
       hidden    those that changed and that no git status shows
     }. None where git refused before it wrote anything or all is taken back."""
-    begun, hidden = hasattr(failed, "gits"), list(getattr(failed, "hidden", ()))
+    begun = hasattr(failed, "gits")
     ours = {path: x for path, x in (ahead or {}).items() if path not in before}
-    alone = dict(dict.fromkeys(("left", "folder", "new", "index", "unsure", "veiled"), ()), hidden=hidden) if hidden else None
-    if not ours:
-        return alone
+    if not ours and not begun:
+        return None
     now = _changes(sg, root, "no")[0]
     fields = sg.sb.nul_list(sg.sb.git(root, "diff-index", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev",
                                       "--ignore-submodules=none", "HEAD"))
@@ -1757,13 +1755,21 @@ def _half_made(sg, root, ahead, before, failed):
             kind = "unsure" if path in staged or same is None else None
         if kind:
             got[kind].append(path)
-    # An unsure or a hidden one alone is no sign that git had begun, unless its call says so.
-    if not (got["left"] or got["folder"] or got["new"] or got["index"] or begun and got["unsure"]):
-        return alone
-    got["hidden"] += [path for path in hidden if path not in sum(got.values(), [])]
-    seen = set(sg.sb.nul_list(sg.sb.git(root, "ls-files", "-o", "--exclude-standard", "-z"))) if got["new"] else ()
-    return dict(got, veiled=[path for path in got["left"] if path not in now] + [
-                    path for path in got["new"] if path not in seen])
+    if not (begun or got["left"] or got["folder"] or got["new"] or got["index"]):  # another alone is no sign that git had begun
+        return None
+    for kind, paths in (("hidden", getattr(failed, "hidden", ())), ("theirs", [path for path, _ in getattr(failed, "left", ()) if path])):
+        named = set(sum(got.values(), []))  # each once
+        got[kind] = got.get(kind, []) + [path for path in paths if path not in named]
+    seen = set(now).union(sg.sb.nul_list(sg.sb.git(root, "ls-files", "-o", "--exclude-standard", "-z")))
+    return dict(got, veiled=[path for path in got["left"] + got["new"] + got["theirs"] if path not in seen])
+
+
+def _empty(folder):
+    """Whether <folder> holds nothing but folders, at any depth; no where that cannot be read."""
+    try:
+        return all(x.is_dir(follow_symlinks=False) and _empty(x.path) for x in os.scandir(folder))
+    except OSError:
+        return False
 
 
 def _broken_off(got, root, default):
@@ -1772,23 +1778,30 @@ def _broken_off(got, root, default):
     words, status = _ar(), "git -C %s status" % _ar().word(root)
     named = lambda paths: _some(paths) + " (%s lists them, beside anything you changed yourself)" % status * (len(paths) > NAMED)
     veiled = lambda kind: ", ".join(path for path in got[kind] if path in got["veiled"])
+    unseen = lambda kind: " (git status does not show %s)" % veiled(kind) if veiled(kind) else ""
     out = []
     if got["left"]:
         out.append("git broke the move off and left these files changed or missing: %s%s. Once what stopped it works again, a "
                    "filter most often, look whether anything of yours stands in their place by now, and bring them back" % (
-                       named(got["left"]), " (git status does not show %s)" % veiled("left") if veiled("left") else ""))
+                       named(got["left"]), unseen("left")))
     if got["new"]:
         out.append("git broke the move off and left new files of %s's there: %s. %s -u lists them%s, beside any of your own, "
                    "and the next move is refused while they stand" % (
                        default, _some(got["new"]), status,
                        ", but not %s, which you have git ignore" % veiled("new") if veiled("new") else ""))
-    if got["folder"]:
-        out.append("git broke the move off, and a folder stands in the place of %s: move what is yours out of there first, then "
-                   "bring back what stood there" % named(got["folder"]))
+    empty = [path for path in got["folder"] if _empty(os.path.join(root, path))]
+    for paths, what, first in (([path for path in got["folder"] if path not in empty], "a", "move what is yours out of there first, "
+                                "then "), (empty, "an empty", "")):
+        if paths:
+            out.append("git broke the move off, and %s folder stands in the place of %s: %sbring back what stood there" % (
+                what, named(paths), first))
     if got["index"]:
         out.append("git broke the move off and left %s's version staged of %s, with no file of it written. Put each back with git "
                    "-C %s reset -- <file>, which touches no file, only what is staged of that one" % (
                        default, named(got["index"]), words.word(root)))
+    if got["theirs"]:
+        out.append("git broke the move off, and what somebody wrote or staged meanwhile stays as it is: %s%s. Look at that before "
+                   "you run this command again" % (named(got["theirs"]), unseen("theirs")))
     if got["unsure"]:
         out.append("whether git or you wrote what stands there now cannot be told of %s: look at them first" % named(
             got["unsure"]))
@@ -6744,9 +6757,10 @@ def group_settle_broken(tmp):
     for main in (turned, linked):
         repo, head = world(main=main)
         entry, notes = settle(repo, head, GAVE_UP)
-        check(os.path.isdir(os.path.join(repo, "ab.txt")) and "git broke the move off, and a folder stands in the place of ab.txt: "
-              "move what is yours out of there first, then bring back what stood there" in notes and " ab.txt" not in notes[0],
-              "a folder in a file's place is said to be there, by a line of its own: %s" % notes)
+        check(os.path.isdir(os.path.join(repo, "ab.txt")) and "git broke the move off, and %s stands in the place of ab.txt: %sbring "
+              "back what stood there" % (("a folder", "move what is yours out of there first, then ") if main is turned else (
+                  "an empty folder", "")) in notes and " ab.txt" not in notes[0], "a folder in a file's place is said to be there, "
+              "by a line of its own: %s" % notes)
         later("ab.txt/mine.txt")(repo)
         follow(repo, notes)
         _same((_read(repo, "ab.txt", "mine.txt"), _read(repo, "f0.txt")), ("mine\n", "one\n"), "and what the others name is "
@@ -6855,6 +6869,37 @@ m.time.time_ns = lambda: 0  # as where a disk's clock runs ahead: each file on i
         _same((notes, _out(tmp, repo, "status", "--porcelain")), ([
             "whether git or you wrote what stands there now cannot be told of a-new.bin: look at them first"], "?? a-new.bin"),
               "from %s: and it is named where nothing else is left" % on)
+    # Names that git reads otherwise in a list: a quote at the start, a carriage return at the end, as in a Mac's Icon file.
+    repo, head = world(main=lambda repo: [_write(os.path.join(repo, x), "two\n") for x in ('"f', "Icon\r", "plain")])
+    notes = settle(repo, head, GAVE_UP)[1]
+    check(len(notes) == 2 and "f0.txt, z.bin. Once" in notes[0] and "left new files of main's there: \"f, Icon\r, plain. git " in
+          notes[1], "a file of such a name hides nothing of what git left: %s" % notes)
+    def words(repo, **got):
+        return _call(tmp, "m._broken_off(dict(dict.fromkeys(%r, []), **%r), %r, 'main')" % (
+            ("left", "folder", "new", "index", "theirs", "unsure", "hidden", "veiled"), got, repo))
+
+    # What session-branch.py's git left because somebody wrote or staged it: each by name, and all that no status shows.
+    many = ["%d.txt" % n for n in range(7)]
+    _same([words(repo, theirs=many[:n], veiled=many[:n][-1:]) for n in (1, 7)], [["git broke the move off, and what somebody wrote "
+          "or staged meanwhile stays as it is: %s (git status does not show %s). Look at that before you run this command again" % x]
+          for x in (("0.txt", "0.txt"), ("0.txt, 1.txt, 2.txt, 3.txt, 4.txt and 2 more (git -C ~/%s status lists them, beside "
+                                         "anything you changed yourself)" % os.path.basename(repo), "6.txt"))], "what is left since it "
+          "is somebody's is named, up to five of it")
+    # A folder that git made and could put nothing into: nothing of anybody's is in it.
+    for full in (False, True):
+        repo, head = world(main=lambda repo: (os.unlink(os.path.join(repo, "ab.txt")), _write(os.path.join(
+            repo, "ab.txt", "a", "in.bin"), "two\n")))
+        notes = [x for x in settle(repo, head)[1] if "ab.txt" in x]
+        _same(notes, ["git broke the move off, and an empty folder stands in the place of ab.txt: bring back what stood there"],
+              "it is said to be empty")
+        if full:
+            _write(os.path.join(repo, "ab.txt", "a", "mine.txt"), "mine\n")
+            _same(words(repo, folder=["ab.txt"]), ["git broke the move off, and a folder stands in the place of ab.txt: move what is yours out of there first, "
+                        "then bring back what stood there"], "one that holds something, however deep, is not")
+        _git(tmp, repo, "config", "filter.turn.smudge", "cat")
+        if not full:
+            _git(tmp, repo, "restore", "--staged", "--worktree", "--", "ab.txt")
+            _same(_read(repo, "ab.txt"), "one\n", "and git brings the file back over it")
 
 
 def group_settle_meanwhile(tmp):
@@ -6905,6 +6950,10 @@ def group_settle_meanwhile(tmp):
             _same((_read(repo, "s") if os.path.isfile(os.path.join(repo, "s")) else "taken away", _read(repo, "f.txt")),
                   ("mine\n", "one\n"), "from %s: a file somebody made where the folder was that main %s stays, and the rest is put "
                   "back: %s" % (on, what, entry["notes"]))
+            told = [x for x in entry["notes"] if "s/in.txt" in x]
+            check(len(told) == 1 and told[0].count("s/in.txt") == 1 and "look whether anything of yours stands in their place by now, "
+                  "and bring them back" in told[0] and "restore" not in " ".join(entry["notes"]), "what was in that folder is named "
+                  "once, with no command that would take the file: %s" % told)
         # All is put back, and what stands otherwise no git status shows.
         def marked(repo):
             _git(tmp, repo, "update-index", "--assume-unchanged", "keep.cfg")
