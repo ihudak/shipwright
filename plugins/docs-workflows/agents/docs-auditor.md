@@ -19,7 +19,7 @@ This agent assigns no page type, no audience, no priority and no `visibility`. T
 
 The caller passes the structured brief `${CLAUDE_PLUGIN_ROOT}/references/handoff/docs-auditor.md` fixes. Its fields, and what each is for:
 
-- **`repos[]`** — one entry per scanned repository, carrying that scan's `repo`, `repo_path`, `status`, `prep` block and `capability_map[]`, exactly as `code-scanner` returned them. This is the evidence the enumeration is built from.
+- **`repos[]`** — one entry per scanned repository, carrying that scan's `repo`, `repo_path`, `status`, `prep` block and `capability_map[]`, as `code-scanner` returned them but for `repo`, the repository's recorded name. This is the evidence the enumeration is built from.
 - **`specs_inventory`** — the caller's read of `$SPECS_PATH` for the `decision` and `release` kinds, or an explicit statement that it was skipped and why.
 - **`existing_surfaces[]`** — on a `--refresh` run, the surfaces already in the backlog, so an id that units already point at is reused rather than re-minted.
 - **`unresolved_themes[]`** — themes the caller's own scan rounds left unsettled although no scanner classified one `error`. **Folded into `unresolved[]` verbatim** (see below); never a source to enumerate from.

@@ -7,7 +7,7 @@ The input and output contract for `docs-auditor`, read by the agent itself. `ia-
 ## Input
 
 ```yaml
-repos:                                 # one entry per scanned repository, as code-scanner returned it
+repos:                                 # one entry per scanned repository, as code-scanner returned it but for `repo`, the repository's recorded name
   - repo:       <repo name>
     repo_path:  <absolute path>
     status:     OK | PARTIAL | REPO_MISSING | DIRTY_TREE | REFRESH_BLOCKED | EMPTY
