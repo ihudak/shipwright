@@ -13,6 +13,10 @@ These shared references load by part — `escalation-rules`, `finding-triage`, `
 
 **Git reads.** Each git read this command makes through `${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py`, one a reference it follows writes so among them, is `workflows-core:read-only-repos` §9's inert read: it runs no program the repository's configuration names, no filter among them, and fetches nothing. **A read git did not make is no answer**: one that exits `125`, or with any code but `0` and a code the step itself names, whatever it printed. It never counts as a clean tree, an absent or untracked file, an unchanged copy, an empty list or no commit. Where the step decides something by that read and does not say what it does then, the run stops there, as this command ends a stop, with `Git could not read <what> in <the repository> (exit <n>), so this run cannot tell <what the step decides by it>.`; where the step only shows the answer, or turns only a line of a question or a report on it, that line says `could not be read here`. No line of git's own is shown, since one can quote an address with a credential in it; a line that begins `git-read:` quotes none, and is the reason to give. **`changes` is git's status**: one line an entry, its two status letters, a space, and its path from the repository's top level as a JSON string, decoded before it is used — for a renamed file its old path, ` -> ` and its new one. A line that ends `(in doubt: …)` names a file a filter covers, as git-lfs does, that was written since git last looked at it, or a submodule holding such files: it may hold nothing new. A step counts it as a change, and what the run says of it adds that it may hold nothing new, and that a `git status` of the person's own there settles it.
 
+**A path or a name in a command.** The path of a clone or of anything in it, a branch, a commit, a repository's name or address, a word taken from a document and a value an agent returned are other people's words. Wherever this run writes one into a command, the value stands in single quotes, each `'` it holds written `'\''`, also where the text here shows its placeholder bare or between double quotes. Between double quotes or bare, a `$` in a file's name (`users.$userId.tsx`) expands, so the command reads another file or none, and a `$(…)` runs. **The quotes go round the value alone, never round what the command itself has to expand**: `"$SPECS_PATH"` and every other variable or `$(…)` the text writes keep their double quotes, so `"$SPECS_PATH/<path>"` is made `"$SPECS_PATH"/'<path>'`. Three things take no quotes of their own: a command that an agent, a plan or the user names, which is run as the command it is; a value inside an argument that is in single quotes already, such as a `':(top,literal)<path>'` or a JSON value, where only each `'` is escaped; and a value inside a here-document, which is written as the text or the JSON it is part of.
+
+**A whole document read at a ref** — each document of the specs tree this command reads whole with `show` — is read from a file, never from the command's output: a long output comes back as a short preview, and a specification is longer than that. Make a file with `command mktemp -t rn-read-XXXXXX`, where `workflows-core:run-flags` §7 says, and end the step's command with ` >| '<file>'`, since a shell with `noclobber` set refuses `>` onto a file that exists. Where it exits 0, read the file with the Read tool to its end: where one call returns fewer lines than `wc -l < '<file>'` counts, read on in consecutive ranges, each from the line after the last one returned. On any other exit nothing reads the file, which is then empty or cut short. Remove each file with `command rm -f -- '<file>'` once it is done with: a copy Phase 6 hands the writer at that phase's end, every other one at once.
+
 `/release-notes` produces a **customer-facing release-notes draft** for a resolved
 Product Requirements Document (or any ticket) from the resolved PRD folder.
 It optionally grounds the prose in the diffs of the refs the implementation record and the commit scan name, renders the example-docs authored
@@ -33,7 +37,7 @@ For full feature documentation use `/document`; for Epic drafting use `/epics`.
 
 This command makes **no external API calls but two**: key discovery's optional, read-only `gh search prs` and `gh pr view` — with diff grounding on, where a scanned clone is on GitHub and `gh` is installed and logged in — and, on the operator's consent, the draft's handoff, whose `gh` calls (its authentication check, its open-pull-request probe and `gh pr create`) are the handoff's own. It **never writes into the docs repo**.
 
-**Ending early.** Every stop in this command — each `RELEASE_NOTES_*` stop and `RELEASE_NOTES_BRD_NOT_SLICED`'s *Cancel*, Phase 0's run-flag stops (`RUN_FLAGS_BAD_MODEL`, `RUN_FLAGS_MODEL_UNAVAILABLE`), Phase 0 step 1's `$SPECS_PATH` *Cancel* and address stops, the `key dir not found` *Cancel* among them, and a `branch-check` stop — and every run-ending answer — the start's *Still in progress* (`workflows-core:specs-repo-git` §3.5), the *Cancel* of Phase 1's diff-grounding, `REPOS_PATH` and output-destination questions, the last wherever it is put, Phase 2's plan *Cancel* and Phase 4's repository *Cancel* — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 11's cost entry (unless `--skip-costs`) and its `commit-artifacts`, which prints the run's `Specs repo:` line after the stop's own message, with no resume pointer, no follow-ups (Phase 10) and no maintenance phase (Phase 9). `emit-block` still fires at the halt wherever the Invariants call for it. A stop before the specs-repo preflight — on a run flag, the address, an unset `$SPECS_PATH` or the start's *Still in progress* — skips only the preflight (that reference's §3). A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 8 step 1a's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the draft stays written, and the run goes on through Phases 9–11; a *cancel* at Phase 10's follow-up preview drops only the items it names.
+**Ending early.** Every stop in this command — each `RELEASE_NOTES_*` stop and `RELEASE_NOTES_BRD_NOT_SLICED`'s *Cancel*, Phase 0's run-flag stops (`RUN_FLAGS_BAD_MODEL`, `RUN_FLAGS_MODEL_UNAVAILABLE`), Phase 0 step 1's `$SPECS_PATH` *Cancel* and address stops, the `key dir not found` *Cancel* among them, and a `branch-check` stop — and every run-ending answer — the start's *Still in progress* (`workflows-core:specs-repo-git` §3.5), and each *Cancel* at a question of Phases 1 to 6, those of Phase 5's escalations and the discrepancy walk's *Cancel the whole run* among them, and at the output-destination question wherever it is put — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 11's cost entry (unless `--skip-costs`) and its `commit-artifacts`, which prints the run's `Specs repo:` line after the stop's own message, with no resume pointer, no follow-ups (Phase 10) and no maintenance phase (Phase 9). The message names each stash the run took, as the `Stashed` line of Phase 8's report does, and the run first removes what *Remove the run's copies* (Phase 6) names. `emit-block` still fires at the halt wherever the Invariants call for it. A stop before the specs-repo preflight — on a run flag, the address, an unset `$SPECS_PATH` or the start's *Still in progress* — skips only the preflight (that reference's §3). A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 8 step 1a's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the draft stays written, and the run goes on through Phases 9–11; a *cancel* at Phase 10's follow-up preview drops only the items it names.
 
 ---
 
@@ -633,7 +637,7 @@ the words `touch a path outside the paths taken as documentation`) — **and how
 matched** (`matched`, which on such a clone counts no commit that touches only paths in the documentation set). Only a non-merge
 commit whose message names the key is findable, and no convention compels a human to follow one — so
 a zero-match scan in a repository that has commits is a signal about the commit convention
-(`docs/reference/commit-convention.md`), not proof that no work happened.
+(`dev-workflows`' `docs/reference/commit-convention.md`), not proof that no work happened.
 
 **Say how the documentation-holding repository was read**, after the reach, from the result's `docs`
 (`key-discovery.md` §5), `<slug>` in each line being `docs.repo`. For each clone in `docs.clones`
@@ -689,7 +693,10 @@ Build each element from what the run holds: a record entry is `{branch_from: <it
 only where the entry records none>, branch_to: <its base>}`, handed even where this clone does not
 hold the commit yet — `diff-summarizer`'s Refresh step fetches before it resolves anything, except
 under `refresh.fetch: false` or on a read-only mount, where a commit the clone lacks comes back
-unresolved; and a commit only the scan found — the scan takes no merge commit
+unresolved — save that an entry with a commit takes `<its commit>^` for `branch_to`, the commit's own
+change, where step 1 skipped another block of the same record that names the same `repo:` and
+`branch:`, since the range from the base holds that block's work too, which an earlier note
+described; and a commit only the scan found — the scan takes no merge commit
 (`workflows-core:implementation-format` §4) — is `{branch_from: <its sha>, branch_to: <its sha>^}`,
 its own change (a root commit's, against the empty tree; a shallow clone's boundary commit, merge or not, comes back unresolved). A squash of a recorded commit is read beside that commit's own element: the same
 change summarised twice, which costs less than missing either.
@@ -697,12 +704,13 @@ change summarised twice, which costs less than missing either.
 repeated inside an element. No URL and no host classification reach it, and nothing here requires `gh`: a pull request reaches `diff-summarizer` only as the commits it landed (`${CLAUDE_PLUGIN_ROOT}/references/key-discovery.md` §4).
 
 
-When `focus_key` is set (Phase 0 step 1 — the address named an Epic folder), scope the **Phase 6
-render input** to that `EPIC-` folder and what it holds — its `epic.md`, `specification.md`,
-`design.md` and `implementation.md`; there is no Story / Sub-task level beneath it — so the release
-note covers that Epic's user-facing changes rather than the whole PRD. This scopes only what Phase 6
-renders; it does not mutate the stored handoff that other phases read. When `focus_key` is null, the
-draft covers the whole PRD, as it does on a run with no Epic address.
+**What Phase 6 hands the writer** is the copies this phase read — where there is no other copy, the
+files themselves — each by its path: `prd.md`'s, and, where `focus_key` is set (Phase 0 step 1 — the
+address named an Epic folder), that folder's `epic.md`, `specification.md` and `design.md`; there is
+no Story / Sub-task level beneath it. The release note then covers that Epic's user-facing changes
+rather than the whole PRD, and the PRD goes with them as background, since a deprecation, a later
+effective release or a state the release starts from can stand there alone. When `focus_key` is null,
+the draft covers the whole PRD.
 
 A run that reaches here has a readable `prd.md` in its PRD folder, or, where the folder holds none, in
 `own_commit`: Phase 0's `RELEASE_NOTES_NO_PRD` has already stopped every other run. The copy this phase
@@ -734,7 +742,7 @@ choices: ["Skip and continue without its refs", "I'll clone it — wait", "Cance
 
 ## Phase 5 — Diff summarisation (only if diff grounding is ON)
 
-Spawn `diff-summarizer` in batches of up to 4 concurrent agents per Agent message, each pinned with ``model: `<detection_model — §9 / §2.1 Sonnet chain; under §10, run_flags.enforced_model>` ``, passing each resolved absolute `repo_path`, its `repo_url_slug`, and `refs[]` — the `{branch_from, branch_to, title}` elements Phase 3 built for that repo, which is the only element list that agent takes. Collect the outputs into a `diff_summaries` array. **Pass no `keys_hierarchy`.** The agent's key-commit fallback searches the whole history (`git log --all`) for a key, so it is not bound by the note boundary and would read work an earlier note already covered; without keys, an element the agent cannot read on its own ref comes back under `unresolved_prs` instead, and is reported under **Not read**.
+Spawn `diff-summarizer` in batches of up to 4 concurrent agents per Agent message, each pinned with ``model: `<detection_model — §9 / §2.1 Sonnet chain; under §10, run_flags.enforced_model>` ``, passing each resolved absolute `repo_path`, its `repo_url_slug`, left out for a path the person named, and `refs[]` — the `{branch_from, branch_to, title}` elements Phase 3 built for that repo, which is the only element list that agent takes. Collect the outputs into a `diff_summaries` array. **Pass no `keys_hierarchy`.** The agent's key-commit fallback searches the whole history (`git log --all`) for a key, so it is not bound by the note boundary and would read work an earlier note already covered; without keys, an element the agent cannot read on its own ref comes back under `unresolved_prs` instead, and is reported under **Not read**.
 
 **Per-repo summarizer status.** Handle each returned status before continuing:
 
@@ -754,15 +762,25 @@ the recorded commit to a commit's shape first, as `workflows-core:source-truth` 
 outside it is a commit this clone does not hold, the line below printed with `whose recorded commit
 is outside a commit's shape` in place of the count, and named in no command — then run
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 5 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<clone>' merge-base --is-ancestor <sha> <recorded commit> 2>/dev/null`
-for each such commit (`workflows-core:bounded-run`). Where one is not an ancestor, print
-`⚠ Conformance: <the record's key> checked <repo> at <recorded commit>, before <n> commit(s) this note read there — what it settled may have changed since; re-run /dev-workflows:conformance on <the record's key>, then this command`;
-where the recorded commit does not resolve in the clone, or a call fails or times out, print the
-same line with `whose commit this clone does not hold` or `in a clone git could not read here (exit <n>)`
-in place of the count, never git's own message: a call exits 0 for an ancestor and 1 for none, and any
-other exit is one that failed. A record
+for each such commit (`workflows-core:bounded-run`): a call exits 0 where the record saw the commit
+and 1 where it did not see it under that id, and any other exit is one that failed. **On a 1, ask
+whether the record saw the work under another commit**, as after a squash merge: run the content test
+of `workflows-core:implementation-format` §5's `unit-branch`, step 2, as that step runs it, on a
+read-only mount too, `<X>` the recorded commit and `<tip>` this one. Where it adds nothing, the record
+saw the work, and no line counts the commit. Otherwise the first line below counts it — or the second,
+which names no re-run since none would clear it, where the test conflicted or compared nothing and
+the commit is no ancestor of the clone's default ref (`workflows-core:read-only-repos` §3's chain).
+Print each line that counts one:
+`⚠ Conformance: <the record's key> checked <repo> at <recorded commit>, before <n> commit(s) this note read there — what it settled may have changed since; re-run /dev-workflows:conformance on <the record's key>, then this command`
+`⚠ Conformance: <the record's key> checked <repo> at <recorded commit> — cannot tell whether it saw <n> commit(s) this note read, which are on no default branch, as after a squash merge`
+Where the recorded commit does not resolve in the clone, or a `merge-base` call fails or times out,
+print the first line with `whose commit this clone does not hold` or `in a clone git could not read
+here (exit <n>)` in place of the count, never git's own message. A record
 of an Epic's branch that was squash-merged names a commit the default branch does not descend from,
-so its line can fire on work the record did see: it says *may*. Nothing is asked, and nothing changes
+so the first line can fire on work the record did see: it says *may*. Nothing is asked, and nothing changes
 in the draft; Phase 8 repeats each line.
+
+**Make `code_repos`**, the files the note's claims are checked against, as `${CLAUDE_PLUGIN_ROOT}/references/key-discovery.md` §7 says: one entry `{slug, path, at, complete}` for each repository in scope, one skipped or with no clone included, and its `Code check:` line, which Phase 8 repeats. The writer is handed these entries, and no clone's path from anywhere else.
 
 Diff grounding is opt-in and advisory here: a repo the user skips degrades the grounding, never the run.
 
@@ -782,7 +800,9 @@ hand it on as it stands and never resolve it again.
 → Agent (subagent_type: "docs-workflows:release-notes-writer", model: `<detection_model — §9.2 delegated writer / §2.1 Sonnet chain; this run is MODERATE (Phase 1.5); under §10, run_flags.enforced_model>`):
   > "Render the release-notes draft for this brief:
   >
-  > folder_read: [the Phase 3 handoff — scoped to that `EPIC-` folder and what it holds when focus_key is set]
+  > folder_read:
+  >   prd:  [the path of the copy of `prd.md` Phase 3 read; null where it read none]
+  >   epic: [null where focus_key is null; else {epic_md, specification, design}, each the path of the copy Phase 3 read, or null where it read none]
   > diff_summaries:      [the Phase 5 array, or omit when diff grounding was off]
   > docs_grounding:      [the Phase 5.5 digest, or omit when OFF/EMPTY]
   > change_type:            [from Phase 3, else null]
@@ -791,9 +811,23 @@ hand it on as it stands and never resolve it again.
   > run_phase:           [pm | dev — resolved in Phase 0]
   > conformance:         [the open conformance entries Phase 3 carried, or omit where it carried none]
   > model_routing:       [the block from Phase 1.5]
-  > code_repos:          [the Phase-4 resolved {slug, path} map when diff grounding is on; omit otherwise]"
+  > code_repos:          [the {slug, path, at, complete} entries Phase 5 made when diff grounding is on; omit otherwise]"
 
-If `status: PARTIAL`, resolve each `gaps` entry with `recommended_action: "ask user"` once, using its dedicated handler below. Only a gap with no dedicated handler offers supplied label/prose or a `<!-- TODO -->` marker; discrepancy gaps use their own evidence and choices, not that generic fallback.
+If `status: PARTIAL`, resolve each `gaps` entry once, using its dedicated handler below: a `change_type`, a `deprecation_eol` and an `effective_version` gap each have one, and so do the two discrepancy kinds, which use their own evidence and choices.
+
+**Any other gap is asked about by its `reason`**, which the question's own text gives. For a claim that nothing the writer read supports:
+
+```
+choices: ["Enter the text (you'll be prompted)", "Leave a <!-- TODO --> marker in the draft", "Leave this out of the note"]
+```
+
+For a breaking note whose Action plan the PRD does not state, or a note with nothing left to describe (*The one question conformance entries can lead to*, below), present this array instead, since neither can be left out:
+
+```
+choices: ["Enter the text (you'll be prompted)", "Leave a <!-- TODO --> marker in the draft"]
+```
+
+*Enter the text* asks for it in plain text, and it takes the place of the claim or of the `<!-- TODO: action plan -->` marker, or is the note's prose. A marker left says what is missing, `<!-- TODO: <what> -->`. *Leave this out of the note* removes the claim. Then render `release_notes_block.prose` and `combined_rendered` again, together.
 
 For a `field: change_type` gap, the destination was inferred with low confidence — and the
 destination decides the draft's whole shape. Confirm it by **consequence**, never by enum label.
@@ -876,8 +910,6 @@ On the first choice, correct the claim to match the cited criterion. On the seco
 3. Apply the decision to the draft prose and re-render `combined_rendered`: `document-as-code` → use source phrasing; `document-as-spec` → use PRD phrasing supported by the PRD (no marker in release notes prose — the gap is recorded only in the gaps file); `skip-and-report` → omit the claim.
 4. For `document-as-spec`, `skip-and-report`, or a `document-as-code` decision whose PRD phrasing asserts a specific value the source contradicts (§7.5's test, which also says when to emit on an arguable one): resolve `bug_report_destination` to `<drafts dir>` (Phase 1). Write/append `<bug_report_destination>/<KEY>-implementation-gaps.md` using the §7.5 format from `Skill(skill: "workflows-core:reference", args: "source-truth")`, setting `Spec phrasing:` to `(no spec)` (this flow has no spec).
 
-Pass `code_repos` (the Phase-4 resolved map) to the writer when diff-grounding is on.
-
 **What the writer did with each conformance entry** comes back as `conformance_applied` — the claim
 left out, worded as shipped, or not claimed at all (`${CLAUDE_PLUGIN_ROOT}/references/release-note-types.md` §8) — and Phase 8 reports it.
 A claim an entry settled carries no `acceptance-criteria` or `source-truth` gap, so neither handler
@@ -886,9 +918,11 @@ again would pull the claim back to the wording that was decided against. A re-di
 Change Type switch passes the same `conformance` input, and its `conformance_applied` replaces the
 first. **The one question conformance entries can lead to** is where leaving claims out leaves the
 note nothing it ships to describe: the writer then raises a `field: prose` gap, which takes the
-generic offer of supplied prose or a `<!-- TODO -->` marker above. Check prose supplied there against
+two-option array above. Check prose supplied there against
 the entries `conformance_applied` reports `left out`, and where it states one of those claims, say
 which and ask again.
+
+**Remove the run's copies** once no gap is left to ask about, since no dispatch of the writer can follow: each `rn-read-` file the run still holds, with `command rm -f -- '<file>'`, and `<export root>`, where Phase 5 made one, with `command rm -rf -- '<export root>'`, only where `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §3's scratch test, run on it again immediately before, prints it; where it does not, the report names the directory left behind.
 
 ---
 
@@ -898,13 +932,17 @@ If the user chose a style check in Phase 1:
 
 → Agent (subagent_type: "prose-style:prose-style-checker", model: `<Sonnet detection chain — claude-sonnet-5-6, fallback claude-sonnet-5-5 / 5 / 4-6 / 4-5; under §10, run_flags.enforced_model>`) on the `combined_rendered` draft, written first to a scratch file of its own — `command mktemp -t rn-draft-XXXXXX` names one, outside every repository — since the checker and the fixer both take files, and hand the checker `repo_root`: the specs repository, `git -C <the resolved PRD folder> rev-parse --show-toplevel`, wherever that finds one. **Never to `release-notes.md`**: Phase 8 appends the draft there exactly once, and a checker or fixer handed that file would also check, and could edit, the sections earlier runs appended. **The rules that apply are the specs repository's, as for `release-notes.md` itself.** The checker takes its house-style overlay from `<repo-root>/.prose-style/rules/`, and where no `repo_root` names that repository it derives it from the files it is handed: for a scratch file outside every repository, that is the working directory's repository, or none — a code clone's rules, say, where the session stands in one. `repo_root` makes it the repository `release-notes.md` lives in, so the draft is checked under the rules that file would be checked under, the checker's later orders included. That is why the scratch copy stays rather than a check in place: it keeps the checker and the fixer off every earlier run's section and writes nothing into a repository mid-run, and `repo_root` costs neither.
 
+**Where the checker returns `status: ERROR`, or nothing that can be read, no style check was made**: record `not run — <the checker's error>` for the report line below, and go on at *Remove the scratch file in every case*.
+
 **Then, where Phase 7 handed the checker `repo_root`, read it back from the checker's output**, where `prose-style` 0.4.0, which added the input, echoes the `<repo-root>` it took. Where the echo is the path handed to it, the draft was checked under the specs repository's rules. Where the output carries no `repo_root` — a `prose-style` older than 0.4.0, which ignores the input and derives `<repo-root>` as though none were named, from the scratch copy and then the working directory — or carries another path, record the style check **`DEGRADED`** in the Phase 8 report: its reason says the specs repository's house-style rules may not have applied, names the rule set the checker did apply (its `rules_source`), and says to update `prose-style` to 0.4.0 or later. So an older checker never applies another repository's rules silently. This plugin declares `prose-style` by name alone, with no version range, so an older one can be installed beside it: the echo is the test that holds wherever this command runs.
 
 If violations are returned and the user chose auto-fix:
 
 → Agent (subagent_type: "prose-style:prose-fixer", model: `<Sonnet detection chain — claude-sonnet-5-6, fallback claude-sonnet-5-5 / 5 / 4-6 / 4-5; under §10, run_flags.enforced_model>`) to apply safe fixes to that scratch file.
 
-Then read the scratch file back as `combined_rendered`.
+Then read the scratch file back as `combined_rendered` — save where the fixer returns `status: ERROR`: what it changed is then not known, so the draft stays as Phase 6 left it.
+
+**Take the findings that stand to the report**, before the scratch file goes: each violation of a report-only check, or, after a fixer, each of its `fixes_skipped`, or each violation where it returned an error. The line number each gives is the scratch file's, which nobody can open afterwards, so take with it the words it is about.
 
 **Remove the scratch file in every case** — after a fixer ran, after a report-only check, and where the checker returned no violations at all — with `command rm -f -- "<scratch file>"`: the Bash tool's shell carries the user's aliases and shell functions, and an `rm` of theirs — an `rm -i` alias answered no from an empty standard input, or a function — could otherwise leave the file behind.
 
@@ -927,6 +965,8 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
 Two notes for the **same key** under `# Unreleased` is the trigger, not two notes under the same Change Type: two different keys' notes coexisting there is ordinary, since several PRDs ship in one version. A key whose note moves from `# Unreleased` to a released version at release time is untouched by this rule — it is no longer in the Unreleased section to supersede.
 
 Outside that one case there is no question to ask and no option that replaces the file. NEVER write into a docs repo.
+
+**Any other live note for this key stays as it stands, and the report names it** (`Earlier note`): one not marked superseded whose scope comment names this run's `<KEY>`, and which stands under the version this draft is filed under or, on a run filed under a version, under `# Unreleased`. It would be published beside this one.
 
 1a. **Hand off the draft** (commit-when-asked — never automatic). It is content a team reviews before
    it is published, so it lands on the specs repository's default branch by pull request, like any
@@ -1002,24 +1042,29 @@ Outside that one case there is no question to ask and no option that replaces th
    - Length: <first paragraph: N sentences, M words | fix: N sentences>
    - Takes effect: <in the release it is filed under | the later release the prose names | the deprecation's end-of-life date | TODO marker left in the draft | — (not a breaking note)>
    - Action plan: <from the PRD | supplied by you | TODO marker left in the draft | — (not a breaking note)>
-   - Deprecation: <EOL <date> (end-of-support <date | —>) | none>
+   - Deprecation: <EOL <date> (end-of-support <date | —>) | TODO marker left in the draft | none>
    - Implementation gaps: <<path> — per gap its number, claim and decision; for `document-as-spec`: hold the release and the publication of this note until it is fixed; for `skip-and-report`: omitted from the note, raise the defect; for `document-as-code`: documented as shipped, correct the PRD | none>
-   - Diff grounding: <on (repos: …) | off><; the plan's `Code check:` line, where Phase 2 showed one>
+   - Diff grounding: <on (repos: …) | off><; the plan's `Code check:` line, where Phase 2 showed one, or, with diff grounding on, each `Code check:` line Phase 5 printed, on a line of its own><; left in place: <the directory Phase 6 did not remove>>
+   - Read without a fetch: <per repository read at *Use the checkout as it stands* or *Continue with current local state*: `<repo>: read without a fetch`<, the refresh failed: <the reason in prep.refresh_note>>> — only where there is one; omit the line otherwise
+   - Stashed: <each stash this run took: its repository, its message, and the commands that restore it, as `workflows-core:escalation-rules` § *Stashing the user's changes*, step 4, gives them> — only where there is one; omit the line otherwise
    - Conformance: <per record Phase 0 found: <the folder's key> checked <date> (<Epic | PRD> run) — <repo> @ <commit>, …; then each open entry by `<KEY>/[DD#n]` and what the draft did with it — left out, the fix still pending (once it lands, re-run /dev-workflows:conformance on the key whose record holds the entry — the PRD's, for an entry its record stands in for — then this command) | left out, its entries disagreeing on what shipped | worded as shipped (<amend-document | accept>) | not claimed — with `(a Dev's proposal, not yet ruled on)` where its `status:` was `proposed`; then <n> unverified and <m> not-checkable requirements the record did not settle; then each ⚠ line Phase 5 printed for it | no record taken>
    - Landed copies: <each `Landed copy:` line Phase 3 printed, as printed there, and, where Phase 3 read no `prd.md` because neither `<default-ref>` nor `own_commit` holds one, `<the PRD folder>/prd.md is not on the default branch<, nor in the commit of <own_branch> this run read>, so this run did not read it: this draft was written without its requirements — commit it on the PRD's own branch, or merge it, then re-run to draft against it.`; then each `Stage:` and `Scan tokens:` line this run printed | none — every document Phase 3 read is on the default branch, or there is no other copy>
    - Lineage: <the `Lineage:` line (`workflows-core:document-lineage` §7) for Phase 0's check, then each stale link ⚠ with its remedy, each link accepted in its unit marked so, each stale link that does not concern its Epic, each missing record, each document not on `<default-ref>`, and each one read from this checkout or the PRD's branch (the two notes `workflows-core:document-lineage` §6 step 6 words), as a note>
    - Blocks used: <each block by its record and heading date | none>; dropped by §4's date fallback: <each block by its record and heading date, and each commit the date rule dropped by its own date, by SHA, date and subject — a commit dropped with a block recording it is accounted for by that block's listing | none> — on a run with diff grounding on
+   - Commit scan: <per repository the scan read: `<repo>: <scanned> commits< that touch a path outside the paths taken as documentation> scanned, <matched> matched`> — on a run with diff grounding on
+   - Unrecorded work: <each commit found beyond the recorded blocks, by repository, SHA, date and subject | none> — on a run with diff grounding on
    - Not read: <per repository whose commits Phase 5 dropped from the read set, the repository and why — skipped at Phase 4, no clone resolved, `unresolved_prs`, a `resolved_via: key_commits` fallback that opened nothing this run had carried (unreachable while Phase 5 passes no keys), or an escalation that ended without a summary — and each commit by SHA; then each record entry Phase 3 built no element from, its value outside its class, in the form Phase 3 gives it, that value never named | none — every provisional commit was read, and every record entry built an element> — on a run with diff grounding on; nothing listed here is written into the scope comment, so the next grounded run reads it again, and on the `unresolved_prs` cause — usually a ref whose commits have left the clone — that means its block, or its scan commit, returns next release, unread again
    - Branch-name probe: <per repository the whole-key scan left at zero matches: each commit it matched, by SHA, date and subject — may name a key inside a branch name or in a merge commit, inspect by hand | fired on <repo>, matched nothing | on <repo>, probe failed — <its `probe_error`> | not fired — the scan matched in every repository | not run — no clone resolved> — on a run with diff grounding on; nothing listed here was read
    - Pull requests: <GitHub PR search: ok — <owners>, <queries> queries, <n> kept, <dropped> loose matches dropped | <status> — <detail> | not run — <first call's reason>>; read through their landed commits: <each by URL, with its commits' SHAs, followed, where its `landed_docs_only` is not empty, by `; left out as documentation only: <those SHAs>` | none>; found but not read: <each by URL and why, as `key-discovery.md` §4 gives it | none>; left out as never code: <the `excluded` slugs — the repositories left out whole, and only those — `docs.repo`, where it is among them, carrying the reason `key-discovery.md` §5 gives for its `docs.reason`: `<slug> (no content path is known there; /docs-workflows:docs-profile writes a profile that records where its documentation lives)` for `no content path`, `<slug> (its profile takes the whole repository as documentation)` for `the content path is the whole repository`, and `<slug> (the specs repository's exclusion names it too)` for `--exclude names it too` | none>; not read by the script: <each repository by path and its `error` | none><; probe failed: each repository by path and its `probe_error`>; or, the whole line, `not run — no clone resolved` where there was no clone to scan (`key-discovery.md` §1) — on a run with diff grounding on (`key-discovery.md` §5)
    - Documentation-holding repository: <the `Documentation root: <path> does not exist …` line Phase 3's scan step printed, where it printed one; and each line Phase 3's *Say how the documentation-holding repository was read* gives, for the scan's latest result — Phase 3's, or the re-run Phase 4 made over a clone mounted or specified there — its `read by path` or `read whole` line for each clone in `docs.clones` that the script read (its `repos[]` entry with no `error`), its `Left out as documentation only:` line with each commit, its `not read — no clone of the documentation-holding repository …` line, its `Not taken as content paths` line and its `Documentation root: <path> is not a directory in a git work tree …` line, each where it applies> — on a run with diff grounding on, and only where one of those lines applies: omit the bullet where none does — the script did not run and the documentation root exists, or `docs` is not null, the script read no clone in its `docs.clones` — there is none, or each came back with an `error` — and its `docs.rejected` is empty, with no `not read — no clone …` line — a repository the scan left out whole is named, with why, in the `Pull requests:` line's `left out as never code:`; no commit listed as documentation only was read
-   - Style check: <applied N safe fixes | report only (M findings) | skipped — you chose "Skip style check"> — rules: <the checker's rules_source, where it ran><; DEGRADED — Phase 7's reason, where Phase 7 recorded it>
+   - Style check: <no findings | applied N safe fixes | no fix applied — the fixer returned an error | report only (M findings) | not run — <the checker's error> | skipped — you chose "Skip style check"> — rules: <the checker's rules_source, where it ran><; DEGRADED — Phase 7's reason, where Phase 7 recorded it><; then each finding that stands, on a line of its own: `<its severity, where the list gives one> <rule>: <message> — <suggestion> (at "<the words it is about>")`>
    - Model routing: <under `run_flags.enforced_model`: `Model routing: bypassed — enforced <id> (flag|env)` — every dispatch above already carries the enforced id, per `workflows-core:model-routing/classification` §10 | "MODERATE — detection chain throughout, no degradation (Phase 1.5)">
    - Run flags: [the `Run flags: …` line, repeated, whenever Phase 0 printed one during this run (`workflows-core:run-flags` §6) — omit this line otherwise. The `Session feedback: …` skip line is Phase 9's own output; the `Session cost: …` skip line is Phase 11's own output, printed after this report and not restated in it.]
-   - Reminder: paste the draft just appended to <drafts dir>/release-notes.md, under <version | Unreleased> → <## Breaking changes | ## Feature updates | ## Fixes>, wherever your release notes are published — but not before every `document-as-spec` gap above is fixed, where there is one, since the note describes behaviour the code does not have yet; you, or whoever publishes it, add any identifiers or wrapper your publishing process needs.
+   - Earlier note: <each live note for this key that step 1 left as it stands: `under # <version | Unreleased> → <## section>, <date> — it would be published beside this draft: move, edit or remove it by hand`> — only where there is one; omit the line otherwise
+   - Reminder: paste the draft just appended to <drafts dir>/release-notes.md, under <version | Unreleased> → <## Breaking changes | ## Feature updates | ## Fixes>, wherever your release notes are published — but not before every `document-as-spec` gap above is fixed, where there is one, since the note describes behaviour the code does not have yet, nor before each `<!-- TODO: … -->` marker left in it is filled in — <the markers> — where there is one, since a comment shows as nothing on a page; you, or whoever publishes it, add any identifiers or wrapper your publishing process needs.
 
    ### Next step
-   [leaf/closure per the whole of `workflows-core:next-phase-offer`, whose Dev node for this command continues any pending PA or PE phase, which the other lanes define — guidance only, never auto-invoked: the release note is drafted. If earlier pipeline phases remain, continue — hand to PA → `/product-workflows:create-ard <PRD>` or PE → `/product-workflows:epics <PRD>`, each named only where *The two offers wait for a landed PRD* and, on a BRD-route slice, the paragraph after it, after this report, say, and otherwise what they name in its place; if the change is already built and documented, the PRD is fully processed.]
+   [leaf/closure per the whole of `workflows-core:next-phase-offer`, whose Dev node for this command continues any pending PA or PE phase, which the other lanes define — guidance only, never auto-invoked: the release note is drafted. **At the PM stage** (`run_phase: pm`) an earlier phase is pending by what stands in the PRD folder, in the working tree or on `<default-ref>`: PA → `/product-workflows:create-ard <PRD>` where it holds no `ard.md`, PE → `/product-workflows:epics <PRD>` where no Epic folder stands under it, each named only where *The two offers wait for a landed PRD* and, on a BRD-route slice, the paragraph after it, after this report, say, and otherwise what they name in its place; where neither is pending, what the PE lane names after `/product-workflows:epics`. **At the dev stage** (`run_phase: dev`) neither is, whatever the PRD never had: merge the draft's pull request, where there is one; then, where the draft is filed under a version of the release-version class (Phase 1) and `--docs <path>`, else `${DOCS_PATH:-/workspace/docs}`, is a directory in a git work tree, `/docs-workflows:docs-audit` and then `/docs-workflows:docs-write`, which make that version's *What's new* page from the merged drafts; and, if the change is already built and documented, the PRD is fully processed.]
 
    ### Context hygiene
 

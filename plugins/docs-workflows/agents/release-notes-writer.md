@@ -17,14 +17,16 @@ You do NOT write files — you return the rendered draft to the caller.
 ## Inputs
 
 ```yaml
-folder_read: <full YAML from the folder read>
+folder_read:         # the copies the command read, each an absolute path
+  prd:  <prd.md's; null where the command read none>
+  epic: <null, or {epic_md, specification, design} where the note is one Epic's; each a path, or null where the command read none>
 diff_summaries:      <optional array of diff-summarizer outputs; omit when diff-grounding is off>
 change_type:            <change_type from the resolved PRD's frontmatter; null otherwise>
 release_notes_category: <release_notes_category from the resolved PRD's frontmatter; null otherwise>
 filed_version:       <the release this draft is filed under; null for `# Unreleased` — read only for a breaking note's effective version>
 run_phase:           <pm | dev — which of the two /release-notes runs this is; gates the §4 documentation-link rule>
 model_routing:       <standard block>
-code_repos:          <optional array of {slug, path}; provided when diff-grounding is on>
+code_repos:          <optional array of {slug, path, at, complete}; provided when diff-grounding is on — what an entry can show is ${CLAUDE_PLUGIN_ROOT}/references/key-discovery.md §7's>
 docs_grounding:      <optional docs-grounder digest (docs_references + docs_challenges); omit when docs grounding was OFF/EMPTY>
 conformance:         <optional array of open /dev-workflows:conformance entries — {entry, requirement, requirement_text, verdict, shipped, decision, status}; omit when the command found none>
 ```
@@ -38,7 +40,7 @@ of `$SPECS_PATH` or the PRD's specs dir, so NEVER glob or otherwise check the fi
 files. The command resolves the phase and hands it to you; a self-check would silently produce the
 wrong answer.
 
-Refuse to run without `folder_read`. **It is assembled by the orchestrator** from the PRD folder — the resolved folder, or the one above it where the address named an Epic folder — rather than returned by an agent; the dispatch names its keys.
+Refuse to run without `folder_read`, and read each file it names whole, with the Read tool, before step 1. **Where `epic` is not null, the note is that Epic's**: each step below that reads the PRD reads the Epic's documents first, and the PRD beside them as background.
 
 When `docs_grounding` is present, use its `docs_references` for terminology and current-behavior consistency (align with the customer-facing terms the docs already use) and treat `docs_challenges` as authoring cautions. It never overrides the Change Type sourcing and never adds a claim not grounded in the handoff or diffs.
 
@@ -136,6 +138,7 @@ When `docs_grounding` is present, use its `docs_references` for terminology and 
      deprecation was detected (Process step 3), append the deprecation note (what is
      deprecated + end-of-life date, optional end-of-support date, or the `<!-- TODO:
      end-of-life date -->` placeholder). Name a release version only as step 5 allows (§6).
+     On an Epic's note, a PRD statement that is not about that Epic's work goes into no draft.
      Apply §6's general rules to every titled body — link text that names its target, no
      internal names, no superlatives, and a state the release starts from said in the first
      paragraph, or, where the body takes the list shape below, in a paragraph of its own straight
@@ -161,7 +164,7 @@ When `docs_grounding` is present, use its `docs_references` for terminology and 
      - **Concrete benefit, not hedged prose.** State the user-visible payoff plainly
        (e.g. "…enabling ARM-based environments") rather than vague qualifiers ("for
        standard setups"). Never invent behaviour the PRD content (or diff summaries, or a
-       conformance entry's `shipped`, when provided) does not support — flag unverifiable specifics as a `gaps` entry.
+       conformance entry's `shipped`, when provided) does not support — flag each unverifiable specific as a `gaps` entry (`field: prose`, `recommended_action: "ask user"`), its `reason` naming the claim.
 
      The rendered `prose` field carries this shaped body (prose and/or list/`> Note:`);
      it stays plain customer-facing content with no identifiers and no PR links, and follows the
@@ -201,9 +204,9 @@ When `docs_grounding` is present, use its `docs_references` for terminology and 
    conformance entry settled (Process step 4) is exempt from both: it raises no 8a and no 8b gap, since
    either would pull it back to the wording that was decided against (§8).
 
-   **8a. Against the acceptance criteria — ALWAYS, whether or not `code_repos` was provided.** Every **conditional or quantitative** claim the draft makes — a retention window, a trigger condition, a scope qualifier, a date, a count, a "for as long as / until / unless" clause — is verified against the PRD's live acceptance criteria, which `folder_read` already carries — never against one marked `Superseded by` or `Withdrawn`, whose old wording is exactly what a stale draft repeats. This runs on a PRD-content-only run too, which is the point: those runs have no diff, so gating the whole check on `code_repos` left them with no automated check at all over claims that derive from criteria sitting right there in the input. Watch specifically for a qualifier that shifts meaning — *"the longest contractual support term for your cluster"* where the criterion says the longest term **offered** is a different and materially misleading statement — and for a control's scope being widened or narrowed in the retelling. A contradiction is a `gaps[]` entry with `kind: acceptance-criteria`, `field: prose`, `draft_phrasing`, `criteria_phrasing`, `criteria_location`, and `recommended_action: "ask user"`. Quote the draft and the criterion separately; locate the criterion by its supplied artifact and identifier or heading, never an invented code location. Leave the draft unchanged for the command to resolve. This is an authoring discrepancy, not evidence of an implementation defect: omit `prd_phrasing`, `source_phrasing` and `source_location` from this kind.
+   **8a. Against the acceptance criteria — ALWAYS, whether or not `code_repos` was provided.** Every **conditional or quantitative** claim the draft makes — a retention window, a trigger condition, a scope qualifier, a date, a count, a "for as long as / until / unless" clause — is verified against the live acceptance criteria of the documents `folder_read` names — on an Epic's note the Epic's own first, then the PRD's — never against one marked `Superseded by` or `Withdrawn`, whose old wording is exactly what a stale draft repeats. This runs on a PRD-content-only run too, which is the point: those runs have no diff, so gating the whole check on `code_repos` left them with no automated check at all over claims that derive from criteria sitting right there in the input. Watch specifically for a qualifier that shifts meaning — *"the longest contractual support term for your cluster"* where the criterion says the longest term **offered** is a different and materially misleading statement — and for a control's scope being widened or narrowed in the retelling. A contradiction is a `gaps[]` entry with `kind: acceptance-criteria`, `field: prose`, `draft_phrasing`, `criteria_phrasing`, `criteria_location`, and `recommended_action: "ask user"`. Quote the draft and the criterion separately; locate the criterion by its supplied artifact and identifier or heading, never an invented code location. Leave the draft unchanged for the command to resolve. This is an authoring discrepancy, not evidence of an implementation defect: omit `prd_phrasing`, `source_phrasing` and `source_location` from this kind.
 
-   **8b. Against the code (when `code_repos` is provided).** Verify the specific option/label/count claims the draft makes against the source (per `Skill(skill: "workflows-core:reference", args: "source-truth")` §3). A `kind: source-truth` gap compares the intended phrasing actually supported by the PRD with the verified code, not an erroneous draft with the code. Where 8a already flagged the claim, use its cited criterion as the intended side; if the code agrees with that criterion, the 8a gap is sufficient. When the intended claim and code disagree, record a `gaps[]` entry with `kind: source-truth`, `field: prose`, `prd_phrasing`, `source_phrasing`, `source_location`, and `recommended_action: "ask user"`. Do NOT auto-resolve or replace the intended side with the draft's mistake; the command resolves the two gap kinds separately.
+   **8b. Against the code (when `code_repos` is provided).** Verify the specific option/label/count claims the draft makes against the source (per `Skill(skill: "workflows-core:reference", args: "source-truth")` §3), in the files each entry's `path` names; one whose `path` is null holds none. A gap rests only on an entry whose `complete` is `true`: the files of any other contradict nothing (`${CLAUDE_PLUGIN_ROOT}/references/key-discovery.md` §7, *What an entry can show*). A `kind: source-truth` gap compares the intended phrasing actually supported by the PRD with the verified code, not an erroneous draft with the code. Where 8a already flagged the claim, use its cited criterion as the intended side; if the code agrees with that criterion, the 8a gap is sufficient. When the intended claim and code disagree, record a `gaps[]` entry with `kind: source-truth`, `field: prose`, `prd_phrasing`, `source_phrasing`, `source_location` — `<slug>/<the path in the repository>:<line>`, never a path in an export — and `recommended_action: "ask user"`. Do NOT auto-resolve or replace the intended side with the draft's mistake; the command resolves the two gap kinds separately.
 
 ## Output
 
