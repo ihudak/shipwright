@@ -1389,7 +1389,9 @@ This stop is an allocation outcome, never a plugin gap, so it does not fire `emi
 together — and, for requirement defects, the parent's defect log, inventory and ledger and the
 sibling slices' ledgers and question sets that decide who asks one (*Resolve inputs and gate the
 grounded BRD*, step 9) — and raise a question wherever they leave something unsettled that a PRD
-would have to state:
+would have to state. **No finding raises a question on a row this ledger reads `rejected` or
+`superseded-by`**: nobody builds it, and the bullet on a `rejected` row says when that one is asked
+about. The sources:
 
 - a `[BR#n]` whose findings are `AMENDED`, `REWRITTEN` or `FALSE-FRIEND` — the premise moved, so what
   the requirement now asks for is open (`workflows-core:grounding-format` §3). **An absence finding
