@@ -30,7 +30,7 @@ or without `figures` where the walk took an image.
 **prompt** (`provenance_hint: prompt`) — treat `argument` as the raw idea text. No filesystem reads.
 Distill it into `raw_context`; `source_refs: []`.
 
-**markdown** (`provenance_hint: markdown`) — resolve `argument` to an existing `.md` file (accept an
+**markdown** (`provenance_hint: markdown`) — resolve `argument` to an existing `.md` or `.markdown` file (accept an
 absolute path, or one relative to the caller's working directory). Read it, then read every page the
 `walk` took and every transcription in `figures` (*What the caller hands over*, below). For a
 community post (a markdown file with a thread or comment shape),
@@ -41,7 +41,7 @@ names/handles, upvote/vote counts, recurring asks — into `signals`.
 frontmatter: `kind: prd` (or a `prd.md` / `idea.md` under a `PRD-<KEY>-<slug>/` folder) means the operator
 handed over prior art rather than demand evidence, so return `provenance: prd` and fill `tracked` from
 that same frontmatter — `key` from `key:`, `status` from `status:`, `summary` from the document's own goal
-line. The caller passes `provenance_hint: markdown` for every existing `.md` path, so this upgrade is the
+line. The caller passes `provenance_hint: markdown` for every existing `.md` or `.markdown` path, so this upgrade is the
 only thing that ever produces `provenance: prd`, and `## Prior art` is written off nothing else.
 
 ### What the caller hands over
