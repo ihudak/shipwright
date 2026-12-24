@@ -170,7 +170,7 @@ A clone, a commit or a page that cannot be compared never stops a run: the repor
 - `DOCS_DRIFT_SCRATCH` — the run could make no temporary directory, or the session's own is gone. The stop says how to make it again.
 - `DOCS_DRIFT_NO_BACKLOG` — the repository has no `.dev-workflows/docs-backlog.yml`. [`/docs-audit`](docs-audit.md) writes one.
 - `DOCS_DRIFT_BACKLOG_UNREADABLE` — the backlog could not be read, for the reason the stop gives.
-- `DOCS_DRIFT_BACKLOG_SHAPE` — a line of the backlog is laid out as this plugin's commands do not read it, often because a formatter rewrote the file. The stop names the line and the cure.
+- `DOCS_DRIFT_BACKLOG_SHAPE` — a line of the backlog is laid out as this plugin's commands do not read it, often because a formatter rewrote the file. The stop names the line and the cure, and a word [When you edit it by hand](../reference/docs-backlog.md#when-you-edit-it-by-hand) explains.
 - `DOCS_DRIFT_UNKNOWN_SCHEMA` — the backlog declares a schema version this release does not read. Update this plugin where a later release wrote the file, or write `schema_version: 1` again where a hand edit changed that line.
 - `DOCS_DRIFT_DUPLICATE_ID` — two units share an id. Give each its own.
 - `DOCS_DRIFT_NO_UNIT` — no unit has the id you named. If you meant the repository's folder, put it first, written `./<folder>`.
