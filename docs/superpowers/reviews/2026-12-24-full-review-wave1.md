@@ -380,8 +380,8 @@ Put to the maintainer on 2026-12-24. **Design A** carries a customer's correctio
 
 ## D5 — `/vuln`, `/upgrade`, install-time code
 
-- **D5-1** MAJOR — SECURITY: `npm install --ignore-scripts` still runs code that a git dependency ships. *Waits for question 26 and 27.*
-- **D5-2** MAJOR — SECURITY: a requirements file, or a uv project's own setting, turns source builds back on. *Waits for question 26.*
+- **D5-1** MAJOR — SECURITY. Its text comes here with the fix. *Waits for question 26 and 27.*
+- **D5-2** MAJOR — SECURITY. Its text comes here with the fix. *Waits for question 26.*
 - **D5-3** MAJOR — `/vuln` has no outcome for a library that is already safe, or for a CVE with no fixed release. *Waits for questions 26 to 31, with the rest of these two commands.*
 - **D5-4** MAJOR — A CVE is reported `OK` without any check that the vulnerable version is gone. *Waits for question 29.*
 - **D5-5** MAJOR — A reverted fix can be committed and offered as an ordinary pull request that says the CVE is remediated. *Waits for questions 26 to 31, with the rest of these two commands.*
@@ -401,7 +401,7 @@ Put to the maintainer on 2026-12-24. **Design A** carries a customer's correctio
 - **D5-19** MINOR — The secret scan reads only the first credential on a line. *Waits for questions 26 to 31, with the rest of these two commands.*
 - **D5-20** MINOR — Two files disagree on which safe version to pick. *Waits for questions 26 to 31, with the rest of these two commands.*
 - **D5-21** MINOR — Neither command says what to do with no argument. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-22** MINOR — SECURITY: the rebuild command the user is told to run is built from the package's own `name`. *Waits for questions 26 to 31, with the rest of these two commands.*
+- **D5-22** MINOR — SECURITY. Its text comes here with the fix. *Waits for questions 26 to 31, with the rest of these two commands.*
 - **D5-23** MINOR — The plan format cannot hold `.github/workflows`, which the command offers as a component. *Waits for questions 26 to 31, with the rest of these two commands.*
 - **D5-24** MINOR — Facts in the lookup references that send an agent to the wrong value. *Waits for questions 26 to 31, with the rest of these two commands.*
 - **D5-25** NIT — Small ones. *Waits for questions 26 to 31, with the rest of these two commands.*
@@ -416,7 +416,7 @@ Put to the maintainer on 2026-12-24. **Design A** carries a customer's correctio
 - **S1-6** MINOR — The scan's report lands in the folder Claude Code was started in, and the `--import` line a stop prints is then refused. *Fixed on a branch of its own, which waits for question 16.*
 - **S1-7** MINOR — A live file with a `%` in its name is offered as gone, with *confirm fixed* suggested. *Fixed on a branch of its own, which waits for question 16.*
 - **S1-8** MINOR — A repository name the register cannot hold is found out only after the scan is paid for. *Fixed on a branch of its own, which waits for question 16.*
-- **S1-9** MINOR — SECURITY: Rebuilding the register writes through a symbolic link that the specs repository commits. *Fixed on a branch of its own, which waits for question 16.*
+- **S1-9** MINOR — SECURITY. Its text comes here with the fix. *Fixed on a branch of its own, which waits for question 16.*
 - **S1-10** MINOR — Cancelling a follow-up in a `--verify-fixes <KEY>` run drops a pending `--triage` offer. *Fixed on a branch of its own, which waits for question 16.*
 - **S1-11** MINOR — The folder to scan is handed over in a form Claude Security's recipe says is never the folder. *Not settled by reading: a live run decides, after question 16.*
 - **S1-12** MINOR — Most commands leave the repository's path unquoted. *Fixed on a branch of its own, which waits for question 16.*
