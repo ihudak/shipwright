@@ -81,9 +81,9 @@ Read `backlog-run.md` §2 and §3.
 
 Only what `pages` named: with `sources` empty, steps 1 to 3 have nothing to do and read nothing.
 
-**For steps 1 to 3**, load `Skill(skill: "workflows-core:reference", args: "read-only-repos")` and read `backlog-run.md` §4 and §5. A git call one of them gives runs in a clone with `-c safe.bareRepository=explicit -C '<clone>'` in place of its `-C '<top>'` or `-C "<repo_path>"`, and closes with `2>/dev/null` where its error output is not discarded already: git's message can quote a credential.
+**For steps 1 to 3**, load `Skill(skill: "workflows-core:reference", args: "read-only-repos")` and read `backlog-run.md` §4 and §5, and `${CLAUDE_PLUGIN_ROOT}/references/docs-workflow/repo-resolution.md` §7. A git call one of them gives runs in a clone with `-c safe.bareRepository=explicit -C '<clone>'` in place of its `-C '<top>'` or `-C "<repo_path>"`, and closes with `2>/dev/null` where its error output is not discarded already: git's message can quote a credential.
 
-1. **Find each clone, and admit it.** Each entry of `sources` is resolved by §5 step 4 and admitted by its step 5, **with four differences**: nothing is asked where a clone is missing; a refusal is a word of the table below, never a stop; no scan runs; and a clone outside `"${REPOS_PATH:-/workspace}"` is step 2's question. What those steps take from the backlog is `pages`' answer — `repo`, `path`, `code` (whether a surface of a code kind names the entry) and `specs_paths` (the paths of the entries a `decision` or `release` surface names) — and the backlog is not read. **The profile is read only where nothing stands at an entry's `path`**, for the `origin` step 4 matches then: redact it first as `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`'s *Redact before reading* says, whose stop is this run's and takes the stop route, then read it with the Read tool, as data. A profile that is absent or does not read as YAML gives no `origin`.
+1. **Find each clone, and admit it.** Each entry of `sources` is resolved by §5 step 4 and admitted by its step 5, **with four differences**: nothing is asked where a clone is missing; a refusal is a word of the table below, never a stop; no scan runs; and a clone in no folder of `$REPOS_PATH` is step 2's question. What those steps take from the backlog is `pages`' answer — `repo`, `path`, `code` (whether a surface of a code kind names the entry) and `specs_paths` (the paths of the entries a `decision` or `release` surface names) — and the backlog is not read. **The profile is read only where nothing stands at an entry's `path`**, for the `origin` step 4 matches then: redact it first as `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`'s *Redact before reading* says, whose stop is this run's and takes the stop route, then read it with the Read tool, as data. A profile that is absent or does not read as YAML gives no `origin`.
 
    An entry's word is the first of these that applies:
 
@@ -97,7 +97,7 @@ Only what `pages` named: with `sources` empty, steps 1 to 3 have nothing to do a
    | `left-out` | step 2's question left it out |
    | `no-default` | step 3 finds no default branch |
 
-2. **The one question**, only where a clone with no word so far lies outside `"${REPOS_PATH:-/workspace}"` — the containment test printing anything but `inside`. Asked once, its own text naming every such path, written as §2 writes a free-text value, and saying that the run fetches each one's `origin`, where it has one and the clone can be written, reads its committed files, and moves no branch and no file there:
+2. **The one question**, only where a clone with no word so far lies in no folder of `$REPOS_PATH` — `repo-resolution.md` §7's place test printing anything but `inside`. Asked once, its own text naming every such path, written as §2 writes a free-text value, and saying that the run fetches each one's `origin`, where it has one and the clone can be written, reads its committed files, and moves no branch and no file there:
 
    ```
    choices: ["Read them", "Leave them out — what rests on them is not compared", "Cancel"]
@@ -107,24 +107,9 @@ Only what `pages` named: with `sources` empty, steps 1 to 3 have nothing to do a
 
 3. **The default branch, then the fetch**, for each clone with no word, a clone two entries share taken once, up to four side by side:
    1. **`origin`**, by §4's origin test.
-   2. **The branch, before the fetch.** With no `origin`, it is the local `main`, then `master`, each tested as §4's opening tests it. Otherwise it is the name `read-only-repos` §3's chain gives, tested as that section says; an exhausted chain takes no local branch in its place.
+   2. **The branch, before the fetch.** With no `origin`, it is the local `main`, then `master`, each tested as §4's opening tests it. Otherwise it is the chain's name, as that opening gives it; an exhausted chain takes no local branch in its place.
    3. **No fetch**, and `how` says why: with no `origin`, `no-origin`; where `test -w '<clone>' && test -w '<clone>/.git'` fails (`read-only-repos` §1), `read-only`; where the origin test printed neither `origin test 0` nor `origin test 1`, `failed`.
-   4. **Otherwise ask `origin` for its branch, then fetch**, each in one Bash call a clone with a timeout of 65000 ms. The clone may have recorded no default branch, or one that `origin` has renamed since, so this call asks, writing nothing; `<branch>` is the name the chain's rung 1 gave, the one the clone recorded, and is nothing where rung 2 or 3 gave the name, which is a guess, or where the chain gave none:
-
-      ```bash
-      r=$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS_REQUIRE=never python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 60 git -c credential.interactive=false -c safe.bareRepository=explicit -C '<clone>' ls-remote --symref origin HEAD 'refs/heads/<branch>' 2>/dev/null) && printf '%s\n' "$r" | python3 -I -X utf8 -c 'if 1:
-          import re, sys
-          b, h, d = sys.argv[1], "", ""
-          ok = lambda x: re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", x, re.ASCII)
-          for l in sys.stdin.buffer.read().decode("utf-8", "replace").split("\n"):
-              v, _, n = l.partition("\t")
-              if n == "refs/heads/" + b: h = b
-              if n == "HEAD" and v.startswith("ref: refs/heads/"): d = v[16:]
-          h = h or d
-          print("branch " + h + (" default " + d if d != h and ok(d) else "") if ok(h) else "no branch")' '<branch>'
-      ```
-
-      `branch <name>` gives the name: the recorded one, where `origin` still has it, else the one its HEAD names. ` default <other>` after it says that `origin` keeps the recorded branch and calls another its default: the comparison is at `<name>`, and the report's *Target* says so. After `no branch` the clone has none. On anything else `origin` did not answer, and the chain's name stands. Where that leaves a name, make §4 step 2's fetch with one setting more, `-c 'remote.origin.fetch=+refs/heads/<name>:refs/remotes/origin/<name>'`, directly before `-C`: git adds it to the refspecs the clone configures, so the ref this run compares at is fetched also where they leave that branch out. `fetch exit 0` is `now`; any other exit, or no such line, is `failed`.
+   4. **Otherwise ask `origin` for its branch, then fetch**, by §4's question to `origin` and then its step 2, each in one Bash call a clone with a timeout of 65000 ms. The question's `<name>` is the chain's name only where rung 1 gave it, the one the clone recorded, which `origin` can have renamed since; it is nothing where rung 2 or 3 gave the name, which is a guess, or where the chain gave none. `branch <name>` gives the name: the recorded one, where `origin` still has it, else the one its HEAD names. ` default <other>` after it says that `origin` keeps the recorded branch and calls another its default: the comparison is at `<name>`, and the report's *Target* says so. After `no branch` the clone has none. On anything else `origin` did not answer, and the chain's name stands. Where that leaves a name, make the fetch, with that step's one setting more after `branch <name>` alone: `fetch exit 0` is `now`, and any other exit, or no such line, is `failed` — as is `no answer 124`, after which no fetch is made. Take nothing of §4's step 3 here: this run resolves no `<base>` and prints no `Base:` line.
 
    A clone these leave with no name is `no-default`. `branch` is the name, and `ref` is `refs/heads/<name>` with no `origin`, else `refs/remotes/origin/<name>`.
 
@@ -265,7 +250,7 @@ Otherwise (not skipping), invoke `Skill(skill: "workflows-core:reference", args:
 ## Invariants (always enforced)
 
 - NEVER write anywhere but the profile's redaction (Phase 2 step 1), what the one fetch of each clone's `origin` writes — the ref of the branch compared at among it, also where the clone's own refspecs leave it out — `<work>`, and the bookkeeping paths inside `$SPECS_PATH`: in the documentation repository no page, backlog, status, branch or commit; in a clone no branch switched, nothing pulled and no file touched
-- NEVER name a path in a git call as a source repository before the clone test's `test -e '<path>/.git'` has succeeded on it, and NEVER fetch or read a clone outside `"${REPOS_PATH:-/workspace}"` but on the question's *Read them*
+- NEVER name a path in a git call as a source repository before the clone test's `test -e '<path>/.git'` has succeeded on it, and NEVER fetch or read a clone in no folder of `$REPOS_PATH` but on the question's *Read them*
 - NEVER print a message of git's
 - NEVER say that a page is right, and NEVER call unchanged a page the run did not compare
 - NEVER resolve docs grounding (`workflows-core:docs-grounding`): this command compares files and authors no prose

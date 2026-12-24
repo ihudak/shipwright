@@ -7,6 +7,8 @@ Single source of truth for **which directory a documentation command works in** 
 - **`resolve-docs-repo`** (§1) — the signal-positive form, for a command that needs a docs repo that already exists.
 - **`resolve-scaffold-target`** (§2) — the inverted form, for the one command that needs a place to make one.
 
+It also says, once, **how these commands read `$REPOS_PATH`**, one folder or several (§7): each file of theirs that looks for a clone there, or asks whether a path lies there, cites that section.
+
 Consumed by `/docs-brand`, `/docs-serve`, `/docs-profile`, `/docs-audit`, `/docs-write`, `/docs-verify`, `/docs-capture` and `/docs-drift` (`resolve-docs-repo`), and by `/docs-init` (`resolve-scaffold-target`).
 
 ---
@@ -26,13 +28,13 @@ The **signal-positive** form. It answers *"which existing docs repository am I w
 1. **The first positional token**, if the invocation carries one. Taken as given; the operator named it.
 2. **Else the current working directory**, *when it carries ≥ 1 signal from §3*.
 3. **Else `${DOCS_PATH:-/workspace/docs}`**, *when it carries ≥ 1 signal from §3*. In a container the docs clone is mounted here, which makes this the common fast path rather than the exotic one.
-4. **Else search `${REPOS_PATH:-/workspace}` one level deep** for a directory carrying ≥ 1 signal that passes `workflows-core:read-only-repos` §0's clone test — `test -e '<dir>/.git'`, made before any git call names the directory, then `git -c safe.bareRepository=explicit -C '<dir>' rev-parse --show-toplevel` printing its resolved path, `<dir>` single-quoted in both, each `'` it holds written `'\''`. A directory that carries a signal and fails the test is no hit: a directory laid out as a git directory and committed inside another repository holds no `.git`, and every command run in the repository this ladder resolves runs git there. The listing is unbounded and so is the hit count, so the choice takes `workflows-core:epic-picker` *The cap*'s shape (`Skill(skill: "workflows-core:reference", args: "epic-picker")`) and never one option per hit, which `AskUserQuestion` rejects past four. Print every hit as prose first, one line each, its absolute path, in the listing's byte-wise name order, then:
-   - **One hit** — no picker: take it, with a one-line notice naming it as the only directory under the search base that carries a signal.
+4. **Else search each folder of `$REPOS_PATH`, one level deep** — the directories §7's listing gives — for a directory carrying ≥ 1 signal that passes `workflows-core:read-only-repos` §0's clone test: it holds a `.git`, which the listing tests before any git call names the directory, and `git -c safe.bareRepository=explicit -C '<dir>' rev-parse --show-toplevel` prints its resolved path, `<dir>` single-quoted, each `'` it holds written `'\''`. A directory that carries a signal and fails the test is no hit: a directory laid out as a git directory and committed inside another repository holds no `.git`, and every command run in the repository this ladder resolves runs git there. The listing is unbounded and so is the hit count, so the choice takes `workflows-core:epic-picker` *The cap*'s shape (`Skill(skill: "workflows-core:reference", args: "epic-picker")`) and never one option per hit, which `AskUserQuestion` rejects past four. Print every hit as prose first, one line each, its absolute path, in the listing's order, then:
+   - **One hit** — no picker: take it, with a one-line notice naming it as the only clone in the folders searched that carries a signal.
    - **Two or three hits** — `choices: ["<hit-1>", "<hit-2>", "Cancel"]` or `choices: ["<hit-1>", "<hit-2>", "<hit-3>", "Cancel"]`, one row per hit.
    - **Four or more hits** — the first two plus the overflow row: `choices: ["<hit-1>", "<hit-2>", "Another directory (you'll be prompted for its name)", "Cancel"]`, the overflow row's `description` naming every hit the array leaves out — its absolute path, in the prose list's order, after `Not shown as an option:` — so each is named in the dialog whether or not the prose list was printed. Choosing the overflow row asks for the name in plain text; the answer, or a free-text answer to the array, is resolved against the hits — the array's and that description's, a hit's name or its path — and never parsed out of the text; one that names none of them is asked again, and *Cancel* or a blank answer there resolves nothing (below).
 
-   No row is marked `(Recommended)`: which of several documentation repositories the operator means is theirs to know, and the byte-wise order says nothing about it. *Cancel* resolves nothing (below).
-5. **Else ask**, printing the directories rungs 2–4 tested — the working directory, `${DOCS_PATH:-/workspace/docs}` and `${REPOS_PATH:-/workspace}` — and that none carried a signal from §3, under `${REPOS_PATH:-/workspace}` in a clone that passed rung 4's test:
+   No row is marked `(Recommended)`: which of several documentation repositories the operator means is theirs to know, and the listing's order says nothing about it. *Cancel* resolves nothing (below).
+5. **Else ask**, printing the directories rungs 2–4 tested — the working directory, `${DOCS_PATH:-/workspace/docs}` and each folder of `${REPOS_PATH:-/workspace}` — and that none carried a signal from §3, in a folder of `$REPOS_PATH` none in a clone that passed rung 4's test; a folder §7's listing could not read is named as that:
    ```
    choices: ["Enter the documentation repository's path (you'll be prompted)", "Cancel"]
    ```
@@ -93,13 +95,13 @@ The inversion is not a special case bolted onto one ladder. It is what distingui
 
 ## 5. What this file does not do
 
-It resolves a path and reports which rung answered. That is all.
+§1 and §2 resolve a path and report which rung answered, and §7 says where clones lie. That is all.
 
 - It **never creates a directory** and never runs `git init`. `/docs-init` offers that at its own Phase 0 step 3, because the offer is that command's alone.
 - It **never validates writability**, and never checks that the resolved path is a git work tree. Those are preconditions each caller states for itself, and the right response to a failure differs per command — a stop for one, a prompt for another.
 - It **never refuses**. §2's rung-2 report is a report, not a stop; `/docs-init`'s own step 4 owns the refusal to scaffold over an existing docs repo, and owns the exit code that goes with it.
 
-Keeping resolution free of policy is what lets five commands share it. A ladder that also enforced one command's preconditions would be five ladders again within two releases.
+Keeping resolution free of policy is what lets every command named at the head of this file share it. A ladder that also enforced one command's preconditions would be a ladder a command again within two releases.
 
 ---
 
@@ -110,3 +112,43 @@ Keeping resolution free of policy is what lets five commands share it. A ladder 
 - NEVER resolve silently. Print the rung that answered, every run.
 - NEVER infer a docs repository from its name or its path. §3 is the whole test.
 - NEVER let `resolve-scaffold-target` fall through a signal-carrying `$DOCS_PATH` without reporting it and naming `/docs-profile`.
+- NEVER hand `${REPOS_PATH:-/workspace}` to a command or a test as one path. It can be a list: take its folders by §7.
+
+---
+
+## 7. The folders of `$REPOS_PATH`
+
+`$REPOS_PATH` names the folder clones lie in, or several, joined by `:` as `$PATH` joins its own; unset or empty, it is `/workspace`. A list is the name of no directory, so a command handed one whole finds no clone in it and takes every clone to lie outside it. These two programs read it, one folder or several, for every command named at the head of this file; `/document` and `/release-notes` read the same list in the loop that builds their slug→clone map. Each takes the value as one argument, `"${REPOS_PATH:-/workspace}"`, double-quoted, which the shell expands, splits it at `:` and drops an empty entry.
+
+**The place test** prints where `<path>` lies against every folder, each path resolved: `inside` where it lies under one, else `equal` where it is one, else `outside`. An empty path is no answer: it exits 2, printing nothing.
+
+```bash
+python3 -I -X utf8 -c 'import os, sys
+if len(sys.argv) != 3 or sys.argv[2] == "": sys.exit(2)
+p, R = os.path.realpath(sys.argv[2]), [os.path.realpath(e) for e in sys.argv[1].split(":") if e]
+print("inside" if any(p != r and p.startswith(r.rstrip("/") + "/") for r in R) else "equal" if p in R else "outside")' "${REPOS_PATH:-/workspace}" '<path>'
+```
+
+**The listing** prints the directories one level under each folder that hold a `.git`:
+
+```bash
+python3 -I -X utf8 -c 'import json, os, sys
+C, U, seen = [], [], set()
+for e in [os.path.abspath(e) for e in sys.argv[1].split(":") if e]:
+    try: names = sorted(os.listdir(e), key=os.fsencode)
+    except OSError:
+        U.append(e)
+        continue
+    for d in [os.path.join(e, n) for n in names if not n.startswith(".")]:
+        if os.path.exists(os.path.join(d, ".git")) and os.path.realpath(d) not in seen:
+            seen.add(os.path.realpath(d))
+            C.append(d)
+print(json.dumps({"clones": C, "unread": U}))' "${REPOS_PATH:-/workspace}"
+```
+
+- `clones` holds each directory's absolute path, folder by folder in the value's order and by name, byte-wise, within a folder; a directory two folders reach is there once, and one whose name opens with `.` is left out, as `ls` leaves it out. Holding a `.git` is the first half of `workflows-core:read-only-repos` §0's clone test, made here before any git call names a directory; the second half is still the caller's.
+- `unread` holds each folder that could not be listed, one that does not exist among them. What it holds is not known, so a run that finds no clone, or not the one it looks for, names each beside that.
+
+**Two clones can share a directory name**, one in each of two folders. Wherever a run shows a clone by its name, it shows the path beside a name two of them share, and an answer that names only that name is asked again, for the path. **Where a run matches a repository by its `origin` and two clones answer**, it takes the first in the listing's order, as `$PATH` gives the first of two programs.
+
+**A program that does not answer in the form above**, `python3` missing among the causes, has found nothing out, never `outside` or no clone. A command that has a stop for a `python3` that gives no answer takes it; any other says so and asks for the path, as where it found nothing.

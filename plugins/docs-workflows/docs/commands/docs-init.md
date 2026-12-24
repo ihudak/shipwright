@@ -69,7 +69,7 @@ flowchart TD
 | 8.5 — Report | The consolidated report, including every verification outcome and the next step. |
 | 9–11 — Emitter tail | Session maintenance and feedback, follow-ups, then cost, the resume pointer, and the terminal bookkeeping commit. |
 
-Phase 2 asks for the repositories' paths directly where no directory under `$REPOS_PATH` is a clone to list. Phase 2.5 names the branch by the repository's branch convention and announces it in one line, `Branch: <name>`, without asking you to confirm it. Phase 4 brackets the product name's first letter in the vocabulary so that a sentence or heading opening with it passes Vale's case check. Phase 8's question pushes the branch and, on a GitHub-hosted repository, opens the pull request through `gh`, or on a GitLab-hosted one with the push itself; on any other host it pushes and prints the draft, and a repository the run `git init`ed has no remote, so there it prints the draft and asks nothing.
+Phase 2 asks for the repositories' paths directly where no directory one level under a folder of `$REPOS_PATH` is a clone to list. Phase 2.5 names the branch by the repository's branch convention and announces it in one line, `Branch: <name>`, without asking you to confirm it. Phase 4 brackets the product name's first letter in the vocabulary so that a sentence or heading opening with it passes Vale's case check. Phase 8's question pushes the branch and, on a GitHub-hosted repository, opens the pull request through `gh`, or on a GitLab-hosted one with the push itself; on any other host it pushes and prints the draft, and a repository the run `git init`ed has no remote, so there it prints the draft and asks nothing.
 
 ## Gates
 
