@@ -674,8 +674,9 @@ left standing as the slice's own earlier decision can read `covered-here` (§2's
 making the slice eligible, for that same reason.
 
 **The tests are read as the default branch holds the files** — the slice's `brd-link.md` and
-`coverage-ledger.md`, each with `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`, `<path>` its
-path relative to `$SPECS_PATH`, and never from the working tree. The two are
+`coverage-ledger.md`, each with `show "<default-ref>:./<path>"`, `<path>` its path relative to
+`$SPECS_PATH`, made as the reading command's *Git reads* paragraph has every read of the specs
+repository made, and never from the working tree. The two are
 `/product-workflows:brd-split`'s, `/product-workflows:prd-ground`'s and
 `/product-workflows:brd-reconcile`'s deliverables, none of which a run applying the tests writes,
 and whether it may take the slice up turns on what those runs have landed: a walk or a reconcile on
