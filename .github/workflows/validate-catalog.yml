@@ -455,6 +455,13 @@ jobs:
         # real acli.
         run: python3 scripts/check-acli-drift.py --selftest
 
+      - name: Self-test the check of Claude Security's report format
+        # scan-format.yml runs scripts/check-scan-format.py weekly against the latest Claude Security, to
+        # catch a report register.py no longer reads as it should: before security-workflows 0.14.0 no
+        # scan of a new release closed a fix, and nothing said so. A stand-in for that plugin's two
+        # scripts is made at run time, and writes the known form and eight that differ: no network.
+        run: python3 scripts/check-scan-format.py --selftest
+
       - name: Every plugin's copied scripts are the same
         # A command, agent, reference or skill calls ${CLAUDE_PLUGIN_ROOT}/scripts/<name>, the copy in the
         # calling file's own plugin, and a script or hook runs or loads the one its own plugin
