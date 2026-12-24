@@ -74,7 +74,7 @@ feature is described and not at all on what it costs to build. The inputs to an 
 specs tree and the profile. There is no flag to turn off, no `resolve-docs-grounding` call, and no
 `docs grounding:` line in this command's report.
 
-**Ending early.** Every stop this run takes — each `PRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `PRD_PROPOSAL_NEEDS_PROFILE`, and `PRD_PROPOSAL_RECORD_FAILED` wherever the copy to archive cannot be read or `proposal-record.py` fails in Phases 0 to 9), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, step 5's `require-on-main` gate), the one the *Git reads* paragraph above words, the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 9 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 12's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer, no follow-ups and no maintenance or feedback step. One end keeps the route its own text names — the whole emitter tail, as a completed run takes it: Phase 0's **Stop — the proposal is current**. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 12's capture-at-block rule names the cause of `PRD_PROPOSAL_RECORD_FAILED` that does. A stopped run's output is the stop message, then the cost line, then the `Specs repo:` line — with one line between those two where the run stops after the handoff's first option was recorded as its answer and before the handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop from Phase 7 on leaves what that phase and Phase 8 have written by then — `proposal.md`, the brief, an archived revision — uncommitted: the tail commits only the bookkeeping paths, and a later run finds them there, and asks which version the customer has before it overwrites them (Phase 0). Every end the run takes before its handoff — a stop, or the one end above — removes, before it reports, what Phase 0 made: the landed copies' directory (step 6), so no copy outlives the run, and the profile step 7 brought in, unless it was corrected or grilled again; and, on a specs tree that is no git repository, the record file Phase 2 made and the hours file of Phase 6, where it still stands. Phase 10's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, and the run goes on through Phases 11 and 12.
+**Ending early.** Every stop this run takes — each `PRD_PROPOSAL_*` stop (Phase 0's, Phase 2's `PRD_PROPOSAL_NEEDS_PROFILE`, and `PRD_PROPOSAL_RECORD_FAILED` wherever the copy to archive cannot be read or `proposal-record.py` fails in Phases 0 to 9), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, step 5's `require-on-main` gate), the one the *Git reads* paragraph above words, the `$SPECS_PATH` *Cancel*, Phase 1's model gate — its *Cancel* and its relaunch answer — and every answer in Phase 9 that ends the run (a settle prompt's **Keep the verdict** where it ends the run, its **Cancel**, and the BLOCK escalation's) — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 12's step 4, the cost entry (unless `--skip-costs`), and its step 6, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer, no follow-ups and no maintenance or feedback step. One end keeps the route its own text names — the whole emitter tail, as a completed run takes it: Phase 0's **Stop — the proposal is current**. `emit-block` still fires wherever a stop's own text calls it, at the halt — Phase 12's capture-at-block rule names the cause of `PRD_PROPOSAL_RECORD_FAILED` that does. A stopped run's output is the stop message, then the cost line, then the `Specs repo:` line — with one line between those two where the run stops after the handoff's first option was recorded as its answer and before the handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop from Phase 7 on leaves what that phase and Phase 8 have written by then — `proposal.md`, the brief, an archived revision — uncommitted: the tail commits only the bookkeeping paths, and a later run finds them there, and asks which version the customer has before it overwrites them (Phase 0) on a git tree; on one that is no git repository it takes them for the last version. Every end the run takes before its handoff — a stop, or the one end above — removes, before it reports, what Phase 0 made: the landed copies' directory (step 6), so no copy outlives the run, and the profile step 7 brought in, unless it was corrected or grilled again; and, on a specs tree that is no git repository, the record file Phase 2 made and the hours file of Phase 6, where it still stands. Phase 10's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the artifacts stay written, a profile that was only brought in aside, and the run goes on through Phases 11 and 12.
 
 ---
 
@@ -386,11 +386,12 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    with no repair offer on row C, to learn where one does. **No row stops this run here**: print what
    §3.7 has such a site print, and take `<ref>` by the return's `row`:
 
-   - **D or E**, naming a `branch`: `refs/remotes/origin/<branch>`, or, where this clone has no such ref,
-     `refs/heads/<branch>`, always in full, since a tag may bear a branch's name;
+   - **D or E**, naming a `branch` that the `finding` does not say `origin` has no longer:
+     `refs/remotes/origin/<branch>`, or, where this clone has no such ref, `refs/heads/<branch>`, always
+     in full, since a tag may bear a branch's name;
    - **a row that finds it on the default branch** (A, B, B′, C, C′ or C″): `<default-ref>`;
-   - **any other**: none that this run can read. Print the row's `finding`, where it has one, and go on:
-     Phase 2 asks for a profile.
+   - **any other**: none for this run to read, one on a branch that was given up among them. Print the
+     row's `finding`, where it has one, and go on: Phase 2 asks for a profile.
 
    Then write that copy's bytes to the file:
 
@@ -403,8 +404,19 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    Phase 2 shows it back as any profile that was there, and the handoff adds the same bytes that branch
    adds, so the two merge in either order. Where it exits otherwise, remove the file it opened, print
    `Proposal profile: <branch, or the default branch> holds one that could not be read here. A new one is asked for, and git will stop on the file when both are merged.`,
-   and go on without one. **An end of the run before the handoff removes a profile brought in here**,
-   unless it was corrected or grilled again: the branch it came from holds it.
+   and go on without one. **An end of the run before the handoff removes a profile brought in here**, and
+   so does a handoff that was declined or committed nothing, unless it was corrected or grilled again:
+   the branch it came from holds it.
+
+   **Where it was read from a branch and another waits with a different one, say so**: list
+   `git -C "$SPECS_PATH" for-each-ref --format='%(refname)' refs/remotes/origin/prd refs/remotes/origin/brd refs/heads/prd refs/heads/brd`,
+   and where another branch among them, its name in `workflows-core:specs-repo-git` §3.2's safe class,
+   holds the file under another id
+   (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null`),
+   and `origin` has not dropped that branch
+   (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 30 git -C "$SPECS_PATH" ls-remote --exit-code --heads origin "refs/heads/<that branch>" 2>/dev/null`,
+   asked where this clone holds an `origin` copy of it, does not exit 2), print too:
+   `<that branch> holds another profile. The slices are priced under two until one of them is corrected.`
 
 **`--baseline <path>` may sit outside `$SPECS_PATH`, and is read strictly read-only.** Nothing is
 copied, committed or rewritten. The reconciliation section cites a baseline under `$SPECS_PATH` by
@@ -435,23 +447,25 @@ holds a `proposal.md`. Any non-zero exit, here and of the two calls below, stops
 - **the default branch's**: the call says `current: true`, whatever the folder holds.
 
 **Then see that its tables add up**, since `/product-workflows:brd-proposal` sends a proposal whose
-tables do not back to this command, current or not. `--specs` and `--ref` are left out for the copy in
-this checkout:
+tables do not back to this command, current or not, and `proposal-reviewer` blocks a band narrower than
+its grade allows. `--specs` and `--ref` are left out for the copy in this checkout:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the resolved folder's absolute path>/proposal.md" --specs "$SPECS_PATH" --ref "<the commit step 6's land printed>"
 ```
 
-- **Current, `readable` true and `mismatches` empty** — print that nothing it priced has changed on the
-  default branch since its `date`, that what a `Landed copy:` line above names is not merged and so not
-  counted, and where the proposal stands: merged, or in this checkout and not merged, or not under git.
-  Where it is in this checkout and not merged, say that **Stop** leaves it so: current is a statement
-  about its content, not about whether anyone has received it, and a run that was cut off before its
-  review leaves such a file too, which **Re-price it anyway** writes again and has reviewed. Where it is
-  the default branch's and the folder holds another, or one git-lfs or another filter covers, so that
-  whether it differs cannot be told (`unread`), say that too. Print each path under `unverifiable`: a
-  baseline this machine cannot compare, so section 22 was not checked. Then ask, printing the
-  recommendation beside the array:
+- **Current, `readable` true, `mismatches` empty and no entry of `deviations` that is
+  `narrower_than_allowed`**, save a High package whose reason says that it is time-boxed — print that
+  nothing it priced has changed on the default branch since its `date`, that what a `Landed copy:` line
+  above names is not merged and so not counted, and where the proposal stands: merged, or in this
+  checkout and not merged, or not under git. Where it is in this checkout and not merged, say that
+  **Stop** leaves it so: current is a statement about its content, not about whether anyone has received
+  it, and a run that was cut off before its review leaves such a file too, which **Re-price it anyway**
+  writes again and has reviewed. Where it is the default branch's and the folder holds another, or one
+  git-lfs or another filter covers, so that whether it differs cannot be told (`unread`), say that too.
+  Print each path under `unverifiable`: a baseline this machine cannot compare, so section 22 was not
+  checked. Say that **Re-price it anyway** is also the way to correct hours, or to price a requirement
+  left out. Then ask, printing the recommendation beside the array:
   `choices: ["Stop — the proposal is current (Recommended)", "Re-price it anyway"]`.
   **Stop** ends the run here: it writes no `proposal.md` and no brief, archives nothing and hands nothing
   off, and removes the landed copies' directory and a profile step 7 brought in. It is an operator's
@@ -461,10 +475,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<
   a new revision, in which each figure nothing feeds a change into stays (§8). **`--redo`, `--profile`
   and `--baseline` skip the question** — each already asks for a re-price — and the run prints the
   verdict and goes on.
-- **No copy current, or its tables do not add up** — print why, and go on without a question: each path
+- **No copy current, or its figures do not pass that test** — print why, and go on without a question: each path
   the call lists `changed`, `added` or `removed`; *no priced-against record — re-price once to enable
-  this check*, with the script's `detail` where the reason is `unreadable`; or each entry of `unread` and
-  `mismatches`.
+  this check*, with the script's `detail` where the reason is `unreadable`; or each entry of `unread`,
+  `mismatches` and those `deviations`.
 - **Neither the folder nor the default branch holds one** — a first proposal, with nothing to say here.
 
 **Settle what this run revises**, last, by that file's §2 (*The predecessor is the copy the customer
@@ -1174,6 +1188,12 @@ wrote for it — and, on any run, a revision or not, a brief Phase 8 archived th
 capped it; the `[WP#n]` count and the total expected hours with its range; the count of packages graded
 Low and how many carry a declared re-estimate gate; the `proposal-reviewer` verdict with its version line and every finding left open (`workflows-core:escalation-rules`, *A recorded verdict names the version it was taken against*); and whether a rationale brief was rendered. Emit its §4.1 outcome line in the final report.
 
+**Where the choice was the second or the third, or the handoff committed nothing, remove a profile Phase
+0 step 7 brought in**, `command rm -f -- "$SPECS_PATH/.dev-workflows/proposal-profile.yml"`, unless it
+was corrected or grilled again: the branch it came from holds it, and left here, untracked, it would keep
+a later run from bringing this checkout up to date. On a decline do so before the answer is recorded, and
+leave its path out of that record.
+
 ---
 
 ## Phase 11 — Next steps
@@ -1233,8 +1253,8 @@ or, where it returns `basis: none` (a proposal written before the record existed
 `<default-ref>` does not hold, which `/product-workflows:brd-proposal` Phase 2's time rule finds `undecidable`), the times
 `/product-workflows:brd-proposal` Phase 2 records show it is not older than that sibling's `prd.md`,
 `decisions.md` or `grounding/`. A time that cannot be ordered (a tie, a shallow clone, a proposal `<default-ref>` does not hold), and a `check`
-that cannot run (any non-zero exit), count as not current here, so the option stands for it — this phase never
-stops the run. **That `check` reads the sibling's `priced-against` record and nothing else of its
+that cannot run (any non-zero exit), count as not current here, so the option stands for it, save where its
+proposal waits on a branch, below — this phase never stops the run. **That `check` reads the sibling's `priced-against` record and nothing else of its
 proposal** — the record of the copy `<default-ref>` holds, and of its working copy for `working_copy`
 below; no figure, no section — the one record-only read the census at the top of this file
 names. **A sibling whose `check` prints `working_copy: current` is never `<SIBLING-SLICE-KEY>`**:
@@ -1242,12 +1262,26 @@ its working copy differs from the default branch's and its own record reads curr
 re-priced proposal not yet landed, which a pricing run would only repeat. Print, beside the array,
 `<its KEY>'s re-priced proposal is not on the default branch yet — land its handoff (merge its pull
 request) rather than price it again`, and count it as current for this option, which then names a
-sibling that needs a pricing run or is dropped. **Where
-dropping would leave fewer than two options, add** `"Re-run it once the inputs move — /product-workflows:prd-proposal <KEY>"`, which is available on every run, so the array never
-falls below the two options `AskUserQuestion` requires. Nothing is ever added beyond that, and no
-option's wording is adjusted: `<merge-clause>`, `<RAISE>`, `<BRD-KEY>`, `<KEY>` and `<SIBLING-SLICE-KEY>` are
-substitutions, not rewordings (`workflows-core:escalation-rules`, *Choice lists are presented
-verbatim*).
+sibling that needs a pricing run or is dropped.
+
+**Nor is one whose proposal waits on an open branch.** On a git tree, for each sibling whose
+`proposal.md` `<default-ref>` does not hold, run `require-on-main`
+(`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) on that file,
+with no repair offer on row C. No row stops this run: print what §3.7 has such a site print. On row D or
+E naming a `branch`, save where the `finding` says that `origin` has it no longer, print beside the array
+`<its KEY>'s proposal waits on <branch>: merge it rather than price it again`, and count it as current
+for this option. On any other row the option stands as it did. Where `<default-ref>` holds a sibling's
+proposal and it is not current, make `/product-workflows:brd-proposal` Phase 3's look for it (*Then look
+for a newer version on a branch*), read in `${CLAUDE_PLUGIN_ROOT}/commands/brd-proposal.md` and never
+from memory: where one waits, print the same line, adding
+`; whether that version is current shows once it is merged`, and count the sibling as current too.
+
+**Where dropping would leave fewer than two options, add**
+`"Re-run it once the inputs move — /product-workflows:prd-proposal <KEY>"`, which is available on every
+run, so the array never falls below the two options `AskUserQuestion` requires. Nothing is ever added
+beyond that, and no option's wording is adjusted: `<merge-clause>`, `<RAISE>`, `<BRD-KEY>`, `<KEY>` and
+`<SIBLING-SLICE-KEY>` are substitutions, not rewordings (`workflows-core:escalation-rules`, *Choice lists
+are presented verbatim*).
 
 **Where this run wrote or corrected the profile and its handoff is not merged**, on a specs tree that is
 a git repository, and not where it only brought one in (Phase 0 step 7), print beside the array:

@@ -100,7 +100,8 @@ settle which it is, by what `check` without `--working-copy` says of the folder'
 
 On a specs tree that is no git repository the folder's `proposal.md` is the anchor, and nothing is
 asked. The question's own text gives, for each copy, its `date` and the expected hours it states, so
-that they can be told apart, and says that this run overwrites the file in the checkout, which is
+that they can be told apart, and, where both are the same, the first sections in which the two differ,
+with what each says there, and says that this run overwrites the file in the checkout, which is
 archived only where the answer names it; of a slice's proposal it says, too, that a version counts
 as sent where a programme's proposal that was sent rolled it up. A typed answer is one of these, or
 the question is put again.
@@ -1078,7 +1079,8 @@ that included it, which is why no included slice's `prd.md` sits in the umbrella
 slice holding no proposal is the opposite case, watched through its own inputs (§15.1), because
 nothing else would show it becoming estimable. `commands/brd-proposal.md` Phase 2 runs this test before the walk and offers to
 stop where the umbrella is current; `commands/prd-proposal.md` Phase 0 does the same for a slice's or an
-idea-route proposal that is current and whose tables add up (§4.1).
+idea-route proposal that is current, whose tables add up (§4.1) and whose ranges are no narrower than
+their grades allow (§6).
 
 **The readers**: `commands/brd-proposal.md` — each slice's record in Phase 2, as the one command
 reading another folder's proposal, and its own umbrella's, as an own-folder read — and
