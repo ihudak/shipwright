@@ -52,16 +52,19 @@ Anchor revision: <absolute path to the archived prior revision, with ' — --red
 Sources: <absolute path of the directory holding the copies of the inputs the run priced>
 ```
 
-On an umbrella `commands/brd-proposal.md` Phase 10 sends a seventh, which checks 2 and 9 read:
+On an umbrella `commands/brd-proposal.md` Phase 10 sends two more, the first read by checks 2 and 9, the
+second by check 2:
 
 ```
 Coverage: <absolute path of the JSON file the script wrote> — settled by hand: <each requirement the run
           counted otherwise than that file or that it left undecided, by id, with its count and why, or 'none'>
+Included stale: <each included slice with inputs that have moved since it was priced, by key, those
+                inputs beside it, or 'none'>
 ```
 
 **Resolve the reviewed folder as the proposal path's own parent directory** — no path names it
 separately, because none is handed. Use it for one thing: its **name**, which the folder-kind test
-of checks 2, 6, 9 and 10 reads. **Read every input the proposal priced from `Sources:` alone, never
+of checks 1, 2, 3, 6, 7, 9 and 10 reads. **Read every input the proposal priced from `Sources:` alone, never
 from the reviewed folder** — the run priced the copies the specs repository's default branch holds,
 which it wrote there at their paths relative to the reviewed folder (on a specs tree that is no git
 repository it names the reviewed folder itself), so a working copy beside the proposal may hold what
@@ -88,7 +91,8 @@ check 3 respectively, never refused.
 ## 1. Evidence
 
 **On an umbrella** (check 9's test) there is no `[ED#n]` to resolve: a `<SLICE-KEY>/[ED#n]` stands
-in that slice's `proposal.md` under `Sources:` with the hours the line gives, and an `[ED#n]`
+in that slice's `proposal.md` under `Sources:` with the hours the line gives and the words the sentence
+under the table gives it (§14 rule 3), and an `[ED#n]`
 without a slice key, outside the changelog and section 21's key, is a **BLOCKER** (§14).
 
 Every `[ED#n]` row in §4 section 4, save one marked `Withdrawn` (§4.1), cites at least one identifier
@@ -157,7 +161,9 @@ header, in a quotation or in a list is read by no script: two that differ are a 
   it names, with its hours, and each line is one ruling's; else a **BLOCKER**. Under each slice's
   line stands a note for each entry of that slice's `notes` in the file `Coverage:` names (check 9),
   saying that its hours are still in the line, and no such note that the file does not hold; where the
-  slice's `untold` is not null, a note says that this could not be told. Every group of
+  slice's `untold` is not null, a note says that this could not be told. The line of each slice
+  `Included stale:` names carries a note of the inputs that have moved since, in the customer's words;
+  that file holds none of these. Every group of
   shared work the list holds has a ruling, and section 15 says what this reading cannot find (§14). An
   umbrella has no bridge: its table *Programme* stands in that place.
 
@@ -261,9 +267,9 @@ is `N/A`, and so it is where `Sources:` holds no root ledger at all.
 `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14 rule 2, over the copies under `Sources:`, it
 gives `n`, `replaced`, the seven `counts` and, for each requirement under `rows`, its `count`, its
 `reason`, its `parts` and its `questions`. The slices it gives as `included` are those of the table of
-slices; else a **BLOCKER**. In the document N, the number replaced by another, each of the seven
-counts, each requirement under its count with its words and its reason, each part named as left out and
-each question still open: one that differs from the file is a **BLOCKER**, save what the dispatch says
+slices; else a **BLOCKER**. In the document N, the number replaced by another, each of those with the
+requirement its `disposition` names, each of the seven counts, each requirement under its count with its
+words and its reason, each part named as left out and each question still open: one that differs from the file is a **BLOCKER**, save what the dispatch says
 was settled by hand. A requirement the file does not count as priced, and the document calls priced, is
 the one this check exists for. Do not count the other rows again.
 
@@ -302,8 +308,10 @@ For every requirement identifier cited in either artifact — most densely in §
 traceability table — trace it back to the source artifact it names (`prd.md`, `ard.md`,
 `specification.md` or `coverage-ledger.md` under `Sources:`, or the customer's own document) and
 confirm the form matches what that source
-carries it in, and that a requirement id cited from `prd.md` is live there — one marked `Superseded by`
-or `Withdrawn` prices work nobody now asks for. An identifier converted in either direction between that source's form and the
+carries it in, and that a requirement id cited from `prd.md` is live there, save in a line that names it
+as withdrawn or replaced: section 23, the brief's corrections, a `Withdrawn` row and, on an umbrella,
+section 21's statement and a note under the slices' table. Anywhere else one marked `Superseded by` or
+`Withdrawn` prices work nobody now asks for. An identifier converted in either direction between that source's form and the
 plugin's own bracketed form is a **BLOCKER**. `[WP#n]` and `[ED#n]` are the plugin's own minted
 namespaces (§3) and this direction test does not apply to them: either one rendered in any form but
 the bracketed one is a **BLOCKER** on its own, regardless of what any source artifact does.
@@ -311,7 +319,7 @@ the bracketed one is a **BLOCKER** on its own, regardless of what any source art
 **The customer can read it** (§11): a command, a plugin's name, an environment variable, a `§`, a
 reference file's name or the file name of a self-review in either artifact, outside the
 `priced-against` comment, is a **BLOCKER**; one of the words §11's table replaces, an id cited
-without its words where it first stands, a key that leaves out a kind of id, or an umbrella or its
+without its words where it first stands, save one in a reason §14 rule 2 fixes, a key that leaves out a kind of id, or an umbrella or its
 brief whose header does not say what *slice* and *PRD* mean, is a **RECOMMENDATION**.
 
 **Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one of
@@ -436,13 +444,14 @@ notes: |
   differently on an umbrella, and each says so where it stands: check 1's opening, check 2's final
   bullet, check 3's sentence on drivers, check 6's umbrella paragraph (§5 grades no umbrella off its
   ladder, so check 6 reads the included slices' tiers instead), check 7's clause on section 4, and
-  check 10's clause on the words *slice* and *PRD* and its two paragraphs on a slice's live requirements
-  and success measures.
+  check 10's clauses on a requirement that is not live and on the words *slice* and *PRD*, and its two
+  paragraphs on a slice's live requirements and success measures.
 - NEVER return an empty findings list without the per-check account Process step 6 requires.
 - NEVER raise a finding against the `<!-- priced-against … -->` comment that ends a proposal, nor
   count it against §4's or §10's section set. It is machine data the producing command writes and
   checks through its bundled script (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15),
-  not a section and not prose.
+  not a section and not prose. Nor against `draft: true` in either frontmatter: the run takes that line
+  out once this review has ended (§4 there).
 
 **Vendor neutrality binds this file as it binds every other:** any example inside it is invented,
 and no figure, identifier, organisation, product or repository name from a real proposal appears.

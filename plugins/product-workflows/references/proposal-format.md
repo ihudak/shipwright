@@ -13,13 +13,14 @@ rules a reviewer checks, in §14 what an umbrella run adds over a slice's own pr
 proposal is `commands/brd-proposal.md`, which rolls each slice's into the umbrella; no command of
 the build ladder opens one at all. The other targeted readers open only their own folder's:
 `commands/prd-proposal.md` and `commands/brd-proposal.md` each open the canonical `proposal.md` a
-prior run of theirs left there — §8's stability anchor, read in Phase 4 by `/prd-proposal` and in Phase 6 by
+prior run of theirs left there, or the copy before it that such a run archived and never handed off
+(§2) — §8's stability anchor, read in Phase 4 by `/prd-proposal` and in Phase 6 by
 `/brd-proposal`, and archived only in the `proposal.md`-authoring phase, **Phase 7 in `/prd-proposal`
 and Phase 8 in `/brd-proposal`** (the two do not share the number: `/prd-proposal`'s Phase 8 authors the
 *brief*), which is what lets §12's changelog name the cause of every figure that moved, and each first
 reads that proposal's `priced-against` record, to say whether it is still current (§15.5),
-`commands/prd-proposal.md` in Phase 0 and `commands/brd-proposal.md` in Phase 2, and to settle which copy,
-this one or the default branch's, is the anchor (§2), in Phase 0 and in Phase 6 — and the reviewer
+`commands/prd-proposal.md` in Phase 0 and `commands/brd-proposal.md` in Phase 2, and to settle which copy
+is the anchor (§2), in Phase 0 and in Phase 6 — and the reviewer
 above opens the `proposal.md` it is handed and refuses without it. **That own-folder read is why an
 umbrella's `proposal.md` is classed `advisory` rather than `unread`** in
 `workflows-core:phase-handoff` §4.0: a later run of the command that wrote it is a reader like any
@@ -75,16 +76,26 @@ beside the date.** A reader is
 never handed a number without being told what grade of evidence stands behind it.
 
 **A revision archives its predecessor before overwriting it**, following the canonical-plus-archived
-convention `commands/update-prd.md` Phase 3 already establishes: the prior `proposal.md` moves to
+convention `commands/update-prd.md` Phase 3 already establishes: the prior `proposal.md` is copied to
 `<folder>/revisions/<KEY>_proposal_<YYYYMMDD>.md` and the prior `proposal-brief.md` to
-`<folder>/revisions/<KEY>_proposal-brief_<YYYYMMDD>.md`. **Where that name is already taken by any
-file in `revisions/`**, whoever wrote it, the archive takes the first name not taken of
-`<KEY>_proposal_<YYYYMMDD>-2.md`, `-3`, and so on (the brief likewise), the suffix going before
-`.md`. The new canonical records `revision_of:` naming the archived snapshot as actually written,
-suffix included.
+`<folder>/revisions/<KEY>_proposal-brief_<YYYYMMDD>.md`, and each stays where it is until the new one is
+written over it. **Where that name is already taken by any file in `revisions/`**, whoever wrote it, the
+archive takes the first name not taken of `<KEY>_proposal_<YYYYMMDD>-2.md`, `-3`, and so on (the brief
+likewise), the suffix going before `.md`. The new canonical records `revision_of: revisions/<name>`, the
+archived snapshot as actually written, suffix included.
+
+**Where `revisions/` holds those very bytes already**, as after a run that was cut off, that file is the
+archive, and no second one stands beside it. Once an archive is written, ask which files there hold the
+same bytes, itself among them:
+
+```bash
+find "<folder>/revisions" -type f -name '*.md' -exec cmp -s "<the archive just written>" {} \; -print
+```
+
+Where that prints another, remove the one just written, and `revision_of:` names the other.
 
 **The predecessor is the copy the customer has**, and only that one is owed a changelog (§12): the
-file on disk may be that copy, the draft of a run that was cut off, or a hand edit. Both commands
+file on disk may be that copy, the draft of a run that was cut off (§4), or a hand edit. Both commands
 settle which it is, by what `check` without `--working-copy` says of the folder's `proposal.md`
 (§15.3), and ask only where it cannot be told:
 
@@ -98,20 +109,62 @@ settle which it is, by what `check` without `--working-copy` says of the folder'
   `choices: ["The one in this checkout", "None — it was never sent"]`
 - **Neither holds one**: a first revision, and nothing is asked.
 
-On a specs tree that is no git repository the folder's `proposal.md` is the anchor, and nothing is
-asked. The question's own text gives, for each copy, its `date` and the expected hours it states, so
-that they can be told apart, and, where both are the same, the first sections in which the two differ,
-with what each says there, and says that this run overwrites the file in the checkout, which is
-archived only where the answer names it; of a slice's proposal it says, too, that a version counts
-as sent where a programme's proposal that was sent rolled it up. A typed answer is one of these, or
-the question is put again.
+**The customer may have the copy an earlier run archived**, where that run was cut off or its proposal was
+never sent. So where one of these two questions is put, and the folder's `proposal.md` names as
+`revision_of:` a file in `revisions/` that the default branch does not hold, the question offers that
+file too:
+`choices: ["The one on the default branch", "The one in this checkout", "The one an earlier run archived — revisions/<name>", "Neither — none of them was sent"]`,
+or, the default branch holding no proposal,
+`choices: ["The one in this checkout", "The one an earlier run archived — revisions/<name>", "None — none of them was sent"]`.
+The one `revision_of:` names is the only archive ever offered, never an older one beside it, so four
+options are the most there are and none has to give way. `<name>` is the last part of that line, and
+counts only where it has the form above and the file is there. The default branch holds the file where
+the second of these prints, on any of its lines, the id the first prints; where that is the line of
+`proposal.md`, the first option already stands for it:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "./<path>/revisions/<name>" 2>/dev/null
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree "<commit>" -- "./<path>/proposal.md" "./<path>/revisions/" 2>/dev/null
+```
+
+`<path>` is the folder's, relative to `$SPECS_PATH`, and `<commit>` what `check` was given as `--ref`.
+Where git could not make one of the two reads, the file is offered.
+
+**On a specs tree that is no git repository** nothing says which copy was handed off. Where the folder's
+`proposal.md` names as `revision_of:` a file `revisions/` holds, ask:
+`choices: ["The one in this folder", "The one an earlier run archived — revisions/<name>", "None — none of them was sent"]`.
+Else, where it is a draft:
+`choices: ["The one in this folder", "None — it was never sent"]`.
+Any other is the anchor, and nothing is asked.
+
+The question's own text gives, for each copy, its `date`, the expected hours it states and, of a draft,
+that its run ended before its review did, so that they can be told apart, and, where date and hours are
+the same, the first sections in which the two differ, with what each says there. It says that this run
+overwrites the file in the checkout, which is archived only where the answer names it; of a slice's
+proposal it says, too, that a version counts as sent where a programme's proposal that was sent rolled
+it up. A typed answer is one of these, or the question is put again.
 
 **The copy the answer names is the anchor** (§8): its ids go on (§3), it is archived, and section 23
-renders (§12). On *Neither* and on *None* there is no anchor: the run writes a first revision,
-archives no `proposal.md` and overwrites the file. **What a person settled in a copy that is not the
-anchor is not lost with it, and never taken over unasked**: a correction or a price in a slice's
-proposal (§8), a ruling on shared work in an umbrella's (§14 rule 4). `--redo` changes none of this:
-it frees the figures (§8).
+renders (§12). **One an earlier run archived is the anchor where it stands**: it is not archived again,
+`revision_of:` names it, the handoff takes it along, and the file in the checkout is overwritten. On
+*Neither* and on *None* there is no anchor: the run writes a first revision, archives no `proposal.md`
+and overwrites the file. **What a person settled in a copy that is not the anchor is not lost with it,
+and never taken over unasked**: a correction or a price in a slice's proposal (§8), a ruling on shared
+work in an umbrella's (§14 rule 4). `--redo` changes none of this: it frees the figures (§8).
+
+**What earlier runs left in `revisions/` and this one does not hand off** the final report names, on a
+git tree: each file this prints that is not among this run's archives. No later run hands it off either,
+and a person may delete it.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<path>/revisions/" 2>/dev/null
+```
+
+**A brief goes with the proposal that has its `date` and its `revision_of:`.** So where the anchor is a
+copy an earlier run archived, see whose the brief in the folder is. Where it is the later
+`proposal.md`'s, it is overwritten, and the anchor's own, where it had one, stands in `revisions/`
+already and is handed off as it stands. Else that run never came to the brief, and the one in the folder
+is archived as any prior brief is.
 
 **An archived revision keeps the `priced-against` record it ended with** (§15): archiving keeps the
 bytes and re-renders nothing, so each revision still says which inputs it priced.
@@ -135,8 +188,14 @@ never as its identifier.
 ## 4. `proposal.md` — the section set
 
 `proposal.md` opens with frontmatter: `kind: proposal`, `key`, `title`, `date`,
-`readiness_tier: <n> · <name>`, `engagement_model`, and `revision_of`, `none` on a first revision.
-`proposal-brief.md` opens with the same, `kind: proposal-brief`.
+`readiness_tier: <n> · <name>`, `engagement_model`, `revision_of`, `none` on a first revision, and
+`draft: true`. `proposal-brief.md` opens with the same lines, its own `kind: proposal-brief`.
+
+**`draft: true` stands in both until the review has ended**, so that a file left by a run that was cut
+off, or that stopped, says of itself that it is not finished. The run takes the line out of each once
+its last review is settled and before it hands off (`commands/prd-proposal.md` Phase 10,
+`commands/brd-proposal.md` Phase 11), and that is no edit after the verdict. **A draft is never
+current** (§15.5). A person who has read one and lets it stand takes the line out by hand.
 
 The sections, in this order. Two sections are conditional and are marked; every other section renders at every
 tier, and a section with nothing to say says so rather than being omitted.
@@ -476,7 +535,7 @@ add up to it.
 **The operator may correct a package's hours where they are shown, once in a run and before either
 document is written** (`commands/prd-proposal.md` Phase 6). A corrected figure is not the run's own, so
 the bridge names it on a line of its own, added to the three:
-`Set by <the vendor>: [WP#n] <+ or − hours> — <the reason>`, the role named after the hours,
+`Adjusted by <the vendor>: [WP#n] <+ or − hours> — <the reason>`, the role named after the hours,
 `+6 (<the role's title>)`, where they were put on one. The package's Low and High follow from its band.
 **What carries forward is the difference that line states**: a re-run, under `--redo` too, adds it to the
 run's own hours of the package, whether those moved or not, until the operator takes it back. It goes
@@ -485,7 +544,7 @@ added unasked: the run puts it to the operator.
 
 **The operator may have a requirement left out on the first ground priced all the same**, at the same
 question. Its hours are a figure the vendor set, so a line of the bridge carries them whole:
-`Set by <the vendor>: [WP#n] +<hours> for <the requirement's id and words> — <the reason>`. It has no
+`Adjusted by <the vendor>: [WP#n] +<hours> for <the requirement's id and words> — <the reason>`. It has no
 row in the baseline. It leaves section 20, section 21 maps it to that `[WP#n]`, the package is graded
 Low, and the package's gate names what is still open. The line is carried while that is open. **Once it
 is settled the run prices the requirement itself and the line goes**, never one on top of the other, and
@@ -618,8 +677,10 @@ diffing against the anchor, under `--redo` too.
 **Each row is classified, and the classification is computed rather than written:**
 
 - a change that **withdraws or contradicts a statement the previous revision made to the customer** is
-  a **correction**;
-- a figure that moved is a **re-estimate**;
+  a **correction**, save one the customer decided;
+- a figure that moved is a **re-estimate**, and so is **a change the customer decided**, such as a
+  requirement they withdrew after it was priced: its cause is that decision, in their words, since what the
+  previous revision said was right when it said it;
 - **what the rules of this format alone changed**, the inputs being the same — a total that had been
   added wrong, a tier they no longer give, with the grades and ranges under it and, at tier 1, its
   drivers, a band they no longer allow, with its range, or a driver withdrawn because its evidence was
@@ -738,8 +799,10 @@ A row of the container's own that reads `deferred-to` its own key, or `rejected`
 counts in this order, each printed though it is zero: priced; not priced; withdrawn or rejected;
 deferred; in a slice left out; not yet placed; not readable. They add up to N. Then:
 `The count is of your document as we last took it in. A requirement you added in a review is in none of these counts: the proposal of its slice, where there is one, says whether it is priced.`
-Then every requirement outside the first count, under its own, with its id, its words, which are the
-container's ledger's `text`, and its reason, in these words, or as the last two rows say:
+Then each requirement replaced by another, on a line of its own,
+`[BR#n] <its words>: replaced by [BR#m] <its words>`, and every one outside the first count, under its
+own, with its id, its words, which are the container's ledger's `text`, and its reason, in these words,
+or as the last two rows say:
 
 | The row | The reason |
 |---|---|
@@ -753,7 +816,8 @@ container's ledger's `text`, and its reason, in these words, or as the last two 
 | not priced | as this rule gives it above |
 
 Only the first of these is always the customer's own doing (`references/coverage-ledger-format.md` §3),
-so no other says `you`. A slice's title is its `prd.md`'s `title:`, among the copies the run landed
+so no other says `you`. The first two say themselves what the decision or the defect did, so the id has
+its words there (§11). A slice's title is its `prd.md`'s `title:`, among the copies the run landed
 (§15.3); where they hold no `prd.md` of it, its folder's name after the key, each dash read as a space.
 
 **It names each slice left out**, whether or not a requirement is counted there, and what that slice
@@ -772,7 +836,8 @@ included slice there is nothing to design across, to join or to release together
 holds 0 hours and says so. The umbrella mints no `[ED#n]`: its packages rest on the shape of the
 programme. Section 3 is the sum of the slices' baselines, stated as summed. Section 4 is one line
 for each slice: its baseline, its drivers' total and its largest driver as `<SLICE-KEY>/[ED#n]`, or
-`not known` for a tier-1 slice.
+`not known` for a tier-1 slice; and under the table one sentence for each slice that has a largest
+driver says what it is, in the words of *What it is* in that slice's proposal.
 
 The defect sweep is not repeated: each confirmed defect of a slice is inside that slice's line, so
 the umbrella sweeps only what the container itself holds and reports what it found there. One it
@@ -927,7 +992,7 @@ It may never be the folder's own `proposal.md` or `proposal-brief.md`, which the
 | Input | What a change to it means |
 |---|---|
 | `<slice>/brd-link.md`, for every slice `commands/brd-proposal.md` Phase 2's positive test finds | a slice carved or removed since |
-| `<slice>/proposal.md`, for every slice holding one, included or excluded | a slice re-priced since, or one excluded then and priced since |
+| `<slice>/proposal.md`, for every slice holding one, included or excluded | a slice re-priced since, or one excluded then whose proposal landed since |
 | `coverage-ledger.md`, the root ledger | the coverage statement (§14) |
 | `<slice>/coverage-ledger.md`, for every slice holding one, included or excluded | what the slice did with a requirement (§14) |
 | `code-defect-log.md`, every `.md` file under `grounding/` and every `self-review-<YYYYMMDD>.md` in the BRD folder itself, read as a slice's are | the container's own defect sources, which `commands/brd-proposal.md` Phase 6 step 3 sweeps |
@@ -1010,13 +1075,15 @@ itself**, and no run enumerates the copies it reads.
 | `record --specs <SPECS_PATH> --folder <folder> [--baseline <file>] --ref <commit>` | prints a slice's record for the inputs the commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, where `--ref` is ignored, for the inputs on disk now | `/prd-proposal`, end of Phase 2 |
 | `record … --brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…] --ref <commit>` | prints an umbrella's, at least one slice included, the excluded slices marked, once every slice the commit or the working tree holds is in exactly one of the walk's two sets | `/brd-proposal`, end of Phase 5 |
 | `stamp --proposal <proposal.md> --record <file> [--excluded <slice-dir>,…]` | makes the block in `<file>` the last thing in the proposal, replacing a record already ending it and removing any other — a damaged one's stray opening line, which hides what follows it, included — and preserving every other byte; `--excluded` sets an umbrella's excluded marks; prints whether it wrote | the authoring phase, the pre-lint, and after the triage's last edit |
-| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk | the authoring phase and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; that umbrella once more without it, there and in Phase 6; `/brd-proposal` Phase 2's slices; `/prd-proposal` Phases 0, 4 and 11 |
-| `figures --proposal <proposal.md> [--specs <SPECS_PATH> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']… [--umbrella [--slices <dir>]]` | reads §4.1's tables, of the file or of the copy the ref's commit holds, and prints what they add up to: `readable`, each table it could not read under `unread`, each figure that disagrees under `mismatches`, each band off its default under `deviations`, the totals, the hours by role and by grade, the baseline, the drivers' total, the largest driver and the tier; `--deduct` prints what those hours of a package are by role, Low and High; `--umbrella` reads §14's tables instead, and `--slices` holds them to the proposals of the slices the umbrella's record includes, as `<dir>` holds them | `/prd-proposal` Phases 0, 4, 6 and 9; `/brd-proposal` Phases 3, 6 and 10 |
+| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk; a proposal archived in `revisions/` is held to the inputs of the folder above it | the authoring phase, once more before the handoff, and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; that umbrella once more without it, there and in Phase 6; `/brd-proposal` Phase 2's slices, and Phase 3's look at one the working tree alone holds; `/prd-proposal` Phases 0, 4 and 11 |
+| `figures --proposal <proposal.md> [--specs <SPECS_PATH> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']… [--umbrella [--slices <dir>]]` | reads §4.1's tables, of the file or of the copy the ref's commit holds, and prints what they add up to: `readable`, each table it could not read under `unread`, each figure that disagrees under `mismatches`, each band off its default under `deviations`, the totals, the hours by role and by grade, the baseline, the drivers' total, the largest driver and the tier; `--deduct` prints what those hours of a package are by role, Low and High; `--umbrella` reads §14's tables instead, and `--slices` holds them to the proposals of the slices the umbrella's record includes, as `<dir>` holds them | `/prd-proposal` Phases 0, 4, 6 and 9; `/brd-proposal` Phases 2, 3, 6 and 10 |
 | `coverage --specs <SPECS_PATH> --landed <dir> --brd-key <KEY> [--excluded <slice-dir>,…]` | counts each requirement of the container's ledger by §14 rule 2, over the copies `land` wrote under `<dir>`, every slice there that `--excluded` does not name being included, and finds rule 1's notes, by the `prd.md` each slice's record names; prints `ledger`, `n`, `replaced`, the seven `counts`; `rows`, each with its count and reason, the stories that carry it and the packages that price them, its parts left out and its open questions; `slices`, each with its title, how many requirements count as priced in it and its `notes`; and under `undecided` each requirement a file in another form leaves open, with `why` | `/brd-proposal` Phase 6 step 1, and again where a slice is left out after it |
 
-`check` prints `basis: content` with `current` and the `changed`, `added` and `removed` paths — an
-umbrella's adding the `included` and `excluded` slices its record names, `stale_slices` (each included
-slice whose own record reads stale, with why — which also makes `current` false) and
+`check` prints `basis: content` with `current` and the `changed`, `added` and `removed` paths, and with
+`draft: true` where the frontmatter reads so (§4), which makes `current` false by itself and stands
+beside `basis: none` too — an umbrella's adding the `included` and `excluded` slices its record names,
+`stale_slices` (each included slice whose own record reads stale or that is a draft, with why — which
+also makes `current` false) and
 `unrecorded_slices` (each included slice whose proposal carries no readable record) and
 `unverifiable_slices` (each included slice's own `unverifiable`), and on a slice's, `unverifiable` where
 its baseline cannot be compared here — or `basis: none` with
@@ -1060,14 +1127,16 @@ would claim the run priced content it may only partly have seen.
 ### 15.5 What current means
 
 **A slice's proposal is current** where `check` returns `basis: content` and `current: true`, and
-**stale** where it returns `current: false`, each path it lists being why. **What the default
+**stale** where it returns `current: false`, each path it lists being why, or its `draft: true`: the run
+that wrote it ended before its review did (§4), whatever has moved since. **What the default
 branch holds counts, and a working copy no merge carried does not**: a re-run prices what landed, so
 every caller passes `check` the default branch as `--ref`, and the record read is the one in the
 proposal the default branch holds — a slice re-priced on a branch nobody has merged is judged as the
-copy an umbrella rolls up. Only a check of a record its own run just stamped (the authoring phase),
+copy an umbrella rolls up. Only a check of a record its own run stamped (the authoring phase, and once more before the handoff),
 one of the proposal in the command's own folder (`commands/prd-proposal.md` Phase 0,
-`commands/brd-proposal.md` Phase 2), and that of an anchor the default branch
-does not hold as it stands (`commands/prd-proposal.md` Phase 4, `commands/brd-proposal.md` Phase 6),
+`commands/brd-proposal.md` Phase 2), one of a slice's proposal that the working tree alone holds, which
+asks only whether it is a draft (`commands/brd-proposal.md` Phase 3), and that of an anchor the default
+branch does not hold as it stands (`commands/prd-proposal.md` Phase 4, `commands/brd-proposal.md` Phase 6),
 read the working copy's record, with `--working-copy`. Where `check` returns `basis: none`, `commands/brd-proposal.md` Phase 2's time
 rule decides, finding a proposal the default branch does not hold undecidable.
 
@@ -1078,9 +1147,9 @@ counting as not current. A slice whose own inputs moved needs re-pricing, and so
 that included it, which is why no included slice's `prd.md` sits in the umbrella's set; an excluded
 slice holding no proposal is the opposite case, watched through its own inputs (§15.1), because
 nothing else would show it becoming estimable. `commands/brd-proposal.md` Phase 2 runs this test before the walk and offers to
-stop where the umbrella is current; `commands/prd-proposal.md` Phase 0 does the same for a slice's or an
-idea-route proposal that is current, whose tables add up (§4.1) and whose ranges are no narrower than
-their grades allow (§6).
+stop where the umbrella is current and its tables add up (§14); `commands/prd-proposal.md` Phase 0 does
+the same for a slice's or an idea-route proposal that is current, whose tables add up (§4.1) and whose
+ranges are no narrower than their grades allow (§6).
 
 **The readers**: `commands/brd-proposal.md` — each slice's record in Phase 2, as the one command
 reading another folder's proposal, and its own umbrella's, as an own-folder read — and

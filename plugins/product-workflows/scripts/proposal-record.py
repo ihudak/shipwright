@@ -34,7 +34,11 @@ check: parses the record <proposal.md> ends with and compares it with the inputs
 "excluded", "stale_slices" (each included slice whose own record reads stale, with why) and
 "unrecorded_slices" (included slices whose proposal carries no readable record), its "current" also
 false while any included slice is stale -- or {"basis": "none", "reason": "no-record"} or {"basis": "none", "reason":
-"unreadable", "detail"}. With --ref the record read is the one the commit holds at <proposal.md>'s
+"unreadable", "detail"}. One whose frontmatter reads `draft: true`, which the run that wrote it takes out once its
+review has ended, is never current: "draft": true is then in the result, with a record or without one, and such an
+included slice stands in "stale_slices", "draft" its first reason.
+A proposal that stands in a folder named revisions, an archived one, is held to the inputs of the folder above it.
+With --ref the record read is the one the commit holds at <proposal.md>'s
 path -- "no-record" where it holds none -- and with --working-copy too the working copy's: the proposal
 a run wrote and has not handed off. With --ref and no --working-copy, where the commit holds the
 proposal, "working_copy" is "same" where its working copy is the commit's, "current" where it differs
@@ -1368,6 +1372,78 @@ def case_check_names_a_working_copy_awaiting_its_landing(tmp):
     plain, pfolder = _slice(os.path.join(tmp, "plain"), git=False)
     pprop, _ = _stamped(tmp, plain, pfolder)
     assert "working_copy" not in check(plain, pprop, None, ref="HEAD")
+
+
+def case_a_draft_is_never_current(tmp):
+    # proposal-format section 4: a run writes `draft: true` in the frontmatter and takes it out once its review has ended
+    specs, brd = _brd(tmp)
+    folder = os.path.join(brd, "PRD-1-01")
+    _put(os.path.join(folder, "prd.md"), "# PRD\n")
+    head = _commit(specs)
+    prop, rec = os.path.join(folder, "proposal.md"), os.path.join(tmp, "rec.txt")
+    _put(rec, record(specs, folder, None, [], ref=head))
+
+    def written(front, body="# Proposal\n"):
+        _put(prop, front + body)
+        stamp(prop, rec)
+        return check(specs, prop, None, ref=head, working_copy=True)
+
+    for front, body, draft in (("---\nkind: proposal\ndraft: true\n---\n", "# P\n", True), ("---\r\ndraft: 'True'  # not reviewed\r\n---\r\n", "# P\r\n", True),
+                               ("\ufeff---\ndraft: true\n...\n", "# P\n", True),
+                               ("---\nkind: proposal\n---\n", "\ndraft: true\n", False), ("---\ndraft: false\n---\n", "# P\n", False), ("---\nx-draft: true\n---\n", "# P\n", False),
+                               ("draft: true\n", "# P\n", False), ("---\ndraft: true\n", "never closed\n", False)):
+        got = written(front, body)
+        assert got["basis"] == "content" and got["changed"] == got["added"] == got["removed"] == [], (front, got)
+        assert (got["current"], got.get("draft")) == ((False, True) if draft else (True, None)), (front, got)
+    # cut off before its record was written, or with one that does not parse
+    for text, reason in (("---\ndraft: true\n---\n# P\n", "no-record"), ("---\ndraft: true\n---\n# P\n" + OPEN + "\nno id\n" + CLOSE + "\n", "unreadable")):
+        _put(prop, text)
+        got = check(specs, prop, None, ref=head, working_copy=True)
+        assert (got["basis"], got["reason"], got.get("draft")) == ("none", reason, True), got
+    # a finished one beside the draft of a re-pricing: the draft is no re-priced proposal that waits to be landed
+    written("---\nkind: proposal\n---\n")
+    head = _commit(specs)
+    written("---\nkind: proposal\ndraft: true\n---\n", "# Priced again\n")
+    got = check(specs, prop, None, ref=head)
+    assert (got["current"], got.get("draft"), got["working_copy"]) == (True, None, "other"), got
+    written("---\nkind: proposal\n---\n", "# Priced again\n")
+    assert check(specs, prop, None, ref=head)["working_copy"] == "current"
+    # one that was merged all the same: its folder's next run, and the umbrella that includes it, are told
+    written("---\nkind: proposal\ndraft: true\n---\n")
+    head = _commit(specs)
+    got = check(specs, prop, None, ref=head)
+    assert (got["current"], got.get("draft"), got["working_copy"]) == (False, True, "same"), got
+    umbrella = os.path.join(brd, "proposal.md")
+    _put(rec, record(specs, brd, "BRD-1", ["PRD-1-03"], ref=head, included=["PRD-1-01", "PRD-1-02"]))
+    for front, draft, why in (("---\nkind: proposal\n---\n", None, "its slice is a draft"), ("---\ndraft: true\n---\n", True, "both are")):
+        _put(umbrella, front + "# Umbrella\n")
+        stamp(umbrella, rec)
+        got = check(specs, umbrella, "BRD-1", ref=head, working_copy=True)
+        assert (got["current"], got.get("draft"), got["stale_slices"], got["unrecorded_slices"]) == (False, draft, {"PRD-1-01": ["draft"]}, ["PRD-1-02"]), (why, got)
+    _put(prop, "---\ndraft: true\n---\n# No record\n")
+    head = _commit(specs)
+    got = check(specs, umbrella, "BRD-1", ref=head, working_copy=True)
+    assert (got["stale_slices"], got["unrecorded_slices"]) == ({"PRD-1-01": ["draft"]}, ["PRD-1-02"]), got
+
+
+def case_an_archived_revision_is_held_to_its_folders_inputs(tmp):
+    # proposal-format section 2: the copy the customer has can stand in revisions/ alone, and a run asks what moved since it was priced
+    for git in (True, False):
+        specs, folder = _slice(os.path.join(tmp, str(git)), git)
+        os.remove(os.path.join(folder, "grounding", "link.md"))
+        head = _commit(specs) if git else None
+        prop, _ = _stamped(tmp, specs, folder)
+        kept = os.path.join(folder, "revisions", "1-01_proposal_20261214.md")
+        shutil.copy(prop, kept)
+        _put(prop, "# A draft\n")
+        want = {"basis": "content", "current": True, "changed": [], "added": [], "removed": []}
+        assert check(specs, kept, None, ref=head, working_copy=git) == want, git
+        _put(os.path.join(folder, "prd.md"), "# PRD, changed\n")
+        head = _commit(specs) if git else None
+        assert check(specs, kept, None, ref=head, working_copy=git)["changed"] == ["prd.md"], git
+        if git:
+            got = check(specs, kept, None, ref=head)  # as the commit holds it, which since the last commit it does
+            assert got["changed"] == ["prd.md"] and got["working_copy"] == "same", got
 
 
 def case_a_slice_name_at_the_ref_is_held_to_the_class(tmp):
@@ -4461,6 +4537,25 @@ def _landed(specs, proposal, commit):
         raise Unrunnable("%s at %s is not UTF-8 text" % (rel, commit))
 
 
+DRAFT_RE = re.compile(r"draft:[ \t]+(['\"]?)true\1[ \t]*(?:[ \t]#.*)?", re.IGNORECASE)
+
+
+def _is_draft(text):
+    """Whether the frontmatter the text opens with reads `draft: true`, which a run writes there and takes out once its
+    review has ended (proposal-format section 4)."""
+    lines = [line.rstrip() for _, line in _lines(text)]
+    if lines[0].lstrip("\ufeff") != "---":
+        return False
+    end = next((n for n in range(1, len(lines)) if lines[n] in ("---", "...")), 0)
+    return any(DRAFT_RE.fullmatch(line) for line in lines[1:end])
+
+
+def _priced_folder(proposal):
+    """The folder whose inputs a proposal priced: its own, or, of a revision archived there, the one above revisions/."""
+    folder = os.path.dirname(proposal)
+    return os.path.dirname(folder) if os.path.basename(folder) == "revisions" else folder
+
+
 def _working_copy(specs, proposal, rel, oid, text, brd_key, commit):
     """The proposal's working copy against the commit's, by phase-handoff section 3.2's worktree test:
     "same" where it is the commit's; "current" where it differs and its own record reads current at the
@@ -4474,7 +4569,7 @@ def _working_copy(specs, proposal, rel, oid, text, brd_key, commit):
     if _plain_file(proposal):
         try:
             mine = _read(proposal)
-            own = _check_text(specs, os.path.dirname(proposal), mine, brd_key, commit)
+            own = _check_text(specs, _priced_folder(proposal), mine, brd_key, commit)
         except UnicodeError:
             return rest
         landed = parse(text, brd_key is not None)
@@ -4489,7 +4584,7 @@ def check(specs, proposal, brd_key, ref=None, working_copy=False):
     input is -- a proposal no merge carried has none there -- unless working_copy names the proposal a
     run wrote and has not handed off, whose record is its working copy's."""
     specs, proposal = os.path.realpath(specs), os.path.realpath(proposal)
-    folder = os.path.dirname(proposal)
+    folder = _priced_folder(proposal)
     commit = _commit_at(specs, ref)
     if not commit or working_copy:
         return _check_text(specs, folder, _read(proposal), brd_key, commit)
@@ -4503,11 +4598,11 @@ def check(specs, proposal, brd_key, ref=None, working_copy=False):
 
 
 def _check_text(specs, folder, text, brd_key, commit):
-    found = parse(text, umbrella=brd_key is not None)
+    found, draft = parse(text, umbrella=brd_key is not None), {"draft": True} if _is_draft(text) else {}
     if found["status"] == "no-record":
-        return {"basis": "none", "reason": "no-record"}
+        return {"basis": "none", "reason": "no-record", **draft}
     if found["status"] == "unreadable":
-        return {"basis": "none", "reason": "unreadable", "detail": found["detail"]}
+        return {"basis": "none", "reason": "unreadable", "detail": found["detail"], **draft}
     _under(specs, folder)
     tree = RefTree(specs, commit, folder) if commit else None
     unpriced = []
@@ -4544,8 +4639,8 @@ def _check_text(specs, folder, text, brd_key, commit):
     changed = sorted(p for p in then if p in now and now[p] != then[p])
     added = sorted(p for p in now if p not in then)
     removed = sorted(p for p in then if p not in now)
-    out = {"basis": "content", "current": not (changed or added or removed),
-           "changed": changed, "added": added, "removed": removed}
+    out = {"basis": "content", "current": not (draft or changed or added or removed),
+           "changed": changed, "added": added, "removed": removed, **draft}
     if unverifiable:
         out["unverifiable"] = unverifiable
     if brd_key:
@@ -4565,12 +4660,15 @@ def _check_text(specs, folder, text, brd_key, commit):
             else:
                 own = check(specs, path, None)
             if own["basis"] == "none":
-                unrecorded.append(name)
+                if own.get("draft"):
+                    stale[name] = ["draft"]
+                else:
+                    unrecorded.append(name)
                 continue
             if own.get("unverifiable"):
                 unverified[name] = own["unverifiable"]
             if not own["current"]:
-                stale[name] = (["%s changed" % p for p in own["changed"]] + ["%s added" % p for p in own["added"]]
+                stale[name] = (["draft"] * own.get("draft", False) + ["%s changed" % p for p in own["changed"]] + ["%s added" % p for p in own["added"]]
                                + ["%s removed" % p for p in own["removed"]])
         out["stale_slices"] = stale
         out["unrecorded_slices"] = unrecorded
