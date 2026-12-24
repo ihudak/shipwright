@@ -235,6 +235,7 @@ import random
 import re
 import shlex
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -286,14 +287,12 @@ def _ar():
 
 
 def _reason(e):
-    """<e> as one line, every credential a URL in it can carry stripped: git's own text can print origin's URL. What it
-    quotes of a git call that failed, which session-branch.py's NotRun carries, is said as _said says it."""
+    """<e> as one line, every credential a URL in it can carry stripped: git's own text can print origin's URL. Of a git call
+    that failed, which session-branch.py's NotRun carries (_refused), it says what _said says."""
     text = str(e)
     if "specs_git" in _LOADED:
-        sg, printed = _LOADED["specs_git"], getattr(getattr(e, "result", None), "stderr", None)
-        if printed:
-            text = text.replace(sg.sb.quoted(printed), _said(sg, e.result))
-        text = sg.redact_text(text)
+        sg = _LOADED["specs_git"]
+        text = sg.redact_text(_said(sg, e.result).join(e.around) if hasattr(e, "around") else text)
     return " ".join(text.split())
 
 
@@ -1139,9 +1138,9 @@ def _still_recorded(op, item):
 
 
 def _said(sg, r):
-    """Why the git call <r> failed, as one line (forge.py's git_said, which leaves out each command git or a shell names),
-    without what session-branch.py's git puts before git's words where it could not take a switch back: _half_made says it."""
-    return _fo().git_said(sg, getattr(r, "gits", r).stderr) or "git exited %d" % r.returncode
+    """Why the git call <r> failed, as one line of git's own words (forge.py's git_said), without what session-branch.py's git
+    puts before them where it could not take a move back: _half_made says it."""
+    return _fo().git_said(sg, getattr(r, "gits", r)) or "git exited %d" % r.returncode
 
 
 def _count(sg, root, tips, *known):
@@ -1171,6 +1170,19 @@ def _beyond(sg, root, item, tip):
     return n, ("commits on it that neither the merged pull request nor %s holds: %d" % (default, n) if fetched else
                "commits on it that the merged pull request lacks: %d; origin's %s could not be fetched, so whether it "
                "holds them is not known" % (n, default))
+
+
+def _capped(sg, root, seconds, *args):
+    """git <args>, a call to origin whose words can be shown, capped at <seconds>: its result, 124 where the cap ended it, with
+    what git says ran in it, by which _said tells git's own words from a hook's. A signal that ends the call ends this run too,
+    as it would between two calls: nothing goes on after it."""
+    try:
+        return sg.sb.git_bounded(root, seconds, *args)
+    except sg.NotRun as e:
+        signum = sg._signal_of(e)
+        if signum is not None:
+            sg._exit_by(signum)
+        raise
 
 
 def _to_read(sg, root, branch, tip, *known):
@@ -1822,8 +1834,7 @@ def _broken_off(got, root, default):
 def _fetch(sg, root, at):
     """Fetch the default branch into at's default_ref, capped: why that failed, or None."""
     try:
-        r = sg._run_capped(sg.CAP, ["git", "-C", root, *FETCH, "origin",
-                                    "+refs/heads/%s:%s" % (at["default"], _full(at["default_ref"]))], {})
+        r = _capped(sg, root, sg.CAP, *FETCH, "origin", "+refs/heads/%s:%s" % (at["default"], _full(at["default_ref"])))
     except OSError as e:  # the call could not start
         return _reason(e)
     return None if r.returncode == 0 else "the fetch did not finish within %d s" % sg.CAP if r.returncode == 124 \
@@ -1886,7 +1897,8 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
     if mode["mode"] == "on" and mode["branch"]:
         session = sg._Session(
             sg._load_module("specs_git_lines"), root, mode["branch"], at["default"], _full(at["default_ref"]),
-            sg.session_subject(None, "/after-merge"), lambda err: entry["notes"].append(_reason(err)),
+            sg.session_subject(None, "/after-merge"),
+            lambda _: entry["notes"].append("session-branch: not run (%s)" % _reason(session.raised)),
             lambda base: entry["notes"].append("%s was created at %s for the session files" % (mode["branch"], base)))
         moved, why = session.wrap(lambda: _move(sg, root, at, switch, unfetched, entry, before))
         if not moved:
@@ -2200,7 +2212,7 @@ def _deleting(sg, root, tip, paths, message):
 
 def _cleanup_branches(sg, root):
     """{name: commit} of origin's CLEANUP branches, asked of origin itself."""
-    r = sg._run_capped(sg.LS_REMOTE_CAP, ["git", "-C", root, "ls-remote", "origin", "refs/heads/%s*" % CLEANUP], {})
+    r = _capped(sg, root, sg.LS_REMOTE_CAP, "ls-remote", "origin", "refs/heads/%s*" % CLEANUP)
     if r.returncode != 0:
         raise ValueError("origin's branches cannot be read: " + _said(sg, r))
     lines = [line.split("\t") for line in r.stdout.decode("utf-8", "replace").splitlines()]
@@ -2216,10 +2228,9 @@ def _push_new(sg, root, sha, options=()):
     for name in [today] + ["%s-%d" % (today, n) for n in range(2, 100)]:
         if name in held or sg.sb.rev(root, "refs/heads/" + name):
             continue
-        r = sg._run_capped(sg.CAP, ["git", "-C", root, "push", *[x for option in options for x in ("-o", option)],
-                                    "--no-follow-tags", "--recurse-submodules=no",
-                                    "--force-with-lease=refs/heads/%s:" % name, "origin",
-                                    "%s:refs/heads/%s" % (sha, name)], {})
+        r = _capped(sg, root, sg.CAP, "push", *[x for option in options for x in ("-o", option)], "--no-follow-tags",
+                    "--recurse-submodules=no", "--force-with-lease=refs/heads/%s:" % name, "origin",
+                    "%s:refs/heads/%s" % (sha, name))
         if r.returncode != 0:  # the lease lost, or a push cut off after it landed: origin says which
             try:
                 held = _cleanup_branches(sg, root)
@@ -2246,7 +2257,7 @@ def _open(sg, origin, base, branch, title, body):
     if pr and pr["state"] == "OPEN":
         return pr["number"], pr["url"]
     raise ValueError("%s was pushed, but its pull request was not opened: %s" % (
-        branch, " ".join(sg.sb.quoted(r.stderr).split()) or "gh exited %d" % r.returncode))
+        branch, " ".join(sg.sb.quoted(r.stderr, ()).split()) or "gh exited %d" % r.returncode))
 
 
 def _open_by_push(sg, root, gitlab, base, sha, title, body):
@@ -6089,15 +6100,15 @@ def group_secrets(tmp):
     _tools(tmp)
     word, made = "hunter2", [0]
 
-    def world(on, settings=(), hooks=(), body="exit 1"):
+    def world(on, settings=(), hooks=(), body="exit 1", files=()):
         """(a checkout on <on>, FEAT merged, the merged head): origin's main has moved on since, with a file that the filter
-        turn covers changed, one before it changed, one gone and one new; <settings> and <hooks> are set last."""
+        turn covers changed, one before it changed, one gone and one new, and <files>; <settings> and <hooks> are set last."""
         made[0] += 1
         name = "s%d" % made[0]
 
         def work():
             _write(os.path.join(tmp, name, ".gitattributes"), "*.bin filter=turn merge=turn\n")
-            for file in ("aa.txt", "c.txt", "mid.bin"):
+            for file in ("aa.txt", "c.txt", "mid.bin", *files):
                 _write(os.path.join(tmp, name, file), "one\n")
             _commit(tmp, os.path.join(tmp, name), "a.txt")
 
@@ -6123,13 +6134,13 @@ def group_secrets(tmp):
             _write(os.path.join(repo, ".git", "hooks", hook), "#!/bin/sh\nset -x\ntrue -pass %s\n%s\n" % (word, body), 0o755)
         return repo, head
 
-    def run(repo, head, *without, **env):
-        """(settle's report, all it printed and every file it can have written)."""
+    def run(repo, head, *without, specs=None, **env):
+        """(settle's report, all it printed and every file it can have written); <specs>: the specs repository, as which it runs."""
         path = os.path.join(tmp, "plan.json")
         origin = _origin_of(_sg(), repo)[1]
         item = dict({"folder": None, "unit_folder": None}, **_planning(
-            repo, head, host=origin["host"], slug=origin["slug"], url=None))
-        _write(path, json.dumps({"items": [item], "specs": EMPTY["specs"]}))
+            repo, head, host=origin["host"], slug=origin["slug"], url=None, loose=False, kind="specs" if specs else "code"))
+        _write(path, json.dumps({"items": [item], "specs": dict(EMPTY["specs"], path=specs)}))
         env = {k: v for k, v in dict(_env(tmp), **env).items() if k not in without}
         r = subprocess.run([sys.executable, os.path.join(HERE, "after-merge.py"), "settle", "--plan", path], env=env,
                            capture_output=True, text=True, timeout=60)
@@ -6142,7 +6153,8 @@ def group_secrets(tmp):
     required = ("filter.turn.required", "true")
     for name, settings, hooks, said in (
             ("a smudge filter that fails", (("filter.turn.smudge", "false -pass " + word), required), (), "failed"),
-            ("one that is not there", (("filter.turn.smudge", "nosuch -pass " + word), required), (), "failed"),
+            ("one that is not there", (("filter.turn.smudge", "nosuch -pass " + word), required), (),
+             "error: the program git ran was not found: nosuch"),
             ("a process filter that does not start", (("filter.turn.process", "nosuch -pass " + word), required), (), ""),
             ("one that ends at once", (("filter.turn.process", "false -pass " + word), required), (), ""),
             ("a clean filter that fails", (("filter.turn.clean", "false -pass " + word), ("filter.turn.smudge", "cat"),
@@ -6158,6 +6170,54 @@ def group_secrets(tmp):
     repo, head = world(FEAT, hooks=["reference-transaction"])
     report, everything = run(repo, head)
     check(word not in everything and "hook" in report, "a hook that refuses: what it printed is nowhere: " + report)
+
+    # In session-branch mode git's words come through session-branch.py's exceptions: where a hook refuses the commit of the
+    # session files, and where one cannot be lifted, which is noted, and the clean-up goes through all the same.
+    session = "specifications/PRD-A-1-x/dev-workflows/cost/s1.md"
+    for name, hook, body, done in (("a hook that refuses the session branch", "reference-transaction",
+                                    "grep -q session && exit 1\nexit 0", False),
+                                   ("a hook beside a file that cannot be written", "post-index-change", "exit 0", True)):
+        repo, head = world(FEAT, (("user.initials", "me"), ("workflows.sessionBranch", "true")), files=(session,))
+        _write(os.path.join(repo, session), "mine\n")
+        _write(os.path.join(repo, ".git", "hooks", hook), "#!/bin/sh\nset -x\ntrue -pass %s\n%s\n" % (word, body), 0o755)
+        os.chmod(os.path.dirname(os.path.join(repo, session)), 0o555 if done else 0o755)
+        report, everything = run(repo, head, specs=repo)
+        os.chmod(os.path.dirname(os.path.join(repo, session)), 0o755)
+        if done and os.geteuid() == 0:  # root writes it all the same
+            continue
+        check((word in everything, "session-branch: not run (git " in report, "deleted " + FEAT in report, _read(repo, session))
+              == (False, True, done, "mine\n"), "session-branch mode, %s: what it printed is nowhere, and git's word is there: %s" % (
+                  name, report))
+
+    # A line that opens as git's own do, by a hook or by the command that reaches origin: in the fetch, in the reason of any
+    # call that failed, in what is asked of origin and in the push.
+    as_gits = "echo 'error: with %s' >&2; exit 1" % word
+    reason = """
+def said(call, *args):
+    try:
+        call(*args)
+    except Exception as e:
+        return m._reason(e)
+"""
+    for on, said in ((FEAT, "git refused the switch to main: fatal: "), ("main", "not brought up to date: fatal: ")):
+        repo, head = world(on, hooks=["reference-transaction", "pre-push"], body=as_gits)
+        report, everything = run(repo, head)
+        check(word not in everything and said in report and "hook" in report, "a hook, from %s: %s" % (on, report))
+    got = _call(tmp, "said(sg.sb.git, %r, 'branch', '-D', %r)" % (repo, FEAT), patch=reason)
+    check(got.startswith("git branch -D: fatal: ") and "hook" in got and word not in got, "a call that a hook refused: %r" % got)
+    got = _call(tmp, "said(m._push_new, sg, %r, %r)" % (repo, head), patch=reason)
+    check("was not pushed: error: failed to push some refs" in got and word not in got, "a hook at the push: %r" % got)
+    repo, head = world(FEAT, (("core.sshCommand", as_gits),))
+    report, everything = run(repo, head, "GIT_SSH_COMMAND")
+    check(word not in everything and "not brought up to date: fatal: " in report, "the ssh command at the fetch: " + report)
+    got = _call(tmp, "said(m._push_new, sg, %r, %r)" % (repo, head), patch="os.environ.pop('GIT_SSH_COMMAND')\n" + reason)
+    check("cannot be read: fatal: " in got and word not in got, "and where origin's branches are asked: %r" % got)
+    repo, head = world(FEAT)
+    _write(os.path.join(tmp, "remote", "acme", os.path.basename(repo) + ".git", "hooks", "pre-receive"),
+           "#!/bin/sh\necho not on a Friday\nexit 1\n", 0o755)
+    got = _call(tmp, "said(m._push_new, sg, %r, %r)" % (repo, head), patch=reason)
+    check(re.search(r"was not pushed: ! \[remote rejected\] \S+ -> \S+ \(pre-receive hook declined\) error: failed to push", got),
+          "a push that origin refuses still says why: %r" % got)
 
     def restored(repo, head, report):
         """What the line on a move broken off names is done, and the run made again: the status between them, the report."""
@@ -6231,6 +6291,7 @@ def group_secrets(tmp):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         for name, setting in (("a credential helper", ("credential.helper", "!f() { : %s; echo quit=1; }; f" % word)),
+                              ("one over several lines", ("credential.helper", "!f() {\nfatal: %s\necho quit=1\n}; f" % word)),
                               ("an askpass program", ("core.askPass", "nosuch -pass " + word))):
             repo, head = world(FEAT, (setting,))
             _git(tmp, repo, "remote", "set-url", "origin", "http://127.0.0.1:%d/acme/%s.git" % (
@@ -6252,6 +6313,9 @@ def said():
         return m._reason(e)
 """ % repo)
     check(got.startswith("git restore --: ") and word not in got, "nor in the reason of a call that failed: %r" % got)
+    with open(os.path.join(HERE, "session-branch.py"), encoding="utf-8") as fh:
+        found = [line.strip() for line in fh if re.search(r"NotRun\(.*\bquoted\(r\b", line)]
+    _same(len(found), 1, "there each exception that quotes a call carries it, by the one function that makes them: %s" % found)
 
     # The clean-up pull request's push, and forge.py's.
     repo, head = world(FEAT, hooks=["pre-push"])
@@ -6271,12 +6335,13 @@ def said(*args):
     _git(tmp, repo, "checkout", "-qb", FEAT)
     _commit(tmp, repo, "a.txt")
     _write(os.path.join(tmp, "body.md"), "text\n")
-    _write(os.path.join(repo, ".git", "hooks", "pre-push"), "#!/bin/sh\nset -x\ntrue -pass %s\nexit 1\n" % word, 0o755)
+    _write(os.path.join(repo, ".git", "hooks", "pre-push"), "#!/bin/sh\nset -x\necho 'error: with %s'\nexit 1\n" % word, 0o755)
     r = subprocess.run([sys.executable, os.path.join(HERE, "forge.py"), "push", "--repo", repo, "--branch", FEAT, "--target",
                         "main", "--title", "t", "--body-file", os.path.join(tmp, "body.md")], env=_env(tmp), capture_output=True,
                        text=True)
-    check(word not in r.stdout + r.stderr and json.loads(r.stdout)["pushed"] is False, "and forge.py says no more: %s%s" % (
-        r.stdout, r.stderr))
+    got = json.loads(r.stdout)
+    check(word not in r.stdout + r.stderr and got["pushed"] is False and "failed to push some refs" in got["why"],
+          "and forge.py says no more: %s%s" % (r.stdout, r.stderr))
 
 
 def group_settle_held(tmp):
@@ -6499,6 +6564,19 @@ def group_fetches(tmp):
     moved = {line.split("\t")[1] for line in before ^ refs()}
     check((s["switched"], s["pulled"], moved) == (True, True, {"refs/heads/main", "refs/heads/" + FEAT}),
           "and bringing the default branch forward moves that branch alone")
+
+    repo, head = _merged(tmp, "ended")
+    asked, path = os.path.join(tmp, "asked"), os.path.join(tmp, "plan.json")
+    _write(path, json.dumps({"items": [_planning(repo, head, folder=None, unit_folder=None)], "specs": EMPTY["specs"]}))
+    p = subprocess.Popen([sys.executable, os.path.join(HERE, "after-merge.py"), "settle", "--plan", path], stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, env=dict(_env(tmp), GIT_SSH_COMMAND="touch '%s'; sleep 20; false" % asked))
+    while p.poll() is None and not os.path.exists(asked):
+        time.sleep(0.05)
+    p.terminate()
+    said = p.communicate(timeout=50)
+    check((p.returncode, *said, _out(tmp, repo, "branch", "--show-current"), "settled" in json.loads(_read(path)))
+          == (-signal.SIGTERM, b"", b"", FEAT, False), "a signal that comes while origin is asked ends the run there, with nothing moved "
+          "after it: %s %s" % (p.returncode, said))
 
     _no_records()
     outer = _clone(tmp, "outer")
@@ -7945,13 +8023,13 @@ plan = {"specs": {"path": specs}, "items": [{"state": "merged", "folder": folder
                      "refs/remotes/origin/" + day), "it merges cleanly beside an added pointer")
 
     race = """
-real = m._sg()._run_capped
-def run(seconds, argv, env):
-    if "push" in argv and not os.path.exists(%r):
+real = m._capped
+def run(sg, root, seconds, *args):
+    if "push" in args and not os.path.exists(%r):
         open(%r, "w").close()
-        real(9, ["git", "-C", %r, "update-ref", "refs/heads/%s-2", "main"], {})
-    return real(seconds, argv, env)
-m._sg()._run_capped = run
+        sg.sb.git(%r, "update-ref", "refs/heads/%s-2", "main")
+    return real(sg, root, seconds, *args)
+m._capped = run
 """ % (os.path.join(tmp, "raced"), os.path.join(tmp, "raced"), bare, day)
     got, pushed = prune(race)
     check(got["branch"] == day + "-3" and set(pushed) == {day + "-2", day + "-3"} and pushed[day + "-2"] == tip,
@@ -7960,12 +8038,12 @@ m._sg()._run_capped = run
     _git(tmp, specs, "branch", day + "-4", "main")
     check(prune()[0]["branch"] == day + "-5", "a local branch keeps its name, and a mirror's mapping makes none")
     lost = """
-real = m._sg()._run_capped
-def run(seconds, argv, env):
-    r = real(seconds, argv, env)
-    r.returncode = 124 if "push" in argv else r.returncode
+real = m._capped
+def run(sg, root, seconds, *args):
+    r = real(sg, root, seconds, *args)
+    r.returncode = 124 if "push" in args else r.returncode
     return r
-m._sg()._run_capped = run
+m._capped = run
 """
     got = prune(lost)[0]
     check((got["branch"], got["error"]) == (day + "-6", None), "a push that landed though its call was cut off is known")

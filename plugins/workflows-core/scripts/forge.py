@@ -115,20 +115,16 @@ def _core():
     return mod
 
 
-# What git prints on failing: its own messages, a ref it could not push, and, under one of them, a file's name on a tab and
-# the sentences that end a refusal. Behind a tab it names a command to type too, which is left out.
-_GITS = re.compile(r"(?:fatal|error|warning): |\s*! \[|\t(?!git )|Please |and the repository exists|Aborting$")
-# Two messages that name a command of the user's, beside those that session-branch.py's without_commands knows.
-_NAMED = re.compile(r"((?:credential helper|askpass response from) )'[^\n]*'")
+# Of git's own words those that say why it failed: its messages, a ref it could not push, and, under one of them, a file's
+# name on a tab and the sentences that end a refusal. A hint, and a command to type, which git names behind a tab, are advice.
+_WHY = re.compile(r"(?:fatal|error|warning): |\s*! \[|\t(?!git )|Please |and the repository exists|Aborting$")
 
 
-def git_said(core, raw):
-    """Why git failed, out of what it printed (bytes or text), on one line: from its first fatal:, error: or refused ref on,
-    "" where it said nothing. Only git's own words, since a shell that cannot run a command, a hook and a helper print what
-    they like beside them, a command line with a password on it among it; and git's without the commands they name, a
-    credential stripped, and only then cut."""
-    text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw
-    lines = [x for x in _NAMED.sub(r"\1'...'", core.sb.without_commands(text)).splitlines() if _GITS.match(x)]
+def git_said(core, r):
+    """Why the git call <r> failed, on one line: from git's first fatal:, error: or refused ref on, "" where it said nothing.
+    Only git's own words, no hook's either, since a hook prints what it likes, under set -x a password (session-branch.py's
+    streams); a credential in them is stripped, and only then are they cut."""
+    lines = [x for x in core.sb.streams(r, hooks=False)[0].splitlines() if _WHY.match(x)]
     first = next((n for n, x in enumerate(lines) if x.lstrip().startswith(("fatal:", "error:", "! ["))), len(lines))
     return " ".join(" ".join(core.redact_text("\n".join(lines[first:])).split())[:500].split())
 
@@ -407,7 +403,7 @@ def push_request(root, branch, target, title, body_file, draft=False):
     out = {"pushed": False, "why": None, "request": None, "draft": False, "note": None, "new": None, "forge": "gitlab"}
 
     def go(options):
-        """(git's exit status, or None where the call was ended; what it said, to be read; the same as it may be printed)"""
+        """(git's exit status, or None where the call was ended; what it said, to be read; the call)"""
         try:
             r = core.sb.git_bounded(root, PUSH_CAP, "push", "-u", "origin", "refs/heads/" + branch, *[x for o in options for x in ("-o", o)])
         except core.NotRun as e:
@@ -416,10 +412,10 @@ def push_request(root, branch, target, title, body_file, draft=False):
             return None, "git push ended by signal %d" % -r.returncode, None
         if r.returncode == 124:
             return None, "git push did not finish within %d s" % PUSH_CAP, None
-        return r.returncode, (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace"), core.sb.said(r)
-    code, said, shown = go(p["options"])
+        return r.returncode, (r.stderr + b"\n" + r.stdout).decode("utf-8", "replace"), r
+    code, said, r = go(p["options"])
     if code and NO_OPTIONS in said:
-        code, said, shown = go(())
+        code, said, r = go(())
         if code == 0:
             got = answer(root, dict(p, draft=False), said, at)  # nothing asked for a draft, so nothing marked one
             note = got["note"] if got["request"] or got["forge"] == "other" else "origin takes no push options"
@@ -435,9 +431,9 @@ def push_request(root, branch, target, title, body_file, draft=False):
         left = _request(root, at, branch, seen[1], p["known"])
         return dict(out, pushed=True, note=said + ", though origin holds the branch", new=None if left else _new(at, branch, target, p["title"]), request=left)
     if code:
-        lines = shown.splitlines()
+        lines = core.sb.said(r, hooks=False).splitlines()
         return dict(out, why=_line("\n".join(x for x in lines if x.startswith("remote:") and x[7:].strip(" =")), "gitlab:", "error", "fatal")
-                    or git_said(core, shown)[:SHORT] or "git exited %d" % code)
+                    or git_said(core, r)[:SHORT] or "git exited %d" % code)
     return dict(out, pushed=True, **{k: v for k, v in answer(root, p, said, at).items()})
 
 

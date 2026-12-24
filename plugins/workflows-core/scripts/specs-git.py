@@ -1555,17 +1555,19 @@ class _Session:
     put-back could not run, which the step reports while the run goes on (§8's opening); <created> takes <base short
     sha> where a commit made here created the session branch -- a creation by any call but §3.4's flush, which reports
     its own (§8.2). <message> is §4 step 4's. commits: every sb.commit result this object made, in order.
-    before_commit: called, where set, just before each sb.commit -- end's, which saves the pending end_commit."""
+    before_commit: called, where set, just before each sb.commit -- end's, which saves the pending end_commit. raised: the
+    exception behind the line <report> was last given, for a caller that says it in its own words, as after-merge.py."""
 
     def __init__(self, lines, specs, branch, default, default_ref, message, report, created):
         self.lines, self.specs, self.branch, self.default, self.default_ref = lines, specs, branch, default, default_ref
         self.message, self.report, self.created, self.commits = message, report, created, []
-        self.before_commit = None
+        self.before_commit = self.raised = None
 
     def call(self, fn, *args):
         try:
             return fn(*args), None
         except Exception as e:  # session-branch.py's main() prints any exception as its one not-run line
+            self.raised = e
             return None, _sb_stderr(e)
 
     def base(self):

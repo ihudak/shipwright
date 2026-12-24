@@ -3859,8 +3859,8 @@
     "id": "quote_git_unredacted",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), quoted(r), fetch_note(root, args, r)))",
-    "new": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), r.stderr.decode(\"utf-8\", \"replace\").strip()[:300], fetch_note(root, args, r)))",
+    "old": "    e = NotRun(before + (quoted(r) if said is None else said) + after)",
+    "new": "    e = NotRun(before + (r.stderr.decode(\"utf-8\", \"replace\").strip()[:300] if said is None else said) + after)",
     "fails": "i_quote_branch_merged_plain:"
   },
   {

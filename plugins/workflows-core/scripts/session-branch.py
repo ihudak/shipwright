@@ -616,7 +616,7 @@ def _by_first_word(text):
 def without_commands(text, ran=None, hooks=True):
     """Of <text>, what git and the programs it ran printed in one call, what may be shown, by <ran>, that call's: what this script
     says of the call itself, git's messages as git logged them, with '...' for a command line one quotes, and _others' lines, a
-    hook's among them unless <hooks> is false, for a caller that wants git's own words alone, as after-merge.py will. All of it where <ran>
+    hook's among them unless <hooks> is false, for a caller that wants git's own words alone, as after-merge.py does. All of it where <ran>
     is (), for a call that runs no program; _by_first_word's where it is None, for one nobody can tell of. Terminal codes go."""
     if ran == ():
         return text
@@ -672,6 +672,15 @@ def _read_reason(e):
 
 class NotRun(Exception):
     """Something this script cannot do here; main() reports it and exits 2."""
+
+
+def _refused(r, before, after="", said=None):
+    """The NotRun on the git call <r> that failed: <before>, <said> or else what git printed (quoted), <after>. It carries <r>
+    as `result` and the two others as `around`, so that a caller can put git's words between them in its own way: after-merge.py
+    leaves out what a hook said."""
+    e = NotRun(before + (quoted(r) if said is None else said) + after)
+    e.result, e.around = r, (before, after)
+    return e
 
 
 class Partial(NotRun):
@@ -1129,17 +1138,17 @@ WRITE_BACK = 30  # seconds for the files one step writes back, together: a filte
 
 def _written_back(root, until, *how):
     """`git restore <how>`, which runs the filters, by <until>, time.monotonic()'s: ("" where it went through, else why
-    not; whether git, or a filter, printed anything)."""
+    not; whether git, or a filter, printed anything; the call, None where the time was over)."""
     left = until - time.monotonic()
     r = _git_bounded(root, left, "restore", *how) if left > 0 else None
     if r is None or r.returncode == 124:
-        return "the %d seconds for writing files back were over, a filter among them perhaps still waiting" % WRITE_BACK, True
-    return "" if r.returncode == 0 else quoted(r) or "git restore exited %d" % r.returncode, bool(r.stderr.strip())
+        return "the %d seconds for writing files back were over, a filter among them perhaps still waiting" % WRITE_BACK, True, None
+    return "" if r.returncode == 0 else quoted(r) or "git restore exited %d" % r.returncode, bool(r.stderr.strip()), r
 
 
 def git(root, *args, env=None, data=None, check=True, settings=()):
     """git <args> at <root> as _command builds it, git's own options <settings> ahead of the subcommand; its
-    CompletedProcess. NotRun where <check> and it does not exit 0, carrying the CompletedProcess as `result`. On macOS git
+    CompletedProcess. NotRun where <check> and it does not exit 0, carrying the CompletedProcess (_refused). On macOS git
     composes a path ls-tree and cat-file are given: a tree can hold it decomposed, and a disk one the tree holds composed. So
     such a path is asked for as spelled, and where that finds nothing as the clone's own setting has it. What a
     switch that failed left is put back (_move_ended)."""
@@ -1157,9 +1166,7 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
             forget()
     r = _move_ended(root, args, before, r)
     if check and r.returncode != 0:
-        e = NotRun("git %s: %s%s" % (" ".join(args[:2]), quoted(r), fetch_note(root, args, r)))
-        e.result = r
-        raise e
+        raise _refused(r, "git %s: " % " ".join(args[:2]), fetch_note(root, args, r))
     return r
 
 
@@ -1857,8 +1864,8 @@ def _filter_stores(root, path):
         if r.returncode != 0:
             ours = getattr(r, "ran", None) and r.ran.ours or ()  # that a program was not found, say; then git's last word
             said = [line for line in streams(r)[0].splitlines() if line.startswith("fatal: ") and line not in ours]
-            raise NotRun("%s: git add, which runs the filter that applies to it, could not store it: %s"
-                         % (path, quoted("; ".join((*ours, *said[-1:])), ()) or "exit %d" % r.returncode))
+            raise _refused(r, "%s: git add, which runs the filter that applies to it, could not store it: " % path,
+                           said=quoted("; ".join((*ours, *said[-1:])), ()) or "exit %d" % r.returncode)
         entries = nul_list(git(root, "ls-files", "-s", "-z", "--", spec, env={"GIT_INDEX_FILE": scratch}))
     fields = entries[0].split("\t", 1)[0].split() if len(entries) == 1 else []
     if len(fields) != 3 or fields[2] != "0" or _bytes_of(root, path) != data:
@@ -2215,9 +2222,9 @@ def _restore(root, path, *how, strict=None, until=None):
         if strict is None:
             git(root, "restore", *how, "--", ":(literal)" + path)
             return
-        why, said = _written_back(root, until or time.monotonic() + WRITE_BACK, *how, "--", ":(literal)" + path)
+        why, said, r = _written_back(root, until or time.monotonic() + WRITE_BACK, *how, "--", ":(literal)" + path)
         if why:
-            raise NotRun("git restore: " + why)
+            raise _refused(r, "git restore: ", said=why) if r else NotRun("git restore: " + why)
         got = _bytes_of(root, path)
         if _LFS_POINTER.match(got):
             raise NotRun("git-lfs left its pointer in place of the file, whose content it did not download")
@@ -2280,7 +2287,7 @@ def union_lines(root, path, base, ours, theirs):
                 fh.write(data)
         r = git(root, "merge-file", "-p", "--union", *names, check=False)
         if r.returncode < 0 or r.returncode > 127:
-            raise NotRun("merge-file %s: %s" % (path, quoted(r)))
+            raise _refused(r, "merge-file %s: " % path)
         return r.stdout
 
 
@@ -2538,7 +2545,7 @@ def sync(root, branch, default_ref):
                 check=False)
         out = nul_list(r)
         if r.returncode not in (0, 1) or not out:
-            raise NotRun("merge-tree: %s%s" % (quoted(r), fetch_note(root, ("merge-tree",), r)))
+            raise _refused(r, "merge-tree: ", fetch_note(root, ("merge-tree",), r))
         tree, refused = settle_merge(root, out[0], tip, c, out[1:] if r.returncode == 1 else [])
         if refused:  # no merge commit for this source; the next run tries again
             result["conflict"] = sorted(set(result["conflict"]) | set(refused))
@@ -3007,7 +3014,7 @@ def replay_commits(root, onto, commits, register_rebuild):
                     tip, c, check=False, settings=("-c", "core.attributesFile=" + block))
             out = nul_list(r)
             if r.returncode not in (0, 1) or not out:
-                raise NotRun("merge-tree: %s%s" % (quoted(r), fetch_note(root, ("merge-tree",), r)))
+                raise _refused(r, "merge-tree: ", fetch_note(root, ("merge-tree",), r))
             tree, conflicted = out[0], set(out[1:]) if r.returncode == 1 else set()
             ours, theirs = changed(p, tip), changed(p, c)
             both = sorted(ours & theirs)
@@ -3677,7 +3684,7 @@ def _undo_partial(root, old, tip):
         r = git(root, "restore", "--source=" + old, "--worktree", "--ignore-skip-worktree-bits", "--", ":(literal)" + path,
                 check=False)
         if r.returncode != 0:
-            raise NotRun(quoted(r))
+            raise _refused(r, "")
         # Many a git, Debian's and Ubuntu's among them, compares times by whole seconds: a file put back within the
         # second of the one its index entry records, with that one's size and inode, passes for it, and the refresh
         # that follows leaves the entry its old times, by which _stat_equal calls the file changed. Two seconds
