@@ -80,6 +80,18 @@ and a `$(…)` in a page's name runs. A `lint` command the caller hands you is r
 > / `pnpm self-hosted:lint` scripts (step 2). When `vale` is not installed, step 2 is the linter CI will
 > actually run, and abandoning it because step 1 was *detected* leaves the run with no repo linter at
 > all.
+>
+> **Step 2 never runs a command that writes.** Before it runs a space's `lint` command or a script, read
+> what that runs, down to each program: the script's own text, the `pre<script>` and `post<script>`
+> beside it, every script and shell file any of these calls, and a `script-shell` a `.npmrc` sets, which
+> is a program too. Run it only where all of it passes *The lint programs step 2 may run*, below.
+> **Where anything does not** — a program or an option that section does not name, a configuration that
+> turns writing on, `lint-staged`, a program of the repository's own, a text you cannot follow to its
+> end — do not run the command: record its rung `failed`, with a `reason` such as
+> `not run: docs:lint rewrites files (remark --output)` or
+> `not run: docs:lint calls scripts/lint.mjs, which may write`, and climb on. Of several scripts that
+> match, take one that may run: a `lint:fix` beside a `lint:md` fails nothing. Step 3's tool reads the
+> same configuration, so a setting that turns writing on fails that rung the same way.
 
 1. **Vale via its configuration file** — if a file of one of the five names Vale reads its configuration from (`${CLAUDE_PLUGIN_ROOT}/references/toolchain-preflight.md` §2, source 2) exists in one of those directories — from `site_root` (where passed) up to `repo_root`, the nearest first — run `vale --output=JSON <files>` from the nearest directory holding one, in the form that same section gives for every Vale run in this plugin (**How this plugin runs Vale**), which the file found decides: one form where it sets `StylesPath` and another where it sets none. `.vale.ini` is only the commonest of the five, so a test for it alone misses a site whose configuration is `_vale.ini` and records that no linter is configured. Vale looks for its configuration in the directory it runs in and then in each directory above it, uses the first it finds — within one directory, the first of the five names in that section's order — and never looks beside the files. Run from the directory holding the site's configuration, it reads that one. Run from a directory outside that one's tree — the session's, say — it reads the first configuration at or above that directory instead, which may be another repository's; where there is none, it falls back to a configuration in the home directory — the first of the same five names — which neither form sets aside, and only where the home directory holds none either does it stop with `E100 [.vale.ini not found]`. **Either form reads the repository's configuration with no global Vale configuration and no `VALE_CONFIG_PATH`**, and keeps the styles that configuration reads: a configuration that sets no `StylesPath` keeps its synced packages and custom styles in Vale's default StylesPath, which `--no-global` alone would drop, failing this rung with `E100 … does not exist on StylesPath` on a configuration that lints. That default path is one directory for every such project on the machine, and the package configuration the latest `vale sync` into it wrote is read with it — that section states the limit, and says why each part of both forms is there. Parse the JSON into finding records. Set `primary_linter: vale`. **Exit 0 and exit 1 are both results**: 1 says that Vale found an error-level alert (Vale 3.21), so parse the JSON on either. **On any other exit** — 2 is Vale's own error, a style never synced or a value it cannot read, which it prints as JSON too — **a missing binary, or output that does not parse → record the attempt in `primary_attempts` and continue to step 2.**
 
@@ -107,6 +119,39 @@ and a `$(…)` in a page's name runs. A `lint` command the caller hands you is r
    The complementary pass NEVER promotes the overall status to ERROR; it only adds findings or notes its own failure in `complementary_error`.
 
    - **When `prose-style-checker` took the SOLE or FALLBACK role** there was no complementary pass beside a primary one: record `complementary_linter: none` and map its violations with `source: primary`, per the merge rules.
+
+## The lint programs step 2 may run
+
+A command may run only where every program it comes to is in this table, every option it is given stands
+in the second column of that program's own row, **and no configuration the program reads holds a setting
+the third column names**. For `markdownlint-cli2` read every `.markdownlint-cli2.*` from the folder it
+runs in down to the pages, the file `--config` names, and a `markdownlint-cli2` key of a `package.json`;
+for `remark`, its `.remarkrc*` and the `remarkConfig` of a `package.json`.
+
+An option holds for its own row alone: `-f` fixes in one and does no harm in the next. Each letter of a
+bundle counts as if it stood alone: `prettier -lw` writes. The third column also gives the `reason`. An
+option in neither column stops the command as surely, since it is not known to only read, and so does a
+variable set in front of a program, such as `NODE_OPTIONS`.
+
+| Program | Options that only read, a cache aside | What writes |
+|---|---|---|
+| `vale` | `--config`, `--ext`, `--filter`, `--glob`, `--minAlertLevel`, `--no-exit`, `--no-global`, `--no-wrap`, `--output`, which names a format here | `vale sync`, which installs packages: no other command of Vale's but its lint may run |
+| `markdownlint` | `-c` `--config`, `-d` `--dot`, `-i` `--ignore`, `-j` `--json`, `-p` `--ignore-path`, `-q` `--quiet`, `-r` `--rules`, `--disable`, `--enable` | `-f` `--fix`; `-o` `--output` |
+| `markdownlint-cli2` | `--config`, `--no-globs` | `--fix`; in its configuration `fix: true`, and an `outputFormatters` that saves a file |
+| `remark` | `-e` `--ext`, `-f` `--frail`, `-i` `--ignore-path`, `-q` `--quiet`, `-r` `--rc-path`, `-S` `--silent`, `-u` `--use`, `--no-color`, `--no-stdout` | `-o` `--output`, to the path it names, and with none over every page in place; an `output` in its configuration. `-w` `--watch` never ends |
+| `textlint` | `-c` `--config`, `-f` `--format`, `--ignore-path`, `--no-color`, `--preset`, `--quiet`, `--rule` | `--fix`; `-o` `--output-file`; `--init` |
+| `eslint` | `-c` `--config`, `-f` `--format`, `--cache`, `--ext`, `--ignore-path`, `--ignore-pattern`, `--max-warnings`, `--no-color`, `--quiet`, `--rule` | `--fix`; `-o` `--output-file`; `--init`; `--suppress-all`, `--suppress-rule`, `--prune-suppressions` |
+| `prettier` | `-c` `--check`, `-l` `--list-different`, `-u` `--ignore-unknown`, `--cache`, `--config`, `--ignore-path`, `--log-level`, `--no-color`, `--no-error-on-unmatched-pattern` | `-w` `--write` |
+
+<!-- The second column was checked on 2026-12-24 against each tool's documentation or option source: vale's v3
+branch, markdownlint-cli 0.50.1, markdownlint-cli2 0.25.0, remark-cli 12.0.1 with unified-args 12.0.0, textlint
+16.2.1, eslint 10.17.0 and 8.57.0 (`--ignore-path` is in 8 alone), prettier 3.11.0-dev, 3.10.2 and 2.8.8. -->
+
+A configuration, rule, plugin or formatter that a listed program loads is no program of its own here: it
+runs with that linter, as in the project's own lint. Its settings are still held to the third column.
+
+A `cd`, an `echo`, and a runner that only starts another of these — `npm run`, `npx`, `pnpm`, `yarn`,
+`run-s`, `run-p` — are followed, and need no row. A redirect to a file, `/dev/null` aside, writes.
 
 ## Merging primary + complementary findings (deduplication)
 

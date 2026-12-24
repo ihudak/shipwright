@@ -34,7 +34,7 @@ Runs **before** the subagent's review passes, and wraps the target repo's own co
 
 | Order | Detected | What happens | `a11y_check` |
 |---|---|---|---|
-| 1 | `eslint-plugin-jsx-a11y` in the configuration ESLint resolves for the files (`eslint --print-config`) | The repo's own lint runs over the files under review, and only their `jsx-a11y/*` messages become findings, whatever else a lint script covers | `eslint-jsx-a11y` |
+| 1 | `eslint-plugin-jsx-a11y` in the configuration ESLint resolves for the files (`eslint --print-config`) | The repo's installed ESLint runs over the files under review, and only their `jsx-a11y/*` messages become findings | `eslint-jsx-a11y` |
 | 2 | `jest-axe`, `cypress-axe`, `@axe-core/playwright`, or `@axe-core/cli` in a `package.json` at or above the files' package | Recorded only — **not run**. The report names the axe rule ids the repo's own suite could confirm | `harness-detected:<name>` |
 | 3 | Neither | Silent skip; the review proceeds unchanged | `none` |
 
@@ -44,7 +44,9 @@ Runs **before** the subagent's review passes, and wraps the target repo's own co
 
 **Merged, not duplicated.** A finding branch 1's linter reported deterministically is not re-raised by the review pass as a second finding; same file, same line, same underlying rule keeps the linter's version, with its rule id and the repo's own configured severity. Findings carry a `source: linter | review` tag so the two are distinguishable.
 
-**Never blocking.** Missing tooling, a missing binary, unparseable lint output, or a timeout all degrade to a recorded value and a review that continues. The step never installs a package, never starts a server or a test run, never prompts, and never fails the command. It runs every package runner with Corepack's network access disabled (`COREPACK_ENABLE_NETWORK=0`), so where a repository pins a `yarn` or `pnpm` release the machine does not have, that lint is skipped and the attempt recorded, rather than the release being downloaded. A repository lint script's JSON is read from a file ESLint writes (`--output-file`), since a runner can print a banner of its own ahead of it — `npm run` does.
+**Never blocking.** Missing tooling, a missing binary, unparseable lint output, or a timeout all degrade to a recorded value and a review that continues. The step never installs a package, never starts a server or a test run, never prompts, and never fails the command. It runs every package runner with Corepack's network access disabled (`COREPACK_ENABLE_NETWORK=0`), so where a Yarn Plug'n'Play repository pins a `yarn` release the machine does not have, that lint is skipped and the attempt recorded, rather than the release being downloaded.
+
+**Never your lint script.** The step calls ESLint itself and never runs a lint script of your repository, since one can rewrite files: by a `--fix` of its own, by another script it calls, or by a `prelint`. ESLint itself loads your repository's configuration and plugins, which are programs of that repository: review only code whose lint you would run yourself.
 
 ## Rule overlay
 
