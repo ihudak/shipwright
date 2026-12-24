@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.35] — 2026-12-24
+
+With `workflows-core` 1.138.0; nothing breaks where one side lags.
+
+### Changed
+
+- `/scan` names no commands to commit an applied maintenance edit while another command of the session is open on the branch: it names that command.
+
 ## [0.13.34] — 2026-12-24
 
 With `workflows-core` 1.136.0; nothing breaks where one side lags. The review's findings in this plugin come with a later release.

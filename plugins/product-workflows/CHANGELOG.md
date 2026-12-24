@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.110.1] — 2026-12-24
+
+With `workflows-core` 1.138.0; nothing breaks where one side lags.
+
+### Changed
+
+- Fourteen commands, `/brd-intake` to `/update-prd`: each one's start text says that it also asks before it moves the specs checkout, where it goes on after a pause and another command of the session is open on that branch. `workflows-core` asks it.
+- `/brd-interview` names no commit and no landing for the parent's defect log while another command of the session is open on the branch: it names that command.
+
 ## [3.110.0] — 2026-12-24
 
 With `workflows-core` 1.137.0; nothing breaks where one side lags. Beside an older one, a look that passes `--path` or `--create` is refused, and the run goes on without it, as before.

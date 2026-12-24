@@ -211,7 +211,7 @@ and nothing downstream can tell the difference afterwards.
    *Set SPECS_PATH* asks for the path in plain text, as that rule says; *Cancel* ends the run.
 4. **Specs-repo preflight.** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")` and execute its `specs-preflight` entry point (§3) inline, **before** the gate below — `require-on-main`
    fetches nothing for a path the default branch holds (`workflows-core:phase-handoff` §3.2) and relies on this step's best-effort one,
-   the same ordering `/prd-ground` uses and for the same reason. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
+   the same ordering `/prd-ground` uses and for the same reason. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*) or, where it goes on after a pause, before it moves the checkout (*A re-run asks before it moves*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
    `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run.
 
    **Record what the run reads.** From here on, note each file under `$SPECS_PATH` that this run or an
@@ -4410,7 +4410,9 @@ final report: the parent's `brd/brd-defect-log.md`, by its path, is edited and u
 by hand, by pathspec as `workflows-core:phase-handoff` §2.4 commits, so nothing else staged rides
 with it — `git -C "$SPECS_PATH" add -- "<its path relative to $SPECS_PATH>"`, then
 `git -C "$SPECS_PATH" commit -m "<BRD-KEY> Resolve unsourced defects in <PARENT-KEY>'s defect log" -- "<its path relative to $SPECS_PATH>"`
-— and land it on the default branch; and until it is there, every slice under that parent whose
+— and land it on the default branch; where another run of this session is open on HEAD's branch, its
+line stands in place of both commands and the landing (`workflows-core:phase-handoff` §4.4, *A stop or
+a landing a caller words itself*); and until it is there, every slice under that parent whose
 `/product-workflows:brd-reconcile` runs stops at that command's Phase 0 step 6c on the log, and this
 command's own step 8a, on any slice, withholds its offer. Nothing removes the edit for the operator,
 and the next run of this command does not stage it: it stages only what that run writes.
