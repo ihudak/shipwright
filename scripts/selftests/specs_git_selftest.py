@@ -26255,7 +26255,7 @@ exec '%s' "$@"
                 "pushes, and the push lands",
                 (unknown and moved(got, OWN, "create", "head") and on_origin(r, OWN) == tip(r)
                  and r.git("rev-parse", "refs/remotes/origin/main") == o.git("rev-parse", "HEAD")
-                 and [x.split(" fetch ")[-1] if " fetch " in x else "push" for x in calls] == ["--no-tags origin +refs/heads/main:refs/remotes/origin/main", "push"],
+                 and [x.split(" fetch ")[-1] if " fetch " in x else "push" for x in calls] == ["--no-recurse-submodules --no-tags origin +refs/heads/main:refs/remotes/origin/main", "push"],
                  repr((got, calls))))
 
         def push_tagged():
