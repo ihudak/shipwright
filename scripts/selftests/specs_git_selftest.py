@@ -12989,8 +12989,9 @@ def selftest(groups=None):
             rec = state.load(session, command)
             if rec is None:
                 got = last_start.get((session, command)) or {}
-                raise AssertionError("%s's start saved no record: exit %s, %s%s" % (
-                    command, got.get("_rc"), got.get("_err", "").strip(), got.get("error") or ""))
+                raise AssertionError("%s's start saved no record: exit %s, %s%s%s" % (
+                    command, got.get("_rc"), got.get("_err", "").strip(), got.get("error") or "",
+                    got.get("ask") or ""))
             rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
             state.save(session, command, rec)
         return rec["started"]
@@ -16081,7 +16082,10 @@ def selftest(groups=None):
         # that handed out the replay of HEAD's branch, whose own next goes on; logging: /prompt, one of the five that are
         # never asked at their start; stale: /specify's, its record saved 20 minutes ago, so its preflight runs afresh
         # and is still never typed mid-run under a run opened since; late and logging-late: the same two, answered 20
-        # minutes after the question, so the answer call's preflight runs afresh
+        # minutes after the question, so the answer call's preflight runs afresh and stops at its budget before the move,
+        # the answer kept past that stop; remade and logging-remade: the skill's remake of a first start the harness
+        # stopped, which names no --started, nor do its answer call and the call made again. /feedback's own file,
+        # uncommitted, is in no commit before the answer
         def saved_long_ago(env, command):
             """The record of <command>'s run, as it stands, saved 20 minutes ago: past resumable's 15."""
             with in_env(env):
@@ -16091,6 +16095,8 @@ def selftest(groups=None):
                     state.save(env["CLAUDE_CODE_SESSION_ID"], command, rec)
                 finally:
                     state._now = real
+
+        MINE = "specifications/PRD-ACME-1-x/dev-workflows/feedback/mine.md"
 
         def continued(kind):
             if kind in ("rerun", "replay"):
@@ -16106,6 +16112,12 @@ def selftest(groups=None):
                           "ask_continued: replay: the re-run hands out the replay of HEAD's branch (%r)" % handed)
             else:
                 r, env = aworld("ask-cont-" + kind)
+                if kind.endswith("late"):  # a branch of another key, pushed, and a session-file commit of its to come
+                    other_key(r)
+                    r.write("specifications/PRD-B-2-y/dev-workflows/feedback/b.md", "b\n")
+                    unpushed = r.commit_all("B-2 Add dev-workflows session artifacts (/feedback)")
+                    r.git("switch", "-q", "main")
+                    r.git("branch", "-q", "-f", "prd/B-2-y", "origin/prd/B-2-y")
                 spec_branch(r)
                 age(r)
                 command = "/prompt" if kind.startswith("logging") else "/specify"
@@ -16114,7 +16126,16 @@ def selftest(groups=None):
             stopped = " --resume" in going_on and on_branch(r) == SPEC and got.get("ask") is None
             if kind == "stale":
                 saved_long_ago(env, command)
+            if kind.endswith("remade"):
+                with in_env(env):
+                    rec = state.load(env["CLAUDE_CODE_SESSION_ID"], command)
+                    rec["call_returned"] = False
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], command, rec)
+                words = shlex.split(going_on)
+                del words[words.index("--started"):words.index("--started") + 2]
+                going_on = shlex.join(words)
             fb = start_(env, "/feedback").get("started")
+            r.write(MINE, "in progress\n")
             before = standing(r)
             asked = shell(going_on or "false", env)
             again = shell(going_on or "false", env) if kind != "stale" else asked
@@ -16128,12 +16149,13 @@ def selftest(groups=None):
                   and ask.get("choices") == MOVING_CHOICES
                   and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
                   and shlex.split(answer) == shlex.split(going_on) + ["--ended", fb]
-                  and again.get("ask") == ask and standing(r) == before
+                  and again.get("ask") == ask and standing(r) == before and r.git("ls-files", "--others", "--", MINE) == MINE
                   and (record(env, "/feedback") or {}).get("protects") is True,
                   "ask_continued: %s: the call that goes on with a start asks before the move left, and again while that "
                   "run stands, moving nothing (%r, %r)" % (kind, got, asked))
-            if kind.endswith("late"):
+            if kind.endswith("late"):  # a push to make before the move, so the call stops at its budget there
                 saved_long_ago(env, command)
+                r.git("update-ref", "refs/heads/prd/B-2-y", unpushed)
             answered = following(shell(answer, env), env)
             fb_rec = record(env, "/feedback") or {}
             check(answered.get("_rc") == 0 and answered.get("ask") is None and answered.get("error") is None
@@ -16144,8 +16166,39 @@ def selftest(groups=None):
                   "ask_continued: %s: the answer call ends that run's protection and makes the move (%r, %r)"
                   % (kind, answered, fb_rec))
 
-        for cont_kind in ("rerun", "first", "replay", "logging", "stale", "late", "logging-late"):
+        for cont_kind in ("rerun", "first", "replay", "logging", "stale", "late", "logging-late", "remade",
+                          "logging-remade"):
             case("ask_continued_" + cont_kind, lambda k=cont_kind: continued(k))
+
+        # ask_replay_call: the replay of HEAD's branch is a call of its own, so a run typed since the call that handed
+        # it over is asked about by the replay itself; the answer goes back through the start, which hands it over again
+        def replay_call():
+            w = rerun_world("replay", "after", open_run=False, tag="-call")
+            r, env = w["r"], w["env"]
+            handed = (start_(env, "/document", *w["args"]).get("next") or {}).get("run") or "false"
+            fb = start_(env, "/feedback").get("started")
+            before = standing(r)
+            asked, again = shell(handed, env), shell(handed, env)
+            ask = asked.get("ask") or {}
+            wait = lines.fill("ask.wait", {"<runs>": "/feedback, started %s" % fb, "<branch>": SPEC,
+                                           "<the move>": lines.fill("ask.rerun.replay", {"<target>": SPEC})})
+            check(" replay --for start " in handed and asked.get("_rc") == 0 and asked.get("next") is None
+                  and asked.get("print") == [] and ask.get("kind") == "moving"
+                  and [x.get("started") for x in ask.get("runs") or []] == [fb]
+                  and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
+                  and again.get("ask") == ask and standing(r) == before,
+                  "ask_replay_call: a replay handed over before /feedback was typed asks first, and again while it "
+                  "stands, moving nothing (%r)" % asked)
+            answered = shell((((ask.get("on") or {}).get("1") or {}).get("run")) or "false", env)
+            last = following(answered, env)
+            fb_rec = record(env, "/feedback") or {}
+            check(" replay --for start " in ((answered.get("next") or {}).get("run") or "") and last.get("ask") is None
+                  and last.get("error") is None and moved(w, "replay", before) and fb_rec.get("protects") is False
+                  and (fb_rec.get("ask_ended_by") or {}).get("command") == "/document",
+                  "ask_replay_call: the answer call ends that run's protection and hands the replay over again (%r, %r)"
+                  % (answered, last))
+
+        case("ask_replay_call", replay_call)
 
         # ask_handoff_lazy: specs_git_handoff.py loads only where a re-run reaches a move, so a copy of the script
         # without it still runs a primitive and a first start

@@ -3391,7 +3391,10 @@ def _replay_start(run, rec, branch, set_upstream, timed_out):
     alone, so a checkout another session switched during the replay the harness ended still lets start go on), of
     <default>, which §3.2's held stage pushed with HEAD elsewhere (stage held: the replay moves it by update-ref alone,
     and the record goes on at guards), or of a branch the settle loop queued (stage settle-done, <branch> in pending,
-    whose standing names the branch the run stands on). Its next -- the next queued replay, or start --resume -- names
+    whose standing names the branch the run stands on). The first alone moves the checkout, and a run typed since the
+    call that handed it over can be open there, so it asks first (_moving_question; specs-repo-git §3.5's *A re-run
+    asks before it moves*): nothing replayed, the question in its JSON's ask, whose answer call is the start --resume
+    that goes on from stage flush with --ended, and hands the replay over again. Its next -- the next queued replay, or start --resume -- names
     the record by its own started, whatever --started this call was given, as every start-side next does."""
     stage, pending = rec.get("stage"), list(rec.get("pending") or [])
     if stage == "flush" and (timed_out or branch == _head_branch(run["specs"])):
@@ -3402,6 +3405,11 @@ def _replay_start(run, rec, branch, set_upstream, timed_out):
         standing = next(p for p in pending if p.get("branch") == branch).get("standing")
     else:
         raise NotRun("the record (stage %s) holds no replay of %s" % (stage, branch))
+    if stage == "flush" and not timed_out:  # the one replay that moves the checkout, in a call of its own
+        ask = _moving_question(dict(run, rec=rec), "ask.rerun.replay", branch, (), lambda stamps: _start_call(
+            run["command"], rec.get("args") or {}, rec.get("budget"), rec.get("started"), resume=True, ended=stamps))
+        if ask is not None:
+            return {"print": [], "next": None, "error": None, "ask": ask}
     result, error, partial = _run_replay(run["specs"], branch, rec.get("register_rebuild"), set_upstream, timed_out)
     cls = classify_replay(result, error, partial, timed_out)
     line = _replay_line(run["lines"], cls, result, _replay_facts(run, rec, cls, result, error, branch, standing, True))
@@ -4116,7 +4124,7 @@ def _before_move(run, tid, target):
     make: _fetch's switch back, _flush's catch-up and merged-branch leave and the replay its rejected push of HEAD's
     branch hands out, _disposition's B2 and B4, each before the lift that wraps it in session-branch mode and any
     budget check made for it:
-    specs_git_handoff.others_open, the only place a start loads that module, over every record of the session but this
+    _moving_question, the only place a start loads specs_git_handoff.py, over every record of the session but this
     run's own, whichever started first, the move named by the template <tid> (ask.rerun.*) filled with <target>. Where
     a run it finds is named by none of the call's --ended stamps (run["ended"]), _Asked, its answer call the same start
     call as given (run["call"]) with --ended for those stamps and each run it asks about; where every one is, their
@@ -4124,15 +4132,36 @@ def _before_move(run, tid, target):
     before it saved anything, or stays under the run it found (rec["midrun"])."""
     if not run.get("goes_on"):
         return
-    lines, call = run["lines"], run["call"]
-    move = {"command": run["command"], "the move": lines.fill(tid, {"<target>": target}),
-            "call": lambda stamps: _start_call(run["command"], call["args"], call["budget"], call["started"],
-                                               rerun=call["rerun"], resume=call["resume"], ended=stamps),
-            "timeout_ms": START_TIMEOUT_MS}
-    ask = _load_module("specs_git_handoff").others_open(_handoff_host(), run["rec"]["top"], run["session"],
-                                                       run["rec"]["started"], run["ended"], move)[0]
+    call = run["call"]
+    ask = _moving_question(run, tid, target, run["ended"], lambda stamps: _start_call(
+        run["command"], call["args"], call["budget"], call["started"], rerun=call["rerun"], resume=call["resume"],
+        ended=stamps))
     if ask is not None:
         raise _Asked(ask)
+
+
+def _moving_question(run, tid, target, ended, call):
+    """§3.5's moving question before one move of a start's or of its replay's (specs_git_handoff.others_open), the move
+    named by the template <tid> filled with <target>, <ended> the call's --ended and <call> its answer call's builder;
+    None where no run is open there that <ended> does not name."""
+    move = {"command": run["command"], "the move": run["lines"].fill(tid, {"<target>": target}), "call": call,
+            "timeout_ms": START_TIMEOUT_MS}
+    return _load_module("specs_git_handoff").others_open(_handoff_host(), run["rec"]["top"], run["session"],
+                                                         run["rec"]["started"], ended, move)[0]
+
+
+def _beside(run, head, top, now):
+    """The runs open beside this one on HEAD's branch <head> (open_runs_of), its own record left out."""
+    own = run["record_path"] or run["state"].path(run["session"], run["command"])
+    return open_runs_of(run["state"], run["session"], head, top, now, own=own)
+
+
+def _answered(run, head, top, now):
+    """The runs whose protection this call's --ended ends before anything else it does, on a call that goes on: every
+    run open beside it, where a stamp names each -- the answer then holds however the call goes, a budget stop before
+    its move among them -- and none where one is unnamed, since the move will ask about it (_before_move)."""
+    found = _beside(run, head, top, now)
+    return found if all(o.get("started") in run["ended"] for _, o in found) else []
 
 
 def _to_default(run, branch, field):
@@ -4493,6 +4522,9 @@ def _flush(run):
             unit()
             refused = not _leave(run, head, merged["test"], merged_flush=True)
             head = _head_branch(specs)
+    if dirty and run.get("goes_on") and _beside(run, head, rec["top"], time.time()):
+        # a run typed since this one's first start may have these files in progress: as under a run typed mid-run
+        return _advance(run, "settle")
     if dirty:
         c = commit_session_files(specs, session_subject(rec["commit_key"], run["command"]), exclude=exclude)
         if c["status"] == "locked":
@@ -4811,10 +4843,12 @@ def _stop_stay(run):
         _ask_stay(run, head, "stopped")
 
 
-def _close(run):
+def _close(run, asked=False):
     """The record saved as the call returns, branch naming where HEAD then stands, and, where the gate passed, the
     run's snapshot narrowed to the paths status() still lists, each keeping its blob (§7) -- left as it stands where
-    status cannot run, and where the gate did not pass, since a status there would read another directory."""
+    status cannot run, and where the gate did not pass, since a status there would read another directory. <asked>, a
+    continuation given no --started that returned a question, leaves call_returned false: its answer call, and the call
+    made again on *Still in progress*, carry no --started either, and take only a record so marked for their own."""
     rec = run["rec"]
     passed = rec.get("gate") == "pass"
     rec["branch"] = _head_branch(run["specs"]) if passed else None
@@ -4826,7 +4860,7 @@ def _close(run):
             dirty = None
         if dirty is not None:
             rec["start_dirty"] = {p: b for p, b in snap.items() if p in dirty}
-    rec["call_returned"] = True
+    rec["call_returned"] = not asked
     _save(run)
 
 
@@ -4976,6 +5010,8 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
             ended_main = next((o for full, o in found if full == main), None)
             if ended_main is not None and at == main:
                 old = None
+        elif head is not None and run["goes_on"] and ended:
+            ending = _answered(run, head, g["top"], now)
         ending_at = {full for full, _ in ending}
         rec = state.new(command, session=session, specs=specs, env_line=env, gate=g["state"], top=g["top"],
                         keys=list(keys), commit_key=commit_key, register_rebuild=register_rebuild, args=args,
@@ -5000,8 +5036,8 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
         # it that starts afresh -- every other command asks at its first start, and before a later call's moves, so it
         # is typed under no run -- the open run this one is typed under: the oldest record the open-run test passes on
         # HEAD's branch, of another command, or of this one where the two starts' run key sets differ (_keys_differ),
-        # but never the run's own, nor one a continuation's --ended names, whose protection ends before its move
-        # (_before_move); one marked protects: false never passes -- on a re-run, the one its first start found (_carry), tested again as end tests it, never one that started since --
+        # but never the run's own, nor one whose protection this call is to end (<ending>); one marked protects: false
+        # never passes -- on a re-run, the one its first start found (_carry), tested again as end tests it, never one that started since --
         # save a re-run that finds no record of its own, which reads them as a first start does -- and, on a plain
         # start, this command's own record where it is an open run, parked rather than replaced (the same command typed
         # twice, P4): still protecting where the key sets differ, and marked protects: false where they do not -- the
@@ -5015,8 +5051,7 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
                 own_path = None if plain else at  # a plain start's run has no record yet: every one is another run's
                 mine = {full for full, _ in state.mine(session, command)}
                 found = [(full, o) for full, o in open_runs_of(state, session, head, g["top"], now, own=own_path)
-                         if (full not in mine or _keys_differ(o, keys))
-                         and not (run["goes_on"] and o.get("started") in ended)]
+                         if full not in ending_at and (full not in mine or _keys_differ(o, keys))]
                 # every other command's before this one's where two started together, as 1.84.0 read them
                 found.sort(key=lambda pair: (str(pair[1].get("started") or ""), pair[0] in mine))
                 opened = found[0][1] if found else None
@@ -5065,6 +5100,9 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
     nxt = error = asked = None
     try:
         try:
+            if not fresh and run["goes_on"] and ended:
+                head = _head_branch(specs) if run["rec"].get("gate") == "pass" else None
+                end_protection(state, session, command, _answered(run, head, run["rec"]["top"], time.time()), ended)
             if fresh:
                 # the parked file a re-run re-ran from, removed after the first save: a refusal is returned as error,
                 # as every later failure is, the file left behind as a re-run cut off there leaves it (§3.5)
@@ -5080,7 +5118,7 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
             nxt = _resume_next(command, run["rec"]["args"], run["rec"]["budget"], run["started"])
         except _Asked as e:  # a move asked first: nothing moved, the record saved below; as at a budget stop,
             asked = e.ask    # no closing put-back, the test coming before its move's lift
-        _close(run)
+        _close(run, asked is not None and started is None and not rerun)
     except Exception as e:
         error = _start_error(e)
         nxt = asked = None

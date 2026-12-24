@@ -2099,9 +2099,41 @@
     "id": "ask_midrun_ending_kept",
     "group": "ask",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                         and not (run[\"goes_on\"] and o.get(\"started\") in ended)]",
-    "new": "                         ]",
+    "old": "                         if full not in ending_at and (full not in mine or _keys_differ(o, keys))]",
+    "new": "                         if (full not in mine or _keys_differ(o, keys))]",
     "fails": "ask_continued: logging-late: the answer call"
+  },
+  {
+    "id": "ask_continued_answer_kept",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            ending = _answered(run, head, g[\"top\"], now)",
+    "new": "            ending = []",
+    "fails": "ask_continued: late: the answer call"
+  },
+  {
+    "id": "ask_continued_remade",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    rec[\"call_returned\"] = not asked",
+    "new": "    rec[\"call_returned\"] = True",
+    "fails": "ask_continued: remade: the call that goes on"
+  },
+  {
+    "id": "ask_continued_open_runs_files",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if dirty and run.get(\"goes_on\") and _beside(run, head, rec[\"top\"], time.time()):",
+    "new": "    if False:",
+    "fails": "ask_continued: stale: the call that goes on"
+  },
+  {
+    "id": "ask_replay_call",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if stage == \"flush\" and not timed_out:  # the one replay that moves the checkout, in a call of its own",
+    "new": "    if False:",
+    "fails": "ask_replay_call: a replay handed over"
   },
   {
     "id": "ask_continued_first",
