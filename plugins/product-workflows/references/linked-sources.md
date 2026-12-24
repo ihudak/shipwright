@@ -46,6 +46,14 @@ its copy compares written forms.
 
 ## 3. Resolving a target
 
+**No command is built from a path, a name or a target this walk meets**: each is the author's own, and
+a shell would run what it holds. Open a markdown file with the Read tool. A program takes a path on
+its stdin, through a here-document whose delimiter is quoted, one absolute path to a line, as the link
+test below takes its two — an absolute path opens with `/`, so no such line ends the here-document —
+and a name to look up (step 3) as the path it would have in the vault's root. **A path that holds a line
+break — a target's `%0A` decodes to one — is handed to nothing**, since what follows the break could
+end the here-document: its target is `unreadable`.
+
 In this order, stopping at the first that applies:
 
 1. **A target carrying a URI scheme** (`https:`, `http:`, `mailto:`, `data:`, …) is a `url`. It is
@@ -54,38 +62,9 @@ In this order, stopping at the first that applies:
    segments collapsed, symlinks never resolved. An absolute path resolves as itself. Where it names a
    readable regular file reached through no symbolic link, that is the target: **neither the file nor
    any folder on its path below the deepest folder that path shares with the starting document's
-   own directory may be a link**, each tested without following it (`lstat`, never `stat`). **This
-   program makes the test, and no command is built from the path**: hand it the resolved path and
-   the starting document's own directory, each as one single-quoted argument, each `'` they hold
-   written `'\''`:
-
-   ```
-   python3 -I -X utf8 -c 'import os, stat, sys
-   path, top = (os.path.abspath(os.fsencode(a)) for a in sys.argv[1:3])
-   here = os.path.commonpath([path, top])
-   parts = [p for p in os.path.relpath(path, here).split(b"/") if p != b"."]
-   if not parts:
-       sys.exit(4)
-   try:
-       fd = os.open(here, os.O_RDONLY | os.O_DIRECTORY)
-       for i, p in enumerate(parts):
-           if stat.S_ISLNK(os.stat(p, dir_fd=fd, follow_symlinks=False).st_mode):
-               sys.exit(3)
-           last = i == len(parts) - 1
-           nxt = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | (getattr(os, "O_NONBLOCK", 0) if last else os.O_DIRECTORY), dir_fd=fd)
-           os.close(fd)
-           fd = nxt
-   except OSError:
-       sys.exit(4)
-   sys.exit(0 if stat.S_ISREG(os.fstat(fd).st_mode) else 4)' '<resolved path>' '<starting document directory>'
-   ```
-
-   It opens the folder the two share, then each name below it in turn, inside the folder opened
-   before it: it tests the name without following it (`lstat`), then opens it with `O_NOFOLLOW`,
-   which refuses a link put there between the test and the open. Exit 0: a readable regular file
-   reached through no link — the target. Exit 3: the file, or a folder on its path below the shared
-   one, is a symbolic link. Exit 4: nothing is there, it is not a regular file, or it cannot be
-   opened — a link put there after the test among them. Only exit 0 names a target; any other
+   own directory may be a link**, each tested without following it (`lstat`, never `stat`). **The link
+   test below makes that test**, on the resolved path and the starting document's own directory. Only
+   its exit 0 names a target; any other
    exit names none. A path that is a link, or passes through one there, names no file the walk
    takes — the walk follows no link, and `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md`'s
    programs read none (*The source root*) — so a customer's `appendix.md` that is a link to a key
@@ -101,7 +80,7 @@ In this order, stopping at the first that applies:
    the file this link sits in — that holds a `.obsidian/` directory. A name carrying a `/` resolves
    against the vault root; a bare name is matched by filename anywhere under it — either way
    entering no folder that is a symbolic link and matching no file that is one, as step 2 tests them:
-   each candidate is handed to step 2's program with the starting document's own directory, and one
+   each candidate is handed to the link test with the starting document's own directory, and one
    it exits 3 on, a link or reached through one, is no match. Every other candidate is a match, and,
    as in step 2, only one the program exits 0 on can be the target:
    - **Exactly one match** — that is the target where the program exited 0 on it; any other exit —
@@ -118,6 +97,39 @@ In this order, stopping at the first that applies:
    `unreadable`.
 4. **Anything else step 2 did not resolve** is `unreadable` — a path naming no file, naming one
    that cannot be read, or naming a link or reached through one (step 2).
+
+**The link test:**
+
+```
+python3 -I -X utf8 -c 'import os, stat, sys
+path, top = (os.path.abspath(a) for a in sys.stdin.buffer.read().split(b"\n")[:2])
+here = os.path.commonpath([path, top])
+parts = [p for p in os.path.relpath(path, here).split(b"/") if p != b"."]
+if not parts:
+    sys.exit(4)
+try:
+    fd = os.open(here, os.O_RDONLY | os.O_DIRECTORY)
+    for i, p in enumerate(parts):
+        if stat.S_ISLNK(os.stat(p, dir_fd=fd, follow_symlinks=False).st_mode):
+            sys.exit(3)
+        last = i == len(parts) - 1
+        nxt = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | (getattr(os, "O_NONBLOCK", 0) if last else os.O_DIRECTORY), dir_fd=fd)
+        os.close(fd)
+        fd = nxt
+except OSError:
+    sys.exit(4)
+sys.exit(0 if stat.S_ISREG(os.fstat(fd).st_mode) else 4)' <<'PATHS_EOF'
+<resolved path>
+<starting document's own directory>
+PATHS_EOF
+```
+
+It opens the folder the two share, then each name below it in turn, inside the folder opened
+before it: it tests the name without following it (`lstat`), then opens it with `O_NOFOLLOW`,
+which refuses a link put there between the test and the open. Exit 0: a readable regular file
+reached through no link — the target. Exit 3: the file, or a folder on its path below the shared
+one, is a symbolic link. Exit 4: nothing is there, it is not a regular file, or it cannot be
+opened — a link put there after the test among them.
 
 ## 4. The walk
 
@@ -162,8 +174,17 @@ of an `<img src="…">`. What is between them is kept exactly, save whatever fol
 — an alias, or an embed's width: `![[Pasted image 1.png|300]]` records `Pasted image 1.png`, and
 `[fields](<appendix/field list.md>)` records `appendix/field list.md`. **A `data:` target holds a
 whole file, a picture as a rule, and is recorded short**: `data:<media type> (embedded, <n> bytes)`,
-`<n>` the target's own length as written, counted by a program that reads the file, never estimated.
-Nothing else is normalised here (§2).
+`<n>` the target's own length as written. Nothing else is normalised here (§2). This program prints
+that form for each `data:` text of a file, after its line number:
+
+```
+python3 -I -X utf8 -c 'import re, sys
+text = open(sys.stdin.buffer.read().split(b"\n")[0], "rb").read()
+for m in re.finditer(rb"data:([\w.+/-]*)[^\s,<>()\"\x27]*,[^\s<>()\"\x27]*", text):
+    print("L%d data:%s (embedded, %d bytes)" % (text.count(b"\n", 0, m.start()) + 1, m.group(1).decode(), len(m.group(0))))' <<'PATHS_EOF'
+<absolute path of the file the link sits in>
+PATHS_EOF
+```
 
 `depth` is the depth at which the file was **first** reached. `inside` compares the resolved `path`
 with the starting document's own directory by normalised text, exactly as step 2 of §3 resolves. A

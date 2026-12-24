@@ -45,10 +45,9 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
 
 2. **`@<brd-file>` (mandatory).** The customer's source file argument. If absent, **stop**:
    `BRD_INTAKE_NEEDS_SOURCE: /brd-intake needs the customer's source as an @-argument — re-run '/product-workflows:brd-intake <KEY> @<path-to-brd>'.`
-   **A quoted source is one token**, whether the quotes stand around the path or around the `@` too: read it with them dropped, and expand a leading `~/`. Make its path absolute as text, no link resolved, and test it with a program handed it as one single-quoted argument, each `'` it holds written `'\''`,
-   `python3 -I -X utf8 -c 'import os, stat, sys; p = sys.argv[1]; sys.exit(4 if not os.path.lexists(p) else 0 if stat.S_ISREG(os.lstat(p).st_mode) else 1)' '<the resolved source>'`,
-   whose exit 1 step 3 reads. On exit 4, **stop**, the bracketed part printed only where a word is left over that is neither the key, a flag nor a flag's value:
-   `BRD_INTAKE_NEEDS_SOURCE: no file at <the resolved source>. [<the words left over> named nothing: a path that holds a space goes in quotes, @"<path>". ]Re-run '/product-workflows:brd-intake <KEY> @<path-to-brd>'.`
+   **A quoted source is one token**, whether the quotes stand around the path or around the `@` too: read it with them dropped. Expand a leading `~/` in the source, quoted or not, make its path absolute as text, no link resolved, and hand it, with its own directory, to the link test of `${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §3. Step 3 reads its exit 3. On any other exit but 0, and on a path that holds a line break, **stop**, the bracketed part printed only where a word is left over that is neither the key, a flag nor a flag's value:
+   `BRD_INTAKE_NEEDS_SOURCE: no file this run can read at <the resolved source>. [<the words left over> named nothing: a path that holds a space goes in quotes, @"<path>". ]Re-run '/product-workflows:brd-intake <KEY> @<path-to-brd>'.`
+   **No command is built from the name, or from the text, of a file this run is handed** — the document, a file it links, a copy of either, the `--sort-existing` package and what it holds — in any phase. Where the run opens one, it uses the Read tool. A program takes such a path on its stdin, as `linked-sources.md` §3 says; one that takes it as an argument, as `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md`'s programs do, takes it single-quoted as `workflows-core:read-only-repos` §0 quotes a path.
 3. **Reject a PDF — do not convert it.** If the resolved source does not end in `.md`/`.markdown`
    (a PDF, a Word document, a slide deck, any non-markdown source), **stop**:
    `BRD_INTAKE_NEEDS_MARKDOWN: the source must be markdown — convert it first, and check the conversion. It becomes the immutable record every [BR#n] anchors into.`
@@ -60,11 +59,11 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    operator's own step, done where they can eyeball the result against the original before handing
    it back to this command.
 
-   **A source that is a symbolic link, or no regular file, is refused here too**, before anything
+   **A source that is a symbolic link is refused here too**, before anything
    is written: Phase 2's copy program reads no link (`${CLAUDE_PLUGIN_ROOT}/references/idea-format.md`,
    *The source root*), and a document read through one would be whatever file it points at. Where
-   step 2's program exited neither 0 nor 4, **stop**:
-   `BRD_INTAKE_SOURCE_NOT_A_FILE: the source is a symbolic link, or no regular file — this command captures a customer's document only as the file it is. Where it is a link, check that the file it points to is the customer's document, and re-run '/product-workflows:brd-intake <BRD-KEY> @<that file>'.`
+   step 2's link test exited 3, **stop**:
+   `BRD_INTAKE_SOURCE_NOT_A_FILE: the source is a symbolic link — this command captures a customer's document only as the file it is. Check that the file it points to is the customer's document, and re-run '/product-workflows:brd-intake <BRD-KEY> @<that file>'.`
 4. **Optional flags.** `--sort-existing <dir>` — if present, validate `<dir>` exists and carry it
    forward to Phase 6. `--docs <path>` — points documentation grounding at that root for this run instead of `${DOCS_PATH:-/workspace/docs}`; **strip the flag and its value together** before any remaining-argument classification, or the path is read as part of the address. Declared for every consumer by `workflows-core:docs-grounding` *Procedure* step 1 (*Flags first*), which resolves it; this command only has to recognise it and pass the invocation through. `--no-docs` — boolean; turns documentation grounding off for this run,
    carried to Phase 1's `resolve-docs-grounding` call. `--budget <N>` — the most questions one sitting of Phase 4's defect walk asks (`workflows-core:question-budget` §3); **strip the flag and its value together**, as `--docs`'s. `<N>` is a whole number from 5 to 50, written in decimal digits alone; anything else — a value missing, a sign, a fraction, a number outside that range — **stops** before anything is written:
@@ -719,8 +718,7 @@ is what every later mention of *Phase 2's capture order* means.
 
 Copy each file **byte-for-byte, whatever its type** — an image, a PDF, a spreadsheet — never opened
 as text, never re-encoded, never resized, and at mode `0644`, as the document itself is copied: its
-content, never its mode bits, by the copy program, whose source, destination and source root are
-each one single-quoted argument, each `'` written `'\''`. A copy it refuses or fails — exit 3, 4, 5 or any
+content, never its mode bits, by the copy program, its arguments quoted as Phase 0 step 2 says. A copy it refuses or fails — exit 3, 4, 5 or any
 other — is written and declared nowhere: name it in the final report with the exit, by the path
 the walk recorded where that path is a printable value, by its link's place in the walk record
 otherwise; and each link to it takes the link log's `unreadable` row below. **The document's own copy
