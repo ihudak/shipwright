@@ -332,7 +332,7 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
 6. **Make the landed copies of every input this run prices, before anything reads one.** What the
    folder holds of `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.1's input set — `prd.md`,
    `decisions.md`, the grounding, the self-reviews, the interview records, `code-defect-log.md`,
-   `ard.md`, `specification.md` and each Epic's `epic.md` — goes into a document the customer
+   `ard.md`, `specification.md` and each Epic's `epic.md` and `specification.md` — goes into a document the customer
    receives, and nothing but step 5's gate covers any of it, so the run prices what landed. **Every
    read of those inputs from here on — Phase 1's, the tier ladder's (Phase 3), the Epics', the defect
    sweep's and its conflict check's (Phase 4), the drivers' and the open-items sweep's (Phase 5), QA
@@ -598,7 +598,10 @@ folder does not meet:
    register holding its header line alone after an interview whose every question a finding settled
    is settled (§5). Tier **2 · Grounded**.
 3. **`ard.md` among the landed copies.** Tier **3 · Architected**.
-4. **`specification.md` among the landed copies.** Tier **4 · Specified**.
+4. **`specification.md` among the landed copies, or, where the copies hold any `EPIC-` folder's
+   `epic.md`, a `specification.md` in each of those folders.** Tier **4 · Specified**. An Epic folder
+   whose name Phase 4 step 2 refuses counts as one without a specification. Print, where some have one
+   and not all, `<n> of <m> Epics have a specification on the default branch`.
 
 **Print the tier, print what capped it, and continue.** The tier is **graded, never gated** — the
 only hard refusal on readiness is the absent `prd.md` Phase 0 already performed. Print, beside it, the
@@ -606,8 +609,8 @@ highest grade any package may carry at this tier (§5's second table) and say th
 push a package lower, never higher.
 
 **A tier input that has not landed grades as absent.** The ladder reads the landed copies alone, so
-a grounding file, the register, a round, `ard.md` or `specification.md` the default branch does not
-hold counts here as missing, and one whose working copy differs is graded as the default branch holds
+a grounding file, the register, a round, `ard.md` or a `specification.md`, the folder's own or an Epic's,
+that the default branch does not hold counts here as missing, and one whose working copy differs is graded as the default branch holds
 it. Where the default branch holds none of them beyond the gated `prd.md`, the folder grades tier 1,
 as one holding nothing else does: the run goes on, and the `Landed copy:` lines Phase 0 step 6
 printed say why the tier is lower than the working tree would give.
@@ -726,8 +729,9 @@ review package and the proposal.
 
 1. **Hours per package and role** (§8): the three parts, and the bridge they make. The output is §4's
    section 6 in §4.1's form, rendered even where a role contributes zero to a package.
-2. **QA effort** is sized from the authored test-case count in the landed `specification.md` at tier 4 and from a stated ratio below
-   it, **and the document says which of the two it used** (§8) — a ratio silently replaced by a count
+2. **QA effort** is sized from the authored test cases, live ones only, in the PRD folder's own
+   `specification.md` where the landed copies hold one, else summed over the Epics', at tier 4, and from a
+   stated ratio below it, **and the document says which of the two it used** (§8) — a ratio silently replaced by a count
    is a change of basis a reader is entitled to see.
 3. **Confidence, per package, with a stated reason** (§6), capped by the tier Phase 3 printed. The
    band about the expected figure is §6's default for the grade; the low and high figures describe a
@@ -1050,6 +1054,8 @@ The **second** is presented wherever a command can raise the tier, `<RAISE>` bei
 | tier 1 on a slice, ground, the register missing or a round unsettled | `/product-workflows:brd-interview <KEY>` |
 | tier 2 | `/product-workflows:create-ard <KEY>` |
 | tier 3 | `/product-workflows:specify <KEY>` |
+
+At tier 3 on a folder with Epics, print beside the array: `Tier 4 takes one specification of the whole PRD, or one for each of its <m> Epics; <n> have one.`
 
 On the first row, where the register is missing too, print beside the array
 `Tier 2 takes both: ground the slice, then settle its decisions with /product-workflows:brd-interview <KEY>, and only then price it again.`

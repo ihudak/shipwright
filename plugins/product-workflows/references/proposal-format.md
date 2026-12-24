@@ -192,7 +192,7 @@ refusal on readiness is the absence of the caller's own gated input, which that 
 | **1 · Indicative** | `prd.md` | the driver section states outright that the drivers are not known; standing banner in the header |
 | **2 · Grounded** | \+ verified grounding, \+ a settled decision register | drivers carry evidence; **the floor for a document that goes to a customer** |
 | **3 · Architected** | \+ `ard.md` | discovery becomes translation of an existing architecture rather than authoring one |
-| **4 · Specified** | \+ `specification.md` | QA is sized from the authored test-case count; the definition of done is built from the acceptance criteria — live items only, a superseded or withdrawn one not counted (`references/specification-format.md` § Identifier conventions) |
+| **4 · Specified** | \+ `specification.md`, or one in every `EPIC-` folder whose `epic.md` the default branch holds, where there is such a folder | QA is sized from the authored test-case count, of the PRD's own specification where there is one, else summed over the Epics'; the definition of done is built from the acceptance criteria — live items only, a superseded or withdrawn one not counted (`references/specification-format.md` § Identifier conventions) |
 
 **Both tier conditions reuse rules that already exist.** *Verified grounding* means every finding
 carries a verifier outcome — `workflows-core:grounding-format`'s rule that a finding without an
@@ -213,9 +213,9 @@ every question a verified finding settled leaves a register holding its header l
 confidence (§6). The tier is a ceiling: evidence can only push a package lower.
 
 **What the folder holds is what the specs repository's default branch holds of it** (§15.1): a
-grounding file, a register, a round, an `ard.md` or a `specification.md` only the working tree holds
-grades as absent, and one whose working copy differs is graded as the default branch holds it — a
-proposal prices what landed. A folder whose tier inputs have not landed grades tier 1, and the run
+grounding file, a register, a round, an `ard.md` or a `specification.md`, the folder's own or an Epic's,
+that only the working tree holds grades as absent, and one whose working copy differs is graded as the
+default branch holds it — a proposal prices what landed. A folder whose tier inputs have not landed grades tier 1, and the run
 says why rather than stopping.
 
 **Both tables above are read over a `PRD-` folder.** A `BRD-` container holds no `prd.md`, `ard.md`
@@ -635,6 +635,7 @@ change it never priced in one commit, and a shallow clone gives every file one t
 | every `interview/round-<N>.md`, and `interview/customer-questions.md` | the register's settledness; the open-items sweep's unanswered customer questions (§8) |
 | every `self-review-<YYYYMMDD>.md` | defect source 3 |
 | `epic.md` in every immediate `EPIC-*` subfolder | seeds the middle work packages (§7) |
+| `specification.md` in every immediate `EPIC-*` subfolder | tier 4 where every Epic has one; the authored count of live test cases |
 | `$SPECS_PATH/.dev-workflows/proposal-profile.yml` | productivity basis, roles, calendar, engagement model |
 | the `--baseline` file, where one was given | section 22's reconciliation to a prior estimate |
 

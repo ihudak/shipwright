@@ -169,7 +169,8 @@ tier or flag that excuses it.
 The tier printed in §4 section 1's header block is the tier §5's ladder actually supports over the
 inputs the run priced — re-grade the copies under `Sources:` against §5's own conditions (for tier 2, verified grounding **plus a
 `decisions.md` that is present, an `interview/` holding at least one `round-<N>.md` record, and
-every round settled**; `ard.md` for tier 3; `specification.md` for tier 4) rather than trusting the
+every round settled**; `ard.md` for tier 3; for tier 4 a `specification.md`, or one in every `EPIC-`
+folder that holds an `epic.md`) rather than trusting the
 printed grade. **Re-grade the presence of the register and of a round, not only the settledness of
 the rounds:** a folder holding no register has no round, and neither has one whose register
 `/create-prd` created holding only an open `[AS#n]` before any interview, so the settled half alone
