@@ -275,8 +275,7 @@ Then, with the folder placed:
     stand, the first actionable row carries it; and where every listed Epic is ●, no option carries it, and
     the question's own text says so. *The cap* states the description, typed-key and marker rules.
     **`/implement`'s
-    done-predicate is the record in each listed Epic's folder**, read from the files present, as
-    `/design`'s own Epic picker reads its artifacts: no record → ○, not started; a record → ●
+    done-predicate is the record in each listed Epic's folder**, read from the files present: no record → ○, not started; a record → ●
     (greyed, not default-selectable; selecting offers "implement anyway") — a record being an
     `implementation.md` holding at least one block, never a file holding only its heading
     (`workflows-core:implementation-format` §1). Every listed Epic holds its specification and
