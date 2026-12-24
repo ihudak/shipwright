@@ -194,12 +194,16 @@ through to branch 2. Where none does, not detected.
 When detected, run the repo's already-installed ESLint directly — through Yarn, as above, under
 Plug'n'Play — over the partition's reviewed files only. **Never run a lint script of the repository's,
 whatever its text holds**: one can rewrite files, reviewed or not, by a `--fix` of its own, by another
-script it calls, or by a `prelint` the runner runs before it. ESLint called directly changes a file only
-where an option such as `--fix` tells it to, so add none to this call:
+script it calls, or by a `prelint` the runner runs before it. ESLint called directly fixes a file only
+where an option such as `--fix` tells it to, so add none to this call. Without `--cache` it deletes the
+cache file it finds, so `--cache-location` names one that does not exist:
 
 ```bash
-(builtin cd '<the partition's directory>' >/dev/null && COREPACK_ENABLE_NETWORK=0 npx --no-install eslint --format json <the partition's files, each in single quotes>)
+(builtin cd '<the partition's directory>' >/dev/null && COREPACK_ENABLE_NETWORK=0 npx --no-install eslint --format json --cache-location .eslintcache-none <the partition's files, each in single quotes>)
 ```
+
+ESLint's configuration and plugins are code of the project, and the probe and this call both run it, as
+the project's own lint does.
 
 `--no-install` is required: this step never installs anything, and `yarn run -B eslint` runs the
 ESLint the Plug'n'Play install already holds, installing none. Parse the JSON array
