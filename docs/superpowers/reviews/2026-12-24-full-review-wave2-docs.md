@@ -54,7 +54,7 @@ Put to the maintainer on 2026-12-24, who answered yes to all 16 on the same day.
 - **E1-19** MINOR — *fetch + pull default branch* moves each code clone to its default branch and leaves it there, and nothing says so. *Fixed: `docs-workflows` 1.62.0.*
 - **E1-20** MINOR — A screenshot kept where the run tells you to keep it is copied beside itself on every run. *Fixed: `docs-workflows` 1.62.0.*
 - **E1-21** NIT — Text for a state no run reaches, and three sentences that lost their words. *Fixed: `docs-workflows` 1.62.0.*
-- **E1-22** NIT — SECURITY. Its text comes here with the rest of the fix. *Fixed in part: `docs-workflows` 1.62.0; the rest is SLUG-CALL in `to-fix.md`.*
+- **E1-22** NIT — SECURITY: values written into a command unquoted or in double quotes, so that a `$(…)` in a folder's name ran. *Fixed: `docs-workflows` 1.62.0, and the read of a code clone's `origin` in the release after 1.63.3.*
 
 ## E2 — `/document` from the writing on, its one-off edits, its agents and its finish
 
