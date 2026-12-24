@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.134.2] — 2026-12-24
+
+With `docs-workflows` 1.60.0; nothing breaks where one side lags. Texts alone.
+
+### Changed
+
+- `bounded-run`'s list of the calls that end after a set time names the pull `docs-workflows`' commands make.
+- `document-lineage` and the page on the references say that `/document` and `/release-notes` check the lineage of what they read on a read-only specs folder too, where its default branch can be read.
+
 ## [1.134.1] — 2026-12-24
 
 With `dev-workflows` 4.76.6, `product-workflows` 3.107.2 and `security-workflows` 0.13.30; nothing breaks where one side lags.
