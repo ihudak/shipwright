@@ -535,7 +535,7 @@ PH_T = {
     # §3.3 row A's untracked-copy line, in B78's two forms: the first alternative where §2.2's *An untracked copy that
     # holds the default branch's bytes* finds the copy holding <default-ref>'s bytes, the second where git's filters
     # alone make it identical. <path>: shown twice, then sq_path in every command.
-    "rom.untracked": "Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git will refuse any switch or merge onto a branch that holds <path> while it stands. Before one, <remove it (rm -- \"<SPECS_PATH>\"/'<path>'), which loses nothing, or commit it | commit it> (git -C \"<SPECS_PATH>\" add -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Add <path>' -- ':(literal)<path>').",
+    "rom.untracked": "Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git will refuse any switch or merge onto a branch that holds <path> while it stands. Before one, <remove it (rm -- \"<SPECS_PATH>\"/'<path>'), which loses nothing, or commit it | commit it> (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Add <path>' -- ':(literal)<path>').",
     # §3.6's degraded clause, printed where the preflight could not fetch (the record's offline) or on a read-only mount
     # with origin.
     "rom.degraded": "offline — ancestry checked against the last-fetched ref",

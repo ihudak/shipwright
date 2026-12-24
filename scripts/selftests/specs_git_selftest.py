@@ -11243,7 +11243,7 @@ def selftest(groups=None):
         # `git branch` there makes the branch, fails on the tracking write and exits 1, and the && never pushes; push -u's
         # own upstream write fails there too, and it exits 0 all the same.
         sfa = re.search(r'(git -C "[^"]+" branch (?:--no-track )?(session-files-[0-9-]+) \S+ && git -C "[^"]+" push -u origin '
-                        r'session-files-[0-9-]+ && git -C "[^"]+" switch \S+ && git -C "[^"]+" reset --keep origin/[^;\s]+);',
+                        r'session-files-[0-9-]+ && git -C "[^"]+" switch --no-overwrite-ignore \S+ && git -C "[^"]+" reset --keep origin/[^;\s]+);',
                         (got.get("print") or [""])[-1])
         sfa_tip = r.git("rev-parse", PLUGIN)
         hook(os.path.join(r.bare, "hooks", "pre-receive"), "exit 0\n")
@@ -16455,7 +16455,7 @@ def selftest(groups=None):
 
         case("rom_g", g_)
 
-        # rom_a, and row A's untracked copy in B78's two forms, and an ignored copy with no line
+        # rom_a, and row A's untracked copy in B78's two forms, an ignored copy too
         def a():
             r, env = rworld("a")
             got = rom(env, "--prefix", "spec")
@@ -16481,7 +16481,7 @@ def selftest(groups=None):
             line = untracked_line(r, PRD, 0)
             check(is_row(got, "A", False, "pass") and got.get("print") == [line]
                   and commands(line) == [["rm", "--", r.path + "/" + PRD],
-                                         ["git", "-C", r.path, "add", "--", ":(literal)" + PRD],
+                                         ["git", "-C", r.path, "add", "-f", "--", ":(literal)" + PRD],
                                          ["git", "-C", r.path, "commit", "-m", "Add " + PRD, "--", ":(literal)" + PRD]],
                   "rom_a_untracked_line_default_bytes: an untracked copy of main's bytes prints B78's remove form, its "
                   "rm single-quoted (%r)" % got)
@@ -16491,8 +16491,8 @@ def selftest(groups=None):
                   "rom_a_untracked_line_filtered: a copy identical only through git's filters prints B78's commit "
                   "form (%r)" % got)
             r, got = untracked("a-ignored", BODY, exclude=True)
-            check(is_row(got, "A", False, "pass") and got.get("print") == [],
-                  "rom_a_ignored_no_line: an ignored identical copy passes with no line (%r)" % got)
+            check(is_row(got, "A", False, "pass") and got.get("print") == [untracked_line(r, PRD, 0)],
+                  "rom_a_ignored_line: an ignored identical copy passes with the line, since git switches over none (%r)" % got)
 
         case("rom_a", a)
 

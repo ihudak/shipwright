@@ -740,8 +740,8 @@ def _on_ref(ctx):
     root, ref, path, values = ctx.root, ctx.ref, ctx.path, ctx.values
     rec = ctx.rec or {}
     identical, untracked = _matches(host, root, ref, path)
-    if identical:  # A, and its line where an untracked copy no ignore rule hides stands there
-        if not (untracked and _listed(host, root, path, standard=True)):
+    if identical:  # A, and its line where an untracked copy stands there, an ignored one too, since git switches over neither
+        if not untracked:
             return done("A", on_main="pass")
         form = 0 if _default_bytes(host, root, ref, path) else 1
         quoted = [lines.AsIs(lines.sq_path(path))] * (4 if form == 0 else 3)
