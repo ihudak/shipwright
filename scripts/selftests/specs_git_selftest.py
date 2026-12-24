@@ -34259,6 +34259,184 @@ exit 3
             check(cost in c.git("ls-tree", "-r", "--name-only", "session/aa").split("\n"),
                   "i_place_%s: a file never written is committed as deleted" % how)
 
+    def scenarios_undo(tmp):
+        # session-branch.py puts back what git left of a pull, a merge or a switch it broke off (_took_back), and writes or
+        # removes a path only where there still stands, there and on the way to it, what it looked at and took for git's. In
+        # each world here a filter breaks git off at zz.bin, last, and somebody writes meanwhile.
+        base = os.path.join(tmp, "undo")
+        os.makedirs(base)
+        MINE = "somebody's\n"
+        WAYS = {"merge": ("merge", "--ff-only", "--no-overwrite-ignore", "refs/remotes/origin/main"),
+                "switch": ("switch", "--no-guess", "next"),
+                "pull": ("pull", "--ff-only", "--no-rebase", "origin", "refs/heads/main")}
+        made = [0]
+
+        def world(one, two, meanwhile=""):
+            """A checkout of a commit that holds <one>, {path: text}, beside a branch and an origin whose commit has <two>
+            besides, None for a path it drops; the filter runs the shell lines <meanwhile> in the checkout, once, and fails."""
+            made[0] += 1
+            r = new_repo(base, "w%d" % made[0])
+            for n, files in enumerate((dict(one, **{".gitattributes": "*.bin filter=turn\n", "zz.bin": "one\n"}), dict(two, **{"zz.bin": "two\n"}))):
+                for rel, body in files.items():
+                    full = os.path.join(r.path, rel)
+                    if os.path.isdir(full):
+                        shutil.rmtree(full)
+                    elif body is None:
+                        os.unlink(full)
+                    if body is not None:
+                        r.write(rel, body)
+                r.commit_all(str(n))
+            r.git("branch", "next")
+            subprocess.run(["git", "clone", "-q", "--bare", r.path, r.path + ".git"], check=True)
+            r.git("remote", "add", "origin", r.path + ".git")
+            r.git("fetch", "-q", "origin")
+            r.git("reset", "-q", "--hard", "HEAD~1")
+            script = os.path.join(base, "filter%d.sh" % made[0])
+            with open(script, "w", encoding="utf-8") as fh:
+                fh.write("cd %s\nif ! test -e .git/once; then : > .git/once; %s\nfi\nexit 1\n" % (shlex.quote(r.path), meanwhile))
+            for k, v in (("clean", "cat"), ("smudge", "sh " + shlex.quote(script)), ("required", "true")):
+                r.git("config", "filter.turn." + k, v)
+            return r
+
+        def broken_off(r, how="merge"):
+            got = sb.git_bounded(r.path, 60, *WAYS[how]) if how == "pull" else sb.git(r.path, *WAYS[how], check=False)
+            if got.returncode == 0:
+                raise AssertionError("not broken off: %s" % how)
+            return got.stderr.decode("utf-8", "replace").split("\n")[0]
+
+        def holds(r, rel):
+            """What stands at <rel>: its text, "-> " and where a link leads, "a folder", or None."""
+            full = os.path.join(r.path, rel)
+            if os.path.islink(full):
+                return "-> " + os.readlink(full)
+            if os.path.isdir(full):
+                return "a folder"
+            if not os.path.lexists(full):
+                return None
+            with open(full, encoding="utf-8", newline="") as fh:
+                return fh.read()
+
+        def left(r):
+            return sorted(x[3:] for x in sb.nul_list(sb.git(r.path, "status", "--porcelain", "-z", "--untracked-files=all")))
+
+        def after(name, step):
+            """Until the call it returns: <step>() is run once, when session-branch.py's <name> has returned."""
+            real, done = getattr(sb, name), []
+
+            def fn(*a, **k):
+                got = real(*a, **k)
+                if not done:
+                    done.append(step())
+                return got
+            setattr(sb, name, fn)
+            return lambda: setattr(sb, name, real)
+
+        # L1: git restore removes what stands where the folder of a file it writes was
+        for how in WAYS:
+            for state, two, meanwhile, at, mine in (
+                    ("a file in place of a folder main made a file of", {"s/x.txt": None, "s/y.txt": None, "s": "two\n"},
+                     "printf \"somebody's\\n\" > s", "s", MINE),
+                    ("a file in place of a folder main dropped", {"s/x.txt": None, "s/y.txt": None},
+                     "rm -rf s; printf \"somebody's\\n\" > s", "s", MINE),
+                    ("a link in place of a folder main dropped", {"s/x.txt": None, "s/y.txt": None}, "rm -rf s; ln -s a.txt s", "s", "-> a.txt")):
+                r = world({"s/x.txt": "one\n", "s/y.txt": "one\n", "a.txt": "one\n"}, dict(two, **{"a.txt": "two\n"}), meanwhile)
+                said = broken_off(r, how)
+                check((holds(r, at), holds(r, "a.txt")) == (mine, "one\n") and "part-way" in said,
+                      "undo_way_%s: %s, written meanwhile, is taken away (%r, %r)" % (how, state, holds(r, at), said))
+            r = world({"s/x.txt": "one\n", "a.txt": "one\n"}, {"s/x.txt": None, "s": "two\n", "a.txt": "two\n"})
+            said = broken_off(r, how)
+            check(left(r) == ["zz.bin"] and holds(r, "s/x.txt") == "one\n",
+                  "undo_way_back_%s: where nobody wrote, git's own file is not taken for somebody's (%r, %r)" % (how, left(r), said))
+        r = world({"s/x.txt": "one\n"}, {"s/x.txt": None}, "rm -rf s; printf \"somebody's\\n\" > s")
+        broken_off(r)
+        got = sb._move_ended(r.path, WAYS["merge"], (r.git("rev-parse", "HEAD"), "refs/heads/main", set(), {}),
+                             subprocess.CompletedProcess([], 1, b"", b"error: stopped\n")).stderr.decode()
+        check("s/x.txt: something stands where its folder was" in got,
+              "undo_way_named: what is not put back for it is not named (%r)" % got)
+
+        # L2: git takes a line of --stdin-paths that opens with a quote for a quoted name, and drops a carriage return
+        for name, other in (('"f"', "f"), ("Icon\r", "Icon")):
+            for new in (False, True):
+                one = {"a.txt": "one\n", other: "one\n"}
+                r = world(one if new else dict(one, **{name: "one\n"}), {"a.txt": "two\n", other: "two\n", name: "two\n"},
+                          "printf \"somebody's\\n\" > %s" % shlex.quote(name))
+                said = broken_off(r)
+                check(holds(r, name) == MINE and holds(r, other) == "one\n",
+                      "undo_name: %r, %s, is taken for %r (%r, %r)" % (name, "new" if new else "changed", other, holds(r, name), said))
+
+        # L3: saved after the look, while the others are put back
+        one = {"%s.txt" % x: "one\n" for x in "abc"}
+        for label, rel, step in (("write", "c.txt", "_written_as"), ("write", "gone.txt", "_put_back"),
+                                 ("removal", "new/c.txt", "_written_as"), ("removal", "d.txt", "_written_as")):
+            r = world(dict(one, **{"gone.txt": "one\n"}),
+                      dict({x: "two\n" for x in one}, **{"gone.txt": None, "new/a.txt": "two\n", "new/c.txt": "two\n", "d.txt": "two\n"}))
+            undo = after(step, lambda: r.write(rel, MINE))
+            try:
+                said = broken_off(r)
+            finally:
+                undo()
+            check(holds(r, rel) == MINE and left(r) == sorted([rel, "zz.bin"]) and rel in said,
+                  "undo_look_%s: %s, saved after it was looked at, is lost, or not named (%r, %r, %r)" % (label, rel, holds(r, rel), left(r), said))
+
+        # L5: each file by itself only where it has to be
+        r = world(dict(one, **{'"q': "one\n"}), dict({x: "two\n" for x in one}, **{'"q': "two\n"}))
+
+        def asked_alone(r):
+            """broken_off's line, and the files git was asked of one by one."""
+            asked, real = [], sb._link_aware_blob
+            sb._link_aware_blob = lambda root, rel: asked.append(rel) or real(root, rel)
+            try:
+                return broken_off(r), asked
+            finally:
+                sb._link_aware_blob = real
+
+        said, asked = asked_alone(r)
+        check(asked == ['"q'] and left(r) == ["zz.bin"], "undo_slow_name: more is asked file by file than the one name (%r, %r)" % (asked, left(r)))
+        r = world(one, {x: "two\n" for x in one}, "chmod 000 b.txt")
+        said, asked = asked_alone(r)
+        os.chmod(os.path.join(r.path, "b.txt"), 0o644)
+        check((holds(r, "a.txt"), holds(r, "b.txt"), holds(r, "c.txt")) == ("one\n", "two\n", "one\n") and "b.txt" in said,
+              "undo_unread: one file no read can open keeps the others from being put back, or is not named (%r, %r)" % (left(r), said))
+        check(asked == ["b.txt"], "undo_unread_alone: more is asked file by file than the one no read can open (%r)" % asked)
+
+        def calls(r):
+            n, real = [], sb._command
+            sb._command = lambda *a, **k: n.append(1) or real(*a, **k)
+            try:
+                broken_off(r)
+            finally:
+                sb._command = real
+            check(left(r) == ["zz.bin"], "undo_calls: not all is put back (%r)" % left(r))
+            return len(n)
+
+        few, many = (calls(world({"a.txt": "one\n"}, dict({"a.txt": "two\n"}, **{"new/%d/x.txt" % i: "two\n" for i in range(n)}))) for n in (2, 9))
+        check(few == many, "undo_new_at_once: git is asked again for each new file (%d calls for 2 files, %d for 9)" % (few, many))
+
+        # one that cannot be written keeps no other from being put back, and none of those is named
+        r = world({"k/x.txt": "one\n", "k/keep": "one\n", "a.txt": "one\n", "z.txt": "one\n"}, {"k/x.txt": None, "a.txt": "two\n", "z.txt": "two\n"},
+                  "chmod 555 k")
+        said = broken_off(r)
+        os.chmod(os.path.join(r.path, "k"), 0o755)
+        check(left(r) == ["k/x.txt", "zz.bin"] and "; and 1 more" in said and "k/x.txt could not be put back" in said,
+              "undo_one_fails: the others are not put back, or are named (%r, %r)" % (left(r), said))
+        r = world(one, {x: "two\n" for x in one})
+        real, tries = sb._written_back, []
+
+        def full_disk(root, until, *how):
+            tries.append(how)
+            if len(tries) > 1:
+                return real(root, until, *how)
+            os.unlink(os.path.join(root, "a.txt"))  # as git, which removes a file before it writes it
+            real(root, until, "--worktree", "--", "b.txt")
+            return "no space left", True
+        sb._written_back = full_disk
+        try:
+            said = broken_off(r)
+        finally:
+            sb._written_back = real
+        check(left(r) == ["zz.bin"] and said.count(".txt") == 0,
+              "undo_own_step: what the first try itself took away or put back is taken for somebody's (%r, %r)" % (left(r), said))
+
     def scenarios_selftest(tmp):
         """The selftest's own command line: one group alone, the partial line, the refusals, and the file's absence."""
         if os.environ.get("SPECS_GIT_SELFTEST_NESTED") == "1":
@@ -34354,7 +34532,7 @@ exit 3
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),
-              ("inert", scenarios_inert), ("selftest", scenarios_selftest))
+              ("inert", scenarios_inert), ("undo", scenarios_undo), ("selftest", scenarios_selftest))
     names = [name for name, _ in GROUPS]
     if groups is not None and any(g not in names for g in groups):
         print("specs-git: not run (usage: --group takes one of: %s)" % ", ".join(names), file=sys.stderr)

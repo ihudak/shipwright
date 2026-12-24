@@ -601,7 +601,12 @@ def _took_back(root, head, to, leave, until):
     """_move_ended's putting back, HEAD still at <head> after a move to <to>: why for each path left. Of the paths the two
     commits hold otherwise, a missing one comes back from the index; one whose content is <to>'s, by its blob where no
     filter covers it or by the index git itself wrote, is written as <head> has it, or removed where <head> lacks it. An
-    index entry is taken for git's only where it is <to>'s: whatever else is staged another session staged meanwhile."""
+    index entry is taken for git's only where it is <to>'s: whatever else is staged another session staged meanwhile.
+    **A path is written or removed only where, right before that, there stands what the look found there and took for
+    git's, and on the way to it nothing but folders** (as_found); any other is left and named, since somebody can save a
+    file while the others are looked at and put back. Up to 500 are written by one call and compared right before it, so
+    what is left is the instant until git comes to each: it takes away what stands there then, before a filter runs, and
+    writes no file over one made after that."""
     had, goes, index = {}, {}, {}  # path -> (mode, object id), at <head>, at <to> and in the index
     fields = iter(nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", head, to)))
     for meta in fields:  # :<mode> <mode> <id> <id> <letter>, then the path
@@ -609,11 +614,47 @@ def _took_back(root, head, to, leave, until):
         p = next(fields)
         if p not in leave and not _under(p, leave):  # what stands in a submodule too
             had[p], goes[p] = ((m, s) if int(m, 8) else None for m, s in ((mode, sha), (mode_to, sha_to)))
+    found, left = {}, []  # path -> _stands' at the look, None where something on the way is no folder
+
+    def blocked(p):
+        try:
+            return _folder_link(root, p) is not None
+        except OSError:  # a folder that cannot be looked into: what stands there cannot be written over either
+            return False
 
     def changed():
         now = {p for x in status_records(root) for p in (x.path, x.original) if p}
         now.update(nul_list(git(root, "ls-files", "--others", "-z", "--", ":/")))  # git status leaves an ignored one out
-        return sorted(now & set(had))
+        now = sorted(now & set(had))
+        for p in now:  # before anything reads it: what is saved after this is not what the look judges
+            found.setdefault(p, None if blocked(p) else _stands(root, p))
+        return now
+
+    def missing(p):
+        """Whether the look found no file of git's at <p>, but nothing, or a folder, whose files are looked at themselves."""
+        return found[p] is None or isinstance(found[p], int)
+
+    def as_found(p):
+        """The one test ahead of each write and each removal: whether <p> may be touched. Where not, <left> says why."""
+        now = _stands(root, p)
+        if blocked(p):
+            left.append("%s: something stands where its folder was" % p)
+        elif not missing(p):
+            if now == found[p]:
+                return True
+            if now or had[p]:  # else gone already, as <head> has it
+                left.append("%s was changed meanwhile" % p)
+        elif isinstance(now, int):  # an empty folder is nothing, as it is to git, and this takes no other
+            try:
+                os.rmdir(os.path.join(root, p))
+                return True
+            except OSError:
+                left.append("a folder stands in the place of %s" % p)
+        elif now is None:
+            return True
+        else:
+            left.append("%s was changed meanwhile" % p)
+        return False
 
     paths = changed() if had else []
     if not paths:
@@ -626,39 +667,48 @@ def _took_back(root, head, to, leave, until):
     wrote = set()
     took = [p for p in paths if index.get(p) != had[p] and index.get(p) == goes[p]]
     if took:  # git wrote its index and could not move HEAD, its lock held
-        wrote = _as_recorded(root, [p for p in took if goes[p] and os.path.isfile(os.path.join(root, p))])
+        wrote = _as_recorded(root, [p for p in took if goes[p] and not missing(p)])
         lines = ["0 %s\t%s" % (ZERO, p) for p in took] + ["%s %s\t%s" % (*had[p], p) for p in took if had[p]]
         git(root, "update-index", "-z", "--index-info", data=("\0".join(lines) + "\0").encode("utf-8", "surrogateescape"))
         index.update((p, had[p]) for p in took)
         paths = changed()
     covered = set(filtered_paths(root, paths))
-    wrote |= _written_as(root, {p: goes[p][1] for p in paths if goes[p] and p not in covered})
-    gone, left = [], []
+    wrote |= _written_as(root, {p: goes[p][1] for p in paths if goes[p] and p not in covered and not missing(p)})
+    gone, new = [], []  # to write as <head> has it, to remove
     for p in paths:
-        full = os.path.join(root, p)
         if index.get(p) != had[p]:
             left.append("%s is staged" % p if index.get(p) else "%s is staged as deleted" % p)
-        elif had[p] and (not os.path.lexists(full) or os.path.isdir(full) and not os.path.islink(full)):
-            gone.append(p)  # a file that became a folder too: what git wrote in it goes below, before it is put back
-        elif not os.path.lexists(full):
+        elif had[p] and missing(p):
+            gone.append(p)
+        elif found[p] is None:
             continue
-        elif p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]:
-            if had[p]:
-                gone.append(p)
-            else:
-                _put_back(root, head, p, None)
         else:
-            left.append("%s stands %s" % (p, "changed" if had[p] else "there"))
-    for p in [p for p in gone if os.path.isdir(os.path.join(root, p)) and os.listdir(os.path.join(root, p))]:
-        gone.remove(p)  # git would delete the folder with all it holds
-        left.append("a folder stands in the place of %s" % p)
+            try:
+                gits = p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]
+            except (NotRun, OSError) as e:  # one that cannot be read keeps no other from being put back
+                left.append("%s could not be read (%s)" % (p, " ".join(str(e).split())))
+                continue
+            if gits:
+                (gone if had[p] else new).append(p)
+            else:
+                left.append("%s stands %s" % (p, "changed" if had[p] else "there"))
+    r = git(root, "ls-tree", "-r", "-d", "-z", "--name-only", head, check=False) if new else None
+    folders = set(nul_list(r)) if new and r.returncode == 0 else None  # None: a partial clone lacks one, so each is asked for
+    for p in new:
+        if as_found(p):
+            try:
+                _put_back(root, head, p, None, folders)
+            except (NotRun, OSError) as e:
+                left.append("%s could not be removed (%s)" % (p, " ".join(str(e).split())))
     plain = [p for p in gone if p not in covered]  # first: a filter can take the time every other file needs
     batches = [plain[i:i + 500] for i in range(0, len(plain), 500)] + [[p] for p in gone if p in covered]
     while batches:
-        batch = batches.pop(0)
-        why, _said = _written_back(root, until, "--worktree", "--", *_literals(batch))
+        batch = [p for p in batches.pop(0) if as_found(p)]
+        why = batch and _written_back(root, until, "--worktree", "--", *_literals(batch))[0]
         if why and len(batch) > 1:  # one that fails keeps no other from being put back
-            batches[:0] = [[p] for p in batch]
+            still = set(changed())
+            found.update((p, None) for p in batch if _stands(root, p) is None)  # taken away by that call, to be written
+            batches[:0] = [[p] for p in batch if p in still]
         elif why:
             left.append("%s could not be put back (%s)" % (batch[0], why))
     return left
@@ -667,14 +717,19 @@ def _took_back(root, head, to, leave, until):
 def _written_as(root, wanted):
     """Those of <wanted>, {path: blob}, that are files whose content git would store as that blob, by one call for them all:
     a move can have written thousands, and _link_aware_blob, which the caller asks of every other, takes several calls a
-    file. No filter may apply to them. None of them where the call fails, as over a file that went meanwhile."""
-    files = [p for p in wanted if "\n" not in p and os.path.isfile(os.path.join(root, p))
+    file. No filter may apply to them. A file that call cannot open ends it, so it is left out, for the caller to ask of,
+    and the rest are asked again. So is a name git would read otherwise there: it takes a line that opens with a quote for
+    a quoted name, and drops a carriage return at a line's end."""
+    files = [p for p in wanted if "\n" not in p and p[:1] != '"' and p[-1:] != "\r" and os.path.isfile(os.path.join(root, p))
              and not os.path.islink(os.path.join(root, p)) and _folder_link(root, p) is None]
-    if not files:
-        return set()
-    r = git(root, "hash-object", "--stdin-paths", data="".join(p + "\n" for p in files).encode("utf-8", "surrogateescape"),
-            check=False)
-    return {p for p, blob_id in zip(files, text(r).split()) if blob_id == wanted[p]} if r.returncode == 0 else set()
+    out = set()
+    while files:
+        r = git(root, "hash-object", "--stdin-paths", data="".join(p + "\n" for p in files).encode("utf-8", "surrogateescape"),
+                check=False)
+        ids = text(r).split()  # one for each file ahead of the one that ended it
+        out.update(p for p, blob_id in zip(files, ids) if blob_id == wanted[p])
+        files = files[len(ids) + 1:] if r.returncode else []
+    return out
 
 
 def _literals(paths):
@@ -3258,17 +3313,22 @@ def _link_aware_blob(root, path):
     return worktree_blob(root, path)
 
 
-def _put_back(root, old, path, mode):
+def _put_back(root, old, path, mode, folders=None):
     """<path> as <old> holds it, in <mode> (<old>'s, as ls-tree prints it): a symbolic link as a link, a
     file executable exactly where its mode is 100755 -- write_from writes the default mode, and an
     executable put back without its bit reads as the user's change. <mode> None: <old> lacks the path,
-    so it is removed, and with it each folder <old> lacks that it leaves empty."""
+    so it is removed, and with it each folder <old> lacks that it leaves empty: <folders>, where given, are those it has,
+    since asking git of each takes a call."""
     if mode in (None, "120000"):  # never write through a link the tip made: _remove_file removes a link
         _remove_file(root, path)
     if mode is None:
         d = os.path.dirname(path)
-        while d and blob(root, old, d) is None and _real_dir(root, d) and not os.listdir(os.path.join(root, d)):
-            os.rmdir(os.path.join(root, d))
+        while (d and (blob(root, old, d) is None if folders is None else d not in folders) and _real_dir(root, d)
+               and not os.listdir(os.path.join(root, d))):
+            try:
+                os.rmdir(os.path.join(root, d))
+            except OSError:  # not empty any more
+                break
             d = os.path.dirname(d)
         return
     if mode == "120000":

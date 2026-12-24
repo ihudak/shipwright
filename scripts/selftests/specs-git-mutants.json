@@ -4723,8 +4723,8 @@
     "id": "i_move_part_way",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        elif p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]:",
-    "new": "        elif False:",
+    "old": "gits = p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]",
+    "new": "gits = False",
     "fails": "i_move_part_way_switch:"
   },
   {
@@ -4771,7 +4771,7 @@
     "id": "i_undo_at_once",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    wrote |= _written_as(root, {p: goes[p][1] for p in paths if goes[p] and p not in covered})",
+    "old": "    wrote |= _written_as(root, {p: goes[p][1] for p in paths if goes[p] and p not in covered and not missing(p)})",
     "new": "",
     "fails": "i_undo_at_once:"
   },
@@ -4779,16 +4779,16 @@
     "id": "i_undo_meanwhile",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        elif p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]:",
-    "new": "        elif goes[p]:",
+    "old": "gits = p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]",
+    "new": "gits = goes[p]",
     "fails": "i_undo_meanwhile:"
   },
   {
     "id": "i_undo_folder_held",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        gone.remove(p)  # git would delete the folder with all it holds",
-    "new": "        pass",
+    "old": "                left.append(\"a folder stands in the place of %s\" % p)",
+    "new": "                return True",
     "fails": "i_undo_folder_held:"
   },
   {
@@ -4851,8 +4851,8 @@
     "id": "i_undo_elsewhere",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        return sorted(now & set(had))",
-    "new": "        had.update((p, had.get(p) or (\"100644\", blob(root, head, p))) for p in now if blob(root, head, p)); goes.update((p, goes.get(p)) for p in now); return sorted(now & set(had))",
+    "old": "        now = sorted(now & set(had))",
+    "new": "        had.update((p, had.get(p) or (\"100644\", blob(root, head, p))) for p in now if blob(root, head, p)); goes.update((p, goes.get(p)) for p in now); now = sorted(now & set(had))",
     "fails": "i_undo_elsewhere:"
   },
   {
@@ -5830,5 +5830,77 @@
     "old": "\"refs/remotes/origin/\" + branch, ours, was, check=False)",
     "new": "\"refs/remotes/origin/\" + branch, \"refs/heads/\" + branch, check=False)",
     "fails": "bc_ask_pushed: a commit made"
+  },
+  {
+    "id": "undo_look_write",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        batch = [p for p in batches.pop(0) if as_found(p)]",
+    "new": "        batch = batches.pop(0)",
+    "fails": "undo_look_write:"
+  },
+  {
+    "id": "undo_look_removal",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if as_found(p):",
+    "new": "        if True:",
+    "fails": "undo_look_removal:"
+  },
+  {
+    "id": "undo_way",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if blocked(p):",
+    "new": "        if False:",
+    "fails": "undo_way_merge:"
+  },
+  {
+    "id": "undo_name",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "and p[:1] != '\"' and p[-1:] != \"\\r\" ",
+    "new": "",
+    "fails": "undo_name:"
+  },
+  {
+    "id": "undo_slow_name",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        files = files[len(ids) + 1:] if r.returncode else []",
+    "new": "        files = []",
+    "fails": "undo_unread_alone:"
+  },
+  {
+    "id": "undo_unread",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            except (NotRun, OSError) as e:  # one that cannot be read keeps no other from being put back",
+    "new": "            except ZeroDivisionError as e:",
+    "fails": "undo_unread:"
+  },
+  {
+    "id": "undo_new_at_once",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                _put_back(root, head, p, None, folders)",
+    "new": "                _put_back(root, head, p, None)",
+    "fails": "undo_new_at_once:"
+  },
+  {
+    "id": "undo_own_step",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            found.update((p, None) for p in batch if _stands(root, p) is None)  # taken away by that call, to be written",
+    "new": "            pass",
+    "fails": "undo_own_step:"
+  },
+  {
+    "id": "undo_own_step_back",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            batches[:0] = [[p] for p in batch if p in still]",
+    "new": "            batches[:0] = [[p] for p in batch]",
+    "fails": "undo_own_step:"
   }
 ]
