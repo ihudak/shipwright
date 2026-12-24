@@ -269,7 +269,14 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
    name, and the clause is left out, the remedy ending at the `/epics` command. Where the folder
    above holds no such `prd.md`, this Epic has no PRD above it to revise,
    which is the shape `/product-workflows:epics <KEY>` reports as `EPICS_EPIC_NOT_UNDER_PRD` where
-   this folder holds an `epic.md` and as `EPICS_NO_PRD` where it holds none, and the remedy is the
+   this folder holds an `epic.md` and as `EPICS_NO_PRD` where it holds none. **Where that folder holds
+   no `prd.md` but its PRD under its pre-rename file name**, by `/product-workflows:update-prd` Phase 0
+   step 4's test (a top-level `<PARENT-KEY>_<slug>.md`, never `<PARENT-KEY>_ARD.md`, `<PARENT-KEY>`
+   being that folder's own `key` or, where it asserts none, this Epic's key less its last segment),
+   the remedy is `workflows-core:addressing` §4.1's *The rename*, every name held to §2's class first
+   as it says, less its `, so nothing places this folder` where §4.1 places the folder, `<the way on>`
+   being `run '/product-workflows:update-prd <PARENT-KEY>'`; no `/create-prd` run is named, since that
+   reads `prd.md` alone and would write a second PRD beside it. Otherwise the remedy is the
    one both stops give: where the folder above is a `PRD-` folder, it is `The PRD folder above it
    holds no PRD yet: author one there with '/product-workflows:create-prd <PARENT-KEY>'.`,
    `<PARENT-KEY>` being that folder's own `key` (where that folder holds a `prd.md` asserting no
