@@ -140,35 +140,36 @@ header, in a quotation or in a list is read by no script: two that differ are a 
   share given in per cent, a sum in developer-days.
 - **Any section arguing in another unit** — section 22 in developer-days against an hours row — is
   multiplied out against the row it feeds.
-- *(Umbrella runs only — the same folder-kind test as check 9.)* Each line of the slices' table is
-  the total row of that slice's landed proposal, figure for figure, with its hours by grade and its
-  tier; no line gives a slice one grade as a whole. The programme's own packages price no work a
-  slice's line holds: a discovery, test or release package that says it stands for the slices' own
-  is a **BLOCKER**. Each deduction names its slice and package, and the deductions from one package
-  together are no more than its hours, nor those from one driver's part of it more than that part.
-  The deductions and the list of shared work answer each other: each ruling that takes hours off has
-  one line for each package it names, with its hours, and each line is one ruling's; else a
-  **BLOCKER**. A requirement a slice no longer builds as it was priced, and that a story of its `prd.md`
-  under `Sources:`
-  still carries has its note under the table; a note without such a story is no finding, since the
-  run read the PRD as it was priced. Every group of shared work the list holds has a ruling, and
-  section 15 says what this reading cannot find (§14). An umbrella has no bridge: its table
-  *Programme* stands in that place.
+- *(Umbrella runs only — the same folder-kind test as check 9.)* Each line of the slices' table is the
+  total row of that slice's landed proposal, figure for figure, with its hours by grade and its tier; no
+  line gives a slice one grade as a whole. The programme's own packages price no work a slice's line
+  holds: a discovery, test or release package that says it stands for the slices' own is a **BLOCKER**.
+  Each deduction names its slice and package, and the deductions from one package together are no more
+  than its hours, nor those from one driver's part of it more than that part. The deductions and the
+  list of shared work answer each other: each ruling that takes hours off has one line for each package
+  it names, with its hours, and each line is one ruling's; else a **BLOCKER**. A requirement a slice no
+  longer builds as it was priced, and that a story of its `prd.md` under `Sources:` still carries has
+  its note under the table. So has each story that section 21 of a slice's proposal maps to a package
+  and its `prd.md` under `Sources:` marks `Withdrawn` or `Superseded by`, where the note under that
+  slice's line names the PRD as moved, unless that line has a note on a requirement the story carries; a
+  note without such a story is no finding, since the run read the PRD as it was priced. Every group of
+  shared work the list holds has a ruling, and section 15 says what this reading cannot find (§14). An
+  umbrella has no bridge: its table *Programme* stands in that place.
 
 A mismatch in any of the above is a **BLOCKER** unless this check itself names it a
 **RECOMMENDATION** (the no-reason band deviation).
 
 ## 3. Stability
 
-No figure in §4 sections 6, 7, 8 or 11 has moved from the anchor revision without a cause named in
-§4 section 23's changelog (§8's stability rule, §12's classification), and no `[WP#n]` or `[ED#n]`
-of the anchor is missing or names something else: one that is gone is marked `Withdrawn` (§4.1), or,
-a driver at tier 1, named as withdrawn in section 4's sentence. Diff every package's Expected hours
-and grade against the anchor; a moved figure with no changelog row, or an id lost or used again, is
-a **BLOCKER**. Where the line reads `--redo`, *worked out again by <the vendor>, which held the
-earlier figure to be wrong* is cause enough. An umbrella has no `[ED#n]` of its own (§14): those of
-one an earlier release wrote are gone with one row of the changelog, and are no lost id. On a first
-revision this check is `N/A`, said as such.
+No figure in §4 sections 6, 7, 8 or 11 has moved from the anchor revision without a cause named in §4
+section 23's changelog (§8's stability rule, §12's classification), and no `[WP#n]` or `[ED#n]` of the
+anchor is missing or names something else: one that is gone is marked `Withdrawn` (§4.1), or, a driver
+at tier 1, named as withdrawn in section 4's sentence. Diff every package's Expected hours and grade
+against the anchor; a moved figure with no changelog row, or an id lost or given to something else, is a
+**BLOCKER**. Where the line reads `--redo`, *worked out again by <the vendor>, which held the earlier
+figure to be wrong* is cause enough. An umbrella has no `[ED#n]` of its own (§14): those of one an
+earlier release wrote are gone with one row of the changelog, and are no lost id. On a first revision
+this check is `N/A`, said as such.
 
 ## 4. Policy
 
@@ -219,26 +220,26 @@ guessed at.
 
 ## 7. Brief agreement, in both directions
 
-Check both directions independently. **Every figure `proposal-brief.md` repeats matches
-`proposal.md` exactly** — the naive baseline, the largest driver's stated share or, on an umbrella, the
-slices' lines of section 4 and the four rows of its table *Programme*, any hours figure; a repeated
-figure that disagrees is a **BLOCKER**.
-**And every item §10's rows require reaches the brief**: every line of the bridge, or on an umbrella the
-slices' lines and the four rows of *Programme*, and the total with its Low and High (row 1), every §12
-correction row, every
-requirement section 20 names as not priced and every gate's unpriced item (§8), every dependency §4
-section 13 records for week 1, and any requirement the register and the grounding findings still
-contradict. An item the proposal carries and the brief omits is the **spine-only brief** §10 calls a
-defect outright, filed as a **BLOCKER** rather than a lesser severity. Where no brief renders at all
-(tier < 2, or `--no-brief` at tier ≥ 2), this check is `N/A`.
+Check both directions independently. **Every figure `proposal-brief.md` repeats matches `proposal.md`
+exactly** — the naive baseline, the largest driver's stated share or, on an umbrella, the slices' lines
+of section 4 and the four rows of its table *Programme*, any hours figure; a repeated figure that
+disagrees is a **BLOCKER**. **And every item §10's rows require reaches the brief**: every line of the
+bridge, or on an umbrella the slices' lines and the four rows of *Programme*, and the total with its Low
+and High (row 1), every §12 correction row, every requirement section 20 names as not priced (on an
+umbrella, each that §10 row 4 names) and every gate's unpriced item (§8), every dependency §4 section 13
+records for week 1, and any requirement the register and the grounding findings still contradict. An
+item the proposal carries and the brief omits is the **spine-only brief** §10 calls a defect outright,
+filed as a **BLOCKER** rather than a lesser severity. Where no brief renders at all (tier < 2, or
+`--no-brief` at tier ≥ 2), this check is `N/A`.
 
 ## 8. Completeness of obligations
 
-Every open `[AS#n]` assumption record, every entry of `interview/customer-questions.md` whose
-question's last `- **State:**` line in its round record reads *held for the customer*, and every
-`conditional` `[CDF#n]` with its `blocked_on`, reaches §4 section 13 (Dependencies) — §8's
-open-items sweep is derived from those records rather than authored, so nothing open may be missing
-from it. An open item on record but absent from section 13 is a **BLOCKER**.
+Every open `[AS#n]` assumption record, every entry of `interview/customer-questions.md` whose question's
+last `- **State:**` line in its round record reads *held for the customer*, and every `conditional`
+`[CDF#n]` with its `blocked_on`, reaches §4 section 13 (Dependencies) — §8's open-items sweep is derived
+from those records rather than authored, so nothing open may be missing from it. An open item on record
+but absent from section 13 is a **BLOCKER**. So is the work section 20 gives to somebody else, where a
+package waits for it and section 13 does not name it.
 
 ## 9. Coverage
 
@@ -285,17 +286,17 @@ reference file's name or the file name of a self-review in either artifact, outs
 without its words where it first stands, or a key that leaves out a kind of id, is a
 **RECOMMENDATION**.
 
-**Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one
-of `prd.md`, a story standing for its criteria, that section 21 maps to no package and section 20
-does not name is a **BLOCKER**, and so is one the baseline shows at 0 hours because it is not priced.
-One that either section names in another form than §4.1's is a **RECOMMENDATION**.
-Section 20's reason names something not yet decided or not yet described that settles whether or how the
+**Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one of
+`prd.md`, a story standing for its criteria, that section 21 maps to no package and section 20 does not
+name is a **BLOCKER**, and so is one the baseline shows at 0 hours because it is not priced. One that
+either section names in another form than §4.1's is a **RECOMMENDATION**. For a live requirement section
+20's reason names something not yet decided or not yet described that settles whether or how the
 requirement is built, or who other than the vendor does the work and where the PRD or a decision says
-so. Any other reason, such as small, unclear in size or new to the team, is a **BLOCKER**, and so is a
-thing the records under `Sources:` settle already, or work they give to nobody else. A requirement a
-line of the bridge prices (§8) stands in section 21 under that line's package and not in section 20, and
-the package is graded Low with a gate naming what is still open; else a **BLOCKER**. So is one that such
-a line and the baseline or a driver both price.
+so. Any other reason for it, such as small, unclear in size or new to the team, is a **BLOCKER**, and so
+is a thing the records under `Sources:` settle already, or work they give to nobody else. A requirement
+a line of the bridge prices (§8) stands in section 21 under that line's package and not in section 20,
+and the package is graded Low with a gate naming what is still open; else a **BLOCKER**. So is one that
+such a line and the baseline or a driver both price.
 
 **Every live success measure is traced** (§4 section 21): on a `PRD-` slice's proposal, every
 `[SM#n]` and `[SMC#n]` in `prd.md` not marked `Superseded by` or `Withdrawn` appears in section 21

@@ -673,7 +673,7 @@ its drivers; a band they no longer allow, with its range; and a driver whose fin
 which is marked `Withdrawn`, its hours staying in its packages as part of the rest (§8).
 
 Execute `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §7. Give each package its `[WP#n]` (§3) from the
-resolved folder's requirement set — its live requirements only, since one marked `Superseded by` or `Withdrawn` is history, not product content (`workflows-core:prd-format` § Changing a requirement), less each that §8's two grounds leave unpriced — and record for each package the delivery seam §7 clusters on —
+resolved folder's requirement set — its live requirements only, since one marked `Superseded by` or `Withdrawn` is history, not product content (`workflows-core:prd-format` § Changing a requirement), less each that §8's two grounds leave unpriced, save one still open that a line of the anchor's bridge prices, under its own id or that of the one it has superseded, whose package stands — and record for each package the delivery seam §7 clusters on —
 what can be built, tested and accepted independently.
 
 1. **The two fixed packages** — a discovery-and-design package first and a test/UAT/release package
@@ -784,11 +784,14 @@ customer and not yet answered cannot vanish between the review package and the p
    `choices: ["Add <the difference> of <date>", "Add <the difference> of <the other date>", "Leave both out"]`
    Where no package fits, or more than one:
    `choices: ["Add it (you'll be prompted for the package)", "Leave it out"]`
-   Added, it takes the place of any other for that package. Where the sum falls below what the drivers
-   put into the package, or below 0, its hours are asked for anew **before `figures` is run**, the
-   drivers staying as they are. A line that prices a requirement is matched by the requirement's id.
-   Where what was open is settled, the run's own hours stand in its place, and the question's own text
-   gives both figures.
+   Added, it takes the place of any other correction of that package, never of a line that prices a
+   requirement. Where the sum falls below what the drivers put into the package, or below 0, its hours
+   are asked for anew **before `figures` is run**, the drivers staying as they are. A line that prices a
+   requirement is matched by the requirement's id, or by the id of the one that has superseded it, which
+   the question's own text then says; added from another copy, it takes the place of any other line for
+   that requirement and stands where it stood there, in a package of its own or in the one that holds
+   the same work. Where what was open is settled, the run's own hours stand in its place, and the
+   question's own text gives both figures.
 
    **Then add the hours up.** Write the baseline, the drivers, the hours and the grades in §4.1's form,
    under a frontmatter that holds `readiness_tier`, to `<the landed copies' directory>/.hours.md` — on a
@@ -799,13 +802,16 @@ customer and not yet answered cannot vanish between the review package and the p
    **Then ask.** Print the hours table, each package's grade with its reason, and the bridge, as they
    will stand in the document, and each live requirement these hours leave out, with its reason (§8):
    `choices: ["Use these hours (Recommended)", "Correct a package (you'll be prompted for the package, its hours and the reason)", "Price a requirement left out (you'll be prompted for the requirement, its hours, its package and the reason)"]`
-   The third stands only where these hours leave one out for something still open.
-   *Use these hours* carries a `description` naming each package with its Expected hours, and the total
-   with its Low and High, and each requirement left out, so that they are in the dialog whether or not
-   they were printed (`workflows-core:epic-picker` *The cap*). The question's own text names each
-   package that carries a correction, and each requirement priced so, with the run's own hours, the
-   difference and its reason, so that it can be kept, changed or taken back, which needs no reason. A
-   typed answer is one of these, or the question is put again.
+   The third stands only where these hours leave one out for something still open. It carries a
+   `description` that names each such requirement and what is open, and says that the hours are the
+   person's own, graded Low, and printed to the customer as set by <the vendor>. Where these hours hold
+   a requirement priced so, *Correct a package* carries one that says that it is changed or taken back
+   there, by its id. *Use these hours* carries a `description` naming each package with its Expected
+   hours, and the total with its Low and High, and each requirement left out, so that they are in the
+   dialog whether or not they were printed (`workflows-core:epic-picker` *The cap*). The question's own
+   text names each package that carries a correction, and each requirement priced so, with the run's own
+   hours, the difference and its reason, so that it can be kept, changed or taken back, which needs no
+   reason. A typed answer is one of these, or the question is put again.
 
    **A correction** names a live `[WP#n]`, its Expected hours as §4.1 writes a figure, and why, in plain
    text. Before it asks, the run says that the document prints the reason, in those words, to the
@@ -822,13 +828,15 @@ customer and not yet answered cannot vanish between the review package and the p
 
    **Price a requirement left out** names one of those the hours leave out for something still open, its
    hours as §4.1 writes a figure and above 0, why, and where it goes: a package of its own, or a live
-   `[WP#n]`. Before it asks, the run says that a package it joins is graded Low as a whole, with the
-   range that gives, and that one of its own leaves the others as they are. The reason is held to what a
+   `[WP#n]`. Before it asks, the run says that a package it joins is graded Low as a whole, its range
+   widening with it, and that one of its own leaves the others as they are. The reason is held to what a
    correction's is. A package of its own takes the next `[WP#n]`, stands before the release package, and
    its roles are asked for; in another the hours split as a correction's do. Its gate names what is
-   still open, and step 5's question is asked of it. §8 says what follows in the bridge and in sections
-   20 and 21. Then show the rows that changed and the bridge's line, and ask again. Such a requirement's
-   hours are changed, or it is taken back, under *Correct a package*, by its id.
+   still open, beside what it names already, and step 5's question is asked of it. §8 says what follows
+   in the bridge and in sections 20 and 21. Then show the rows that changed and the bridge's line, and
+   ask again. Such a requirement's hours are changed, or it is taken back, under *Correct a package*, by
+   its id. In a package of its own a correction of the package is such a change: the line takes the new
+   figure and its reason, and there is no second one.
 
 **No money for human hours, at any tier, under any flag** (§1). Every figure this phase produces is
 hours.
