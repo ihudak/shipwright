@@ -836,8 +836,10 @@ and nothing else changed, the `figures_path` line left out where its bracket say
 `result_path` line left out too — `run-dispatch` adds it, naming the file its `dispatch` returns.
 **Every file the read is handed is named by version**: attach the figures copy,
 `--attach scratch/p3/figures/brd-figures.md`, and `--attach scratch/p3/versions.txt`, a listing
-written directly before each read, one line per file the block hands over — the document, then each
-appendix in the block's order — as `sha256sum -- <its absolute path>` prints it. No prompt names
+written directly before each read, through a quoted here-document, one line per file the block hands
+over — the document, then each appendix in the block's order: its SHA-256 as the copy program printed
+it for that file in Phase 2, or as that program's `hash` prints it — never by another command naming
+the file, whose name is the customer's — two spaces, and its path relative to `brd/`. No prompt names
 that listing: the agent reads the files themselves, and the listing is there so that a source that
 changed between two sessions redoes the read. Where the run folder is unavailable, `result_path` is
 a file `command mktemp` creates (`workflows-core:run-flags` §7), and nothing is saved.
