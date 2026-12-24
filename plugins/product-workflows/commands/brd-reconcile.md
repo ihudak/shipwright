@@ -1468,7 +1468,8 @@ put as *An answer and the answers applied from it* (below) sets out — with:
   — so that confirming the row confirms that mapping;
 - what *Confirm* does beyond freezing it, or that it does nothing more: the question it closes, the
   held questions that fall with a requirement it drops, the `[AS#n]` it settles, the `[VD#n]` it reopens, the requirement whose ledger row and open defects it
-  drops, the earlier answer of theirs it replaces or reopens, or what it undoes (below);
+  drops, the earlier answer of theirs it replaces or reopens, and, where a review taken in after this one
+  gave that answer, that *Confirm* puts the older word over it and *Reject* leaves it, or what it undoes (below);
 - an answer `cites` names, beside it;
 - where a row of it and a row of another decision of this walk cite one another, or one finding, that
   decision, and what each of the two closes: neither stands in for the other;
@@ -1528,7 +1529,7 @@ can tell the reader mapped it to the wrong side.
 
 **An `[AS#n]` row marked `corrected` maps to `not as assumed`**, its `statement` saying what holds instead. **One marked `cannot-say` chooses nothing**: it takes *Ask the customer* with no question put, the walk saying so, and the assumption stays open for the next package.
 
-**A row on a `[BR#n]`, a `[VD#n]` or a missing requirement chooses one of a fixed pair** (`decision-register-format.md` §1), by what it says and never by its marking alone. `not as the package states`: a requirement corrected, dropped, put off, extended or missing, a position rejected. `as the package states`: a row that accepts a `[VD#n]` `standing` names, or one that says of a requirement an earlier record corrects, drops or puts off, or this slice's ledger rejects, that it holds as the inventory words it after all. The question then says what *Confirm* undoes: the record it replaces, and, where that record dropped it and no other answer still withdraws it, that its ledger row and defects are put back (*Put back a withdrawal no answer still stands on*) — or, where the answer to a question that asks about another requirement too dropped it, that this answer is reopened, to be asked again, and the row stays as it reads until then; or, where the delivery side rejected it or the row reads `deferred-to` or `superseded-by`, that the row does not move and a person takes it up. **A row marked `confirmed` on such a requirement is no decision**, unless it says more than that record does: the package it answers ships the register, so it agrees with that record. **Nor is a `withdrawn` one on a requirement this slice's ledger already reads `rejected`**, which agrees too: nothing is asked or frozen, and where the delivery side rejected it the record's `- **Agreed:**` line names it (*Write the reconciliation record*) — save where a `decided` `[CD#n]` on file asks for it to be built: there the row is a decision, `not as the package states`, and replaces that record, or, where that record decides another requirement too, reopens it (*Freeze the customer decisions*, step 3). **A later word on a requirement or a position replaces the whole of the earlier record**, and of an earlier answer of theirs that it supersedes (*Freeze the customer decisions*, step 3). Where that record says something the new row neither repeats nor takes back, the `statement` shown holds both, the question says so and names the record, and the record's rows that say it stand in the `argumentation` before the new ones; an answer that record superseded counts as part of it — save on a `[VD#n]` `standing` names, whose earlier record speaks of a position the team has since decided again.
+**A row on a `[BR#n]`, a `[VD#n]` or a missing requirement chooses one of a fixed pair** (`decision-register-format.md` §1), by what it says and never by its marking alone. `not as the package states`: a requirement corrected, dropped, put off, extended or missing, a position rejected. `as the package states`: a row that accepts a `[VD#n]` `standing` names, or one that says of a requirement an earlier record corrects, drops or puts off, or this slice's ledger rejects, that it holds as the inventory words it after all. The question then says what *Confirm* undoes: the record it replaces, and, where that record dropped it and no other answer still withdraws it, that its ledger row and defects are put back (*Put back a withdrawal no answer still stands on*) — or, where the answer to a question that asks about another requirement that still stands dropped it, that this answer is reopened, to be asked again, and the row stays as it reads until then; or, where the delivery side rejected it or the row reads `deferred-to` or `superseded-by`, that the row does not move and a person takes it up. **A row marked `confirmed` on such a requirement is no decision**, unless it says more than that record does: the package it answers ships the register, so it agrees with that record. **Nor is a `withdrawn` one on a requirement this slice's ledger already reads `rejected`**, which agrees too: nothing is asked or frozen, and where the delivery side rejected it the record's `- **Agreed:**` line names it (*Write the reconciliation record*) — save where a `decided` `[CD#n]` on file asks for it to be built: there the row is a decision, `not as the package states`, and replaces that record, or, where that record decides another requirement too, reopens it (*Freeze the customer decisions*, step 3). **A later word on a requirement or a position replaces the whole of the earlier record**, and of an earlier answer of theirs that it supersedes (*Freeze the customer decisions*, step 3). Where that record says something the new row neither repeats nor takes back, the `statement` shown holds both, the question says so and names the record, and the record's rows that say it stand in the `argumentation` before the new ones; an answer that record superseded counts as part of it — save on a `[VD#n]` `standing` names, whose earlier record speaks of a position the team has since decided again.
 
 What the customer wants is the record's `statement`, one sentence naming the target by its id; for a missing requirement, which has none, it opens `A requirement the package left out: `. The row itself, quoted whole, is its reason (§2 there). So *Correct it* on such a row asks for its `chosen` and its `statement`, this run's own sentence, and never for a reason, and the missing-reason picker is never put on it. *Ask the customer* on it leaves nothing held, and the question says so: no package asks again, and the customer's written reply settles it.
 
@@ -2393,7 +2394,8 @@ qualify: `decision-register-format.md` §10's checks refuse one there.
 
 **What "frozen" means, exactly.** A `[CD#n]` written `decided` leaves that status only through
 §4's two admitted causes — a new grounding finding, or a later incoming customer decision that
-contradicts or constrains it — or through supersession by a later answer to its own question (§4;
+contradicts or constrains it — or through supersession by a later answer to its own question, or by the customer's later word on the
+requirement it speaks of (§4;
 step 3 below), each recorded with its cause. This command is one of those causes for *other*
 decisions and is never a cause for the record it has just written: a run does not reopen its own
 freeze.
@@ -2540,7 +2542,7 @@ Then, in the same phase and from the same confirmed set:
      one named on the answered entry's `- **Re-puts:**` line is re-decided in place** (below); one
      the answered entry does not name that way — a corrected resend of the review that first
      answered it — is replaced by the new answer and takes the first bullet. Where the answer
-     contradicts or constrains any of the three without replacing it, its `status` does not move —
+     contradicts or constrains any of the three without replacing it, its `status` does not move, save on a drop (below) —
      `superseded` would record an answer to its question that nobody gave (§3) — and it is named,
      with the constraining `[CD#n]`, under *what still needs a human*. One the rule wrote
      `conditional_on` its prerequisite is `decided` and takes either bullet.
@@ -2554,9 +2556,11 @@ Then, in the same phase and from the same confirmed set:
    Where the new record stands on a `[BR#n]`, or answers a question by dropping a requirement, each earlier
    `decided` `[CD#n]` that it contradicts there, and, on a drop, each that speaks of the requirement and
    reads `decided`, `open` or `reopened`, is `superseded` by it where the entry that one answered asks about
-   that requirement and no other, by the round record's headings: the customer has said
+   that requirement and no other that still stands, by the round record's headings, one the customer has
+   dropped in this run or before standing no longer (*Resolve the defects the review settled*), or where it
+   answered none and stands on that `[BR#n]` itself: the customer has said
    what they want, and a reopened record is put to them once more. One whose entry asks about another
-   requirement too takes the second bullet. Where this run also answers that entry, its answer decides the
+   requirement that still stands takes the second bullet. Where this run also answers that entry, its answer decides the
    record.
 
    Say which, per record, in the reconciliation record — superseded, reopened, or left at its status
@@ -3138,14 +3142,17 @@ stands — a later answer settles it by step 1 — and the reconciliation record
 still needs a human*: its requirement was withdrawn while its record still stands, whatever that
 record's status, and whether it still means anything is a person's call, not this step's.
 
-**A held question falls with its requirement too, with or without a defect line.** Where the customer
-has dropped every row its round-record headings hold, its own and that of each question merged into it,
-and no record of its own still reads `decided`, `open` or `reopened`, the entry closes in the same way,
+**A held question falls with its requirement too, with or without a defect line.** Where it asks
+about at least one requirement and the customer has dropped every one it asks about — each row its
+round-record headings hold, its own and that of each question merged into it, each its
+`- **Rejected row:**` lines name, and each that a defect on its `- **Requirement defect:**` lines is raised
+on — and no record of its own — the one frozen against it, or the one its `- **Re-puts:**` line names, read
+itself and never its successor — still reads `decided`, `open` or `reopened`, the entry closes in the same way,
 written `answered by the customer — nothing frozen: its requirement <[BR#n], …> was withdrawn`, with
 `by <SLICE-KEY>/[CD#n]` where a record of this run dropped it. **They have dropped a requirement** where
 this slice's ledger reads `rejected: <SLICE-KEY>/[CD#n]` for it, or `rejected: [DEF#n]` with that entry
-raised on it and resolved `withdrawn`, as this run leaves both. One whose headings hold any other row stays
-held, that part of it still being asked.
+raised on it and resolved `withdrawn`, as this run leaves both. One that asks about any other, or about none,
+stays held, that part of it still being asked.
 
 **Then, in the same step, hold again every question that closed so and carries a defect `open`
 again.** On every run, an entry of this slice's question set takes `- **State:** held for the
@@ -3158,8 +3165,8 @@ last line in the round record and in `interview/customer-questions.md` alike, wh
   `open` once this phase's writes land — the defects the new line names.
 
 **One closed for its requirement is held again too**, where its last state opens `- **State:** answered by
-the customer — nothing frozen: its requirement [` and the customer has no longer dropped every row its
-headings hold: its line reads `held again: its requirement <[BR#n], …> was put back`.
+the customer — nothing frozen: its requirement [` and the customer has no longer dropped every
+requirement it asks about: its line reads `held again: its requirement <[BR#n], …> was put back`.
 
 Its question applies again, and holding it asks the customer nothing twice: no record answers it,
 since the `nothing frozen` line starts no chain. Its round is open again — the questions'
@@ -3387,7 +3394,8 @@ side made stays true (`coverage-ledger-format.md` §3).
 6. **Write `customer-amended` and `resolved-by`** as the rules above give them, and, for each defect
    this run put back that none of its own records settles, `resolved-by: <SLICE-KEY>/[CD#m]`,
    `[CD#m]` the first in target order (above) of the `[CD#n]` records in this slice's `decisions.md` reading `decided`
-   whose `settles` names it — a record the Reopen line's second slot names, a superseding one or a
+   whose `settles` names it, or that replaced one whose `settles` does, as the customer's own word on the
+   requirement (*Freeze the customer decisions*, step 3) — a record the Reopen line's second slot names, a superseding one or a
    ground re-decided, completed or reverted that now reads `decided`, or any other — on every write
    of a put-back, the first and a retry alike, whoever moved the ground. Where none settles it, it
    stays `open` for the last step.
@@ -4490,7 +4498,7 @@ changed, why, which ids, and what still needs a human:
   run carries,
   a refused correction to an effort proposal with the proposal re-run the *Apply the
   required corrections* phase names as its fix; each challenge to a finding, or to a passage that is no `[VD#n]` and no `[CDF#n]`, one whose row a decision
-  holds too included, with the customer's words and, for one to a code or a
+  holds too included, save one a pass over this review records as upheld, with the customer's words and, for one to a code or a
   design claim, `/prd-ground` as the run that derives it again; what the review leaves to the delivery team
   to propose, in its words — beside a `none` in its section 10, or in its section 6; each row on a `[BR#n]`, a `[VD#n]` or a requirement already taken in sent back, with the customer's
   words, which their written reply settles; a `not-approved` verdict and each blocker, with its words on
@@ -4739,7 +4747,7 @@ reads off the files as it leaves them, rather than a judgement:
 | an entry of this slice's `code-defect-log.md` is **flagged** by a record in this folder and no round record has answered the flag (`code-defect-log-format.md` §7) — a code defect the customer's review disputes, among them | the team has not answered; `/product-workflows:brd-interview` puts the entry again |
 | the operator **sent back** a row on a `[BR#n]`, a `[VD#n]` or a requirement already taken in | no question holds it, so no package asks again; the customer's written reply settles it, taken in by this command |
 | a requirement the customer calls missing was **recorded for a human** | the PRD would leave it out; this command, run again on the same review, puts it again, to take in or reject |
-| section 2 reads **`not-approved`**, or the review names a **blocker** (`blockers`), and no later pass here is over a review that approves, with or without required changes, and names none — on a run that takes up a finished pass, as that pass's record gives them, and none where it says nothing of them, which the run says | nothing in the plugin clears it; the customer does, in a written reply that says they approve, taken in by this command, or in the review of another package (`/product-workflows:brd-package <BRD-KEY>`). Print the row's own words on what would clear it and who clears it |
+| section 2 reads **`not-approved`**, or the review names a **blocker** (`blockers`), and no pass opened after the first over this review is over one that approves, with or without required changes, and names none — on a run that takes up a finished pass, as that pass's record gives them, and none where it says nothing of them, which the run says | nothing in the plugin clears it; the customer does, in a written reply that says they approve, taken in by this command, or in the review of another package (`/product-workflows:brd-package <BRD-KEY>`). Print the row's own words on what would clear it and who clears it |
 | a requirement this slice claims whose row reads `rejected`, `superseded-by` or `deferred-to`, and that the customer's latest `decided` word asks to have built (`/product-workflows:brd-package`, *Part 6 — Review scope*, says which word is the latest) | the PRD is authored from the register, so it would build what the ledger says we do not; a person settles it: the row set to `covered-here` and landed, or the customer's agreement in a later review |
 
 **What a later run sees of these.** One over any file reads the reopened records, the held questions,
@@ -4748,7 +4756,7 @@ review: over another file it does not know of them, and `/product-workflows:crea
 stopped by nothing. So, beside either list, name each earlier pass over another file whose record holds a
 challenged finding, an answer or a row sent back, a missing requirement recorded for a human, a `not-approved` verdict
 or a blocker, each in that record's words, and say that this run did not read whether it is settled — save
-a row whose target a later pass froze a record on, and a verdict or a blocker a later review approved past,
+a challenge a pass over that review records as upheld, a row whose target a later pass froze a record on, and a verdict or a blocker a later review approved past,
 as the table reads it.
 
 **A `[CD#n]` the will-change rule held open fires none of the first three, and that is
@@ -5049,7 +5057,7 @@ recorded-not-written has no such line, since nothing was reopened there yet.
 Say plainly what remains, per `Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, the *PM — the BRD-to-PRD route* lane — names only,
 never behaviour a command of its own owns: a `[C]` the review did not answer — in contract mode, one no confirmed answer closed — keeps its round open and
 travels in the next package, unless a contract document the customer issued or signed already answers it and a contract-mode run records that answer, save one whose question stopped applying and which had no record of
-its own, which this run closed — and one this run held again, a defect of it put back, travels in
+its own, which this run closed — and one this run held again, a defect or a requirement of it put back, travels in
 the next package too, its round open again, as does every round open only by questions held for the
 customer; a round left open on a question the package's rounds gate refuses — a `[V]` whose wait on
 the customer is over among them — is settled by `/product-workflows:brd-interview <BRD-KEY><round-flag>`;
@@ -5152,7 +5160,7 @@ id or heading, with `/product-workflows:brd-interview` as the run that removes i
 carried `unmatched` because it cited one; **every `[CD#n]` frozen**, with what it answers and its
 status — naming, for each the will-change rule bound, the `conditional_on` it wrote or that it held
 the record open; each requirement taken in that no `[BR#n]` holds, with that it is checked against no
-code and counted by nothing that counts rows; each requirement its `- **Agreed:**` line names; every candidate rejected or sent back to the customer with its reason, and every candidate
+code and counted by nothing that counts rows; each requirement its `- **Agreed:**` line names; each challenge answered as upheld; every candidate rejected or sent back to the customer with its reason, and every candidate
 the operator re-pointed onto another target, with the target the reader returned; every unfinished
 pass this run adopted, by file and heading, with every record adopted from it and every listed entry
 it had not written (*Confirm every candidate*), and every defect-log cell it found at an earlier

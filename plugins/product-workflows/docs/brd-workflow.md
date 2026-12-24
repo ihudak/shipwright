@@ -321,7 +321,7 @@ never reaches this phase at all: `/brd-reconcile` refuses a resolved root at its
 That phase then decides whether the slice can advance: a decision that reads `reopened`, a `[C]` still held for the
 customer or an answer or a row sent back, a finding in dispute, a flagged code defect no round has answered, a missing requirement
 recorded for a person, a `not-approved` verdict or a blocker, a requirement the customer wants and the ledger does not
-build, a dependent it could only record, or — on a `--contract` run that froze an answer — something left for [`/brd-package`](commands/brd-package.md) to send each drops the three advance options:
+build, a dependent it could only record, a round left open on a question `/brd-package` would refuse, or — on a `--contract` run that froze an answer — something left for [`/brd-package`](commands/brd-package.md) to send each drops the three advance options:
 a `reopened` record may not be consumed downstream and all three consume the register, a
 dependent recorded-not-written still reads a position the customer has since settled, and an answer recorded from a contract document reaches the customer only in the register a package carries. On an advancing slice run, each of the three carries two further conditions.
 **The first of them is the slice's ledger tests**: the reconciled ledger leaves no row the slice claims

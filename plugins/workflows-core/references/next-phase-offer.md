@@ -230,7 +230,8 @@ array carries every option.
   (PM), `/product-workflows:create-ard <BRD-KEY>` (PA, optional) and `/product-workflows:specify <BRD-KEY>`
   (PE), on the conditions `/product-workflows:brd-reconcile`'s advancing list applies, stated in this
   lane's `/product-workflows:brd-reconcile` bullet — all three where the slice passes its ledger
-  tests and *The landed condition* holds, save `/product-workflows:create-prd` where it holds on a
+  tests and *The landed condition* holds, and not where the customer's latest decision asks for a requirement
+  the ledger does not build, save `/product-workflows:create-prd` where it holds on a
   `prd.md` the slice holds. Here the slice's ledger tests
   reduce to PRD-eligibility: `/product-workflows:brd-interview`'s own Phase 0 refuses a slice with a
   row still `unallocated`, so the `covered-here` test is what its offer has left to read
