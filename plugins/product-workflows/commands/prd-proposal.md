@@ -457,7 +457,7 @@ client:
   name: ""
 engagement_model: time-and-material   # or fixed-price
 roles:
-  - { id: tl, title: "Tech Lead / Architect", part_time: true }
+  - { id: tl, title: "Tech Lead / Architect", count: 1, share: 0.5, part_time: true }
   - { id: be, title: "Backend Engineer",       count: 2 }
   # ...the operator's own team shape; the plugin ships generic titles only
 productivity:
@@ -485,6 +485,12 @@ calendar:
   `choices: ["Use it as shown (Recommended)", "Correct a field (you'll be prompted)", "Re-grill the whole profile"]`, *Use it as shown* carrying a `description` naming each field of the profile with its value, so the basis the proposal prices against is named in the dialog whether or not it was printed (`workflows-core:epic-picker` *The cap*) —
   *Correct a field* asks in plain text which field to correct and its new value.
 - **`--profile`** — re-grill it in full regardless of what is on disk, then continue the run.
+
+**A part-time role states its `share`**, the part of a full week it works, a number above 0 and up to 1:
+the weeks cannot be worked out without it (§8). Where a profile on disk marks a role `part_time` and
+gives none, ask for it in plain text first, write it, and show the profile back with it; that corrects
+the profile, with what the paragraph below says of a correction. **An `id` heads a column of the
+tables**, so it holds only the characters §4.1 allows there; ask for another where it does not.
 
 **A profile correction reaches every proposal in the specs repository.** The profile is one file for
 all of them (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.1), so a corrected field or a
@@ -524,22 +530,24 @@ the value is not read.
 Phase 3 reads the folder (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.4):
 
 ```bash
-rec=$(command mktemp -t proposal-record-XXXXXX) && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" record --specs "$SPECS_PATH" --folder "<the resolved folder's absolute path>" --baseline "<the --baseline path, absolute>" --ref "<the commit Phase 0 step 6's land printed>" > "$rec" && echo "$rec"
+rec="<the landed copies' directory>/.proposal-record" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" record --specs "$SPECS_PATH" --folder "<the resolved folder's absolute path>" --baseline "<the --baseline path, absolute>" --ref "<the commit Phase 0 step 6's land printed>" > "$rec" && echo "$rec"
 ```
 
 `--baseline` is omitted where `--baseline` was not given: the record then holds no prior estimate.
 `--ref` is omitted on a specs tree that is no git repository, where step 6 ran no `land`: the record
 then holds the folder's inputs as they stand.
 
-It prints the record file's path — a temp file, never inside a repository. **Note that path and
-write it out wherever a later phase names the record file**: a shell variable does not survive from
-one tool call to the next. Phase 7 stamps that file and Phase 9 re-stamps it. **Every path handed to the script is absolute** — the run's working directory is not the specs
+It prints the record file's path, inside the landed copies' directory (Phase 0 step 6), which goes with
+that directory. On a specs tree that is no git repository, where no such directory was made, the line
+opens `rec=$(command mktemp -t proposal-record-XXXXXX)` instead, and Phase 10 removes the file. **Note
+that path and write it out wherever a later phase names the record file**: a shell variable does not
+survive from one tool call to the next. Phase 7 stamps that file and Phase 9 re-stamps it. **Every path handed to the script is absolute** — the run's working directory is not the specs
 repository, and a relative path stops the run.
 **Never compute, copy or edit an id yourself** — the script enumerates §15.1's input set as that
 commit holds it, takes each one's id there — the profile's and the baseline's from the files where
 they stand — and sorts the block, so the record names exactly the copies this run reads. Where the command fails — any non-zero exit —
 stop with the script's stderr, or the shell's, after the colon:
-`PRD_PROPOSAL_RECORD_FAILED: <the cause> — a proposal that cannot record what it priced can never be told current or stale. Fix the cause and re-run.`
+`PRD_PROPOSAL_RECORD_FAILED: <the cause> — a proposal whose inputs cannot be recorded, or whose figures cannot be added up, is not handed off. Fix the cause and re-run.`
 
 ---
 
@@ -646,7 +654,8 @@ a rejection is a decision, and a reader of the final report is entitled to see w
 ## Phase 5 — Derive the cost drivers
 
 **Compute and print the naive baseline first, at every tier** — §8 fixes what it is and why it comes
-before the drivers. It renders as §4's section 3.
+before the drivers. It renders as §4's section 3. Both this phase's tables take §4.1's form, and the
+bridge under the drivers takes §8's.
 
 Then mint `[ED#n]` contiguously. **Every driver cites evidence from §8's closed set of three classes**,
 each resolving to a record an independent reader can open on the default branch — a verified
@@ -674,22 +683,20 @@ review package and the proposal.
 
 ## Phase 6 — Hours, confidence and the range
 
-1. **Hours per package and role** (§8) — derived from the requirement count and kind inside the
-   package, the drivers touching it, and the profile's `productivity.basis` and
-   `hours_per_developer_day`. The output is §4's section 6: a **`[WP#n]` × role grid carrying an
-   Expected, a Low and a High total column per package, plus a totals row and a totals column** — the
-   shape the reviewer's arithmetic check reconciles in both directions, so it is rendered even where a
-   role contributes zero to a package.
+1. **Hours per package and role** (§8): the three parts, and the bridge they make. The output is §4's
+   section 6 in §4.1's form, rendered even where a role contributes zero to a package.
 2. **QA effort** is sized from the authored test-case count in the landed `specification.md` at tier 4 and from a stated ratio below
    it, **and the document says which of the two it used** (§8) — a ratio silently replaced by a count
    is a change of basis a reader is entitled to see.
 3. **Confidence, per package, with a stated reason** (§6), capped by the tier Phase 3 printed. The
    band about the expected figure is §6's default for the grade; the low and high figures describe a
-   **credible range rather than best and worst cases**, and the document says so in as many words.
+   **credible range rather than best and worst cases**, and the document says so in as many words. Each Low and
+   High is its Expected by its band, halves up to one decimal (§4.1); Phase 9's `figures` prints the
+   right figure for any that is off, and that one is copied, §4.1's decimal added.
 4. **Any deviation from the default band — in either direction — carries a stated reason in the
-   confidence section** (§6). Widening and narrowing are treated alike. §6 owns the two severities,
-   the precision the Low and High figures are rendered at, and the tolerance the reviewer applies to
-   them; this phase's job is to compute the default, record the deviation, and record its reason.
+   confidence section** (§6). Widening and narrowing are treated alike. §6 owns the two severities and
+   the precision the Low and High figures are rendered at; this phase's job is to compute the default,
+   record the deviation, and record its reason.
 5. **A package graded Low carries a declared re-estimate gate naming its trigger event** — a profiling
    result, an arriving decision, a load measurement (§8), rendered as §4's section 8. Declaring the
    gate is mandatory at Low; **the no-hours commitment is not**, and it belongs to a particular gate
@@ -699,6 +706,21 @@ review package and the proposal.
    changelog then names the cause of every figure that moved. **`--redo` discards the anchor** — say
    so in the report when it was given, because a run that discarded the anchor and a run that never
    had one are otherwise indistinguishable in the output.
+7. **Show the hours once, before either document is written** (§8). Print the hours table, each package's
+   grade with its reason, and the bridge, as they will stand in the document. Then ask:
+   `choices: ["Use these hours (Recommended)", "Correct a package (you'll be prompted for the package, its hours and the reason)"]`
+   *Use these hours* carries a `description` naming each package with its Expected hours, and the total
+   with its Low and High, so the figures are in the dialog whether or not they were printed
+   (`workflows-core:epic-picker` *The cap*). A correction names a live `[WP#n]`, its Expected hours as
+   §4.1 writes a figure, and why, in plain text. Without a reason it is asked for again, and so are hours
+   below what the drivers put into that package, those drivers named. The hours split over the roles in
+   the proportion the package has now, the role with the most taking what the rounding leaves, unless the
+   operator says which role takes them, which is asked where the package has no hours now. Low and High
+   follow from the package's band. The bridge holds one line for each corrected package, its hours
+   counted from the run's own, and none once they are the run's own again. Show the rows that changed and
+   ask again, until the hours are used. A typed answer is one of the two, or the question is put again.
+   On a re-run a correction the prior revision carries is in the table already, and its line of the
+   bridge says so.
 
 **No money for human hours, at any tier, under any flag** (§1). Every figure this phase produces is
 hours.
@@ -735,7 +757,8 @@ Three things the section list makes easy to get wrong, each stated because §4 n
 executes them:
 
 - **Section 15 is not section 20** — §9 states what separates them and what conflating them costs.
-- **Section 11's indicative schedule carries peak concurrency, never a sum of FTEs** (§4).
+- **Section 11's indicative schedule carries peak concurrency, never a sum of FTEs** (§4). Its weeks
+  follow from the hours (§8).
 - **Section 21 cites a requirement in the form the source artifact carries it** (§11), because a
   proposal is read by the **customer**, who wrote those identifiers in their own document in their own
   form. The `[WP#n]` and `[ED#n]` namespaces this run mints are the plugin's own and stay bracketed. A
@@ -810,6 +833,29 @@ file describes the archived revision and not this one.
    fresh hash. **Decision attribution is checked here too** (§8): for every `[VD#n]` and `[CD#n]`
    either artifact cites, read the sentence citing it, and inline-fix any that names the customer as
    the decider of a `[VD#n]` or the delivery team as the decider of a `[CD#n]`.
+
+   **The tables are added up here too** (§4.1):
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the resolved folder's absolute path>/proposal.md" --hours-per-week "<the profile's calendar.hours_per_week>"
+   ```
+
+   An entry of `unread` is a table that is not in §4.1's form: write it so. An entry of `mismatches` is
+   put right in the total, never in a cell it adds up; a Low, a High, a range or an FTE that is not what
+   its own hours give takes the `computed` figure. Put right the entries that name a row first and run it
+   again; a `Total` entry is put right once no entry names a row of its table. **An entry whose
+   `computed` is null gives no figure to copy**, and its `what` says which two things disagree. The weeks
+   follow from the hours (§8): where they give a role other hours than the hours table, the weeks' cells
+   are put right, with their FTEs and sums, never the hours table. A driver on a package that is
+   withdrawn or not there moves to the package that holds its work, or is withdrawn. Drivers that put
+   more into a package than it holds are estimated again, or the package is, save one whose hours the
+   operator set. A package, or a `Withdrawn`, that stands in one table alone goes into the other. At tier 1 the table of drivers is taken out. An
+   entry of `deviations` needs its reason in section 7, and one that is `narrower_than_allowed` is graded
+   lower or widened, save a High package whose reason says that it is time-boxed. A figure put right is
+   put right wherever either artifact repeats it, the bridge (§8) among them. Run it again until `unread`
+   and `mismatches` are empty. This is no advisory finding: **the run does not go on to the review, nor
+   hand off, while either holds an entry.** The call failing — any non-zero exit — stops the run with
+   `PRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 2. **The review gate.** Dispatch `proposal-reviewer` (Opus, frontmatter-pinned; recorded as `review_model`, no override unless §10 enforces a model):
 
    → Agent (subagent_type: "product-workflows:proposal-reviewer", model: `<review_model — §2 Opus chain, equal to proposal-reviewer's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
@@ -859,7 +905,9 @@ file describes the archived revision and not this one.
 
 **After the last inline edit to `proposal.md` — a triage fix, or an edit a later prompt asked for —
 run Phase 7's `stamp` once more** with the same record file, so no edit carries a damaged record into the
-handoff; `{"written": true}` there is reported beside the edit that caused it. **After the last
+handoff; `{"written": true}` there is reported beside the edit that caused it. **Before that stamp run
+step 1's `figures` once more, by the same rule**: a figure an edit left wrong is put right and named in
+the final report, and Phase 10 is not reached while one disagrees. **After the last
 inline edit to either artifact — `proposal.md` or `proposal-brief.md` — re-run step 1's
 decision-attribution check too**, over every sentence an inline edit wrote or changed in either
 artifact — an edit made after the review is read by no reviewer, so this is the only check it gets.
@@ -884,7 +932,8 @@ removes it.
 **First — once the unspent re-review offer Phase 9 names is settled, taken, declined or never made,
 any re-review it dispatched triaged, and every edit Phase 9's reviews led to applied — remove the
 landed copies' directory** (Phase 0 step 6), `command rm -rf -- "<the path mktemp printed>"`: no
-step from here on reads a copy. On a specs tree that is no git repository step 6 made none.
+step from here on reads a copy. On a specs tree that is no git repository step 6 made none: there, remove
+the record file Phase 2 made, `command rm -f -- "<the path it printed>"`.
 
 Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
 
@@ -1078,7 +1127,10 @@ re-estimate gate, and which of those gates the operator attached the no-implemen
 commitment to; the `[ED#n]` count by evidence class, and **every candidate driver dropped for want of
 a citation, by its intended subject** — so an empty driver table can be told from an unrun derivation;
 every band that deviates from §6's default for its grade, with the direction and the recorded reason;
-which QA sizing basis was used (authored test-case count, or a stated ratio); every defect candidate
+which QA sizing basis was used (authored test-case count, or a stated ratio);
+every package the operator corrected, from what to what and why, or that the hours were used as shown;
+that `figures` found nothing in disagreement on its last run, and each figure the run put right on an
+earlier one; every defect candidate
 confirmed and every one rejected, by source; whether a naive baseline was computed (it always is) and
 what it came to; **whether a rationale brief was rendered and, when it was not, which of the two
 reasons applied** — the tier, or `--no-brief` — and, where a prior brief is left standing beside a

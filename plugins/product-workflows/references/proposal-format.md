@@ -398,8 +398,8 @@ known, it reads *not evidenced*. The hours are the run's own estimate on the pro
 basis: no rate per requirement stands behind them. **Section 4 prints the bridge under the drivers**: the
 baseline, the drivers' total, the rest with what it is, and the Expected total. The three add up to it.
 
-**The operator may correct a package's hours where they are shown, once in a run and before anything is
-written** (`commands/prd-proposal.md` Phase 6). A corrected figure is the one figure here that is not the
+**The operator may correct a package's hours where they are shown, once in a run and before either document
+is written** (`commands/prd-proposal.md` Phase 6). A corrected figure is the one figure here that is not the
 run's own, so the bridge names it on a line of its own, added to the three:
 `Set by <the vendor>: [WP#n] <+ or − hours> — <the reason>`. The package's Low and High follow from its
 band. A re-run carries the correction forward with the package until the operator takes it back.
@@ -780,7 +780,7 @@ A caller treats any non-zero exit as could-not-run: a `python3` a signal kills m
 ### 15.4 When the ids are taken
 
 **Once, when pricing begins, and never again for the same proposal.** `record` writes the block to a
-temp file (`command mktemp`, never inside a repository) — `/prd-proposal` at the end of Phase 2, once
+temporary file, never inside a repository — `/prd-proposal` at the end of Phase 2, once
 the profile is settled and before Phase 3 reads the landed copies; `/brd-proposal` at the end of
 Phase 5, once the walk has settled which slices are excluded and the profile is settled, and before
 Phase 6 reads a slice's figures — each at the commit its landed copies came from, so the record names
