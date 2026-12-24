@@ -161,11 +161,12 @@ A mismatch in any of the above is a **BLOCKER** unless this check itself names i
 
 No figure in §4 sections 6, 7, 8 or 11 has moved from the anchor revision without a cause named in
 §4 section 23's changelog (§8's stability rule, §12's classification), and no `[WP#n]` or `[ED#n]`
-of the anchor is missing or names something else: one that is gone is marked `Withdrawn` (§4.1).
-Diff every package's Expected hours and grade against the anchor; a moved figure with no changelog
-row, or an id lost or used again, is a **BLOCKER**. Where the line reads `--redo`, *worked out again
-at the operator's word* is cause enough. An umbrella has no `[ED#n]` of its own (§14): those of one
-an earlier release wrote are gone with one row of the changelog, and are no lost id. On a first
+of the anchor is missing or names something else: one that is gone is marked `Withdrawn` (§4.1), or,
+a driver at tier 1, named as withdrawn in section 4's sentence. Diff every package's Expected hours
+and grade against the anchor; a moved figure with no changelog row, or an id lost or used again, is
+a **BLOCKER**. Where the line reads `--redo`, *worked out again by <the vendor>, which held the
+earlier figure to be wrong* is cause enough. An umbrella has no `[ED#n]` of its own (§14): those of
+one an earlier release wrote are gone with one row of the changelog, and are no lost id. On a first
 revision this check is `N/A`, said as such.
 
 ## 4. Policy
@@ -219,13 +220,14 @@ guessed at.
 
 Check both directions independently. **Every figure `proposal-brief.md` repeats matches
 `proposal.md` exactly** — the naive baseline, the largest driver's stated share or, on an umbrella,
-the slices' lines of section 4, any hours figure; a
-repeated figure that disagrees is a **BLOCKER**. **And every item §10's rows 2–6 require reaches the
-brief**: every §12 correction row, every re-estimate gate's deliberately-unpriced item (§8), every
-dependency §4 section 13 records for week 1, and any requirement the register and the grounding
-findings still contradict. An item the proposal carries and the brief omits is the **spine-only
-brief** §10 calls a defect outright, filed as a **BLOCKER** rather than a lesser severity. Where no
-brief renders at all (tier < 2, or `--no-brief` at tier ≥ 2), this check is `N/A`.
+the slices' lines of section 4, any hours figure; a repeated figure that disagrees is a **BLOCKER**.
+**And every item §10's rows require reaches the brief**: every line of the bridge, or on an umbrella
+the slices' lines, and the total with its Low and High (row 1), every §12 correction row, every
+requirement section 20 names as not priced and every gate's unpriced item (§8), every dependency §4
+section 13 records for week 1, and any requirement the register and the grounding findings still
+contradict. An item the proposal carries and the brief omits is the **spine-only brief** §10 calls a
+defect outright, filed as a **BLOCKER** rather than a lesser severity. Where no brief renders at all
+(tier < 2, or `--no-brief` at tier ≥ 2), this check is `N/A`.
 
 ## 8. Completeness of obligations
 
@@ -273,10 +275,11 @@ plugin's own bracketed form is a **BLOCKER**. `[WP#n]` and `[ED#n]` are the plug
 namespaces (§3) and this direction test does not apply to them: either one rendered in any form but
 the bracketed one is a **BLOCKER** on its own, regardless of what any source artifact does.
 
-**The customer can read it** (§11): a command, a plugin's name, a `§`, a reference file's name or
-the file name of a self-review in either artifact, outside the `priced-against` comment, is a
-**BLOCKER**; one of the words §11's table replaces, an id cited without its words where it first
-stands, or a key that leaves out a kind of id, is a **RECOMMENDATION**.
+**The customer can read it** (§11): a command, a plugin's name, an environment variable, a `§`, a
+reference file's name or the file name of a self-review in either artifact, outside the
+`priced-against` comment, is a **BLOCKER**; one of the words §11's table replaces, an id cited
+without its words where it first stands, or a key that leaves out a kind of id, is a
+**RECOMMENDATION**.
 
 **Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one
 of `prd.md`, a story standing for its criteria, that section 21 maps to no package and section 20

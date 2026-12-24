@@ -49,7 +49,7 @@ flowchart TD
 
 Two subagents are dispatched: `proposal-reviewer` (Phase 9, Opus-pinned) and `workflows-core:impl-maintenance` (Phase 12, session lessons-learned). Both artifacts are authored inline, on the session's own model, rather than through a delegated writer — the authoring *is* this command's purpose, and a handoff to a writer would only add a place for the resolved data set to be lost between derivation and rendering.
 
-Before it writes either document, the run shows you the hours by package and role once, and asks whether to use them or to correct a package; the script has added the sums up by then. A correction needs a reason, which the document prints to the customer in your words, and a later run shows you each correction it carries, to keep, change or take back. For each package graded Low it also asks whether to promise that no implementation hours are spent before its re-estimate.
+Before it writes either document, the run shows you the hours by package and role once, and asks whether to use them or to correct a package; the script has added the sums up by then. A correction needs a reason, which the document prints to the customer in your words, and a later run shows you each correction it carries, to keep, change or take back. One you made in a version the customer never got is put to you again, and added only if you say so. Requirements the hours leave out are named beside them. For each package graded Low it also asks whether to promise that no implementation hours are spent before its re-estimate.
 
 ## What it needs
 

@@ -122,9 +122,9 @@ tier, and a section with nothing to say says so rather than being omitted.
 | 3 | The naive baseline | §8 — mandatory at every tier, and printed before the drivers, its table as §4.1 fixes it |
 | 4 | Cost drivers | the `[ED#n]` table, as §4.1 fixes it; at tier 1, in its place, an explicit statement that the drivers are **not known** — **and under the table, or under that statement, the bridge (§8)**; an umbrella's is one line for each slice, and no bridge (§14) |
 | 5 | Work packages | the `[WP#n]` set — §7, each with its share of the naive baseline in hours (§8); the shares add up to it; an umbrella's own packages have none, and each says what it rests on (§14) |
-| 6 | Hours by package and role | the `[WP#n]` × role grid, carrying an **Expected**, a **Low** and a **High** total column per package plus a totals row and a totals column — the shape the arithmetic check reconciles in both directions, its table as §4.1 fixes it |
+| 6 | Hours by package and role | the `[WP#n]` × role grid, carrying an **Expected**, a **Low** and a **High** total column per package plus a totals row and a totals column — the shape the arithmetic check reconciles in both directions, its table as §4.1 fixes it; and one sentence that the hours are <the vendor>'s own estimate, made package by package, with no fixed rate per requirement |
 | 7 | Confidence and range | per package, with a stated reason (§6), its table as §4.1 fixes it |
-| 8 | Re-estimate gates | one row per `[WP#n]` carrying one, with its trigger event — **and, at tier 1, the document-level row §5 fixes wherever §5's bullets write a gate at all**, in the same table, naming the document where a per-package row names its `[WP#n]`. Where §5 writes none, the section says why rather than leaving the tier-1 cap unexplained |
+| 8 | Re-estimate gates | one row per `[WP#n]` carrying one, with its trigger event, one for each requirement not priced that a gate will price (§8), naming the requirement — **and, at tier 1, the document-level row §5 fixes wherever §5's bullets write a gate at all**, in the same table, naming the document where a per-package row names its `[WP#n]`. Where §5 writes none, the section says why rather than leaving the tier-1 cap unexplained |
 | 9 | Delivery approach | how the packages sequence into deliverable increments |
 | 10 | Team composition | roles and counts, from the profile |
 | 11 | Indicative schedule | with peak concurrency, never a sum of FTEs; its table as §4.1 fixes it, its weeks as §8 reaches them |
@@ -175,7 +175,11 @@ letter, and one table of each in the document. Every other table is the run's ow
   `<br>`, one space on each side.
 - **A package that is gone stays, marked**: its row reads `[WP#n] Withdrawn` in the hours table, its
   other cells empty, and `Withdrawn` as its *Confidence* with the cause as its *Reason*. A driver that is
-  gone reads `[ED#n] Withdrawn` with the cause under *What it is*. Neither is in any sum.
+  gone reads `[ED#n] Withdrawn` with the cause under *What it is*. Neither is in any sum. At tier 1,
+  where there is no such table, one sentence under section 4's statement names them, each with its words,
+  `Withdrawn, since <the cause>: [ED#1] <its words>; [ED#2] <its words>`, and each later revision repeats
+  it until there is a table again. They count in the series (§3), and there a driver whose subject is
+  back takes its own number again.
 
 **A total is the sum of the figures as printed.** Every figure is rounded once, halves up, to one decimal
 (an FTE to two), and computed with `decimal`, never with binary floating point: 45 hours at −15 % is
@@ -259,12 +263,11 @@ this folder's own route**, and the two halves of tier 2 differ on exactly that:
 - **The folder is already ground and the register is the missing half.** On the BRD route the trigger is
   settling the register, produced by `commands/brd-interview.md` and `commands/brd-reconcile.md` on a
   slice, and reads `We estimate again once the open decisions are taken.` **On the idea route it has no
-  producer at all, so no gate is written** — the document says in its own words that no step planned here
-  records the decisions behind these requirements, so the estimate stays indicative. The idea-route
-  limitation is **disclosed rather than mitigated** — the paragraph below says so of the cap itself, and
-  a gate is a mitigation. Writing one here would be the worse of the two errors above: not a trigger that
-  has already fired, but a customer-facing commitment to a re-estimate no run on this route can ever
-  honour.
+  producer at all, so no gate is written** — the document says in its own words that the decisions behind
+  these requirements are not on record, so the estimate stays indicative. The idea-route limitation is
+  **disclosed rather than mitigated** — the paragraph below says so of the cap itself, and a gate is a
+  mitigation. Writing one here would be the worse of the two errors above: not a trigger that has already
+  fired, but a customer-facing commitment to a re-estimate no run on this route can ever honour.
 
 The grade stays Low because Low is honest. **What does not ride on it is a prohibition** (§8).
 
@@ -420,17 +423,20 @@ was most likely to recognise as theirs.
 naive baseline; what each driver adds to it, which the driver table says; and the rest, said in words.
 The rest is discovery and design, and what of test, UAT and release no baseline line and no driver
 accounts for; in any other package it is nothing, or says what it is, and at tier 1, where no driver is
-known, it reads *not evidenced*. The hours are the run's own estimate on the profile's productivity
-basis: no rate per requirement stands behind them. **Section 4 prints the bridge under the drivers**: the
-baseline, the drivers' total, the rest with what it is, and the Expected total. The three add up to it.
+known, it reads *its reasons are not known*. The hours are the run's own estimate on the profile's
+productivity basis: no rate per requirement stands behind them. **Section 4 prints the bridge under the
+drivers**: the baseline, the drivers' total, the rest with what it is, and the Expected total. The three
+add up to it.
 
 **The operator may correct a package's hours where they are shown, once in a run and before either
 document is written** (`commands/prd-proposal.md` Phase 6). A corrected figure is the one figure here
 that is not the run's own, so the bridge names it on a line of its own, added to the three:
-`Set by <the vendor>: [WP#n] <+ or − hours> — <the reason>`. The package's Low and High follow from its
-band. **What carries forward is the difference that line states**: a re-run, under `--redo` too, adds it
-to the run's own hours of the package, whether those moved or not, until the operator takes it back. It
-goes with a package that is withdrawn.
+`Set by <the vendor>: [WP#n] <+ or − hours> — <the reason>`, the role named after the hours,
+`+6 (<the role's title>)`, where they were put on one. The package's Low and High follow from its band.
+**What carries forward is the difference that line states**: a re-run, under `--redo` too, adds it to the
+run's own hours of the package, whether those moved or not, until the operator takes it back. It goes
+with a package that is withdrawn. One that stands only in a version the customer does not have is never
+added unasked: the run puts it to the operator.
 
 **QA effort is sized from the authored test-case count at tier 4 and from a stated ratio below it, and
 the document says which of the two it used** — a ratio silently replaced by a count is a change of basis
@@ -492,10 +498,10 @@ ends with the same footer note:
 
 | # | Section | Derived from |
 |---|---|---|
-| 1 | The driver argument | §8's baseline and `[ED#n]` table; an umbrella's, from the slices' lines of section 4 |
+| 1 | The driver argument | §8's bridge, every line of it — an umbrella's, the slices' lines of section 4 — and the Expected total with its Low and High, called a credible range and no ceiling |
 | 2 | Corrections this revision owes the customer | §12's correction rows |
 | 3 | Reconciliation to their prior estimate | §4 section 22, where `--baseline` was given |
-| 4 | Each deliberately-unpriced item, with the gate that will price it | §8's re-estimate gates; an umbrella's, from section 21's statement |
+| 4 | Each requirement or item not priced, with its reason, and the gate that will price it where there is one | section 20 and §8's re-estimate gates; an umbrella's, from section 21's statement |
 | 5 | What is needed before week 1 | §8's open-items sweep |
 | 6 | Any requirement where the vendor's architecture and the customer's own text still contradict each other | the register and the grounding findings |
 
@@ -517,17 +523,20 @@ steps in the plugin's words:
 | the defect sweep; there is no code-defect log | we looked for defects in the code, and found … |
 | round 1, question 26 | the question in its words |
 | this folder's route; the tier-1 ceiling | what is missing, and what it does to the range |
+| the operator, for whoever runs this command | <the vendor> |
 
 The readiness tier stays by its name: the header says in one sentence what it means.
 
 **An id stands with its words.** Where a requirement, a decision or a finding is first cited, its words
-stand beside it; in a list of requirements every one has them. Section 21 opens with a key, one line for
-each kind of id the two artifacts cite: `[BR#n]` a requirement of your document, as we numbered it;
-`[US#n]` a story of what a user does, `[AC#n]` a test it must pass, and the other kinds of the PRD and
-the specification as those name them; `[CG#n]` something we found in the code, and `[DG#n]` in the
-designs, which a second reader checked; `[VD#n]` a decision of ours; `[CD#n]` a decision of yours;
-`[AS#n]` an assumption; `[CDF#n]` a defect in the code; `[SR#n]` a point our own review raised; `[AD#n]`
-an architecture decision; `[WP#n]` a work package; `[ED#n]` a reason for its hours.
+stand beside it; in a list of requirements every one has them. A link to a record is an extra: the
+sentence is complete without it, since the customer may not hold the file. Section 21 opens with a key,
+one line for each kind of id the two artifacts cite: `[BR#n]` a requirement of your document, as we
+numbered it; `[US#n]` a story of what a user does, `[AC#n]` a test it must pass, and the other kinds of
+the PRD and the specification as those name them; `[CG#n]` something we found in the code, and `[DG#n]`
+in the designs, which was checked a second time, independently; `[VD#n]` a decision of ours; `[CD#n]` a
+decision of yours; `[AS#n]` an assumption; `[CDF#n]` a defect in the code; `[SR#n]` a point our own
+review raised; `[AD#n]` an architecture decision; `[WP#n]` a work package; `[ED#n]` a reason for its
+hours.
 
 **A requirement is cited in the form its source carries it.** The ids of a PRD, an ARD, a specification
 or a coverage ledger are the plugin's, in brackets. Where the customer's own document numbers the
@@ -551,12 +560,13 @@ diffing against the anchor, under `--redo` too.
   a **correction**;
 - a figure that moved is a **re-estimate**;
 - **what the rules of this format alone changed**, the inputs being the same — a total that had been
-  added wrong, a tier they no longer give, with the grades and ranges under it, or a driver withdrawn
-  because its evidence was never settled — is a **correction**: the previous revision told the customer
-  otherwise;
+  added wrong, a tier they no longer give, with the grades and ranges under it and, at tier 1, its
+  drivers, a band they no longer allow, with its range, or a driver withdrawn because its evidence was
+  never settled — is a **correction**: the previous revision told the customer otherwise;
 - **a Low or a High that only rounds otherwise**, its package keeping its Expected hours, its grade and
-  its band, and a total that moves by such alone, are one row together: a re-estimate whose cause is
-  *rounding*, giving each figure before and after and saying that no hours changed;
+  its band, and a total that moves by such alone, or because it was rounded from the exact sum and not
+  added from the figures as printed, are one row together: a re-estimate whose cause is *rounding*,
+  giving each figure before and after and saying that no hours changed;
 - **a change of form or of wording alone**, no figure and no statement with it, is one row at the end,
   `The tables were brought into a fixed form and some sentences reworded; no figure and no statement changed by it.`,
   and neither of the two.

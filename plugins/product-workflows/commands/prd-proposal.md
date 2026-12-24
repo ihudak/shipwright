@@ -413,9 +413,10 @@ file in the checkout, which is archived only where the answer names it. It says,
 counts as sent where a programme's proposal that was sent rolled it up. The copy the answer names is
 **the anchor**: Phase 4 reads it before any id is given, Phase 7 archives it (§2), and §4's section 23
 renders (§12). On *Neither* and on *None* there is no anchor: this run writes a first revision, archives
-no `proposal.md` and overwrites the file. A typed answer is one of these, or the question is put again.
-`--redo` changes none of this: it frees the figures (§8). Any non-zero exit stops the run with
-`PRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+no `proposal.md` and overwrites the file. A typed answer is one of these, or the question is put again. A
+correction that stands only in a copy that is not the anchor is not lost with it: Phase 6 step 7 puts it
+to the person. `--redo` changes none of this: it frees the figures (§8). Any non-zero exit stops the run
+with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
 **A `proposal-brief.md` where neither holds a `proposal.md` makes no revision** — the anchor, the
 proposal archive and the changelog all need a prior proposal — and is archived by Phase 8, as any prior
@@ -643,12 +644,13 @@ and §4's section 4 says so outright.
 
 ## Phase 4 — Derive the work packages
 
-**Open the anchor first**, where Phase 0 settled one: from the folder, or, where it is the default branch's and the file on disk is another, or gone, with
+**Open the anchor first**, where Phase 0 settled one: from the folder, or, where it is the default
+branch's and the file on disk is another, or gone, with
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 0 step 6's land printed>:./<path>/proposal.md" 2>/dev/null`,
 `<path>` the folder's path relative to `$SPECS_PATH`. **Keep its ids** (§3): a package or a driver that
 is still there keeps its own, a new one takes the next number after the highest the anchor holds, one
-marked `Withdrawn` counted, and one that is gone stays in its tables as `Withdrawn` with the cause
-(§4.1).
+marked `Withdrawn`, or named so in section 4's sentence at tier 1, counted, and one that is gone stays in
+its tables as `Withdrawn` with the cause (§4.1).
 
 **Then see what moved since it was priced.** Phase 0's `check` lists each input under `changed`, `added`
 or `removed`, for the copy the default branch holds; where the anchor is the file on disk and not that
@@ -666,9 +668,9 @@ branch's copy, and take from it what it reads; read any other figure from the pa
 proposal that carries no frontmatter gives its tier in its header. Its ids and its Expected hours carry
 forward as any anchor's do. **What today's rules alone change is no change of an input**, and §12 says
 how the changelog names it: a Low, a High or a total that only rounds otherwise; a total that had been
-added wrong; a tier the same inputs no longer give, with the grades and ranges under it; and a driver
-whose finding is `unprovable`, which is marked `Withdrawn`, its hours staying in its packages as part of
-the rest (§8).
+added wrong; a tier the same inputs no longer give, with the grades and ranges under it and, at tier 1,
+its drivers; a band they no longer allow, with its range; and a driver whose finding is `unprovable`,
+which is marked `Withdrawn`, its hours staying in its packages as part of the rest (§8).
 
 Execute `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §7. Give each package its `[WP#n]` (§3) from the
 resolved folder's requirement set — its live requirements only, since one marked `Superseded by` or `Withdrawn` is history, not product content (`workflows-core:prd-format` § Changing a requirement) — and record for each package the delivery seam §7 clusters on —
@@ -726,9 +728,9 @@ may carry; do not re-express it.
   one that was never thought of.
 - **The narrowing is per-driver, not global** (§8): a driver making a claim about **the code** cites
   class 1. §8 fixes which claims narrow to which class, and why the set is not narrowed globally.
-- **At tier 1 the section states outright that the drivers are not known** (§4 section 4, §5). It is
-  not an empty table and it is not an apology: it is the one honest thing a tier-1 document can say
-  about why its number is what it is.
+- **At tier 1 the section states outright that the drivers are not known** (§4 section 4, §5). It is not
+  an empty table and it is not an apology: it is the one honest thing a tier-1 document can say about why
+  its number is what it is. The anchor's drivers are named there as withdrawn, by §4.1's sentence.
 
 **The open-items sweep runs here too, and its output is derived rather than authored** (§8). Open
 assumption records, each customer question whose last recorded state is *held for the customer*, and each
@@ -764,36 +766,50 @@ customer and not yet answered cannot vanish between the review package and the p
    §12's changelog names the cause of each that moved, one the operator corrects in step 7, or takes a
    correction back from, having that as its cause. **`--redo` frees every figure the run works out and
    nothing else**: the ids, the archive, the changelog and what the operator set (step 7) stand, and each
-   figure that moved for no other cause is listed as worked out again at the operator's word. Say in the
-   report that it was given.
-7. **Show the hours once, before either document is written** (§8). First write the baseline, the
-   drivers, the hours and the grades in §4.1's form, under a frontmatter that holds `readiness_tier`, to
-   `<the landed copies' directory>/.hours.md` — on a specs tree that is no git repository to a
-   `command mktemp` file, removed when the hours are used — run Phase 9 step 1's `figures` on it, and put
-   right what it names by that step's rule, `weeks` under `unread` left aside; after a correction, again.
-   Then print the hours table, each package's grade with its reason, and the bridge, as they will stand
-   in the document, and ask:
+   figure that moved for no other cause is listed as
+   `worked out again by <the vendor>, which held the earlier figure to be wrong`. Say in the report that
+   it was given.
+7. **Show the hours once, before either document is written** (§8), in this order.
+
+   **First, the corrections of an earlier version**, under `--redo` too. On a revision, the difference
+   the anchor states is added to the run's own hours again (§8), which for a package nothing moved are
+   the anchor's less that difference. **Where Phase 0 found a copy that is not the anchor**, on *Neither*
+   and on *None* every copy, each correction that copy states and the anchor does not was made in a
+   version the customer does not have. Match it to its package by the title, since the ids may start
+   anew; one whose package is no longer there is named and left out. It is never applied unasked: name
+   the package, the difference and the reason, and ask of each:
+   `choices: ["Add it to these hours", "Leave it out"]`
+   Added, it takes the place of any other for that package. Where the sum falls below what the drivers
+   put into the package, or below 0, its hours are asked for anew **before `figures` is run**, the
+   drivers staying as they are.
+
+   **Then add the hours up.** Write the baseline, the drivers, the hours and the grades in §4.1's form,
+   under a frontmatter that holds `readiness_tier`, to `<the landed copies' directory>/.hours.md` — on a
+   specs tree that is no git repository to a `command mktemp` file, removed when the hours are used — run
+   Phase 9 step 1's `figures` on it, and put right what it names by that step's rule, `weeks` under
+   `unread` left aside; after a correction, again.
+
+   **Then ask.** Print the hours table, each package's grade with its reason, and the bridge, as they
+   will stand in the document, and each live requirement these hours leave out, with its reason (§8):
    `choices: ["Use these hours (Recommended)", "Correct a package (you'll be prompted for the package, its hours and the reason)"]`
    *Use these hours* carries a `description` naming each package with its Expected hours, and the total
-   with its Low and High, so the figures are in the dialog whether or not they were printed
-   (`workflows-core:epic-picker` *The cap*). A typed answer is one of the two, or the question is put
-   again.
+   with its Low and High, and each requirement left out, so that they are in the dialog whether or not
+   they were printed (`workflows-core:epic-picker` *The cap*). The question's own text names each package
+   that carries a correction, with the run's own hours, the difference and its reason, so that it can be
+   kept, changed or taken back, which needs no reason. A typed answer is one of the two, or the question
+   is put again.
 
    **A correction** names a live `[WP#n]`, its Expected hours as §4.1 writes a figure, and why, in plain
    text. Before it asks, the run says that the document prints the reason, in those words, to the
-   customer. Without a reason it is asked for again, and so are hours below what the drivers put into
-   that package, those drivers named. The hours split over the roles in the proportion the package has
-   now, the role with the most taking what the rounding leaves, unless the operator says which role takes
-   them, which is asked where the package has no hours now. Low and High follow from the package's band.
-   The bridge holds one line for each corrected package, its hours counted from the run's own, and none
-   once they are the run's own again. Show the rows that changed, and the bridge's line as the customer
-   will read it, and ask again, until the hours are used.
-
-   **On a re-run**, under `--redo` too, the difference the prior revision states is added to the run's
-   own hours again (§8) and stands in the table already. The question's own text names each such package
-   with the run's own hours, the difference and its reason, so that it can be kept, changed or taken
-   back, which needs no reason. Where the sum falls below what the drivers put into the package, or below
-   0, its hours are asked for anew.
+   customer. Without a reason, or with one that names a sum of money or anything §11 keeps out, it is
+   asked for again, and so are hours below what the drivers put into that package, those drivers named.
+   The hours split over the roles in the proportion the package has now, the role with the most taking
+   what the rounding leaves, unless the operator says which role takes them, which is asked where the
+   package has no hours now; a difference the line puts on one role (§8) is carried and taken back on
+   that role. Low and High follow from the package's band. The bridge holds one line for each corrected
+   package, its hours counted from the run's own, and none once they are the run's own again. Show the
+   rows that changed, and the bridge's line as the customer will read it, and ask again, until the hours
+   are used.
 
 **No money for human hours, at any tier, under any flag** (§1). Every figure this phase produces is
 hours.
@@ -936,13 +952,13 @@ overwritten and archived nowhere. Where a prior brief is left standing beside a 
    more into a package than it holds are estimated again, or the package is, save one whose hours the
    operator set. Where the roles of such a package do not add up to its Expected, the role with the most
    hours takes the difference and the Expected stays. A package, or a `Withdrawn`, that stands in one
-   table alone goes into the other. At tier 1 the table of drivers is taken out. An entry of `deviations`
-   needs its reason in section 7, and one that is `narrower_than_allowed` is graded lower or widened,
-   save a High package whose reason says that it is time-boxed. A figure put right is put right wherever
-   either artifact repeats it, the bridge (§8) among them. Run it again until `unread` and `mismatches`
-   are empty. This is no advisory finding: **the run does not go on to the review, nor hand off, while
-   either holds an entry.** The call failing — any non-zero exit — stops the run with
-   `PRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+   table alone goes into the other. At tier 1 the table of drivers is taken out, and §4.1's sentence
+   names each of the anchor's. An entry of `deviations` needs its reason in section 7, and one that is
+   `narrower_than_allowed` is graded lower or widened, save a High package whose reason says that it is
+   time-boxed. A figure put right is put right wherever either artifact repeats it, the bridge (§8) among
+   them. Run it again until `unread` and `mismatches` are empty. This is no advisory finding: **the run
+   does not go on to the review, nor hand off, while either holds an entry.** The call failing — any
+   non-zero exit — stops the run with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
    **What the customer must not meet is looked for here too** (§11):
 
@@ -952,11 +968,12 @@ overwritten and archived nowhere. Where a prior brief is left standing beside a 
 
    with the brief's path after it where this run rendered one. Read the groups of six classes,
    `slash-command`, `section-sign`, `reference-citation`, `plugin-root-path`, `agent-or-skill` and
-   `plugin-name`, whose `certain` is true, less those whose `lines` all lie in the `priced-against`
-   record: reword each sentence. Leave the other classes: a dependency numbered D3 reads there as a
-   decision row. It finds none of §11's words and no self-review's file name, so read both artifacts for
-   those as well. Advisory: where the call fails, say in the final report that the words were read and
-   not scanned. Run it again after the last inline edit.
+   `plugin-name`, less those whose `lines` all lie in the `priced-against` record: reword each sentence,
+   an uncertain one only where it does name a command or an agent of the plugin. Leave the other classes:
+   a dependency numbered D3 reads there as a decision row. It finds none of §11's words, no reference
+   file named without its folder and no self-review's file name, so read both artifacts for those as
+   well. Advisory: where the call fails, say in the final report that the words were read and not
+   scanned. Run it again after the last inline edit.
 2. **The review gate.** Dispatch `proposal-reviewer` (Opus, frontmatter-pinned; recorded as `review_model`, no override unless §10 enforces a model):
 
    → Agent (subagent_type: "product-workflows:proposal-reviewer", model: `<review_model — §2 Opus chain, equal to proposal-reviewer's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
@@ -1243,7 +1260,7 @@ commitment to; the `[ED#n]` count by evidence class, and **every candidate drive
 a citation, by its intended subject** — so an empty driver table can be told from an unrun derivation;
 every band that deviates from §6's default for its grade, with the direction and the recorded reason;
 which QA sizing basis was used (authored test-case count, or a stated ratio);
-every package the operator corrected, from what to what and why, or that the hours were used as shown;
+every package whose hours the operator set, in this run or an earlier one, from what to what and why, or that the hours were used as shown;
 that `figures` found nothing in disagreement on its last run, and each figure the run put right on an
 earlier one; every defect candidate
 confirmed and every one rejected, by source; whether a naive baseline was computed (it always is) and
