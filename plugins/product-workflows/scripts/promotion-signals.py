@@ -22,7 +22,7 @@ of the ADRs at <arch-ref> (only the lines naming <specs-name>, when it is given)
 proposed whose ADR is on no such line, and the proposed ADRs that propose to supersede another.
 --next-number: the number the next ADR takes, `next`: past the highest in the ADR folder at <arch-ref> (`highest`, or
 null), in that folder on each other branch the clone holds, its own or origin's, and among the ids the records were
-promoted to. `read_from` names the files the highest was read from, and `elsewhere` each number above `highest`, with
+promoted to. `read_from` names the files the highest was read from, and `elsewhere` each number no file of that folder has, with
 the files, the branches and the records that take it. `doubt` names each file whose name leaves a doubt about the number, with why;
 where the folder holds ADRs and none gives a number, `next` is null. `unread` is each branch that could not be read. It
 fetches nothing, so it knows origin as last fetched, a branch origin deleted since included.
@@ -507,7 +507,7 @@ def twins(files):
 
 
 def next_number(specs, ref, arch, arch_ref):
-    """The number the next ADR takes, with each one above the ADR folder's own highest that is taken elsewhere, and each file
+    """The number the next ADR takes, with each one no file of the ADR folder has that is taken elsewhere, and each file
     that leaves a doubt. A file whose name gives no number goes by its id."""
     said, taken, unread, doubt = {}, {}, [], {}  # said: {content: the id it gives}
     stem = lambda p: p.rsplit("/", 1)[-1][:-3]
@@ -548,7 +548,7 @@ def next_number(specs, ref, arch, arch_ref):
         doubt.update(dict.fromkeys(ps, "another file has its number"))
 
     def take(n, where, name, files=()):
-        if n is not None and n > (-1 if here is None else here):
+        if n is not None and n not in mine:
             t = taken.setdefault(n, {"number": n, "files": [], "branches": [], "records": []})
             t[where] += [name] * (name not in t[where])
             t["files"] += [p for p in files if p not in t["files"]]
@@ -1097,6 +1097,14 @@ def selftest():
         snapshot(tmp, "marks")
         check(numbered() == (6, 1, {2: ["origin/feat/adr-promote-1"], 3: ["feat/adr-promote-2"], 5: ["ACME-1-AD1", "ACME-1-AD3"]}, [], 0),
               "a number a record waits for is taken, wherever its branch is; a standard's id is none: %s" % (numbered(),))
+        git(arch, "checkout", "-q", "-b", "gap", "main")
+        commit(arch, {"decisions/ADR-0008-merged.md": plain}, "a later one has merged")
+        r = cli("--specs", tmp, "--ref", "main", "--arch", arch, "--arch-ref", "gap", "--next-number")
+        got = json.loads(r.stdout.decode("utf-8") or "{}")
+        check((got.get("next"), got.get("highest"), {x["number"]: x["branches"] + x["records"] for x in got.get("elsewhere", [])}) == (9, 8, {2: ["origin/feat/adr-promote-1"], 3: ["feat/adr-promote-2"], 5: ["ACME-1-AD1", "ACME-1-AD3"]}),
+              "a number below the highest that a proposal in review holds is taken: %s" % got)
+        git(arch, "checkout", "-q", "main")
+        git(arch, "branch", "-q", "-D", "gap")
         on("feat/$(id)", {"docs/adr/use-queues.md": "---\nid: ADR-0007\n---\n# Queues\n"}, remote=True)
         check(numbered()[:3] == (8, 1, {2: ["origin/feat/adr-promote-1"], 3: ["feat/adr-promote-2"], 5: ["ACME-1-AD1", "ACME-1-AD3"], 7: ["a branch whose name is outside the safe class"]}),
               "a file whose name gives no number goes by its id, and a branch's unsafe name is not printed: %s" % (numbered(),))
@@ -1166,7 +1174,7 @@ def selftest():
         at = ("--specs", other, "--ref", "HEAD~1", "--arch", other, "--arch-ref", "HEAD~1")
         out = fit("--next-number", within("--next-number", *at, "--next-number"))
         what = "a file in docs/adr/ whose name is outside the safe class"
-        check((out.get("next"), out.get("highest"), out.get("read_from"), out.get("elsewhere")) == (7, 6, [what], []) and {"file": what, "why": "the number in its name is not read as an ADR's"} in out.get("doubt", []), "an unfit name keeps its number, and says where it is: %s" % out)
+        check((out.get("next"), out.get("highest"), out.get("read_from"), out.get("elsewhere")) == (7, 6, [what], [{"number": 4, "files": [what], "branches": ["topic"], "records": []}]) and {"file": what, "why": "the number in its name is not read as an ADR's"} in out.get("doubt", []), "an unfit name keeps its number, and says where it is: %s" % out)
         out = fit("--reconcile", within("--reconcile", *at, "--reconcile"))
         told = [(p["kind"], p["detail"].split(" have one")[0], p["file"]) for p in out.get("problems", [])]
         check(("duplicate-number", what + " and " + what, what) in told and ("invalid-id", what) in [(k, f) for k, _, f in told], "a pair and an id are told of all the same, by the phrase: %s" % told)
@@ -1184,6 +1192,10 @@ def selftest():
         for bad in ("ACME-7-%sx-AD1" % turn, "ACME-7-x\u2028y-AD1"):
             check(b"is not a record id" in run_mark(other, {bad: {"promotion": "declined", "promotion_note": "x"}}).stderr, "--mark takes no id that is unfit: %r" % bad)
 
+        git(other, "rm", "-q", "-r", "--ignore-unmatch", ".")
+        commit(other, {"decisions/0002-a_and_b.md": plain, "decisions/0002-c and d.md": plain}, "and")
+        got = json.loads(cli("--specs", other, "--ref", "HEAD", "--arch", other, "--arch-ref", "HEAD", "--next-number").stdout.decode("utf-8"))
+        check([d["file"] for d in got["doubt"] if "decisions/" in d["file"]] == ["decisions/0002-a_and_b.md", "a file in decisions/ whose name is outside the safe class"], "a name that holds an ` and ` is one file: %s" % got["doubt"])
         # two of one number, both merged, with an id or without; a translation, a template and another series are none
         for files, want in (
                 ("decisions/ADR-0002-a docs/adr/ADR-0002-b", "docs/adr/ADR-0002-b"), ("docs/adr/0002-outbox docs/adr/0002-ledger", "docs/adr/0002-outbox"), ("docs/adr/ADR-2-a docs/adr/ADR-0002-b", "docs/adr/ADR-2-a"),
