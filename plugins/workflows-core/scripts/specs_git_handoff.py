@@ -2102,12 +2102,15 @@ def _locate(ctx, out):
     elif kind == "branch":
         n = _pr(ctx.host, root, name)[0] if ctx.remote == "origin" else None
         seg = "[ (as far as this clone knows)]"
-        # on a mount the merge alone changes nothing the next run reads, so the fetch that run cannot make is named
+        # on a mount the merge alone changes nothing the next run reads, so the move that run cannot make is named
         mount = ctx.read_only and ctx.remote == "origin" and ctx.misrooted is None
+        sw, held = _switch(ctx) if mount else (None, None)
+        mount = mount and sw is not None
         t = lines.PH_T["loc.branch.mount" if mount else "loc.branch"].replace(seg, seg[1:-1])
-        out.update(where="branch", branch=name, pr=n, print=[lines.PH_T["rom.stop.read-only"]] * mount + [lines.fill(t, {
-            "<folder>": sh, "<branch>": lines.Shown(lines.shown_path(name)), "<n>": n, "<default>": ctx.default,
-            "<SPECS_PATH>": WRITABLE})])
+        out.update(where="branch", branch=name, pr=n, print=[lines.PH_T["rom.stop.read-only"]] * mount + [
+            line.text for line in (_held_lines(ctx, held) if mount else [])] + [lines.fill(t, {
+                "<folder>": sh, "<branch>": lines.Shown(lines.shown_path(name)), "<n>": n, "<default>": ctx.default,
+                "<the switch>": lines.AsIs(sw.text) if mount else None, "<SPECS_PATH>": WRITABLE})])
     else:
         out.update(where="default", print=_loc_move(ctx, kind == "here", sh))
     return out

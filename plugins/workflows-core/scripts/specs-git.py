@@ -5463,15 +5463,15 @@ def _write_version(root, e, p, source, want):
     """<p> written back as <want>: from <source>, a commit, by sb.write_from; from <e>'s lift override (<source> None)
     through a tree holding <want> at <p>, or none (removed). An override whose blob git no longer holds -- an entry held
     past gc's pruning -- falls back to <e>'s c1. Returns the blob written, None where the path was removed. Where a
-    filter driver applies to a file to write, which sb.write_from does not answer for, sb.write_through runs it, so a
-    lift is left half done only where that filter fails."""
+    filter driver applies to a file to write, which sb.write_from does not answer for, plain git writes it, by its own
+    rules (sb.write_through), so a lift is left half done only where a filter marked required fails."""
     if source is None and want is not None and sb.git(root, "cat-file", "-e", want, check=False).returncode != 0:
         source, want = e["c1"], sb.blob(root, e["c1"], p)
     if source is None:
         line = "100644 %s\t%s" % (want, p) if want else "0 %s\t%s" % (sb.ZERO, p)
         source = sb.tree_with(root, _tree(root, e["c1"]), [line])
     if want is not None and sb.filtered_paths(root, [p]):
-        sb.write_through(root, source, p)
+        sb.write_through(root, source, p, strict=False)
     else:
         sb.write_from(root, source, p)
     return want

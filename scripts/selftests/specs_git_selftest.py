@@ -21168,9 +21168,10 @@ def selftest(groups=None):
                 os.chmod(os.path.join(r.path, ".git"), 0o755)
             line = lines.fill(PT.get("loc.branch.mount", "<none>").replace("[ (as far as this clone knows)]",
                                                                       " (as far as this clone knows)"),
-                              V(r, **{"<branch>": "prd/ACME-1-x", "<SPECS_PATH>": W}))
+                              V(r, **{"<branch>": "prd/ACME-1-x", "<SPECS_PATH>": W,
+                                      "<the switch>": lines.AsIs('git -C "%s" switch main' % W)}))
             say("loc_read_only_branch: a read-only mount, the folder on a branch: no fetch, as far as this clone knows, and "
-                "the fetch the mount's own run cannot make",
+                "the switch and the pull the mount's own run cannot make",
                 is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", fetched=False, printed=[lead, line]))
             os.chmod(os.path.join(r.path, ".git"), 0o555)
             try:
@@ -31063,6 +31064,95 @@ exit 3
             r.git("config", "filter.up.smudge", "cat; exit 3")
             said = raised(lambda: sb.lift(r.path, "session/aa"))
             check(said is not None and worktree(r, costs[0]) == "two\n", "i_lift_fails: required %s: (%r)" % (required, said))
+
+        # a filter that ends well and hands back what git stores, as git-lfs does where it is told to download nothing: that
+        # is not the file, and an entry appended to it would replace the branch's; one that changes nothing is taken
+        def handed(name, smudge, clean="tr a-z A-Z"):
+            r = new_repo(base, name)
+            r.git("config", "filter.up.clean", clean)
+            r.git("config", "filter.up.smudge", "tr A-Z a-z")
+            r.write(".gitattributes", "%s filter=up\n" % costs[0])
+            r.write(costs[0], "one\n")
+            r.commit_all("one")
+            r.git("switch", "-q", "-c", "session/aa")
+            r.write(costs[0], "two\n")
+            r.commit_all("two")
+            r.git("switch", "-q", "main")
+            r.git("status")
+            r.git("config", "filter.up.smudge", smudge)
+            return r
+
+        r = handed("smudge-skips", "sed -n p")
+        said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+        check(said is not None and "gave back what git stores" in said and worktree(r, costs[0]) == "one\n",
+              "i_put_back_stored: what git stores is written as the file (%r)" % said)
+        r = handed("smudge-cat", "cat", clean="sed s/x/y/")
+        said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+        check(said is None and worktree(r, costs[0]) == "two\n", "i_put_back_cat: a filter that changes nothing is refused (%r)" % said)
+        r = handed("smudge-slow", "sleep 20; cat")
+        sb.RESTORE_CAP = 1
+        said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+        sb.RESTORE_CAP = 60
+        check(said is not None and "did not finish within 1 s" in said and worktree(r, costs[0]) == "one\n",
+              "i_put_back_cap: a filter that never ends is waited for (%r)" % said)
+        r = handed("smudge-land", "exit 3")  # a landing's lift takes what git writes, by git's own rules
+        old = r.git("rev-parse", "HEAD:" + costs[0])
+        r.write(costs[0], "three\n")
+        said = raised(lambda: _write_version(r.path, {"c1": r.git("rev-parse", "HEAD")}, costs[0], r.git("rev-parse", "HEAD"), old))
+        check(said is None and worktree(r, costs[0]) == "ONE\n", "i_lift_plain: a landing stops where git goes on (%r)" % said)
+        r.git("config", "filter.up.smudge", "exit 3")
+        os.chmod(os.path.join(r.path, costs[0]), 0o755)
+        r.git("config", "filter.up.required", "true")
+        said = raised(lambda: sb._restore(r.path, costs[0], "--source=session/aa", "--worktree"))
+        check(said is not None and os.access(os.path.join(r.path, costs[0]), os.X_OK), "i_restore_mode: the copy lost its mode (%r)" % said)
+        r = handed("smudge-pointer", "cat", clean="cat")
+        pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:%s\nsize 12\n" % ("0" * 64)
+        r.write(costs[0], pointer + "\n## an entry\n")
+        said = raised(lambda: sb.store_blob(r.path, costs[0]))
+        check(said is not None and "git lfs pull" in said, "i_pointer_appended: a pointer with an entry after it is stored (%r)" % said)
+        r.write(costs[0], pointer)
+        said = raised(lambda: sb.store_blob(r.path, costs[0]))
+        check(said is None, "i_pointer_alone: a pointer as it stands is refused (%r)" % said)
+        r = handed("smudge-sparse", "tr A-Z a-z")
+        r.git("sparse-checkout", "set", "--no-cone", "/*", "!/" + costs[0])
+        said = raised(lambda: sb.write_through(r.path, "HEAD", costs[0]))
+        check(said is None and worktree(r, costs[0]) == "one\n", "i_put_back_sparse: a file outside the sparse checkout stops it (%r)" % said)
+
+        # a switch in a full clone that a required filter stops part-way: every file as it was, the user's own changes too;
+        # and one whose hook fails after HEAD moved went through
+        for how in ("switch", "cut"):
+            r = new_repo(base, "moves-full-" + how)
+            r.git("config", "filter.up.clean", "cat")
+            r.git("config", "filter.up.smudge", "cat")
+            r.git("config", "filter.up.required", "true")
+            r.write(".gitattributes", "*.png filter=up\n")
+            for rel in (costs[0], "a.md", "own.md", "gone.md"):
+                r.write(rel, "one\n")
+            r.commit_all("one")
+            r.git("switch", "-q", "-c", "spec/A-1-x")
+            r.git("rm", "-q", costs[0])
+            r.write("a.md", "two\n")
+            r.write("b/new.md", "two\n")
+            r.write("m.png", "two\n")
+            r.commit_all("two")
+            r.git("switch", "-q", "main")
+            r.git("config", "filter.up.smudge", "false")
+            r.write("own.md", "mine\n")
+            os.unlink(os.path.join(r.path, "gone.md"))
+            r.write("README.md", "# x\n")
+            was = r.git("status", "--porcelain")
+            args = ("--no-guess", "spec/A-1-x") if how == "switch" else ("--no-track", "-c", "spec/A-1-y", "spec/A-1-x")
+            got = sb.git(r.path, "switch", *args, check=False)
+            check(got.returncode != 0 and r.git("status", "--porcelain") == was and worktree(r, "own.md") == "mine\n"
+                  and not os.path.lexists(os.path.join(r.path, "b")), "i_move_part_way_%s: (%r, %r)" % (how, was, r.git("status", "--porcelain")))
+            r.git("config", "filter.up.smudge", "cat")
+            hook = os.path.join(r.path, ".git", "hooks", "post-checkout")
+            with open(hook, "w", encoding="utf-8") as fh:
+                fh.write("#!/bin/sh\nexit 2\n")
+            os.chmod(hook, 0o755)
+            got = sb.git(r.path, "switch", *args, check=False)
+            check(got.returncode == 0 and r.git("branch", "--show-current") == args[-2 if how == "cut" else -1],
+                  "i_move_hook_%s: a switch whose hook failed after it moved reads as refused (%d)" % (how, got.returncode))
 
         # --- partial clones ---
         up = new_repo(base, "upstream")
