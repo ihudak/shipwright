@@ -476,7 +476,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<
   and `--baseline` skip the question** — each already asks for a re-price — and the run prints the
   verdict and goes on.
 - **No copy current, or its figures do not pass that test** — print why, and go on without a question: each path
-  the call lists `changed`, `added` or `removed`; where it prints `draft: true`, *a draft: the run that
+  the call lists `changed`, `added` or `removed`, an `EPIC-…/specification.md` `added` where the
+  frontmatter holds no `readiness_tier` named as an input that the earlier release that wrote the proposal
+  did not record; where it prints `draft: true`, *a draft: the run that
   wrote it ended before its review did* (§4); *no priced-against record — re-price once to enable
   this check*, with the script's `detail` where the reason is `unreadable`; or each entry of `unread`,
   `mismatches` and those `deviations`.

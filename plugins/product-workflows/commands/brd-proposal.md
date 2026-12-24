@@ -381,7 +381,9 @@ Phase 5 rolls up, whose record the script reads, never the working copy's — en
 the copy `<default-ref>` holds — `ard.md`, `specification.md`, the interview records, the defect sources and the Epics as well
 as `prd.md`, `decisions.md` and `grounding/` — and the profile where it stands: `current: true` is current, and `current: false` is
 stale, every path it lists `changed`, `added` or `removed` being why, or `draft: true`: the run that
-wrote it ended before its review did (§4). `working_copy` says where the
+wrote it ended before its review did (§4). An `EPIC-…/specification.md` that is `added` on a proposal with
+no `readiness_tier` in its frontmatter is an input the earlier release that wrote it did not record, and
+is printed as that. `working_copy` says where the
 slice's working copy of `proposal.md` stands against that copy, by the worktree test `land`'s
 `differs` applies (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.3): `same`; `current` — it differs, and its own record reads current at
 `<default-ref>`: a re-priced proposal not yet landed, which landing would make the one rolled up;
@@ -471,8 +473,8 @@ ended before its review did (§4); each path the script lists `changed`, `added`
 or `removed` — a slice's `brd-link.md` added is a slice carved since and one removed a slice gone,
 its `proposal.md` changed is a slice re-priced since, its `coverage-ledger.md` changed is a
 requirement decided since, or added, an umbrella written before the slices' ledgers were counted, a
-`proposal.md` added under a slice in the
-`excluded` list is a slice excluded then and priced since, a path under an excluded unpriced slice
+`proposal.md` added under a slice in the `excluded` list is a slice excluded then whose proposal the
+default branch holds since, a path under an excluded unpriced slice
 (the record watches its own inputs, §15.1) is a slice excluded as not yet estimable whose inputs have
 moved, so the walk may now recommend pricing it, and the profile, the root ledger or the container's
 own defect sources changed is named as itself — every slice under `stale_slices` with its reasons,

@@ -988,7 +988,7 @@ It may never be the folder's own `proposal.md` or `proposal-brief.md`, which the
 | Input | What a change to it means |
 |---|---|
 | `<slice>/brd-link.md`, for every slice `commands/brd-proposal.md` Phase 2's positive test finds | a slice carved or removed since |
-| `<slice>/proposal.md`, for every slice holding one, included or excluded | a slice re-priced since, or one excluded then and priced since |
+| `<slice>/proposal.md`, for every slice holding one, included or excluded | a slice re-priced since, or one excluded then whose proposal landed since |
 | `coverage-ledger.md`, the root ledger | the coverage statement (§14) |
 | `<slice>/coverage-ledger.md`, for every slice holding one, included or excluded | what the slice did with a requirement (§14) |
 | `code-defect-log.md`, every `.md` file under `grounding/` and every `self-review-<YYYYMMDD>.md` in the BRD folder itself, read as a slice's are | the container's own defect sources, which `commands/brd-proposal.md` Phase 6 step 3 sweeps |
