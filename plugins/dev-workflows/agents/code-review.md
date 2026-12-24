@@ -39,7 +39,12 @@ The caller passes a structured brief:
   review, or `/fix`'s fix brief, whose items its user confirmed) — where the user approved `/implement`'s mid-implementation re-plan, two
   plans under headings — the re-plan's Steps are the work remaining, every Review focus line in either plan
   applies, and the re-plan governs only where two items contradict.
-- **Diff** - `git diff` or a file-by-file list of changes. MANDATORY.
+- **Diff** - the output of the review-diff capture (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`,
+  *The review-diff capture*) or a file-by-file list of changes. MANDATORY. A line ahead of its first
+  `diff --git` that opens `# ` is the capture's own: it names a file or a submodule whose change the
+  diff does not show, or may show where there is none. Read each file so named, and each the diff
+  gives only as `Binary files … differ` that you can read, in the project root, and review it there;
+  name in the Summary each one you could not judge.
   Both **Plan** and **Diff** may be given inline or as an absolute file
   path — `Read` the file first when given a path. On a read failure, follow the
   **read-failure contract** in `${CLAUDE_PLUGIN_ROOT}/references/context-management.md`:

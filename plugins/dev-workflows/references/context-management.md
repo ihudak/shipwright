@@ -30,17 +30,14 @@ without degrading. Apply when the plan/step list is large or the run is nearing 
     since an alias or a shell function of that name would print its own text into the path the run
     then writes to and hands on.
   - **A file made and read within one step stays a `mktemp` file in either run**: one a single shell
-    command makes and removes under its own `trap`, as the diff capture below does with its index
+    command makes and removes under its own `trap`, as *The review-diff capture* (below) does with its index
     copy, and one removed right after the one command that reads it, as
     `${CLAUDE_PLUGIN_ROOT}/references/code-handoff.md` §2.3 removes its commit message. So does a file
     that must outlive the run (**Remove every file so handed off**, below).
 
   **Either way, never inside a repo working tree** (and never in the specs tree): the run folder lies
   outside every repository (`workflows-core:run-folder` §1), and a `mktemp` file lies where
-  **Remove every file so handed off** says — so a later `( i=$(command mktemp -t dw-index-XXXXXX) && trap 'command rm -f -- "$i"' EXIT && { command cp -- "$(git rev-parse --git-path index)" "$i" 2>/dev/null || command rm -f -- "$i"; } && export GIT_INDEX_FILE="$i" && git add -N --ignore-removal :/ && git -c diff.relative=false diff --no-ext-diff --no-color "$(git rev-parse -q --verify HEAD || git hash-object -t tree /dev/null)" )` never picks it up. That diff capture runs its `git add -N`
-  against a copy of the index (`GIT_INDEX_FILE`), removed when the subshell exits: the intent-to-add
-  marks it needs to list new files would otherwise stay in the real index on the user's own untracked
-  files after the run, and a later `git commit -a` of theirs would commit those files.
+  **Remove every file so handed off** says — so a later *review-diff capture* (below) never picks it up.
 - **Remove every file so handed off** — a `mktemp` one once no later step reads it, and at the latest
   before the run ends, whichever way it ends: its final report, or any stop taken after the file was
   made. Remove it as
@@ -80,6 +77,55 @@ guidance-only). `/implement`, which has no checkpoint, suggests none: its step g
 dispatched back to back, with no user turn between them, and its run-state file carries the run
 across an automatic compaction — see `workflows-core:session-hygiene` §3.
 
+## The review-diff capture
+
+The one way a diff of the run's uncommitted work is captured for an agent to read: `code-review`'s and `test-writer`'s **Diff**, `code-writer`'s `diff_so_far`, and the lists `/implement` takes from the same read. From anywhere inside the repository, as one Bash call, `<git diff arguments>` replaced by what the caller's text gives, or by nothing:
+
+```
+( i=$(command mktemp -t dw-index-XXXXXX) && trap 'command rm -f -- "$i"' EXIT && python3 -I -X utf8 -c '
+import importlib.util as u, json, os, shutil, subprocess as p, sys
+s = u.spec_from_file_location("g", sys.argv[1]); g = u.module_from_spec(s); s.loader.exec_module(g)
+i, a = sys.argv[2], sys.argv[3:]
+def git(*c, none=()):
+    q = g.run(r, *c, stdout=p.PIPE)
+    return q.stdout if q.returncode in (0, *none) else sys.exit(q.returncode)
+line = lambda *c, **k: os.fsdecode(git(*c, **k)).removesuffix("\n")
+try:
+    r = g.inert(".")
+    x, top = line("rev-parse", "--git-path", "index"), line("rev-parse", "--show-toplevel")
+    shutil.copyfile(x, i) if os.path.exists(x) else os.remove(i)
+    r.env["GIT_INDEX_FILE"] = i
+    git("add", "-N", "--ignore-removal", ":/")
+    h = line("rev-parse", "-q", "--verify", "HEAD", none=(1,)) or line("hash-object", "-t", "tree", "--stdin")
+    d = git("diff", "--no-relative", "--no-color", h, *a)
+    w = a[a.index("--"):] if "--" in a else ["--"]
+    names = {os.fsdecode(n) for n in git("diff", "--no-relative", "--name-only", "--no-renames", "-z", h, *w).split(b"\0")}
+except g.NotRun as e:
+    sys.exit("git-read: not run (%s)" % e)
+notes, inside = [], []
+try:
+    seen, doubt = g.changes(r, *w[1:], untracked="no")
+    inside = [q[0] for xy, q in seen if xy[1] == "M" and q[0] not in names and os.path.isdir(os.path.join(top, q[0]))]
+    notes += [(q, "a submodule with uncommitted changes inside it, which this diff does not show") for q in inside]
+    notes += [(q, g.FILTERED + "; what stands below is the file as it is on disk, so read the file itself") for q in sorted(doubt & names)]
+except g.NotRun as e:
+    notes = [("", "which of these files a filter covers, and whether a submodule holds uncommitted changes, could not be read: %s" % e)]
+text = b"".join(b"# %s: %s\n" % (os.fsencode(json.dumps(q, ensure_ascii=False)), os.fsencode(why)) for q, why in notes)
+form = b"%s\0" if "--name-only" in a else b"1\t1\t%s\0" if "--numstat" in a else None
+if form is None:
+    d = text + d
+else:
+    sys.stderr.buffer.write(text)
+    d += b"".join(form % os.fsencode(q) for q in inside)
+sys.stdout.buffer.write(d)' "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" "$i" <git diff arguments> )
+```
+
+It prints what `git diff` against `HEAD` shows — against the empty tree before a first commit — of every tracked and every untracked file git does not ignore, over the whole repository wherever it is run, a rename shown as one. It writes no index and no file of the user's: its `add -N` runs on a copy of the index, removed when the subshell exits, since the intent-to-add marks it needs to list new files would otherwise stay on the user's own untracked files after the run, and a later `git commit -a` of theirs would commit those files. And it runs no program the repository's configuration names (`workflows-core:read-only-repos` §9), `git-read.py` loaded as a module because its command makes no `add`: no filter, no external diff and no text conversion.
+
+**What it cannot show, it names**, on lines ahead of the first `diff --git`, each opening `# ` and the path as a JSON string: a submodule holding uncommitted changes, which a plain diff marks `-dirty`; and a file a filter covers, git-lfs's among them, which was written since git last looked at it — shown as it stands on disk against the form git stores, so as `Binary files … differ`, or whole, though perhaps nothing in it changed. The agent that reads the diff reads those files in the working tree instead. Under `--name-only` and `--numstat` the lines go to standard error, and the submodule's path joins the list.
+
+**Exit `0` alone is a capture.** Any other exit printed nothing: git's error, or a line opening `git-read:`, on standard error says why. The file it was sent to is then empty, which is never *no change*: dispatch nothing on it, and act as on that agent's `Diff: unreadable at <path>`, with the error as the reason — save for `code-writer`'s `diff_so_far`, a context input (below), which is then left out of the dispatch and named as left out.
+
 ## The read-failure contract
 
 A handed-over path is only useful if it can be read. Every agent that accepts an input "inline or as an
@@ -89,7 +135,7 @@ exactly one of two tiers.
 **Evidence inputs** — the artifact the agent's judgement rests on (a diff, a review report, a research
 report, an upgrade plan). An unreadable evidence path is a **hard stop**: return the agent's structured
 gap/blocked shape, naming the path that could not be read. **Never regenerate the artifact by any other
-means** — not by re-running `git diff`, not by re-running a test suite, not by reconstructing it from
+means** — not by re-running *The review-diff capture* or any `git diff`, not by re-running a test suite, not by reconstructing it from
 memory. Evidence you could not read is not evidence that does not exist, and regenerating what you
 failed to read is not verification: it silently substitutes a different artifact (a diff at the wrong
 base, a suite at the wrong commit) and then reports success over it.
