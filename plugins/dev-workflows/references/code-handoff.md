@@ -415,6 +415,8 @@ Six obligations. Omitting any one is a defect, not a style choice.
 
 `/fix`'s orchestrator undoes its own run the same way, on one answer: the revert both of its *When a fix is not small* stops offer where something the run wrote stands — where no item it set out to fix remains, and where items remain but the back-out of the one handed over fails twice — after which the run commits nothing. Its run's edits count as one unit throughout this section — from its first edit, its first write of a file in the repository (its Phase 4, *Snapshot the tree before the first edit*), to the last edit before either stop, every agent's included — so it takes §6.1's snapshot once, before that first edit, in its Phase 4, its baseline already taken, passes it to no agent, and runs §6.2's script itself (§6.2, *Where `/fix`'s orchestrator runs it*).
 
+`/implement` takes §6.1's snapshot too, on a tree that was not clean, and undoes nothing by it: it is the base of its review diffs (its Pre-Phase 3.5), as `/vuln`'s, `/upgrade`'s and `/fix`'s snapshots are of theirs (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, *The review-diff capture*). Where git cannot write it, that run goes on without one.
+
 ### 6.1 The snapshot — the caller's, before the unit's first dispatch
 
 Immediately before a unit's first dispatch, record the whole working tree as a git tree, untracked files included and the index untouched:
