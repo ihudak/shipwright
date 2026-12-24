@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.0] — 2026-12-24
+
+Install with `dev-workflows` 4.79.0 and `workflows-core` 1.143.0, on every machine that shares your specs repository. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" is explained too. No scan has been run with it yet.
+
+### Security
+
+- **SECURITY: a run record in the specs repository can no longer hand git anything but a commit or file id.** A crafted one could make a judged finding look unchanged (review of S1).
+- **SECURITY: a file name in an imported report that holds a line break or a control character is shown escaped**, so it cannot pass for a line of the run (review of S1).
+
+### Changed
+
+- **A scan that still reports a finding after its fix asks for the fix again**, and names that `/fix` before the merge. It used to ask nothing and send you to merge. You may see such rows for older fixes at your next scan (S1-2, question 15).
+- **Where the fix waits in an open pull request, answer *Decide later*.** `--verify-fixes` closes the finding once the pull request has merged (S1-2).
+- **A finding that comes back after its fix gets a follow-up that names the commit it was found at.** It used to equal the old, ticked one, so `/fix` said that nothing was queued (S1-4).
+- Before it asks for patches of a report outside your session's folder, the run says that Claude Security will ask for approval (review of S1).
+- **Where `/scan` removes the reference of a branch the remote has deleted, it prints the commit it stood at** and the command that brings the branch back. Its fetch of the specs repository's session branches deletes no branch reference in your clone (review of the join).
+- `/scan` no longer prints the commands that merge a PRD a stopped `/create-prd` left half-written. It names `/create-prd`, which starts it again (P7-3).
+
 ## [0.14.2] — 2026-12-24
 
 With `workflows-core` 1.141.0; nothing breaks where one side lags.

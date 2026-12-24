@@ -4,15 +4,15 @@
 
 **How to read a line.** The id, the severity, what is wrong, and what became of it. The severity is the one an independent check left; where that check moved it, the first one stands in brackets. A second reader checked every BLOCKER and MAJOR and many of the rest. None was refuted; 14 findings changed their severity, and many a proposed fix was replaced. How the fixes were checked is in `docs/superpowers/verification/2026-12-24-full-review-wave1.md` and, for `security-workflows` and `guideline-reviewers`, in `2026-12-24-full-review-scan-and-guidelines.md` beside it.
 
-**Where the 392 stand:** 246 fixed, 7 fixed in part, 138 that wait for a design, a later release or the work a question allows, 1 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
+**Where the 392 stand:** 355 fixed, 1 fixed in part, 34 that wait for a design, a later release or the work a question allows, 2 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
 
 When a finding that waits is fixed, change its line here in the same commit.
 
-**The ids of the changelogs that are not in the list.** `final review`: found by the last review of the whole branch, before its pull request. `HEREDOC`: a text another author wrote, put into a command between two marks, where the closing mark was a fixed word; found by the review of the `/brd-intake` fixes. `review of <slice>`: found by the review of that slice's fixes. `CD-1` and `CD-2` (Gradle and Maven stop at the first failing module; skipped tests counted as passing) and `CE1-1` (the other places Claude Security lists under a flaw were read by nobody) were found by the second readers: the first two are fixed in `dev-workflows` 4.78.0, the third in `security-workflows` 0.14.0. `CE2-1` (a release campaign priced twice in `/brd-proposal`) waits for design B, `CE3-1` is LINEAGE-CODE-BLOCK in `to-fix.md`, and `CE5-1` (uv can allow one package to build) waits for question 28.
+**The ids of the changelogs that are not in the list.** `final review`: found by the last review of the whole branch, before its pull request. `HEREDOC`: a text another author wrote, put into a command between two marks, where the closing mark was a fixed word; found by the review of the `/brd-intake` fixes. `review of <slice>`: found by the review of that slice's fixes. `CD-1` and `CD-2` (Gradle and Maven stop at the first failing module; skipped tests counted as passing) and `CE1-1` (the other places Claude Security lists under a flaw were read by nobody) were found by the second readers: the first two are fixed in `dev-workflows` 4.78.0, the third in `security-workflows` 0.14.0. `CE2-1` (a release campaign priced twice in `/brd-proposal`) waits for design B, `CE3-1` (LINEAGE-CODE-BLOCK) is fixed in `workflows-core` 1.141.0, and `CE5-1` (uv can allow one package to build) is fixed in `dev-workflows` 4.79.0. `design A` and `question N`: built from that design or answer, with no finding of its own. `review of the join`: found by the reviewers who read the demo route's pieces as one.
 
 ## What the questions and the designs decide
 
-Put to the maintainer on 2026-12-24, who answered yes to every question and to both designs on the same day. A line that still says *waits for question N* waits for the work that answer allows. **Design A** carries a customer's corrections and the requirements themselves into the PRD; **design B** says how a proposal's totals are made. Neither is on `main` yet.
+Put to the maintainer on 2026-12-24, who answered yes to every question and to both designs on the same day. A line that still says *waits for question N* waits for the work that answer allows. **Design A** carries a customer's corrections and the requirements themselves into the PRD (`docs/superpowers/specs/2026-12-24-brd-carry-design.md`): its batches 1 and 2 are in `product-workflows` 3.111.0, and batches 3 and 4 are BRD-CARRY-LATER in `to-fix.md`. **Design B** says how a proposal's totals are made, and is not on `main` yet.
 
 1. Whether `/brd-intake` may recommend a stop where the document refers to pictures it cannot read.
 2. "not checked" as a recorded answer for a picture nobody could read.
@@ -52,15 +52,15 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 
 ## P1 — `/brd-intake`
 
-- **P1-1** MAJOR — Figures the conversion did not write to files are never read, and no question says so. *Fixed in part: `product-workflows` 3.109.0; whether the run may recommend a stop waits for question 1.*
+- **P1-1** MAJOR — Figures the conversion did not write to files are never read, and no question says so. *Fixed: `product-workflows` 3.109.0 and 3.111.0.*
 - **P1-2** MAJOR — Phase 3 builds a `sha256sum` command from the customer's own file names. *Fixed: `product-workflows` 3.109.0.*
 - **P1-3** MAJOR — Resuming with a corrected or revised source silently keeps the old one. *Fixed: `product-workflows` 3.109.0.*
 - **P1-4** MINOR (first MAJOR) — Phase 1's *Use a different key or path* leads into two questions about this same run, and one truthful answer stops it. *Fixed: `product-workflows` 3.109.0.*
 - **P1-5** MINOR — A source path with a space, or a mistyped one, gets a stop that names the wrong cause. *Fixed: `product-workflows` 3.109.0.*
 - **P1-6** MINOR — The saved `brd-reader` result is never reused for a BRD with figures. *Fixed: `product-workflows` 3.109.0.*
-- **P1-7** MINOR — For an image nobody could read, the run recommends recording that it holds no obligation. *Waits for question 2.*
+- **P1-7** MINOR — For an image nobody could read, the run recommends recording that it holds no obligation. *Fixed: `product-workflows` 3.111.0.*
 - **P1-8** MINOR — A `figure-reader` dispatch that fails or leaves an image out has no branch, and what is recorded then is never retried. *Fixed: `product-workflows` 3.109.0.*
-- **P1-9** MINOR — A stopped defect walk leaves a root with rows and no ledger, which `/brd-split` has no words for. *Waits for questions 3 to 6: the stop belongs in `/brd-split`.*
+- **P1-9** MINOR — A stopped defect walk leaves a root with rows and no ledger, which `/brd-split` has no words for. *Fixed: `product-workflows` 3.111.0.*
 - **P1-10** MINOR — A copy refused with exit 4 or 5 has no reason to be logged under, and the document's own refused copy has no stop. *Fixed: `product-workflows` 3.109.0.*
 - **P1-11** MINOR — A re-run with `--sort-existing` overwrites the three seeds, which the consent does not list. *Fixed: `product-workflows` 3.109.0.*
 - **P1-12** MINOR — The command's page leaves out the re-run confirmation, what it discards, the final confirmation and three stops. *Fixed: `product-workflows` 3.109.0.*
@@ -70,26 +70,26 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 
 ## P2 — `/brd-split`
 
-- **P2-1** MAJOR — One requirement the instruction did not place makes the walk ask about every row, and Phase 2 never shows that a row was left out. *Waits for question 3.*
-- **P2-2** MAJOR — A later root run proposes new slices for rows that standing slices already claim; its recommended answers empty those slices and then offer to delete them. *Waits for questions 3 to 6, with the rest of `/brd-split`.*
-- **P2-3** MAJOR — Removing an "empty" child deletes its grounding, decisions and PRD without saying so, and hands off only three of the deletions. *Waits for question 4.*
-- **P2-4** MAJOR — Each full write of `slices.md` drops the earlier runs' slices and deferral reasons, which `/brd-package` and `/brd-interview` read. *Waits for questions 3 to 6, with the rest of `/brd-split`.*
-- **P2-5** MAJOR — After a revised document is taken in, a slice keeps the old wording of its requirements, and every check says it is in step. *Waits for question 5.*
-- **P2-6** MINOR (first MAJOR) — The walk's row read passes `[BR#n]` unquoted, which zsh refuses. *Waits for questions 3 to 6, with the rest of `/brd-split`.*
-- **P2-7** MAJOR — A root whose intake stopped in its defect walk is split anyway: no step tests that the ledger stands and holds every inventory row. *Waits for questions 3 to 6, with the rest of `/brd-split`.*
-- **P2-8** MAJOR — Rows deferred to the BRD can never be carved later, while the command and its page show exactly that as the second run. *Waits for question 6.*
-- **P2-9** MINOR — With one slice, the bulk offer puts into it every row the confirmed slice left out, and does not say so. *Waits for question 3.*
-- **P2-10** MINOR — "…and defer the rest" has two readings on a root. *Waits for questions 3 to 6, with the rest of `/brd-split`.*
-- **P2-11** MINOR — *Cancel* while keys are taken both ends the run and does not. *Waits for questions 3 to 6, with the rest of `/brd-split`.*
-- **P2-12** MINOR — *Ground now* is recommended with no word that design frames must be in the slice first. *Waits for questions 3 to 6, with the rest of `/brd-split`.*
-- **P2-13** MINOR — CLF and the Final report count two routes to an orphan row where there are three. *Waits for questions 3 to 6, with the rest of `/brd-split`.*
-- **P2-14** NIT — CLF §2 says an orphan row's `evidence` stays empty; on two of the three routes it is not. *Waits for questions 3 to 6, with the rest of `/brd-split`.*
-- **P2-15** NIT — `split-rows.py`'s docstring sends the reader to the wrong reference for the orphan table. *Waits for questions 3 to 6, with the rest of `/brd-split`.*
-- **P2-16** NIT — The page's example skips the bulk offer, and its script list is short. *Waits for questions 3 to 6, with the rest of `/brd-split`.*
+- **P2-1** MAJOR — One requirement the instruction did not place makes the walk ask about every row, and Phase 2 never shows that a row was left out. *Fixed: `product-workflows` 3.111.0.*
+- **P2-2** MAJOR — A later root run proposes new slices for rows that standing slices already claim; its recommended answers empty those slices and then offer to delete them. *Fixed: `product-workflows` 3.111.0.*
+- **P2-3** MAJOR — Removing an "empty" child deletes its grounding, decisions and PRD without saying so, and hands off only three of the deletions. *Fixed: `product-workflows` 3.111.0.*
+- **P2-4** MAJOR — Each full write of `slices.md` drops the earlier runs' slices and deferral reasons, which `/brd-package` and `/brd-interview` read. *Fixed: `product-workflows` 3.111.0.*
+- **P2-5** MAJOR — After a revised document is taken in, a slice keeps the old wording of its requirements, and every check says it is in step. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
+- **P2-6** MINOR (first MAJOR) — The walk's row read passes `[BR#n]` unquoted, which zsh refuses. *Fixed: `product-workflows` 3.111.0.*
+- **P2-7** MAJOR — A root whose intake stopped in its defect walk is split anyway: no step tests that the ledger stands and holds every inventory row. *Fixed: `product-workflows` 3.111.0.*
+- **P2-8** MAJOR — Rows deferred to the BRD can never be carved later, while the command and its page show exactly that as the second run. *Fixed: `product-workflows` 3.111.0, `dev-workflows` 4.79.0, `workflows-core` 1.143.0.*
+- **P2-9** MINOR — With one slice, the bulk offer puts into it every row the confirmed slice left out, and does not say so. *Fixed: `product-workflows` 3.111.0.*
+- **P2-10** MINOR — "…and defer the rest" has two readings on a root. *Fixed: `product-workflows` 3.111.0.*
+- **P2-11** MINOR — *Cancel* while keys are taken both ends the run and does not. *Fixed: `product-workflows` 3.111.0.*
+- **P2-12** MINOR — *Ground now* is recommended with no word that design frames must be in the slice first. *Fixed: `product-workflows` 3.111.0.*
+- **P2-13** MINOR — CLF and the Final report count two routes to an orphan row where there are three. *Fixed: `product-workflows` 3.111.0.*
+- **P2-14** NIT — CLF §2 says an orphan row's `evidence` stays empty; on two of the three routes it is not. *Fixed: `product-workflows` 3.111.0.*
+- **P2-15** NIT — `split-rows.py`'s docstring sends the reader to the wrong reference for the orphan table. *Fixed: `product-workflows` 3.111.0.*
+- **P2-16** NIT — The page's example skips the bulk offer, and its script list is short. *Fixed: `product-workflows` 3.111.0.*
 
 ## P3 — `/prd-ground`
 
-- **P3-1** MAJOR — A blind verdict of `NOT-PROVABLE` fits two verification outcomes, and one of them overwrites the finding. *Waits for question 7.*
+- **P3-1** MAJOR — A blind verdict of `NOT-PROVABLE` fits two verification outcomes, and one of them overwrites the finding. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
 - **P3-2** MAJOR — Two clones of one repository are both listed, and *Ground against all <K> listed* grounds both under one name. *Fixed: `product-workflows` 3.109.0.*
 - **P3-3** MINOR — No step creates `grounding/`, so the first append of every first run fails. *Fixed: `product-workflows` 3.109.0.*
 - **P3-4** MINOR — The verifier is not told that an untracked file is no mismatch, and a mismatch stops the run. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
@@ -133,10 +133,10 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **P5-4** MAJOR — After a re-grounding, part 5 sends the customer first to a superseded finding. *Fixed: `product-workflows` 3.109.0.*
 - **P5-5** MAJOR — The delivery note names the specs repository from an unstated source, with nothing to strip a credential. *Fixed: `product-workflows` 3.109.0.*
 - **P5-6** MAJOR — The self-review is told to cite ids bare, and a bare id of another BRD then makes the finding unshippable. *Fixed: `product-workflows` 3.109.0.*
-- **P5-7** MAJOR — The customer answers assumptions in section 8, and the reader is told to take decisions from section 7. *Waits for design A.*
+- **P5-7** MAJOR — The customer answers assumptions in section 8, and the reader is told to take decisions from section 7. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
 - **P5-8** MINOR (first MAJOR) — Nothing checks that the de-Obsidianising pass ran, so leftover frontmatter ships the specs tree's own paths. *Fixed: `product-workflows` 3.109.0.*
 - **P5-9** MAJOR — One captured markdown file that is not UTF-8 makes the BRD unpackageable, found only at the end. *Fixed: `product-workflows` 3.109.0.*
-- **P5-10** MAJOR — A customer's own path or library name that matches a certain class stops the package with no permitted repair. *Waits for question 8.*
+- **P5-10** MAJOR — A customer's own path or library name that matches a certain class stops the package with no permitted repair. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
 - **P5-11** MINOR — The scan misses the plugin's own name, the harness, model family names, variables and local paths. *Fixed: `product-workflows` 3.109.0.*
 - **P5-12** MINOR — Relation 3 misses a working file named by its path, one with a space in its name, and the files §1.1 does not name. *Fixed: `product-workflows` 3.109.0.*
 - **P5-13** MINOR — Part 7.2 quotes another BRD's decision statement, whose own ids then resolve in the wrong register. *Fixed: `product-workflows` 3.109.0.*
@@ -154,79 +154,79 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 
 ## P6 — `/brd-reconcile`
 
-- **P6-1** MAJOR — A requirement the customer marks `corrected` in section 4 is carried nowhere, and the run does not say so. *Waits for design A.*
-- **P6-2** MAJOR — A `[VD#n]` the customer rejects in section 6 is sent to `/prd-ground`, and the slice advances with it still `decided`. *Waits for design A.*
-- **P6-3** MAJOR — A `not-approved` review whose questions were all answered still gets "the route is finished with this slice". *Waits for design A.*
-- **P6-4** MAJOR — A challenged finding is sent to `/prd-ground`, which never sees the challenge or its evidence. *Waits for design A.*
-- **P6-5** MAJOR — A customer who disputes a code defect's disposition is promised "a later interview round", and nothing opens one. *Waits for design A.*
+- **P6-1** MAJOR — A requirement the customer marks `corrected` in section 4 is carried nowhere, and the run does not say so. *Fixed: `product-workflows` 3.111.0.*
+- **P6-2** MAJOR — A `[VD#n]` the customer rejects in section 6 is sent to `/prd-ground`, and the slice advances with it still `decided`. *Fixed: `product-workflows` 3.111.0.*
+- **P6-3** MAJOR — A `not-approved` review whose questions were all answered still gets "the route is finished with this slice". *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
+- **P6-4** MAJOR — A challenged finding is sent to `/prd-ground`, which never sees the challenge or its evidence. *Fixed in part: `product-workflows` 3.111.0: the run prints each challenge beside the grounding run, holds the PRD back, and asks whether that run upheld the finding; that the grounding run reads the challenge is BRD-CARRY-LATER in `to-fix.md`.*
+- **P6-5** MAJOR — A customer who disputes a code defect's disposition is promised "a later interview round", and nothing opens one. *Fixed: `product-workflows` 3.111.0.*
 - **P6-6** MAJOR — Both sweeps match a bare id in another slice's file, where it names that slice's own record. *Fixed: `product-workflows` 3.109.0.*
-- **P6-7** MAJOR — An assumption answered in sections 7 and 8 is walked twice and filed as a conflict. *Waits for design A.*
+- **P6-7** MAJOR — An assumption answered in sections 7 and 8 is walked twice and filed as a conflict. *Fixed: `product-workflows` 3.111.0.*
 - **P6-8** MINOR (first MAJOR) — The command file is 547 KB, 61% over the figure LB23 records. *Its figures are in `to-fix.md`, LB23; the size is not cut.*
-- **P6-9** MINOR — Nothing says what `evidence` and `round` an answered `[SR#n]` freezes with, or which field names the finding. *Waits for design A.*
-- **P6-10** MINOR — An assumption confirmed without a reason can be frozen `open`, and no package asks for the reason again. *Waits for design A.*
-- **P6-11** MINOR — `cannot-say` has no place in the confirmation walk. *Waits for design A.*
+- **P6-9** MINOR — Nothing says what `evidence` and `round` an answered `[SR#n]` freezes with, or which field names the finding. *Fixed: `product-workflows` 3.111.0.*
+- **P6-10** MINOR — An assumption confirmed without a reason can be frozen `open`, and no package asks for the reason again. *Fixed: `product-workflows` 3.111.0.*
+- **P6-11** MINOR — `cannot-say` has no place in the confirmation walk. *Fixed: `product-workflows` 3.111.0.*
 - **P6-12** MINOR — Review mode has no stated way to stop the walk, and the rule beside it turns "stop" into an answer. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
 - **P6-13** MINOR — A session lost at the last handoff question is not finished by a re-run, though the command says it is. *Fixed: `product-workflows` 3.109.0.*
-- **P6-14** MINOR — Phase 6 never says who disposes a correction, or shows it to anyone first. *Waits for design A.*
-- **P6-15** MINOR — A free-text review's corrected text closes a defect for good with no operator having seen it. *Waits for design A.*
+- **P6-14** MINOR — Phase 6 never says who disposes a correction, or shows it to anyone first. *Fixed: `product-workflows` 3.111.0.*
+- **P6-15** MINOR — A free-text review's corrected text closes a defect for good with no operator having seen it. *Fixed: `product-workflows` 3.111.0.*
 - **P6-16** MINOR — Section-12 rows aimed at a dated file have no disposition. *Fixed: `product-workflows` 3.109.0.*
 - **P6-17** MINOR — Step 6a's fetch has no time limit; step 6c's, for the same purpose, has one. *Fixed: `product-workflows` 3.109.0.*
-- **P6-18** MINOR — The reader reports only unanswered `[C]`s; the record must list all three kinds. *Waits for design A.*
+- **P6-18** MINOR — The reader reports only unanswered `[C]`s; the record must list all three kinds. *Fixed: `product-workflows` 3.111.0.*
 - **P6-19** MINOR — The docs page gets the filename-date rule wrong, twice. *Fixed: `product-workflows` 3.109.0.*
 - **P6-20** MINOR — The docs page's example path starts with `~`, which the command's own test cannot open. *Fixed: `product-workflows` 3.109.0.*
 - **P6-21** MINOR — The docs page leaves out a stop a user can meet. *Fixed: `product-workflows` 3.109.0.*
 - **P6-22** NIT — The pass heading's form is never given. *Fixed: `product-workflows` 3.109.0.*
-- **P6-23** NIT — `conflict` cites ids that candidates do not have. *Waits for design A.*
+- **P6-23** NIT — `conflict` cites ids that candidates do not have. *Fixed: `product-workflows` 3.111.0.*
 - **P6-24** NIT — Step 6b's list is never made in a SHA-256 repository. *Fixed: `product-workflows` 3.109.0.*
 
 ## P7 — `/idea`, `/create-prd`, `/update-prd`
 
-- **P7-1** BLOCKER — On the BRD route the PRD's author never reads the requirements it is writing the PRD for. *Waits for design A.*
-- **P7-2** MAJOR — Two of the three routes given for a gap the grill cannot close lead to a run that does nothing. *Waits for design A.*
-- **P7-3** MAJOR — A draft that a stopped `/create-prd` left behind is taken for a finished PRD, and `/brd-reconcile` then says to land it. *Waits for design A.*
-- **P7-4** MAJOR — `/create-prd` tells the operator that `/update-prd` never reads the register; it does, so people are sent to overwrite a PRD. *Waits for design A.*
+- **P7-1** BLOCKER — On the BRD route the PRD's author never reads the requirements it is writing the PRD for. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
+- **P7-2** MAJOR — Two of the three routes given for a gap the grill cannot close lead to a run that does nothing. *Fixed: `product-workflows` 3.111.0.*
+- **P7-3** MAJOR — A draft that a stopped `/create-prd` left behind is taken for a finished PRD, and `/brd-reconcile` then says to land it. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0, `dev-workflows` 4.79.0, `docs-workflows` 1.63.0, `security-workflows` 0.15.0.*
+- **P7-4** MAJOR — `/create-prd` tells the operator that `/update-prd` never reads the register; it does, so people are sent to overwrite a PRD. *Fixed: `product-workflows` 3.111.0.*
 - **P7-5** MAJOR — The vendoring rule that refreshes a copy overwrites another source's copy, and `idea.md` then cites the wrong file. *Fixed: `product-workflows` 3.109.0.*
 - **P7-6** MAJOR — Re-running `/idea` on an existing brief grills it from scratch, because the brief is read only after the grill. *Fixed: `product-workflows` 3.109.0.*
 - **P7-7** MINOR — `/idea` recommends `/create-prd` for a folder that already holds a PRD. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
 - **P7-8** MINOR — The test that tells a file from a prompt misreads both. *Fixed: `product-workflows` 3.109.0.*
-- **P7-9** MINOR — Implementation detail the grill surfaces is lost on the BRD route, and the report says the register carries it. *Waits for design A.*
-- **P7-10** MINOR — `/update-prd` takes product decisions into the PRD and leaves each one marked as used by nobody. *Waits for design A.*
-- **P7-11** MINOR — `/update-prd` never asks what should change, and drops the text a user types to say it; `/create-prd` drops a stray token too. *Fixed in part: `product-workflows` 3.109.0; `/create-prd`'s half waits for design A.*
+- **P7-9** MINOR — Implementation detail the grill surfaces is lost on the BRD route, and the report says the register carries it. *Fixed: `product-workflows` 3.111.0.*
+- **P7-10** MINOR — `/update-prd` takes product decisions into the PRD and leaves each one marked as used by nobody. *In `to-fix.md`: BRD-CARRY-LATER.*
+- **P7-11** MINOR — `/update-prd` never asks what should change, and drops the text a user types to say it; `/create-prd` drops a stray token too. *Fixed: `product-workflows` 3.109.0 and 3.111.0.*
 - **P7-12** MINOR — `UPDATE_PRD_NO_PRD` sends a folder holding its PRD under the old file name to `/create-prd`, which writes a second PRD. *Fixed: `product-workflows` 3.109.0.*
-- **P7-13** MINOR — `derived_from` is to be read from a field that `idea.md` does not have. *Fixed in part: `product-workflows` 3.109.0, `workflows-core` 1.136.0; `/create-prd`'s half waits for design A.*
+- **P7-13** MINOR — `derived_from` is to be read from a field that `idea.md` does not have. *Fixed: `product-workflows` 3.109.0 and 3.111.0, `workflows-core` 1.136.0.*
 - **P7-14** MINOR — A copied file whose name holds `#`, `?` or `%` gets a link that opens nothing. *Fixed: `product-workflows` 3.109.0.*
-- **P7-15** MINOR — How a PRD writes an open question is given in four ways, and the choice decides whether later commands see it change. *Waits for question 13.*
-- **P7-16** MINOR — On a run addressed by `@<folder>`, every next step offered uses the key that just proved ambiguous. *Fixed in part: `product-workflows` 3.109.0; `/create-prd`'s half waits for design A.*
-- **P7-17** NIT — Leftovers of inputs that no longer exist, and small slips. *Fixed in part: `product-workflows` 3.109.0; `/create-prd`'s half waits for design A.*
+- **P7-15** MINOR — How a PRD writes an open question is given in four ways, and the choice decides whether later commands see it change. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
+- **P7-16** MINOR — On a run addressed by `@<folder>`, every next step offered uses the key that just proved ambiguous. *Fixed: `product-workflows` 3.109.0 and 3.111.0.*
+- **P7-17** NIT — Leftovers of inputs that no longer exist, and small slips. *Fixed: `product-workflows` 3.109.0 and 3.111.0.*
 
 ## P8 — `/create-ard`, `/epics`
 
-- **P8-1** MAJOR — Two commands send the user to `/epics <PRD>` to refine existing Epics, and that run never touches an existing Epic. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-2** MAJOR — A refined ARD never reaches the Epics drafted from the old one: `/epics` does not record the ARD, and `/create-ard` does not name them. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-3** MAJOR — The plan the user approves is made before the ARD, the components and the Epics are read, and nothing brings it back when they call for another set of Epics. *Waits for question 9.*
-- **P8-4** MAJOR — The reviewer calls a dependency on an earlier Epic of the same batch a defect, while the writer and the command are told to create them. *Waits for question 10.*
-- **P8-5** MINOR (first MAJOR) — Nothing says where the ARD draft stands until Phase 6, and either reading breaks something. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-6** MAJOR — A run on a PRD whose Epics already cover everything scans the code, then asks for a "missing input". *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-7** MINOR — The reviewer's `Scope:` has no rule for a slice, whose run is PRD-level and whose frontmatter says `epic`. *Waits for question 12.*
-- **P8-8** MINOR — The ARD commits the architect's local paths to the shared repository. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-9** MINOR — `/epics` uses `themes`, `vi_goal` and `existing_epic_themes`, and no step sets them. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-10** MINOR — `_coverage.md` is written once, and later steps change which Epic covers what. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-11** MINOR — A requirement no Epic covers is put to nobody on a first run. *Waits for question 11.*
-- **P8-12** MINOR — On a slice with no PRD, `derived_from` names a file the route never creates. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-13** MINOR — The advisory's check for several components in one repository needs a path the run does not have yet. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-14** MINOR — For a PRD that already has Epics, the ARD's offer has no array. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-15** MINOR — The clarification gate asks for one prompt that cannot hold its questions. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-16** MINOR — The list of files the documentation agent must not edit leaves out `threat-model.md`. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-17** MINOR — Nothing says when an ARD is `draft` and when it is `reviewed`. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-18** MINOR — The `/epics` page leaves out three questions the command asks, and describes the code scan by a retired term. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-19** MINOR — The `/create-ard` page says the ARD comes from `ard-seed.md`, which it says elsewhere is normally absent. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-20** NIT — Two tables say they give each command's flags exactly and leave out `--no-arch`. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-21** NIT — The report and the coverage file have slots with values the run cannot give. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-22** NIT — A `/create-ard` run that ends early leaves its temporary files behind. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-23** NIT — "Confirm the scope" does not say whether to ask. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-24** NIT — Whether the reviewer hears of a size split on a first run is said two ways. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-25** NIT — Pre-lint wraps a tracker ticket as a wikilink, and the Epic reviewer asks that every wikilink resolve in the specs tree. *Waits for questions 9 to 12, with the rest of these two commands.*
-- **P8-26** NIT — Small false statements. *Waits for questions 9 to 12, with the rest of these two commands.*
+- **P8-1** MAJOR — Two commands send the user to `/epics <PRD>` to refine existing Epics, and that run never touches an existing Epic. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
+- **P8-2** MAJOR — A refined ARD never reaches the Epics drafted from the old one: `/epics` does not record the ARD, and `/create-ard` does not name them. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
+- **P8-3** MAJOR — The plan the user approves is made before the ARD, the components and the Epics are read, and nothing brings it back when they call for another set of Epics. *Fixed: `product-workflows` 3.111.0.*
+- **P8-4** MAJOR — The reviewer calls a dependency on an earlier Epic of the same batch a defect, while the writer and the command are told to create them. *Fixed: `product-workflows` 3.111.0.*
+- **P8-5** MINOR (first MAJOR) — Nothing says where the ARD draft stands until Phase 6, and either reading breaks something. *Fixed: `product-workflows` 3.111.0.*
+- **P8-6** MAJOR — A run on a PRD whose Epics already cover everything scans the code, then asks for a "missing input". *Fixed: `product-workflows` 3.111.0.*
+- **P8-7** MINOR — The reviewer's `Scope:` has no rule for a slice, whose run is PRD-level and whose frontmatter says `epic`. *Fixed: `product-workflows` 3.111.0.*
+- **P8-8** MINOR — The ARD commits the architect's local paths to the shared repository. *Fixed: `product-workflows` 3.111.0.*
+- **P8-9** MINOR — `/epics` uses `themes`, `vi_goal` and `existing_epic_themes`, and no step sets them. *Fixed: `product-workflows` 3.111.0.*
+- **P8-10** MINOR — `_coverage.md` is written once, and later steps change which Epic covers what. *Fixed: `product-workflows` 3.111.0.*
+- **P8-11** MINOR — A requirement no Epic covers is put to nobody on a first run. *Fixed: `product-workflows` 3.111.0.*
+- **P8-12** MINOR — On a slice with no PRD, `derived_from` names a file the route never creates. *Fixed: `product-workflows` 3.111.0.*
+- **P8-13** MINOR — The advisory's check for several components in one repository needs a path the run does not have yet. *Fixed: `product-workflows` 3.111.0.*
+- **P8-14** MINOR — For a PRD that already has Epics, the ARD's offer has no array. *Fixed: `product-workflows` 3.111.0.*
+- **P8-15** MINOR — The clarification gate asks for one prompt that cannot hold its questions. *Fixed: `product-workflows` 3.111.0.*
+- **P8-16** MINOR — The list of files the documentation agent must not edit leaves out `threat-model.md`. *Fixed: `product-workflows` 3.111.0.*
+- **P8-17** MINOR — Nothing says when an ARD is `draft` and when it is `reviewed`. *Fixed: `product-workflows` 3.111.0.*
+- **P8-18** MINOR — The `/epics` page leaves out three questions the command asks, and describes the code scan by a retired term. *Fixed: `product-workflows` 3.111.0.*
+- **P8-19** MINOR — The `/create-ard` page says the ARD comes from `ard-seed.md`, which it says elsewhere is normally absent. *Fixed: `product-workflows` 3.111.0.*
+- **P8-20** NIT — Two tables say they give each command's flags exactly and leave out `--no-arch`. *Fixed: `product-workflows` 3.111.0.*
+- **P8-21** NIT — The report and the coverage file have slots with values the run cannot give. *Fixed: `product-workflows` 3.111.0.*
+- **P8-22** NIT — A `/create-ard` run that ends early leaves its temporary files behind. *Fixed: `product-workflows` 3.111.0.*
+- **P8-23** NIT — "Confirm the scope" does not say whether to ask. *Fixed: `product-workflows` 3.111.0.*
+- **P8-24** NIT — Whether the reviewer hears of a size split on a first run is said two ways. *Fixed: `product-workflows` 3.111.0.*
+- **P8-25** NIT — Pre-lint wraps a tracker ticket as a wikilink, and the Epic reviewer asks that every wikilink resolve in the specs tree. *Fixed: `product-workflows` 3.111.0.*
+- **P8-26** NIT — Small false statements. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
 
 ## P9 — `/specify`, `/update-spec`
 
@@ -279,23 +279,23 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 ## P11 — `/init-architecture`, `/harvest-decisions`, `/promote-decisions`, `/apply-decisions`
 
 - **P11-1** MAJOR — The report's next step has the architect accept an ADR in one place, and the repository this family sets up keeps the status in three. *Fixed: `product-workflows` 3.109.0.*
-- **P11-2** MINOR (first MAJOR) — A test that fails already on the default branch is found only after the architect has approved everything, and then stops the run. *Waits for question 24.*
+- **P11-2** MINOR (first MAJOR) — A test that fails already on the default branch is found only after the architect has approved everything, and then stops the run. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
 - **P11-3** MAJOR — A `# comment` inside a code block in one decision cuts its Rule and drops every later decision of the ARD, with no problem reported. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
 - **P11-4** MAJOR — An architecture review that was settled still counts as a departure, so /promote-decisions offers to supersede an ADR nobody departs from any more. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
 - **P11-5** MAJOR — An ADR merged while it still says `proposed` is reported by nothing, and the run says every record is decided. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
-- **P11-6** MAJOR — A second promotion made while the first one's ADRs are still in review gives its ADR the same number. *Waits for question 25.*
+- **P11-6** MAJOR — A second promotion made while the first one's ADRs are still in review gives its ADR the same number. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
 - **P11-7** MINOR (first MAJOR) — The ledger script refuses `RADAR`, the id this family's own catalog gives the radar. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
 - **P11-8** MINOR — A drafted ADR can keep two placeholders of the family's own template. *Fixed: `workflows-core` 1.136.0.*
 - **P11-9** MINOR — An ADR that brings a new term says the glossary is changed in the same pull request, and nothing changes it. *Fixed: `workflows-core` 1.136.0.*
 - **P11-10** MINOR — The grounder and the signals script name an ADR without a frontmatter id differently, so its departures are not counted. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
 - **P11-11** MINOR — Any link in an ARD's open questions whose text opens like a ticket or a CWE is reported as an architecture artifact teams depart from. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
-- **P11-12** MINOR — /init-architecture sets up a repository on `master` or `trunk` with no origin, and neither later command ever runs in it. *Waits for questions 24 and 25, which change the same text.*
+- **P11-12** MINOR — /init-architecture sets up a repository on `master` or `trunk` with no origin, and neither later command ever runs in it. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
 - **P11-13** MINOR — With no origin, /promote-decisions and /apply-decisions recommend a push that cannot work. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
 - **P11-14** MINOR — After a set-up, whether the specs repository holds an ARD is counted wrongly in two cases. *Fixed: `product-workflows` 3.109.0.*
 - **P11-15** MINOR — A specs repository with no origin, in a folder whose name has a space, never sees its ADRs again. *Fixed: `product-workflows` 3.109.0.*
 - **P11-16** MINOR — A symbolic link at `architecture/` takes the harvest out of the specs repository. *Fixed: `product-workflows` 3.109.0.*
 - **P11-17** MINOR — The /promote-decisions page leaves out two questions and several stops. *Fixed: `product-workflows` 3.109.0.*
-- **P11-18** NIT — A folder of a larger repository, which grounding accepts as the architecture repository, is called read-only. *Waits for questions 24 and 25, which change the same text.*
+- **P11-18** NIT — A folder of a larger repository, which grounding accepts as the architecture repository, is called read-only. *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
 - **P11-19** NIT — Two pages lag behind the commands. *Fixed: `product-workflows` 3.109.0.*
 
 ## D1 — `/implement`
@@ -328,7 +328,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **D2-10** MINOR — On an open pull request, `/fix`'s push choice does not say that it updates it. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-11** MINOR — A bug fix on a `feat/` branch gets a `feat:` subject. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-12** MINOR — Parts of `code-writer`'s report that need an answer are read by nothing in `/fix`. *Fixed: `dev-workflows` 4.78.0.*
-- **D2-13** MAJOR (first MINOR) — The exact return shapes of `vuln-fixer` and `upgrade-executor` leave out the skipped install scripts. *Waits for questions 26 to 31: it goes with `/vuln` and `/upgrade`.*
+- **D2-13** MAJOR (first MINOR) — The exact return shapes of `vuln-fixer` and `upgrade-executor` leave out the skipped install scripts. *Fixed: `dev-workflows` 4.79.0.*
 - **D2-14** MINOR — `risk-planner` is sent the specification and design in a field it does not define, and never the ARD. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-15** MINOR — A retried fixer pass is not told that the first attempt may have edited files. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-16** MINOR — "each regression test is green" is concluded without looking for the test. *Fixed: `dev-workflows` 4.78.0.*
@@ -360,18 +360,18 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 
 ## D4 — `/conformance`
 
-- **D4-1** MAJOR — Nothing ever ticks the follow-up of a fix that landed, so every later `/fix` and `/implement` takes it as work again. *Waits for question 15.*
+- **D4-1** MAJOR — Nothing ever ticks the follow-up of a fix that landed, so every later `/fix` and `/implement` takes it as work again. *Fixed: `dev-workflows` 4.79.0, `workflows-core` 1.143.0.*
 - **D4-2** MAJOR — A requirement that two repositories satisfy together is put to the person as a discrepancy. *Fixed: `dev-workflows` 4.78.0.*
 - **D4-3** MAJOR — The walk does not show the departures and deferrals on record, though `/implement` writes them for it. *Fixed: `dev-workflows` 4.78.0.*
 - **D4-4** MAJOR — A requirement whose other repository was not traced is reported as missing. *Fixed: `dev-workflows` 4.78.0.*
 - **D4-5** MAJOR — An evidence path and a commit read from a record go into a shell command untested and unquoted. *Fixed: `dev-workflows` 4.78.0, `workflows-core` 1.136.0.*
 - **D4-6** MINOR — Neither the report nor the page says that a missing test, or a departure from the design alone, goes unreported; the reason the page gives is wrong for a test case. *Fixed: `dev-workflows` 4.78.0.*
-- **D4-7** MAJOR — An entry already `resolved` has no rule for what comes next: its requirement can fail again while the record still says `resolved`. *Fixed in part: `dev-workflows` 4.78.0; who ticks a follow-up waits for question 15.*
+- **D4-7** MAJOR — An entry already `resolved` has no rule for what comes next: its requirement can fail again while the record still says `resolved`. *Fixed: `dev-workflows` 4.78.0 and 4.79.0.*
 - **D4-8** MINOR — The lists of the record name a requirement by its id alone, which names several. *Fixed: `dev-workflows` 4.78.0.*
-- **D4-9** MINOR — A *fix the code* whose follow-up was cancelled at the preview is never queued again on an Epic, or on the PRD's own entries. *Waits for question 15.*
+- **D4-9** MINOR — A *fix the code* whose follow-up was cancelled at the preview is never queued again on an Epic, or on the PRD's own entries. *Fixed: `dev-workflows` 4.79.0, `workflows-core` 1.143.0.*
 - **D4-10** MINOR — The format does not say to leave out a `flags:` line that has nothing to say, and one reader then drops the entry. *Fixed: `dev-workflows` 4.78.0.*
 - **D4-11** MINOR — "couldn't find remote ref" is looked for in git's translated output. *Fixed: `dev-workflows` 4.78.0, `workflows-core` 1.136.0.*
-- **D4-12** MINOR — The list of what the documentation agent must not edit leaves out `threat-model.md`. *Fixed in part: `dev-workflows` 4.78.0; `/scan`'s list: `security-workflows` 0.14.0; `/epics`' list goes with that command.*
+- **D4-12** MINOR — The list of what the documentation agent must not edit leaves out `threat-model.md`. *Fixed: `dev-workflows` 4.78.0; `/scan`'s list: `security-workflows` 0.14.0; `/epics`' list: `product-workflows` 3.111.0.*
 - **D4-13** MINOR — The tracer's command forms are unquoted. *Fixed: `dev-workflows` 4.78.0.*
 - **D4-14** MINOR — A clone with no `origin` is reported as no clone, with a remedy that cannot help. *Fixed: `dev-workflows` 4.78.0.*
 - **D4-15** NIT — The format counts five reasons for an unused model; the command has six. *Fixed: `dev-workflows` 4.78.0.*
@@ -380,38 +380,38 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 
 ## D5 — `/vuln`, `/upgrade`, install-time code
 
-- **D5-1** MAJOR — SECURITY. Its text comes here with the fix. *Waits for question 26 and 27.*
-- **D5-2** MAJOR — SECURITY. Its text comes here with the fix. *Waits for question 26.*
-- **D5-3** MAJOR — `/vuln` has no outcome for a library that is already safe, or for a CVE with no fixed release. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-4** MAJOR — A CVE is reported `OK` without any check that the vulnerable version is gone. *Waits for question 29.*
-- **D5-5** MAJOR — A reverted fix can be committed and offered as an ordinary pull request that says the CVE is remediated. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-6** MAJOR — The review of a risky fix covers the user's own uncommitted files, and the fixer may edit and commit them. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-7** MAJOR — A resumed `/upgrade` plans on, and cuts its branch from, whatever branch the user has gone back to. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-8** MAJOR — In an `/upgrade` batch, a regression the user kept is charged to every later component. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-9** MAJOR — The Opus risk plan the user approves never reaches the agent that does the upgrade. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-10** MAJOR — The Spring Boot 3 recipe renames JDK packages and breaks the build. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-11** MAJOR — A version range in the manifest makes the fixer refuse a good report as stale. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-12** MAJOR — In a Python repository with a virtual environment, the tests can run on the old version and be reported `OK`. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-13** MINOR — Nothing says in which folder, or for which workspace member, an install runs. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-14** MINOR — `/vuln` stops on a branch that exists, and the naming rule it follows says to add a suffix. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-15** MINOR — Both commands confirm the branch name, and neither they nor their pages say so. *Waits for question 30.*
-- **D5-16** MINOR — An allowed npm package can be reported as built when npm ran nothing. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-17** MINOR — Nothing says what happens when the Opus confirmation pass disagrees. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-18** MINOR — A Gradle build with dependency locking or verification refuses the new version, and the references do not say so. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-19** MINOR — The secret scan reads only the first credential on a line. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-20** MINOR — Two files disagree on which safe version to pick. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-21** MINOR — Neither command says what to do with no argument. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-22** MINOR — SECURITY. Its text comes here with the fix. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-23** MINOR — The plan format cannot hold `.github/workflows`, which the command offers as a component. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-24** MINOR — Facts in the lookup references that send an agent to the wrong value. *Waits for questions 26 to 31, with the rest of these two commands.*
-- **D5-25** NIT — Small ones. *Waits for questions 26 to 31, with the rest of these two commands.*
+- **D5-1** MAJOR — SECURITY: `npm install --ignore-scripts` still runs code that a dependency taken from a git repository ships. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-2** MAJOR — SECURITY: A requirements file, or a uv project's own setting, turns the build of a source package back on, and the package's code runs. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-3** MAJOR — `/vuln` has no outcome for a library that is already safe, or for a CVE with no fixed release. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-4** MAJOR — A CVE is reported `OK` without any check that the vulnerable version is gone. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-5** MAJOR — A reverted fix can be committed and offered as an ordinary pull request that says the CVE is remediated. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-6** MAJOR — The review of a risky fix covers the user's own uncommitted files, and the fixer may edit and commit them. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-7** MAJOR — A resumed `/upgrade` plans on, and cuts its branch from, whatever branch the user has gone back to. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-8** MAJOR — In an `/upgrade` batch, a regression the user kept is charged to every later component. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-9** MAJOR — The Opus risk plan the user approves never reaches the agent that does the upgrade. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-10** MAJOR — The Spring Boot 3 recipe renames JDK packages and breaks the build. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-11** MAJOR — A version range in the manifest makes the fixer refuse a good report as stale. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-12** MAJOR — In a Python repository with a virtual environment, the tests can run on the old version and be reported `OK`. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-13** MINOR — Nothing says in which folder, or for which workspace member, an install runs. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-14** MINOR — `/vuln` stops on a branch that exists, and the naming rule it follows says to add a suffix. *Fixed: `dev-workflows` 4.79.0, `workflows-core` 1.143.0.*
+- **D5-15** MINOR — Both commands confirm the branch name, and neither they nor their pages say so. *Fixed: `dev-workflows` 4.79.0, `workflows-core` 1.143.0.*
+- **D5-16** MINOR — An allowed npm package can be reported as built when npm ran nothing. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-17** MINOR — Nothing says what happens when the Opus confirmation pass disagrees. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-18** MINOR — A Gradle build with dependency locking or verification refuses the new version, and the references do not say so. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-19** MINOR — The secret scan reads only the first credential on a line. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-20** MINOR — Two files disagree on which safe version to pick. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-21** MINOR — Neither command says what to do with no argument. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-22** MINOR — SECURITY: The rebuild command the user is told to run is built from the name a package gives itself, which can hold shell text. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-23** MINOR — The plan format cannot hold `.github/workflows`, which the command offers as a component. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-24** MINOR — Facts in the lookup references that send an agent to the wrong value. *Fixed: `dev-workflows` 4.79.0.*
+- **D5-25** NIT — Small ones. *Fixed: `dev-workflows` 4.79.0.*
 
 ## S1 — `security-workflows`, the register format
 
 - **S1-1** BLOCKER — No scan by the current Claude Security ever closes a fix: `register.py` looks for a mode name that version no longer writes. *Fixed: `security-workflows` 0.14.0, `workflows-core` 1.138.0.*
-- **S1-2** MAJOR — A second scan that finds the "fixed" flaw still there asks nothing and sends the Dev to merge. *Waits for question 15.*
+- **S1-2** MAJOR — A second scan that finds the "fixed" flaw still there asks nothing and sends the Dev to merge. *Fixed: `security-workflows` 0.15.0, `dev-workflows` 4.79.0, `workflows-core` 1.143.0.*
 - **S1-3** MAJOR — One flaw copied into two places in a file makes the whole scan impossible to record. *Fixed: `security-workflows` 0.14.0, `workflows-core` 1.138.0.*
-- **S1-4** MAJOR — A finding already fixed on the branch is handed to `/fix` again. *Waits for question 15.*
+- **S1-4** MAJOR — A finding already fixed on the branch is handed to `/fix` again. *Fixed: `security-workflows` 0.15.0, `dev-workflows` 4.79.0, `workflows-core` 1.143.0.*
 - **S1-5** MINOR — A verifying scan that closes nothing does not say why. *Fixed: `security-workflows` 0.14.0, `workflows-core` 1.138.0.*
 - **S1-6** MINOR — The scan's report lands in the folder Claude Code was started in, and the `--import` line a stop prints is then refused. *Fixed: `security-workflows` 0.14.0.*
 - **S1-7** MINOR — A live file with a `%` in its name is offered as gone, with *confirm fixed* suggested. *Fixed: `security-workflows` 0.14.0, `workflows-core` 1.138.0.*
@@ -427,8 +427,8 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 
 - **Q1-1** BLOCKER — `/prose-review-pr` reviews the files on disk, not the pull request's. *Fixed: `prose-style` 0.9.0.*
 - **Q1-2** MAJOR — A pull request merged with GitHub's merge button is never found by its number. *Fixed: `prose-style` 0.9.0.*
-- **Q1-3** MAJOR — An open pull request's number is matched as a substring of any remote branch name, and the wrong branch is reviewed as that pull request. *Waits for question 20.*
-- **Q1-4** MAJOR — `/prose-style-refresh` deletes overlay rules that the sources it managed to read do not repeat. *Waits for question 21.*
+- **Q1-3** MAJOR — An open pull request's number is matched as a substring of any remote branch name, and the wrong branch is reviewed as that pull request. *Fixed: `prose-style` 0.10.0.*
+- **Q1-4** MAJOR — `/prose-style-refresh` deletes overlay rules that the sources it managed to read do not repeat. *Fixed: `prose-style` 0.10.0.*
 - **Q1-5** MAJOR — File names from a pull request, and a typed branch name, reach the shell untested. *Fixed: `prose-style` 0.9.0, `guideline-reviewers` 1.3.0.*
 - **Q1-6** MINOR — Changed files are misplaced when the command runs from a subdirectory, and when a name is not ASCII. *Fixed: `prose-style` 0.9.0.*
 - **Q1-7** MINOR — A failed fetch is silent, and a single-branch clone can review no branch. *Fixed: `prose-style` 0.9.0.*
@@ -457,7 +457,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **Q1-30** MINOR — In a container, the documented login covers Jira only, and Confluence stays signed out. *Fixed: `acli` 0.1.7.*
 - **Q1-31** MINOR — Comment text is shown only in double quotes, where backticks and `$` run or vanish. *Fixed: `acli` 0.1.7.*
 - **Q1-32** NIT — `--editor` is offered to an agent that has no editor. *Fixed: `acli` 0.1.7.*
-- **Q1-33** MAJOR — `guideline-reviewer` runs the repository's lint script even where it holds `--fix`, and rewrites source files. *Waits for question 22.*
+- **Q1-33** MAJOR — `guideline-reviewer` runs the repository's lint script even where it holds `--fix`, and rewrites source files. *Fixed: `guideline-reviewers` 1.3.1, `docs-workflows` 1.63.0.*
 - **Q1-34** MAJOR — Nine of the 24 API guideline files are never loaded, so their rules are not applied and compliant APIs are marked wrong. *Fixed: `guideline-reviewers` 1.3.0.*
 - **Q1-35** MAJOR — The agent's rule for a scope's resource contradicts the mapping it loads. *Fixed: `guideline-reviewers` 1.3.0.*
 - **Q1-36** MINOR (first MAJOR) — The linter flags the guideline's own form of a custom method. *Fixed: `guideline-reviewers` 1.3.0.*
