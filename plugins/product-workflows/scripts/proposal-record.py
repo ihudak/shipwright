@@ -2075,6 +2075,7 @@ def case_figures_names_each_table_it_cannot_read(tmp):
         ("a table under a tag", _swap(SLICE_A, (baseline, "<div class=\"wide\">\n" + baseline + "</div>\n\n")), "baseline", ["line 12 stands in an HTML block"]),
         ("a package that is gone, in small letters, and has hours", _swap(SLICE_A, ("[WP#3] Intake screens", "[WP#3] withdrawn")), "hours", ["[WP#3]", "Withdrawn"]),
         ("a driver that is gone and has hours", _swap(SLICE_A, ("[ED#2] | **A reason", "[ED#2] Withdrawn | **A reason")), "drivers", ["withdrawn"]),
+        ("a driver with no figure", _swap(SLICE_A, ("| [ED#2] | **A reason on every refusal** | [CD#1] | [WP#3] 9 | 9 |", "| [ED#2] Withdrawn: the customer dropped it | | | | |")), "drivers", ["`[ED#2] Withdrawn`"]),
         ("a grade that is gone and has a range", _swap(SLICE_A, ("| [WP#3] | Medium |", "| [WP#3] | withdrawn |")), "grades", ["[WP#3] is withdrawn"]),
         ("a drivers' total with parts", _swap(SLICE_A, ("| **Total** | | | | **31** |", "| **Total** | | | [WP#2] 31 | **31** |")), "drivers", ["total row"]),
         ("a row with no figure", _swap(SLICE_A, ("| [WP#3] Intake screens | 2 | 21 | 7 | 30 | 24.0 | 48.0 |", "| [WP#3] Withdrawn: the customer dropped it | | | | | | |")), "hours", ["has no figure", "`[WP#3] Withdrawn`"]),
@@ -3613,6 +3614,8 @@ def _read_drivers(table):
         if name and name[1]:
             table.empty(row, ("Packages and hours", "Hours"), "the driver is withdrawn")
             rows[name[0]] = None
+        elif name and not any(_bare(row[1][column]) for column in ("Packages and hours", "Hours")):
+            table.faults.append("the row at line %d has no figure; a driver that is gone reads `%s Withdrawn` and nothing more, its cause under What it is" % (row[0], name[0]))
         elif name:
             m, parts = table.cell(row, "Packages and hours", PARTS_RE, "it is written `[WP#2] 18, [WP#4] 4`, and " + A_FIGURE), {}
             for part in m.group().split(", ") if m else ():
