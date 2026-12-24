@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.61.4] — 2026-12-24
 
-With `workflows-core` 1.139.0; nothing breaks where one side lags.
+With `workflows-core` 1.140.0; nothing breaks where one side lags.
 
 ### Fixed
 

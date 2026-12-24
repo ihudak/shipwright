@@ -282,7 +282,7 @@ Then re-run.
 
 One line per slice the run's own read finds — never a name taken from `<the cause>`, which is
 printed and never parsed: each folder
-`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -d --name-only "<default-ref>" -- "./<P>/" 2>/dev/null`
+`n=$(printenv GIT_CONFIG_COUNT); n=${n:-0}; env "GIT_CONFIG_COUNT=$((n + 1))" "GIT_CONFIG_KEY_$n=core.quotePath" "GIT_CONFIG_VALUE_$n=false" python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -d --name-only "<default-ref>" -- "./<P>/" 2>/dev/null`
 lists, a line counting only where it is, whole, `<P>/` followed by one path component, that
 component held to `workflows-core:addressing` §2's class, whose `brd-link.md` that ref holds
 (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<P>/<slice>/brd-link.md" 2>/dev/null` prints it)
