@@ -54,6 +54,12 @@ Check these before you install. Claude Code checks none of them when it installs
 - **`vale`** *(optional for `/document`; required by `/docs-init`)* — a prose linter for docs. `/document` falls back to a repo lint script, then the `prose-style` plugin, when `vale` is absent. `/docs-init` cannot: the repository it scaffolds lints with Vale in its own verification phase and in CI, so its toolchain preflight requires `vale`, together with `mkdocs`, `python3` and `pip` (or `uv`).
 - **`curl`** and **`bash`** *(required by `/docs-serve`)* — it judges a dev server's port with `curl`, and starts, tests and signals the process group it runs each server in with `bash`. Off Linux it also needs `lsof` and `ps`, which macOS ships; on Linux it reads the socket and process tables from `/proc`, so a slim container needs nothing beyond those two. `/document`'s opt-in render check uses both too, and without either falls back to a table of pages to check by hand.
 
+### Repositories that came with their `.git` folder
+
+A repository can name programs for git to run, in its `.git/config` and in its `.git/hooks`. `git clone` copies neither, so a repository you cloned runs only what you set up. One you got as a folder — an unpacked archive, a shared folder, a copy from someone else's disk — brings both with it.
+
+The workflow plugins read a repository without running any of those programs. Everything else is ordinary git: a fetch, a pull, a push, a commit or a switch runs what the repository names, as the same command would in your own terminal. So before you point a plugin at such a folder, read its `.git/config` and look into its `.git/hooks`, or clone the repository from its server and use the clone.
+
 ## Installation
 
 ### 1. Add this marketplace to Claude Code (once)
