@@ -7810,6 +7810,7 @@ def group_settle_specs(tmp):
     _git(tmp, repo, "checkout", "-q", "README")
 
     state = _sg()._load_module("specs_git_state")
+    time.sleep(1.02 - time.time() % 1)  # a run counts as over once HEAD leaves its branch in or after the second it began in, and specs_repo has just left it
     state.save("session-1", "/specify", state.new("/specify", session="session-1", top=repo, branch=FEAT, stage="done",
                                                   started_by_script=True))
     _git(tmp, repo, "restore", cost)  # nothing else in the way
