@@ -259,7 +259,7 @@ A drafted ADR is checked against §2: given records, its Context opens with the 
   PYTHONDONTWRITEBYTECODE=1 uv run --no-project --no-build --quiet --with pytest python -m pytest -q -p no:cacheprovider --continue-on-collection-errors <those files> 2>&1 | python3 "<scripts>/architecture-harvest.py" --lines
   ```
 
-  adding a `--with` for each third-party module they import. Where there are none, report `no decision tests found`. Where what it prints ends `unrecognized arguments: --lines`, product-workflows is older than this file: make the call again without the pipe.
+  adding a `--with` for each package the repository itself declares for its tests — in a `requirements*.txt`, a dependency list of `pyproject.toml`, the install line of its CI, or the command its README gives for running them — single-quoted, each `'` in it written `'\''`, and never one made from an import's name, which need not be the package's. Where a test file imports a third-party module that no declared package brings, its tests count as not run, and so do all of them under a `conftest.py` that does; the test line names the module. Where the repository holds no such tests, report `no decision tests found`. Where what it prints ends `unrecognized arguments: --lines`, product-workflows is older than this file: make the call again without the pipe.
 - **On a failure** other than one §10.1 step 3 lets stand, show it, fix what the run wrote, and run again once. A second failure stops the run before §11, leaving the branch for the architect, with the failing test named.
 - **Without `uv`, or offline,** report `decision tests not run — <reason>`. Never report a pass that did not run.
 
@@ -268,7 +268,7 @@ A drafted ADR is checked against §2: given records, its Context opens with the 
 `/product-workflows:promote-decisions` (§6), `/product-workflows:apply-decisions` (`workflows-core:architecture-chapters` §3 step 4) and `/product-workflows:init-architecture`, where it adds to a repository that is set up, run this before their first agent, approval or write. A test that fails already does so for a reason that is not the run's, and met only after the edits it would stop the run with every approval given. A repository that is only being set up is asked nothing, save one that holds test files already (`/product-workflows:init-architecture` Phase 0 step 7).
 
 1. **Say `Running the tests of <root> first: <files>.` Then run once, on the checkout as it stands, the tests the command runs after its edits:** the decision tests above, or, for the other two commands, all of them (`workflows-core:architecture-chapters` §8 step 1), in a call given ten minutes. pytest's last line decides:
-   - a count of `failed` or `error` in it (`xfailed` is neither): step 2, a file that does not load being named as a failing test. A `conftest.py` that does not load, which pytest names with no such line after it, is one too;
+   - a count of `failed` or `error` in it (`xfailed` is neither): step 2, a file that does not load being named as a failing test. A `conftest.py` that does not load, which pytest names with no such line after it, is one too. One that fails to load only for want of a module no declared package brings (§10) is none: its tests were not run, and where nothing else fails, go on;
    - `passed`, and neither of those: none fails, go on;
    - `no tests ran`, nothing but `skipped`, no such line at all, or a call the ten minutes ended: they were not run. Go on, and the test line says so.
 

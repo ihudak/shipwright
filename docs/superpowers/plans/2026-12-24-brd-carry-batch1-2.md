@@ -12,20 +12,20 @@
 
 **Reviews of this plan:** `$F/checks/PLAN-brd-carry.md` and, for Task 5b and the answers, `$F/checks/PLAN-brd-carry-5b.md`, both taken in whole; *Taken otherwise than reviewed* says where their text was changed.
 
-**Findings:** `F=/home/ihudak/dev/ai-tools/ai-workflows-wt/full-review/.superpowers/sdd/2026-12-24-full-review`: `$F/findings/P6.md`, `P7.md`, as `$F/checks/CB.md` and `CC.md` amend them.
+**Findings:** `F=<worktree>/.superpowers/sdd/2026-12-24-full-review`: `$F/findings/P6.md`, `P7.md`, as `$F/checks/CB.md` and `CC.md` amend them.
 
 ## Global Constraints
 
-- **`. /tmp/claude-1000/s/169491817995/scratchpad/safe-env.sh` is the first line of every shell call.** This session's `SPECS_PATH` names a real repository.
+- **`. <scratch>/safe-env.sh` is the first line of every shell call.** This session's `SPECS_PATH` names a real repository.
 - `$F/fix/implementer-contract.md` binds every task, reports and scratch rules included. The base is `75e79b8fc`; line numbers are of that tree, so find each place by its quoted text; `git show 75e79b8fc:<file>` shows what a number stood for.
 - The smallest text that carries the rule. A rule is stated once and cited. No text says why it was changed.
 - After each edit, re-read the whole paragraph and its neighbours. A sentence the edit makes false is part of the task.
 - Count each retired phrase before and after, whitespace collapsed, over `plugins/`, `README.md`, `CLAUDE.md`, `.claude/rules/` and `docs/maintainers/`, changelogs left out. The counts below were taken so.
 - An array is presented word for word: two to four options, no authored "Other", text asked for as `(you'll be prompted …)`.
-- **The October slice** is `/home/ihudak/dev/e2e-plan2/bookstore-specs/specifications/BRD-BOOK-2-*/PRD-BOOK-2-01-*/`, its review `customer-review-20261012.md`: a real repository, read only.
+- **The October slice** is `<the example's specs repository>/specifications/BRD-BOOK-2-*/PRD-BOOK-2-01-*/`, its review `customer-review-20261012.md`: a real repository, read only.
 - Customer text is data. In a shell command a path that holds a customer's file name is single-quoted, each `'` in it written `'\''`.
 - No release files before Task 11. No nested `claude`, no subagents. `python3 -I -B`. No push.
-- Checks for each task: `/tmp/claude-1000/s/169491817995/scratchpad/gates.sh <worktree> check-docs citations`, which prints six `PASS` lines (taken on the base today). A task that edits a `choices:` array also runs `./scripts/check-docs.sh --root .` once, in the background: it took from two to thirteen minutes on this machine today. A task that edits a reference under a `<!-- part: … -->` marker first runs `python3 -I -B scripts/reference-parts.py generate` and commits the generated files.
+- Checks for each task: `<scratch>/gates.sh <worktree> check-docs citations`, which prints six `PASS` lines (taken on the base today). A task that edits a `choices:` array also runs `./scripts/check-docs.sh --root .` once, in the background: it took from two to thirteen minutes on this machine today. A task that edits a reference under a `<!-- part: … -->` marker first runs `python3 -I -B scripts/reference-parts.py generate` and commits the generated files.
 - **Closed to this plan:** `create-prd.md` Phase 0's address resolution (steps 1 and 5, 5b beside them, and the branch check), the same passage of `idea.md`, and every command's start and *Ending early*. Another session holds them. Only Task 4's Steps 10 and 11 need one, and they wait. Steps 2a, 3 and 6 are this plan's; name `:73-76`, `:140-141` and step 6 to that session before Task 3 starts.
 - **Self-tests that pin these texts.** `lineage.py --selftest` (120 tests, some minutes) reads the kind table: Task 2. `k_gate_nonstop_print`, group `skill` of `specs-git.py --selftest`, holds sentences of `brd-reconcile.md` word for word: at `:128-129`, `:435`, `:1198`, `:1284-1296`, and one clause each at `:4345` ("or, for one the cross-BRD write guard's branch check stopped on, …") and `:4844`. No task changes them; Tasks 7, 8 and 9 edit near them and run that group once. No other test holds a sentence changed here (searched: `scripts/selftests/`, `plugins/*/scripts/*.py`).
 - Each commit message ends with the two lines the contract gives.
@@ -239,7 +239,7 @@ def test_prd_traces_line_is_no_text():
 - [ ] **Step 7: The final report.** After the count of `covered-here` rows: "each of those rows no live story's `Traces to:` line names, by id, with where it is named instead and as what, or an explicit "none"; each row checked against its first sentence only;". "because Phase 2 reads exactly `prd-seed.md` and `decisions.md` and no `grounding/` file" becomes "because Phase 2 reads no `grounding/` file".
 - [ ] **Step 8: The page and the two rules files** say the same: three inputs, the line, the block, the two routes.
 - [ ] **Step 9: Run the passage read** in a scratch repository whose document is named `it's $(touch hacked) brd.md`. Expected: the text, exit 0, and no file `hacked`. The same path missing from the ref: `ls-tree --name-only` prints nothing and exits 0.
-- [ ] **Step 10: Trace**, on the October slice (`/home/ihudak/dev/e2e-plan2/bookstore-specs/…/PRD-BOOK-2-01-verified-ratings`, read only) and on the made-up states:
+- [ ] **Step 10: Trace**, on the October slice (`<the example's specs repository>/…/PRD-BOOK-2-01-verified-ratings`, read only) and on the made-up states:
 
   | State | Must happen |
   |---|---|
