@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.61.4] — 2026-12-24
+
+With `workflows-core` 1.139.0; nothing breaks where one side lags.
+
+### Fixed
+
+- `/document` and `/release-notes` print switches that keep a file the specs repository ignores, and a push names its branch in full, which git needs beside a tag of its name. HEAD's branch is read with `git branch --show-current`, which such a tag does not change.
+
 ## [1.61.3] — 2026-12-24
 
 With `workflows-core` 1.138.0; nothing breaks where one side lags.

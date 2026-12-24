@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.139.0] — 2026-12-24
+
+Known defects, batch K3: sentences and commands that send somebody wrong. With `dev-workflows` 4.78.3, `product-workflows` 3.110.2, `docs-workflows` 1.61.4 and `security-workflows` 0.13.36; nothing breaks where one side lags.
+
+### Fixed
+
+- **No start and no gate writes over a file your repository ignores any more.** `git pull` does so without a word, and it takes no option that keeps the file. So a start that brought your default branch up to date could replace a file of yours at a path a teammate's commit added, and so could the repair `require-on-main` offers. Each such pull is now a fetch and a merge with `--no-overwrite-ignore`: git refuses, the line names the file, and the run goes on from your branch as it stands. Each switch and each fast-forward a stop prints for you carries the option too.
+- **A stop names no switch that git would refuse without saying why.** Where another worktree has the default branch checked out, git will not switch to it. The preflight's own *Fix* lines now say which worktree that is; `require-on-main` offers no repair then, since its switch could not work; and its return holds the line, as `default_held`, for a stop that a command words itself.
+- **A tag with a branch's name no longer misleads what a run or a person is told to do.** Every push, pull and fetch a text names writes the branch in full, `refs/heads/<name>`: beside such a tag git refuses the push, and a pull or a fetch brings the tag. HEAD's branch is read with `git branch --show-current`, where `symbolic-ref --short` printed `heads/<name>`, the status line's among them. The commit a scan read is taken from the branch first (`read-only-repos` §7), and `code-scanner` reads `refs/remotes/origin/<name>`.
+- **In a specs clone that leaves the default branch out of its refspecs, the two fetches made later in a run bring it up to date too:** the one before a document's last review (`document-lineage` §6) and the one a handoff makes after an offline start. Each said that the branch had moved, and it had not.
+- **`lineage.py` takes a `#` inside a code block for no heading.** A comment in a decision's YAML block cut the decision there, so a change after it was named under an item of that comment's name, and an Epic that cites the decision was answered *unsure* where the run should recommend the stop. A block left open still hides no later item.
+- **A stash that git refuses half-way is named, and one under a linked `.dev-workflows` works.** git records the entry and then stops where a path left out lies behind a symbolic link, so each answer left one more entry that no report named. `escalation-rules` now has the path written where it really stands, and names an entry a failed push left. A command may also leave out a file it takes up again, such as an uncommitted capture record.
+- `phase-handoff` §2.5 gives the fetch before the push it must precede.
+
+### Left
+
+- A merge that makes a commit still writes over an ignored file, whatever it is given; where a printed one has no read before it is listed in `docs/superpowers/to-fix.md` (D15).
+
 ## [1.138.0] — 2026-12-24
 
 Known defects, batch K4: a command typed while another one of the same session is still open. With `dev-workflows` 4.78.2, `product-workflows` 3.110.1, `docs-workflows` 1.61.3 and `security-workflows` 0.13.35, whose texts alone change; nothing breaks where one side lags.

@@ -2850,7 +2850,7 @@ def selftest(groups=None):
               "(%r)" % got)
 
         # l_ids
-        ids = ["g0", "g1", "g2", "g1.merged.fix", "g1.merged.if_ignored", "fix.make-default"]
+        ids = ["g0", "g1", "g2", "g1.merged.fix", "g1.merged.if_ignored", "fix.make-default", "fix.held", "fix.prunable"]
         ids += ["g2.%s.%s" % (v, part) for v in ("session", "self", "no-identity", "implement")
                 for part in ("not_done", "fix", "if_ignored")]
         # the pins table's ids (the landing, held commits and the run typed mid-run)
@@ -11814,6 +11814,25 @@ def selftest(groups=None):
         check(fix_of((got.get("print") or [""])[-1]) == 'git -C "%s" switch --no-overwrite-ignore main' % r.path,
               "t_fix_no_local_default (g2, local main): the plain switch (%r)" % got)
 
+        # t_fix_held: another worktree has main checked out, so git refuses the Fix's switch: the line under it names that
+        # worktree, or, its folder gone, the prune; the end judges it anew
+        for gone in (False, True):
+            r, env = world(tmp, "t-fix-held-%s" % gone)
+            r.git("switch", "-q", "-c", "feature/x")
+            wt = os.path.join(os.path.realpath(tmp), "t-fix-held-wt it's-%s" % gone)
+            r.git("worktree", "add", "-q", wt, "main")
+            if gone:
+                shutil.rmtree(wt)
+            block = (run_start(env, "/feedback").get("print") or [""])[-1]
+            line = "          " + lines.fill("fix.prunable" if gone else "fix.held", {
+                "<worktree>": lines.AsIs(lines.sq_path(wt)), "<default>": "main", "<SPECS_PATH>": r.path})
+            refused = shell(fix_of(block), env)["_rc"]
+            r.git("worktree", "prune") if gone else r.git("worktree", "remove", wt)
+            end = (run_end(env, "/feedback").get("print") or [""])[-1]
+            check(refused != 0 and block.split("\n").count(line) == 1 and "\nFix: " in block and "Another worktree" not in end
+                  and fix_of(end) == fix_of(block), "t_fix_held: gone %s: the line that names the worktree holding main stands "
+                  "under the Fix, and not once it has gone (%r, %r)" % (gone, block, end))
+
         r, env = world(tmp, "t-fix-nld-g2-writable")
         r.git("switch", "-q", "-c", "feature/x")
         r.write("feature.md", "f\n")
@@ -16303,7 +16322,7 @@ def selftest(groups=None):
         REFINED = BODY + "\nRefined on main.\n"
         KEYS = ("ACME-1-01",)
         FIELDS_OUT = {"row", "stopped", "on_main", "branch", "pr", "degraded", "files", "finding", "remedy", "rerun",
-                      "print", "ask", "repair", "open_runs"}
+                      "print", "ask", "repair", "open_runs", "default_held"}
         git_bin = shutil.which("git")
 
         def case(name, fn):
@@ -17160,7 +17179,7 @@ def selftest(groups=None):
         HU = "notes/it's $(touch pwned) `touch pwned2` \"q\" u.md"
         W = "<writable path>"
         FIELDS_OUT = {"row", "stopped", "on_main", "branch", "pr", "degraded", "files", "finding", "remedy", "rerun",
-                      "print", "ask", "repair", "open_runs"}
+                      "print", "ask", "repair", "open_runs", "default_held"}
         SB_SCRIPT = os.path.join(HERE, "session-branch.py")
         root_user = os.geteuid() == 0  # root writes a 0555 directory: no mount can be shown read-only here
 
@@ -18576,6 +18595,29 @@ def selftest(groups=None):
                     and nowhere.get("open_runs") == [] and unset.get("open_runs") == [],
                     repr((bare_, nosession, nowhere, unset))[:900]))
 
+        # rom_default_held (WORKTREE-HELD-SWITCH): another worktree has main: row C offers no repair, since git would refuse
+        # its switch, and each return holds the line a caller's own text prints before a switch onto main
+        def default_held_rows():
+            r, env = rworld("dh-rows")
+            other_key(r)
+            main_changes(r, "dh-rows-o", {PRD: REFINED})
+            wt = os.path.join(os.path.realpath(tmp), "dh-rows-wt")
+            r.git("worktree", "add", "-q", wt, "main")
+            s = own_seed(env, branch="prd/B-2-y")
+            v = V(r)
+            line = lines.fill(PT["rom.stop.switch.held"], dict(v, **{"<worktree>": lines.AsIs(wt)}))
+            c = rom(env, "--started", s, "--prefix", "spec")
+            f = cli("--specs", env["SPECS_PATH"], "require-on-main", "--command", "/specify", "--started", s,
+                    "--path=specifications/PRD-ACME-1-x/none.md", env=env)
+            r.git("worktree", "remove", wt)
+            free = rom(env, "--started", s, "--prefix", "spec")
+            say("rom_default_held: while another worktree has main, row C stops with no offer and each return names it", (
+                c.get("row") == "C" and c.get("stopped") is True and c.get("ask") is None and c.get("default_held") == [line]
+                and line in "\n".join(c.get("print") or []) and f.get("row") == "F" and f.get("default_held") == [line]
+                and (free.get("ask") or {}).get("kind") == "repair" and free.get("default_held") == [], repr((c, f, free))[:1500]))
+
+        case("rom_default_held", default_held_rows)
+
         case("rom_open_runs", open_runs_rows)
 
         # D15 (L7): the ignored copy's read, before every switch, merge or pull a stop names -- WARNS, the rom.stop.
@@ -18890,7 +18932,7 @@ def selftest(groups=None):
         GLOB = "it's $(touch pwned) `touch pwned2` \"q\" [ab]?*.md"
         SIBLING = "it's $(touch pwned) `touch pwned2` \"q\" az1.md"  # what GLOB matches, read as a pattern
         FIELDS_OUT = {"row", "stopped", "on_main", "branch", "pr", "degraded", "files", "finding", "remedy", "rerun",
-                      "print", "ask", "repair", "open_runs"}
+                      "print", "ask", "repair", "open_runs", "default_held"}
         SB_SCRIPT = os.path.join(HERE, "session-branch.py")
         with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
             srg = fh.read()
@@ -30634,6 +30676,8 @@ exit 3
         def open_runs_problems(text, parts):
             sub = text.split("\n### `open-runs`\n", 1)[-1].split("\n### ", 1)[0]
             got_ = [] if "`%s`" % _flow()[1].PH_T["rom.midrun"] in sub else ["the open-runs section holds no mid-run line"]
+            if "`%s`" % _flow()[1].PH_T["rom.ignored"] not in sub:
+                got_.append("the open-runs section holds no ignored-copy line")
             if "take the place of every command for the specs checkout" not in sub:
                 got_.append("the open-runs section does not say what the lines replace")
             return got_ + ["%s does not hold the rule" % n for n, body in sorted(parts.items())
@@ -31019,7 +31063,7 @@ exit 3
         EDGE_CMD = "**Where the review's handoff took a file of that package out of the folder**"
         EDGE_FILE_CMD = "`<prior>` holds committed a file of the package that the folder does not hold"
         OWNBRANCH_CMD = "that form's `, a branch this plugin does not hand off` is left out"
-        EDGE_SWITCH_CMD = "its commands open with `git -C \"<SPECS_PATH>\" switch <prior>`"
+        EDGE_SWITCH_CMD = "its commands open with `git -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <prior>`"
         PRIOR_CMD = "having noted first the branch HEAD stands on"
         NOTDONE_CMD = "which the last line of this stop reports"
         HANDOFF_LINE_CMD = "Every such stop prints last, on a line of its own, the outcome line of the review's handoff"

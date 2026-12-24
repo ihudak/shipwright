@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.78.3] — 2026-12-24
+
+With `workflows-core` 1.139.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **A switch or a fast-forward `/implement`, `/fix`, `/upgrade` or `/vuln` makes in your code repository no longer writes over a file the repository ignores.** A branch that had stopped tracking a local settings file, left for one that still tracks it, lost your copy without a word. git now refuses and names the file, and the run stops as on any refused switch.
+- A push names its branch in full, `refs/heads/<name>`, since git refuses the short name beside a tag of it, and so does the fetch of a unit's own branch, which brought the tag. HEAD's branch is read with `git branch --show-current`: beside a tag of its name, `/fix` and the commit step took a release branch for one named `heads/<name>`.
+- `/conformance` and `/implement` print commands that keep an ignored file and name the branch in full. `/design` takes the commit a scan read from the branch, never from a tag of its name.
+
 ## [4.78.2] — 2026-12-24
 
 With `workflows-core` 1.138.0; nothing breaks where one side lags.

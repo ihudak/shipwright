@@ -49,13 +49,18 @@ In order, stopping at the first that succeeds:
    where the name is in the class — never with a here-document, which a line of a name a person typed,
    or one a pattern built, could end, running the lines after it. Where it fails, rung 1 has failed —
    go on to rung 2, and never print the name. **It succeeds only where the ref it prints exists:**
-   `git -C "<repo_path>" rev-parse --verify --quiet origin/<name> >/dev/null`, with `origin/<name>`
+   `git -C "<repo_path>" rev-parse --verify --quiet refs/remotes/origin/<name> >/dev/null`, `origin/<name>` being
    what it printed. Where that probe fails, rung 1 has failed; go on to rung 2. A remote that renames
    its default branch — `master` to `main` — and a clone that then fetches with `--prune` leave
    `origin/HEAD` naming a branch the remote deleted: rung 1 still prints `origin/master` and exits 0,
    while `origin/master` is gone and `origin/main` is what rung 2 finds.
-2. `git -C "<repo_path>" rev-parse --verify --quiet origin/main >/dev/null`
-3. `git -C "<repo_path>" rev-parse --verify --quiet origin/master >/dev/null`
+2. `git -C "<repo_path>" rev-parse --verify --quiet refs/remotes/origin/main >/dev/null`
+3. `git -C "<repo_path>" rev-parse --verify --quiet refs/remotes/origin/master >/dev/null`
+
+**A command names the ref in full; a text shows it short.** `<ref>`, in each command below and in §4, is
+`refs/remotes/origin/<name>`, and `origin/<name>` is how it is shown and what §6 returns: beside a tag, or a
+local branch, itself named `origin/<name>`, git reads the short name as that one, and a scan would
+describe a tree nobody asked for.
 
 **Rungs 2–3 are existence probes, not name sources.** `rev-parse` prints a 40-character SHA, so a
 caller that takes its stdout records a SHA where §6 defines a read-only `scanned_ref` as a ref *name* (`origin/main`).
@@ -74,7 +79,7 @@ Then record three facts, all pure reads:
 
 **A switch takes the name; a read may take the ref.** The chain yields a **ref**: rung 1 prints
 `origin/<name>` — `origin/main` — and rungs 2–3 probe `origin/main` and `origin/master`. A caller that
-only **reads** a tree, a file or a log may use that ref as it stands, as §4 does. A caller that
+only **reads** a tree, a file or a log may use that ref, in full, as §4 does. A caller that
 **switches to** the default branch, or **cuts a branch from** it, uses the branch's **name**: rung 1's
 output with its leading `origin/` removed, or the literal `main` or `master` whose ref rung 2 or 3
 found. The ref will not do in its place: `git switch origin/main` exits 128 (*"fatal: a branch is
@@ -137,7 +142,7 @@ Every path an agent returns keeps its documented meaning — relative to the rep
 
 A caller that reads repository files directly, rather than through one of these agents, must first confirm `HEAD` is at the remote default ref — or cite the content at the commit the next paragraph takes from `scanned_ref` (§9's call with `show '<commit>:<path>'`) where `scanned_ref` is the default ref: on a read-only mount, after a read by ref, or after a prep that switched onto the default branch. On a writable mount whose prep neither switched nor read by ref, `scanned_ref` names whatever branch was checked out, which may be unmerged too. A working tree on an unmerged branch is not released behavior, and citing it as current is the failure this reference exists to prevent.
 
-**A caller that records the ref a scan read — to cite it later, or to measure drift from it — records the commit, never the name.** `scanned_ref` names a branch or a remote ref, and both move: a month later the name points somewhere else, and the claim made against it can no longer be checked. Take it as soon as the agent returns, each value single-quoted, each `'` it holds written `'\''`, and record that: `for p in refs/heads/ refs/remotes/ ''; do git -C '<repo_path>' rev-parse --verify --quiet "$p"'<scanned_ref>^{commit}' && break; done`, which prints the commit and exits 0, or prints nothing and exits 1. The branch is asked for first, since git takes a bare name for a tag's before a branch's: where a tag is named `main` too, `'main^{commit}'` is the tag's commit, which the scan never read. `scanned_ref` is the agent's word: it goes into a command only where §3's *Branch names* class holds it, which a commit id meets too; where it does not, or the loop prints nothing, the commit is recorded as `not recorded`. **And on a writable mount whose working tree the agent read — every writable `code-scanner` scan but a read by ref, which reads none — record what the commit does not hold**: where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo_path>' changes` prints anything or exits non-zero, the working tree the agent read may have carried uncommitted changes, so `with uncommitted changes` goes beside the commit. After a read by ref, the commit is the whole record, whatever the working tree holds.
+**A caller that records the ref a scan read — to cite it later, or to measure drift from it — records the commit, never the name.** `scanned_ref` names a branch or a remote ref, and both move: a month later the name points somewhere else, and the claim made against it can no longer be checked. Take it as soon as the agent returns, each value single-quoted, each `'` it holds written `'\''`, and record that: `for p in refs/remotes/ refs/heads/ ''; do git -C '<repo_path>' rev-parse --verify --quiet "$p"'<scanned_ref>^{commit}' && break; done`, which prints the commit and exits 0, or prints nothing and exits 1. The branches are asked for first, origin's before a local one's, since git takes a bare name for a tag's before a branch's, and a local branch can be named `origin/main`: where a tag is named `main` too, `'main^{commit}'` is the tag's commit, which the scan never read. `scanned_ref` is the agent's word: it goes into a command only where §3's *Branch names* class holds it, which a commit id meets too; where it does not, or the loop prints nothing, the commit is recorded as `not recorded`. **And on a writable mount whose working tree the agent read — every writable `code-scanner` scan but a read by ref, which reads none — record what the commit does not hold**: where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo_path>' changes` prints anything or exits non-zero, the working tree the agent read may have carried uncommitted changes, so `with uncommitted changes` goes beside the commit. After a read by ref, the commit is the whole record, whatever the working tree holds.
 
 ## 8. Hard rules
 

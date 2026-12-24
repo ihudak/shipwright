@@ -592,7 +592,7 @@ def require_on_main(host, root, command, path, prefixes, started, no_repair=Fals
     (state.find), none without it -- and none where <started> names none, the call then reading as one with no record
     does, rom.started-none opening its print, or row C's question's, on every row but H and on no --repair or
     --repair-declined call (§3.7's *A --started that names no record*). Returns {row, stopped, on_main, branch, pr,
-    degraded, files, finding, remedy, rerun, print, ask, repair, open_runs}: on_main only on the four rows that do not stop (§3.7);
+    degraded, files, finding, remedy, rerun, print, ask, repair, open_runs, default_held}: on_main only on the four rows that do not stop (§3.7);
     branch the carrying plugin branch on D and E, HEAD's on B and B′; pr row D's; degraded §3.6's clause where origin
     exists and the preflight could not fetch (the record's offline) or the mount is read-only; files the paths the stop
     names; finding the stop's, pinned (PH_T); print the lines to print -- on a stopping row §4.4's frame (_stop), the
@@ -601,9 +601,11 @@ def require_on_main(host, root, command, path, prefixes, started, no_repair=Fals
     switch, a merge or a pull it names would meet a copy of the path an ignore rule hides, that copy's commit -- and
     rerun its re-run clause, apart (§4.4); ask row C's question, kind repair, §3.3's array by remote, its on-calls
     --repair and --repair-declined -- none under --no-repair (<no_repair>), on a read-only mount, under misrooted from
-    any source (_misrooted), or for a path the run's record holds in gate_repaired -- whose call prints nothing yet;
+    any source (_misrooted), for a path the run's record holds in gate_repaired, or while another worktree has <default>
+    checked out, whose switch git would refuse (_held) -- whose call prints nothing yet;
     repair null; open_runs the mid-run line of each other run of the session open on HEAD's branch, whatever the row,
-    none on H (_midrun_lines). <repair> "repair" is the --repair call (_repair), "declined" the --repair-declined call: the gate read
+    none on H (_midrun_lines); default_held the line naming a worktree that has <default> checked out, for a switch onto it
+    that a caller's own text names (_held_lines), none on H and G. <repair> "repair" is the --repair call (_repair), "declined" the --repair-declined call: the gate read
     as --no-repair reads it, its return carrying repair "declined" (§3.3's *Row C's repair*, §3.7)."""
     lazy = os.environ.get("GIT_NO_LAZY_FETCH")
     ctx = types.SimpleNamespace(
@@ -622,7 +624,7 @@ def require_on_main(host, root, command, path, prefixes, started, no_repair=Fals
 def _require_on_main(ctx):
     host, lines = ctx.host, ctx.lines
     out = {"row": None, "stopped": True, "on_main": None, "branch": None, "pr": None, "degraded": None, "files": [],
-           "finding": None, "remedy": [], "rerun": None, "print": [], "ask": None, "repair": None, "open_runs": []}
+           "finding": None, "remedy": [], "rerun": None, "print": [], "ask": None, "repair": None, "open_runs": [], "default_held": []}
 
     def done(row, finding=None, files=(), on_main=None, shown=None, form=None, below=(), **kw):
         """The return: a row that passes prints <shown>; a stopping row prints §4.4's frame, its Fix: the commands
@@ -630,6 +632,7 @@ def _require_on_main(ctx):
         nothing yet; the degraded clause last on every row but H."""
         runs = [] if row == "H" else _midrun_lines(ctx)  # H's gate failed before HEAD was read
         kw["open_runs"] = [line.text for line in runs]
+        kw["default_held"] = [] if row in "HG" else [line.text for line in _held_lines(ctx, _held(ctx, ctx.default))]
         if on_main is None and shown is None:  # built before out changes: a read the form makes may fail (_Unread)
             ctx.values["<branch>"] = kw.get("branch") or getattr(ctx, "that", None) or ctx.head
             shown = _stop(ctx, row, finding, form or (lambda: []), kw, runs) + list(below)
@@ -787,7 +790,8 @@ def _on_ref(ctx):
     if ctx.read_only:
         return done("C", lines.fill("rom.finding.c.read-only", values), [path], form=lambda: _form_c(ctx))
     finding = lines.fill("rom.finding.c", values)
-    if ctx.no_repair or path in (rec.get("gate_repaired") or []):  # once per gated path (§3.3's *Row C's repair*)
+    if (ctx.no_repair or path in (rec.get("gate_repaired") or [])  # once per gated path (§3.3's *Row C's repair*)
+            or _held(ctx, ctx.default) is not None):  # and never a switch git refuses
         return done("C", finding, [path], form=lambda: _form_c(ctx))
     choice = "rom.choice.repair" if ctx.remote == "origin" else "rom.choice.repair.no-remote"
     ask = {"kind": "repair", "print": [finding],
@@ -1266,6 +1270,11 @@ def _held(ctx, branch):
     found = [(folder, prunable) for folder, ref, prunable in _worktrees(ctx) if ref == want]
     live = [folder for folder, prunable in found if not prunable]
     return ("held", live[0]) if live else ("prunable", found[0][0]) if found else None
+
+
+def held_by(sb, root, branch):
+    """_held for a call that is no gate's: ("held" or "prunable", the folder), or None."""
+    return _held(types.SimpleNamespace(sb=sb, root=root), branch)
 
 
 def _held_lines(ctx, held, branch=None):

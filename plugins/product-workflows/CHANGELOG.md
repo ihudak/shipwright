@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.110.2] — 2026-12-24
+
+With `workflows-core` 1.139.0; nothing breaks where one side lags.
+
+### Fixed
+
+- The commands a stop prints for the specs checkout keep a file the repository ignores and name the branch in full, which git needs beside a tag of its name. A stop reads HEAD's branch with `git branch --show-current`, so such a tag no longer makes it print a branch that does not exist.
+- `/brd-intake`, `/brd-interview`, `/brd-reconcile`, `/brd-split`, `/prd-ground`, `/prd-proposal` and `/brd-proposal` say which lines end a stopped run where the handoff was agreed to and had not run yet: the *NOT handed off* line stands between the cost and `Specs repo:` lines.
+- `/idea` and `/create-ard` take the commit a scan read from the branch, never from a tag of its name.
+- `/create-ard`'s page no longer explains, of a threat model no design records, a difference that no longer exists.
+
 ## [3.110.1] — 2026-12-24
 
 With `workflows-core` 1.138.0; nothing breaks where one side lags.

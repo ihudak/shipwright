@@ -5398,5 +5398,37 @@
     "old": "            full = \"refs/heads/\" + branch  # git refuses the plain name beside a tag of it",
     "new": "            full = branch  # git refuses the plain name beside a tag of it",
     "fails": "hact_push_tagged:"
+  },
+  {
+    "id": "t_fix_held_dropped",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            held = _load_module(\"specs_git_handoff\").held_by(sb, specs, default)",
+    "new": "            held = None",
+    "fails": "t_fix_held: gone False"
+  },
+  {
+    "id": "t_fix_held_kept",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                            if held else []) + [row for row in rows[i + 1:] if not row.startswith(under)]",
+    "new": "                            if held else []) + rows[i + 1:]",
+    "fails": "t_fix_held: gone False"
+  },
+  {
+    "id": "rom_default_held_offered",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            or _held(ctx, ctx.default) is not None):  # and never a switch git refuses",
+    "new": "            or False):  # and never a switch git refuses",
+    "fails": "rom_default_held:"
+  },
+  {
+    "id": "rom_default_held_unreturned",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        kw[\"default_held\"] = [] if row in \"HG\" else [line.text for line in _held_lines(ctx, _held(ctx, ctx.default))]",
+    "new": "        kw[\"default_held\"] = []",
+    "fails": "rom_default_held:"
   }
 ]

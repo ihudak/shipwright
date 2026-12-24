@@ -3877,7 +3877,9 @@ def _make_default_fix(lines, specs, default, ref, block):
     no configuration write, its upstream set best-effort behind a `;`, then `switch --no-guess`, so git's guess, whose
     upstream write half-moves the checkout where .git/config cannot be written (§3.5), is never reached, and the line
     runs again after a refused switch. Judged each time a block is printed: a form an earlier print made is turned back
-    into the plain switch first, so the start's block and the end's repeat of it each name what the clone needs then.
+    into the plain switch first, so the start's block and the end's repeat of it each name what the clone needs then. Under
+    it, judged so too, fix.held or fix.prunable where another worktree has <default> checked out, since git refuses the
+    switch while it does (specs_git_handoff's _held).
     Any other block, or one with no default to name, is returned as it is."""
     if not block or not default or not ref:
         return block
@@ -3893,6 +3895,10 @@ def _make_default_fix(lines, specs, default, ref, block):
         if text == switch or text.startswith(switch + " "):
             missing = sb.rev(specs, "refs/heads/" + default) is None and sb.rev(specs, ref) is not None
             rows[i] = pad + (made + text[len(switch):] if missing else text)
+            under = " " * len(pad) + "Another worktree, '"
+            held = _load_module("specs_git_handoff").held_by(sb, specs, default)
+            rows[i + 1:] = ([" " * len(pad) + lines.fill("fix." + held[0], dict(values, **{"<worktree>": lines.AsIs(lines.sq_path(held[1]))}))]
+                            if held else []) + [row for row in rows[i + 1:] if not row.startswith(under)]
         return "\n".join(rows)
     return block
 
