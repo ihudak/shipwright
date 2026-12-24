@@ -295,7 +295,7 @@ def _reason(e):
 
 def _head(sg, root):
     """The branch HEAD stands on, None where it is detached or on a name no command may hold. Read as a full ref: git
-    shortens main to heads/main where a tag has that name, and specs-git.py's _head_branch reads the short form."""
+    shortens main to heads/main where a tag has that name. A run's record holds the same (specs-git.py's _head_branch)."""
     ref = sg.sb.text(sg.sb.git(root, "symbolic-ref", "-q", "HEAD", check=False))
     name = ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else None
     return name if sg.safe_branch(name) else None
@@ -1269,8 +1269,7 @@ def _stopped(sg, root, head):
                 "finish it or abort it")
     state = sg._load_module("specs_git_state")
     try:
-        runs = [run for name in {head, sg._head_branch(root)}  # the second is the form a run's record holds
-                for run in sg.open_runs_of(state, state.session_id(), name, root, time.time())]
+        runs = sg.open_runs_of(state, state.session_id(), head, root, time.time())
     except state.NoSession:  # no session, so no run of it
         runs = []
     if runs:

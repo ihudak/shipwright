@@ -202,7 +202,8 @@ def main():
             except FileNotFoundError:
                 return r, []
 
-        check("plain python3 -c runs a json.py lying there", modules_run("python3", "-c", "import json", env=env)[1] == ["json"])
+        # json's, or, on Python 3.13 and 3.14, that of a module python itself imports first to run a -c program
+        check("plain python3 -c runs a module lying there", modules_run("python3", "-c", "import json", env=env)[1] != [])
         for args in (("status",), ("log", "-1"), ("diff",), ("diff", "--no-ext-diff"), ("update-index", "--refresh")):
             git(*args)
         found = programs_run()

@@ -1014,9 +1014,11 @@ SH7_LINE = r'''printf 'Environment: SPECS_PATH=%s (origin %s), REPOS_PATH=%s\n' 
 def env_line(specs):
     """session-hygiene §7's Environment: line, as its Bash call prints it in the run's own shell: SH7_LINE run by
     bash with SPECS_PATH set to <specs>, or removed where <specs> is empty, CLAUDE_PLUGIN_ROOT set to this script's
-    plugin root, whatever the environment held, and every other variable and the working directory inherited. The
-    line is returned without its newline."""
+    plugin root, whatever the environment held, and every other variable and the working directory inherited; where this
+    Python writes no bytecode (-B), neither does the one the line runs. The line is returned without its newline."""
     env = dict(os.environ, CLAUDE_PLUGIN_ROOT=os.path.dirname(HERE))
+    if sys.dont_write_bytecode:
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
     if specs:
         env["SPECS_PATH"] = specs
     else:
@@ -1310,10 +1312,12 @@ def safe_branch(name):
 
 def _head_branch(root):
     """The branch HEAD stands on, or None on a detached HEAD -- and on a branch whose name is outside §3.2's safe
-    class, which no command may name, so that G0 takes it as it takes a detached HEAD (§3.3)."""
-    r = sb.git(root, "symbolic-ref", "--short", "-q", "HEAD", check=False)
-    name = (sb.text(r) or None) if r.returncode == 0 else None
-    return name if name is None or safe_branch(name) else None
+    class, which no command may name, so that G0 takes it as it takes a detached HEAD (§3.3). Never symbolic-ref's own
+    --short, which gives heads/<branch> where a tag has the branch's name."""
+    r = sb.git(root, "symbolic-ref", "-q", "HEAD", check=False)
+    ref = sb.text(r) if r.returncode == 0 else ""
+    name = ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else None
+    return name if safe_branch(name) else None
 
 
 def _today():
@@ -1366,8 +1370,11 @@ def resolve_default(root, fetch, fetched=None):
     (safe_branch); else main, then master, where either is a local or an origin branch; else the branch HEAD stands
     on (None on a detached HEAD, or on a branch outside the class: _head_branch). <default-ref> is
     origin/<default> where `remote get-url origin` prints a URL, else refs/heads/<default>. With <fetch>, where that
-    remote exists, origin's <default> is fetched, capped at 60 s; offline where the fetch fails. Where <fetched> is a
-    list, the fetch's CompletedProcess is appended to it, so start can read its stderr (_fetch, the host-key line)."""
+    remote exists, origin's <default> is fetched, capped at 60 s; offline where the fetch fails. The fetch names the ref
+    it writes, since `fetch origin <default>` exits 0 and leaves origin/<default> as it stood where the clone's refspecs
+    leave that branch out, or where origin has a tag of its name; and it brings no tag, as that form brings none unless
+    remote.origin.tagOpt asks for them. Where <fetched> is a list, the fetch's CompletedProcess is appended to it, so start can read its stderr (_fetch, the
+    host-key line)."""
     named = _origin_head(root)
     name = named if safe_branch(named) else None
     for candidate in ("main", "master"):
@@ -1380,7 +1387,8 @@ def resolve_default(root, fetch, fetched=None):
     ref = None if name is None else ("origin/" + name if remote == "origin" else "refs/heads/" + name)
     offline = False
     if fetch and remote == "origin" and name is not None:
-        done = sb.fetch(root, CAP, "origin", name, refs=("HEAD", "refs/heads/" + name, "refs/remotes/origin/" + name))
+        mine, theirs = "refs/heads/" + name, "refs/remotes/origin/" + name
+        done = sb.fetch(root, CAP, "--no-tags", "origin", "+%s:%s" % (mine, theirs), refs=("HEAD", mine, theirs))
         offline = done.returncode != 0
         if fetched is not None:
             fetched.append(done)
@@ -1622,10 +1630,12 @@ def catch_up(root, default, default_ref, on_write=None, wrap=None):
 
 
 def _pull_line(root, default):
-    """`pull --ff-only --no-rebase origin <default>`, capped at 60 s, standing on <default>: None where it succeeded,
-    else its pre.pull-failed line -- git's first error line in its parenthesis, or the capped pull's words. The pull
-    the catch-up makes, and B2's and B4's after their switch (specs-repo-git §3.5)."""
-    p = sb.git_bounded(root, CAP, "pull", "--ff-only", "--no-rebase", "origin", default)
+    """`pull --ff-only --no-rebase origin refs/heads/<default>`, capped at 60 s, standing on <default>: None where it
+    succeeded, else its pre.pull-failed line -- git's first error line in its parenthesis, or the capped pull's words.
+    The pull the catch-up makes, and B2's and B4's after their switch (specs-repo-git §3.5). The branch is named in full
+    where this clone knows it on origin, since git takes origin's tag of that name for the plain one."""
+    known = sb.rev(root, "refs/remotes/origin/" + default)
+    p = sb.git_bounded(root, CAP, "pull", "--ff-only", "--no-rebase", "origin", "refs/heads/" + default if known else default)
     if p.returncode == 0:
         return None
     lines = _load_module("specs_git_lines")
@@ -1765,7 +1775,8 @@ def _record_refusal(root, branch):
 
 
 def push(root, branch, set_upstream, src=None):
-    """specs-repo-git §4 steps 5-6: `push --porcelain [-u] origin <branch>`, capped at 60 s, its outcome read from the
+    """specs-repo-git §4 steps 5-6: `push --porcelain [-u] origin refs/heads/<branch>` -- in full where the branch is here,
+    since git refuses the plain name beside a tag of it -- capped at 60 s, its outcome read from the
     --porcelain status line for refs/heads/<branch> alone, never from the exit status or the server's text: pushed for
     a flag in PUSHED_FLAGS; rejected for [rejected], which the replay settles; refused for [remote rejected] with a
     reason that is not TRANSIENT, which writes the push-refusal record (recorded: file, config or None; record; and
@@ -1775,7 +1786,10 @@ def push(root, branch, set_upstream, src=None):
     which moves no local branch, its outcome read the same way."""
     lines = _load_module("specs_git_lines")
     out = {"outcome": "failed", "reason": None, "recorded": None, "record": None, "record_error": None}
-    target = branch if src is None else "%s:refs/heads/%s" % (src, branch)
+    if src is None:
+        target = "refs/heads/" + branch if sb.rev(root, "refs/heads/" + branch) else branch
+    else:
+        target = "%s:refs/heads/%s" % (src, branch)
     p = sb.git_bounded(root, CAP, "push", "--porcelain", *(["-u"] if set_upstream else []), "origin", target)
     if p.returncode == 124:
         return dict(out, reason=lines.T["text.push-capped"])
@@ -2140,29 +2154,28 @@ def _owed_lines(lines, rec):
     (later true) and no call recorded again without it -- the decline no call printed -- <artifacts> the paths that call
     recorded, <default> the record's default, or main where the run's start resolved none, <next-phase-clause> the
     hand.next. value of the class its prepare call recorded, those paths added to declined as specs-git.py's declined
-    adds them; an entry with no later field (an earlier release's) prints none, nor does one this cannot render -- a
-    class with no hand.next. template, paths that are no list of paths -- which is skipped, never raised: end calls this
-    before its try. Each line takes the prefix naming the entry's label where it has one (lines.labelled). ([], []) for
-    a record no start of the script made."""
+    adds them; an entry with no later field (an earlier release's) prints none. Nothing here raises, since end calls this
+    before its try (specs-repo-git §1 rule 5): an entry this cannot render -- no mapping, paths that are no list of
+    paths, a decline's class with no hand.next. template -- is skipped, whichever its answer, and a handoff_consent that
+    is no mapping holds none. Each line takes the prefix naming the entry's label where it has one (lines.labelled).
+    ([], []) for a record no start of the script made."""
     if not isinstance(rec, dict) or not rec.get("started_by_script"):
         return [], []
-    out, declined = [], []
-    for label, entry in (rec.get("handoff_consent") or {}).items():
-        if isinstance(entry, dict) and entry.get("answer") == 1 and not entry.get("acted") and entry.get("paths"):
-            out.append(lines.labelled(lines.fill("hand.not-acted", {"<artifacts>": lines.artifacts(entry["paths"])}),
-                                      label))
-        elif isinstance(entry, dict) and entry.get("answer") in (2, 3) and entry.get("later") is True:
-            paths, clause = entry.get("paths"), lines.PH_T.get("hand.next." + str(entry.get("class")))
-            if clause is None or not paths or not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
-                continue  # an entry this cannot render is skipped
-            try:
-                line = lines.labelled(lines.fill("hand.declined", {
+    out, declined, consent = [], [], rec.get("handoff_consent")
+    for label, entry in consent.items() if isinstance(consent, dict) else ():
+        paths = entry.get("paths") if isinstance(entry, dict) else None
+        if not paths or not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+            continue
+        try:
+            if entry.get("answer") == 1 and not entry.get("acted"):
+                out.append(lines.labelled(lines.fill("hand.not-acted", {"<artifacts>": lines.artifacts(paths)}), label))
+            elif entry.get("answer") in (2, 3) and entry.get("later") is True:
+                out.append(lines.labelled(lines.fill("hand.declined", {
                     "<artifacts>": lines.artifacts(paths), "<default>": rec.get("default") or "main",
-                    "<next-phase-clause>": clause}), label)
-            except Exception:  # never raised: end calls this before its try (specs-repo-git §1 rule 5)
-                continue
-            out.append(line)
-            declined += [p for p in paths if p not in declined]
+                    "<next-phase-clause>": lines.PH_T["hand.next." + str(entry.get("class"))]}), label))
+                declined += [p for p in paths if p not in declined]
+        except Exception:  # an entry this cannot render
+            continue
     return out, declined
 
 

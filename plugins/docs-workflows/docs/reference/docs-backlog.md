@@ -22,7 +22,7 @@ Four commands — `/docs-capture`, `/docs-write`, `/docs-verify` and [`/docs-dri
 
 **A commit that takes such a backlog through Prettier before that reformats it.** The commands' stop then says that a formatter has probably rewritten the file. Run `/docs-audit --refresh` once and commit what it writes: it reads the reformatted file, keeps everything you own in it, and writes it back in shape with the comments. Mending the one line the stop names is not enough: a formatter leaves many such lines, and does it again at the next commit. Where the refresh cannot read the file either, a line was left unfinished by hand: mend the line the refresh names, then refresh.
 
-**Your own comments stay.** A refresh writes the file anew and puts each comment you wrote back with the entry it stood on, or, where that entry is gone, above the block it was in. Write a comment on a whole block above its `# prettier-ignore` line, never between that line and the block.
+**Your own comments stay.** A refresh writes the file anew and puts each comment back with the entry it stood on — above it, or at the end of its line — or, where that entry is gone, above the block it was in. Write a comment on a whole block above its `# prettier-ignore` line, never between that line and the block.
 
 **Another formatter does not read that comment.** Set it to leave `.dev-workflows/` alone, in its own settings, before you put anything back.
 
@@ -32,7 +32,7 @@ Four commands — `/docs-capture`, `/docs-write`, `/docs-verify` and [`/docs-dri
 
 | Block | Holds | Written by |
 |---|---|---|
-| `sources` | Every repository the run scanned, with the commit it was scanned at — and, after a refresh that could not read the specs repository, the entry an earlier run gave that one | The audit |
+| `sources` | Every repository the run scanned, with the commit it was scanned at — and, after a refresh that could not read a repository, the entry an earlier run gave that one | The audit |
 | `surfaces` | The denominator — every thing in the product documentation could be about | The audit |
 | `units` | One entry per page: what it is about, who for, what type, what priority, what state — and, for a page marked out of date, why (`stale_reason`) | The audit, then you; `/docs-capture` to `captured`, or back by `--discard`; `/docs-write` to `drafted` with its `page_path`; `/docs-verify` to `verified`, or blocks it or names a walkthrough |
 | `tutorial_candidates` | Proposed first journeys, one per role. **You pick** by setting `picked: true` | Proposed by the audit, picked by you |
@@ -80,7 +80,7 @@ stateDiagram-v2
     stale_reason: "published; src/orders/new.tsx 3f6c2a7..9b1d0e4; label \"Add item\" is now \"Add a line\""
 ```
 
-It gives the status the unit had, the file that changed with the two commits it was compared between, and what changed. `/docs-drift` prints both lines for you to paste, and a few words of your own do as well. Keep it on one line, in double quotes, a `"` inside it written `\"`, and in the unit once: put a new reason in place of the one that stands there. The command that corrects the page sets it to `null`; where you move the unit yourself, you do. Step 8 of [The documentation route](../docs-workflow.md) says what to do with a page that has gone wrong, from the mark to the page being live again.
+It gives the status the unit had, the file that changed with the two commits it was compared between, and what changed. `/docs-drift` prints both lines for you to paste, and a few words of your own do as well. Keep it on one line, in double quotes, a `"` inside it written `\"`, and in the unit once: put a new reason in place of the one that stands there. The command that corrects the page sets it to `null` and leaves a comment after it, `# out of stale` and the time — at the end of the `status:` line where the unit has no `stale_reason`. Where you move the unit yourself, you write both. The comment makes git stop at a merge with a branch that moved the same unit, so leave it where it stands when you mark the page again. Step 8 of [The documentation route](../docs-workflow.md) says what to do with a page that has gone wrong, from the mark to the page being live again, and what to keep where git stops.
 
 **There is deliberately no arrow from `drafted` to `published`, and that missing arrow is doing real work.** `drafted` means a page exists whose claims have not been walked — the writing pass leaves markers behind exactly where it could not confirm something. If a page could go straight from there to `published`, the coverage figure would go green over the pages nobody checked, which is the one number in this file worth having. The only route runs through `verified`.
 
@@ -102,7 +102,7 @@ So a unit marked `visibility: internal` whose `page_path` is outside `docs/inter
 
 ## What a run will never do to this file
 
-- **Delete a unit.** A `--refresh` that can no longer find a unit's surface marks it `blocked_by: [surface-removed]` and reports it, leaving the status alone. A surface vanishing from a scan is as likely to be a repository that was not mounted as a feature that was really removed, and a run cannot tell those apart. Deleting it is your call. A refresh that could not read the specs repository marks no unit about a decision or a release: it keeps their surfaces, and the commit they were last read at, as the file had them. A unit whose `page_path` no longer resolves gets the mirror treatment — `blocked_by: [page-missing]`, reported, status untouched — because a page that has moved, been renamed, or was never committed look identical from here, and clearing a `published` status would erase the record that a page once shipped.
+- **Delete a unit.** A `--refresh` that can no longer find a unit's surface, or one a tutorial's `journey` names, marks the unit `blocked_by: [surface-removed]` and reports it, leaving the status alone. A surface vanishing from a scan is as likely to be one the scan passed over as a feature that was really removed, and a run cannot tell those apart. Deleting it is your call. A refresh that could not read the specs repository marks no unit about a decision or a release: it keeps their surfaces, and the commit they were last read at, as the file had them. Nor does a refresh mark a unit about a code repository, or part of one, that it could not read, or that you left out of the run. A unit whose `page_path` no longer resolves gets the mirror treatment — `blocked_by: [page-missing]`, reported, status untouched — because a page that has moved, been renamed, or was never committed look identical from here, and clearing a `published` status would erase the record that a page once shipped.
 - **Write a coverage figure it did not derive from the units in the same run.**
 - **Mint a second unit for a tutorial candidate it has already minted one for.**
 - **Overwrite your tutorial picks.**

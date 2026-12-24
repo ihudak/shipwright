@@ -56,6 +56,8 @@ The export runs nightly [NEEDS CLARIFICATION: no schedule found in the code; con
 
 This is also why a page carrying markers is not counted as done. [The backlog's](docs-backlog.md) coverage fraction counts units that reached `published`, and a marked page cannot get there by either route: it has not been verified, and an audit refresh that finds it reads the markers and files the unit as `drafted` instead. Resolve the markers and the page counts; leave them and the grid keeps saying, correctly, that the work is not finished.
 
+**A marker broken over two lines is still that marker.** A formatter that wraps prose, as Prettier does with `proseWrap: always`, breaks a marker wherever the line gets too long, and `/docs-verify` and an audit refresh read it as they read one on a single line. Keep the blank line under the page's own marker, though: without it, such a formatter joins the text below to the marker, and `/docs-verify` then refuses the drafted page.
+
 ## Walking a walkthrough
 
 A **walkthrough** is a short structured file: a role, the environment it was written against, its preconditions, and numbered steps, each with an action, a target and what you should see — and, where a page states what no step can observe, the claims to attest. It lives beside the backlog, at `.dev-workflows/walkthroughs/<id>.yml` — `W-001` in `W-001.yml` — and the unit that uses it records the id rather than the path. Its steps are stored in that shape from the start so that a browser driver can execute the very same file later without anybody rewriting it; the claims to attest stay a person's, and no driver runs them.

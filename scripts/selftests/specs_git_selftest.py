@@ -3371,6 +3371,9 @@ def selftest(groups=None):
         spread = three + ["specifications/PRD-A-2-y/defects.md"]
         check(lines.artifacts(spread) == "4 files under specifications", "l_artifacts: four spanning specifications/ (%r)"
               % lines.artifacts(spread))
+        mixed = three + ["/elsewhere/x.md"]
+        check(lines.artifacts(mixed) == ", ".join(mixed), "l_artifacts: an absolute path among them, no directory holding "
+              "every one: each is named (%r)" % lines.artifacts(mixed))
 
         # l_fix_lines: every §5 Fix part, rendered with its values, is commands only -- no #, no quote left open: this
         # static check is what guards a paste into an interactive zsh, which does not read # as a comment unless
@@ -3815,6 +3818,17 @@ def selftest(groups=None):
             check(got.startswith("Environment: SPECS_PATH=%s (origin %s), " % (real(repo.path), want))
                   and "FAKE0000" not in got,
                   "g_env_line_unknown: the block reads %s for %s with the helper at %s (%r)" % (want, repo.path, root, got))
+
+        # g_env_line_bytecode: a run made with -B writes no bytecode beside the scripts, by the line's child either
+        # (START-PYCACHE)
+        copied = os.path.join(tmp, "env-copied")
+        shutil.copytree(HERE, os.path.join(copied, "scripts"), ignore=shutil.ignore_patterns("__pycache__"))
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX")}
+        subprocess.run([sys.executable, "-B", os.path.join(copied, "scripts", "specs-git.py"), "--specs", plain.path, "start",
+                        "--command", "/idea"], env=dict(env, SPECS_PATH=plain.path, CLAUDE_CODE_SESSION_ID="env-copied",
+                                                        HOME=copied), stdout=subprocess.PIPE, check=True)
+        check(not os.path.exists(os.path.join(copied, "scripts", "__pycache__")),
+              "g_env_line_bytecode: a start made with -B writes __pycache__ beside the script")
 
         # g_unset
         got = gate("")
@@ -5531,6 +5545,67 @@ def selftest(groups=None):
         check(resolve_default(loc.path, False)["default"] == "master", "e_resolve_default: then master")
         loc.git("branch", "-m", "master", "work")
         check(resolve_default(loc.path, False)["default"] == "work", "e_resolve_default: then the current branch")
+
+        # e_head_branch_tag: symbolic-ref --short gives heads/<branch> where a tag has the branch's name (HEAD-BRANCH-TAG)
+        loc.git("tag", "work")
+        check(resolve_default(loc.path, False) == {"default": "work", "default_ref": "refs/heads/work", "remote": "none",
+                                                   "offline": False}, "e_head_branch_tag: the only branch, with a tag of its name, is "
+              "not named as it stands (%r)" % resolve_default(loc.path, False))
+        loc.git("switch", "-q", "-c", "heads/work")
+        check(_head_branch(loc.path) == "heads/work", "e_head_branch_tag: a branch whose own name starts heads/ is named in full")
+        loc.git("switch", "-q", "--detach")
+        check(_head_branch(loc.path) is None, "e_head_branch_tag: a detached HEAD is on no branch")
+        loc.git("symbolic-ref", "HEAD", "refs/tags/work")
+        check(_head_branch(loc.path) is None, "e_head_branch_tag: HEAD naming a ref that is no branch is on no branch")
+        r, env = world(tmp, "e-head-tag")
+        r.git("tag", "main")
+        got = cli("--specs", r.path, "start", "--command", "/idea", "--key", "ACME-1", env=env)
+        check(got.get("branch") == "main" and got.get("print") == [env_line(r.path)],
+              "e_head_branch_tag: a start on the default branch, with a tag of its name, takes it for another's branch (%r)" % got)
+        # e_push_tagged: a push names its branch in full, since git refuses `push origin <branch>` beside a tag of that name
+        for name, branch in (("default", "main"), ("plugin", "prd/ACME-1-x")):
+            r, env = world(tmp, "e-push-tagged-" + name)
+            if branch != "main":
+                r.git("switch", "-q", "-c", branch)
+                r.write("specifications/PRD-ACME-1-x/ard.md", "x\n")
+                r.commit_all("ACME-1 Add the ARD")
+                r.git("push", "-q", "-u", "origin", branch)
+            r.git("tag", branch)
+            r.write("specifications/PRD-ACME-1-x/follow-ups.md", "- [ ] one\n")
+            started = cli("--specs", r.path, "start", "--command", "/idea", "--key", "ACME-1", env=env)
+            r.write("specifications/PRD-ACME-1-x/follow-ups.md", "- [ ] one\n- [ ] two\n")
+            got = cli("--specs", r.path, "end", "--command", "/idea", "--started", str(started.get("started")), env=env)
+            tip = r.git("rev-parse", "HEAD")
+            check(got.get("pushed") is True and got.get("branch") == branch
+                  and Repo(r.bare).git("rev-parse", "refs/heads/" + branch) == tip == r.git("rev-parse", "refs/remotes/origin/" + branch)
+                  and r.git("config", "branch.%s.merge" % branch) == "refs/heads/" + branch,
+                  "e_push_tagged: %s: with a tag of its name, the branch is not pushed (%r)" % (branch, got))
+
+        # e_resolve_narrowed: a clone whose refspecs leave the default branch out, and an origin with a tag of its name,
+        # each have the fetch bring origin/<default> up to date; it brings no tag (NARROWED-SPECS)
+        for name, narrow in (("narrowed", True), ("tagged", False)):
+            r, env = world(tmp, "e-resolve-" + name)
+            r.git("branch", "side")
+            r.git("push", "-q", "origin", "side")
+            other = os.path.join(tmp, "e-resolve-%s-other" % name)
+            subprocess.run(["git", "clone", "-q", r.bare, other], check=True)
+            old = r.git("rev-parse", "HEAD")
+            tip = subprocess.run(["git", "-C", other, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty",
+                                  "-m", "a teammate's"], check=True) and Repo(other).git("rev-parse", "HEAD")
+            Repo(other).git("tag", "v1")
+            Repo(other).git("push", "-q", "origin", "main", "v1")
+            if narrow:
+                r.git("remote", "set-branches", "origin", "side")
+            else:
+                Repo(other).git("push", "-q", "origin", old + ":refs/tags/main")
+            got = resolve_default(r.path, True)
+            check(got == {"default": "main", "default_ref": "origin/main", "remote": "origin", "offline": False}
+                  and r.git("rev-parse", "origin/main") == tip,
+                  "e_resolve_narrowed: %s: origin/main is not what the fetch brought (%r)" % (name, got))
+            check(r.git("tag") == "", "e_resolve_narrowed: %s: the fetch brings a tag (%s)" % (name, r.git("tag")))
+            got = cli("--specs", r.path, "start", "--command", "/idea", "--key", "ACME-1", env=env)
+            check(r.git("rev-parse", "HEAD") == tip and got.get("print") == [env_line(r.path)],
+                  "e_resolve_narrowed: %s: the start's pull does not bring the checkout to origin's branch (%r)" % (name, got))
 
         # e_unsafe_names: a branch name outside the safe class is never taken (DEFAULT-REF-INJECT)
         bad = "evil$(touch${IFS}PWNED)`touch${IFS}PWNED2`;x|y&z'q\"r"
@@ -8142,6 +8217,25 @@ def selftest(groups=None):
                   "template, paths that are no list -- print no Phase handoff line, the Specs repo: line all the same "
                   "(%r)" % ((got.get("_rc"), got.get("_err"), got.get("print")),))
 
+        def end_owed_unrenderable():
+            # OWED-LINES-UNGUARDED: a record edited by hand or cut short, and a producer that declared an absolute path
+            entry = {"class": "gated-stopping", "remote": "origin", "noted": None, "answer": 1, "acted": False, "at": None,
+                     "declined": []}
+            mixed = [HNEW, HD + "/a.md", HD + "/b.md", "/elsewhere/c.md"]
+            for n, consent in enumerate(([dict(entry, paths=[HNEW])], "x", 1, {"": dict(entry, paths=HNEW)},
+                                         {"": dict(entry, paths=[HNEW, 1])}, {"": dict(entry, paths={HNEW: 1})}, {"": [1]})):
+                r, env, s = hand_world("e-owed-unrenderable-%d" % n, handoff_consent=consent)
+                got = run_end(env, "/create-prd", "--started", s)
+                check(got.get("_rc") == 0 and handed(got) == [] and specs_line(got) != "",
+                      "end_owed_unrenderable: handoff_consent %r: no Phase handoff line, the Specs repo: line all the "
+                      "same (%r)" % (consent, (got.get("_rc"), got.get("_err"), got.get("print"))))
+            r, env, s = hand_world("e-owed-mixed", handoff_consent={"a": dict(entry, paths=mixed), "b": dict(entry, paths=[HNEW])})
+            got = run_end(env, "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and handed(got) == [stopped(mixed, label="a"), stopped([HNEW], label="b")]
+                  and specs_line(got) != "",
+                  "end_owed_unrenderable: four paths, one absolute, answered 1 and never acted on: the line names each, and "
+                  "the handoff after it keeps its own (%r)" % ((got.get("_rc"), got.get("_err"), got.get("print")),))
+
         def end_later_declined_old_record():
             # a record an earlier release wrote, its entries holding no later field: one whose decline that release's
             # handoff answer printed and recorded, one it recorded under --later, which recorded no decline; end reads
@@ -8167,6 +8261,7 @@ def selftest(groups=None):
                          ("end_later_declined_labelled", end_later_declined_labelled),
                          ("end_later_declined_silent", end_later_declined_silent),
                          ("end_later_declined_unrenderable", end_later_declined_unrenderable),
+                         ("end_owed_unrenderable", end_owed_unrenderable),
                          ("end_later_declined_old_record", end_later_declined_old_record)):
             case(name, fn)
 
@@ -17083,6 +17178,11 @@ def selftest(groups=None):
             v = V(Repo(lone), **{"<default-ref>": "refs/heads/main"})
             say("rom_stop_g_no_default_branch: no origin, the local default branch never made: the empty commit "
                 "alone", stop_ok(rom(env, "--prefix", "spec"), "G", gf(v), [C("rom.stop.g.commit")], v))
+            loose = Repo(lone).git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", "-m", "loose",
+                                   Repo(lone).git("hash-object", "-t", "tree", "-w", os.devnull))
+            Repo(lone).git("tag", "main", loose)
+            say("rom_stop_g_no_commit_tagged: the same, with a tag of the default branch's name: the empty commit alone",
+                stop_ok(rom(env, "--prefix", "spec"), "G", gf(v), [C("rom.stop.g.commit")], v))
 
             def partial(name, flt, path=PRD):
                 r, env = rworld(name, path)
@@ -18483,6 +18583,18 @@ def selftest(groups=None):
                  and repaired(env) == [PRD], repr((q.get("row"), got, repaired(env)))))
 
         case("rr_made", made)
+
+        # rr_tagged: origin has a tag named like the default branch, on an older commit: the repair pulls the branch
+        def tagged():
+            r, env, s = c_world("tagged")
+            Repo(r.bare).git("tag", "main", "main~1")
+            q = gate(env, "--started", s)
+            got = shell(on(q, "1"), env)
+            say("rr_tagged: a tag main on origin, older than its branch main: the repair's pull brings the branch, the "
+                "re-test's row A, repair made", (question(q) and passed(got) and got.get("repair") == "made" and on_main_tip(r),
+                                                 repr((q.get("row"), got))))
+
+        case("rr_tagged", tagged)
 
         # rr_no_origin: no origin, so the switch alone; no record, so nothing recorded
         def no_origin():
@@ -31230,7 +31342,8 @@ exit 3
                 check(sb.blob(path, "HEAD", deep) == up.git("rev-parse", "HEAD:" + deep),
                       "i_partial_entry: an entry whose blob is missing is not named")
                 said = raised(lambda: sb._fill(path, "HEAD", "security/s/", os.path.join(base, "fill")))
-                check(said is not None and "not in this repository" in said,
+                # git before 2.45 stops at the blob in words of its own; the script then says that the clone is partial
+                check(said is not None and ("not in this repository" in said or "this is a partial clone" in said),
                       "i_partial_fill: a blob the clone lacks is read (%r)" % said)
                 new = subprocess.run(["git", "-C", path, "hash-object", "-w", "--stdin"], input=b"n\n",
                                      stdout=subprocess.PIPE, check=True).stdout.decode().strip()
@@ -31387,7 +31500,8 @@ exit 3
             c.write(fu, "- [ ] one\n- [ ] %s\n" % key)
             for call in (lambda: sb.commit(c.path, "session/aa", "origin/main", "m"), lambda: sb.store_blob(c.path, fu)):
                 said = went(call)
-                check("hunter2" not in repr(said) and "clean filter 'up' failed" in said.get("stopped", ""),
+                check("hunter2" not in repr(said) and any(words in said.get("stopped", "") for words in (
+                          "clean filter 'up' failed", "the remote end hung up unexpectedly")),  # an older git, 2.43 among them
                       "i_filter_command: a filter's command line is printed (%r)" % said)
             r = subprocess.run(["git", "-C", c.path, "-c", "filter.up.required=true", "add", "--", fu], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             check(b"hunter2" in r.stderr and "hunter2" not in _first_line(r, error=True) + _first_line(r) + sb.quoted(r.stderr),
@@ -31402,15 +31516,24 @@ exit 3
                 c.write(fu, "- [ ] one\n" * 5000)
                 r = subprocess.run(["git", "-C", c.path, "add", "--", fu], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 said = sb.quoted(r.stderr) + repr(went(lambda: sb.store_blob(c.path, fu)))
-                check(b"hunter2" in r.stderr and "hunter2" not in said, "i_filter_killed: a filter's command line is printed (%r, %r)" % (r.stderr[-400:], said))
+                check("hunter2" not in said, "i_filter_killed: a filter's command line is printed (%r, %r)" % (r.stderr[-400:], said))
         for text, want in (("error: enc -k x died of signal 9\n", "error: '...' died of signal 9"),
                            ("error: cannot run enc -k x: No such file or directory\n", "error: cannot run '...': No such file or directory"),
                            ("fatal: cannot exec 'enc -k x': Permission denied\n", "fatal: cannot exec '...': Permission denied"),
                            ("error: cannot fork() for enc\n -k x: Cannot allocate memory\n", "error: cannot fork() for '...': Cannot allocate memory"),
                            ("error: cannot spawn enc -k x\n", "error: cannot spawn '...'"), ("error: waitpid for enc -k x failed: No child processes\n",
                            "error: waitpid for '...' failed: No child processes"), ("error: cannot run gpg: No such file or directory\nfatal: no\n",
-                           "error: cannot run gpg: No such file or directory\nfatal: no"), ("a: b\nfatal: none of these\n", "a: b\nfatal: none of these")):
-            check(sb.quoted(text) == want, "i_filter_killed_words: %r, not %r" % (sb.quoted(text), want))
+                           "error: cannot run gpg: No such file or directory\nfatal: no"), ("a: b\nfatal: none of these\n", "a: b\nfatal: none of these"),
+                           # the shell's own line, bash's and dash's, ahead of git's words or alone, over two lines; a hook's stays
+                           ("enc -k x: line 1: enc: command not found\nfatal: the remote end hung up unexpectedly\n",
+                            "fatal: the remote end hung up unexpectedly"), ("enc -k x: 1: enc: not found\n", ""),
+                           ("exit 1\n: enc -k x: line 2: enc: command not found\nfatal: no\n", "fatal: no"),
+                           ("if x; then enc -k x\nfi: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
+                           ("enc -k x\n: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
+                           ("fatal: a\nk=x\n/bin/enc: 2: enc: not found\nfatal: b\n", "fatal: a\nfatal: b"),
+                           ("Running lint\n.git/hooks/pre-commit: line 3: lint: command not found\n",) * 2,
+                           (me + ": 3: x\n",) * 2):
+            check(sb.quoted(text) == want.strip(), "i_filter_killed_words: %r, not %r" % (sb.quoted(text), want))
 
         # a local commit origin refused, over a filtered file: on the branch, and its remedy is safe to run
         up, origin, c = covered("filter-stranded")
