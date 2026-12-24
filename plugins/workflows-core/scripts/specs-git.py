@@ -1644,26 +1644,27 @@ def catch_up(root, default, default_ref, on_write=None, wrap=None):
 
 def _pull_line(root, default):
     """`pull --ff-only --no-rebase origin refs/heads/<default>`, made by its two halves (sb._pulled), capped at 60 s,
-    standing on <default>: None where it succeeded, or pre.submodules where a submodule did not come along
+    standing on <default>: None where it succeeded, or pre.submodules where it left a submodule behind
     (submodules_line); else its pre.pull-failed line -- in its parenthesis git's first error
     line, with the files in its way (_switch_refused), an ignored one included, or the capped pull's words.
     The pull the catch-up makes, and B2's and B4's after their switch (specs-repo-git §3.5). The branch is named in full
     where this clone knows it on origin, since git takes origin's tag of that name for the plain one."""
     known = sb.rev(root, "refs/remotes/origin/" + default)
+    stood = sb.rev(root, "HEAD")
     p = sb.git_bounded(root, CAP, "pull", "--ff-only", "--no-rebase", "origin", "refs/heads/" + default if known else default)
     lines = _load_module("specs_git_lines")
     if p.returncode == 0:
-        left = getattr(p, "behind", [])
-        return submodules_line(root, default, left) if left else None
+        return submodules_line(root, sb.submodules_behind(root, stood, "HEAD"))
     why = lines.T["text.pull-capped"] if p.returncode == 124 else _switch_refused(root, p)
     return lines.fill("pre.pull-failed", {"<default>": default, "<git's first error line>": why})
 
 
-def submodules_line(root, default, left):
-    """specs-repo-git §3.4's line on the submodules at <left>, which a pull of <default> did not bring along."""
+def submodules_line(root, left):
+    """specs-repo-git §3.4's line on the submodules at <left>, which a fast-forward left behind (sb.submodules_behind),
+    the one line for the catch-up's pull, row C's repair's and branch-check's merge; None where it left none."""
     lines = _load_module("specs_git_lines")
-    return lines.fill("pre.submodules", {"<default>": default, "<SPECS_PATH>": root,
-                                         "<path list>": [lines.shown_list(left), lines.pathspecs(left)]})
+    return lines.fill("pre.submodules", {"<SPECS_PATH>": root, "<path list>": [
+        lines.shown_list(left), lines.pathspecs(left)]}) if left else None
 
 
 def _switch_refused(root, r):

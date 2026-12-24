@@ -5456,14 +5456,6 @@
     "fails": "rom_default_held_here:"
   },
   {
-    "id": "t_catch_up_submodule_behind",
-    "group": "start",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            r.behind = _submodules_along(root, stood, until)",
-    "new": "            r.behind = []",
-    "fails": "t_catch_up_submodule: a pull under"
-  },
-  {
     "id": "rr_blocking_exact_path",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
@@ -6011,39 +6003,15 @@
     "id": "bcheck_bc_own_submodule_absent",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            if os.path.lexists(os.path.join(there, \".git\")) and _head_of(there) != now]",
-    "new": "            if _head_of(there) != now]",
+    "old": "        if after != \"160000\" or before == \":160000\" and not os.path.lexists(os.path.join(there, \".git\")):",
+    "new": "        if after != \"160000\":",
     "fails": "bc_own_submodule: a submodule not checked out"
-  },
-  {
-    "id": "t_catch_up_submodule_hidden",
-    "group": "start",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return any(h in files or h in folders or not files.isdisjoint(above(h)) for h in hidden)",
-    "new": "    return False",
-    "fails": "t_catch_up_submodule: hidden"
-  },
-  {
-    "id": "t_catch_up_submodule_moved",
-    "group": "start",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if _head_of(there) != was or os.path.lexists(os.path.join(there, \".gitmodules\")):",
-    "new": "        if os.path.lexists(os.path.join(there, \".gitmodules\")):",
-    "fails": "t_catch_up_submodule: moved"
-  },
-  {
-    "id": "t_catch_up_submodule_nested",
-    "group": "start",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if _head_of(there) != was or os.path.lexists(os.path.join(there, \".gitmodules\")):",
-    "new": "        if _head_of(there) != was:",
-    "fails": "t_catch_up_submodule: nested"
   },
   {
     "id": "t_catch_up_submodule_said",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        return submodules_line(root, default, left) if left else None",
+    "old": "        return submodules_line(root, sb.submodules_behind(root, stood, \"HEAD\"))",
     "new": "        return None",
     "fails": "t_catch_up_submodule: hidden"
   },
@@ -6131,8 +6099,8 @@
     "id": "rom_repair_rr_submodule",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            if getattr(p, \"behind\", []):",
-    "new": "            if False:",
+    "old": "                ctx.notes.append(left)",
+    "new": "                pass",
     "fails": "rr_submodule:"
   },
   {
@@ -6152,35 +6120,19 @@
     "fails": "bc_lift_pushed: a re-run keeps"
   },
   {
-    "id": "t_catch_up_submodule_folder",
-    "group": "start",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return any(h in files or h in folders or not files.isdisjoint(above(h)) for h in hidden)",
-    "new": "    return any(h in files or h in folders for h in hidden)",
-    "fails": "t_catch_up_submodule: folder"
-  },
-  {
-    "id": "t_catch_up_submodule_out_of_way",
-    "group": "start",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return any(h in files or h in folders or not files.isdisjoint(above(h)) for h in hidden)",
-    "new": "    return True",
-    "fails": "t_catch_up_submodule: a pull under"
-  },
-  {
     "id": "t_catch_up_submodule_ignored_whole",
     "group": "start",
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "    raw = nul_list(git(root, \"diff-tree\", \"-r\", \"-z\", \"--raw\", \"--no-renames\", \"--no-abbrev\", \"--ignore-submodules=none\", old, new))",
     "new": "    raw = nul_list(git(root, \"diff-tree\", \"-r\", \"-z\", \"--raw\", \"--no-renames\", \"--no-abbrev\", old, new))",
-    "fails": "t_catch_up_submodule: a pull under submodule.recurse leaves the submodule behind (ignored whole"
+    "fails": "t_catch_up_submodule: ignored whole"
   },
   {
     "id": "t_catch_up_submodule_new",
     "group": "start",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            if was is None:  # not one that was there before and that nobody checked out",
-    "new": "            if False:",
+    "old": "        if after != \"160000\" or before == \":160000\" and not os.path.lexists(os.path.join(there, \".git\")):",
+    "new": "        if after != \"160000\" or not os.path.lexists(os.path.join(there, \".git\")):",
     "fails": "t_catch_up_submodule: new at lib"
   },
   {
@@ -6190,5 +6142,13 @@
     "old": "                if not mode.startswith(\"160000 \")}",
     "new": "                if True}",
     "fails": "t_g1_submodule:"
+  },
+  {
+    "id": "t_catch_up_submodule_there",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if stands != wanted:",
+    "new": "        if True:",
+    "fails": "t_catch_up_submodule: one that stands at the new commit"
   }
 ]

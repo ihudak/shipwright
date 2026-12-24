@@ -955,7 +955,7 @@ def _moves(ctx):
     -- or "pull" -- git refused it, or its cap ended it (refused false, line text.pull-capped) -- line git's first error
     line, redacted; or "diverged" where the pull failed, its cap aside, and the local <default> holds commits
     <default-ref> lacks (merge-base --is-ancestor exits 1, a read of refs, never of git's words, whatever git's reason),
-    which no fast-forward can bring level. A submodule the pull did not bring along
+    which no fast-forward can bring level. A submodule the pull left behind
     is named in ctx.notes. Its reads run with GIT_NO_LAZY_FETCH=1, its moves as the call found it.
     ctx.switched is set where the switch went through from another branch, never on a switch onto the branch HEAD
     already stood on."""
@@ -977,6 +977,7 @@ def _moves(ctx):
         ctx.switched = before != default
         if origin:
             named = "refs/heads/" + default if known else default  # in full: origin can hold a tag of the plain name
+            stood = sb.rev(root, "HEAD")
             p = sb.git_bounded(root, PULL_CAP, "pull", "--ff-only", "--no-rebase", "origin", named)
             if p.returncode == 124:
                 return "pull", lines.T["text.pull-capped"], False
@@ -986,8 +987,10 @@ def _moves(ctx):
                 if ahead.returncode == 1:
                     return "diverged", _refused_over(ctx, p), False
                 return "pull", _refused_over(ctx, p), True
-            if getattr(p, "behind", []):
-                ctx.notes.append(host.submodules_line(root, default, p.behind))
+            with _no_lazy_fetch():
+                left = host.submodules_line(root, sb.submodules_behind(root, stood, "HEAD"))
+            if left:
+                ctx.notes.append(left)
         return None
 
     with _as_called(ctx):
@@ -2122,7 +2125,7 @@ def _bc_brought(ctx, branch):
     """The lines after a fast-forward that went through (_bc_merge)."""
     out = [ctx.lines.fill("bc.brought", {"<branch>": branch, "<sha7>": ctx.theirs[:7]})]
     if ctx.subs:
-        out.append(_render(ctx, "bc.submodules", {"<path list>": [ctx.lines.shown_list(ctx.subs), ctx.lines.pathspecs(ctx.subs)]}))
+        out.append(ctx.host.submodules_line(ctx.root, ctx.subs))
     return out
 
 

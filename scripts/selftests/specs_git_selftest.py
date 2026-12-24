@@ -2747,6 +2747,9 @@ def selftest(groups=None):
             "apart.capped", "apart.dirty", "apart.cause", "apart.unread", "parted", "gone", "shallow")]
         missing = [i for i in bc_ids if i not in ph_t]
         check(not missing, "l_bc_ids: every line branch-check prints is a PH_T template (missing %r)" % missing)
+        # l_submodules: the one line on a submodule left behind stands in both references, word for word
+        check(lines.T["pre.submodules"] in ph and lines.T["pre.submodules"] in srg,
+              "l_submodules: phase-handoff §6.2 and specs-repo-git §3.4 hold the one line on a submodule left behind")
         # l_loc_ids, l_loc_pins: every line locate and ask-origin print is a PH_T template pinned to addressing.md, not to
         # phase-handoff.md; a word of loc.default changed in addressing.md fails that template alone, and so does a
         # missing addressing text fail every loc. one
@@ -11180,12 +11183,16 @@ def selftest(groups=None):
               "t_catch_up_autostash: a pull over a changed file under merge.autoStash (%r, %r, %r)"
               % (said, stands_at(r, mine), r.git("status", "--porcelain")))
 
-        # t_catch_up_submodule: with submodule.recurse set, a pull brings a submodule along, as git pull does; one it could
-        # lose a file or a commit in, or cannot bring, stays as it stands and is named, and the pull has gone through
-        def sm_world(name, before=lambda r, inner: None, after=lambda r, inner: None):
+        # t_catch_up_submodule: with submodule.recurse set, git's own pull brings a submodule along; the scripts' does not,
+        # since that writes over a file an ignore rule hides in one: each stays as it stands, the line names it with the
+        # command that brings it, and the pull has gone through
+        def sm_line(r, *paths):
+            return lines.fill("pre.submodules", {"<path list>": [lines.shown_list(paths), lines.pathspecs(paths)],
+                                                 "<SPECS_PATH>": r.path})
+
+        def sm_world(name, after=lambda r, inner: None):
             inner = new_repo(tmp, "t-sm-inner-" + name)
             r, env = world(tmp, "t-sm-" + name)
-            before(r, inner)
             r.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", inner.path, "a sub")
             r.commit_all("a submodule")
             r.git("push", "-q", "origin", "main")
@@ -11197,27 +11204,34 @@ def selftest(groups=None):
             o.git("commit", "-q", "-m", "the submodule moves")
             o.git("push", "-q", "origin", "main")
             after(r, inner)
+            stood = r.git("-C", "a sub", "rev-parse", "HEAD", check=False)
             with in_env(dict(env, GIT_ALLOW_PROTOCOL="file")):
                 sb.git(r.path, "fetch", "-q", "origin")
                 said = catch_up(r.path, "main", "origin/main")
-            return r, head(r) == head(o), said, lines.fill("pre.submodules", {
-                "<default>": "main", "<path list>": ["a sub", lines.pathspecs(["a sub"])], "<SPECS_PATH>": r.path})
+            return r, env, said, head(r) == head(o) and r.git("-C", "a sub", "rev-parse", "HEAD", check=False) == stood
 
-        def hide(r, rel, body="my own\n"):
-            r.write(".git/modules/a sub/info/exclude", rel.split("/")[0] + "\n")
-            r.write("a sub/" + rel, body)
+        def hidden(r, inner):
+            r.write(".git/modules/a sub/info/exclude", "more.md\n")
+            r.write("a sub/more.md", "my own\n")
 
-        for name, made in (("plain", {}), ("a hidden file out of the way", {"after": lambda r, inner: hide(r, ".DS_Store")}),
-                           ("ignored whole", {"after": lambda r, inner: r.git("config", "submodule.a sub.ignore", "all")})):
-            r, pulled, said, _ = sm_world("along-" + name.replace(" ", "-"), **made)
-            check(said is None and pulled and stands_at(r, "a sub/more.md") == "more\n" and r.git("status", "--porcelain") == "",
-                  "t_catch_up_submodule: a pull under submodule.recurse leaves the submodule behind (%s: %r, %r)" % (
-                      name, said, r.git("status", "--porcelain")))
-        # one new at its path, and one moved to another, which submodule.active takes in
+        for name, after in (("hidden", hidden), ("plain", lambda r, inner: None),
+                            ("ignored whole", lambda r, inner: r.git("config", "submodule.a sub.ignore", "all")),
+                            ("broken", lambda r, inner: r.write("a sub/.git", "gitdir: nowhere\n"))):
+            r, env, said, stayed = sm_world(name.replace(" ", "-"), after)
+            check(stayed and said == sm_line(r, "a sub") and stands_at(r, "a sub/more.md") == ("my own\n" if name == "hidden" else None),
+                  "t_catch_up_submodule: %s: the pull made, the submodule as it stood, the line naming it (%r)" % (name, said))
+            if name == "plain":  # the line's command, run as printed
+                subprocess.run(["sh", "-c", said.split("updates a submodule. ")[1].split(" does; ")[0]], cwd=tmp, check=True,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, GIT_ALLOW_PROTOCOL="file"))
+                check(stands_at(r, "a sub/more.md") == "more\n" and r.git("status", "--porcelain") == "",
+                      "t_catch_up_submodule: the line's command, run as printed, brings the submodule up")
+        r, env, said, _ = sm_world("there", lambda r, inner: r.git("-C", "a sub", "-c", "protocol.file.allow=always", "pull", "-q", "origin", "HEAD"))
+        check(said is None and r.git("status", "--porcelain") == "",
+              "t_catch_up_submodule: one that stands at the new commit already is not named (%r)" % said)
+        # one new at its path, and one moved to another
         lib = new_repo(tmp, "t-sm-new-lib")
         r, env = world(tmp, "t-sm-new")
         r.git("config", "submodule.recurse", "true")
-        r.git("config", "submodule.active", ".")
         o = clone(r, "t-sm-new-o")
         for step, at in (("submodule add -q %s lib" % shlex.quote(lib.path), "lib"), ("mv lib elsewhere", "elsewhere")):
             o.git("-c", "protocol.file.allow=always", *shlex.split(step))
@@ -11226,28 +11240,8 @@ def selftest(groups=None):
             with in_env(dict(env, GIT_ALLOW_PROTOCOL="file")):
                 sb.git(r.path, "fetch", "-q", "origin")
                 said = catch_up(r.path, "main", "origin/main")
-            check(said is None and os.path.lexists(os.path.join(r.path, at, ".git")),
-                  "t_catch_up_submodule: new at %s: a submodule the pull brings to a path is checked out there (%r)" % (at, said))
-
-        def moved_sub(r, inner):
-            r.git("-C", "a sub", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "a commit of mine in it")
-
-        def nested_sub(r, inner):
-            inner.write(".gitmodules", "")
-            inner.commit_all("it has submodules")
-
-        for name, made, kept in (
-                ("hidden", {"after": lambda r, inner: hide(r, "more.md")}, lambda r: stands_at(r, "a sub/more.md") == "my own\n"),
-                ("folder", {"after": lambda r, inner: hide(r, "more.md/x")}, lambda r: stands_at(r, "a sub/more.md/x") == "my own\n"),
-                ("moved", {"after": moved_sub}, lambda r: "a commit of mine" in r.git("-C", "a sub", "log", "-1", "--format=%s")),
-                ("nested", {"before": nested_sub}, lambda r: stands_at(r, "a sub/more.md") is None),
-                ("broken", {"after": lambda r, inner: r.write("a sub/.git", "gitdir: nowhere\n")},
-                 lambda r: stands_at(r, "a sub/more.md") is None),
-                ("untracked", {"after": lambda r, inner: r.write("a sub/more.md", "new here\n")},
-                 lambda r: stands_at(r, "a sub/more.md") == "new here\n")):
-            r, pulled, said, want = sm_world(name, **made)
-            check(pulled and said == want and kept(r),
-                  "t_catch_up_submodule: %s: the submodule stays as it stands and the line names it, the pull made (%r)" % (name, said))
+            check(said == sm_line(r, at), "t_catch_up_submodule: new at %s: a submodule the pull brings to a path is named (%r)" % (at, said))
+        r, env, said, _ = sm_world("g1")
         # t_g1_submodule: the next start's G1 names no staging of it, which would take it back to the commit before
         got = _g1_block(lines, r.path, ["a sub"])
         check(lines.fill("g1.by-hand.fix", {"<SPECS_PATH>": r.path}) in got and "update-index" not in got
@@ -19922,7 +19916,7 @@ def selftest(groups=None):
             r.write("lib/own.md", "mine\n")
             s = own_seed(env, branch=B)
             got = shell(on(gate(env, "--started", s), "1"), env)
-            want = lines.fill("pre.submodules", {"<default>": "main", "<path list>": ["lib", lines.pathspecs(["lib"])], "<SPECS_PATH>": r.path})
+            want = lines.fill("pre.submodules", {"<path list>": ["lib", lines.pathspecs(["lib"])], "<SPECS_PATH>": r.path})
             say("rr_submodule: the submodule the repair's pull leaves behind is named, its hidden file kept, repair made",
                 (got.get("on_main") == "pass" and got.get("repair") == "made" and got.get("print") == [want]
                  and stands_at(r, "lib/own.md") == "mine\n", repr(got)))
@@ -21363,7 +21357,7 @@ def selftest(groups=None):
                 r.write("lib/mine.local", "my notes\n")
                 got = run(env, s)
                 v = V(r, OWN)
-                want = [brought(o.git("rev-parse", "HEAD"))] + ([ren("bc.submodules", dict(v, **{"<path list>": ["lib", lines.pathspecs(["lib"])]}))]
+                want = [brought(o.git("rev-parse", "HEAD"))] + ([lines.fill("pre.submodules", {"<path list>": ["lib", lines.pathspecs(["lib"])], "<SPECS_PATH>": r.path})]
                                                                 if recurse else [])
                 say("bc_own_submodule: submodule.recurse %s: the submodule stays as it stands, and is named where git's own pull "
                     "would have moved it" % name,
