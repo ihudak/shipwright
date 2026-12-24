@@ -48,8 +48,8 @@ session, and no other call returns one: an author whose text the run reads sees 
 delimiter is kept in no file of the folder and, by that section, put in no file, prompt or printed line. What could
 still learn it is a process that reads the session's transcript or its command lines on this machine, a misled agent
 among them; only a word drawn after that agent ended is safe from it. None is drawn then: it would cost the run one more
-call after each Agent message, and an agent that can be brought to read the transcript and quote a word out of it can
-do worse without one.
+call after each Agent message, against a hole that opens only where an agent is first misled into reading the
+transcript, and that section has a run draw another word where its text holds the one it has.
 The owner is CLAUDE_CODE_SESSION_ID (null where unset or empty); a writing call from another session, both
 non-null, exits 9 and writes nothing. resume --args records the arguments given now in place of the run's.
 discard and close refuse a path that is not a direct child of the runs root holding a run.json; both wait for
