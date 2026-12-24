@@ -1866,9 +1866,13 @@ as a `missing` row in the review's section 4.
 of `brd/brd-link-log.md`'s *Links not copied* — the parent's log, one hop — whose reason is `url`,
 `unreadable` or `ambiguous` and whose link is a picture's
 (`${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §4, read in the captured file the row names).
-Name each target once, decoded and as written, with the bundled name of the file that links it, and
-say that this package holds no copy of it that could be read. Name it whatever the operator answered at
-`/product-workflows:brd-intake`, since no file keeps that answer. A log written before it had that
+Name each once by the last part of its target alone — decoded, what follows its last `/` or `\`, any
+`?query` and `#fragment` left out; an embedded one by its short form; one with no such part as *a
+picture* — with the bundled name of the file that links it and the line it stands on. Never write the
+whole target: it can hold a folder of the machine the document was converted on, or an address with a
+name or a token in it. Say that this package holds no copy of it that could be read. Name it whatever the operator answered at
+`/product-workflows:brd-intake`, since no file keeps that answer. One the operator left out there, for standing outside the document's
+folder, is not named. A log written before it had that
 table names none. Where neither kind of picture is there, leave the sub-heading out.
 
 ### The plugin-free scan
@@ -1925,7 +1929,8 @@ scan. Every group is read by its `span`:
   line; a `[CD#n]`'s quoted `argumentation`, its `chosen` where that quotes an answer, or the first two members of its `contract_source`, never its place, which is the operator's words; for a model
   id, a bare `D<n>` or an agent's filename alone, a grounding block's `claim`, an
   evidence entry's `path` or a value one of its fields quotes, and for a path variable alone that
-  `claim` or a value quoted from a file of theirs, never a `path`; a picture's target in part 11; or a part of the prompt
+  `claim`, a value quoted from a file of theirs or a command's search pattern, never a `path` or the folder a
+  command ran in; the last part of a picture's target in part 11; or a part of the prompt
   rendered from one of these or from an inventory or ledger `text` cell. **Read every line the group
   lists**: one outside such a span, or that does not show which it is, is a stop, whatever the others are.
 
@@ -2456,7 +2461,7 @@ or a copy that failed, among its causes.
    `--prereq-key` for every prerequisite Phase 2 carried and `--copied-key` for each whose package
    rule 5 copied in — §6.1's vacuity guard reads that second set; `--known-key` for this slice's
    `parent:` and each other slice of that parent — found by the positive `brd-link.md` parent test
-   (`commands/brd-split.md` Phase 0) over the parent's folder, a subdirectory whose name fails that
+   (`commands/brd-split.md` Phase 0 step 9) over the parent's folder, a subdirectory whose name fails that
    test's class left out, each key read from the slice's `brd-link.md` — and, for each copied prerequisite, its
    own `parent:`, that parent's other slices, found the same way, and its `depends-on:` keys (rule 5 reads its
    `brd-link.md`) — the other BRDs a qualified reference or a structured field may name; `--record`

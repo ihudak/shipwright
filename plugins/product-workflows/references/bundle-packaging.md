@@ -887,7 +887,7 @@ frontmatter (§1.1), and the prompt parts rendered from them. **It is recognised
 by what it names, never by its shape.** In a fixed field — a `source_anchor` (the inventory's
 column, or the anchor an inventory or ledger row's `text` carries, `references/brd-format.md` §2,
 `references/coverage-ledger-format.md` §2), a figures section heading, a *Linked from* line, a
-manifest map line, a picture's target in the prompt's part 11 — it counts as written. Anywhere else in this package's writing only two things
+manifest map line, the last part of a picture's target in the prompt's part 11 — it counts as written. Anywhere else in this package's writing only two things
 count: a path carrying its prefix and naming a file the capture holds, with whatever follows its
 ` › `, and a filename that is the bundled name of a captured file. **Nothing else in this package's
 own prose is a locator.** A pathless heading or section number there — `see §3.4 of brd-format`,
@@ -928,7 +928,7 @@ comes from, or as what a command run against the repository searches for — are
 customer's naming (`workflows-core:grounding-format` §2.3), and such a token there is theirs: a
 requirement that summaries be written by `claude-sonnet-4-6`, one that asks for D30 retention, the
 `docs/code-review.md` and the `$DOCS_PATH` their repository holds. **A path variable counts only in the
-`claim`, or in a value quoted from a file of theirs**: one in an evidence entry's `path`, which is
+`claim`, in a value quoted from a file of theirs, or as the pattern a command searched for**: one in an evidence entry's `path`, which is
 written from the repository's root, or naming the folder a command ran in, `git -C "$REPOS_PATH/…"`, is
 the run's own and stays a stop, and so is one whose line does not show which it is.
 A hit of the plugin-free scan on one there is reported, grouped as rule 4 fixes, and

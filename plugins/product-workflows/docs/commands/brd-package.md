@@ -515,7 +515,7 @@ mark on it.
   as in *D30 retention*; <!-- docs-vocab-ok: a retention period as a customer writes it, no decision id --> a file named as one of this family's agents is, `docs/code-review.md`; and
   `$DOCS_PATH`, `$REPOS_PATH` or `$SPECS_PATH` in their own scripts. A finding's evidence path counts as quoting
   the first two; a variable there is this family's own, and stops the run, as does one the finding does not
-  show to be quoted from a file of theirs. Two exceptions. A
+  show to be quoted from a file of theirs or searched for in their code. Two exceptions. A
   model id inside a prerequisite's package copied in is not a stop: that package is never
   rewritten, so its text reaches your customer as written whether or not it already has, and the
   run names each such hit in its final report — the bundled filename and line, *… which is never
