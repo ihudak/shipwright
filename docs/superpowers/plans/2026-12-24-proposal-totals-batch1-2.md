@@ -389,7 +389,7 @@ The programme above, and then one thing happens. The total stays **185 hours, 15
 
 | File (under `plugins/product-workflows/`, unless it opens with another plugin) | Task |
 |---|---|
-| `scripts/proposal-record.py` | 1, 5a, 9 |
+| `scripts/proposal-record.py` | 1, 5a, 9, 17 |
 | `references/proposal-format.md` | 2, 3, 4a, 5b, 6, 7, 10 |
 | `agents/proposal-reviewer.md` | 2, 4a, 5b, 6, 13 |
 | `commands/prd-proposal.md` | 3, 4a, 4b, 5b, 6, 7, 8 |
@@ -1301,6 +1301,40 @@ A slice's row is named by its key, a deduction's by the words of its first cell;
 - [ ] **Step 4: `to-fix.md`**: what question A or B leaves open, and nothing else of P10.
 - [ ] **Step 5: Live tests**: PROPOSAL-HOURS (a slice priced, one package corrected, then re-run); PROPOSAL-SENT (an abandoned draft beside a merged revision); PROPOSAL-TOTAL (a BRD of two slices that share a check: the question, the line that comes off, the total by hand); PROPOSAL-COVERAGE (a requirement withdrawn after its slice was priced, one left out of the PRD); PROPOSAL-OLD (October's proposal in the walk, then priced again).
 - [ ] **Step 6: Gates as each batch's, then commit**: `release: product-workflows <v>, workflows-core <v>`. The verification record is written last.
+
+### Task 17: The script counts what became of each requirement
+
+**Files:** Modify `scripts/proposal-record.py`: a new command `coverage`, its docstring, its self-test. The texts that call it, Phase 6 step 1's note, Phases 7 and 10 of `commands/brd-proposal.md`, check 9 of `agents/proposal-reviewer.md`, §15.3 of the format and the command's page, stand word for word in `$F/fix/PT-coverage-report.md` and go in once the reviews of those files are done.
+
+**Interfaces:** Takes what `land` wrote (Task 9), the forms of §4.1 and the rules of §14 with the words of `$F/fix/PT-texts3-review.md`, *Round 2*, sections 2 and 3. Reads that directory and, by the id a slice's record holds, the `prd.md` its proposal priced; never the working tree, and no ref.
+
+```
+proposal-record.py coverage --specs <SPECS_PATH> --landed <dir> --brd-key <KEY> [--excluded <slice-dir>,…]
+```
+
+`--landed` is the directory `land` wrote, or the BRD folder on a specs tree that is no git repository. `--excluded` names the slices the run left out, as it does for `stamp`; every other slice there is included. It prints one JSON object:
+
+| Field | What it is |
+|---|---|
+| `ledger`, `why` | `read`; `none` where the container holds no `coverage-ledger.md`, and the document claims no count; `unread`, `why` the cause, where its table cannot be split. In the last two `n`, `replaced` and `counts` are null and `rows` is empty |
+| `n`, `replaced`, `counts` | N, the number replaced by another, and the seven counts by the names of §14, which add up to N |
+| `undecided` | the ids no count holds, since a file is not in the form the rule reads; the run settles each and adds it to N |
+| `rows` | one for each row of the container's ledger, in its order: `id`, `text`; `disposition`, the word that settles it, and `slice`, the key of the slice whose word that is, null where it is the container's; `count`, one of the seven, `replaced`, or null with `why`; `reason`, a row of §14's table filled in; `stories`, each live story that carries it with the packages that price it; `parts`, each part left out, `{story, text}`; `questions`, each still open on a priced row; `taken_on_by`, where the container reads `unallocated`, each included slice that reads `covered-here` |
+| `slices` | one for each slice: `key`, `folder`, `title`, `included`; `traced`, false where its PRD holds no `Traces to:` line, so that *priced* means *taken on by it*; `priced`, how many requirements count as priced in it; `notes`, for its line; `untold`, why some of them could not be told, else null |
+
+A note is of a requirement, `{id, text, now, count, stories}`: `now` the word that took it away, the slice's or the container's, `covered-here` where the PRD did; `stories` those whose hours are in the line. Or of a story by itself, `{story, text, replaced_by}`.
+
+| It cannot run, exit 2 | It ran, exit 0, and says so |
+|---|---|
+| `--specs` or `--landed` is no directory | the container's ledger, a slice's ledger, its `prd.md` or its proposal cannot be read: `why` on each row that rests on it |
+| `--landed` holds no slice of the key; `--excluded` names a folder that is none, or every one | git no longer holds the `prd.md` a proposal priced, or its record names none: `untold` |
+| git does not read the repository | |
+
+**Left to the run:** whether a line under `parts` leaves out only a part, as one an older proposal wrote may name the story whole, and its words for the customer; each `undecided` row; the sentence of a note; what a slice left out needs first; the question where `priced` is 0. A proposal without the two headings of §4.1, or whose section 21 gives a package work in a line that is no row of a table or names no story, is named with that line, and a row that rests on it is `undecided`.
+
+- [ ] **Step 1: The cases first.** HARB-7, 12 rows; both worked examples, the first in both walks; the October shape, 19 rows; the ten places of the review's section 3, one each; a ledger that cannot be split, the container's and a slice's; a PRD without `Traces to:` lines; the story by itself, one that shares its row and one that carries none; a proposal in an older form; names with spaces, quotes and letters outside ASCII; CRLF; a tree that is no git repository; the refusals.
+- [ ] **Step 2: The command**, `split-rows.py`'s `rows` read for each ledger, `_hidden_in` and the hours table of `figures` for the rest.
+- [ ] **Step 3: Mutations**, at least five rules, each failing its own case. The self-test once, and once on a file system that does not tell capitals apart. Commit: `feat(proposal-record): coverage counts what became of each requirement, and names the hours still in a line`.
 
 ## Where each finding is closed
 
