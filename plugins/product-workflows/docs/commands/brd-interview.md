@@ -503,7 +503,7 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice:
   decide all along, it carries a line labelled `- **Re-tagged:**` with the cause, and is no question
   for the customer any more — no package renders it. An entry a package has already carried keeps
   its question as the customer holds it: its proposal, or its withdrawal, goes into its round's record alone, and only a
-  requirement defect it turns out to ask about is added to it. A strategic
+  requirement defect or a rejected row it turns out to ask about is added to it. A strategic
   question for the customer carries, with its options, a line labelled `- **Why we ask:**`, one
   labelled `- **Covers:**` naming the held questions its answer decides, and a
   `- **Proposed answer:**` line giving the answer the plan recommends and why, which a proposal one
@@ -642,8 +642,8 @@ option is picked.
   recorded here. A question merged into another leaves it every requirement defect and rejected row
   it asked about, so the one answer settles them all. And a question a requirement defect or a
   rejected row raised is never dropped as changing nothing, since only the customer can answer it: it
-  is dropped only where a question a package has carried asks it already, and its defects then go onto
-  that question's entry.
+  is dropped only where a question a package has carried asks it already, and what it asked about then
+  goes onto that question's entry.
 - **Phase 5 — a re-tag needs a cause.** A `[G]` grounding cannot settle is re-tagged only against a
   named `NOT-PROVABLE` finding or an `unprovable` verifier outcome — naming every finding on it that
   could not settle it, where several repositories each hold one — and never while another
@@ -688,7 +688,8 @@ option is picked.
   closes what it covers; nothing is closed on a guess. The end-of-sitting list shows every question closed without being asked singly, each
   applied one grouped by the decision it follows, and the operator confirms it all or names what
   to reopen — a reopened applied answer or table row takes every answer applied from it back to
-  the queue with it, and nothing it lists was recorded as decided before that answer. A question
+  the queue with it, a question it had narrowed or re-tagged goes back to how it stood, one answered
+  since in the narrowed words is asked again, and nothing it lists was recorded as decided before that answer. A question
   you reopen there, or name as an exception to a table, is put to you singly for the rest of the
   run: no later plan applies it or tables it again, no strategic answer closes it through what it
   covers, and no later answer is read against it.

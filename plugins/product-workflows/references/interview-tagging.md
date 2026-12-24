@@ -218,7 +218,8 @@ asked, closed without asking it, by the rules of `workflows-core:question-budget
 decision it follows (§8 there); *merged* into another question of its tag that asks the same
 substance, whose answer it takes (§5 there); *dropped*, with its reason, where no answer to it would
 change what gets built, what the customer is asked or a recorded decision (§2 there), which is never
-said of a `[C]` a requirement defect or a rejected row raised (§3), or where a question a package has
+said of a `[C]` a requirement defect or a rejected row raised (`commands/brd-interview.md`, *Tag every
+question*, *Then merge*), or where a question a package has
 carried asks it already (§5 there); or *confirmed
 in a table*, a `[V]` whose recommended answer was accepted as a table's row (§9 there). Each of
 those leaves its trace in the round record, so no question disappears without one. A split

@@ -960,7 +960,7 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   labelled line, which `commands/brd-reconcile.md` records as the answering `[CD#n]`'s
   `options_considered` (§1). **An entry carries one `- **Requirement defect:**` line for each defect
   it asks about, and one `- **Rejected row:**` line for each rejected row**: a question merged into it
-  brings its own, and a defect line may be added to a held entry already on file, one a package has
+  brings its own, and either may be added to a held entry already on file, one a package has
   carried included (`commands/brd-interview.md`, *One question per row* and *Hold every `[C]`*).
 - **Three lines record what a delivery-team answer did to a held `[C]`**
   (`workflows-core:question-budget` §8), each beneath the question's last line in its round record

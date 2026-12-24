@@ -787,8 +787,9 @@ and nothing downstream can tell the difference afterwards.
    Nothing else on any of the three records moves, and no other record here carries an exception. **An addition is not a rewrite, and one
    is made to another run's entry**: the `- **Requirement defect:**` line — with its
    `- **Defect image:**` line, where the defect sits on a row drawn from an image — that
-   *Resolve the round* decides to add to a
-   held `[C]` entry in `interview/customer-questions.md` (*One question per row*) and the *Write the
+   *Resolve the round* (*One question per row*) or *Hold every `[C]`*, there with a
+   `- **Rejected row:**` line too, decides to add to a
+   held `[C]` entry in `interview/customer-questions.md` and the *Write the
    register and the round record* phase writes, which changes nothing already written in it. **One
    more write lands outside those files and outside this BRD's folder**: *Handoff*'s first step
    writes `resolved-by: <SLICE-KEY>/[CG#n]` into an `open` entry of the parent's
@@ -2042,8 +2043,9 @@ meanwhile, and stamps with this file (*Write the register and the round record*)
 the layout *Write the register and the round record* writes a round record in — its number and
 whether this run opened, resumed or re-opened it, its `generated against:` line where this run
 generated it, the scope, and every question with its position, tag, text, rows, findings,
-`- **Re-puts:**` line and state — followed by every other item Phases 2
-to 5 hold for that phase, for *Put each `[V]` to the operator* or for the final report: a `--round N` re-open and its cause, each question
+`- **Re-puts:**` line, on a `[C]` each `- **Requirement defect:**`, `- **Defect image:**` and
+`- **Rejected row:**` line its entry is to carry (*Hold every `[C]`*), and state — followed by every other item Phases 2
+to 5 hold for that phase, for *Put each `[V]` to the operator*, for *Hold every `[C]`* or for the final report: a `--round N` re-open and its cause, each question
 and defect line the round-1 test and *One question per row* added, the causes the requirement-defect
 account line will name, each `[G]` answer, each split and re-tag with its cause, each deferred
 `[V]` *Resolve the round* found unblocked, with the `[CD#n]`s that unblock it, each `[AS#n]` the
@@ -2129,16 +2131,19 @@ BRD's `bundle-*/` directories, or where such a directory, or a markdown file in 
 cannot be read. Each is brought into step with the registry, every call skipped where the registry
 already shows its effect: where it is no longer open — a re-tag an earlier session recorded, then
 applied, decided, confirmed in a table or deferred (*Hold every `[C]`*) — `reopen --follows
-'<its decision>'` where it has one, read off the registry file first, then `reopen --qid <its qid>`;
+'<its decision>'` where it has one, read off the registry file first, then what its answer wrote on
+other questions taken back as an end-of-sitting reopen takes it back, then `reopen --qid <its qid>`;
 where it is tagged `[V]`, its re-tag undone, `record --sitting <the sitting fact p6-sitting names,
 1 where unset>`, its stdin
 `{"qid": …, "event": "retagged", "tag": "C", "reason": "a package carried it after the re-tag, so the re-tag is undone"}`;
 then `carry --qid <its qid>`. A decision this undoes is freed, and every answer applied from it is
 open again, as at an end-of-sitting reopen (*Write the register and the round record*, *Ids this
-run took and freed*). **Every later step holds a question this check finds carried as carried,
+run took and freed*); and what this run saved for an answer to the question is that answer's alone
+(*Put each `[V]` to the operator*, *Recorded questions*), and is read no more. **Every later step holds a question this check finds carried as carried,
 whatever a refused call left in the registry**: it takes a proposal, or a proposal's withdrawal,
 and nothing else, each going into its round record alone, and it is written *held for the customer*, with no re-tag line
-and no `[VD#n]`. The final report names each, with what was undone.
+and no `[VD#n]`. The final report names each, with what was undone, and each question closed since in
+words its answer had narrowed, which stands.
 
 **Decision ids.** Every `[VD#n]` this run takes — asked, applied, or confirmed in a table — takes,
 as it is recorded, one past the highest of three: the `[VD#n]`s `decisions.md` holds, torn writes
@@ -2224,7 +2229,7 @@ customer in the next package, merged or dropped or not. **Nor is a drop recorded
 whose entry is to carry a `- **Requirement defect:**` or `- **Rejected row:**` line** (*Hold every
 `[C]`*), since only the customer can say what they meant or whether they accept a rejection — save
 one whose reason is `already asked as <qid> in a sent package`, `<qid>` a
-carried question of the registry. No proposal is recorded on a question
+carried question of the registry that puts no record again. No proposal is recorded on a question
 putting a record again. An entry naming
 a question the registry already records closed is skipped — a resumed run's, whose earlier session
 recorded it before it stopped. The final report names each one not recorded, with why. Once every
@@ -3002,11 +3007,14 @@ the plain-text question its *Yes* opens; `.defer`, the reason a deferral asks fo
 `[C]`s it names. Before it puts a
 question, the run reads `answers <folder> --match 'p6-v-<round>-<position>.'`: each prompt listed
 was answered by an earlier session of this run, so it is not put again, and its recorded answer is
-acted on as though just given. **A question an end-of-sitting list reopened is put under a gate of
-its own**: `p6-v-<round>-<position>-r<n>`, `<n>` the last sitting whose
-`scratch/p6/reopen-<n>.json` names it, takes the place of `p6-v-<round>-<position>` wherever this
-phase writes that, so an answer the operator undid there — a strategic question's split — is never
-acted on again. **The code-defect question on a question closed without being put
+acted on as though just given. **What is saved for an answer is that answer's alone**: for a
+question an end-of-sitting list reopened, `<round>-<position>-r<n>`, `<n>` the last sitting whose
+`scratch/p6/reopen-<n>.json` names it, takes the place of `<round>-<position>` in every name this
+command saves its answer under, or what came of it — its `p6-v-` gates, its files in `scratch/p6/`'s
+`taken/`, `blocked-on/`, `cdf/` and `applier/`, its dispatch `p6-apply-` and its fact `p6-applied-` —
+so an answer undone there, a strategic question's split or a table's row, is never acted on again.
+Only a `[CDF#n]` raised beside an answer outlives it, since a defect in the code does not turn on that
+answer: *Write the register and the round record* writes it all the same. **The code-defect question on a question closed without being put
 singly**, which has no `.q`, is recorded the same way, under the same two gates as one put singly,
 `p6-v-<round>-<position>.cdf` and `p6-v-<round>-<position>.cdf-entry`, with `--keep-shown`, and
 the same read before it is put finds its recorded answer, whatever its shown text, so a resumed
@@ -3087,7 +3095,7 @@ answer is a re-decision* says, no result of this answer proposing again.
    input as indented JSON,
    `{"answer": {"qid": <the answered question's>, "decision": <its [VD#n]>, "statement": …, "chosen": …, "argumentation": …}, "candidates": [each such question, as the registry file holds it, in the file's order], "decisions": [...]}`,
    `decisions` being the planner's (*Tag every question*, *Then merge*) followed by each `[VD#n]`
-   this run has taken so far, as `{"id", "statement", "chosen", "argumentation"}` — an asked one
+   this run has taken so far and not freed, as `{"id", "statement", "chosen", "argumentation"}` — an asked one
    from its file above, an applied one or one confirmed in a table from the registry, its `answer` standing as both `statement`
    and `chosen` and its `reason` as `argumentation`. Where the answer applied is a row confirmed in
    a table, the input's `answer` object takes its `[VD#n]` as `decision`, the row's answer as
@@ -3239,16 +3247,24 @@ choices: ["All correct (Recommended)", "Let me name the ones to reopen (you'll b
   strategic sitting, and otherwise to *Hold every `[C]`*.
 - ***Let me name the ones to reopen*** — ask in plain text which, by address, or a whole group by
   the decision it follows. **First fix what the answer reopens**: each named question — every one of
-  a named group, and the question of each named merge or drop — with, for an applied one or a row
-  confirmed in a table, its
-  `decision` read off the registry file, written as one JSON list of `{"qid", "decision"}` objects
+  a named group, and the question of each named merge or drop — and, in turn, each question answered
+  or applied since an answer among these narrowed it (`narrowed`, in that answer's `p6-apply-`
+  result), since what closed it took that answer as given, each of them named to the operator; with the
+  `decision` the registry file records for each, written as one JSON list of `{"qid", "decision"}` objects
   (`decision` `null` for a merge or drop) with
   `put <folder> 'scratch/p6/reopen-<sitting>.json' --from -` — a resumed run that finds the file
   reads it and builds none — then fact `p6-sitting` set to the next number. **Then reopen**, for
   each entry in order: `reopen --qid <its qid>`, skipped where the registry already records it
-  open; and, for an applied one or a row confirmed in a table, every question applied from its decision in turn,
+  open; and, where it had a decision, every question applied from that in turn,
   `reopen --follows '<its decision>'`, the id between single quotes, since its brackets and `#`
-  are no shell's to read — a call that reopens nothing where those are open already. Then set
+  are no shell's to read — a call that reopens nothing where those are open already. **Then take back
+  what each answer undone wrote on other questions**, read from the input and the result of the
+  `p6-apply-` dispatch that applied it, under the name it had then: each question the result narrowed
+  takes again the text the input holds — the input of the lowest `[VD#n]` undone, where two of them
+  narrowed it — by `record`, event `narrowed`; and each it re-tagged that is not of the put-singly set
+  (below) is a held `[C]` again, by `record`, event `retagged`, its `tag` `C` and its `reason`
+  `the answer that re-tagged it was undone`; both only on a question the registry records open and not
+  carried, and the second only on one it records tagged `[V]`. Then set
   fact `p6-reopen-<sitting>` to `done`. Each is open in the registry again, and a reopened
   question's answer was never recorded as decided, since the list comes before the write. Then the
   code-defect questions of what the sitting closed without putting it singly and the reopen left
@@ -3263,7 +3279,8 @@ choices: ["All correct (Recommended)", "Let me name the ones to reopen (you'll b
   the run holds the list and makes the reopens as above.
 - **The put-singly set** (`workflows-core:question-budget` §10): every qid a
   `scratch/p6/reopen-<sitting>.json` of this run names — each question named here, every one of a
-  named group, and the question of each named merge or drop — and every qid a
+  named group, the question of each named merge or drop, and each reopened with them for its
+  narrowing — and every qid a
   `scratch/p6/exceptions-<sitting>.json` names (*The tail table*, above), read from those files, or
   held by the run where the run folder is unavailable. A question reopened only because its basis
   was, by `reopen --follows`, is not in it. A question of the set is put singly in its turn — one
@@ -3487,11 +3504,13 @@ such line, is the question's. It carries none of the lines a question raised fro
 or a record carries. §9 of that reference shows an entry as written,
 beside the round record that names it.
 
-**A `[C]` dropped as `already asked as <qid> in a sent package` leaves its defects on `<qid>`'s
-entry**: hold each `- **Requirement defect:**` line the dropped question's entry was to carry, with
-its `- **Defect image:**` line, to append beneath that entry's last line, as *One question per row*
-appends one (*Resolve the round*) — the customer's answer to `<qid>` then settles them, and no later
-round asks them again.
+**A `[C]` dropped as `already asked as <qid> in a sent package` leaves what it asked about on
+`<qid>`'s entry**: hold each `- **Requirement defect:**` line, with its `- **Defect image:**` line,
+and each `- **Rejected row:**` line the dropped question's entry was to carry, to append beneath that
+entry's last line, as *One question per row* appends one (*Resolve the round*) — the customer's answer
+to `<qid>` then settles the defects, and no later round asks them again. **Where `<qid>`'s last state
+on file is no longer *held for the customer*** — answered between two sessions of this run — that
+answer settles none of them: `reopen --qid` the dropped question instead, and build its entry.
 
 Each `[C]` is recorded in the round with the **holding state** *held for the customer* — save one
 the registry records merged or dropped, which carries that terminal disposition instead (*Write the
@@ -3563,7 +3582,8 @@ forward*). None reaches a question that puts a record again, whose tag never mov
   would then name a question it renders nowhere — and only
   where it is a question of the round this run works, or the verdict carries `answer`: first the
   verdict's reason, with `put <folder> 'scratch/p6/retagged/<round>-<position>.txt' --from -`, the
-  address in lower case — a resumed run reads it there — or held by the run where the run folder is
+  address in lower case — a resumed run reads it there, and a later re-tag of the question writes over
+  it — or held by the run where the run folder is
   unavailable, since a later event on the question replaces the registry's `reason`; then
   `record --sitting <the sitting>`, its stdin `{"qid": …, "event": "retagged", "tag": "V", "reason": <the verdict's reason>}`;
   then, where the verdict carries `answer`, at once `record --sitting <the sitting>`, event
@@ -3590,7 +3610,7 @@ entry is on file, an entry this run builds carrying its proposal already:
   `- **Proposal withdrawn:**`, in its round record as it stands on file before this write — so a
   proposal `init` read from the record is not written twice, and one made again after an earlier
   run's withdrawal is; one whose decision this run took
-  and an end-of-sitting list then reopened is written nowhere, its basis gone
+  and then freed (*Tag every question*, *Decision ids*) is written nowhere, its basis gone
   (`workflows-core:question-budget` §8, *When the source moves*).
   **No such line goes on a carried entry** (`workflows-core:question-budget` §8): its proposal goes
   into its round's record alone, beside the entry the customer holds;
@@ -3694,7 +3714,7 @@ and the round record*, which writes every deliverable of the round, so **`Cancel
 this run decided into the BRD folder** — beyond, at most, *Resolve inputs and gate the grounded
 BRD*'s completion of a move a counted round record already names, left uncommitted until a later run
 reaches its handoff — not this `[VD#n]` in any status, not any other this pass took, not a `[C]`
-entry *Hold every `[C]`* built, and not a defect line *One question per row* decided to add. **Where
+entry *Hold every `[C]`* built, and not a defect line *One question per row* or that phase decided to add. **Where
 the run folder is open**, the stop keeps it (*Ending early*): running the command again offers to
 resume the run, which keeps every answer this run recorded and puts this picker again (Phase 0 step
 8c). **Where it is not — the folder unavailable, or *Start over* chosen at that offer —** the
@@ -3857,7 +3877,7 @@ decision taken `applied` does, and `conditional_on` only where *The will-change 
 one asked, and whose resolution, where its test fires, changes `evidence` or `status` as that phase
 says.
 
-**Ids this run took and freed.** Where an end-of-sitting list reopened a question applied or
+**Ids this run took and freed.** Where an end-of-sitting list reopened a question applied, answered or
 confirmed in a table in this
 run (*Put each `[V]` to the operator*), or a resumed run's carried check reopened one a re-tag of
 this run had closed, applied, decided or confirmed in a table (*Tag every question*, *A resumed
@@ -4136,7 +4156,7 @@ written before these lines existed carries none until a run writes to it, and no
 file is rewritten.
 
 **`<BRD-dir>/interview/customer-questions.md`** — every entry the *Hold every `[C]`* phase built,
-appended after the entries on file, every defect line *One question per row* or that phase decided to add,
+appended after the entries on file, every defect or rejected-row line *One question per row* or that phase decided to add,
 appended to the held entry it joins, and every `- **Proposed answer:**`,
 `- **Proposal withdrawn:**` and `- **Re-tagged:**` line *Hold every `[C]`* and *Then the answer is
 applied forward* hold for an entry already on file, appended beneath that entry's last line —
@@ -4843,7 +4863,7 @@ each strategic entry left out with the test it failed; each table, with each
 row confirmed and its `[VD#n]`, and each named as an exception; each question
 merged, with what it was merged into and why; each dropped, with its reason; each applied, with its
 `[VD#n]` and the decision it follows, grouped as its end-of-sitting list grouped it; each reopened at
-an end-of-sitting list; each merge, drop or applied entry not recorded, with why; each held `[C]`
+an end-of-sitting list, and each question whose narrowing or re-tag was taken back with it; each merge, drop or applied entry not recorded, with why; each held `[C]`
 marked carried, and each register or bundle file that could not be read; each proposal recorded
 on a held `[C]` (*Hold every `[C]`*, *A held `[C]` an answer reaches*) — its address, the proposed
 answer and the decision it follows, carried ones marked — and each written nowhere, with why; each
