@@ -46,12 +46,12 @@ flowchart TD
 
 ## What it needs
 
-- **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Its checkout must be clean, on its default branch and level with origin. A completed run returns it to that branch.
+- **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Where both are architecture repositories, and different ones, the run asks which. Its checkout must be clean, on its default branch and level with origin. A completed run returns it to that branch.
 - **`$SPECS_PATH`**, read on its default branch. With no team knowledge base there, the run works from the ADRs and from the ARDs' statements and reviews, and names the ARD decisions it leaves out.
 - **`python3`** — what is waiting is found by the bundled script `scripts/architecture-apply.py`. `uv` is optional: it runs the repository's tests; without it the run says they did not run.
 - **A full clone** of both repositories. The bundled script fetches nothing and runs no program the repository's own git configuration names, so in a partial clone, made with `--filter`, it stops where a file or folder it needs was never fetched, and the run stops with it. The run's other git calls are plain ones.
 - **`$REPOS_PATH`** (optional): code clones, to tell what is built from what is not.
-- **`gh`** (optional): it opens the pull request. On GitLab the push opens the merge request itself; on another host `gh` does not serve, the branch is pushed and you open the request yourself.
+- **`gh`** (optional): it opens the pull request. On GitLab the push opens the merge request itself; on another host `gh` does not serve, the branch is pushed and you open the request yourself; with no remote, the result stays a local branch, for you to merge.
 
 ## What it produces
 
@@ -65,7 +65,7 @@ It writes nothing in the specs repository but the session's own feedback.
 ## Gates
 
 Each of these stops the run before anything is written:
-- `APPLY_NEEDS_ARCHITECTURE_REPO`, `APPLY_ARCHITECTURE_READ_ONLY` — no architecture repository, which [`/init-architecture`](init-architecture.md) sets up, or one it cannot write; a dirty clone, or one off its default branch, ahead of origin or behind it, stops it too;
+- `APPLY_NEEDS_ARCHITECTURE_REPO`, `APPLY_ARCHITECTURE_READ_ONLY` — no architecture repository, which [`/init-architecture`](init-architecture.md) sets up, or one it cannot write; a folder of a larger repository, a dirty clone, or one off its default branch, ahead of origin or behind it, stops it too;
 - `APPLY_NEEDS_SPECS_PATH` — `$SPECS_PATH` is unset;
 - `APPLY_LEDGER_UNREADABLE` — a line of `applied.yaml` cannot be read;
 - `APPLY_RUN_PENDING` — an earlier run's branch, here or on origin, is not merged: its outcomes are not on the default branch yet, so everything it settled would be proposed again;

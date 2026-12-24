@@ -19,7 +19,7 @@ Usage: `/product-workflows:apply-decisions [--list] [--skip-feedback] [--enforce
 - `--list` shows what is waiting and ends: no agent runs and nothing is written;
 - any other argument stops the run with this usage line.
 
-**Ending early.** Every stop in this run — the usage line, each Phase 0 stop, the model gate's **Cancel** and its relaunch answer, a script's exit 2, `--list`'s end, Phase 3's *Nothing to apply*, a planner `ERROR`, Phase 4's **Cancel**, and every stop `workflows-core:architecture-promotion` §11.1 names after the branch is cut — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 7's step 4 alone, `commit-artifacts`, which commits what an earlier run left and prints the run's `Specs repo:` line once. It runs no maintenance or feedback step (steps 1–2), and this command writes no cost entry (step 3). The stop's own message — which, after the branch is cut, names the branch and the paths left on it — and the `Specs repo:` line end the run; the final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none.
+**Ending early.** Every stop in this run — the usage line, each Phase 0 stop, the model gate's **Cancel** and its relaunch answer, a script's exit 2 save where a step says what to correct, `--list`'s end, Phase 3's *Nothing to apply*, a planner `ERROR`, Phase 4's **Cancel**, and every stop `workflows-core:architecture-promotion` §11.1 names after the branch is cut — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 7's step 4 alone, `commit-artifacts`, which commits what an earlier run left and prints the run's `Specs repo:` line once. It runs no maintenance or feedback step (steps 1–2), and this command writes no cost entry (step 3). The stop's own message — which, after the branch is cut, names the branch and the paths left on it — and the `Specs repo:` line end the run; the final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none.
 
 ## Phase 0 — Guards
 
@@ -74,12 +74,12 @@ If it is false, there is nothing to relaunch onto, so §9.3 drops the relaunch o
 
 ## Phase 5 — Write and check
 
-1. Cut the branch, make the edits, and write the ledger (§7).
+1. Cut the branch, make the edits, and write the ledger (§7). An exit 2 of `--check` names the entry it cannot take: correct the plan and check it again, asking only where the correction is the architect's to make.
 2. The repository's tests, then `dispatch-chapter-reviewer` (§8). A run that changed the ledger alone runs the tests, and dispatches the reviewer only where it records an item `not-needed`: nothing else ever reads whether that rule binds others.
 
 ## Phase 6 — Hand off
 
-`finish-architecture-branch` with §9's values. It ends back on the default branch.
+`finish-architecture-branch` with §9's values. It ends back on the default branch. Where `<root>` has no `origin`, its step 6 asks nothing and pushes nothing, as that section says of `/product-workflows:init-architecture`, §9's own question included: the report then opens with the findings a `BLOCK` left.
 
 ## Phase 7 — Session maintenance & feedback
 
@@ -113,10 +113,10 @@ Report:
 - the rows left out, which come back next run; the items *not planned*; the records waiting for their ADR; the suggestions;
 - the test line, the review's verdict and every finding left open, and that no secret scan ran;
 - the pull request's URL, or `committed locally on <branch>`, and that the clone is back on its default branch — pull it once the pull request merges;
-- every problem the script reported, with who settles it: a `section` in the ARD, by `/product-workflows:create-ard`; for a `not-updated` ADR, `status: superseded` and `superseded_by: <id>` in its file, by a person, since no command edits an accepted ADR;
+- every problem the script reported, with who settles it: a `section` in the ARD, by `/product-workflows:create-ard`; for a `not-updated` ADR, `status: superseded` and `superseded_by: <id>` in its file, and the status in its catalog entry and its row of the ADR table too, where the repository keeps them, by a person, since no command edits an accepted ADR;
 - the model routing (and any gate override, or `Model routing: bypassed — enforced <id> (flag|env)`);
 - the `Run flags:` line when Phase 0 printed one;
 - the feedback path, or the `Session feedback:` line;
 - the `Specs repo:` outcome line.
 
-Then the next step: `Merge the pull request before running /product-workflows:apply-decisions again: until then the default branch does not hold what this run settled.`
+Then the next step: `Merge the pull request before running /product-workflows:apply-decisions again: until then the default branch does not hold what this run settled.` — with no `origin`, `Merge <branch> into <default branch> before …` in its place.
