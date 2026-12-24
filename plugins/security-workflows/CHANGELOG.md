@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.33] — 2026-12-24
+
+With `workflows-core` 1.136.0; nothing breaks where one side lags. The review's findings in this plugin come with a later release.
+
+### Security
+
+- **SECURITY: no document can end the shell text in which a run saves an answer.** The end mark was a fixed word that a line of a scanned source or of a report could hold; it is now random for each session (HEREDOC).
+
 ## [0.13.32] — 2026-12-24
 
 With `workflows-core` 1.135.0; nothing breaks where one side lags.

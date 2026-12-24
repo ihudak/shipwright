@@ -5,6 +5,67 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.78.0] — 2026-12-24
+
+Install with `workflows-core` 1.136.0. Beside an older one nothing stops, but `/design` cannot tell a finished design from one that was never handed off. From the full review of the family, first wave; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+### Security
+
+- **SECURITY: look in `~/.npm/_npx` if you ever ran `/implement`, `/fix`, `/upgrade` or `/vuln` in an Angular or Karma project whose packages were not installed.** The test baseline could then download and run the npm package named `ng`, which is not Angular's, and npm may still hold it there. The baseline now runs only the project's own copy of a test runner and downloads none; where there is no such copy, it says that the runner is not installed (D2-3).
+- **SECURITY: a test command that `/implement`, `/fix`, `/upgrade` or `/vuln` reads from a CI file or a README no longer runs a package that only npm's cache holds** (review of D2).
+- **SECURITY: `/conformance` and `/ready` no longer run text from a conformance record as a command.** A file path, a commit or a date in a record that held `$(…)` ran. A path with brackets, a space or a quote in it is now read rightly too (D4-5, D4-13).
+- **SECURITY: `/implement` writes each file that holds other people's words with the Write tool.** A line of such a text could end the shell text that wrote the file, and the lines after it ran as commands (HEREDOC).
+- **SECURITY: the message of a code commit and the body of a pull request are written the same way**, in `/implement`, `/fix`, `/upgrade` and `/vuln` (HEREDOC).
+- **SECURITY: no document can end the shell text in which `/design`, `/ready`, `/conformance`, `/upgrade` or `/vuln` saves an answer or an agent's result.** Each session draws a random end mark of its own, in place of a fixed word (HEREDOC).
+
+### Changed
+
+- **`/implement` no longer edits your own `~/.claude/CLAUDE.md`.** After a run it updates only the repository's `CLAUDE.md`, where there is one. Any other edit it would make is a proposal in the report (D1-1).
+- **`/design`, *Next Epic*, no longer offers an Epic you have just designed.** It takes the last one with a notice and stops offering when none is left. A resumed run no longer goes round in circles (D3-1).
+- **`/design` offers you the handoff that is left.** Where a run ended at its handoff question, or origin refused its push, or the design changed after its push, the next run goes straight to the handoff. It used to call the design done (review of D3).
+- **`/design`: *Start fresh* over an existing design asks first, and keeps the old one under `revisions/`** (review of D3).
+- `/design` shows a design left half written as in progress, not as done, and asks what to revise where you pick a finished one (D3-11).
+- **`/design` asks once about a repository that is not mounted.** You can give the path of a clone that lies elsewhere, and *I've remounted — re-scan* goes on where the clone is there. Where a repository is cloned twice, it asks which clone to read (D3-3, D3-7).
+- **`/conformance` no longer reports a requirement as missing when two repositories build it together**, or when a repository that may hold it was not traced. It then says "not traced" and names the repository (D4-2, D4-4).
+- `/conformance` shows beside each question what is on record about the requirement: an ARD deviation, a deferral, a review note (D4-3).
+- `/ready` lists what the run itself found, and lets it cap the verdict (D3-9).
+- `/ready` no longer calls *In Review*, *Closed* or *Post GA* an over-claim where the artifacts reach the stage before it. It says that the claim could not be tested, and what its verdict covers (D3-10).
+
+### Fixed
+
+- **The test baseline reads the reports that Maven and Gradle write**, so a passing suite is recorded with its test names, and one failing module no longer hides the ones after it (D2-1, CD-1, CD-2).
+- **A test run whose command fails outside its tests**, as over a module that does not compile, is no longer read as passing (review of D2).
+- **The baseline runs every Gradle test task again**, an Android build's among them, and no longer takes a task Gradle skipped for lost tests. For that one command it switches Gradle's and Maven's build cache off, and sets aside the reports an earlier run left under `build/test-results/`, never one git tracks, and afterwards puts back those of each task that did not run (review of D2).
+- A Jest or Vitest suite that gains a second test file is no longer reported as having lost the tests of its first one (D2-2).
+- A suite that does not name its passing tests, such as Karma's, is compared by count, and the report says so (D2-18).
+- A result that Nx or Turborepo replayed, and a test script that covers changed files only, are named in the report (review of D2).
+- A project that does not compile no longer counts as one with a baseline: you are asked for another test command. A repository with a test runner and no test yet is taken as one with no tests (review of D2).
+- `/fix` cuts a new branch where the unit's branch was merged and deleted on the remote. It used to go on with the merged one (D2-4).
+- `/fix` no longer clears its review while the reported bug still stands on another path, and hands its fixer only the findings its triage kept (D2-5, D2-6).
+- `/fix` no longer completes a half-built requirement that the bug did not name (D2-7).
+- `/fix` reports a regression test as green only where that test ran (D2-16).
+- `/fix` keeps files its test runs leave behind out of the commit, commits with `fix:` on a `feat/` branch, and says when a push updates an open pull request (D2-9, D2-10, D2-11).
+- `/fix UTF-8 characters break the export` can be answered *It is no key — fix the bug as described* (D2-19).
+- `/implement` asks the question the plan opens with before it asks you to approve the plan (D1-8).
+- `/implement` started with a key alone now has a defined task description, and the planner gets the ARD with the specification and the design (D1-2, D2-14).
+- `/implement`'s report and pull request say when it edited documentation or `CLAUDE.md` after the code review (D1-4).
+- `/implement` no longer offers to resume a run you cancelled as a finished one, where the session ended during the last bookkeeping (D1-7).
+- `/implement` offers to start fresh on a damaged state file, where it used to stop (D4-17).
+- `/implement` and `/fix`, run from a subfolder, no longer take a security scan's patch for applied when it was not. Files with names outside ASCII, and the old name of a renamed file, are listed rightly (D1-12).
+- `/implement` gives the third branch of one name a number. It used to fail (D1-10).
+- `/implement`, `/design` and `/conformance` keep the count of open questions in a specification's header right when they add or tick one (D3-5).
+- `/ready` works on a specs repository whose default branch is not `main` or `master` (D3-8).
+- `/ready` gives one reason, not two, where the PRD is not on the default branch (D3-12).
+- `/conformance` no longer asks again, on a PRD run, about a decision the Dev's own re-run has resolved (D4-7).
+- `/conformance` names a clone with no `origin` as that, with how to give it one. It used to say that there was no clone (D4-14).
+- `/conformance`'s report says that test cases and design decisions were not checked, and its lists name each requirement with its document. Older records are still read (D4-6, D4-8).
+- `/conformance` and `/implement` see that a branch was deleted on origin in every language of git (D4-11).
+- `/design`, `/ready` and `/conformance` print the command to resume with the arguments you typed (D3-13).
+- `/fix` acts on each part of its coder's report that needs an answer, and tells a retried agent that the first attempt may have edited files (D2-12, D2-15).
+- The documentation agents of `/ready` and `/conformance` never edit a `threat-model.md` (D4-12).
+- The pages of these commands name the questions, stops and limits they left out (D1-5, D2-20, D3-6, D3-16).
+- The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
+
 ## [4.77.2] — 2026-12-24
 
 With `workflows-core` 1.135.0; nothing breaks where one side lags.
