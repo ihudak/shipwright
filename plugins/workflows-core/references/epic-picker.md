@@ -87,21 +87,22 @@ that holds:
    written before the record existed: the default branch's
    (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3.2, *Worktree matches the ref*), or HEAD's of a
    document the default branch holds too.
-2. **Finished, not handed off** — the specs tree has an `origin`
-   (`git -C "$SPECS_PATH" remote get-url origin >/dev/null 2>&1` exits 0), and no ref of `origin` holds
-   the document as it stands on disk: it was never committed, its commit was never pushed, or it was
+2. **Finished, not handed off** — the folder holds the document, the specs tree is a git repository, and
+   no ref of `origin` holds the document as it stands on disk, or, where it has no `origin`, no local
+   branch does: it was never committed, its commit was never pushed, or it was
    changed since. This prints `not held`, `<path>` being the document's, relative to `$SPECS_PATH`:
 
    ```bash
-   b=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "./<path>" 2>/dev/null) && o=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log --remotes=origin --full-history -m --root --raw --no-abbrev --no-renames --format= -- "./<path>" 2>/dev/null) && case "$o" in *" $b "*) echo held;; *) echo 'not held';; esac
+   b=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<path>" 2>/dev/null) && o=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log --remotes=origin --full-history -m --root --raw --no-abbrev --no-renames --format= -- "./<path>" 2>/dev/null) && case "$o" in *" $b "*) echo held;; *) echo 'not held';; esac
    ```
 
-   It reads the history of those refs and not their tips alone, so a document whose branch was merged and
+   Where there is no `origin` (`git -C "$SPECS_PATH" remote get-url origin >/dev/null 2>&1` fails),
+   `--branches` stands in place of `--remotes=origin`. It reads the history of those refs and not their tips alone, so a document whose branch was merged and
    deleted reads `held` after the default branch has changed it again. Any exit but `0` is no answer: say
    that git could not tell, and take the document as not handed off, since a handoff made again finds
    what is left of it.
 3. **Finished** — every other one, a document only the default branch holds among them. A specs tree that
-   is no git repository, or has no `origin`, has nowhere to hand a document off to, so there every
+   is no git repository has nowhere to hand a document off to, so there every
    document that is no draft is simply finished, and nothing asks about its handoff.
 
 Where the command stamps nothing — on a PRD folder outside the specs repository's work tree — the file's
@@ -110,7 +111,7 @@ presence decides.
 **The second answer leaves only the handoff.** The stamp comes before the handoff's question, which can
 wait for hours, and a push can be refused after it. So the row is ◐ and says *finished, not handed off*,
 and the next run on it offers that handoff and recommends no rewrite. A handoff the user declined, to
-handle git themselves, reads the same until they push.
+handle git themselves, reads the same until they push it, or, where there is no `origin`, commit it.
 
 **An Epic this run has finished** — its handoff offered, whatever the answer, in a command that has a
 *Next Epic* loop — is ● whatever the checkout holds, since the branch the next Epic's handoff cuts can take
