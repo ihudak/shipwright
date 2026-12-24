@@ -207,3 +207,5 @@ is compared and no prose is read. The answer is written whatever the operator ch
 the same line records as `re-dispositioned` too, or the disposition kept. An answered flag puts
 nothing again; a hit a later pass or a later record writes on the same entry is a flag of its own,
 unanswered until a round record names it.
+
+**A finding is flagged too, by the customer's review alone.** Where a review disputes a `[CG#n]` or `[DG#n]` of the slice it answers for, that slice's own reconciliation record holds one hit line for it, `<path>` the grounding file's, `<entry>` the finding's id, and `<what was found>` the customer's words. A sweep's hit in a grounding file names `none`, so no such line, whichever release wrote it, flags anything. The flag is **answered** once a counted round record of the slice holds a question one of whose `- **Answers the customer:**` lines names the finding, that record and its review file, and whose last state is *decided*; or where a pass over that review names the finding on an `- **Upheld:**` line, which releases before this flag wrote. It stands on a finding superseded since as on any other: it is put beside the one that replaced it.

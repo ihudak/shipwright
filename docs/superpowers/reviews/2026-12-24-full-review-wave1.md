@@ -4,7 +4,7 @@
 
 **How to read a line.** The id, the severity, what is wrong, and what became of it. The severity is the one an independent check left; where that check moved it, the first one stands in brackets. A second reader checked every BLOCKER and MAJOR and many of the rest. None was refuted; 14 findings changed their severity, and many a proposed fix was replaced. How the fixes were checked is in `docs/superpowers/verification/2026-12-24-full-review-wave1.md` and, for `security-workflows` and `guideline-reviewers`, in `2026-12-24-full-review-scan-and-guidelines.md` beside it.
 
-**Where the 392 stand:** 388 fixed, 1 fixed in part (P6-4), 2 left as their lines say (P6-8, S1-11), 1 in `docs/superpowers/to-fix.md` (P3-6). By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
+**Where the 392 stand:** 389 fixed, 2 left as their lines say (P6-8, S1-11), 1 in `docs/superpowers/to-fix.md` (P3-6). By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
 
 When a finding that waits is fixed, change its line here in the same commit.
 
@@ -12,7 +12,7 @@ When a finding that waits is fixed, change its line here in the same commit.
 
 ## What the questions and the designs decide
 
-Put to the maintainer on 2026-12-24, who answered yes to every question and to both designs on the same day. **Design A** carries a customer's corrections and the requirements themselves into the PRD (`docs/superpowers/specs/2026-12-24-brd-carry-design.md`): its batches 1 and 2 are in `product-workflows` 3.111.0, batch 3 is in 3.115.0, and batch 4 is BRD-CARRY-LATER in `to-fix.md`. **Design B** says how a proposal's totals are made (`docs/superpowers/specs/2026-12-24-proposal-totals-design.md`), and is in `product-workflows` 3.113.0.
+Put to the maintainer on 2026-12-24, who answered yes to every question and to both designs on the same day. **Design A** carries a customer's corrections and the requirements themselves into the PRD (`docs/superpowers/specs/2026-12-24-brd-carry-design.md`): its batches 1 and 2 are in `product-workflows` 3.111.0, batch 3 is in 3.115.0, and batch 4 in 3.116.0. **Design B** says how a proposal's totals are made (`docs/superpowers/specs/2026-12-24-proposal-totals-design.md`), and is in `product-workflows` 3.113.0.
 
 1. Whether `/brd-intake` may recommend a stop where the document refers to pictures it cannot read.
 2. "not checked" as a recorded answer for a picture nobody could read.
@@ -157,7 +157,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **P6-1** MAJOR — A requirement the customer marks `corrected` in section 4 is carried nowhere, and the run does not say so. *Fixed: `product-workflows` 3.111.0.*
 - **P6-2** MAJOR — A `[VD#n]` the customer rejects in section 6 is sent to `/prd-ground`, and the slice advances with it still `decided`. *Fixed: `product-workflows` 3.111.0.*
 - **P6-3** MAJOR — A `not-approved` review whose questions were all answered still gets "the route is finished with this slice". *Fixed: `product-workflows` 3.111.0, `workflows-core` 1.143.0.*
-- **P6-4** MAJOR — A challenged finding is sent to `/prd-ground`, which never sees the challenge or its evidence. *Fixed in part: `product-workflows` 3.111.0: the run prints each challenge beside the grounding run, holds the PRD back, and asks whether that run upheld the finding; that the grounding run reads the challenge is BRD-CARRY-LATER in `to-fix.md`.*
+- **P6-4** MAJOR — A challenged finding is sent to `/prd-ground`, which never sees the challenge or its evidence. *Fixed: `product-workflows` 3.111.0 prints each challenge beside the grounding run and holds the PRD back; 3.116.0 puts it to the team in `/brd-interview`. The grounding run still does not read it: its second check is blind by design.*
 - **P6-5** MAJOR — A customer who disputes a code defect's disposition is promised "a later interview round", and nothing opens one. *Fixed: `product-workflows` 3.111.0.*
 - **P6-6** MAJOR — Both sweeps match a bare id in another slice's file, where it names that slice's own record. *Fixed: `product-workflows` 3.109.0.*
 - **P6-7** MAJOR — An assumption answered in sections 7 and 8 is walked twice and filed as a conflict. *Fixed: `product-workflows` 3.111.0.*

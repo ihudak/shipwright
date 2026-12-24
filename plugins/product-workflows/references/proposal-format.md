@@ -451,7 +451,8 @@ near sufficient — `code-defect-log.md` has one writer and it records only defe
    `conditional`, save one `references/decision-register-format.md` §8 calls a torn write, which
    no round recorded raising. Needs no confirmation: a standing `[CDF#n]` is a defect somebody already
    adjudicated.
-2. **A verified grounding finding whose own text records a defect** rather than a capability.
+2. **A verified grounding finding whose own text records a defect** rather than a capability, save one §8
+   no longer takes as evidence because the team has said that it does not hold.
    **Operator confirmation required.**
 3. **An `[SR#n]` self-review finding** in a `self-review-<YYYYMMDD>.md` of the folder, where one exists,
    naming a code defect and dispositioned `accepted-risk` or `escalated-to-customer`. **Operator confirmation required.**
@@ -504,7 +505,9 @@ independent reader can open on the specs repository's default branch (§15.1):
 1. a **verified grounding finding** — `[CG#n]` or `[DG#n]`, carrying a verifier outcome other than
    `unprovable`: without one `workflows-core:grounding-format` says that it is not evidence, and
    `unprovable` marks one the second check could not settle; cited with the `file:line` the finding
-   itself records;
+   itself records. **One that a `decided` `[VD#n]` says does not hold** — the team took the customer's
+   challenge of it (`references/decision-register-format.md` §1) — is no evidence either, nor is the
+   one that replaced it while it reads the same;
 2. a **frozen decision** — `[VD#n]` or `[CD#n]` in the register, for the driver class that is *scope
    the customer added after the baseline*. **A decision is attributed to the side that made it,
    wherever either artifact names one**: a `[VD#n]` is the delivery team's, a `[CD#n]` the

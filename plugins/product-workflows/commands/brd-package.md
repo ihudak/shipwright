@@ -321,20 +321,17 @@ cannot review, and they will not tell you that — they will review it anyway, b
      (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1). **Do not send the
      operator back to `/brd-interview`**: whether it opens a new round is
      its *Resolve the round* phase's own test of what changed after the last round was generated — that
-     phase's to state, and cited, never restated here — and where the test finds nothing it takes
-     the no-new-round path, which never stages a round record already on disk — where nothing
+     phase's to state, and cited, never restated here — and where the test finds nothing it takes the no-new-round path, which stages a round record already on disk only beside a ledger row it set — where nothing
      changed and its lineage re-stamp of the register changes no byte, it reaches its handoff phase
      with nothing staged, reports `nothing to commit` and opens no pull request — save where the handoff re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push, and either carries only commits already made, never the files on disk — while where it finds something the round it opens is handed
-     off with its own record and not the earlier ones. Either way `handoff-to-main` stages only the
-     paths *that* run declared, and the round records already
-     on disk are not among them. What is needed is the register already written, landed. Which of
+     off with its own record and not the earlier ones. Either way `handoff-to-main` stages only the paths *that* run declared, and the round records already on disk are not among them, save beside such a row. What is needed is the register already written, landed. Which of
      the stop's two forms to print turns on the HEAD test, made before it prints as
      `workflows-core:phase-handoff` §4.4's row F makes it for a stop that lands several files: on
      each of `decisions.md`, the `interview/round-<N>.md` files, `interview/customer-questions.md`
      and `code-defect-log.md` in the folder that `<default-ref>` does not hold, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<file>" 2>/dev/null`, `<file>` that
      file's path relative to `$SPECS_PATH`, the read printing a line where HEAD holds it and nothing where it does not, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of
      them — untracked, or staged and never committed — the uncommitted form:
-     `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register is written at <path> but is on no branch this plugin hands off — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run built no package and wrote nothing. Commit and merge decisions.md, the interview/ round records and, where the folder holds them and <default> does not, interview/customer-questions.md and code-defect-log.md to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path never stages the round records already on disk. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
+     `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register is written at <path> but is on no branch this plugin hands off — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run built no package and wrote nothing. Commit and merge decisions.md, the interview/ round records and, where the folder holds them and <default> does not, interview/customer-questions.md and code-defect-log.md to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
      git -C "<SPECS_PATH>" add -f -- "<path>" "<round-file>" …
@@ -347,7 +344,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      local `<default>` that `origin` does not hold — the commands above do not apply, since the
      switch they open with takes the files HEAD holds out of the working tree; the committed form
      lands the branch instead, never the uncommitted form (§4.4's row F):
-     `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register at <path> is committed on <branch>, a branch this plugin does not hand off, and is not on <default>. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview, whose no-new-round path never stages the round records already on disk. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
+     `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register at <path> is committed on <branch>, a branch this plugin does not hand off, and is not on <default>. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
      ```
      <the commands §4.4's row F gives for a file HEAD holds, as the slot rules below say>
      ```
@@ -387,7 +384,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    without the change — both left out, with the message's sentence opening `To package without`, where
    HEAD holds any of them, since neither undoes a commit, and `Commit and push` reading `Push` where
    HEAD holds them all:
-   `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register at <path> is on <default>, and your checkout of <default> holds a change to it that <default-ref> does not — ordinarily a later /product-workflows:brd-interview round whose handoff was declined — beside <files>, which <default-ref> does not hold as the folder does. This run built no package and wrote nothing. Commit and push them together with the first commands printed beneath this message — where <default> is protected, the alternative printed after them, then open a pull request from <new-branch> into <default> and merge it — and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path never stages the round records already on disk. To package without the change instead, set the files aside or discard them with the last commands. Ignored, every /brd-package run on this slice stops here until the register on <default> is the one your checkout holds.`
+   `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register at <path> is on <default>, and your checkout of <default> holds a change to it that <default-ref> does not — ordinarily a later /product-workflows:brd-interview round whose handoff was declined — beside <files>, which <default-ref> does not hold as the folder does. This run built no package and wrote nothing. Commit and push them together with the first commands printed beneath this message — where <default> is protected, the alternative printed after them, then open a pull request from <new-branch> into <default> and merge it — and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. To package without the change instead, set the files aside or discard them with the last commands. Ignored, every /brd-package run on this slice stops here until the register on <default> is the one your checkout holds.`
    `<files>` is those other files, folder-relative, and the clause opening `beside` is left out where
    there are none — a register edited by hand, say. Where `git -C "$SPECS_PATH" rev-list <default-ref>..refs/heads/<default>`
    lists a commit that `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-list <default-ref>..refs/heads/<default> -- "<file>" … 2>/dev/null`,
@@ -470,7 +467,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      each such `interview/round-<N>.md`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<file>" 2>/dev/null`,
      `<file>` its path relative to `$SPECS_PATH`, the read printing a line where HEAD holds it and nothing where it does not. Where HEAD holds none
      of them — untracked, or staged and never committed — the uncommitted form:
-     `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but <these> have no interview/round-<N>.md on the default branch or a branch this plugin hands off — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land them on the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path never stages the round records already on disk. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
+     `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but <these> have no interview/round-<N>.md on the default branch or a branch this plugin hands off — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land them on the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
      git -C "<SPECS_PATH>" add -f -- "<round-file>" …
@@ -480,7 +477,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<round-file>` is each `interview/round-<N>.md` named in `<these>`, one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
      Where HEAD holds all of them, or some, the committed form, under step 6's committed-form slot
      rules, its commit message `"<BRD-KEY> round records"`:
-     `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but the interview/round-<N>.md records of <these> are committed on <branch>, a branch this plugin does not hand off, and are not on <default> — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview, whose no-new-round path never stages the round records already on disk. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
+     `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but the interview/round-<N>.md records of <these> are committed on <branch>, a branch this plugin does not hand off, and are not on <default> — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
      ```
      <the commands §4.4's row F gives for a file HEAD holds, as step 6's committed-form slot rules say>
      ```
@@ -588,8 +585,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    names work that is still ours, and packaging around one asks the customer to approve a position
    the delivery team has not finished taking.
 
-7a. **Ask before shipping a code-defect log a reconciliation flagged.** Only where the folder holds
-   `code-defect-log.md`. A reconciliation of any slice under the parent, or of a slice under another
+7a. **Ask before shipping what the team has still to answer.** A flagged code defect, only where the folder holds `code-defect-log.md`; and two things this slice's own records and register say, whether it does or not: a finding the customer's review disputes and nothing has answered (`${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §7), and a requirement they want and we do not build, where no counted round record (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §8) answers their latest word on it (*Part 6 — Review scope*), its row read off the ledger's landed copy, as step 8a settles it: `<default-ref>`'s, by that step's `show`, or the folder's own on a specs tree that is no git repository. **On the first**, a reconciliation of any slice under the parent, or of a slice under another
    parent that this slice's `depends-on:` names, can find one of this log's
    entries stale, and this slice's own can find the customer's review disputing one. Either sends the
    entry to a human — a reconciliation may write no field of one — and that flag reaches
@@ -630,13 +626,12 @@ cannot review, and they will not tell you that — they will review it anyway, b
    folders, and run no `require-on-main` on them**, as `/brd-interview` reads them: in the flow the
    route runs, each was merged before this command runs and the two reads agree, and where they do
    not — a `/brd-reconcile` handoff declined — the record in the folder is the one that carries the
-   flag. **Every `<record>` this step prints**, and the Final report's *Flagged code defects shipped*
-   line, names a record as §7 spells one: by its path relative to the parent's folder where it lies
+   flag. **Every `<record>` this step prints**, and the Final report's *Shipped unanswered* line, names a record as §7 spells one: by its path relative to the parent's folder where it lies
    under this slice's parent, and relative to `$SPECS_PATH/specifications/` where it lies under
    another.
    - **A record that exists and cannot be read** → stop, since the flags it would carry are
      undecidable:
-     `BRD_PACKAGE_RECONCILIATION_UNREADABLE: <BRD-KEY>'s code-defect flags cannot be decided — <path> exists and cannot be read. Repair or restore it, then re-run.`
+     `BRD_PACKAGE_RECONCILIATION_UNREADABLE: what a reconciliation left for the team on <BRD-KEY> cannot be decided — <path> exists and cannot be read. Repair or restore it, then re-run.`
    - **A `depends-on:` key that resolves `absent` or `invalid`** adds no record (§7): print it as
      `depends-on key adds no record: <KEY> (<status>)` and go on — the *Resolve prerequisites and
      their packages* phase meets the same key again. **One that resolves `ambiguous`** stops the run
@@ -644,27 +639,30 @@ cannot review, and they will not tell you that — they will review it anyway, b
      resolves `misnamed` with its stop on a folder's name, naming none.
    - **A hit on this log whose `<entry>` names no id the log holds** flags nothing (§7): print it as
      `hit names no entry of this log: <record> › <the hit's line>` and go on.
-   - **No unanswered flag** → print nothing more for this step, and go on.
-   - **Otherwise** print each unanswered flag, one line each,
-     `[CDF#n] — <record> › <what was found>`, the record named as above and the hit's
-     `<what was found>` slot, and then ask, once for the whole set:
+   - **Nothing unanswered** → print nothing more for this step, and go on.
+   - **Otherwise** print each, one line each — `[CDF#n] — <record> › <what was found>`, the record named as above and the hit's
+     `<what was found>` slot; `[CG#n] — <record> › <their words>`, or a `[DG#n]` so; and `[BR#n] — <their words>` — and then ask, once for the whole set:
 
      ```
-     choices: ["Stop — re-disposition them first with /product-workflows:brd-interview <BRD-KEY> (Recommended)", "Ship anyway — name them in the Final report"]
+     choices: ["Stop — answer them first with /product-workflows:brd-interview <BRD-KEY> (Recommended)", "Ship anyway — name them in the Final report"]
      ```
+
+     Where a round is open, which step 7 lets pass only on questions held for the customer and on a `[V]` waiting for them, present instead, since `/product-workflows:brd-interview` opens none for these until they are answered:
+
+     ```
+     choices: ["Ship anyway — name them in the Final report; the team is asked once the customer has answered (Recommended)", "Stop — build no package now"]
+     ```
+
+     **Stop** there prints the same message, its remedy reading `no interview round can open for them until the customer has answered the questions round <N> holds: re-run this command and ship, or wait for their answer`.
 
      **Stop** → stop; nothing has been written, so there is nothing to hand off:
-     `BRD_PACKAGE_FLAGGED_DEFECTS: <BRD-KEY>'s code-defect log holds <n> flag(s) a reconciliation raised that no interview round has answered — run '/product-workflows:brd-interview <BRD-KEY>', which opens a round for them where every round is closed, merge its handoff, then re-run this command.`
-     **Ship anyway** → carry the flags to the Final report's *Flagged code defects shipped* line and
-     go on. The answer is not recorded anywhere: the next run of this command reads the records
-     again and asks again while a flag stays unanswered, since this command writes neither the log
+     `BRD_PACKAGE_FLAGGED_DEFECTS: <BRD-KEY> holds <n> point(s) that a reconciliation left for the team and no interview round has answered — run '/product-workflows:brd-interview <BRD-KEY>', which opens a round for them where every round is closed, merge its handoff, then re-run this command.`
+     **Ship anyway** → carry them to the Final report's *Shipped unanswered* line and go on. The answer is not recorded anywhere: the next run of this command reads the records again and asks again while one stays unanswered, since this command writes neither the log
      nor a round record. **Nothing about a flag reaches the customer** — not the prompt, the delivery
-     note or the bundle (*How nothing plugin-internal reaches the customer*); the log ships as it
-     stands.
+     note or the bundle (*How nothing plugin-internal reaches the customer*); the log ships as it stands, and a requirement unanswered is listed as waiting for our answer (*Part 6 — Review scope*).
 
    **Unlike step 6, this step sends the operator to `/brd-interview`**, and its reason does not
-   apply here: an unanswered flag is itself what makes that command's *Resolve the round* phase open
-   a round, so the run it names puts the flag rather than taking the no-new-round path.
+   apply here: what is unanswered here is itself what makes that command's *Resolve the round* phase open a round, so the run it names puts it rather than taking the no-new-round path.
 
 8. **Gate on there being something to review — and report it as a finished state, not a missing
    step.** A package with **no** `[C]` question, **no** open `[AS#n]`, and **no** `[VD#n]` in the
@@ -729,8 +727,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    from here on — step 9's and step 10's, the self-review's (Phase 3 passes it these copies' paths),
    the tier's (Phase 5), the prompt's (Phase 6), Phase 8's rendered copy and the final report's — is
    of the file's landed copy, which this step settles, never of the working copy**, and one with no
-   landed copy is read nowhere and shipped nowhere. The reads before this step are of the folder's
-   own files, by design: step 5b's test of which of them the folder holds, which says what kind of
+   landed copy is read nowhere and shipped nowhere. The reads before this step are of the folder's own files, by design, save step 7a's of the ledger, which is of this copy: step 5b's test of which of them the folder holds, which says what kind of
    folder this is, and step 5c's orphan-row test, which refuses a torn write in the working tree
    before any gate's remedy can land it.
    **On a specs tree that is no git repository** there is no other copy: each of the five the folder
@@ -1036,7 +1033,7 @@ mechanically by the field rather than by reading — which is the whole point of
 
 **Work out what the customer has settled first**, by *Part 6 — Review scope*'s rules (*Render the
 customer prompt*), from what Phase 0 step 10 read: each requirement that part will list as settled or
-put as corrected, which the dispatch passes as `settled`, and each that waits for our answer. Part 6
+put as corrected, which the dispatch passes as `settled`, and each that waits for our answer or that we will still not build, which is no entry of it. Part 6
 renders this result and works out no second one.
 
 Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus chain
@@ -1446,8 +1443,8 @@ so does each part's own text below.
 | 3 | Documents to review | the manifest, by its bundled filename, then every other document `bundle-packaging.md` §1.1 admits **except the rendered prompt itself** — §1.1's first row, which is the document the reviewer is reading and not one it sends them to — each by the bundled filename *Assemble the bundle* rule 1 gives it. The manifest still lists the prompt, because it maps what the bundle carries, and does not list itself; the two therefore differ by exactly those two entries, by design. **No check reaches that difference** — `bundle-packaging.md` §7's relation 1 is scoped to parts restated from identified records and relation 2 compares the manifest with the bundle, so neither compares this part with the manifest — which is why the rule is written here rather than left for a gate to catch |
 | 4 | Code baselines and the verification procedure | `grounding/baselines.md`, with the three commands written out |
 | 5 | The single most important claim to verify first | the register, the findings and the held `[C]` entries, by the rule below |
-| 6 | Review scope | `coverage-ledger.md` dispositions, `brd/brd-inventory.md`, every `in-scope` `[CDF#n]`, and, for what the customer has settled, this slice's reconciliation records with `decisions.md`, the question set and the parent's defect log |
-| 7 | The decisions the customer must make | `workflows-core:question-budget` §13's customer block, `interview/customer-questions.md` with each held `[C]`'s proposal from its round record, every open `[AS#n]`, every `escalated-to-customer` `[SR#n]`, and, from this slice's reconciliation records with `decisions.md`, each decision of ours they rejected that we have decided again since |
+| 6 | Review scope | `coverage-ledger.md` dispositions, `brd/brd-inventory.md`, every `in-scope` `[CDF#n]`, and, for what the customer has settled, this slice's reconciliation records with `decisions.md`, the question set and the parent's defect log, and, for our answers to what they asked, its round records |
+| 7 | The decisions the customer must make | `workflows-core:question-budget` §13's customer block, `interview/customer-questions.md` with each held `[C]`'s proposal from its round record, every open `[AS#n]`, every `escalated-to-customer` `[SR#n]`, and, from this slice's reconciliation records with `decisions.md`, each decision of ours they rejected that we have decided again since, and, with the round records, each finding they disputed that we have answered |
 | 8 | What could still move | the prerequisites resolved above, every live `conditional_on` position, a `[VD#n]` or a `[CD#n]`, and open `conditional_on` assumption (D20), every live position applied from another BRD's decision (`applied_from`), and every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its name, and the inlined schema | the D13 rule, the `Package reviewed` line, and `render-schema` below |
@@ -1490,17 +1487,12 @@ as an empty part does. **Whatever a part carries after one of these lists goes u
 sub-heading of its own** — part 9's accepted-risk findings among them — because a list runs to the
 next heading of its level or higher, and a record rendered as a `####` heading must not end it.
 
-**Seven more sub-headings are fixed, and rule 9 compares none of them**: part 6's `Requirements waiting
-for our answer` and `Requirements you have already settled` (*Part 6 — Review scope*), part 7's three question
-sub-headings and its `Decisions of ours you did not accept, and what we have decided since`, which come before
-its `Open assumptions` list (*Part 7 — the decisions the customer must make*, below), and part 8's `Positions that follow another BRD's decision`, which comes after
+**Eight more sub-headings are fixed, and rule 9 compares none of them**: part 6's `Requirements waiting
+for our answer` and `Requirements you have already settled` (*Part 6 — Review scope*), part 7's three question sub-headings, its `Decisions of ours you did not accept, and what we have decided since` and its `Findings you disputed, and our answer`, which come before its `Open assumptions` list (*Part 7 — the decisions the customer must make*, below), and part 8's `Positions that follow another BRD's decision`, which comes after
 its `Positions and assumptions that could still move` list (*Part 8 — what could still move*). A
-question carries no minted identifier, so there is no record set to compare its list with, and part 6's
-two lists, the rejected decisions' and the applied positions' are outside the closed scope relation 1 opens
+question carries no minted identifier, so there is no record set to compare its list with, and part 6's two lists, the rejected decisions', the disputed findings' and the applied positions' are outside the closed scope relation 1 opens
 with (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §7.2). Each keeps its sub-heading where it
-has nothing to list, and says `None` and why, as the six above do, save part 6's two and the rejected
-decisions', which are left out: before a first review the customer has settled and rejected nothing, and
-nothing waits.
+has nothing to list, and says `None` and why, as the six above do, save part 6's two, the rejected decisions' and the disputed findings', which are left out: before a first review the customer has settled, rejected and disputed nothing, and nothing waits.
 
 **Part 1 — Setup.** States, in this order: the one-line capability set the prompt assumes — *this
 prompt assumes an agent that can read files in a folder and search for a file by name; the pin check
@@ -1564,9 +1556,8 @@ claims, never an orphan row:
 - **Put off by them** — a row reading `deferred-to: <SLICE-KEY>` that a `decided` `[CD#n]` puts off: the
   one a `- **Frozen:**` line names against it, or that answered a question on it or on a `[DEF#n]`
   raised on it, its `statement` saying that it comes later:
-  `[BR#13] — you put this off on 12 October 2026: "<their words>"`. Where no record says so, we deferred
-  it, and it is put as any requirement in scope.
-- **Agreed not to be built** — any other `rejected` row, once they have accepted it:
+  `[BR#13] — you put this off on 12 October 2026: "<their words>"`. Where no record says so, we deferred it, and it is put as any requirement in scope, unless they have agreed that it is not built (next).
+- **Agreed not to be built** — any other `rejected` row, and a `deferred-to` or `superseded-by` row we answered `still not built`, once they have accepted it:
   `[BR#6] — not built, as you agreed on 12 October 2026`. They have where a `decided` `[CD#n]` accepts
   it — the one that answered the entry with its `- **Rejected row:** [BR#n]` line, that the `[DEF#n]`
   the row cites is `resolved-by`, or that a `- **Frozen:**` line names against it — or where a pass of
@@ -1576,24 +1567,22 @@ claims, never an orphan row:
   question by its `<round>/<position>`, so that the review asks about it there and not in section 4 too.
 
 **Each is listed only while it is their latest word on whether the requirement is built**: the latest, by
-pass, of the `decided` records that say so, named against it on a `- **Frozen:**` line or given to a
-question about it, and of the `- **Agreed:**` lines that name it. Where that word asks for it to be
-built after all, it is not listed: it waits for our answer (next). Where records of a drop or a deferral
+pass, of the `decided` records that say so, named on a `- **Frozen:**` line against it, or against our `build it` or `still not built` on it, as a release before this one froze it, or given to a
+question about it, and of the `- **Agreed:**` lines that name it. Where that word asks for it to be built after all, it is not listed: it waits for our answer, or stands with it (next). Where records of a drop or a deferral
 are on file and none reads `decided`, it is put as any requirement in scope.
 
 **A requirement they want and we do not build waits for our answer, and is not asked about.** Its row
-reads `rejected`, `superseded-by` or `deferred-to`, and that latest word asks for it to be built, as the
-inventory words it or as they correct it. It stands under a sub-heading of its own,
+reads `rejected`, `superseded-by` or `deferred-to`, and that latest word asks for it to be built, as the inventory words it or as they correct it, and no counted round record answers that word on it. It stands under a sub-heading of its own,
 `### 6.<n> Requirements waiting for our answer`, left out where there is none:
 `[BR#6] — you asked for this on 12 October 2026: "<their words>"`. The list closes on one fixed line:
 *You asked for these, and we have still to answer you, so they need no row in your section 4; where you
 want to say more of one of them, give it a row marked* `corrected` *that says so.*
 
-**This command asks nobody for that answer.** Which row is built is a person's call, and
-`/product-workflows:brd-reconcile` names it as one (*what still needs a human*). Once the row reads
-`covered-here`, set by a person or put back, the requirement is in scope, and where their word undid a
+**`/product-workflows:brd-interview` puts it to the team.** Once the row reads `covered-here` the requirement is in scope, and where their word undid a
 rejection, a drop or a deferral, its line says so in each package:
 `[BR#6] — in scope, as you asked on 12 October 2026: <its text>`.
+
+**Once we have answered `still not built`, it is put to them with our reason, and they are asked for their word**, in the scope statement, each on a line of its own, as one this package will not build: `[BR#6] — you asked for this on 12 October 2026: "<their words>". We will still not build it: <our reason>`, and beneath it one fixed line: *This is what we have decided, and the requirements document (PRD) for this part waits for your word on it. In your section 4, write* `confirmed` *if you agree that it is not built, or* `corrected` *if you still want it, and why.* The answer is the `[VD#n]` of the last counted round-record question whose `- **Answers the customer:**` line names the requirement with their latest word, and our reason is what its `argumentation` says. No question stands beside it. Each package says so until they have answered: their silence is no agreement. One answered `build it` whose row does not read `covered-here` yet still waits, and the Final report names the row.
 
 **A requirement they corrected stays in scope and is put as corrected**: a row that is none of the
 above, where a `- **Frozen:**` line names against it a `decided` record whose `chosen` is
@@ -1604,8 +1593,7 @@ them where there are several, with "as you corrected it on <date>" and, for the 
 **Where each stands.** The two sub-headings come after `Code defects we will repair`, the one on what
 the customer has settled last, and each holds its list and one fixed line, nothing else. The settled
 list's is: *Your earlier answers settle these, so they need no row in your section 4; where you want one
-of these requirements after all, give it a row marked* `corrected` *that says so.* A requirement put as
-corrected and one in scope as they asked stand in the scope statement, before the sub-headings, each on a line
+of these requirements after all, give it a row marked* `corrected` *that says so.* A requirement put as corrected, one in scope as they asked and one we will still not build stand in the scope statement, before the sub-headings, each on a line
 of its own that opens with its id.
 
 **The record, its date and its words.** The record is the first that reads `decided` of the one the row
@@ -1631,9 +1619,7 @@ date is off the heading of the latest pass that names it, it quotes nothing, and
 about it is still held, its line reads
 `[BR#n] — not built; you confirmed this on <date>, and the question about it below is still open`.
 
-**Check their words before they are rendered.** Write what this part, and part 7's list of the decisions
-they rejected, quote of theirs, their words and a contract document's title and version, each under a
-`## BR#<n>` or `## VD#<n>` heading, to a file in a directory of its
+**Check their words before they are rendered.** Write what this part, and part 7's lists of the decisions they rejected and the findings they disputed, quote of theirs, their words and a contract document's title and version, each under a `## BR#<n>`, `## VD#<n>`, `## CG#<n>` or `## DG#<n>` heading, to a file in a directory of its
 own (`command mktemp -d -t brd-package-words-XXXXXX`), run *The adversarial self-review*'s
 `bundle-scan.py findings` call over it with the same arguments, and remove the directory. Where a hit is
 one the citation check would report, its `why` being no class of
@@ -1682,7 +1668,7 @@ freshest attention on the claim carrying the most weight, and a list spends it o
 **Part 7's four sources, and why the last two are admissible.** The design fixes that every item here is
 traceable to a `[C]` question or an open `[AS#n]`. An `escalated-to-customer` `[SR#n]` is traceable in
 the same way — to a recorded, identified finding in this run's own self-review, which the customer
-can cite back — and so is a decision of ours they rejected, to their own confirmed word; and part 7 is the only part that asks the customer to decide anything, so a
+can cite back — and so is a decision of ours they rejected, to their own confirmed word; what part 7 tells them of a finding they disputed asks nothing (below); and part 7 is the only part that asks the customer to decide anything, so a
 disposition whose whole meaning is *ask them* has nowhere else to go. **This command mints no `[C]`
 identifier and writes nothing into the interview's question set**: tagging a question is
 `/brd-interview`'s discipline, and a package that raised `[C]` questions of its own would put a
@@ -1734,8 +1720,7 @@ part governs: a proposed answer the file shows and this part does not put is wit
 question is put as it stands here.*
 
 **Then the held `[C]`s, under three sub-headings in this order**, each question under them in round
-order, then position order, and after them, numbered on, the decisions of ours they rejected (below),
-where there are any, the `Open assumptions` list, then the escalated findings under a sub-heading of
+order, then position order, and after them, numbered on, the decisions of ours they rejected and the findings they disputed (both below), where there are any, the `Open assumptions` list, then the escalated findings under a sub-heading of
 their own:
 
 - **`### 7.1 Strategic questions`** — every held entry carrying a `- **Covers:**` line, the strategic
@@ -1767,8 +1752,7 @@ Each keeps its sub-heading where it has nothing to list, and says `None` and why
 
 **A decision of ours they rejected, and we have decided again since, is put back to them**, under
 `### 7.<n> Decisions of ours you did not accept, and what we have decided since`, directly after 7.3 and left
-out where there is none: each `[VD#n]` whose latest record rejects it, and that the team has decided again
-since. Its latest record is read off the `- **Frozen:**` lines of this slice's reconciliation records that
+out where there is none: each `[VD#n]` whose latest record rejects it, and that the team has decided again since, save one of the pair `build it` / `still not built`, whose requirement part 6 puts. Its latest record is read off the `- **Frozen:**` lines of this slice's reconciliation records that
 name it, as what they answer or after `rejects`, less what a later pass names as not written; the team has
 decided it again where it reads `decided`, since a rejection never leaves it so. One they have accepted since is not among them: the acceptance is its latest record. One item each,
 opening with the id, never citing their record, and giving its `statement` word for word as the register
@@ -1796,6 +1780,8 @@ review answers, one whose prompt lists it there with its `statement` as it now r
 `It does not give you:`. Any other is put in each package until they answer it. This part alone judges what
 gives all they asked: `/product-workflows:brd-reconcile`'s hold and `/product-workflows:brd-interview` read
 the line, or its absence, in the prompt.
+
+**A finding they disputed, and we have answered, is told to them once**, under `### 7.<n> Findings you disputed, and our answer`, directly after those decisions and left out where there is none: one item for each `[VD#n]` by which a question of a counted round record, an `- **Answers the customer:**` line of it naming a `[CG#n]` or `[DG#n]`, answered them, that reads `decided`, that they have not accepted, that no record of theirs has rejected, since those decisions are told above, and that no pass of this slice's reconciliation records is over a review of a package whose prompt lists it there with the same date of their dispute, the same answer, the same reason or the same *what holds instead*, word for word, and the same sentence on what rested on it. The question is the last one that decided that record, and the item opens with the id the last of its lines names: `[CG#4], <what the finding says, in one short clause> — you disputed this on 12 October 2026: "<their words>". We hold to it: <our reason>`, or `… You are right: <what holds instead>.`, either followed, where the answer reopened a record, whose `Reopened` paragraph names that `[VD#n]`, by `What rested on it is decided again.` once none of them reads `reopened`, and until then by `What rested on it is being decided again.` Their words are off the latest hit line that question answers, without its opening `the customer: ` and, for a table row, without its cell marks, its id and its marking, the date and the check by *Part 6 — Review scope*'s rules; our reason is the `[VD#n]`'s `argumentation`, word for word, a line break written as a space, and what holds instead what its `statement` says. The list closes on one fixed line: *Nothing is asked of you here. Where you see it otherwise, say so by its id, in your section 5, or 6 for a design finding.*
 
 **A held `[C]`'s proposal is read from its round record, never from its entry**: the last of its
 `- **Proposed answer:**` and `- **Proposal withdrawn:**` lines at the question's address in
@@ -2073,7 +2059,7 @@ scan. Every group is read by its `span`:
   words and a stop;
 - `none` — a stop, save where the hit sits in a span §6.3 names that position alone cannot place: a
   figures section's *Text*, *Says* or *Flow*, or its heading or *Linked from* line; a manifest map
-  line; a `[CD#n]`'s quoted `argumentation`, its `chosen` where that quotes an answer, or the first two members of its `contract_source`, never its place, which is the operator's words; for a model
+  line; a `[CD#n]`'s quoted `argumentation`, its `chosen` where that quotes an answer, or the first two members of its `contract_source`, never its place, which is the operator's words; the customer's words part 7 quotes on a finding they disputed; for a model
   id, a bare `D<n>` or an agent's filename alone, a grounding block's `claim`, an
   evidence entry's `path` or a value one of its fields quotes, and for a path variable or a `§` alone that
   `claim`, a value quoted from a file of theirs or a command's search pattern, never a `path` or the folder a
@@ -2134,8 +2120,7 @@ names is no exception to either: it is theirs, and removing it would falsify the
 so rather than deadlock.** `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §6.3 defines both
 sets of span this covers: **verbatim customer content** — the customer's own files, copied byte for
 byte and immutable by rule (§2.1 there, `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1), and
-the parts of the figures file, the inventory, the coverage ledger and the register that transcribe
-or quote their words — and **customer-derived locators**, the customer's names for their own files,
+the parts of the figures file, the inventory, the coverage ledger and the register that transcribe or quote their words, and the words part 7 quotes on a finding they disputed — and **customer-derived locators**, the customer's names for their own files,
 headings and links, in the positions §6.3 recognises them in, this package's own writing included.
 For a model id, a bare `D<n>`, an agent's filename, a path variable and a `§` alone it covers a third span, which §6.3 defines too: **the customer's naming a grounding
 block records** — a block's `claim`, an evidence entry's `path`, save for a path variable or a `§`, which is never theirs there, and what a field of it quotes from the customer's code,
@@ -3137,19 +3122,15 @@ disposition, with the `accepted-risk` ones listed in
 full because those are the ones the customer will read; whether a second reviewer pass ran after a
 `fixed` correction and what it added; the counts the prompt carries — `[C]` questions, and of them
 the strategic ones and those put with a proposal, open
-`[AS#n]`, `escalated-to-customer` findings, decisions of ours the customer rejected that part 7 puts back, by id, as kept or changed, positions that follow another BRD's decision, and the `[CDF#n]` counts parts 6, 8 and 11 each carry,
+`[AS#n]`, `escalated-to-customer` findings, decisions of ours the customer rejected that part 7 puts back, by id, as kept or changed, findings they disputed that part 7 answers, by id, positions that follow another BRD's decision, and the `[CDF#n]` counts parts 6, 8 and 11 each carry,
 `in-scope`, `conditional` and `out-of-scope` respectively; every proposal part 7 left out or found
 withdrawn, by its question's `<round>/<position>`, with the decision it follows and why — the
 status that decision reads, the `Reopened` paragraph another BRD's decision carries, why it could
 not be read, or the withdrawal line — and, on a strategic
 question, that its planned answer stood in — plugin-internal; every requirement part 6 names as waiting
-for our answer, with the record that asks for it: to build it, a person sets its row in
-`coverage-ledger.md` to `covered-here` and lands it; where the team will not, they tell the customer,
-whose agreement in the next review settles it — plugin-internal; every requirement part 6, and every decision part 7, rendered
-without the customer's quotation, by its id, with the token that kept it out — plugin-internal
+for our answer, with the record that asks for it: `/product-workflows:brd-interview` puts it to the team, or, where a round answered it `build it` and its row does not read `covered-here` yet, the next run of that command sets the row, named here — plugin-internal; every requirement part 6 says we will still not build, with our `[VD#n]`; every requirement part 6, and every decision and finding part 7, rendered without the customer's quotation, by its id, with the token that kept it out — plugin-internal
 too; where Phase 0 step 7a's *Ship anyway*
-was taken, `Flagged code defects shipped: [CDF#n] (<record> › <what was found>), …`, naming every
-flag it shipped — plugin-internal, and in no customer artifact; every `[V]` Phase 0 step 7 admitted
+was taken, `Shipped unanswered: <each>`, naming each as that step printed it — plugin-internal, and in no customer artifact; every `[V]` Phase 0 step 7 admitted
 as deferred only on questions held for the customer, by its round and position, with each question
 it waits on, as a delivery decision waiting on the customer's answers to them — plugin-internal too;
 **every prerequisite named under *what

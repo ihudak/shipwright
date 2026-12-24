@@ -253,12 +253,12 @@ this stage). Zero external calls.
    repository count is unknown and **the advisory does not fire**. On an Epic-level run read the Epic folder's `epic.md` here, as
    this step reads a PRD-level run's `prd.md`, and where it holds none, or one
    stating no user story, the advisory does not fire either: an `EPIC-` folder holds no `prd.md`,
-   `decisions.md` or `grounding/`, so the counts below would read zero whatever the Epic's size. The item is **small** where all of these hold: exactly one candidate repository; at most three user stories in the authored `prd.md` — on an Epic-level run, in its `epic.md` — or, on a PRD-level run with no `prd.md` — a slice, since *Gate the PRD* stops an idea-route run without one — at most three architecture-altitude `decided` records; and at most five architecture-altitude `[CG#n]`/`[DG#n]` findings. **Two or more code components in that one repository are not small**: on a PRD-level run, find that repository's clone — a slug, as `grounding/baselines.md` gives one, names no path — by reading the slug of each directory under each existing entry of `${REPOS_PATH:-/workspace}` as Phase 3 step 1 reads one, and run `enumerate-components` (`workflows-core:components` §2) on the first that matches. Where it finds two or more, print one line saying a PRD touching two of them is multi-component and `/epics` will ask for this ARD, and offer no optionality. Where no clone matches, the item stays small, and the note below adds `how many code components <slug> holds is not known here: no clone of it is mounted; a PRD touching two of them needs this ARD at /epics`. For a small item, note "an ARD may be optional here" and offer
+   `decisions.md` or `grounding/`, so the counts below would read zero whatever the Epic's size. The item is **small** where all of these hold: exactly one candidate repository; at most three user stories in the authored `prd.md` — on an Epic-level run, in its `epic.md` — or, on a PRD-level run with no `prd.md` — a slice, since *Gate the PRD* stops an idea-route run without one — at most three architecture-altitude `decided` records, one that reads `the finding stands` not counted; and at most five architecture-altitude `[CG#n]`/`[DG#n]` findings. **Two or more code components in that one repository are not small**: on a PRD-level run, find that repository's clone — a slug, as `grounding/baselines.md` gives one, names no path — by reading the slug of each directory under each existing entry of `${REPOS_PATH:-/workspace}` as Phase 3 step 1 reads one, and run `enumerate-components` (`workflows-core:components` §2) on the first that matches. Where it finds two or more, print one line saying a PRD touching two of them is multi-component and `/epics` will ask for this ARD, and offer no optionality. Where no clone matches, the item stays small, and the note below adds `how many code components <slug> holds is not known here: no clone of it is mounted; a PRD touching two of them needs this ARD at /epics`. For a small item, note "an ARD may be optional here" and offer
    `choices: ["Author the ARD anyway", "Stop — no ARD needed"]`. The gauge is the **union** of what the
    resolved folder actually carries, not a per-route pair of gauges:
    - the authored `prd.md`'s user-story count and scope breadth, when the folder holds one — on an
      Epic-level run, `epic.md`'s user stories and its `target:`;
-   - the number of architecture-altitude `decided` records in `decisions.md`, the number of
+   - the number of architecture-altitude `decided` records in `decisions.md`, counted so, the number of
      architecture-altitude `[CG#n]`/`[DG#n]` findings, and the number of repositories
      `grounding/baselines.md` pinned, when the folder holds those;
    - the number of candidate repositories, as defined above.
@@ -324,7 +324,7 @@ Each form carries `workflows-core:phase-handoff` §4.4's four parts, in order:
 CREATE_ARD_BRD_UNALLOCATED: <SLICE-KEY>'s coverage-ledger.md still writes `unallocated` on <n> of the <total> requirement rows this slice claims — <[BR#n] list>. This run read nothing further and wrote nothing: an ARD is not authored on a slice whose rows are not all allocated (coverage-ledger-format.md §5). Run '/product-workflows:brd-split <SLICE-KEY>' to walk each one to a terminal disposition, then re-run '/product-workflows:create-ard <ADDRESS>'.<landing line> Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, stops on the same rows.
 ```
 ```
-CREATE_ARD_BRD_NOT_ELIGIBLE: no row of <SLICE-KEY>'s coverage-ledger.md that its brd-link.md claims is `covered-here` — <what each claimed row resolved to>. This run read nothing further and wrote nothing: an ARD is not authored on a slice that holds no requirement of its own (coverage-ledger-format.md §5). No command is named, because none applies: nothing in this plugin moves a `deferred-to`, `rejected` or `superseded-by` row back to `unallocated`, and un-deferring a requirement is a decision taken with the customer, not a command.<landing line> Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, stops on the same rows.
+CREATE_ARD_BRD_NOT_ELIGIBLE: no row of <SLICE-KEY>'s coverage-ledger.md that its brd-link.md claims is `covered-here` — <what each claimed row resolved to>. This run read nothing further and wrote nothing: an ARD is not authored on a slice that holds no requirement of its own (coverage-ledger-format.md §5). Nothing in this plugin moves a `deferred-to`, `rejected` or `superseded-by` row back to `unallocated`. Where the customer's latest decision asks to have one of these built, '/product-workflows:brd-interview <SLICE-KEY>' puts it to the team; where none does, no command applies, since un-deferring a requirement is a decision taken with the customer.<landing line> Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, stops on the same rows.
 ```
 ```
 CREATE_ARD_BRD_NOT_ELIGIBLE: <SLICE-KEY>'s brd-link.md claims no requirement row, so no row this slice claims is `covered-here`. This run read nothing further and wrote nothing: an ARD is not authored on a slice that holds no requirement of its own (coverage-ledger-format.md §5). <the parent's form, per the list above, then §5.2's placed-row line where the list names one, its <re-run> '/product-workflows:create-ard <ADDRESS>'><landing line> Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, stops here the same way while the slice claims nothing.
@@ -660,7 +660,9 @@ five states and their treatment are `decision-register-format.md` §3's, applied
 **input** the ARD is authored from and never a question; `superseded` and `withdrawn` are terminal
 and read for context only; `open`, `reopened` and an open `[AS#n]` are **gaps**, which may not be
 consumed downstream while open (§3) and reach the ARD's `## Open questions` by id rather than being
-quietly settled. **A `decided` `[CD#n]` that rejects an `architecture` `[VD#n]` — one
+quietly settled. **A `decided` record whose `chosen` is `the finding stands` or `still not built`
+(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1) decides nothing to build**: it is read
+for context, and is no input, no `[AD#N]` and no entry in a list of what is unconsumed; neither answer sets the scope: a requirement is in it where its ledger row reads `covered-here`, and out of it otherwise. **A `decided` `[CD#n]` that rejects an `architecture` `[VD#n]` — one
 its `Reopened` paragraph names, the record that replaced that one, or one whose `statement` names the
 `[VD#n]` and whose `chosen` is `not as the package states` — is no input on its own.** While that `[VD#n]` reads `reopened`, name both in one open question. Once the team has decided
 it again, and the rejection still stands against what it now holds
@@ -708,7 +710,7 @@ seed `## Grounding findings (architecture as-is)` nor be marked `consumed_by` an
 findings that hold one, keep each one's `[CG#n]`/`[DG#n]` id and its pinned `commit` where it is
 cited, and name any finding offered that was dropped for want of an outcome. One whose `outcome` is
 `unprovable` is carried as inconclusive, and said to be so wherever it is cited: its second check
-settled nothing, so nothing is fixed on it alone.
+settled nothing, so nothing is fixed on it alone. **A finding that a `decided` `[VD#n]` of any altitude says does not hold**, by a `statement` that opens `Finding [CG#n] does not hold`, or `[DG#n]` in its place (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), **is cited only with what that record says holds instead**; so is the one that replaced it, while it reads the same. That record is settled, and it is no `[AD#N]` of its own: it grounds one as a finding does, and takes this command's `consumed_by` where it is cited and of this command's altitude.
 
 **A `will-change` finding names a prerequisite decision that overturns it, where one is recorded**
 (`workflows-core:grounding-format` §5). Record it under `## Open questions` — or `## Deferred` where
@@ -864,9 +866,9 @@ Three things make that a guarantee rather than an instruction:
    into inputs, terminal records and gaps; the grill's questions come from the gaps and from what
    `ard-seed.md` leaves unstated. A settled `chosen` is never a question, so there is nothing for the
    interview to walk it back through.
-2. **This run cannot satisfy either cause that would license a reopening.**
-   `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §4 admits exactly two — a new
-   grounding finding, or an incoming customer decision — and this command produces neither: the
+2. **This run can satisfy no cause that would license a reopening.**
+   `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §4 names them — a new
+   grounding finding, a customer decision, a customer's challenge the team has taken — and this command produces none: the
    architect-driven scan in Phase 3 is `code-scanner` output, which
    `workflows-core:grounding-format` §1 says is a capability inventory and
    explicitly **not** a finding, and no customer review reaches the register except through
@@ -887,7 +889,7 @@ Three things make that a guarantee rather than an instruction:
 useful information, not something to suppress. Do not decide it and do not soften it into the ARD's
 prose. Record it under `## Open questions`, naming the `[VD#n]` or `[CD#n]` it contradicts and what
 this run believes contradicts it, and name the route that may act on it. **Neither route is this
-command**, and both are exactly §4's two causes rather than a third invented here: a `[VD#n]` needs a
+command**, and both are §4's own causes and none invented here: a `[VD#n]` needs a
 new grounding finding, which only `/product-workflows:prd-ground <SLICE-KEY>` mints — with
 `--rebaseline` where the pinned code has moved — and
 `/product-workflows:brd-interview <SLICE-KEY>` then re-decides against; a `[CD#n]` needs the customer,
@@ -1259,8 +1261,7 @@ Report: the ARD path(s) + scope (PRD/Epic, any per-area split); the `Lineage:` l
 which on an Epic-level run is the PRD folder above the Epic, not the folder the address resolved — which of
 `grounding/code-grounding.md` and `grounding/design-grounding.md` were present there, and which of
 those Phase 2 found uncommitted; every `[CG#n]`/`[DG#n]`
-dropped for want of a verifier outcome, by id; every architecture-altitude item still `consumed_by:
-none`, by id, per the design's *Consumption tracking* section (§7.3) — **excluding the baseline
+dropped for want of a verifier outcome, by id; every architecture-altitude item still `consumed_by: none`, by id, per the design's *Consumption tracking* section (§7.3) — less each `[VD#n]` that reads `the finding stands`, which asks for nothing here — **excluding the baseline
 `[CG#n]` findings**, which are never `consumed_by` anything and whose `none` therefore reports no gap
 (`workflows-core:grounding-format` §4.1); say that they are excluded, so a reader can tell an empty
 list from an unrun check. **Where `prd_dir` carries `brd-link.md`, additionally exclude every
@@ -1286,7 +1287,7 @@ were present; the frontmatter
 the file it does; every `[VD#n]`/`[CD#n]`/`[AS#n]` carried in as a gap rather
 than an input, by id and status; each requirement a decision of the customer's changed or added, where
 the slice holds no `prd.md`, with that `[CD#n]`; every architecture-altitude `decided` record that did **not** become
-an `[AD#N]` and where its content went instead; every `will-change` finding and `conditional_on`
+an `[AD#N]` and where its content went instead, less each that reads `the finding stands`; each finding cited with what a `[VD#n]` says holds instead, by both ids; every `will-change` finding and `conditional_on`
 decision recorded as a prerequisite rather than as settled architecture, with the prerequisite decision
 named; `ard-seed.md`'s consumption at file granularity; and any product- or
 implementation-altitude content the grill surfaced and left for the command that authors at that

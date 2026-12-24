@@ -2605,7 +2605,9 @@ what the parent's ledger leaves unbuilt determines nothing, whatever it answers.
 alone, never against what the delivery side left unbuilt**: a `[CD#n]` that still reads `decided` beside that
 drop, since a drop supersedes what they had answered before it, so this one was given with it or after; and a
 `[VD#n]` decided again since, a `Reopened` paragraph of it naming the `[CD#n]` that drops it. Each of the two is
-judged as any other. Where a decision does determine the claim, set `horizon: will-change` and record
+judged as any other. **Nor does a `[VD#n]` that answers the customer on a finding, or with `still not built`**
+(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), **determine anything**: it decides nothing to
+build, so a finding that took `will-change` from it would wait for a shipping that never comes. Where a decision does determine the claim, set `horizon: will-change` and record
 `prerequisite: <the specific decision, by id and a one-line summary>` — on an on-file finding by
 superseding it (below), never in place — naming the decision itself,
 never merely the prerequisite BRD (`workflows-core:grounding-format` §5). **A class-4 `[DG#n]` is

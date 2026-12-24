@@ -375,7 +375,7 @@ Each form carries `workflows-core:phase-handoff` §4.4's four parts, in order:
 SPECIFY_BRD_UNALLOCATED: <SLICE-KEY>'s coverage-ledger.md still writes `unallocated` on <n> of the <total> requirement rows this slice claims — <[BR#n] list>. This run read nothing further and wrote nothing: a specification is not authored on a slice whose rows are not all allocated (coverage-ledger-format.md §5). Run '/product-workflows:brd-split <SLICE-KEY>' to walk each one to a terminal disposition, then re-run '/product-workflows:specify <ADDRESS>'.<landing line> Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, stops on the same rows.
 ```
 ```
-SPECIFY_BRD_NOT_ELIGIBLE: no row of <SLICE-KEY>'s coverage-ledger.md that its brd-link.md claims is `covered-here` — <what each claimed row resolved to>. This run read nothing further and wrote nothing: a specification is not authored on a slice that holds no requirement of its own (coverage-ledger-format.md §5). No command is named, because none applies: nothing in this plugin moves a `deferred-to`, `rejected` or `superseded-by` row back to `unallocated`, and un-deferring a requirement is a decision taken with the customer, not a command.<landing line> Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, stops on the same rows.
+SPECIFY_BRD_NOT_ELIGIBLE: no row of <SLICE-KEY>'s coverage-ledger.md that its brd-link.md claims is `covered-here` — <what each claimed row resolved to>. This run read nothing further and wrote nothing: a specification is not authored on a slice that holds no requirement of its own (coverage-ledger-format.md §5). Nothing in this plugin moves a `deferred-to`, `rejected` or `superseded-by` row back to `unallocated`. Where the customer's latest decision asks to have one of these built, '/product-workflows:brd-interview <SLICE-KEY>' puts it to the team; where none does, no command applies, since un-deferring a requirement is a decision taken with the customer.<landing line> Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, stops on the same rows.
 ```
 ```
 SPECIFY_BRD_NOT_ELIGIBLE: <SLICE-KEY>'s brd-link.md claims no requirement row, so no row this slice claims is `covered-here`. This run read nothing further and wrote nothing: a specification is not authored on a slice that holds no requirement of its own (coverage-ledger-format.md §5). <the parent's form, per the list above, then §5.2's placed-row line where the list names one, its <re-run> '/product-workflows:specify <ADDRESS>'><landing line> Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, stops here the same way while the slice claims nothing.
@@ -1016,7 +1016,9 @@ be consumed downstream while open (§3) and reach the spec as `- [ ]` items unde
 chosen here, because the depths differ per stage and heading depth alone is what places an
 open-questions heading under its story or its criterion, so a gap written at the wrong one reads as
 the neighbouring criterion's. Placing them there is also what keeps the header's `- **Open questions**: N` count honest.
-**A `decided` `[CD#n]` that rejects an `implementation` `[VD#n]` — one its `Reopened` paragraph names,
+**A `decided` record whose `chosen` is `the finding stands` or `still not built`
+(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1) decides nothing to build**: it is read
+for context, and is no input, no statement of the specification and no entry in a list of what is unconsumed; neither answer sets the scope: a requirement is in it where its ledger row reads `covered-here`, and out of it otherwise. **A `decided` `[CD#n]` that rejects an `implementation` `[VD#n]` — one its `Reopened` paragraph names,
 the record that replaced that one, or one whose `statement` names the `[VD#n]` and whose `chosen` is
 `not as the package states` — is no input on its own.** While that
 `[VD#n]` reads `reopened`, name both in one open question. Once the team has decided it again, and the
@@ -1066,7 +1068,7 @@ command did before this feature — grounding is optional to this command and no
 ground a spec statement nor be marked `consumed_by` anything. Carry only findings that hold one, and
 name any offered that was dropped for want of an outcome. One whose `outcome` is `unprovable` is
 carried as inconclusive, and said to be so wherever it is cited: its second check settled nothing,
-so nothing is fixed on it alone.
+so nothing is fixed on it alone. **A finding that a `decided` `[VD#n]` of any altitude says does not hold**, by a `statement` that opens `Finding [CG#n] does not hold`, or `[DG#n]` in its place (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), **is cited only with what that record says holds instead**; so is the one that replaced it, while it reads the same. That record is settled, and it is no statement of its own: it grounds one as a finding does, and takes this command's `consumed_by` where it is cited and of this command's altitude.
 
 **A `will-change` finding names a prerequisite decision that overturns it, where one is recorded**
 (`workflows-core:grounding-format` §5). Record it as a `- [ ]` open question naming the finding. **On
@@ -1298,9 +1300,9 @@ record. Three things make that a guarantee rather than an instruction:
    into inputs, terminal records and gaps; the grill's questions come from the gaps and from what
    `spec-seed.md` leaves unstated. A settled `chosen` is never a question, so there is nothing for the
    interview to walk it back through.
-2. **This run cannot satisfy either cause that would license a reopening.**
-   `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §4 admits exactly two — a new
-   grounding finding, or an incoming customer decision — and this command produces neither: Phase 4 is
+2. **This run can satisfy no cause that would license a reopening.**
+   `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §4 names them — a new
+   grounding finding, a customer decision, a customer's challenge the team has taken — and this command produces none: Phase 4 is
    a `code-scanner` pass, which `workflows-core:grounding-format` §1 says is a
    capability inventory and explicitly **not** a finding — nor is the architecture-grounding digest
    that follows it, which is advisory — and no customer review reaches the register
@@ -1320,8 +1322,7 @@ record. Three things make that a guarantee rather than an instruction:
 **What happens when the grill surfaces a genuine contradiction with a settled decision.** Do not
 decide it and do not soften it into the spec's prose. Record it as a `- [ ]` open question naming
 the `[VD#n]` or `[CD#n]` it contradicts and what this run believes contradicts it, and name the
-route that may act on it. **Neither route is this command**, and both are exactly §4's two causes
-rather than a third invented here: a `[VD#n]` needs a new grounding finding, which only
+route that may act on it. **Neither route is this command**, and both are §4's own causes and none invented here: a `[VD#n]` needs a new grounding finding, which only
 `/product-workflows:prd-ground <SLICE-KEY>` mints — with `--rebaseline` where the pinned code has
 moved — and `/product-workflows:brd-interview <SLICE-KEY>` then re-decides against; a `[CD#n]` needs
 the customer, through `/product-workflows:brd-package <SLICE-KEY>` and then
@@ -1626,8 +1627,7 @@ The lines in detail. `Feature folder:`, both `Sibling Epics` lines and `Spec rev
 **Wherever `prd_dir` holds `grounding/`, on either route, additionally:** which of
 `<prd_dir>/grounding/code-grounding.md` and `<prd_dir>/grounding/design-grounding.md` were present, which of
 those Phase 2 found uncommitted, and whether `code-grounding.md` carried a derivation matrix; every `[CG#n]`/`[DG#n]` dropped for want of a
-verifier outcome, by id; every implementation-altitude item still `consumed_by: none`, by id, per the
-design's *Consumption tracking* section (§7.3) — **excluding the baseline `[CG#n]` findings**, which
+verifier outcome, by id; every implementation-altitude item still `consumed_by: none`, by id, per the design's *Consumption tracking* section (§7.3) — less each `[VD#n]` that reads `the finding stands`, which asks for nothing here — **excluding the baseline `[CG#n]` findings**, which
 are never `consumed_by` anything and whose `none` therefore reports no gap
 (`workflows-core:grounding-format` §4.1); say that they are excluded, so a reader can tell an empty
 list from an unrun check. **Where `prd_dir` carries `brd-link.md`, additionally exclude every

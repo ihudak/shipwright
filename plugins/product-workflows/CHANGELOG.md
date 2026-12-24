@@ -5,6 +5,32 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.116.0] — 2026-12-24
+
+Install with `workflows-core` 1.153.0, **on every machine that shares a specs repository**: an older `/brd-interview` does not ask what a newer `/brd-reconcile` leaves for your team, and the PRD then stays on hold. **None of this has been run live.** The texts were traced by reading, and the scripts and the git commands were run on scratch repositories. The ids in brackets are explained in `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.
+
+**Where your customer disputes one of your findings, or still wants a requirement you turned down, your team is now asked, and the customer is told the answer.** `/brd-reconcile` names the point, the next `/brd-interview` round puts it to you, and the next `/brd-package` says what you decided and why. Merge each command's pull request before the next. For a review you took in with an earlier release, run `/brd-reconcile` on the same review once more, so that the findings it disputes are put to you too.
+
+### Changed
+
+- **`/brd-interview` puts to you each finding your customer disputes**, with their words and their date, once however many reviews dispute it. Either the finding stands, and you say why, or they are right, and every decision that rested on it is taken again in the next round (P6-4). Best run `/prd-ground` before that round: it derives the finding again without reading their words.
+- **It also puts to you each requirement you turned down, put off or replaced and they still want**: build it, or still not, with your reason, which the customer is told. *Build it* sets the requirement's row in the coverage ledger, in the same pull request as the decision and without `/brd-split`'s walk; the question says what that leaves unchecked. Once that is merged, the next round asks what is still open on the requirement.
+- **You can take a *still not* back** while the customer still wants the requirement: `/brd-interview <SLICE> --round <N>`, the round that said it, with the cause that you build it after all. `/brd-reconcile` prints the command.
+- **The next `/brd-package` gives the customer your reason for not building, and asks for their word.** It also tells them, once, your answer on each finding they disputed, with their words beside it, and whether what rested on it has been decided again. A section sign, or a name such as D30, in those words does not stop the package: you are asked whether to ship them.
+- **Before a package ships with one of these points unanswered, you are asked**, as for a disputed code defect. While a round waits for the customer's answers, shipping is what the run recommends, since the interview can open no round for the point before they are in.
+- **The PRD waits until the customer answers.** One word, `confirmed`, on a requirement you say you will not build ends the matter, whatever its row in the ledger reads; silence does not. After two packages without their agreement, and with nothing else open, `/brd-reconcile` prints the command that goes on without it, in one line with any decision they keep refusing.
+- **On a slice that has its PRD, the first step `/brd-reconcile` offers once nothing is open is `/update-prd`, recommended**; so does an interview that leaves nothing for the customer. It was a line of text above a question that offered other commands.
+- **`/create-prd` and `/update-prd` name a requirement your customer wants and you will not build as an open question**, with their decision and yours. Once they agree, the next update takes the line out.
+- **`/update-prd` asks before it writes a change of yours that wants a requirement the ledger says you do not build.** It recommends to leave it out, and names the run that decides it.
+- `/create-ard` and `/specify` cite a finding you told the customer does not hold only with what holds instead, and `/prd-proposal` no longer prices on it.
+- Where a slice has nothing left to build and the customer asks for one of its requirements, `/create-prd`, `/create-ard` and `/specify` name `/brd-interview`.
+- `/brd-reconcile` no longer asks you whether a grounding run upheld a disputed finding, and prints no ledger command for a requirement they want: the interview does both. It still asks so about the derivation matrix.
+
+### Fixed
+
+- Where a customer keeps refusing a decision and the slice has a PRD, `/brd-reconcile` says how to go on.
+- `/brd-reconcile`'s offer of another interview round says to merge its pull request first. From a checkout without that merge, the round saw nothing of the review.
+
 ## [3.115.2] — 2026-12-24
 
 Needs nothing from the other plugins' releases.
