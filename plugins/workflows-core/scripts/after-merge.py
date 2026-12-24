@@ -1386,15 +1386,16 @@ def _in_them(sg, root, git_dir, index):
                 came = fh.read().split()  # where a shallow clone ends, so each came from origin, whatever names it here
             lost = set(sg.sb.text(ask("rev-list", "--branches", "--tags", *filter(None, (head, named)), "--not",
                                       "--remotes", *came)).split())
-            for line in sg.sb.text(ask("for-each-ref", "--format=%(objectname) %(*objectname) %(refname)", "refs/heads",
-                                       "refs/tags")).splitlines() if lost else []:
-                tip, of_tag, ref = line.split(" ", 2)
-                if (of_tag or tip) in lost:
-                    what.append(ref.replace("refs/heads/", "branch ", 1).replace("refs/tags/", "tag ", 1))
             if head and named and head != named or head in lost and ask("symbolic-ref", "-q", "HEAD", check=False).returncode:
                 what.append("the commit it stands at, " + head[:7])
             if named in lost and named != head:
                 what.append("the commit that this branch names, " + named[:7])
+            refs = [line.split(" ", 2) for line in sg.sb.text(ask(
+                "for-each-ref", "--format=%(objectname) %(*objectname) %(refname)", "refs/heads", "refs/tags")).splitlines()]
+            held = [ref for tip, of_tag, ref in refs if (of_tag or tip) in lost]
+            what += ["branch " + ref[len("refs/heads/"):] for ref in held if ref.startswith("refs/heads/")]
+            tags = sum(ref.startswith("refs/tags/") for ref in held)  # which can be a library's own, off its branches
+            what += ["%d tag%s" % (tags, "s" * (tags > 1))] * bool(tags)
         except (sg.NotRun, OSError) as e:
             what = ["what it has cannot be told: " + _reason(e)]
         out.extend([[name, what]] * bool(what))
@@ -1754,6 +1755,7 @@ def _half_made(sg, root, ahead, before, hidden):
                 too, and could then not move HEAD
       folder    those in whose place a folder stands, which git restore would take with all in it
       new       the files HEAD has not, where nothing stood
+      index     those of which the other commit's version is staged and no file is here, since a sparse checkout has none
       veiled    those of left that a mark hides from every git status, and those of new that git ignores
       unsure    those of which no read tells whether git wrote them or the user, who can have saved one meanwhile
       hidden    those that changed and that no git status shows, beside left
@@ -1773,13 +1775,13 @@ def _half_made(sg, root, ahead, before, hidden):
                               and mode not in (none, "160000")
                               and (path in staged or path in now or path in marked or had == none and not stood)})
     untouched = sg.sb._stat_equal(root, [path for path in asked if path in marked and asked[path] is None])
-    got = {"left": [], "folder": [], "new": [], "unsure": [], "hidden": []}
+    got = {"left": [], "folder": [], "new": [], "index": [], "unsure": [], "hidden": []}
     for path, (had, mode, _, stood) in ours.items():
         same = asked.get(path, False)
         if mode == "160000" and had in (none, mode):  # its entry alone: no call here lets git write into it
             kind = "left" if path in staged else None
         elif path not in here:
-            kind = "left" if had != none and stood else None
+            kind = "left" if had != none and stood else "index" if path in staged else None
         elif had not in (none, "160000") and os.path.isdir(os.path.join(root, path)) \
                 and not os.path.islink(os.path.join(root, path)):
             kind = "folder"
@@ -1791,7 +1793,7 @@ def _half_made(sg, root, ahead, before, hidden):
             kind = "unsure" if path in staged or same is None else None
         if kind:
             got[kind].append(path)
-    if not (got["left"] or got["folder"] or got["new"]):  # another alone is no sign that git had begun
+    if not (got["left"] or got["folder"] or got["new"] or got["index"]):  # another alone is no sign that git had begun
         return None
     got["hidden"] += [path for path in hidden if path not in sum(got.values(), [])]
     seen = set(sg.sb.nul_list(sg.sb.git(root, "ls-files", "-o", "--exclude-standard", "-z"))) if got["new"] else ()
@@ -1825,6 +1827,10 @@ def _broken_off(got, root, default):
     if got["folder"]:
         out.append("git broke the move off, and a folder stands in the place of %s: move what is yours out of there first, then "
                    "bring back what stood there" % named(got["folder"]))
+    if got["index"]:
+        out.append("git broke the move off and left %s's version staged of what a sparse checkout keeps out of sight: %s. Put each "
+                   "back with git reset -- <file>, which touches no file, only what is staged of that one" % (
+                       default, named(got["index"])))
     if got["unsure"]:
         out.append("whether git or you wrote what stands there now cannot be told of %s: look at them first" % named(
             got["unsure"]))
@@ -5756,7 +5762,8 @@ def group_settle_random(tmp):
     worktree, and a random tree on origin's main; in some a filter or a hook breaks the move off half way, and the user goes on
     saving files while the run is at it and after. After the clean-up, and after each command it prints, run as printed, all
     the user's files are there, but those that the line above the command names. A number is a world, the same on each run;
-    AFTER_MERGE_WORLDS has it make others: how many, or <first>-<last>."""
+    AFTER_MERGE_WORLDS has it make others: how many, or <first>-<last>. It is a search, made for some hundreds of them. The few
+    that a run of the self-test takes show only some kinds of loss: the rows of the other groups are what guards the script."""
     _tools(tmp)
     wanted = re.fullmatch(r"(?:(\d+)-)?(\d+)", os.environ.get("AFTER_MERGE_WORLDS") or "36")
     first, last = int(wanted.group(1) or 1), int(wanted.group(2))
@@ -6761,6 +6768,23 @@ def group_settle_broken(tmp):
         _same((_read(repo, "ab.txt", "mine.txt"), _read(repo, "f0.txt")), ("mine\n", "one\n"), "and the one command leaves a file "
               "there alone")
 
+    # git's index written, and a file that a sparse checkout leaves out.
+    def sparse(repo):
+        _git(tmp, repo, "sparse-checkout", "set", "--no-cone", "/*", "!/f0.txt")
+
+    for on in (FEAT, "main"):
+        repo, head = world(on, smudge=locks, mine=sparse)
+        entry, notes = settle(repo, head)
+        check("git broke the move off and left main's version staged of what a sparse checkout keeps out of sight: f0.txt. Put "
+              "each back with git reset -- <file>, which touches no file, only what is staged of that one" in notes, "%s: what git "
+              "staged is named though no file of it is here: %s" % (on, notes))
+        follow(repo, notes)
+        _git(tmp, repo, "reset", "-q", "--", "f0.txt")
+        status = _out(tmp, repo, "status", "--porcelain")
+        entry, notes = settle(repo, head)
+        _same((status, notes, _read(repo, "a*.txt"), os.path.exists(os.path.join(repo, "f0.txt"))), ("", [], "two\n", False),
+              "%s: and with that done the next run makes the move" % on)
+
     # A mark hides a file from every status, but not each such file is git's work.
     def as_main_has_it(repo):
         _git(tmp, repo, "update-index", "--assume-unchanged", "f0.txt")
@@ -7038,7 +7062,9 @@ def group_settle_unpushed(tmp):
             ("a shallow clone, whose commit no ref has", (shallow,), []),
             ("a commit of the user's in one", (shallow, named), None),
             ("a branch of its own", (lambda at: aside(at, "-b", "own"),), [["lib", ["branch own"]]]),
-            ("a tag, and one with a message", (tagged,), [["lib", ["tag mine", "tag noted"]]]),
+            ("a tag, and one with a message", (tagged,), [["lib", ["2 tags"]]]),
+            ("a commit of its own, and a branch and tags", (tagged, lambda at: aside(at, "-b", "own"), named), [
+                ["lib", ["", "branch own", "2 tags"]]]),
             ("a commit that the repository names", (named,), None),
             ("one within it", (lambda at: aside(os.path.join(at, "in"), "-b", "deep"),), [["lib/in", ["branch deep"]]]),
             ("one cloned in place", (in_place,), [["lib", ["branch own"]]]),
@@ -7049,7 +7075,8 @@ def group_settle_unpushed(tmp):
             ("a commit beside the one named", (elsewhere,), None)):
         tree, entry, said = world(*mine)
         head = _out(tmp, os.path.join(tree, "lib"), "rev-parse", "HEAD")
-        want = [["lib", ["the commit it stands at, " + head[:7]]]] if want is None else want
+        stands = "the commit it stands at, " + head[:7]
+        want = [["lib", [stands]]] if want is None else [[x, [y or stands for y in what]] for x, what in want]
         at = "~/" + os.path.basename(tree)
         lines = said[next(n for n, x in enumerate(said) if "#7" in x) + 1:]
         _same((entry["submodules"], lines[:lines.index("")]), (want, [
