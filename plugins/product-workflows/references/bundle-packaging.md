@@ -1267,6 +1267,9 @@ because that is a read failure wearing the shape of a discrepancy.
   answer, and the ones it puts as corrected.** Each names a requirement this slice claims, from the
   ledger and from reconciliation records the bundle does not carry, so one left off, or listed against
   a record that does not say so, is review's to catch.
+- **The decisions part's list of our decisions the customer rejected and we have decided again since.** Each
+  names a register record, by what reconciliation records the bundle does not carry say of it, so one left
+  off, or listed as kept where it changed, is review's to catch.
 - **The what-could-still-move part's list of positions that follow another BRD's decision**
   (`commands/brd-package.md`'s part 8). It names records from the register the bundle carries, by
   their `applied_from`, but relation 1's closed scope does not name it, so a position left off it,

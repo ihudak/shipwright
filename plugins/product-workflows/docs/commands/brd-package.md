@@ -314,7 +314,7 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 4 | Code baselines and the verification procedure | `baselines.md`, with the three pin commands written out |
 | 5 | The single most important claim to verify first | the live finding most standing decisions rest on, else the most-relied-on open assumption, else the finding most held `[C]` questions bear on — or a statement that there is none |
 | 6 | Review scope | the ledger's rows this slice answers for, and every `in-scope` `[CDF#n]`; listed, not for review: an orphan row (one the parent withdrew), `<PARENT-KEY> [BR#n]`, and what is settled or waits for you |
-| 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` question set — strategic questions first, then proposals as a table, then the rest; every open `[AS#n]`; every escalated `[SR#n]` |
+| 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` question set — strategic questions first, then proposals as a table, then the rest; each decision of yours they rejected and you have decided again since; every open `[AS#n]`; every escalated `[SR#n]` |
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its exact name, and the inlined schema | the one-new-file rule, the `Package reviewed` line section 1 repeats, and the rendered schema |
@@ -369,6 +369,13 @@ carries a `Reopened` paragraph, even where your team proposed it again since. Th
 strategic question, with the answer its plan recommended; the final report names each, and where
 the bundled question set still shows the proposal, the prompt says it is withdrawn, and that the
 prompt governs wherever the two differ.
+
+**Part 7 also puts back each decision of yours the customer rejected and you have decided again since.**
+Each stands beside their own words and the date, with the decision as it now reads and your reason, as
+kept or as changed, and asks one thing: whether they accept it, answered in the review's section 6. One
+you kept, or changed only in part, is put in each package until they answer; one changed so that it
+gives all they asked is put once. One they have accepted since is not listed. Read the reason `/brd-interview` recorded
+as the customer will: it goes to them as it stands.
 
 **Part 8 also names every position applied from another BRD's decision** — a sibling slice's or a
 prerequisite's — because it moves if that decision moves. The customer is told so and asked for no
