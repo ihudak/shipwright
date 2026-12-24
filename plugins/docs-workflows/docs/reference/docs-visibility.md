@@ -45,10 +45,12 @@ Both run in CI, and both assert on **built output**. That follows directly from 
 
 | Gate | What it does | What it catches |
 |---|---|---|
-| Public build with `strict: true` | `mkdocs.yml` sets `strict: true` and `validation.nav.omitted_files`/`absolute_links` to `warn`, so a public page linking into `internal/` fails the build | the whole cross-link class, at no extra cost |
-| Marker grep over `site/` | fails if the visibility marker appears anywhere in the built public output | snippet-level leakage, which paths and links both miss |
+| 1. Public build with `strict: true` | `mkdocs.yml` sets `strict: true` and four `validation` keys to `warn`, so what they find fails the build | a page missing from the navigation, a link to a page or a section that does not exist, and a relative link that names no file, such as `../reference/limits/` for `../reference/limits.md` |
+| 2. A search over `site/` | fails if there is no public build, if the visibility marker appears anywhere in it, or if one of its pages links into `internal/` | snippet-level leakage, which paths and links both miss, and any link, image or navigation entry that leads a public reader into the internal tree |
 
-The first gate is not a separate CI step — it *is* the public build step. A workflow that dropped `--strict`, or a config that dropped `strict: true`, would retire the gate while the step still appeared to run.
+The first gate is not a separate CI step — it *is* the public build step. A workflow that dropped `--strict`, or a config that dropped `strict: true`, would retire the gate while the step still appeared to run. **It does not see a link into `internal/`**: MkDocs only notes such a link and builds it, dead, into the public page, and no setting makes it fail. That is why the second gate looks for it in what was built.
+
+Two things follow for the pages you write. Link another page by the path of its `.md` file. And name no public page `internal.md`: MkDocs would build it into a folder of that name, and the second gate would take every link to it for one into the internal tree.
 
 The second gate is the same technique as verifying a history rewrite by grepping the resulting blobs: assert on the artefact, not on the intent.
 
@@ -62,9 +64,10 @@ Every file under `docs/internal/`, and every snippet meant for internal pages, c
 
 An HTML comment survives into rendered output, which is exactly the property the gate needs: the marker travels with the content, through a snippet include, into whatever page inlined it, and lands in the HTML where a grep finds it. A frontmatter key would not — the renderer consumes it and it never reaches the artefact — and a naming convention would not either, because the leak carries content across the boundary while leaving every name correct.
 
-Two halves of one convention, and both have to hold:
+Three parts of one convention, and all have to hold:
 
 - a snippet meant for internal pages carries the marker even though it does not live under `internal/`, because nothing else marks it and it is the exact file the leak travels in;
+- an internal snippet is included whole, or the part a page includes holds the marker too: a named section or a range of lines (`--8<-- "file.md:section"`) leaves the first line, and the marker with it, behind;
 - a page in the built public tree never carries the marker, not even quoting it while explaining the convention — the gate greps for the literal string, so such a page would fail the build that ships it. That is why this explanation lives here, in the plugin's own documentation, rather than in the portal being scaffolded.
 
 ## A third gate, sometimes

@@ -7,7 +7,7 @@ Single source of truth for **which directory a documentation command works in** 
 - **`resolve-docs-repo`** (§1) — the signal-positive form, for a command that needs a docs repo that already exists.
 - **`resolve-scaffold-target`** (§2) — the inverted form, for the one command that needs a place to make one.
 
-It also says, once, **how these commands read `$REPOS_PATH`**, one folder or several (§7): each file of theirs that looks for a clone there, or asks whether a path lies there, cites that section.
+It also says, once, **how these commands read `$REPOS_PATH`**, one folder or several (§7): each file of theirs that looks for a clone there, or asks whether a path lies there, cites that section, which also says which of the clones there can be the product's code. And it says what a command does with a branch an earlier run of its own cut (§8).
 
 Consumed by `/docs-brand`, `/docs-serve`, `/docs-profile`, `/docs-audit`, `/docs-write`, `/docs-verify`, `/docs-capture` and `/docs-drift` (`resolve-docs-repo`), and by `/docs-init` (`resolve-scaffold-target`).
 
@@ -61,8 +61,12 @@ A rung that finds a directory but no signal is not an error — it is a rung tha
 The **inverted** form, used by `/docs-init` alone. It answers *"where do I create a docs repository?"* — so the acceptance test on the same expression is reversed.
 
 1. **The first positional token**, if the invocation carries one.
-2. **Else `${DOCS_PATH:-/workspace/docs}`**, *when it is absent, or exists and carries no signal from §3*.
-3. **Else the current working directory.**
+2. **Else `${DOCS_PATH:-/workspace/docs}`**, *when it is absent, or exists and carries no signal from §3* — the default, where `$DOCS_PATH` is unset or empty, only where `/workspace` exists: elsewhere it names a folder few users may create.
+3. **Else the current working directory**, as it stands where it is empty or holds nothing but a `.git`. Otherwise ask, the question's own text naming that directory, saying that it already holds files, and naming the documentation repository rung 2 found, where it found one, with `/docs-profile` as the command for that one:
+   ```
+   choices: ["Scaffold into <the working directory>", "Enter another directory (you'll be prompted)", "Cancel"]
+   ```
+   No row is marked `(Recommended)`: only the operator knows whether the files there are the notes this portal starts from or a product's source. *Enter another directory* asks in plain text for a path, taken as rung 1 takes a positional token. *Cancel*, or a blank answer, resolves nothing, and the calling command ends the run as its text says.
 
 Resolve to absolute and print which rung answered, exactly as §1 does.
 
@@ -121,7 +125,7 @@ Keeping resolution free of policy is what lets every command named at the head o
 - NEVER take a rung's directory without the signal test the rung states — rungs 2 and 3 of §1, and rung 2 of §2, are conditional rungs, not defaults.
 - NEVER resolve silently. Print the rung that answered, every run.
 - NEVER infer a docs repository from its name or its path. §3 is the whole test.
-- NEVER let `resolve-scaffold-target` fall through a signal-carrying `$DOCS_PATH` without reporting it and naming `/docs-profile`.
+- NEVER let `resolve-scaffold-target` fall through a signal-carrying `$DOCS_PATH` without reporting it and naming `/docs-profile`, nor take a working directory that holds files without asking (§2 rung 3).
 - NEVER hand `${REPOS_PATH:-/workspace}` to a command or a test as one path. It can be a list: take its folders by §7.
 
 ---
@@ -169,3 +173,26 @@ print(json.dumps({"clones": [d for d in C if best[os.path.realpath(d)] == d], "u
 **Two clones can share a directory name**, one in each of two folders. Wherever a run shows a clone by its name, it shows the path beside a name two of them share, and an answer that names only that name is asked again, for the path. **Where a run matches a repository by its `origin` and two clones answer**, it takes the first in the listing's order, as `PATH` gives the first of two programs.
 
 **A program that does not answer in the form above**, `python3` missing among the causes, has found nothing out, never `outside` or no clone. A command that has a stop for a `python3` that gives no answer takes it; any other says so and asks for the path, as where it found nothing.
+
+**Which of them can be the product's code.** Where a command asks which of the clones listed hold the product's code — `/docs-init` Phase 2 step 1, `/docs-audit` Phase 0 step 5, `/docs-brand` Phase 2 rung 3 — two are no candidates, and each is named in a line above the question. **The specs repository**, a clone at, in or around `"$SPECS_PATH"` by the containment test of `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §3, made both ways: `Not listed: <name> — the specs repository`. No answer can name it. Where `$SPECS_PATH` is unset or empty the test is not made. **The documentation repository this run works in**: `Not listed: <name> — this documentation repository; name it if the product's code lies in it too`. A typed answer can name it, and can name a clone that lies elsewhere by its absolute path, held to the clone test and to the test for the specs repository. Where no candidate is left, the command asks for paths, as where the listing is empty.
+
+---
+
+## 8. A branch an earlier run cut
+
+`/docs-profile`, `/docs-brand` and `/docs-init` each cut their branch under one name of their own, `<name>`, so a later run can meet the branch of an earlier one. What it does there turns on one question: did the default branch, `<base>`, ever hold all of that branch's work? It is asked once `<base>` has been brought up to date.
+
+**The branches it is asked of** are `<name>`, and each that a run cut beside it under `workflows-core:branch-naming` §3's suffix: `<name>-` and seven hexadecimal digits, with or without `-<n>` after them. `git -C '<top>' for-each-ref --sort=-committerdate --format='%(refname:lstrip=2)' 'refs/heads/<name>' 'refs/heads/<name>-*'` lists them, the newest first; a name of any other form it prints is none of them.
+
+**The test**, `<branch>` one of those, `<top>` the repository, and `<plugin root>` what `${CLAUDE_PLUGIN_ROOT}` arrives as in the body of the command that makes it:
+
+```bash
+s=1; for c in $(git -C '<top>' rev-list --first-parent -n 200 'refs/heads/<branch>..refs/heads/<base>') 'refs/heads/<base>'; do m=$(python3 '<plugin root>/scripts/git-read.py' -C '<top>' merge-tree --write-tree "$c" 'refs/heads/<branch>' 2>/dev/null) && [ "$m" = "$(git -C '<top>' rev-parse "$c^{tree}")" ] && { s=0; break; }; done; printf 'adds nothing exit %s\n' "$s"
+```
+
+One Bash call a branch, with a timeout of 600000 ms. A call that prints no such line has found nothing out, and the branch counts as one that adds work.
+
+`0` means that `<base>` held all of the branch's work at some commit since the two parted, merged, squashed or rebased, whatever `<base>` has changed since. Any other number means that the branch **adds work**. So does what the test cannot see: a merge more than 200 commits back, one that settled a conflict on `<base>` itself, or a squash of a pull request that got commits on the host this clone never had.
+
+- **`/docs-profile` and `/docs-brand`** go on with the first branch of the list that adds work, since its pull request may be open. Where none does, they cut a new one from `<base>`, under `<name>` where no branch has it and with §3's suffix otherwise. Whichever it is, that branch is the command's `<name>` from there on: the one it commits on, pushes and reports.
+- **`/docs-init`** stops where one adds work: that is a scaffold nobody has merged yet.

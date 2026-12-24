@@ -49,7 +49,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [Agents](reference/agents.md) — the subagent inventory: what each of the sixteen agents does and which command dispatches it.
 - [References](reference/references.md) — the reference-doc inventory under `references/`, grouped by concern.
 - [Skills](reference/references.md#skills) — the one bundled skills entry, `docs-frontmatter`: what it is for, and whether it is user-invocable.
-- [Environment](reference/environment.md) — every environment variable the plugin reads, and what it configures.
+- [Environment](reference/environment.md) — each environment variable you can set, what it configures, and where the run flags' own defaults are documented.
 - [Hooks](reference/hooks.md) — the two bundled hooks and what each one does.
 - [Documentation visibility](reference/docs-visibility.md) — the two-build public/internal model a scaffolded portal uses, the two traps that make the obvious checks useless, and the CI gates that assert on built output instead.
 - [Coverage model](reference/docs-coverage-model.md) — what counts as a documentation surface and how the seven kinds are found — five in code, two in the specs tree — how a surface differs from a backlog unit, which page types a surface earns, and what decides the order they get written in.
