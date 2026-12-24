@@ -348,7 +348,7 @@ Keyed runs only, and only where Phase 8 committed: a block records the commit Ph
 > ### Review
 > [first, from the run's model_routing block: Class MODERATE, fixed by /fix. Models: briefed on <current_model>; coded on <implementation_model>; reviewed on <review_model> — then any §2 or §2.1 fallback its notes name; under run_flags.enforced_model, Model routing: bypassed — enforced <id> (flag|env) in place of the models. Then each round: verdict, then its triage line (workflows-core:finding-triage § Reporting); the accepted open findings and the reason, where accepted]
 > ### Suite
-> [the verify's Status, its regressions and new failures, the fix attempts made; the accepted failures and the reason, where accepted; then, on every run, this line: No lint or type-check was run, and no build but the one the tests make: the repository's own checks say whether those pass.]
+> [the verify's Status, its regressions and new failures, the fix attempts made; the accepted failures and the reason, where accepted; then this line: No lint, type-check or build was run beyond what the repro and the tests do themselves: the repository's own checks say whether those pass.]
 > ### Branch / PR
 > [the branch, continued or cut and from which base; the commit; the push and pull-request line code-handoff §3.1 gives; implementation.md: the block written, or why none; each follow-up ticked, and each that could not be, with why]
 > ### Deferred items

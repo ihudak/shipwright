@@ -355,7 +355,7 @@ Exactly one per **full** call, prefixed `Code repo:`. A caller that finishes sev
 | A unit commit rejected (§2.12) | append `; <unit> NOT committed — rejected by <who> (<reason>); its changes are <where>.` |
 | Pre-existing dirty paths skipped | append `; <n> pre-existing dirty path(s) were left uncommitted.`, `<n>` counting no path whose entry carries a `reason` |
 | Paths a check run changed skipped | append `; <n> path(s) a check run changed were left uncommitted, with whatever else they held (<path>, …).` — each path left out of the commit whose `pre_existing_dirty` entry carries `"reason": "changed by a check run"` |
-| Pre-existing dirty paths committed (§2.2) | append `; <n> path(s) dirty before this run whose content changed during it were committed whole, their earlier changes included, each with the other half of its rename where it has one (<path>, …).`, a path whose entry carries a `reason` written `<path> (<reason>)` |
+| Pre-existing dirty paths committed (§2.2) | append `; <n> path(s) dirty before this run whose content changed during it were committed whole, their earlier changes included, which this run's review may not have read, each with the other half of its rename where it has one (<path>, …).`, a path whose entry carries a `reason` written `<path> (<reason>)` |
 | A staged deletion kept (§2.2) | append `; <path>, … changed during this run but stay uncommitted, since committing them would undo a deletion you had staged.` |
 | Removals left staged (§2.3) | append `; <path>, … left the index and stay on disk, and that removal is staged but NOT committed, since the index holds a change of yours too — commit both with git commit.` |
 | A stash is outstanding | append `; a stash from this run's branch step is still on the stack (<stash_ref>).` |
@@ -415,7 +415,7 @@ Six obligations. Omitting any one is a defect, not a style choice.
 
 `/fix`'s orchestrator undoes its own run the same way, on one answer: the revert both of its *When a fix is not small* stops offer where something the run wrote stands — where no item it set out to fix remains, and where items remain but the back-out of the one handed over fails twice — after which the run commits nothing. Its run's edits count as one unit throughout this section — from its first edit, its first write of a file in the repository (its Phase 4, *Snapshot the tree before the first edit*), to the last edit before either stop, every agent's included — so it takes §6.1's snapshot once, before that first edit, in its Phase 4, its baseline already taken, passes it to no agent, and runs §6.2's script itself (§6.2, *Where `/fix`'s orchestrator runs it*).
 
-`/implement` takes §6.1's snapshot too, on a tree that was not clean, and undoes nothing by it: it is the base of its review diffs (its Pre-Phase 3.5), as `/vuln`'s, `/upgrade`'s and `/fix`'s snapshots are of theirs (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, *The review-diff capture*). Where git cannot write it, that run goes on without one.
+`/implement` takes §6.1's snapshot too, on a tree that was not clean, and undoes nothing by it: it is the base of its review diffs (its Pre-Phase 3.5, *Then record the tree*), as `/vuln`'s, `/upgrade`'s and `/fix`'s snapshots are of theirs (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, *The review-diff capture*). Where git cannot write it, that phase says how the run goes on.
 
 ### 6.1 The snapshot — the caller's, before the unit's first dispatch
 

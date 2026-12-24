@@ -148,8 +148,10 @@ that does not exist, `mktemp` runs as written.
 which stands from the moment it is made. Where the user's shell profile sets `noclobber`, the Bash
 tool's shell has it too, and refuses a plain `>` there (`cannot overwrite existing file`), so nothing
 is written and the step fails. Write it so wherever this command, or a reference it loads, only says
-that something goes into such a file, and wherever a recipe of theirs still has the plain form. bash,
-zsh and a POSIX `sh` take `>|` alike, with or without that option.
+that something goes into such a file, and wherever a recipe of theirs still has the plain form —
+save one that sets `noclobber` itself (`set -C`, `set -o noclobber`) or says that a file is never
+overwritten: there the refusal is the point, and the form stays as it stands. bash, zsh and a POSIX
+`sh` take `>|` alike, with or without that option.
 
 **A file that a process outliving the session goes on writing is not this run's temporary file**,
 and keeps the system's temporary directory: the scratchpad is the session's own, and the file must

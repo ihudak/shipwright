@@ -344,7 +344,7 @@ has such a site print, and take `<ref>` by the return's `row`:
 Then write that copy's bytes to the file:
 
 ```bash
-command mkdir -p -- "$SPECS_PATH/.dev-workflows" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null > "$SPECS_PATH/.dev-workflows/proposal-profile.yml"
+command mkdir -p -- "$SPECS_PATH/.dev-workflows" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null >| "$SPECS_PATH/.dev-workflows/proposal-profile.yml"
 ```
 
 Where it exits 0, print `Proposal profile: read from <branch>, where it waits to be merged.`, or, for
@@ -896,7 +896,7 @@ offer included, since a re-review reads these copies too — and by every end af
 that `land` printed:
 
 ```bash
-rec="<the directory>/.proposal-record" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" record --specs "$SPECS_PATH" --folder "<the resolved folder's absolute path>" --brd-key <BRD-KEY> --included <slice-dir>,<slice-dir> --excluded <slice-dir>,<slice-dir> --ref "<commit>" > "$rec" && echo "$rec"
+rec="<the directory>/.proposal-record" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" record --specs "$SPECS_PATH" --folder "<the resolved folder's absolute path>" --brd-key <BRD-KEY> --included <slice-dir>,<slice-dir> --excluded <slice-dir>,<slice-dir> --ref "<commit>" >| "$rec" && echo "$rec"
 ```
 
 `--included` names every slice folder the walk included, by directory name, comma-separated, and
@@ -975,7 +975,7 @@ with neither `--ref` nor that option.
    and, for Phase 7, what became of each requirement:
 
    ```bash
-   cov="<the record file Phase 5 printed>.coverage.json" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" coverage --specs "$SPECS_PATH" --landed "<the directory>" --brd-key <BRD-KEY> --excluded <slice-dir>,<slice-dir> > "$cov" && echo "$cov"
+   cov="<the record file Phase 5 printed>.coverage.json" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" coverage --specs "$SPECS_PATH" --landed "<the directory>" --brd-key <BRD-KEY> --excluded <slice-dir>,<slice-dir> >| "$cov" && echo "$cov"
    ```
 
    `--excluded` names every slice left out so far, less one whose `brd-link.md` did not land (Phase 5),
@@ -1150,7 +1150,7 @@ Phase 11 hands off the paths it produced. Where the anchor is the default branch
 disk is another, or gone, the archive is that copy's bytes, `revisions/` made first where it is missing:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 5's land printed>:./<path>/proposal.md" 2>/dev/null > "<the resolved folder's absolute path>/revisions/<the name §2 gives>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 5's land printed>:./<path>/proposal.md" 2>/dev/null >| "<the resolved folder's absolute path>/revisions/<the name §2 gives>"
 ```
 
 The file on disk is then overwritten and archived nowhere. Where that `show` fails, remove the file it
