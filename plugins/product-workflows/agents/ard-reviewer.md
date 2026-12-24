@@ -37,13 +37,15 @@ runs a fix cycle and re-reviews once.
 
 Check a cited path where the scan that grounded it read it, matching each `grounded_repos` entry to its **Repositories** line by absolute path:
 
-- **`by ref` or `read-only`** — at the line's commit, never in the working tree, which holds a branch's unmerged work or whatever the host left there: `git -C "<path>" cat-file -e <commit>:<file>` to test that a file exists, `git -C "<path>" show <commit>:<file>` to read it, and `git -C "<path>" grep -n <pattern> <commit> -- <pathspec>` to search.
+- **`by ref` or `read-only`** — at the line's commit, never in the working tree, which holds a branch's unmerged work or whatever the host left there: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<path>' ls-tree --name-only <commit> -- '<file>'` to test that a file exists, which prints its path where the commit holds it and nothing where it does not, the same call with `show '<commit>:<file>'` in place of that `ls-tree` to read it, and with `grep -n -e'<pattern>' <commit> -- '<pathspec>'` to search.
 - **`checkout`** — in the working tree with Read, Glob and Grep, which is what the scan read; where a cited path is not there, test it at the commit too before calling it fabricated, since the checkout may have moved since the scan.
 - **No line** — in the working tree.
 
-**A claim the ARD cites at a commit of its own is checked at that commit**, whatever the repository's line says — on the BRD route, a grounding finding's evidence cited at the commit that finding is pinned to: test the file with `git -C "<path>" cat-file -e <that commit>:<file>` and read it with `show` there, since a file deleted since that commit is not fabricated.
+**A claim the ARD cites at a commit of its own is checked at that commit**, whatever the repository's line says — on the BRD route, a grounding finding's evidence cited at the commit that finding is pinned to: test the file with that `ls-tree` call and read it with that `show`, each at that commit, since a file deleted since that commit is not fabricated.
 
-Those three git reads, and the working-tree search *Searching without Glob or Grep* gives, are your only use of Bash: never another command, never one that writes a file, the index, a ref or `HEAD`, and never `fetch`, `pull`, `switch`, `checkout` or `stash`.
+**A read git did not make settles nothing.** The three run no program the repository's configuration names and fetch nothing (`workflows-core:read-only-repos` §9), so a clone that left files out when it was made can fail one. The `grep` answers with exit 0, or 1 where nothing matches, and the other two with 0 alone; any other exit, 125 among them, whatever was printed before it, is such a read. A `show` fails too on a file the commit does not hold, which the `ls-tree` on that file tells apart. After a read git did not make, the file is not absent and the pattern is not missing, and the citation is neither uncited nor fabricated. Report it as a MINOR finding that names the file and the commit and says that the citation could not be checked there, and print nothing of git's own message, which can quote an address with a credential in it.
+
+Those three reads, made through that script alone, and the working-tree search *Searching without Glob or Grep* gives, are your only use of Bash: never another command, never one that writes a file, the index, a ref or `HEAD`, and never `fetch`, `pull`, `switch`, `checkout` or `stash`.
 
 ## Dimensions
 
