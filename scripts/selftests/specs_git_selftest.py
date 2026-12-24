@@ -20223,6 +20223,20 @@ def selftest(groups=None):
                 "deepening, which, run as printed, has the re-run ask",
                 (first and (again.get("ask") or {}).get("kind") == "reuse", repr((got, again))))
 
+            r, env = bworld("ask-short-gone")
+            branch_at(r, OWN, {D + "/notes/open.md": "open work\n"}, local=False)
+            main_changes(r, "ask-short-gone-m", {"notes/main.md": "main moved on\n"})
+            subprocess.run(["git", "-C", r.bare, "symbolic-ref", "HEAD", "refs/heads/main"], check=True)
+            c = like(r, "short-gone", "--depth=1", "--no-single-branch")
+            c.git("branch", "-q", "--no-track", OWN, "origin/" + OWN)
+            subprocess.run(["git", "-C", r.bare, "update-ref", "-d", "refs/heads/" + OWN], check=True)
+            env = dict(env, SPECS_PATH=c.path)
+            got = run(c, env, own(env, branch="main"))
+            said_ = got.get("print") or []
+            say("bc_ask_shallow: a branch origin has no longer, in such a clone: said to be that, before the deepening",
+                (passed(got, said_) and len(said_) == 2 and said_[0] == lines.fill(PT.get("bc.gone", "-"), {"<branch>": OWN}),
+                 repr(got)))
+
             r, env = bworld("ask-pushed")
             r.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
             s = own(env, branch="main")
@@ -20237,6 +20251,21 @@ def selftest(groups=None):
             say("bc_ask_pushed: a push of a branch the clone's refspecs leave out moves the ref the check fetched it into",
                 (pushed_ == ("pushed", None) and r.git("rev-parse", "refs/remotes/origin/" + OWN) == r.git("rev-parse", "HEAD"),
                  repr(pushed_)))
+            r, env = bworld("ask-pushed-hook")
+            r.git("switch", "-q", "-c", OWN)
+            r.write(D + "/notes/mine.md", "this run's\n")
+            r.commit_all("this run's work")
+            r.git("push", "-q", "origin", OWN)
+            r.write(D + "/notes/mine.md", "this run's, more\n")
+            r.commit_all("this run's work, more")
+            sent = r.git("rev-parse", "HEAD")
+            hook(os.path.join(r.path, ".git", "hooks", "pre-push"), "git commit -q --allow-empty -m 'made while it is pushed'")
+            ctx = types.SimpleNamespace(host=host, sb=host.sb, lines=host.lines, root=r.path, default="main", lazy=None)
+            with in_env(env):
+                pushed_ = _load_module("specs_git_handoff")._ha_push(ctx, OWN)
+            say("bc_ask_pushed: a commit made on the branch while it is pushed is not recorded as pushed",
+                (pushed_ == ("pushed", None) and r.git("rev-parse", "refs/remotes/origin/" + OWN) == sent
+                 and r.git("rev-parse", "HEAD") != sent, repr(pushed_)))
 
             r, env = bworld("ask-unfetched")
             s = own(env, branch="main")
@@ -20309,6 +20338,7 @@ def selftest(groups=None):
                 (bc_ok(got, [text], [ren("rom.stop.d.pull", v)], v, lead=[switched_line()], switched=OWN)[0], repr(got)))
             for name, fields in (("start", {"offline": True}), ("later", {})):
                 r, env, s, tip = world_("parted-" + name, mine=True, **fields)
+                r.git("fetch", "-q", "origin")  # as somebody did by hand before the start that could not
                 q = bc(env, "--started", s, "--prefix", "spec")
                 os.rename(r.bare, r.bare + "-moved-away")
                 got = shell(on(q, "1"), env)
@@ -20343,6 +20373,7 @@ def selftest(groups=None):
             say("bc_switch_apart: origin has the branch no longer: no push of it is refused, so nothing stops",
                 (passed(got, [switched_line()], OWN), repr(got)))
             r, env, s, tip = world_("apart-unread", mine=True)
+            r.git("fetch", "-q", "origin")
             real = host_mod._bc_warn
             calls = []
 
@@ -20427,7 +20458,7 @@ def selftest(groups=None):
                 "on the branch as it was, the stop naming git's line",
                 (got.get("stopped") is True and got.get("switched") == OWN and r.git("rev-parse", "HEAD") == was
                  and r.git("symbolic-ref", "--short", "HEAD") == OWN and r.git("status", "--porcelain") == ""
-                 and "z.png" in (got.get("finding") or "") and "Before that merge: " + PT.get("bc.apart.cause", "-") + "."
+                 and "filter" in (got.get("finding") or "") and "Before that merge: " + PT.get("bc.apart.cause", "-") + "."
                  in got["finding"], repr((got, r.git("status", "--porcelain")))))
 
         def switched_line(branch=OWN, root=D):

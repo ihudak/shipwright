@@ -756,7 +756,7 @@ PH_T = {
     # §6.2's lines where origin did not say what it holds: no question to print above, and a branch that did not come in.
     "bc.unasked": "Branch check: origin <could not be fetched at this run's start | did not answer, or not in full, when this run asked which branches it has>, so whether another clone has pushed <branch> cannot be seen: this run goes on by what this clone holds.",
     "bc.gone": "Branch check: origin had <branch> and has it no longer: its pull request was closed, or merged in a way this clone cannot see, so check it before you switch to it.",
-    "bc.shallow": "Branch check: <branch> is open, and this run's handoff would switch onto it, but this clone is shallow and holds no commit <branch> and <default> share, so what <branch> changed cannot be told and you are not asked about it. To be asked, deepen this clone (<the deepening>), then re-run.",
+    "bc.shallow": "Branch check: this run's handoff would switch onto <branch>, but this clone is shallow and holds no commit <branch> and <default> share, so whether <branch> is still open, and what it changed, cannot be told, and you are not asked about it. To be asked where it is, deepen this clone (<the deepening>), then re-run.",
     "bc.unfetched": "Branch check: origin has a branch <branch>, which could not be fetched here, so this run goes on without the work open on it, and a push of this run's own <branch> can be refused.",
     # §6.3's *A --started that names no record* (GATE-STARTED-NONE): opening the call's print -- or §6.2's question's,
     # in the offline line's place -- where its --started names no record of <command> in this session; never where

@@ -1953,13 +1953,13 @@ def _bc_reuse(ctx):
     if mb.returncode not in (0, 1):
         raise host.not_run("git merge-base: %s" % host.first_line(mb, error=True))
     fork = ctx.sb.text(mb) if mb.returncode == 0 else ""
-    if not fork:  # a shallow clone's, given _rb_own's test: nothing to list, and the handoff would meet the branch
-        return None, lead + [_render(ctx, "bc.shallow", {"<branch>": name, "<the deepening>": lines.AsIs(
-            _render(ctx, "rom.stop.bprime.deepen"))})]
-    if not _bc_paths(ctx, root, fork, ref):
+    if fork and not _bc_paths(ctx, root, fork, ref):
         return None, unsaid("bc.unasked", own)
     if asked and name not in asked.heads and ref.startswith("refs/remotes/"):
         lead.append(lines.fill("bc.gone", {"<branch>": name}))
+    if not fork:  # a shallow clone's, given _rb_own's test: nothing to list, and the handoff would meet the branch
+        return None, unsaid("bc.unasked", own) + [_render(ctx, "bc.shallow", {"<branch>": name, "<the deepening>": (
+            lines.AsIs(_render(ctx, "rom.stop.bprime.deepen")))})]
     v = {"<branch>": name}
     stop = lines.fill("bc.reuse.stop", dict(v, **{"<root>": lines.Shown(lines.shown_path(root)),
                                                   "<default>": ctx.default}))
@@ -3336,6 +3336,7 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
         try:
             if ctx.default:
                 sb.git_bounded(ctx.root, FETCH_CAP, "fetch", "origin", ctx.default)
+            was, ours = (sb.rev(ctx.root, r + branch) for r in ("refs/remotes/origin/", "refs/heads/"))  # as it is pushed
             p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", branch, *options)
             if options and p.returncode not in (0, 124) and none_taken.encode() in (p.stderr or b""):
                 p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", branch)
@@ -3352,10 +3353,8 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
             ours = sb.rev(ctx.root, "refs/heads/" + branch)
         return ("pushed", None) if ours and seen == ours else ("failed", "git push ended by signal %d" % -p.returncode)
     if p.returncode == 0:
-        with _no_lazy_fetch():  # git moves no ref the clone's refspecs leave out, one §6.2 fetched by name among them
-            landed, ours = (sb.rev(ctx.root, r + branch) for r in ("refs/remotes/origin/", "refs/heads/"))
-        if landed and ours and landed != ours:
-            sb.git(ctx.root, "update-ref", "refs/remotes/origin/" + branch, ours, check=False)
+        if was and ours and was != ours:  # git moves no ref the clone's refspecs leave out, one §6.2 fetched among them
+            sb.git(ctx.root, "update-ref", "refs/remotes/origin/" + branch, ours, was, check=False)  # not one git moved
         ctx.push_said = b"\n".join((p.stderr or b"", p.stdout or b"")).decode("utf-8", "replace")
         return "pushed", None
     if p.returncode == 124:

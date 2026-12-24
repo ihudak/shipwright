@@ -5531,16 +5531,24 @@
     "id": "bcheck_bc_ask_shallow",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return None, lead + [_render(ctx, \"bc.shallow\", {\"<branch>\": name, \"<the deepening>\": lines.AsIs(",
-    "new": "        return None, lead or [] and [_render(ctx, \"bc.shallow\", {\"<branch>\": name, \"<the deepening>\": lines.AsIs(",
-    "fails": "bc_ask_shallow:"
+    "old": "        return None, unsaid(\"bc.unasked\", own) + [_render(ctx, \"bc.shallow\", {\"<branch>\": name, \"<the deepening>\": (",
+    "new": "        return None, unsaid(\"bc.unasked\", own) + [] and [_render(ctx, \"bc.shallow\", {\"<branch>\": name, \"<the deepening>\": (",
+    "fails": "bc_ask_shallow: a clone too short"
   },
   {
     "id": "bcheck_bc_ask_pushed",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        if landed and ours and landed != ours:",
-    "new": "        if False:",
-    "fails": "bc_ask_pushed:"
+    "old": "        if was and ours and was != ours:  # git",
+    "new": "        if False:  # git",
+    "fails": "bc_ask_pushed: a push of a branch"
+  },
+  {
+    "id": "bcheck_bc_ask_pushed_hook",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "\"refs/remotes/origin/\" + branch, ours, was, check=False)",
+    "new": "\"refs/remotes/origin/\" + branch, \"refs/heads/\" + branch, check=False)",
+    "fails": "bc_ask_pushed: a commit made"
   }
 ]
