@@ -113,11 +113,11 @@ Only what `pages` named: with `sources` empty, steps 1 to 3 have nothing to do a
 
    A clone these leave with no name is `no-default`. `branch` is the name, and `ref` is `refs/heads/<name>` with no `origin`, else `refs/remotes/origin/<name>`.
 
-4. **The specs repository**, only where `specs` is true: a page rests on an `ard.md`, or is a *What's new* page. Where `$SPECS_PATH` is unset or empty, its word is `specs-unset`, and nothing is read. Otherwise read `backlog-run.md` §8, and §5 where step 1 did not. Its word is then the first of these that applies; each git call made to tell opens with §4's *Nothing asks* settings, `GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS_REQUIRE=never git -c credential.interactive=false -C "$SPECS_PATH"`, after any `GIT_NO_LAZY_FETCH=1` §8 gives it, and closes with `2>/dev/null`:
+4. **The specs repository**, only where `specs` is true: a page rests on an `ard.md`, or is a *What's new* page. Where `$SPECS_PATH` is unset or empty, its word is `specs-unset`, and nothing is read. Otherwise read `backlog-run.md` §8, and §5 where step 1 did not. Its word is then the first of these that applies; each plain git call made to tell opens with §4's *Nothing asks* settings, `GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS_REQUIRE=never git -c credential.interactive=false -C "$SPECS_PATH"`, the one read §5 step 3 makes by `git-read.py`, which fetches nothing and runs no program the repository's configuration names, stands as it writes it, `<plugin root>` being `${CLAUDE_PLUGIN_ROOT}`, and each closes with `2>/dev/null`:
 
    | `why` | Where |
    |---|---|
-   | `specs-misplaced` | the run carries `specs_git: misrooted`; or §5 step 3's test for a git repository, or its test of `$SPECS_PATH`'s place, fails — that second test, where there is no `<default-ref>`, made without its last `git` call, which counts as failing |
+   | `specs-misplaced` | the run carries `specs_git: misrooted`; or §5 step 3's test for a git repository, or its test of `$SPECS_PATH`'s place, fails — that second test, where there is no `<default-ref>`, made without its last call, that read, which counts as failing |
    | `specs-blocked` | the run carries `specs_git: blocked` |
    | `specs-no-default` | there is no `<default-ref>` |
 

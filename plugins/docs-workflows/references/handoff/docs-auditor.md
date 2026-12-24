@@ -55,10 +55,10 @@ Refuse to run without `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/coverage-mode
 
 ## `volatility` — the window and the buckets, fixed here and nowhere else
 
-Measured per surface, at the ref, over all of that surface's evidence paths in one invocation, so a commit touching several of them counts once:
+Measured per surface, at the ref, over all of that surface's evidence paths in one invocation, so a commit touching several of them counts once, by the call your agent file's *`volatility`* gives with the window filled in, `<plugin root>` the root its script's path opens with:
 
 ```bash
-l=$(git -C "<repo_path>" --literal-pathspecs log '<prep.scanned_ref>' --since=90.days --format=%H -- <that repo's evidence paths for this surface, each single-quoted> 2>/dev/null) && { printf '%s' "$l" | grep -c . || :; } || echo failed
+l=$(GIT_LITERAL_PATHSPECS=1 python3 '<plugin root>/scripts/git-read.py' -C '<repo_path>' log '<prep.scanned_ref>' --since=90.days --format=%H -- <that repo's evidence paths for this surface, each single-quoted> 2>/dev/null) && { printf '%s' "$l" | grep -c . || :; } || echo failed
 ```
 
 | Commits in the window | `volatility` |
@@ -74,7 +74,7 @@ l=$(git -C "<repo_path>" --literal-pathspecs log '<prep.scanned_ref>' --since=90
 
 **A surface with evidence in more than one repository takes the highest bucket any of them produced**, because a surface is as volatile as its most-churned part and an average would let a stable front end hide an API that changes weekly. Where one of them printed `failed`, the surface is `high` if another is, and `unknown` otherwise.
 
-**`unknown` is the one value in this block outside the three `backlog-format.md` §1 fixes for `surfaces[].volatility`, and the caller owes it a resolution.** A read-only mount alone is not a cause — `git log` works there — so `unknown` means the invocation genuinely failed: a partial clone that lacks the folders of older commits and cannot fetch them, a ref that will not resolve, or a directory that is no git work tree, which is the realistic case for a `specs_inventory` path. Because §1 admits only `high|medium|low`, `/docs-audit` writes `medium` into the file for such a surface and names the surface, with the reason, in its own report: the file stays schema-legal and the substitution is visible where a person reads it. `ia-planner` reads **this** block rather than the file, so it sees `unknown`, ranks it as `medium` and never churn-adapts on it — which is what stops a measurement nobody made from reading as a measurement.
+**`unknown` is the one value in this block outside the three `backlog-format.md` §1 fixes for `surfaces[].volatility`, and the caller owes it a resolution.** A read-only mount alone is not a cause — `git log` works there — so `unknown` means the invocation genuinely failed: a partial clone that lacks the folders of older commits, which this read does not fetch, a ref that will not resolve, or a directory that is no git work tree, which is the realistic case for a `specs_inventory` path. Because §1 admits only `high|medium|low`, `/docs-audit` writes `medium` into the file for such a surface and names the surface, with the reason, in its own report: the file stays schema-legal and the substitution is visible where a person reads it. `ia-planner` reads **this** block rather than the file, so it sees `unknown`, ranks it as `medium` and never churn-adapts on it — which is what stops a measurement nobody made from reading as a measurement.
 
 ## Output
 
