@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.108.1] — 2026-12-24
+## [3.108.2] — 2026-12-24
 
 Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
 
@@ -13,6 +13,15 @@ Self-tests alone; no command changes. Needs nothing from the other plugins' rele
 
 - **The self-tests of `proposal-record.py` and `git-read.py` can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while a test deleted or copied the repository. The self-tests' git no longer starts that clean-up; nor does the self-test of `architecture-harvest.py`, `architecture-init.py`, `evidence-check.py`, `promotion-signals.py`, `run-folder.py` or `tree-snapshot.py`.
 - **`architecture-harvest.py`'s self-test passes with Apple's git**, which calls a new repository's first branch `main`; the test then made a second `main` and stopped.
+
+## [3.108.1] — 2026-12-24
+
+With `workflows-core` 1.135.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: `git-read.py`, the shared reader of git, no longer writes a file or runs a pager an argument names.** `--output=<file>` made a read write its output over that file, and grep's `-O` ran the program it names. Both are refused now.
+- A file that git-lfs or another filter covers, whose mode alone was changed in git's index, counts as changed.
 
 ## [3.108.0] — 2026-12-24
 

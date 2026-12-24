@@ -5,13 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [0.13.32] — 2026-12-24
+## [0.13.33] — 2026-12-24
 
 Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
 
 ### Fixed
 
 - **`git-read.py`'s self-test can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while the test copied the repository. The self-test's git no longer starts that clean-up; nor does the self-test of `register.py` or `run-folder.py`.
+
+## [0.13.32] — 2026-12-24
+
+With `workflows-core` 1.135.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: `git-read.py`, the shared reader of git, no longer writes a file or runs a pager an argument names.** `--output=<file>` made a read write its output over that file, and grep's `-O` ran the program it names. Both are refused now.
+- A file that git-lfs or another filter covers, whose mode alone was changed in git's index, counts as changed.
 
 ## [0.13.31] — 2026-12-24
 

@@ -482,14 +482,14 @@ When `discrepancy_decisions` contains ANY entry with decision
 `skip-and-report`, or `document-as-code` **where the PRD phrasing asserts a
 specific value that contradicts the source** (a qualifying `document-as-code`,
 which one taken from a conformance record never is), the writer MUST emit a
-Markdown file alongside the release-notes draft in the resolved PRD folder. No decision taken from a conformance record is such an entry — a `skip-and-report` from its `fix-code` no more than a `document-as-code` from its `amend-document` or `accept` — so none writes anything here (§7.8). Skip a `document-as-code` entry whose PRD phrasing is vague
+Markdown file alongside the release-notes draft in the resolved PRD folder, or the directory the command took where that folder cannot be written. No decision taken from a conformance record is such an entry — a `skip-and-report` from its `fix-code` no more than a `document-as-code` from its `amend-document` or `accept` — so none writes anything here (§7.8). Skip a `document-as-code` entry whose PRD phrasing is vague
 or non-committal — "several registries" against a source with four is loose,
 not wrong. When the two readings are arguable, emit: the output is a draft
 the user reviews, so a spurious entry costs a paragraph while a miss leaves
 a wrong customer-facing claim in the ticket indefinitely.
 
 ```
-<PRD-folder>/<KEY>-implementation-gaps.md
+<PRD-folder, or that directory>/<KEY>-implementation-gaps.md
 ```
 
 Format:
@@ -523,7 +523,8 @@ team (or amend the PRD if the gap is intentional).
 ```
 
 The bug-report draft uses the same hard-rule for destination as the
-release-notes draft (the PRD folder, never `/tmp/`, never inside the docs repo).
+release-notes draft (the PRD folder, or the directory the command took where that folder cannot be
+written; never `/tmp/`, never inside the docs repo).
 
 **A `document-as-spec` gap holds the release.** Where the code lags the
 intended phrasing, what the run wrote states behaviour the release does not

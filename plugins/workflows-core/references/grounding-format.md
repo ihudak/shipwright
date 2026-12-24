@@ -540,6 +540,8 @@ git -C "<repo>" diff --ignore-cr-at-eol --stat      # must be empty
 git -C "<repo>" status --porcelain                  # any entry -> line-count comparison
 ```
 
+That block is the form the customer's reviewer runs by hand, in plain git. **A run of this plugin makes the second and the third as `workflows-core:read-only-repos` §9's reads**, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --ignore-cr-at-eol --stat` and the same script's `changes`, which lists what `status --porcelain` lists: a plain `diff` and `status` run the programs the repository's configuration names, a filter and a file-system monitor among them. Neither read runs a filter, so a file one covers, as git-lfs does, can show in the `diff` with nothing changed; `changes` leaves it out, so a file the `diff` names and `changes` does not is unchanged. A read that exits other than 0 is a check git did not make, and never a clean tree.
+
 1. **`rev-parse HEAD`** pins the commit every `file:line` in the package will cite. Record it in
    `baselines.md` — in the same write as the findings pinned to it, never before them, so a run that
    stops after this procedure and before its findings are written leaves the previously recorded
@@ -577,23 +579,22 @@ git -C "<repo>" status --porcelain                  # any entry -> line-count co
    is the baseline `[CG#n]` minted for this pin (§4.1). Keys in this order, one space after each
    colon, as §2.1 fixes for a finding. An entry written before this layout existed is read by these
    fields wherever it carries them, and reported where it lacks one, never rewritten.
-2. **`diff --ignore-cr-at-eol --stat`** must produce no output. `--ignore-cr-at-eol` is not
+2. **`diff --ignore-cr-at-eol --stat`** must produce no output, save files a filter covers and `changes` leaves out (above). `--ignore-cr-at-eol` is not
    optional: without it, a checkout can report hundreds of modified files that differ only in line
    endings, and a gate that fires on every line-ending checkout trains its own operators to ignore
    it.
 3. **`status --porcelain`** — any entry it reports still needs a line-count comparison against the
    pinned commit before the repository is trusted, even when step 2 came back empty. `--porcelain`
    surfaces untracked and renamed paths that a `--stat` diff against `HEAD` would not.
-   **Take the path for that comparison from `git -C "<repo>" status --porcelain -z`, never from the
-   form printed above.** `--porcelain` wraps a path carrying a space, a `"`, a `\` or a non-ASCII
+   **Take the path for that comparison from `changes`, whose line holds it as a JSON string, decoded
+   before it is used, never from the plain form printed above.** `--porcelain` wraps a path carrying a space, a `"`, a `\` or a non-ASCII
    byte in double quotes and octal-escapes the non-ASCII bytes — `workflows-core:specs-repo-git`
    §2.1 states the same hazard for its own classifier — and `git show <sha>:"<quoted path>"`
    resolves to nothing, so the comparison is silently skipped for exactly the paths a person is
-   likeliest to have left lying about. Under `-z` each record is NUL-terminated and the path is
-   emitted raw. The block above keeps the readable form deliberately: it is what the customer's
+   likeliest to have left lying about. The block above keeps the readable form deliberately: it is what the customer's
    reviewer runs and reads by hand (`product-workflows:brd-package` Part 4).
 
-**Four files carry this triad, so a change to it here is a change in four places — `grep -rln --exclude=CHANGELOG.md 'ignore-cr-at-eol' plugins/`, run from the repository root and less this file, is the recipe rather than a list to keep in step; the exclusion is not cosmetic, since the release record that states this recipe put the token into a changelog in the same commit — and two of the three that execute it diverge deliberately rather than by oversight:** `product-workflows:prd-ground` Phase 3, `product-workflows:brd-package` Part 4 and `product-workflows:grounding-verifier` step 1 each write the three commands out, and only `/prd-ground` takes step 3's `-z` path read, because it alone goes on to read a reported path — `/brd-package` prints the block for the customer's reviewer to run by hand, and `grounding-verifier` compares `HEAD` against a pinned commit and reads no path at all. The fourth executes nothing: `/prd-ground`'s own documentation page states the same three commands with the same flag, so it moves with them.
+**Four files carry this triad, so a change to it here is a change in four places — `grep -rln --exclude=CHANGELOG.md 'ignore-cr-at-eol' plugins/`, run from the repository root and less this file, is the recipe rather than a list to keep in step; the exclusion is not cosmetic, since the release record that states this recipe put the token into a changelog in the same commit — and two of the three that execute it diverge deliberately rather than by oversight:** `product-workflows:prd-ground` Phase 3, `product-workflows:brd-package` Part 4 and `product-workflows:grounding-verifier` step 1 each write the three commands out, and only `/prd-ground` takes step 3's path from `changes`, because it alone goes on to read a reported path — `/brd-package` prints the block for the customer's reviewer to run by hand, and `grounding-verifier` compares `HEAD` against a pinned commit and reads no path at all. The fourth executes nothing: `/prd-ground`'s own documentation page states the same three commands with the same flag, so it moves with them.
 
 **The failure this prevents:** without this check, every `file:line` this package produces is a
 citation into an unidentifiable snapshot — a reviewer, or the customer's own reviewer, cannot tell
