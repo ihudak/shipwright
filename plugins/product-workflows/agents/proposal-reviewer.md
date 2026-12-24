@@ -260,9 +260,10 @@ is `N/A`, and so it is where `Sources:` holds no root ledger at all.
 **The script has counted; hold the document to it.** Read the file `Coverage:` names: by
 `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14 rule 2, over the copies under `Sources:`, it
 gives `n`, `replaced`, the seven `counts` and, for each requirement under `rows`, its `count`, its
-`reason`, its `parts` and its `questions`. In the document N, the number replaced by another, each of the
-seven counts, each requirement under its count with its words and its reason, each part named as left out
-and each question still open: one that differs from the file is a **BLOCKER**, save what the dispatch says
+`reason`, its `parts` and its `questions`. The slices it gives as `included` are those of the table of
+slices; else a **BLOCKER**. In the document N, the number replaced by another, each of the seven
+counts, each requirement under its count with its words and its reason, each part named as left out and
+each question still open: one that differs from the file is a **BLOCKER**, save what the dispatch says
 was settled by hand. A requirement the file does not count as priced, and the document calls priced, is
 the one this check exists for. Do not count the other rows again.
 
@@ -271,9 +272,12 @@ the one this check exists for. Do not count the other rows again.
 
 - each id under `undecided`, and each other row the dispatch says was settled by hand: its count, by §14
   rule 2;
-- each entry of `parts` that names a `story` and whose `whole` is false: read the line in section 20 of
-  that slice's proposal. Where it names no part of the story, it leaves the story out whole, and the row
-  is priced only where another story under its `stories` has a package;
+- each entry of `parts` that names a `story` and whose `whole` is false, a line that does not open with
+  the story's id and title: read the line in section 20 of that slice's proposal. Where it names no
+  part of the story, it leaves the story out whole, and the row is priced only where another story
+  under its `stories` has a package;
+- each entry of `loose`: whether it asks about the requirement. One that does stands under the row, and
+  is the reason where no story carries it, the row then being *not priced*;
 - the words: each reason, part and question says in the document what the file's line says, and credits
   no decision to the other side;
 - what the file does not hold: the sentence on a requirement added in a review; of each included slice

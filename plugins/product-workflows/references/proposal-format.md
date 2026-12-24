@@ -208,12 +208,13 @@ letter, and one table of each in the document. Every other table is the run's ow
   back takes its own number again.
 
 **Sections 20 and 21 keep one form, since a programme's proposal reads there what became of each
-requirement** (§14 rule 2). Their headings are `## 20. Exclusions from scope` and `## 21. Traceability`.
-A row of section 21 that maps a requirement is one line of a table and holds the story's id, `[US#n]`,
-and each `[WP#n]` that delivers it: no range of ids, and never the criteria alone. A line of section 20
-that leaves a story out whole opens, after its list's mark, with the id,
-`[US#n] <its words>: <the reason>`, its words being the story's title in the PRD, one line for each
-story; a line that leaves out a part opens with the part's words and names the id after them.
+requirement** (§14 rule 2). Their headings are `## 20. Exclusions from scope` and
+`## 21. Traceability`. A row of section 21 that maps a requirement is one line of a table and holds the
+story's id, `[US#n]`, and each `[WP#n]` that delivers it: no range of ids, and never the criteria
+alone. A line of section 20 that leaves a story out whole opens, after its list's mark, with the id and
+the story's title in the PRD, `[US#n] <its title>: <the reason>`, one line for each story. Any other
+line leaves out a part, also one that opens with the id and goes on in other words; it is written with
+the part's words first and the id after them.
 
 **A total is the sum of the figures as printed.** Every figure is rounded once, halves up, to one decimal
 (an FTE to two), and computed with `decimal`, never with binary floating point: 45 hours at −15 % is
@@ -578,6 +579,9 @@ steps in the plugin's words:
 | this folder's route; the tier-1 ceiling | what is missing, and what it does to the range |
 | the operator, for whoever runs this command | <the vendor> |
 
+An umbrella says once, in section 2, what the two words mean:
+`a slice is a part of the programme that is specified and priced by itself; its PRD is the document that states what it must do`.
+
 The readiness tier stays by its name: the header says in one sentence what it means.
 
 **An id stands with its words.** Where a requirement, a decision or a finding is first cited, its words
@@ -687,29 +691,32 @@ the working tree; a proposal prices what landed), and the slice's word comes fir
 | `superseded-by` | none: its replacement is counted by its own row |
 | `covered-by`, any other word, no row for the requirement, no ledger, no such slice, or two of that key | not readable; nothing is followed a second hop (§6.1 there) |
 
-A row of the container's own that reads `deferred-to` or `rejected` is counted as such;
-`unallocated` or `covered-here` is not yet placed; `superseded-by` is in no count; any other word is
-not readable.
+A row of the container's own that reads `deferred-to` its own key, or `rejected`, is counted as such;
+`unallocated` or `covered-here` is not yet placed; `superseded-by` is in no count; any other word,
+`deferred-to` another key among them, is not readable.
 
 - **A slice's PRD holds a row** where a live story's `Traces to:` line carries its `[BR#n]`, or an open
   question, its box not ticked, names it: a line `- [ ] …` under `## Assumptions & open questions` that
   names the id (`workflows-core:prd-format`). The ids such a line names stand at its end, or directly
-  before `, not in this PRD:` or `, left to`, and these two count there alone. A line that reads
-  `not in this PRD` is no such question, and the statement gives its reason. Where a story carries the
-  row and such a line leaves a part of it out, the statement names that part under the row. Where an
-  open question names a row that a story carries, the statement gives the question under the row too,
-  save a line that reads `left to` a later document. A story is live where no line of its own under its
-  `### [US#n]:` heading opens `**Withdrawn:**` or `**Superseded by:**`; a mark at the end of a
-  criterion's line is the criterion's. A PRD with no `Traces to:` line was written before a run checked
-  this: its rows count as priced, and the statement says of that slice that *priced* means *taken on by
-  it*.
+  before `, not in this PRD:` or `, left to`, and these two count there alone; the ` — ` before them
+  joins no two ids. A question with no id there, as an older PRD may have it, is read, and names the
+  requirement it asks about. A line that reads `not in this PRD` is no such question, and the statement
+  gives its reason. Where a story carries the row and such a line leaves a part of it out, the
+  statement names that part under the row. Where an open question names a row that a story carries, the
+  statement gives the question under the row too, save a line that reads `left to` a later document. A
+  story is live where no line of its own under its `### [US#n]:` heading opens `**Withdrawn:**` or
+  `**Superseded by:**`; a mark at the end of a criterion's line is the criterion's. A `Traces to:` line
+  behind a list's mark or in bold is one all the same. A PRD with no `Traces to:` line was written
+  before a run checked this: its rows count as priced, and the statement says of that slice that
+  *priced* means *taken on by it*.
 - **A slice's proposal prices a row** where section 21 of its landed `proposal.md` maps a live story
   that carries the row in its PRD to a `[WP#n]` (§4.1). Where it maps none of them the row is not
   priced, for the reason section 20 gives; where section 20 names none of them either, as a proposal
   written before §8 asked for it may leave it, the reason reads
   `its slice's proposal gives no hours for it`; where the PRD that proposal priced (rule 1) carries the
   row in a story it maps, the reason reads `its wording has changed since its slice was priced`; and
-  where that PRD cannot be read, `whether its slice's proposal gives hours for it could not be told`.
+  where that PRD cannot be read,
+  `this estimate gives no hours for it as it is worded now; whether hours for an earlier wording are still in it could not be checked`.
   Where it maps some of them alone, or section 20 leaves out a criterion or another part of one it
   maps, the row is priced and the statement names that part under it. A row that only an open question
   names is not priced, and its reason is the question, also where a `not in this PRD` line leaves a
@@ -719,9 +726,10 @@ not readable.
   criterion names the story the PRD holds it under, which is the one its label line names,
   `**For [US#n] — …**`, or `**[US#n] …**` in an older PRD; and a package that is marked `Withdrawn`,
   has 0 hours or stands in no row of the hours table prices nothing. A story that section 21 maps and
-  section 20 names whole is not priced; in a proposal written before §4.1 fixed the form, a line there
-  that names the story and no part of it names it whole, and a line of section 21, in a list or a table
-  and under whatever heading, maps what it gives a `[WP#n]`, the story or the requirement itself.
+  section 20 names whole, by its id and title (§4.1), is not priced; in a proposal written before §4.1
+  fixed the form, a line there that names the story and no part of it names it whole, and a line of
+  section 21, in a list or a table and under whatever heading, maps what it gives a `[WP#n]`, the story
+  or the requirement itself.
 
 **The statement** opens `<N> requirements, and <M> more replaced by another`, then gives the seven
 counts in this order, each printed though it is zero: priced; not priced; withdrawn or rejected;
