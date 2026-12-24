@@ -4171,8 +4171,8 @@
     "id": "i_move_attrs_gain",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if path in modes and (path in filtered or filtered_paths(root, [path])):  # by an attributes file put back before it",
-    "new": "        if path in modes and path in filtered:",
+    "old": "        if had[path] and (path in filtered or filtered_paths(root, [path])):  # by an attributes file put back before it",
+    "new": "        if had[path] and path in filtered:",
     "fails": "i_move_attrs_dropped:"
   },
   {
@@ -4723,8 +4723,8 @@
     "id": "i_move_part_way",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "gits = p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]",
-    "new": "gits = False",
+    "old": "            if gits:",
+    "new": "            if False:",
     "fails": "i_move_part_way_switch:"
   },
   {
@@ -4779,15 +4779,15 @@
     "id": "i_undo_meanwhile",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "gits = p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]",
-    "new": "gits = goes[p]",
+    "old": "            if gits:",
+    "new": "            if goes[p]:",
     "fails": "i_undo_meanwhile:"
   },
   {
     "id": "i_undo_folder_held",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                return \"a folder stands in the place of %s\" % path, False",
+    "old": "                return \"a folder stands in the place of %s%s\" % (path, \"\" if held or unread else \", with no file in it\"), False",
     "new": "                return None",
     "fails": "i_undo_folder_held:"
   },
@@ -4867,8 +4867,8 @@
     "id": "i_undo_staged",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    took = [p for p in paths if index.get(p) != had[p] and index.get(p) == goes[p]]",
-    "new": "    took = [p for p in paths if index.get(p) != had[p]]",
+    "old": "    moved = {p for p in had if index.get(p) != had[p] and index.get(p) == goes[p]}",
+    "new": "    moved = {p for p in had if index.get(p) != had[p]}",
     "fails": "i_undo_staged:"
   },
   {
@@ -5907,7 +5907,7 @@
     "id": "undo_replay_look",
     "group": "undo",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        why = look.barred(path, path in modes)",
+    "old": "        why = look.barred(path, had[path])",
     "new": "        why = None",
     "fails": "undo_replay_look:"
   },
@@ -5915,7 +5915,7 @@
     "id": "undo_replay_unread",
     "group": "undo",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        return made is not None and (_link_aware_blob if os.path.islink(full) else _filter_stores)(root, path) == made",
+    "old": "        return ask(root, path) == goes[path][1]",
     "new": "        return True",
     "fails": "undo_replay_unread:"
   },
@@ -5942,5 +5942,45 @@
     "old": "    if free is None or free():",
     "new": "    if True:",
     "fails": "undo_replay_late:"
+  },
+  {
+    "id": "undo_index",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        moved = {p for p in moved if goes[p] or p not in above and not _under(p, staged)}",
+    "new": "        pass",
+    "fails": "undo_index:"
+  },
+  {
+    "id": "undo_replay_index",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if _index_moved(root, *_sides(root, old, tip))[1]:",
+    "new": "            if nul_list(git(root, \"diff-index\", \"--cached\", \"-z\", \"--name-only\", \"--no-renames\", old)):",
+    "fails": "undo_replay_index:"
+  },
+  {
+    "id": "undo_mode",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return (stood & 0o100 != 0) == (mode == \"100755\") or config(self.root, \"core.fileMode\", as_bool=True) == \"false\"",
+    "new": "        return True",
+    "fails": "undo_mode:"
+  },
+  {
+    "id": "undo_replay_mode",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if goes[path] is None or not look.has_mode(path, goes[path][0]):",
+    "new": "        if goes[path] is None:",
+    "fails": "undo_replay_mode:"
+  },
+  {
+    "id": "undo_left",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        done.gits, done.hidden, done.left = r.stderr, hidden, left",
+    "new": "        done.gits, done.hidden, done.left = r.stderr, hidden, left[:1]",
+    "fails": "undo_left:"
   }
 ]

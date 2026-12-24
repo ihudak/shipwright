@@ -563,8 +563,10 @@ def _move_ended(root, args, before, r):
     git writes no other -- one that is changed now and is none of <before>'s to leave alone is put back where git alone can
     have left it so (_took_back); any other is left and named: another session can have written or staged it meanwhile, and
     what a filter makes of a file no read here tells. All within WRITE_BACK seconds, since a filter can wait for a network.
-    The first line of the message then says what is left, and why; the result's `gits` is what git itself printed, and its
-    `hidden` the paths among them that no git status shows, for a caller that says the rest in its own words."""
+    The first line of the message then names the first path that is left, says why, and counts the rest. For a caller that
+    says it in its own words the result has `left`, [(each path that is left, the words that name it and say why)], the path
+    None where a read failed and nothing more is known; `hidden`, those of them that no git status shows; and `gits`, what
+    git itself printed."""
     if before is None or r is not None and r.returncode == 0:
         return r
     head, ref, leave, unseen = before
@@ -586,13 +588,13 @@ def _move_ended(root, args, before, r):
         if (rev(root, "HEAD"), _head_ref(root)) == (head, ref):
             left = _took_back(root, head, to or head, leave, until)
             hidden = [p for p in sorted(unseen) if _stands(root, p) != unseen[p]]
-            left += ["%s, a submodule or hidden from git status, is not as it was" % p for p in hidden]
+            left += [(p, "%s, a submodule or hidden from git status, is not as it was" % p) for p in hidden]
     except (NotRun, OSError) as e:
-        left = [" ".join(str(e).split())]
+        left = [(None, " ".join(str(e).split()))]
     if left and r is not None:
-        said = "error: it can have stopped part-way: %s%s\n" % (left[0], "; and %d more" % (len(left) - 1) if left[1:] else "")
+        said = "error: it can have stopped part-way: %s%s\n" % (left[0][1], "; and %d more" % (len(left) - 1) if left[1:] else "")
         done = subprocess.CompletedProcess(r.args, r.returncode, r.stdout, said.encode("utf-8", "surrogateescape") + r.stderr)
-        done.gits, done.hidden = r.stderr, hidden
+        done.gits, done.hidden, done.left = r.stderr, hidden, left
         return done
     return r
 
@@ -617,6 +619,15 @@ class _Look:
         for p in paths:
             self.found.setdefault(p, None if self._blocked(p) else _stands(self.root, p))
 
+    def has_mode(self, path, mode):
+        """Whether the file the look found at <path> has <mode>, a tree's, as far as the repository says that its disk keeps
+        one: an executable bit somebody set is theirs, the content git's or not."""
+        stood = self.found[path][0]
+        if stat.S_ISLNK(stood) or mode == "120000":
+            return stat.S_ISLNK(stood) == (mode == "120000") or (
+                not stat.S_ISLNK(stood) and config(self.root, "core.symlinks", as_bool=True) == "false")
+        return (stood & 0o100 != 0) == (mode == "100755") or config(self.root, "core.fileMode", as_bool=True) == "false"
+
     def missing(self, path):
         """Whether the look found no file at <path>, but nothing, or a folder, whose files are looked at themselves."""
         return self.found[path] is None or isinstance(self.found[path], int)
@@ -635,28 +646,59 @@ class _Look:
             try:
                 os.rmdir(os.path.join(self.root, path))
             except OSError:
-                return "a folder stands in the place of %s" % path, False
+                full = os.path.join(self.root, path)
+                held, unread = any(names or any(os.path.islink(os.path.join(at, x)) for x in inner)
+                                   for at, inner, names in os.walk(full)), not os.access(full, os.R_OK | os.X_OK)
+                return "a folder stands in the place of %s%s" % (path, "" if held or unread else ", with no file in it"), False
         elif now is not None:
             return "%s was changed meanwhile" % path, True
         return None
 
 
-def _took_back(root, head, to, leave, until):
-    """_move_ended's putting back, HEAD still at <head> after a move to <to>: why for each path left. Of the paths the two
-    commits hold otherwise, a missing one comes back from the index; one whose content is <to>'s, by its blob where no
-    filter covers it or by the index git itself wrote, is written as <head> has it, or removed where <head> lacks it. An
-    index entry is taken for git's only where it is <to>'s: whatever else is staged another session staged meanwhile. No
-    path is touched that _Look bars. Up to 500 are written by one call and looked at again right before it, so what is left
-    is the instant until git comes to each: it takes away what stands there then, before a filter runs, and writes no file
-    over one made after that."""
-    had, goes, index = {}, {}, {}  # path -> (mode, object id), at <head>, at <to> and in the index
-    fields = iter(nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", head, to)))
+def _sides(root, a, b):
+    """({path: (mode, object id) at <a>, None where it has none}, the same at <b>) for the paths the two commits hold
+    otherwise."""
+    had, goes = {}, {}
+    fields = iter(nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", a, b)))
     for meta in fields:  # :<mode> <mode> <id> <id> <letter>, then the path
         mode, mode_to, sha, sha_to, _letter = meta[1:].split()
         p = next(fields)
-        if p not in leave and not _under(p, leave):  # what stands in a submodule too
-            had[p], goes[p] = ((m, s) if int(m, 8) else None for m, s in ((mode, sha), (mode_to, sha_to)))
-    look, left = _Look(root), []
+        had[p], goes[p] = ((m, s) if int(m, 8) else None for m, s in ((mode, sha), (mode_to, sha_to)))
+    return had, goes
+
+
+def _index_moved(root, had, goes):
+    """({path: its entry in the index, (mode, object id), its stage third where that is not 0} for the paths of <had> that
+    have one, those of <had> whose entry a move from <had> to <goes>, _sides', has written or taken away). An entry is
+    git's only where it is <goes>'s: whatever else is staged somebody staged meanwhile. And git keeps none beside one in
+    its folder's place: where somebody staged a file at a folder above a path, or below the path, that took the path's own
+    entry out, and to put it back would throw theirs away."""
+    index, staged = {}, set()
+    for entry in nul_list(git(root, "ls-files", "-s", "-z", "--", ":/")):
+        meta, _tab, p = entry.partition("\t")
+        mode, sha, stage = meta.split()
+        index[p] = (mode, sha) if stage == "0" else (mode, sha, stage)
+    moved = {p for p in had if index.get(p) != had[p] and index.get(p) == goes[p]}
+    if any(goes[p] is None for p in moved):
+        staged = {p for p, at in index.items() if at not in (had.get(p), goes.get(p))}  # each file no move touches too
+        above = {"/".join(p.split("/")[:i]) for p in staged for i in range(1, p.count("/") + 1)}
+        moved = {p for p in moved if goes[p] or p not in above and not _under(p, staged)}
+    return {p: index[p] for p in had if p in index}, moved
+
+
+def _took_back(root, head, to, leave, until):
+    """_move_ended's putting back, HEAD still at <head> after a move to <to>: why for each path left. Of the paths the two
+    commits hold otherwise, a missing one comes back from the index; one whose content is <to>'s, by its blob where no
+    filter covers it or by the index git itself wrote, and whose mode is, is written as <head> has it, or removed where
+    <head> lacks it. The index goes back only where git moved it (_index_moved), and no path is touched that _Look bars.
+    Two windows are left. Up to 500 files are written by one call and looked at again right before it: what is saved
+    after that and before git comes to the file is lost, within 0.1 to 0.2 s where 300 small ones are written and up to
+    1.0 s where 500 are (measured); git takes away what stands there then, before a filter runs, and writes no file over
+    one made after that. And what is staged between the index's reading and its writing is unstaged, the file as it is:
+    0.02 s with 300 files, 0.23 s with 3,000."""
+    had, goes = ({p: at for p, at in side.items() if p not in leave and not _under(p, leave)}  # what stands in a submodule too
+                 for side in _sides(root, head, to))
+    look, left = _Look(root), []  # left: (path, the words that name it and say why)
 
     def changed():
         now = {p for x in status_records(root) for p in (x.path, x.original) if p}
@@ -668,19 +710,14 @@ def _took_back(root, head, to, leave, until):
     def free(p):
         why = look.barred(p, had[p])
         if why and why[0]:
-            left.append(why[0])
+            left.append((p, why[0]))
         return why is None
 
     paths = changed() if had else []
     if not paths:
         return []
-    for entry in nul_list(git(root, "ls-files", "-s", "-z", "--", ":/")):
-        meta, _tab, p = entry.partition("\t")
-        if p in had:
-            mode, sha, stage = meta.split()
-            index[p] = (mode, sha) if stage == "0" else (mode, sha, stage)
-    wrote = set()
-    took = [p for p in paths if index.get(p) != had[p] and index.get(p) == goes[p]]
+    index, moved = _index_moved(root, had, goes)
+    wrote, took = set(), [p for p in paths if p in moved]
     if took:  # git wrote its index and could not move HEAD, its lock held
         wrote = _as_recorded(root, [p for p in took if goes[p] and not look.missing(p)])
         lines = ["0 %s\t%s" % (ZERO, p) for p in took] + ["%s %s\t%s" % (*had[p], p) for p in took if had[p]]
@@ -692,21 +729,23 @@ def _took_back(root, head, to, leave, until):
     gone, new = [], []  # to write as <head> has it, to remove
     for p in paths:
         if index.get(p) != had[p]:
-            left.append("%s is staged" % p if index.get(p) else "%s is staged as deleted" % p)
-        elif had[p] and look.missing(p):
-            gone.append(p)
-        elif look.found[p] is None:
-            continue
+            left.append((p, "%s is staged%s" % (p, "" if index.get(p) else " as deleted")))
+        elif look.missing(p):
+            if had[p]:
+                gone.append(p)
+            elif look.found[p] is not None:
+                left.append((p, "%s stands there" % p))
         else:
             try:
-                gits = p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]
+                gits = goes[p] and look.has_mode(p, goes[p][0]) and (
+                    p in wrote or p not in covered and _link_aware_blob(root, p) == goes[p][1])
             except (NotRun, OSError) as e:  # one that cannot be read keeps no other from being put back
-                left.append("%s could not be read (%s)" % (p, " ".join(str(e).split())))
+                left.append((p, "%s could not be read (%s)" % (p, " ".join(str(e).split()))))
                 continue
             if gits:
                 (gone if had[p] else new).append(p)
             else:
-                left.append("%s stands %s" % (p, "changed" if had[p] else "there"))
+                left.append((p, "%s stands %s" % (p, "changed" if had[p] else "there")))
     r = git(root, "ls-tree", "-r", "-d", "-z", "--name-only", head, check=False) if new else None
     folders = set(nul_list(r)) if new and r.returncode == 0 else None  # None: a partial clone lacks one, so each is asked for
     for p in new:
@@ -714,7 +753,7 @@ def _took_back(root, head, to, leave, until):
             try:
                 _put_back(root, head, p, None, folders)
             except (NotRun, OSError) as e:
-                left.append("%s could not be removed (%s)" % (p, " ".join(str(e).split())))
+                left.append((p, "%s could not be removed (%s)" % (p, " ".join(str(e).split()))))
     plain = [p for p in gone if p not in covered]  # first: a filter can take the time every other file needs
     batches = [plain[i:i + 500] for i in range(0, len(plain), 500)] + [[p] for p in gone if p in covered]
     while batches:
@@ -725,7 +764,7 @@ def _took_back(root, head, to, leave, until):
             look.found.update((p, None) for p in batch if _stands(root, p) is None)  # taken away by that call, to be written
             batches[:0] = [[p] for p in batch if p in still]
         elif why:
-            left.append("%s could not be put back (%s)" % (batch[0], why))
+            left.append((batch[0], "%s could not be put back (%s)" % (batch[0], why)))
     return left
 
 
@@ -3258,9 +3297,11 @@ def _undo_partial(root, old, tip):
     cannot be read without it: one whose file is not as the index recorded it (_as_recorded) was written by
     read-tree where it is gone, or where the filter makes <tip>'s version of it (_filter_stores, which runs
     it, as putting the file back does); where the filter fails, that is not told, and is a failure. Plain git
-    puts it back (restore, which runs the filter) once each attributes file is <old>'s again."""
-    paths = nul_list(git(root, "diff-tree", "-r", "-z", "--name-only", "--no-renames", old, tip))
-    tags = {}
+    puts it back (restore, which runs the filter) once each attributes file is <old>'s again. The index is not
+    touched, so what somebody staged stays. The window left is the instant before a file is opened, or the
+    start of the git restore that writes a filtered one."""
+    had, goes = _sides(root, old, tip)
+    paths, tags = sorted(had), {}
     for i in range(0, len(paths), 500):
         tags.update((r[2:], r[:1]) for r in nul_list(git(root, "ls-files", "-v", "-z", "--", *_literals(paths[i:i + 500]))))
     paths = [p for p in paths if tags.get(p) not in ("S", "s") or os.path.lexists(os.path.join(root, p))]
@@ -3274,27 +3315,27 @@ def _undo_partial(root, old, tip):
             failed.append((path, (e.strerror or str(e)) if isinstance(e, OSError) else str(e)))
 
     def written(path):
-        """Whether what the look found at <path> is read-tree's doing; each path is on one side at least."""
-        made, full = blob(root, tip, path), os.path.join(root, path)
-        if path not in filtered:
-            return _link_aware_blob(root, path) == made
+        """Whether what the look found at <path> is read-tree's doing."""
         if path in recorded:
             return False
-        if look.missing(path):
-            return True
-        return made is not None and (_link_aware_blob if os.path.islink(full) else _filter_stores)(root, path) == made
+        if look.missing(path):  # a filter that fails stops git once it has taken the old file away
+            return goes[path] is None or path in filtered
+        if goes[path] is None or not look.has_mode(path, goes[path][0]):
+            return False
+        ask = _filter_stores if path in filtered and not os.path.islink(os.path.join(root, path)) else _link_aware_blob
+        return ask(root, path) == goes[path][1]
 
     def free(path):
-        why = look.barred(path, path in modes)
+        why = look.barred(path, had[path])
         if why and why[0] and (not why[1] or tags.get(path, "H") != "H"):  # what _would_overwrite does not name, or not why
             raise NotRun(why[0])
         return why is None
 
     def put(path):
-        if path in modes and (path in filtered or filtered_paths(root, [path])):  # by an attributes file put back before it
+        if had[path] and (path in filtered or filtered_paths(root, [path])):  # by an attributes file put back before it
             restore(path)
         else:
-            _put_back(root, old, path, modes.get(path), free=lambda: free(path))
+            _put_back(root, old, path, had[path] and had[path][0], free=lambda: free(path))
 
     def restore(path):
         if not free(path):
@@ -3315,9 +3356,9 @@ def _undo_partial(root, old, tip):
     recorded = _as_recorded(root, sorted(filtered))
     for p in paths:
         tried(p, lambda: written(p) and back.append(p))
-    modes = {p: mode for p, (mode, _sha) in _tree_entries(root, old, back).items() if mode != "040000"}  # <old>'s files
-    # the attributes files first and the filtered files last: which driver runs on a file is theirs to say
-    for p in sorted(back, key=lambda p: (p in filtered, posixpath.basename(p) != ".gitattributes")):
+    # What <old> lacks first, since it can stand in the way; then the attributes files, and the filtered ones last: which
+    # driver runs on a file is theirs to say.
+    for p in sorted(back, key=lambda p: (had[p] is not None, p in filtered, posixpath.basename(p) != ".gitattributes")):
         tried(p, lambda: put(p))
     if failed:
         path, why = failed[0]
@@ -3471,9 +3512,8 @@ def move_branch(root, branch, old, tip, here, message=None):
             # under the transaction's locks, so no commit lands meanwhile; by evidence, not the exit code:
             # a read-tree killed just after it wrote the index (it writes the files first) has carried
             # both to <tip>, and only the reverse merge puts both back -- _undo_partial alone would leave
-            # the files on <old> and the index on <tip>
-            changed = set(nul_list(git(root, "diff-tree", "-r", "-z", "--name-only", "--no-renames", old, tip)))
-            if changed & set(nul_list(git(root, "diff-index", "--cached", "-z", "--name-only", "--no-renames", old))):
+            # the files on <old> and the index on <tip>. What somebody staged meanwhile is no such evidence
+            if _index_moved(root, *_sides(root, old, tip))[1]:
                 if git(root, "read-tree", "-m", "-u", tip, old, check=False).returncode != 0:
                     raise NotRun("%s stays at %s, but the checkout's index and files moved to %s and could not be "
                                  "put back" % (branch, old, tip))
