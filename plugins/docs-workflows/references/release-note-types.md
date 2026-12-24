@@ -320,6 +320,7 @@ does not already state.
   versions 1.241 and earlier".
 - **The Change Type never appears as text in the draft.** It selects the destination and the shape;
   the PM sets the field on the PRD.
+- **A link carries its address where it stands**, `[text](address)`, never on a line of its own, `[1]: address`: the drafts of one version share one *What's new* page, where a label two of them give stands for one address alone.
 - **Link text names its target.** "Learn more", "here", "this page" and "click here" fail; write
   "For details, see [Configure log ingestion](…)".
 - **No internal names.** Never a codename, a feature-flag name, an internal component, service or team
