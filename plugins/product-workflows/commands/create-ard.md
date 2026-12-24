@@ -758,7 +758,7 @@ There are no PRs at ARD time, so repos are **architect-driven**, not PR-derived:
 
    → Agent (subagent_type: "workflows-core:code-scanner", model: `<detection_model — §2.1 Sonnet chain>`):
      > "repo_path: <resolved absolute path>
-     >  repo_url_slug: <slug>
+     >  repo_url_slug: <slug; left out for a path the person named>
      >  capability_themes: [themes]
      >  context: |
      >    [3–5 sentences: the PRD/Epic goal, what the ARD must ground]

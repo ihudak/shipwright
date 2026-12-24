@@ -309,6 +309,8 @@ In every *Repo unresolved (zero matches)* variant, and in *Repo missing (after r
 path, which the citing command takes as that repo's clone the way its own text after the array says;
 a path that is not a directory is asked for again.
 
+**The path is that repository's clone on the person's word.** Its `origin` can bear another name, as after a rename or on a fork, or be missing, which is often why no clone matched. So every dispatch that takes such a path leaves `repo_url_slug` out, and the agent trusts `repo_path` as given; handed the slug, it would return `REPO_MISSING` for that path every time. Say once which clone was taken: `<repo>: read from <path>, as you named it — its origin is <slug>`, `<slug>` read as `workflows-core:components` §1 reads one, or `— it has no origin`.
+
 ## Repo unresolved (zero matches) — /document
 
 `choices: ["Skip and continue without its refs", "I'll clone it — wait", "Cancel", "Specify a different absolute path for this repo (you'll be prompted)"]`
@@ -475,6 +477,14 @@ Used in `/document` Phase 5 when a diff-summarizer returns `REFRESH_BLOCKED`. `/
 reproducing the list, so per the "Choice lists are presented verbatim" convention they use the
 list written under this heading; `/epics` (Phase 5) and `/specify` (Phase 4) reproduce the same list
 inline. **`/docs-audit`, `/docs-write` (Phase 4), `/docs-verify` (Phase 5) and `/docs-capture` (Phase 5) reproduce a list without *Continue with current local state* after a read by ref of the session's own repository — `/docs-write`, `/docs-verify` and `/docs-capture` after one of the documentation repository each commits to, too**, and each says why: a coverage denominator, a page, or a process's skeleton is a claim about the product as it ships, which that checkout's branch is not (`workflows-core:scan-refresh` §6 lets a fixed-policy caller leave it out). A new citer that reproduces a list inline states which one it uses.
+
+**Each choice does what § *Dirty working tree* says of its own, and the answer holds for the rest of the run, as there:**
+
+- **Continue with current local state** — re-dispatch the agent for this repo with its refresh off, as that section's *Use the checkout as it stands* does, so that it reads what the clone already holds. The final report's line for the repository is the one that choice gives, with `the refresh failed: <the reason in prep.refresh_note>` after it. After a read by ref it does what `workflows-core:scan-refresh` §6 says instead.
+- **Skip this repo** — the run goes on without it, and its report names the repository skipped, and why.
+- **Cancel** — the run ends, naming any stash it took.
+
+`/docs-audit`, `/docs-write`, `/docs-verify` and `/docs-capture` give *Continue with current local state* a meaning of their own, a read by ref: what each writes is a claim about the product as it ships.
 
 ## Read-only mount — ref stale or diverged
 

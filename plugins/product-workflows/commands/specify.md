@@ -1140,7 +1140,7 @@ For each repo in the batch:
   > "Scan this repo for the brief:
   >
   > repo_path:     <resolved absolute path for this repo from Phase 3>
-  > repo_url_slug: <repo slug, e.g. "cluster">
+  > repo_url_slug: <repo slug, e.g. "cluster"; left out for a path the person named>
   > capability_themes:
   >   [paste the themes array from the folder read]
   > context: |

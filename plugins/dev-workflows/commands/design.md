@@ -392,7 +392,7 @@ grill depth / sections / review scale by tier). Wait for each batch before the n
   > "Scan this repo for the brief:
   >
   > repo_path:     <resolved absolute path for this repo from Phase 3>
-  > repo_url_slug: <repo slug, e.g. "cluster">
+  > repo_url_slug: <repo slug, e.g. "cluster"; left out for a path the person named>
   > capability_themes:
   >   [themes derived from the specification; where this repository's change is deployed, also the deploy-surface themes below]
   > context: |
