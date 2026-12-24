@@ -156,7 +156,9 @@ On a GitLab origin, §2.6.1 comes first.
 
 **First, probe for an existing pull request** — a re-run against a branch that already has one is ordinary, not exceptional:
 
-    gh pr list -R "<owner_repo>" --head <branch> --state open --json number,url,isDraft
+    gh pr list -R "<owner_repo>" --head <branch> --state open --json number,url,isDraft,isCrossRepository
+
+**Take only an entry whose `isCrossRepository` is `false`**, here and wherever else this reference or `/implement` runs this probe. `--head` matches the branch's name alone, so in a public repository the list also holds a stranger's pull request from a fork whose branch bears that name; taken for this run's, it would be reported as its own, turned into a draft and commented on. A list that holds only such entries is *no open pull request*.
 
 One already open ⇒ the push in §2.5 has already updated it. Report it through §3.1's *pushed to existing PR* row — not the rows for a pull request this run opened, which would assert something that did not happen (§2.10) and would leave that row reachable by nothing — and do **not** call `gh pr create`, which would fail on the duplicate and send the run down §3.2 telling the user to open a pull request that exists. This is `workflows-core:phase-handoff` §3.5's primitive, applied here.
 
