@@ -586,7 +586,7 @@ nothing to write, so such a row's per-discrepancy question takes this array in
 ask_user(
   question: "Discrepancy #<n>: <claim>\n  - PRD: <prd_phrasing>\n  - Spec: <spec_phrasing>\n  - Code: (not verifiable)\n\nHow would you like to handle this one?",
   choices: [
-    "Document as intended (spec) (Recommended) — describe the agreed contract; the code could not be read, so no bug is drafted and nothing is held",
+    "Document as intended (spec) (Recommended) — describe the agreed contract; the code this run could read does not settle it, so no bug is drafted and nothing is held",
     "Skip & report — the docs leave this paragraph out; the bug-report draft still records the gap (drafts a bug)",
     "Cancel the whole run"]
 )
