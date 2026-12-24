@@ -64,12 +64,12 @@ Resolve to absolute and print which rung answered, exactly as §1 does.
 
 ## 3. The signal set
 
-One list, tested by both entry points. **It is the docs-signal list `/document` Phase 0 step 2 applies, plus two entries — and both are differences in what the two accept, one at every rung and one at a single rung.** The in-repo `.dev-workflows/docs-profile.yml` is the narrow one: `/document` accepts it too, as an alternative to a signal at its `$DOCS_PATH` and `$REPOS_PATH` rungs, but not at its working-directory rung — so a working directory whose only signal is a profile resolves as a docs repository here and not at that rung there — and this list carries it as a signal because a profiled repository is a documentation repository however it builds. A profiled Sphinx repository carries none of the other entries below, and without this one `resolve-docs-repo`'s signal-tested rungs would pass over it and `/docs-init` would scaffold over it. **The difference at every rung is any `*/_content/` directory**, which this list accepts and `/document`'s does not, so a directory whose only signal is a `_content/` tree resolves as a docs repository here and not there. Both differences are recorded here rather than reconciled; closing either changes which directories `/document` adopts, which is a behaviour change to be made deliberately in `/document`, not by a sentence claiming the two already agree. A directory carries a signal when any of these is present:
+One list, tested by both entry points. **It is the docs-signal list `/document` Phase 0 step 2 applies, plus two entries, of which one is a difference in what the two accept.** The in-repo `.dev-workflows/docs-profile.yml` is none: `/document` accepts it too, in a signal's place, at each of its signal-tested rungs, and this list carries it as a signal because a profiled repository is a documentation repository however it builds. A profiled Sphinx repository carries none of the other entries below, and without this one `resolve-docs-repo`'s signal-tested rungs would pass over it and `/docs-init` would scaffold over it. **The difference is any `*/_content/` directory**, which this list accepts and `/document`'s does not, so a directory whose only signal is a `_content/` tree resolves as a docs repository here and not there. It is recorded here rather than reconciled; closing it changes which directories `/document` adopts, which is a behaviour change to be made deliberately in `/document`, not by a sentence claiming the two already agree. A directory carries a signal when any of these is present:
 
 - a `*:start`, `*:build`, `*:lint`, or `docs:*` script in `package.json`;
 - a `.docstack/` directory;
-- `mkdocs.yml`;
-- `docusaurus.config.js`;
+- `mkdocs.yml` or `mkdocs.yaml`;
+- `docusaurus.config` with any of its extensions, `.js`, `.ts`, `.mjs`, `.cjs`, `.mts` or `.cts`;
 - `antora.yml`;
 - a Vale configuration file, under any of the five names Vale reads one from — `.vale`, `_vale`, `vale.ini`, `.vale.ini` or `_vale.ini` (`${CLAUDE_PLUGIN_ROOT}/references/toolchain-preflight.md` §2, source 2, is where this plugin defines them) — since a site configured through any of them is linted by Vale all the same;
 - `DOCUMENTATION-GUIDELINES.md`;
@@ -79,7 +79,7 @@ One list, tested by both entry points. **It is the docs-signal list `/document` 
 
 **Signal-based, never keyed to a repository's name or its file layout.** A repository called `docs` with none of the above is not a docs repo, and one called `handbook` with `mkdocs.yml` is.
 
-The set is deliberately generous. A false positive costs a question; a false negative sends a command to the wrong directory, which costs a scaffold or an edit in a source tree.
+The set is deliberately generous, and a rung that tests it asks nothing on a hit: a false positive, such as an application whose `package.json` has a `web:build` script, shows only in the line that says which rung answered.
 
 ---
 
