@@ -78,7 +78,9 @@ SKIP = "\0"  # a line that held a comment and nothing else: no blank line, and n
 ARD_SECTIONS = ("Context", "Grounding findings", "Architecture decisions", "Inherited invariants", "Inherited threats", "Cross-repo / component approach", "Contracts", "Stack & invariants",
                 "Edge cases & risks", "Open questions", "Deferred")
 CITE_RE = re.compile(r"\[AD[#-](\d+)\]")
-DEVIATION_RE = re.compile(r"^\s*[-*]\s*ARD deviation:\s*\[AD[#-](\d+)\]\s*(.*?)\s*$")
+# a deviation is a plain list line; one an older specification holds as a checkbox item is the same record while it is open,
+# or where an update ticked it as adopted; ticked otherwise, the departure has ended and the line records none
+DEVIATION_RE = re.compile(r"^\s*[-*]\s*(?:\[([ xX])\]\s*)?ARD deviation:\s*\[AD[#-](\d+)\]\s*(.*?)(\s*[—–-]+\s*adopted in Version\s+\S+)?\s*$")
 KEY = r"[A-Z][A-Z0-9_]*(?:-\d+)+"
 KEY_RE = re.compile("^%s$" % KEY)
 # an area part as an area ARD's name gives it: letters, digits and marks of any script and . _ @ + -
@@ -862,7 +864,9 @@ def harvest(root, ref, layout="vi", write=False):
             is_design = p.rsplit("/", 1)[-1] == "design.md"
             for i, ln in enumerate(read(root, sha, p).split("\n"), 1):
                 m = DEVIATION_RE.match(ln)
-                cites = [(int(m.group(1)), m)] if m else (
+                if m and (m.group(1) or " ") != " " and not m.group(4):
+                    continue
+                cites = [(int(m.group(2)), m)] if m else (
                     [(int(c.group(1)), None) for c in CITE_RE.finditer(ln)] if is_design else [])
                 for n, dev in cites:
                     a, ambiguous = resolve_citation(n, entry, group_ard.get(group), parsed)
@@ -874,7 +878,7 @@ def harvest(root, ref, layout="vi", write=False):
                     if rid not in records:
                         continue
                     if dev:
-                        rest = re.sub(r"^[—–-]+\s*", "", dev.group(2))
+                        rest = re.sub(r"^[—–-]+\s*", "", dev.group(3))
                         records[rid]["deviated"].append((p, re.sub(r"\s*[—–-]+\s*flag:\s*\S+\s*$", "", rest)))
                     else:
                         records[rid]["applied"].add(p)
@@ -1497,6 +1501,12 @@ def selftest():
             cart + "ard.md": ard("Cart", [ad(1, "Cart keeps sessions server-side")], "key: ACME-90-01\nkind: ard\n"),
             cart + "ard-ui.md": ard("Cart UI", [ad(1, "Cart UI is optimistic")], "key: ACME-90-01\nkind: ard\n"),
             cart + "design.md": "# Design\n\nPer [AD#1].\n",
+            cart + "specification.md": ("# Specification\n\n## Scope\n\n### Open questions\n\n"
+                                        "- ARD deviation: [AD#1] — the plain line — why one — flag: architect\n"
+                                        "- [ ] ARD deviation: [AD#1] — an older open item — why two — flag: architect\n"
+                                        "- [x] ARD deviation: [AD#1] — one an update kept — why three — flag: architect — adopted in Version 2\n"
+                                        "- [x] ARD deviation: [AD#1] — one that ended — why four — flag: architect — closed with [AC03]\n"),
+            shop + "design.md": "# Design\n\n- [x] ARD deviation: [AD#1] — one that ended — why five — flag: architect\n",
             "specifications/PRD-ACME-2-data-import/ard.md": ard("Data", [ad(1, "Data lands raw")], "key: ACME-2\nkind: ard\n"),
             "specifications/PRD-ACME-3-evil/ard.md": ard("Evil", [ad(1, "Escapes")], "key: ../../../escape/pwn\nkind: ard\n"),
             "specifications/PRD-ACME-91-pay/ard.md": ard("Pay", [ad(
@@ -1524,6 +1534,11 @@ def selftest():
         check("scope: epic" in prec("ACME-90-01-AD1") and "epic: ACME-90-01" in prec("ACME-90-01-AD1")
               and cart + "design.md" in prec("ACME-90-01-AD1"), "prd: an Epic record and its citation")
         check('components: ["shop"]' in prec("ACME-90-01-AD1"), "prd: components from the PRD-level ARD")
+        deviated = prec("ACME-90-01-AD1").split("## Deviated in", 1)[1]
+        check(all(x in deviated for x in ("— the plain line — why one\n", "— an older open item — why two\n", "— one an update kept — why three\n")),
+              "a deviation is read as a plain line, as an older open item and as one an update kept: %s" % deviated)
+        check("ended" not in deviated and shop + "design.md" not in prec("ACME-90-AD1"),
+              "a ticked deviation that ended is neither Deviated in nor Applied in")
         check("scope: area" in prec("ACME-90-01-ui-AD1") and cart + "design.md" not in prec("ACME-90-01-ui-AD1"),
               "prd: an area record; the Epic ARD wins its citation")
         preadme = text(tmp, KB + "/README.md")

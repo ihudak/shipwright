@@ -191,7 +191,7 @@ The two markers are appended to the item's heading line — after the title of a
 - ` — Withdrawn <YYYY-MM-DD>: <reason>`.
 
 **Live items.** An item whose heading carries either marker, and every item nested under it, is **not
-live**: it keeps its number and counts for contiguity, its text stays as it was — save its `- [ ]` open-question lines, which an update ticks as *Notes other commands write* says — and every reader
+live**: it keeps its number and counts for contiguity, its text stays as it was — save its `- [ ]` open-question lines and its `ARD deviation:` lines, which an update ticks as *Notes other commands write* says — and every reader
 that enumerates, covers, traces or counts a specification's requirements skips it — `spec-reviewer`
 and `workflows-core:pre-lint`'s specification checks; `/dev-workflows:design`'s requirement
 extraction, `interface-designer`'s `spec_lines`, `dev-workflows:design-format`'s coverage table and
@@ -225,6 +225,14 @@ declines `- [x] …` with the reason, one the user leaves open stays as it is, a
 item that is not live keeps no open question**: an update ticks each `- [ ]` under one,
 `- [x] … — closed with [ACxx]`, the ID of the item superseded or withdrawn, and writes one that is open
 for the replacement too under the replacement.
+
+**An `ARD deviation:` line** (`workflows-core:ard-resolution`, *Deviation-record convention*) stands under
+the `Open questions` sub-heading of the stage, story or criterion it concerns. It is a decision, so it is a
+plain `- ` line, which the header does not count and an update does not offer. One an older specification
+holds as a `- [ ]` item is offered as any other, and one the user keeps is written plain, never ticked as
+adopted. An update that ends a departure — the item superseded, withdrawn or brought back to the Rule —
+ticks its line, `- [x] … — closed with` that item's ID, and writes it plain under a replacement that still
+departs.
 
 ## Archiving before a rewrite
 
