@@ -17,15 +17,18 @@ Usage:
     python3 check_guidelines.py /path/to/code/ --guideline appheader
     python3 check_guidelines.py /path/to/code/ --output json
     python3 check_guidelines.py --list
+    python3 check_guidelines.py --selftest
 """
 
 import os
 import re
 import sys
+import tempfile
+import time
 import json
 import argparse
 from pathlib import Path
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, asdict
 from typing import Optional
 
 
@@ -54,14 +57,29 @@ SIMPLE_FILTER_RE = re.compile(r'\b(FilterBar|FacetFilter|FilterChips|SimpleFilte
 DEBOUNCE_RE = re.compile(r'\b(debounce|useDebounce|debounced|setTimeout|throttle)\w*\b', re.IGNORECASE)
 ABORT_RE = re.compile(r'\b(AbortController|abortSignal|CancelToken|cancelPrevious)\w*\b')
 
+# What stands between a tag's name and the '>' that ends it: plain characters, quoted
+# strings, and {...} with up to five levels of braces. A '>' inside a string or a
+# brace (an arrow function, a nested element) does not end the tag. A tag that cannot
+# be read to its end is not reported on.
+# The alternatives share no first character but the apostrophe, which is a string where
+# it has a partner on its line: keep them so, or a long input takes minutes.
+IN_BRACES = (r'[^{}"\'`]|"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|\'(?![^\'\n]*\')'
+             r'|`(?:[^`\\]|\\.)*`')
+BRACES = r'\{(?:' + IN_BRACES + r')*\}'
+for _ in range(4):
+    BRACES = r'\{(?:' + IN_BRACES + '|' + BRACES + r')*\}'
+ATTRS = r'(?:[^<>{}"\']|"[^"]*"|\'[^\']*\'|' + BRACES + ')*'
+
 ICON_ONLY_BUTTON_RE = re.compile(
-    r'<(Button|IconButton|ActionButton|ToolbarButton|button)\b[^>]*>\s*'
-    r'<[A-Za-z]*Icon\b[^>]*/>\s*'
+    r'<(Button|IconButton|ActionButton|ToolbarButton|button)\b' + ATTRS + r'>\s*'
+    r'<[A-Za-z]*Icon\b' + ATTRS + r'/>\s*'
     r'</(?:Button|IconButton|ActionButton|ToolbarButton|button)>'
 )
-SELF_CLOSING_ICON_BUTTON_RE = re.compile(r'<(IconButton|ActionButton|ToolbarButton)\b[^>]*/>')
-IMG_TAG_RE = re.compile(r'<img\b[^>]*>', re.IGNORECASE)
-CLICKABLE_DIV_RE = re.compile(r'<(div|span)\b[^>]*\bonClick\b[^>]*>')
+SELF_CLOSING_ICON_BUTTON_RE = re.compile(r'<(IconButton|ActionButton|ToolbarButton)\b' + ATTRS + '/>')
+IMG_TAG_RE = re.compile(r'<img\b' + ATTRS + '>', re.IGNORECASE)
+DIV_TAG_RE = re.compile(r'<(div|span)\b' + ATTRS + '>')
+ONCLICK_RE = re.compile(r'\bonClick\b')
+STRING_RE = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'')
 ARIA_LABEL_RE = re.compile(r'aria-label(?:ledby)?\s*=')
 KEY_HANDLER_RE = re.compile(r'\bonKey(?:Down|Press|Up)\b')
 IMPORT_LINE_RE = re.compile(r'^\s*(?:import\b.*|export\s+\*?\s*(?:\{[^}]*\})?\s*from\b.*|(?:const|let|var)\s+.*=\s*require\(.*)$', re.MULTILINE)
@@ -76,14 +94,6 @@ class Violation:
     file: str
     line: Optional[int] = None
     suggestion: Optional[str] = None
-
-
-@dataclass
-class CheckResult:
-    guideline: str
-    passed: bool
-    violations: list = field(default_factory=list)
-    files_checked: int = 0
 
 
 def line_of(content: str, index: int) -> int:
@@ -122,7 +132,8 @@ class AppHeaderChecker(GuidelineChecker):
 
         header_line = line_of(content, header_match.start())
 
-        # A help entry point is mandatory (WCAG 2.2 SC 3.2.6 Consistent Help).
+        # A help entry point is mandatory by appheader.md. WCAG 2.2 SC 3.2.6 does not ask
+        # for one: it asks that a help entry keep its place.
         if not HELP_ENTRY_RE.search(content):
             violations.append(Violation(
                 guideline='appheader',
@@ -303,8 +314,10 @@ class AccessibilityChecker(GuidelineChecker):
 
         # SC 2.1.1 Keyboard: a click handler on a non-interactive element needs
         # a role, a tab stop, and key handling.
-        for match in CLICKABLE_DIV_RE.finditer(content):
+        for match in DIV_TAG_RE.finditer(content):
             tag = match.group(0)
+            if not ONCLICK_RE.search(tag):
+                continue
             if 'role=' not in tag or 'tabIndex' not in tag:
                 violations.append(Violation(
                     guideline='accessibility',
@@ -317,8 +330,7 @@ class AccessibilityChecker(GuidelineChecker):
                 ))
                 break
 
-        onclick_count = len(re.findall(r'\bonClick\b', content))
-        if onclick_count > 0 and not KEY_HANDLER_RE.search(content):
+        if ONCLICK_RE.search(content) and not KEY_HANDLER_RE.search(content):
             violations.append(Violation(
                 guideline='accessibility',
                 severity='info',
@@ -334,40 +346,43 @@ class AccessibilityChecker(GuidelineChecker):
 class TerminologyChecker(GuidelineChecker):
     """Check alert/notification terminology (alerting-terminology.md)."""
 
-    ACTION_WITH_NOTIFICATION = re.compile(
-        r'["\'][^"\']*(?:action required|requires action|must respond|respond immediately|'
-        r'immediate|urgent|acknowledge)[^"\']*notification[^"\']*["\']',
-        re.IGNORECASE
-    )
+    # Each is searched for inside one string literal at a time.
     NOTIFICATION_WITH_ACTION = re.compile(
-        r'["\'][^"\']*notification[^"\']*(?:action required|requires action|must respond|'
-        r'acknowledge now)[^"\']*["\']',
+        r'(?:action required|requires action|must respond|respond immediately|'
+        r'immediate|urgent|acknowledge).*notification|'
+        r'notification.*(?:action required|requires action|must respond|acknowledge now)',
         re.IGNORECASE
     )
     ALERT_WITHOUT_ACTION = re.compile(
-        r'["\'][^"\']*(?:no action (?:is )?(?:required|needed)|informational only|'
-        r'for your information)[^"\']*alert[^"\']*["\']',
+        r'(?:no action (?:is )?(?:required|needed)|informational only|'
+        r'for your information).*alert',
         re.IGNORECASE
     )
+
+    @staticmethod
+    def first_string(content: str, pattern: re.Pattern) -> Optional[re.Match]:
+        """The first string literal that holds the pattern."""
+        for literal in STRING_RE.finditer(content):
+            if pattern.search(literal.group(0)):
+                return literal
+        return None
 
     def check_file(self, filepath: str, content: str) -> list[Violation]:
         violations = []
 
-        for pattern in (self.ACTION_WITH_NOTIFICATION, self.NOTIFICATION_WITH_ACTION):
-            match = pattern.search(content)
-            if match:
-                violations.append(Violation(
-                    guideline='alerting-terminology',
-                    severity='warning',
-                    rule='Use "alert" when timely action is required',
-                    message='Found "notification" in a string that also demands user action',
-                    file=filepath,
-                    line=line_of(content, match.start()),
-                    suggestion='If the user must act in time, the term is "alert", not "notification"'
-                ))
-                break
+        match = self.first_string(content, self.NOTIFICATION_WITH_ACTION)
+        if match:
+            violations.append(Violation(
+                guideline='alerting-terminology',
+                severity='warning',
+                rule='Use "alert" when timely action is required',
+                message='Found "notification" in a string that also demands user action',
+                file=filepath,
+                line=line_of(content, match.start()),
+                suggestion='If the user must act in time, the term is "alert", not "notification"'
+            ))
 
-        match = self.ALERT_WITHOUT_ACTION.search(content)
+        match = self.first_string(content, self.ALERT_WITHOUT_ACTION)
         if match:
             violations.append(Violation(
                 guideline='alerting-terminology',
@@ -403,18 +418,6 @@ class SettingsChecker(GuidelineChecker):
                     suggestion='Describe what each setting controls and who it affects'
                 ))
 
-        if '"title"' in content or "'title'" in content:
-            if '"displayName"' not in content and '"label"' not in content \
-                    and "'label'" not in content and '"title"' not in content:
-                violations.append(Violation(
-                    guideline='settings',
-                    severity='info',
-                    rule='Settings fields carry visible labels',
-                    message='Settings schema may be missing user-visible field labels',
-                    file=filepath,
-                    suggestion='Every field needs a visible, persistent, translatable label'
-                ))
-
         return violations
 
 
@@ -440,44 +443,51 @@ def get_checkers(guideline: Optional[str] = None) -> list[GuidelineChecker]:
     return [cls() for cls in CHECKERS.values()]
 
 
-def scan_directory(path: str, checkers: list[GuidelineChecker]) -> list[Violation]:
-    """Scan directory for violations."""
-    violations = []
-    extensions = {'.ts', '.tsx', '.js', '.jsx', '.json', '.vue', '.svelte', '.html'}
-    skip_dirs = {'node_modules', 'dist', 'build', '.next', 'coverage', 'vendor', '__snapshots__'}
+EXTENSIONS = {'.ts', '.tsx', '.js', '.jsx', '.json', '.vue', '.svelte', '.html'}
+# Left out below the path that is scanned, never in it.
+SKIP_DIRS = {'node_modules', 'dist', 'build', '.next', 'coverage', 'vendor', '__snapshots__'}
 
+
+def scan_directory(path: str, checkers: list[GuidelineChecker]) -> tuple[list[Violation], int]:
+    """The violations in a file, or in the files below a directory, and how many files were read."""
+    violations = []
+    scanned = 0
     path_obj = Path(path)
 
     if path_obj.is_file():
         files = [path_obj]
     else:
-        files = [f for f in path_obj.rglob('*') if f.suffix in extensions]
+        files = [f for f in path_obj.rglob('*') if f.suffix in EXTENSIONS
+                 and not SKIP_DIRS.intersection(f.relative_to(path_obj).parts[:-1])]
 
     for filepath in files:
-        if skip_dirs.intersection(filepath.parts):
-            continue
-
         try:
             content = filepath.read_text(encoding='utf-8')
         except Exception as e:
             print(f"Warning: Could not read {filepath}: {e}", file=sys.stderr)
             continue
 
+        scanned += 1
         for checker in checkers:
             violations.extend(checker.check_file(str(filepath), content))
 
-    return violations
+    return violations, scanned
 
 
-def format_violations(violations: list[Violation], output_format: str) -> str:
+def format_violations(violations: list[Violation], output_format: str, scanned: int) -> str:
     """Format violations for output."""
     if output_format == 'json':
         return json.dumps([asdict(v) for v in violations], indent=2)
 
-    if not violations:
-        return "No violations found."
+    if not scanned:
+        return (f"No file was scanned, so nothing was checked. The scan reads {', '.join(sorted(EXTENSIONS))} "
+                f"files, and leaves out {', '.join(sorted(SKIP_DIRS))} below the path it is given.")
 
-    lines = [f"Found {len(violations)} violation(s):\n"]
+    files = f"{scanned} file{'' if scanned == 1 else 's'}"
+    if not violations:
+        return f"No violations found in {files}."
+
+    lines = [f"Found {len(violations)} violation(s) in {files}:\n"]
 
     critical = [v for v in violations if v.severity == 'critical']
     warning = [v for v in violations if v.severity == 'warning']
@@ -498,6 +508,121 @@ def format_violations(violations: list[Violation], output_format: str) -> str:
     return '\n'.join(lines)
 
 
+# --- Self-test ----------------------------------------------------------------
+
+BUTTON_ATTRS = 'role="button" tabIndex={0} onKeyDown={key}'
+
+# Handlers the end of a tag has to be found behind. Each is tried on a <div> with
+# BUTTON_ATTRS after it, which is right, and on one without, which is not.
+HANDLERS = {
+    'an arrow function': '() => open()',
+    'five levels of braces': '() => { if (a > b) { go({ c: { d: 1 } }); } }',
+    'a brace and an escaped quote in a string': "() => log('}>', 'it\\'s')",
+    'a template literal': "() => log(`} ${a} > 'b`)",
+    'an apostrophe in a comment': "() => {\n  // don't bubble\n  stop(); }",
+}
+
+# (case, guideline, file name, source, the severity and line of each finding expected)
+CASES = [
+    ('div: the clickable one comes after a plain one', 'accessibility', 'a.tsx',
+     '<div className="a">\n<div onKeyDown={key} onClick={() => open()}>x</div></div>', [('critical', 2)]),
+    ('div: a tag that never ends', 'accessibility', 'a.tsx',
+     '<div onKeyDown={key} onClick={() => open(', []),
+    ('img: an arrow handler, then alt', 'accessibility', 'a.tsx',
+     '<img onError={() => hide()} src={src} alt="A chart" />', []),
+    ('img: an arrow handler, no alt', 'accessibility', 'a.tsx',
+     '<img onError={() => hide()} src={src} />', [('critical', 1)]),
+    ('img: a > in a quoted attribute, then alt', 'accessibility', 'a.html',
+     '<img title="a > b" alt="A chart">', []),
+    ('icon button: an arrow handler, no name', 'accessibility', 'a.tsx',
+     '<IconButton onKeyDown={key} onClick={() => del()} />', [('critical', 1)]),
+    ('icon button: an arrow handler, then a name', 'accessibility', 'a.tsx',
+     '<IconButton onKeyDown={key} onClick={() => del()} aria-label="Delete" />', []),
+    ('icon button: an icon in an attribute, no name', 'accessibility', 'a.tsx',
+     '<IconButton icon={<TrashIcon />} size="s" />', [('critical', 1)]),
+    ('icon button: an icon in an attribute, then a name', 'accessibility', 'a.tsx',
+     '<IconButton icon={<TrashIcon />} aria-label="Delete" />', []),
+    ('button round an icon: an arrow handler, no name', 'accessibility', 'a.tsx',
+     '<Button onKeyDown={key} onClick={() => del()}>\n  <TrashIcon size={a > b ? 1 : 2} />\n</Button>',
+     [('critical', 1)]),
+    ('button round an icon: an arrow handler, then a name', 'accessibility', 'a.tsx',
+     '<Button onKeyDown={key} onClick={() => del()} aria-label="Delete"><TrashIcon /></Button>', []),
+    ('terminology: code between two strings', 'alerting-terminology', 'a.ts',
+     "import x from 'y'; // users acknowledge the notification\nconst z = 'q';", []),
+    ('terminology: two strings', 'alerting-terminology', 'a.ts',
+     "a('urgent', notification, 'x');", []),
+    ('terminology: action, then notification', 'alerting-terminology', 'a.ts',
+     "\nconst a = 'Action required: open the notification';", [('warning', 2)]),
+    ('terminology: notification, then action', 'alerting-terminology', 'a.json',
+     '{"text": "This \\"notification\\" requires action"}', [('warning', 1)]),
+    ('terminology: an alert that needs no action', 'alerting-terminology', 'a.ts',
+     'const a = "No action is required for this alert";', [('warning', 1)]),
+    ('settings: titles are labels', 'settings', 'settings.js',
+     "{'type': 'string', 'title': 'Name', 'description': 'd'}", []),
+    ('settings: no description', 'settings', 'settings.json',
+     '{"type": "string", "title": "Name"}', [('warning', None)]),
+]
+
+for _name, _handler in HANDLERS.items():
+    CASES += [
+        (f'div: {_name}, role and tabIndex', 'accessibility', 'a.tsx',
+         f'<p>\n<div onClick={{{_handler}}} {BUTTON_ATTRS}>x</div>', []),
+        (f'div: {_name}, no role', 'accessibility', 'a.tsx',
+         f'<p>\n<div onKeyDown={{key}} onClick={{{_handler}}}>x</div>', [('critical', 2)]),
+    ]
+
+# Input on which a pattern that backtracks badly takes minutes.
+HOSTILE = ['<div ' + 'a ' * 150_000, '<div onClick={' * 20_000, '<img "' * 50_000,
+           '<div onClick={' + '{}' * 150_000, "<div a={'" * 30_000, '<IconButton {{{{{{' * 15_000,
+           '<img ' + '"<img" ' * 40_000, "'" * 300_001, '"urgent ' * 40_000]
+
+NO_ALT = '<img src={src} />'
+
+# (case, the files of a tree, the path scanned below it, findings, files scanned, words in the report)
+SCANS = [
+    ('a tree under a folder named build', {'build/app/src/a.tsx': NO_ALT}, 'build/app', 1, 1, 'in 1 file'),
+    ('a build folder below the path is left out',
+     {'src/a.tsx': NO_ALT, 'src/dist/b.tsx': NO_ALT, 'node_modules/c/c.js': NO_ALT}, '.', 1, 1, 'in 1 file'),
+    ('a file named directly in dist', {'dist/a.tsx': NO_ALT}, 'dist/a.tsx', 1, 1, 'in 1 file'),
+    ('nothing to scan', {'dist/a.tsx': NO_ALT, 'readme.md': 'x'}, '.', 0, 0, 'No file was scanned'),
+    ('nothing to report', {'a.tsx': '<p>x</p>', 'b.ts': 'x'}, '.', 0, 2, 'No violations found in 2 files'),
+]
+
+
+def selftest() -> int:
+    """Run the cases above; 0 where every one holds."""
+    failed = []
+
+    for case, guideline, name, source, expected in CASES:
+        found = [(v.severity, v.line) for v in CHECKERS[guideline]().check_file(name, source)]
+        if found != expected:
+            failed.append(f'{case}: expected {expected}, found {found}')
+
+    started = time.monotonic()
+    for source in HOSTILE:
+        for cls in CHECKERS.values():
+            cls().check_file('settings.tsx', source)
+    if time.monotonic() - started > 20:
+        failed.append(f'hostile input: took {time.monotonic() - started:.0f} s')
+
+    for case, files, path, findings, count, words in SCANS:
+        with tempfile.TemporaryDirectory() as folder:
+            for name, source in files.items():
+                file = Path(folder, name)
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(source, encoding='utf-8')
+            violations, scanned = scan_directory(str(Path(folder, path)), get_checkers('accessibility'))
+            report = format_violations(violations, 'text', scanned)
+        if (len(violations), scanned) != (findings, count) or words not in report:
+            failed.append(f'{case}: {len(violations)} finding(s), {scanned} file(s), {report.splitlines()[0]!r}')
+
+    for line in failed:
+        print(f'FAIL {line}')
+    print(f'selftest: {len(CASES) + len(SCANS) + 1 - len(failed)} passed, {len(failed)} failed')
+    return 1 if failed else 0
+
+
+
 def main():
     parser = argparse.ArgumentParser(
         description='Check front-end code against the UI guideline reference files.'
@@ -509,7 +634,12 @@ def main():
                         help='Output format (default: text)')
     parser.add_argument('--list', '-l', action='store_true',
                         help='List the available guideline checks and exit')
+    parser.add_argument('--selftest', action='store_true',
+                        help='Run the built-in test cases and exit')
     args = parser.parse_args()
+
+    if args.selftest:
+        sys.exit(selftest())
 
     if args.list:
         for name, cls in sorted(CHECKERS.items()):
@@ -525,9 +655,11 @@ def main():
         sys.exit(1)
 
     checkers = get_checkers(args.guideline)
-    violations = scan_directory(args.path, checkers)
+    violations, scanned = scan_directory(args.path, checkers)
 
-    print(format_violations(violations, args.output))
+    print(format_violations(violations, args.output, scanned))
+    if args.output == 'json':
+        print(f"Files scanned: {scanned}", file=sys.stderr)
 
     # Exit with an error code if critical violations were found.
     critical_count = sum(1 for v in violations if v.severity == 'critical')
