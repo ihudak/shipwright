@@ -7,13 +7,16 @@
   proposal-record.py land --specs <root> --folder <folder> [--brd-key <KEY> --included <dirs> [--excluded <dirs>]] --ref <ref> --into <dir>
   proposal-record.py slices --specs <root> --folder <BRD folder> --brd-key <KEY> [--ref <ref>]
   proposal-record.py figures --proposal <proposal.md> [--specs <root> --ref <ref>] [--hours-per-week <n>] [--deduct '[WP#n]=<hours>']...
+  proposal-record.py figures --umbrella --proposal <proposal.md> [--specs <root> --ref <ref>]
   proposal-record.py --selftest
 
 record: prints the priced-against record of the inputs -- a slice's input set, or with --brd-key an
 umbrella's, over the slices whose brd-link.md names that key as its parent:; --included and --excluded
 name, by directory name and comma-separated, the slice folders the umbrella included and excluded --
 every slice the commit or the working tree holds must be in exactly one, and one the commit holds that
-the working tree lacks, which the walk never saw, cannot run ("slices not checked out:"); a slice
+the working tree lacks, which the walk never saw, cannot run ("slices not checked out:"), nor can an
+empty --included, since an umbrella of no slice has nothing to price; an umbrella's inputs hold the
+coverage-ledger.md of each slice, included or excluded; a slice
 folder at the commit named outside workflows-core:addressing section 2's class cannot run; --baseline (a slice's only) adds the prior
 estimate a proposal reconciles against -- by its $SPECS_PATH/ path under the specs root, else as
 <outside>, its line flagged "baseline"; an <outside> baseline, or one missing on this machine, is
@@ -80,6 +83,18 @@ Each figure it works out is a string of one decimal at most, a 0 there dropped, 
 field whose table could not be read is null. A --deduct it cannot answer -- a package withdrawn or not
 there, no hours or more than the package holds, too few to divide over its roles to one decimal, hours
 or grades it could not read -- cannot run.
+figures --umbrella: the same of an umbrella's proposal (the reference's section 14), over other tables:
+slices, one line for each included slice; hours and grades, the programme's own packages; deductions, what
+is counted once and comes off, none where there is no such table; programme, its rows Slices, Own packages
+and Less shared work; and baselines. All that have roles have the same ones. "tier" is the frontmatter's;
+"roles", "expected", "low" and "high" are the programme's, the first row plus the second less the third as
+printed; "baseline" is the sum of the slices'; "by_grade", "drivers" and "largest_driver" are null; and
+"readable" is true where all but deductions were read. In "mismatches" a slice's row is named by its key,
+a deduction's by its first cell's words, and the frontmatter's tier is table tier, row frontmatter, column
+readiness_tier. The programme's first three rows are held to the rows of their tables, and the two tiers
+to the lowest of the lines; the Expected hours that come off one slice are no more than its line. How many
+hours a package of a slice holds no umbrella says: --deduct on that slice's proposal, asked for all that
+comes off it in one call, refuses more than that. --deduct and --hours-per-week cannot run with it.
 
 --ref: the folder's inputs are those the commit the ref names holds, each identified by its blob id
 there and enumerated by the same rules as on disk; a symlink at the commit is no input, since nothing
@@ -2209,27 +2224,6 @@ def case_figures_says_what_comes_off_a_package(tmp):
     _refused(lambda: _figures(tmp, four, deduct=["[WP#1]=0.2"]), "too few")
 
 
-def case_figures_of_the_slices_make_the_two_worked_programmes(tmp):
-    # each slice's line and the programme's own packages, less what is shared: the totals the examples were worked out to by hand
-    for slices_in, own, off, want in (
-        ((SLICE_A, _slice_text(SLICE_B), _slice_text(SLICE_C)), "30 19 13 62 34.1 111.6", ((1, "[WP#2]=14"), (2, "[WP#2]=6")), "79.6 154.8 80.6 315 226.2 487.7"),
-        ((SLICE_A, _slice_text(SLICE_B)), "24 12 9 45 36.0 63.0", ((1, "[WP#2]=14"),), "62.2 123 61.8 247 199.9 347.3"),
-        ((SLICE_A, _slice_text(SLICE_B), _slice_text(SLICE_C)), "30 19 13 62 34.1 111.6", ((1, "[WP#3]=21"),), "80 155 79 314 223.9 488.7"),
-        ((SLICE_A, _slice_text(SLICE_B), _slice_text(SLICE_C)), "30 19 13 62 34.1 111.6", ((1, "[WP#3]=6"),), "81.4 165 82.6 329 235.9 509.7"),
-        ((_slice_text(SLICE_S1, bands={"[WP#4]": "−0 % / +0 %"}), _slice_text(SLICE_S2), _slice_text(SLICE_S3)), "20 11 8 39 31.2 54.6", ((1, "[WP#2]=12"),),
-         "46.9 90.3 47.8 185 150.9 253.3"),
-        ((_slice_text(SLICE_S1, bands={"[WP#4]": "−0 % / +0 %"}), _slice_text(SLICE_S2), _slice_text(SLICE_S3_AGAIN)), "20 11 8 39 31.2 54.6", ((1, "[WP#2]=12"),),
-         "46.9 96.3 47.8 191 155.7 261.7"),
-    ):
-        def line(got):
-            return [decimal.Decimal(x) for x in (*got["roles"].values(), got["expected"], got["low"], got["high"])]
-
-        rows = [line(_clean(_figures(tmp, text))) for text in slices_in] + [[decimal.Decimal(x) for x in own.split()]]
-        less = [line(_figures(tmp, slices_in[n], deduct=[option])["deductions"][0]) for n, option in off]
-        got = [sum(column) - sum(row[n] for row in less) for n, column in enumerate(zip(*rows))]
-        assert got == [decimal.Decimal(x) for x in want.split()], (got, want)
-
-
 def case_figures_reads_the_copy_a_commit_holds(tmp):
     specs, folder = os.path.join(tmp, "specs"), os.path.join(tmp, "specs", "specifications", "BRD-1", "PRD-1-01")
     prop = os.path.join(folder, "proposal.md")
@@ -2289,6 +2283,12 @@ def case_figures_from_the_command_line(tmp):
         code, err = run("--proposal", prop, "--hours-per-week=" + week)
         assert code == 2 and "--hours-per-week" in err, (week, err)
     assert run("--proposal", prop, "--hours-per-week", "37.5")[1]["mismatches"], "a week of another length"
+    _put(prop, UMBRELLA_ACME)
+    code, got = run("--umbrella", "--proposal", prop)
+    assert code == 0 and got["expected"] == "315", got
+    for args in (["--deduct", "[WP#1]=1"], ["--hours-per-week", "40"]):
+        code, err = run("--umbrella", "--proposal", prop, *args)
+        assert code == 2 and "--umbrella" in err and args[0] in err, (args, err)
     with open(prop, "wb") as fh:
         fh.write(SLICE_A.encode("utf-8") + b"\xff")
     code, err = run("--proposal", prop)
@@ -2360,6 +2360,449 @@ def case_a_stamp_that_is_cut_off_leaves_the_proposal_as_it_was(tmp):
     assert stamp(prop, rec) == {"written": True} and os.path.islink(prop), "the link was replaced, and not what it points at"
     assert _read(held).startswith(body) and parse(_read(held), False)["status"] == "ok"
     assert os.stat(held).st_mode & 0o777 == 0o640 and sorted(os.listdir(folder)) == names, oct(os.stat(held).st_mode)
+
+
+# the umbrellas of the two worked examples, their tables as the examples print them, and the grades of their own packages
+UMBRELLA_ACME = """---
+kind: proposal
+readiness_tier: 1 · Indicative
+---
+
+| Slice | TL | BE | QA | Expected | Low | High | Hours by grade | Tier |
+|---|---|---|---|---|---|---|---|---|
+| ACME-9-01 Invoice intake | 21 | 69 | 30 | 120 | 98.3 | 169.5 | High 45, Medium 75 | 3 |
+| ACME-9-02 Payment run | 19 | 52 | 25 | 96 | 76.8 | 134.4 | Medium 96 | 2 |
+| ACME-9-03 Supplier report | 12 | 29 | 16 | 57 | 31.5 | 102.6 | Low 57 | 1 |
+| **Total** | **52** | **150** | **71** | **273** | **206.6** | **406.5** | **High 45, Medium 171, Low 57** | **1** |
+
+| Package | TL | BE | QA | Expected | Low | High |
+|---|---|---|---|---|---|---|
+| [WP#1] Running the programme | 18 | 0 | 0 | 18 | 9.9 | 32.4 |
+| [WP#2] Discovery and design across the slices | 8 | 4 | 0 | 12 | 6.6 | 21.6 |
+| [WP#3] Joining the slices | 2 | 12 | 4 | 18 | 9.9 | 32.4 |
+| [WP#4] Testing the slices together, and one release across them | 2 | 3 | 9 | 14 | 7.7 | 25.2 |
+| **Total** | **30** | **19** | **13** | **62** | **34.1** | **111.6** |
+
+| Deduction | From | TL | BE | QA | Expected | Low | High |
+|---|---|---|---|---|---|---|---|
+| The duplicate check, built once | ACME-9-02/[WP#2] | 1.8 | 10.0 | 2.2 | 14 | 11.2 | 19.6 |
+| The list screen, partly shared | ACME-9-03/[WP#2] | 0.6 | 4.2 | 1.2 | 6 | 3.3 | 10.8 |
+| **Total** | | **2.4** | **14.2** | **3.4** | **20** | **14.5** | **30.4** |
+
+| Programme | TL | BE | QA | Expected | Low | High |
+|---|---|---|---|---|---|---|
+| Slices | 52 | 150 | 71 | 273 | 206.6 | 406.5 |
+| Own packages | 30 | 19 | 13 | 62 | 34.1 | 111.6 |
+| Less shared work | 2.4 | 14.2 | 3.4 | 20 | 14.5 | 30.4 |
+| **Total** | **79.6** | **154.8** | **80.6** | **315** | **226.2** | **487.7** |
+
+| Slice | Baseline | Drivers | Largest driver |
+|---|---|---|---|
+| ACME-9-01 | 14 | 31 | ACME-9-01/[ED#1] 22 |
+| ACME-9-02 | 11 | 22 | ACME-9-02/[ED#1] 14 |
+| ACME-9-03 | 9 | not known | not known |
+| **Total** | **34** | | |
+
+| Package | Confidence | Band | Range (hours) | Reason |
+|---|---|---|---|---|
+| [WP#1] | Low | −45 % / +80 % | 9.9 – 32.4 | as section 5 says |
+| [WP#2] | Low | −45 % / +80 % | 6.6 – 21.6 | as section 5 says |
+| [WP#3] | Low | −45 % / +80 % | 9.9 – 32.4 | as section 5 says |
+| [WP#4] | Low | −45 % / +80 % | 7.7 – 25.2 | as section 5 says |
+| **Total** | | | **34.1 – 111.6** | |
+"""
+UMBRELLA_ZETA = """---
+kind: proposal
+readiness_tier: 2 · Grounded
+---
+
+| Slice | TL | BE | QA | Expected | Low | High | Hours by grade | Tier |
+|---|---|---|---|---|---|---|---|---|
+| ZETA-4-01 List export | 9 | 31 | 13 | 53 | 45.3 | 68.5 | High 33, Medium 20 | 4 |
+| ZETA-4-02 Archive export | 11 | 35 | 19 | 65 | 52.0 | 91.0 | Medium 65 | 2 |
+| ZETA-4-03 Customer portal | 8 | 22 | 10 | 40 | 32.0 | 56.0 | Medium 40 | 2 |
+| **Total** | **28** | **88** | **42** | **158** | **129.3** | **215.5** | **High 33, Medium 125** | **2** |
+
+| Package | TL | BE | QA | Expected | Low | High |
+|---|---|---|---|---|---|---|
+| [WP#1] Running the programme | 12 | 0 | 0 | 12 | 9.6 | 16.8 |
+| [WP#2] Discovery and design across the slices | 5 | 3 | 0 | 8 | 6.4 | 11.2 |
+| [WP#3] Joining the slices | 1 | 7 | 2 | 10 | 8.0 | 14.0 |
+| [WP#4] Testing the slices together, and one release across them | 2 | 1 | 6 | 9 | 7.2 | 12.6 |
+| **Total** | **20** | **11** | **8** | **39** | **31.2** | **54.6** |
+
+| Deduction | From | TL | BE | QA | Expected | Low | High |
+|---|---|---|---|---|---|---|---|
+| The export job, built once | ZETA-4-02/[WP#2] | 1.1 | 8.7 | 2.2 | 12 | 9.6 | 16.8 |
+| **Total** | | **1.1** | **8.7** | **2.2** | **12** | **9.6** | **16.8** |
+
+| Programme | TL | BE | QA | Expected | Low | High |
+|---|---|---|---|---|---|---|
+| Slices | 28 | 88 | 42 | 158 | 129.3 | 215.5 |
+| Own packages | 20 | 11 | 8 | 39 | 31.2 | 54.6 |
+| Less shared work | 1.1 | 8.7 | 2.2 | 12 | 9.6 | 16.8 |
+| **Total** | **46.9** | **90.3** | **47.8** | **185** | **150.9** | **253.3** |
+
+| Slice | Baseline | Drivers | Largest driver |
+|---|---|---|---|
+| ZETA-4-01 | 12 | 21 | ZETA-4-01/[ED#1] 15 |
+| ZETA-4-02 | 16 | 17 | ZETA-4-02/[ED#1] 12 |
+| ZETA-4-03 | 10 | 8 | ZETA-4-03/[ED#1] 8 |
+| **Total** | **38** | | |
+
+| Package | Confidence | Band | Range (hours) | Reason |
+|---|---|---|---|---|
+| [WP#1] | Medium | −20 % / +40 % | 9.6 – 16.8 | as section 5 says |
+| [WP#2] | Medium | −20 % / +40 % | 6.4 – 11.2 | as section 5 says |
+| [WP#3] | Medium | −20 % / +40 % | 8.0 – 14.0 | as section 5 says |
+| [WP#4] | Medium | −20 % / +40 % | 7.2 – 12.6 | as section 5 says |
+| **Total** | | | **31.2 – 54.6** | |
+"""
+OWN_ACME = ("Low", "−45 % / +80 %", """
+[WP#1] Running the programme | 18 | 0 | 0 | 18 | 9.9 | 32.4
+[WP#2] Discovery and design across the slices | 8 | 4 | 0 | 12 | 6.6 | 21.6
+[WP#3] Joining the slices | 2 | 12 | 4 | 18 | 9.9 | 32.4
+[WP#4] Testing the slices together, and one release across them | 2 | 3 | 9 | 14 | 7.7 | 25.2""")
+OWN_OF_TWO = ("Medium", "−20 % / +40 %", """
+[WP#1] Running the programme | 14 | 0 | 0 | 14 | 11.2 | 19.6
+[WP#2] Discovery and design across the slices | 7 | 3 | 0 | 10 | 8.0 | 14.0
+[WP#3] Joining the slices | 1 | 7 | 2 | 10 | 8.0 | 14.0
+[WP#4] Testing the slices together, and one release across them | 2 | 2 | 7 | 11 | 8.8 | 15.4""")
+OWN_ZETA = ("Medium", "−20 % / +40 %", """
+[WP#1] Running the programme | 12 | 0 | 0 | 12 | 9.6 | 16.8
+[WP#2] Discovery and design across the slices | 5 | 3 | 0 | 8 | 6.4 | 11.2
+[WP#3] Joining the slices | 1 | 7 | 2 | 10 | 8.0 | 14.0
+[WP#4] Testing the slices together, and one release across them | 2 | 1 | 6 | 9 | 7.2 | 12.6""")
+ACME = ("ACME-9-01 Invoice intake", "ACME-9-02 Payment run", "ACME-9-03 Supplier report")
+ZETA = ("ZETA-4-01 List export", "ZETA-4-02 Archive export", "ZETA-4-03 Customer portal")
+CHECK, LIST, JOB = "The duplicate check, built once", "The list screen, partly shared", "The export job, built once"
+
+
+def _umbrella_text(names, lines, own, off):
+    """An umbrella as /brd-proposal writes one: its lines and what comes off are what figures prints for the slices, its totals
+    whole tenths added up here. off: [(the words, the slice's key, what --deduct prints of it)]."""
+    def tenths(text):
+        whole, _, part = str(text).partition(".")
+        return int(whole) * 10 + int(part or 0)
+
+    def shown(n, always=False):
+        return "%d.%d" % divmod(n, 10) if n % 10 or always else str(n // 10)
+
+    def cells(row):  # the roles, Expected, Low and High in tenths, as a row prints them: Low and High with their decimal always
+        return [shown(n) for n in row[:-2]] + [shown(n, True) for n in row[-2:]]
+
+    def told(got):
+        return [tenths(x) for x in (*got["roles"].values(), got["expected"], got["low"], got["high"])]
+
+    def added(rows):
+        return [sum(column) for column in zip(*rows)]
+
+    def table(header, rows, total):
+        out.append("")
+        for row in [header, ["---"] * len(header)] + rows + [["**Total**"] + [cell and "**%s**" % cell for cell in total]]:
+            out.append("|%s|" % "|".join(" %s " % cell if cell != "" else " " for cell in row))
+
+    tier = min(line["tier"] for line in lines)
+    out, roles = ["---", "readiness_tier: %d" % tier, "---"], list(lines[0]["roles"])
+    grades = {}
+    for line in lines:
+        for part in line["by_grade"].split(", "):
+            grades[part.split(" ")[0]] = grades.get(part.split(" ")[0], 0) + tenths(part.split(" ")[1])
+    by_grade = ", ".join("%s %s" % (grade, shown(grades[grade])) for grade in ("High", "Medium", "Low") if grade in grades)
+    packages = [line.split(" | ") for line in own[2].strip().split("\n")]
+    three = [added(map(told, lines)), added([tenths(x) for x in row[1:]] for row in packages), added([told(d) for _, _, d in off]) or [0] * (len(roles) + 3)]
+    table(["Slice", *roles, "Expected", "Low", "High", "Hours by grade", "Tier"],
+          [[name] + cells(told(line)) + [line["by_grade"], line["tier"]] for name, line in zip(names, lines)], cells(three[0]) + [by_grade, tier])
+    table(["Package", *roles, "Expected", "Low", "High"], packages, cells(three[1]))
+    if off:
+        table(["Deduction", "From", *roles, "Expected", "Low", "High"], [[words, "%s/%s" % (key, d["from"])] + cells(told(d)) for words, key, d in off], [""] + cells(three[2]))
+    table(["Programme", *roles, "Expected", "Low", "High"], [[name] + cells(row) for name, row in zip(("Slices", "Own packages", "Less shared work"), three)],
+          cells([a + b - c for a, b, c in zip(*three)]))
+    largest = [line["largest_driver"] for line in lines]
+    table(["Slice", "Baseline", "Drivers", "Largest driver"],
+          [[key, line["baseline"], line["drivers"] or "not known", "%s/%s %s" % (key, most["id"], most["hours"]) if most else "not known"]
+           for key, line, most in zip((name.split(" ")[0] for name in names), lines, largest)], [shown(sum(tenths(line["baseline"]) for line in lines)), "", ""])
+    table(["Package", "Confidence", "Band", "Range (hours)", "Reason"], [[row[0][:6], own[0], own[1], "%s – %s" % (row[-2], row[-1]), "as section 5 says"] for row in packages],
+          ["", "", "%s – %s" % tuple(cells(three[1])[-2:]), ""])
+    return "\n".join(out) + "\n"
+
+
+def _figures_u(tmp, text):
+    return _figures(tmp, text, umbrella=True)
+
+
+def _programme_of(got):
+    return " ".join((*got["roles"].values(), got["expected"], got["low"], got["high"], got["baseline"]))
+
+
+LEDGER = """# Coverage ledger
+
+| id | text | disposition | defects | evidence |
+|---|---|---|---|---|
+| [BR#1] | A copy is refused | covered-here | | [CG#5] |
+| [BR#6] | A list is exported | covered-here | [DEF#7] | [CG#6] |
+"""
+
+
+def _priced_brd(tmp, ledgers=True):
+    """(specs, brd, commit) of a BRD whose slices 01 and 02 are priced and merged, 03 left out unpriced, each with a ledger, and its umbrella merged."""
+    specs, brd = _brd(tmp)
+    rec = os.path.join(tmp, "rec.txt")
+    for name in ("PRD-1-01", "PRD-1-02", "PRD-1-03"):
+        _put(os.path.join(brd, name, "prd.md"), "# PRD %s\n" % name)
+        _put(os.path.join(brd, name, "decisions.md"), "# Decisions\n")
+        _put(os.path.join(brd, name, "coverage-ledger.md"), LEDGER)
+    head = _commit(specs)
+    for name in ("PRD-1-01", "PRD-1-02"):
+        _put(os.path.join(brd, name, "proposal.md"), SLICE_A if name == "PRD-1-01" else _slice_text(SLICE_B))
+        _put(rec, record(specs, os.path.join(brd, name), None, [], ref=head))
+        stamp(os.path.join(brd, name, "proposal.md"), rec)
+    head = _commit(specs)
+    block = record(specs, brd, "BRD-1", ["PRD-1-03"], ref=head, included=["PRD-1-01", "PRD-1-02"])
+    if not ledgers:
+        block = re.sub(r"^PRD-1-0\d/coverage-ledger\.md .*\n", "", block, flags=re.M)
+    _put(rec, block)
+    _put(os.path.join(brd, "proposal.md"), UMBRELLA_ACME)
+    stamp(os.path.join(brd, "proposal.md"), rec)
+    return specs, brd, _commit(specs)
+
+
+def case_a_requirement_withdrawn_after_its_slice_was_priced_makes_the_umbrella_out_of_date(tmp):
+    # whichever way the slice's ledger says it: by the defect it rested on, or by the customer's decision, which stands in the slice's register too
+    for n, (cell, decided) in enumerate((("rejected: [DEF#7]", False), ("rejected: PRD-1-01/[CD#9]", True), ("rejected: PRD-1-01/[CD#9]", False))):
+        specs, brd, head = _priced_brd(os.path.join(tmp, str(n)))
+        umbrella, folder = os.path.join(brd, "proposal.md"), os.path.join(brd, "PRD-1-01")
+        priced = os.path.join(folder, "proposal.md")
+        for ref in (None, head):
+            got = check(specs, umbrella, "BRD-1", ref=ref)
+            assert got["current"] is True and got["stale_slices"] == {} and got["included"] == ["PRD-1-01", "PRD-1-02"], (cell, ref, got)
+        before = figures(umbrella, specs=specs, ref=head, umbrella=True), figures(priced, specs=specs, ref=head)
+        _put(os.path.join(folder, "coverage-ledger.md"), _swap(LEDGER, ("| A list is exported | covered-here |", "| A list is exported | %s |" % cell)))
+        if decided:
+            _put(os.path.join(folder, "decisions.md"), "# Decisions\n\n[CD#9] The customer drops the export.\n")
+        assert check(specs, umbrella, "BRD-1", ref=head)["current"] is True, "a withdrawal on no branch"
+        head = _commit(specs)
+        for ref in (None, head):
+            own, got = check(specs, priced, None, ref=ref), check(specs, umbrella, "BRD-1", ref=ref)
+            assert own["current"] is not decided and own["changed"] == (["decisions.md"] if decided else []), (cell, ref, own)
+            assert got["current"] is False and got["changed"] == ["PRD-1-01/coverage-ledger.md"] and got["added"] == got["removed"] == [], (cell, ref, got)
+            assert got["stale_slices"] == ({"PRD-1-01": ["decisions.md changed"]} if decided else {}), (cell, ref, got)
+        # no slice was priced again, so no total has moved
+        assert (figures(umbrella, specs=specs, ref=head, umbrella=True), figures(priced, specs=specs, ref=head)) == before, cell
+
+
+def case_two_groups_over_one_package_take_no_more_than_it_holds(tmp):
+    lines = [_clean(_figures(tmp, text)) for text in (SLICE_A, _slice_text(SLICE_B), _slice_text(SLICE_C))]
+
+    def off(*hours):
+        return _figures(tmp, _slice_text(SLICE_B), deduct=["[WP#3]=%s" % h for h in hours])["deductions"]
+
+    # B's [WP#3] holds 21 hours: a group that takes all of it and one that takes 6 more leave the programme 6 hours below its work
+    _refused(lambda: off("21", "6"), "[WP#3] holds 21 hours, and 27 would come off it")
+    _refused(lambda: off("6", "21"), "[WP#3] holds 21 hours, and 27 would come off it")
+    for words, hours, want in (("The approval screens", "21", "80 155 79 314 223.9 488.7 34"), ("The approval list", "6", "81.4 165 82.6 329 235.9 509.7 34")):
+        got = _figures_u(tmp, _umbrella_text(ACME, lines, OWN_ACME, [(words, "ACME-9-02", off(hours)[0])]))
+        assert _programme_of(_clean(got)) == want, (words, got)
+    # hours no slice has: 90 and 7 off a line of 96, each less than the line by itself
+    whole = {"from": "[WP#2]", "roles": {"TL": "17.8", "BE": "48.8", "QA": "23.4"}, "expected": "90", "low": "72", "high": "126"}
+    rest = {"from": "[WP#3]", "roles": {"TL": "0.7", "BE": "4.6", "QA": "1.7"}, "expected": "7", "low": "5.6", "high": "9.8"}
+    got = _figures_u(tmp, _umbrella_text(ACME, lines, OWN_ACME, [("One", "ACME-9-02", whole), ("Two", "ACME-9-02", rest)]))
+    assert _disagree(got) == [("deductions", "ACME-9-02", "Expected", "97", None)] and "96" in got["mismatches"][0]["what"], got["mismatches"]
+    rest = dict(rest, roles={"TL": "0.6", "BE": "4", "QA": "1.4"}, expected="6")
+    _clean(_figures_u(tmp, _umbrella_text(ACME, lines, OWN_ACME, [("One", "ACME-9-02", whole), ("Two", "ACME-9-02", rest)])))
+
+
+def case_figures_adds_up_the_two_worked_umbrellas(tmp):
+    for text, want, tier in ((UMBRELLA_ACME, "79.6 154.8 80.6 315 226.2 487.7 34", 1), (UMBRELLA_ZETA, "46.9 90.3 47.8 185 150.9 253.3 38", 2)):
+        got = _clean(_figures_u(tmp, text))
+        assert _programme_of(got) == want and list(got["roles"]) == ["TL", "BE", "QA"], got
+        assert got["tier"] == tier and got["deviations"] == [] and got["by_grade"] is got["drivers"] is got["largest_driver"] is None, got
+        assert _figures_u(tmp, text.replace("\n", "\r\n").replace("−", "-").replace(" – ", " - ")) == got
+
+
+def case_figures_of_the_slices_make_the_two_worked_umbrellas(tmp):
+    # from the slices' proposals to the programme's total, each figure taken from what the script prints; want: as worked out by hand
+    s1 = _slice_text(SLICE_S1, bands={"[WP#4]": "−0 % / +0 %"})
+    a, b, c, s2 = SLICE_A, _slice_text(SLICE_B), _slice_text(SLICE_C), _slice_text(SLICE_S2)
+    for names, texts, own, off, want, held in (
+        (ACME, (a, b, c), OWN_ACME, ((CHECK, 1, "[WP#2]=14"), (LIST, 2, "[WP#2]=6")), "79.6 154.8 80.6 315 226.2 487.7 34", UMBRELLA_ACME),
+        (ACME[:2], (a, b), OWN_OF_TWO, ((CHECK, 1, "[WP#2]=14"),), "62.2 123 61.8 247 199.9 347.3 25", None),
+        (ACME, (a, b, c), OWN_ACME, ((LIST, 2, "[WP#2]=6"),), "81.4 164.8 82.8 329 237.4 507.3 34", None),
+        (ACME, (a, b, c), OWN_ACME, (), "82 169 84 335 240.7 518.1 34", None),
+        (ZETA, (s1, s2, _slice_text(SLICE_S3)), OWN_ZETA, ((JOB, 1, "[WP#2]=12"),), "46.9 90.3 47.8 185 150.9 253.3 38", UMBRELLA_ZETA),
+        (ZETA, (s1, s2, _slice_text(SLICE_S3_AGAIN)), OWN_ZETA, ((JOB, 1, "[WP#2]=12"),), "46.9 96.3 47.8 191 155.7 261.7 38", None),
+    ):
+        lines = [_clean(_figures(tmp, text)) for text in texts]
+        text = _umbrella_text(names, lines, own, [(words, names[n].split(" ")[0], _figures(tmp, texts[n], deduct=[option])["deductions"][0]) for words, n, option in off])
+        assert _programme_of(_clean(_figures_u(tmp, text))) == want, (want, _figures_u(tmp, text))
+        if held:  # the very rows the example prints, a decimal of 0 apart
+            rows = [[line.replace(".0 ", " ").replace(".0*", "*") for line in t.split("\n") if line.startswith("| ")] for t in (text, held)]
+            rows = [[row for row in side if "---" not in row] for side in rows]
+            assert rows[0] == rows[1], [pair for pair in zip(*rows) if pair[0] != pair[1]]
+
+
+def case_figures_names_the_one_figure_of_an_umbrella_that_is_wrong(tmp):
+    u, z = UMBRELLA_ACME, UMBRELLA_ZETA
+    total, less = "| **79.6** | **154.8** | **80.6** | **315** | **226.2** | **487.7** |", "| Less shared work | 2.4 | 14.2 | 3.4 | 20 | 14.5 | 30.4 |"
+    deductions = u[u.index("| Deduction |"):u.index("| Programme |")]
+    got = _figures_u(tmp, _swap(u, (total, "| **82** | **169** | **84** | **335** | **240.7** | **518.1** |")))
+    assert _disagree(got) == [("programme", "Total", column, printed, computed) for column, printed, computed in (
+        ("TL", "82", "79.6"), ("BE", "169", "154.8"), ("QA", "84", "80.6"), ("Expected", "335", "315"), ("Low", "240.7", "226.2"), ("High", "518.1", "487.7"))], got["mismatches"]
+    assert got["readable"] is True and got["expected"] == "315", got
+    none = _swap(u, (deductions, ""), (total, "| **82** | **169** | **84** | **335** | **240.7** | **518.1** |"), (less, "| Less shared work | 0 | 0 | 0 | 0 | 0.0 | 0.0 |"))
+    assert _programme_of(_clean(_figures_u(tmp, none))) == "82 169 84 335 240.7 518.1 34"
+    got = _figures_u(tmp, _swap(u, ("| Less shared work | 2.4 |", "| Less shared work | 99 |")))
+    assert _disagree(got) == [("programme", "Less shared work", "TL", "99", "2.4"), ("programme", "Total", "TL", "79.6", None)], got["mismatches"]
+    _clean(_figures_u(tmp, _swap(u, ("| High 45, Medium 75 |", "| High 45, Medium 75, Low 0 |"))))
+    _clean(_figures_u(tmp, _swap(z, ("| 10 | 8 | ZETA-4-03/[ED#1] 8 |", "| 10 | 0 | none |"))))
+    for name, text, want, words in (
+        ("a line's roles", _swap(u, ("| 19 | 52 | 25 | 96 |", "| 19 | 51 | 25 | 96 |"), ("| **52** | **150** |", "| **52** | **149** |"), ("| Slices | 52 | 150 |", "| Slices | 52 | 149 |"),
+                                 (total, total.replace("154.8", "153.8"))), ("slices", "ACME-9-02", "Expected", "96", "95"), "95"),
+        ("a line's range", _swap(u, ("| 76.8 | 134.4 | Medium 96", "| 134.4 | 134.4 | Medium 96"), ("**206.6**", "**264.2**"), ("| 273 | 206.6 |", "| 273 | 264.2 |"),
+                                 (total, total.replace("226.2", "283.8"))), ("slices", "ACME-9-02", "Low", "134.4", None), "above"),
+        ("the lines' total", _swap(u, ("**273** | **206.6**", "**273** | **206.5**")), ("slices", "Total", "Low", "206.5", "206.6"), "206.6"),
+        ("a line's grades", _swap(u, ("| High 45, Medium 75 |", "| High 44, Medium 75 |")), ("slices", "ACME-9-01", "Hours by grade", "High 44, Medium 75", None), "119"),
+        ("the total's grades", _swap(u, ("**High 45, Medium 171, Low 57**", "**High 45, Medium 172, Low 56**")),
+         ("slices", "Total", "Hours by grade", "High 45, Medium 172, Low 56", "High 45, Medium 171, Low 57"), "lines"),
+        ("the total's tier", _swap(u, ("Low 57** | **1** |", "Low 57** | **2** |")), ("slices", "Total", "Tier", "2", "1"), "lowest"),
+        ("the frontmatter's tier", _swap(u, ("1 · Indicative", "2 · Grounded")), ("tier", "frontmatter", "readiness_tier", "2", "1"), "lowest"),
+        ("own packages", _swap(u, ("| Own packages | 30 | 19 | 13 | 62 |", "| Own packages | 30 | 19 | 13 | 63 |"), (total, total.replace("315", "316"))),
+         ("programme", "Own packages", "Expected", "63", "62"), "62"),
+        ("an own package's roles", _swap(u, ("| 2 | 12 | 4 | 18 |", "| 2 | 11 | 4 | 18 |"), ("**30** | **19** | **13**", "**30** | **18** | **13**"), ("| Own packages | 30 | 19 |", "| Own packages | 30 | 18 |"),
+                                         (total, total.replace("154.8", "153.8"))), ("hours", "[WP#3]", "Expected", "18", "17"), "17"),
+        ("an own package's Low", _swap(u, ("| 12 | 6.6 | 21.6 |", "| 12 | 6.5 | 21.6 |"), ("| 6.6 – 21.6 |", "| 6.5 – 21.6 |"), ("**62** | **34.1**", "**62** | **34.0**"), ("**34.1 –", "**34.0 –"),
+                                       ("| 62 | 34.1 |", "| 62 | 34.0 |"), (total, total.replace("226.2", "226.1"))), ("grades", "[WP#2]", "Range (hours)", "6.5", "6.6"), "6.6"),
+        ("a deduction's roles", _swap(u, ("| 1.8 | 10.0 | 2.2 |", "| 1.8 | 9.9 | 2.2 |"), ("**2.4** | **14.2**", "**2.4** | **14.1**"), (less, less.replace("14.2", "14.1")), (total, total.replace("154.8", "154.9"))),
+         ("deductions", CHECK, "Expected", "14", "13.9"), "13.9"),
+        ("a deduction from no slice", _swap(u, ("ACME-9-03/[WP#2]", "ACME-9-07/[WP#2]")), ("deductions", LIST, "From", "ACME-9-07/[WP#2]", None), "ACME-9-07"),
+        ("hours off that no table holds", _swap(none, ("| Less shared work | 0 | 0 | 0 | 0 |", "| Less shared work | 0 | 0 | 0 | 20 |"), ("**335**", "**315**")),
+         ("programme", "Less shared work", "Expected", "20", "0"), "no table"),
+        ("a slice with no baseline", _swap(u, ("| ACME-9-03 | 9 | not known | not known |\n", ""), ("**34** |", "**25** |")), ("baselines", "ACME-9-03", "Slice", None, None), "slices table"),
+        ("a slice with no line", _swap(u, ("| ACME-9-03 | 9 | not known | not known |\n", "| ACME-9-03 | 9 | not known | not known |\n| ACME-9-04 | 1 | 1 | ACME-9-04/[ED#1] 1 |\n"), ("**34** |", "**35** |")),
+         ("slices", "ACME-9-04", "Slice", None, None), "baselines table"),
+        ("the baselines' total", _swap(u, ("**34** |", "**33** |")), ("baselines", "Total", "Baseline", "33", "34"), "34"),
+        ("another slice's driver", _swap(u, ("ACME-9-02/[ED#1] 14", "ACME-9-01/[ED#1] 14")), ("baselines", "ACME-9-02", "Largest driver", "ACME-9-01/[ED#1] 14", None), "another slice"),
+        ("a driver above them all", _swap(u, ("ACME-9-02/[ED#1] 14", "ACME-9-02/[ED#1] 23")), ("baselines", "ACME-9-02", "Largest driver", "ACME-9-02/[ED#1] 23", None), "22"),
+        ("no driver, and hours of them", _swap(u, ("ACME-9-02/[ED#1] 14", "none")), ("baselines", "ACME-9-02", "Largest driver", "none", None), "22"),
+        ("drivers known by half", _swap(u, ("| 9 | not known | not known |", "| 9 | 4 | not known |")), ("baselines", "ACME-9-03", "Largest driver", "not known", None), "says 4"),
+    ):
+        got = _figures_u(tmp, text)
+        assert got["readable"] is True and got["unread"] == [] and _disagree(got) == [want], (name, got["unread"], got["mismatches"])
+        assert words in got["mismatches"][0]["what"], (name, got["mismatches"])
+
+
+def case_figures_names_each_table_of_an_umbrella_it_cannot_read(tmp):
+    u = UMBRELLA_ACME
+    def part(name, after):
+        return u[u.index("| %s |" % name):u.index("| %s |" % after)]
+    for name, text, table, words in (
+        ("no slices", u.replace(part("Slice", "Package"), ""), "slices", ["Hours by grade | Tier |"]),
+        ("a key in small letters", _swap(u, ("| ACME-9-02 Payment", "| acme-9-02 Payment")), "slices", [_line_of(u, "| ACME-9-02 Payment"), "a slice's key"]),
+        ("a folder for a key", _swap(u, ("| ACME-9-02 Payment", "| PRD-ACME-9-02-payment")), "slices", ["a slice's key"]),
+        ("a slice twice", _swap(u, ("| ACME-9-02 Payment", "| ACME-9-01 Payment")), "slices", ["ACME-9-01 stands twice"]),
+        ("grades in another form", _swap(u, ("| High 45, Medium 75 |", "| High 45; Medium 75 |")), "slices", ["Hours by grade", "High 45; Medium 75"]),
+        ("a grade twice", _swap(u, ("| High 45, Medium 75 |", "| Medium 45, Medium 75 |")), "slices", ["Hours by grade", "Medium twice"]),
+        ("a tier in words", _swap(u, ("Medium 96 | 2 |", "Medium 96 | 2 · Grounded |")), "slices", ["Tier", "2 · Grounded"]),
+        ("own packages without grades", u.replace(u[u.index("| Package | Confidence |"):], ""), "grades", ["Confidence"]),
+        ("no programme", u.replace(part("Programme", "Slice | Baseline"), ""), "programme", ["| Programme |"]),
+        ("its rows in another order", _swap(u, ("| Own packages |", "| Less |"), ("| Less shared work |", "| Own packages |"), ("| Less |", "| Less shared work |")), "programme", ["`Slices`, `Own packages`, `Less shared work`"]),
+        ("a row of its own", _swap(u, ("| Less shared work |", "| Reserve | 0 | 0 | 0 | 0 | 0.0 | 0.0 |\n| Less shared work |")), "programme", ["`Slices`, `Own packages`, `Less shared work`"]),
+        ("a row missing", _swap(u, ("| Less shared work | 2.4 | 14.2 | 3.4 | 20 | 14.5 | 30.4 |\n", "")), "programme", ["`Less shared work`"]),
+        ("hours less than nothing", _swap(u, ("| Less shared work | 2.4 |", "| Less shared work | −2.4 |")), "programme", ["−2.4", "no sign"]),
+        ("other roles", _swap(u, ("| Programme | TL | BE | QA |", "| Programme | TL | BE | FE |")), "programme", ["TL, BE, FE", "slices table's TL, BE, QA"]),
+        ("other roles of its own packages", _swap(u, ("| Package | TL | BE | QA |", "| Package | TL | BE | FE |")), "hours", ["slices table's TL, BE, QA"]),
+        ("no baselines", u.replace(part("Slice | Baseline", "Package | Confidence"), ""), "baselines", ["| Slice | Baseline |"]),
+        ("a driver without its slice", _swap(u, ("ACME-9-02/[ED#1] 14", "[ED#1] 14")), "baselines", ["Largest driver", "`[ED#1] 14`"]),
+        ("a total of drivers", _swap(u, ("**34** | | |", "**34** | **53** | |")), "baselines", ["Drivers", "total row"]),
+    ):
+        why = {entry["table"]: entry["why"] for entry in _figures_u(tmp, text)["unread"]}
+        assert _figures_u(tmp, text)["readable"] is False and list(why) == [table], (name, why)
+        for word in words:
+            assert word in why[table], (name, word, why)
+    # what comes off may be missing, so a table of it that cannot be read is named, and the rest is told
+    for name, text, words in (
+        ("a From in another form", _swap(u, ("ACME-9-02/[WP#2]", "ACME-9-02, [WP#2]")), ["From", "ACME-9-02, [WP#2]"]),
+        ("a deduction twice", _swap(u, ("| " + LIST, "| " + CHECK)), [CHECK + " stands twice"]),
+        ("a deduction without words", _swap(u, ("| " + LIST, "|")), ["its first cell is empty"]),
+        ("two tables of them", _swap(u, ("| Programme |", part("Deduction", "Programme") + "| Programme |")), ["2 tables"]),
+        ("a header that comes near", _swap(u, ("| Deduction | From |", "| deduction | from |")), ["comes near it"]),
+        ("a header of another word", _swap(u, ("| Deduction | From |", "| Discount | From |")), None),
+    ):
+        got = _figures_u(tmp, text)
+        if words is None:  # no table of them, then: the programme says that 20 hours come off
+            assert got["unread"] == [] and [m["row"] for m in got["mismatches"]] == ["Less shared work"] * 6, (name, got)
+            continue
+        assert got["readable"] is True and [entry["table"] for entry in got["unread"]] == ["deductions"] and got["expected"] == "315", (name, got)
+        assert all(word in got["unread"][0]["why"] for word in words) and got["mismatches"] == [], (name, got)
+    # told as what it is not
+    assert list(_unread_tables(_figures_u(tmp, SLICE_A))) == ["slices", "programme", "baselines"]
+    assert _unread_tables(_figures(tmp, u)) == ["baseline", "weeks"] and _unread_tables(_figures(tmp, UMBRELLA_ZETA)) == ["baseline", "drivers", "weeks"]
+
+
+def _unread_tables(got):
+    assert got["readable"] is False, got
+    return [entry["table"] for entry in got["unread"]]
+
+
+def case_an_umbrella_records_and_lands_every_slices_ledger(tmp):
+    specs, brd, head = _priced_brd(tmp)
+    walk = (["PRD-1-03"], ["PRD-1-01", "PRD-1-02"])
+    held = [name + "/coverage-ledger.md" for name in ("PRD-1-01", "PRD-1-02", "PRD-1-03")]
+    block = record(specs, brd, "BRD-1", walk[0], ref=head, included=walk[1])
+    entries = _entries(block, umbrella=True)
+    assert block == record(specs, brd, "BRD-1", walk[0]), "the disk and the commit disagree"
+    for name in held:
+        assert entries[name] == _at(specs, head, "specifications/BRD-1/" + name), (name, sorted(entries))
+    into = os.path.join(tmp, "landed")
+    out = land(specs, brd, "BRD-1", walk[0], head, into, included=walk[1])
+    assert all("specifications/BRD-1/" + name in out["landed"] and _read(os.path.join(into, name)) == LEDGER for name in held), out
+    assert "coverage-ledger.md" not in _entries(record(specs, os.path.join(brd, "PRD-1-01"), None, [], ref=head)), "a slice's own set holds none"
+    # the ledger of a slice left out counts as well: its row says what became of the requirement
+    _put(os.path.join(brd, held[2]), LEDGER.replace("covered-here", "deferred-to: PRD-1-03"))
+    out = land(specs, brd, "BRD-1", walk[0], head, into, included=walk[1])
+    assert out["differs"] == ["specifications/BRD-1/" + held[2]], out
+    head = _commit(specs)
+    for ref in (None, head):
+        got = check(specs, os.path.join(brd, "proposal.md"), "BRD-1", ref=ref)
+        assert got["current"] is False and got["changed"] == [held[2]] and got["stale_slices"] == {}, (ref, got)
+    os.remove(os.path.join(brd, held[1]))
+    assert check(specs, os.path.join(brd, "proposal.md"), "BRD-1")["removed"] == [held[1]]
+    # an umbrella of an earlier release holds no ledger of a slice
+    specs, brd, head = _priced_brd(os.path.join(tmp, "earlier"), ledgers=False)
+    for ref in (None, head):
+        got = check(specs, os.path.join(brd, "proposal.md"), "BRD-1", ref=ref)
+        assert got["current"] is False and got["added"] == held and got["changed"] == got["removed"] == [], (ref, got)
+
+
+def case_a_slice_priced_again_and_not_merged_is_read_in_its_own_copy(tmp):
+    specs, brd, _ = _priced_brd(tmp)
+    folder = os.path.join(brd, "PRD-1-01")
+    prop, rec = os.path.join(folder, "proposal.md"), os.path.join(tmp, "rec.txt")
+    good = _read(prop)
+    _put(prop, _swap(good, ("| **Total** | | | | **31** |", "| | **All drivers** | | | **31** |")))
+    _put(os.path.join(folder, "decisions.md"), "# Decided since\n")
+    head = _commit(specs)
+    _put(rec, record(specs, folder, None, [], ref=head))
+    _put(prop, good)
+    stamp(prop, rec)
+    got = check(specs, prop, None, ref=head)
+    assert got["current"] is False and got["working_copy"] == "current", got
+    assert _unread_tables(figures(prop, specs=specs, ref=head)) == ["drivers"] and _clean(figures(prop))["drivers"] == "31"
+
+
+def case_no_umbrella_is_recorded_over_no_slice(tmp):
+    specs, brd = _brd(tmp)
+    head, every = _commit(specs), ["PRD-1-01", "PRD-1-02", "PRD-1-03"]
+    into = os.path.join(tmp, "x")
+    for ref in (None, head):
+        _refused(lambda: record(specs, brd, "BRD-1", every, ref=ref, included=[]), "no slice is included")
+    _refused(lambda: land(specs, brd, "BRD-1", every, head, into, included=[]), "no slice is included")
+    me = [sys.executable, os.path.abspath(__file__)]
+    for args in (["record", "--ref", head], ["land", "--ref", head, "--into", into]):
+        r = subprocess.run(me + args + ["--specs", specs, "--folder", brd, "--brd-key", "BRD-1", "--included", "", "--excluded", ",".join(every)], capture_output=True, text=True)
+        assert r.returncode == 2 and r.stderr.startswith("proposal-record: no slice is included") and not r.stdout, r
+    assert not os.path.exists(into)
+    assert settle(specs, brd, "BRD-7", head) == {"commit": head, "slices": []}, "a BRD with no slice yet"
 
 
 def selftest():
@@ -2489,9 +2932,9 @@ def umbrella_inputs(specs, folder, brd_key, unpriced=()):
                 if key != PROFILE_TOKEN:
                     out[name + "/" + key] = path
         out[name + "/brd-link.md"] = os.path.join(folder, name, "brd-link.md")
-        proposal = os.path.join(folder, name, "proposal.md")
-        if _plain_file(proposal):
-            out[name + "/proposal.md"] = proposal
+        for held in ("proposal.md", "coverage-ledger.md"):  # the ledger: what the slice did with each requirement it took
+            if _plain_file(os.path.join(folder, name, held)):
+                out[name + "/" + held] = os.path.join(folder, name, held)
     for name in ("coverage-ledger.md", "code-defect-log.md"):
         path = os.path.join(folder, name)
         if _plain_file(path):
@@ -2814,8 +3257,9 @@ def _ref_umbrella(tree, brd_key, unpriced):
         if name in unpriced:
             out.update(_ref_slice(tree, name + "/"))
         out[name + "/brd-link.md"] = tree.files[name + "/brd-link.md"]
-        if name + "/proposal.md" in tree.files:
-            out[name + "/proposal.md"] = tree.files[name + "/proposal.md"]
+        for held in ("proposal.md", "coverage-ledger.md"):
+            if name + "/" + held in tree.files:
+                out[name + "/" + held] = tree.files[name + "/" + held]
     for path, oid in tree.files.items():
         if path in ("coverage-ledger.md", "code-defect-log.md") or _ref_kind(path) in ("grounding", "self-review"):
             out[path] = oid
@@ -2978,6 +3422,8 @@ def _slice_sets(brd_key, excluded, included):
         raise Unrunnable("--excluded needs --brd-key: only an umbrella excludes slices")
     if included is not None and not brd_key:
         raise Unrunnable("--included needs --brd-key: only an umbrella includes slices")
+    if included is not None and not included:
+        raise Unrunnable("no slice is included: an umbrella of none has nothing to price")
 
 
 def record(specs, folder, brd_key, excluded, baseline=None, ref=None, included=None):
@@ -3357,6 +3803,16 @@ TABLES = {
     "grades": (("Package", "Confidence", "Band", "Range (hours)", "Reason"), ()),
     "weeks": (("Week", "Packages"), ("Hours",)),
 }
+SUMS = ("Expected", "Low", "High")
+UMBRELLA = {  # an umbrella's own packages and their grades stand as a slice's do
+    "slices": (("Slice",), SUMS + ("Hours by grade", "Tier")),
+    "hours": TABLES["hours"],
+    "grades": TABLES["grades"],
+    "deductions": (("Deduction", "From"), SUMS),
+    "programme": (("Programme",), SUMS),
+    "baselines": (("Slice", "Baseline", "Drivers", "Largest driver"), ()),
+}
+PROGRAMME = (("Slices", "slices"), ("Own packages", "hours"), ("Less shared work", "deductions"))  # its rows, and the table each adds up
 TIERS = ("Indicative", "Grounded", "Architected", "Specified")
 BANDS = {"High": (15, 30), "Medium": (20, 40), "Low": (45, 80)}  # proposal-format section 6: each grade's own band, below and above
 FLOORS = {"High": (15, 30), "Medium": (15, 30), "Low": (20, 40)}  # the band of the grade one step above, and High's own
@@ -3368,6 +3824,12 @@ RANGE_RE = re.compile("(%s) [–-] (%s)" % (FIGURE, FIGURE))
 FTE_RE = re.compile(r"(%s) \(((?:0|[1-9][0-9]{0,3})\.[0-9]{2}) FTE\)|(0)" % FIGURE)
 PARTS_RE = re.compile(r"\[WP#[1-9][0-9]{0,5}\] %s(?:, \[WP#[1-9][0-9]{0,5}\] %s)*" % (FIGURE, FIGURE))
 WEEK_RE = re.compile(r"[1-9][0-9]{0,3}")
+KEY = r"[A-Z][A-Z0-9_]*(?:-[0-9]+)+"  # workflows-core:addressing section 1
+SLICE_RE = re.compile("(%s)(?: .*)?" % KEY)
+GRADED_RE = re.compile("(?:(?:High|Medium|Low) %s(?:, (?:High|Medium|Low) %s)*)?" % (FIGURE, FIGURE))
+FROM_RE = re.compile(r"(%s)/\[WP#[1-9][0-9]{0,5}\]" % KEY)
+DRIVEN_RE = re.compile("(%s)|not known" % FIGURE)
+LARGEST_RE = re.compile(r"(%s)/\[ED#[1-9][0-9]{0,5}\] (%s)|none|not known" % (KEY, FIGURE))
 ROLE_RE = re.compile(r"\w[\w .&/+-]*")
 BOLD_RE = re.compile(r"\*\*(?=\S)([^*]+)(?<=\S)\*\*")
 BARE_BAR_RE = re.compile(r"(?<!\\)(?:\\\\)*\|")  # behind no backslash, or behind as many as escape each other: a page ends the cell there
@@ -3395,12 +3857,16 @@ class _Missing(_Unread):
     """No table a reader sees has the header, or one that comes near it."""
 
 
-def _shown(text, most=80):
-    """A text of the file as a message quotes it: on one line, cut where it is long, each character a reader would not see named."""
+def _clear(text, most=80):
+    """A text of the file as it may be printed: on one line, cut where it is long, each character a reader would not see named."""
     def seen(c):
         kind = unicodedata.category(c)
         return "<U+%04X>" % ord(c) if kind[0] == "C" or kind in ("Zl", "Zp") or kind == "Zs" and c != " " or UNSEEN_RE.match(c) else "'" if c == "`" else c
-    return "`%s`" % ("".join(map(seen, text[:most])) + ("…" if len(text) > most else ""))
+    return "".join(map(seen, text[:most])) + ("…" if len(text) > most else "")
+
+
+def _shown(text, most=80):
+    return "`%s`" % _clear(text, most)
 
 
 def _bare(cell):
@@ -3437,9 +3903,9 @@ def _like(name):
     return "".join(c for c in name.casefold() if c.isalnum())
 
 
-def _kind(names, near=False):
-    """Which of TABLES a header row is, or None; with near, which it comes near to, its letters and digits alone compared."""
-    for kind, (head, tail) in TABLES.items():
+def _kind(names, known, near=False):
+    """Which of the known tables a header row is, or None; with near, which it comes near to, its letters and digits alone compared."""
+    for kind, (head, tail) in known.items():
         fixed, roles = names[:len(head)] + names[len(names) - len(tail):], names[len(head):len(names) - len(tail)]
         if bool(roles) != bool(tail) or len(names) < len(head) + len(tail):
             continue
@@ -3449,8 +3915,8 @@ def _kind(names, near=False):
     return None
 
 
-def _header(kind):
-    head, tail = TABLES[kind]
+def _header(columns):
+    head, tail = columns
     return "`| %s |`" % " | ".join(head + (("<each role, in capitals>",) + tail if tail else ()))
 
 
@@ -3483,8 +3949,8 @@ def _hidden_in(lines, start):
     return out
 
 
-def _tables(lines, start):
-    """{kind: a _Table in its fixed form, or an _Unread} for each of TABLES, of the lines after the frontmatter."""
+def _tables(lines, start, known):
+    """{kind: a _Table in its fixed form, or an _Unread} for each of the known tables, of the lines after the frontmatter."""
     def width(n):  # of the header a line would be: how many columns, none where text stands after the last
         _, cells, rest = LE._split(lines[n][0])
         return 0 if rest.strip(" \t") else len(cells)
@@ -3510,17 +3976,17 @@ def _tables(lines, start):
         found.append((at, names, end, why))
         i = end
     out = {}
-    for kind in TABLES:
-        same = [entry for entry in found if entry[3] is None and _kind(entry[1]) == kind]
+    for kind, columns in known.items():
+        same = [entry for entry in found if entry[3] is None and _kind(entry[1], known) == kind]
         if len(same) == 1:
             at, names, end, _ = same[0]
-            out[kind] = _Table(kind, names, lines, at, end, hidden)
+            out[kind] = _Table(kind, columns, names, lines, at, end, hidden)
         elif same:
             out[kind] = _Unread("%d tables have the header %s, the first at line %d and line %d: the document is to hold one"
-                                % (len(same), _header(kind), same[0][0] + 1, same[1][0] + 1))
+                                % (len(same), _header(columns), same[0][0] + 1, same[1][0] + 1))
         else:
-            near = next((entry for entry in found if _kind(entry[1], near=True) == kind), None)
-            out[kind] = (_Unread if near and not near[3] else _Missing)("no table has the header %s%s" % (_header(kind), "" if near is None else
+            near = next((entry for entry in found if _kind(entry[1], known, near=True) == kind), None)
+            out[kind] = (_Unread if near and not near[3] else _Missing)("no table has the header %s%s" % (_header(columns), "" if near is None else
                 "; the one at line %d %s" % (near[0] + 1, near[3] or "comes near it: " + _shown("| %s |" % " | ".join(near[1]), 200))))
     return out
 
@@ -3529,8 +3995,8 @@ class _Table:
     """A table of the fixed form: its rows and its total row, each (line number, {column: cell}). What is not in the form is
     kept in faults, and settle() raises them all as one _Unread."""
 
-    def __init__(self, kind, names, lines, at, end, hidden):
-        head, tail = TABLES[kind]
+    def __init__(self, kind, columns, names, lines, at, end, hidden):
+        head, tail = columns
         self.names, self.roles = names, names[len(head):len(names) - len(tail)]
         self.rows, self.total, self.faults, self.at, self.span = [], None, [], {}, (at + 1, end)
         for role in sorted({role for role in self.roles if self.roles.count(role) > 1}):
@@ -3574,6 +4040,10 @@ class _Table:
         m = self.cell(row, column, FIGURE_RE, A_FIGURE)
         return m and _figure(m.group(1))
 
+    def figures(self, row):
+        """{column: figure} of the roles, Expected, Low and High."""
+        return {column: self.figure(row, column) for column in self.roles + SUMS}
+
     def empty(self, row, columns, why):
         for column in columns:
             text = _bare(row[1][column])
@@ -3582,17 +4052,21 @@ class _Table:
 
     def named(self, row, kind):
         """(the [WP#n] or [ED#n] a row opens with, whether it reads Withdrawn); None and a fault where it opens with none."""
+        m = self.first(row, re.compile(r"(\[%s#[1-9][0-9]{0,5}\])(?: (.*))?" % kind), "a `[%s#n]`" % kind)
+        return m and (m.group(1), _gone(m.group(2) or ""))
+
+    def first(self, row, pattern, form):
+        """The match of a row's first cell with what a row of the table opens with, its first group once in the table; None and a fault otherwise."""
         text = _bare(row[1][self.names[0]])
-        m = re.fullmatch(r"(\[%s#[1-9][0-9]{0,5}\])(?: (.*))?" % kind, text)
+        m = pattern.fullmatch(text)
         if m is None:
-            self.faults.append("the row at line %d opens neither with a `[%s#n]` nor with `%s`: its first cell %s"
-                               % (row[0], kind, TOTAL, "reads " + _shown(text) if text else "is empty"))
-            return None
-        return self.once(row, m.group(1)) and (m.group(1), _gone(m.group(2) or ""))
+            self.faults.append("the row at line %d opens neither with %s nor with `%s`: its first cell %s"
+                               % (row[0], form, TOTAL, "reads " + _shown(text) if text else "is empty"))
+        return m if m and self.once(row, m.group(1)) else None
 
     def once(self, row, name, word=""):
         if name in self.at:
-            self.faults.append("%s%s stands twice, at lines %d and %d" % (word, name, self.at[name], row[0]))
+            self.faults.append("%s%s stands twice, at lines %d and %d" % (word, _clear(name), self.at[name], row[0]))
             return None
         self.at[name] = row[0]
         return name
@@ -3692,6 +4166,73 @@ def _read_weeks(table):
     return rows, total
 
 
+def _read_slices(table):
+    """({the slice's key: ({column: figure}, its hours by grade as printed, the same as {grade: hours}, its tier)}, the total row's the same)"""
+    def line(row):
+        m, grades = table.cell(row, "Hours by grade", GRADED_RE, "it is written `High 45, Medium 75`, and " + A_FIGURE), {}
+        for part in m.group().split(", ") if m and m.group() else ():
+            grade, hours = part.split(" ")
+            if grade in grades:
+                table.faults.append("the Hours by grade cell at line %d names %s twice" % (row[0], grade))
+            grades[grade] = decimal.Decimal(hours)
+        tier = table.cell(row, "Tier", re.compile("[1-4]"), "a tier is 1, 2, 3 or 4")
+        return table.figures(row), m and m.group(), grades, tier and int(tier.group())
+
+    rows = {}
+    for row in table.rows:
+        m = table.first(row, SLICE_RE, "a slice's key, such as `ACME-9-01`,")
+        if m:
+            rows[m.group(1)] = line(row)
+    total = table.total and line(table.total)
+    table.settle()
+    return rows, total
+
+
+def _read_deductions(table):
+    """({the words of the row's first cell: ({column: figure}, its From as printed, the key in that)}, the total row's {column: figure})"""
+    rows = {}
+    for row in table.rows:
+        name = table.first(row, re.compile("(.+)"), "the words of what is shared")
+        m = table.cell(row, "From", FROM_RE, "it is written `<the slice's key>/[WP#n]`")
+        if name:
+            rows[name.group(1)] = (table.figures(row), m and m.group(), m and m.group(1))
+    total = table.total and table.figures(table.total)
+    table.settle()
+    return rows, total
+
+
+def _read_programme(table):
+    """([the {column: figure} of each of its three rows], the total row's)"""
+    names = [_bare(row[1]["Programme"]) for row in table.rows]
+    if names != [name for name, _ in PROGRAMME]:
+        table.faults.append("the rows above its total open with %s; they are to be %s, in that order" % (
+            ", ".join(map(_shown, names[:4])) or "nothing", ", ".join("`%s`" % name for name, _ in PROGRAMME)))
+    rows = [table.figures(row) for row in table.rows]
+    total = table.total and table.figures(table.total)
+    table.settle()
+    return rows, total
+
+
+def _read_baselines(table):
+    """({the slice's key: (its baseline, its drivers' total or None, its Largest driver as printed, the key and the hours in that)}, the total)"""
+    rows = {}
+    for row in table.rows:
+        key, baseline = table.first(row, SLICE_RE, "a slice's key, such as `ACME-9-01`,"), table.figure(row, "Baseline")
+        given = table.cell(row, "Drivers", DRIVEN_RE, "it is `not known` at tier 1, and else " + A_FIGURE)
+        most = table.cell(row, "Largest driver", LARGEST_RE, "it is written `<the slice's key>/[ED#n] <hours>`, or `none` or `not known`")
+        if key and given and most:
+            rows[key.group(1)] = (baseline, given.group(1) and _figure(given.group(1)), most.group(), most.group(1), most.group(2) and _figure(most.group(2)))
+    if table.total:
+        table.empty(table.total, ("Drivers", "Largest driver"), "a total row gives the baselines alone")
+    total = table.total and table.figure(table.total, "Baseline")
+    table.settle()
+    return rows, total
+
+
+READERS = {"baseline": _read_baseline, "drivers": _read_drivers, "hours": _read_hours, "grades": _read_grades, "weeks": _read_weeks,
+           "slices": _read_slices, "deductions": _read_deductions, "programme": _read_programme, "baselines": _read_baselines}
+
+
 def _tier(lines):
     """(the frontmatter's readiness_tier or an _Unread, the index of the first line after the frontmatter)"""
     if not lines or lines[0][0].lstrip("\ufeff").rstrip() != "---":
@@ -3716,7 +4257,7 @@ class _Check:
         self.mismatches, self.deviations = [], []
 
     def off(self, table, row, column, printed, computed, what):
-        self.mismatches.append({"table": table, "row": row, "column": column, "printed": printed, "computed": computed, "what": what})
+        self.mismatches.append({"table": table, "row": _clear(row), "column": column, "printed": printed, "computed": computed, "what": what})
 
     def total(self, table, column, printed, above, what="the figures above it add to %s"):
         value = _add(figure.value for figure in above)
@@ -3726,14 +4267,20 @@ class _Check:
     def baseline(self, rows, total):
         self.total("baseline", "Hours", total, rows)
 
-    def hours(self, rows, total, roles):
+    def hours(self, rows, total, roles, table="hours"):
         live = {name: row for name, row in rows.items() if row}
         for name, row in live.items():
             value = _add(row[role].value for role in roles)
             if row["Expected"].value != value:
-                self.off("hours", name, "Expected", row["Expected"].text, _num(value), "the hours of its roles add to %s" % _num(value))
-        for column in roles + ("Expected", "Low", "High"):
-            self.total("hours", column, total[column], [row[column] for row in live.values()])
+                self.off(table, name, "Expected", row["Expected"].text, _num(value), "the hours of its roles add to %s" % _num(value))
+        for column in roles + SUMS:
+            self.total(table, column, total[column], [row[column] for row in live.values()])
+
+    def order(self, table, name, row, column):
+        """That a Low is not above its Expected, or a High below it, where no band says what it ought to be."""
+        value, expected = row[column].value, row["Expected"]
+        if value > expected.value if column == "Low" else value < expected.value:
+            self.off(table, name, column, row[column].text, None, "it is %s the Expected hours, %s" % ("above" if column == "Low" else "below", expected.text))
 
     def drivers(self, rows, total, tier, packages):
         live, given = {name: row for name, row in rows.items() if row}, {}
@@ -3777,9 +4324,7 @@ class _Check:
                              "it is withdrawn in the %s table alone" % ("grades" if row else "hours"))
             for end, column in enumerate(("Low", "High")) if row else ():
                 if graded is None:
-                    if (row[column].value > row["Expected"].value) if end == 0 else (row[column].value < row["Expected"].value):
-                        self.off("hours", name, column, row[column].text, None, "it is %s the Expected hours, %s" % (
-                            "above" if end == 0 else "below", row["Expected"].text))
+                    self.order("hours", name, row, column)
                     continue
                 exact = row["Expected"].value * (100 + (graded[1][end] if end else -graded[1][end])) / 100
                 says = "%s hours at %s%s %% give " % (row["Expected"].text, "+" if end else "−", _num(graded[1][end]))
@@ -3819,6 +4364,72 @@ class _Check:
             self.total("weeks", "Hours", total["Hours"], [hours for _, hours in rows.values()])
 
 
+    def slices(self, rows, total, roles, tier):
+        self.hours({key: row[0] for key, row in rows.items()}, total[0], roles, "slices")
+        apart, graded = False, {}
+        for key, (row, printed, grades, _) in rows.items():
+            for column in ("Low", "High"):
+                self.order("slices", key, row, column)
+            value = _add(grades.values())
+            if value != row["Expected"].value:
+                apart = True
+                self.off("slices", key, "Hours by grade", printed, None, "its grades add to %s hours, and the line is %s" % (_num(value), row["Expected"].text))
+            for grade, hours in grades.items():
+                graded[grade] = graded.get(grade, 0) + hours
+        if not apart and any(total[2].get(grade, 0) != graded.get(grade, 0) for grade in BANDS):  # a line that is wrong is put right first
+            value = ", ".join("%s %s" % (grade, _num(graded[grade])) for grade in BANDS if grade in graded)
+            self.off("slices", "Total", "Hours by grade", total[1], value, "the lines above it add to %s" % value)
+        lowest = min(row[3] for row in rows.values())
+        for table, row, column, printed in (("slices", "Total", "Tier", total[3]), ("tier", "frontmatter", "readiness_tier", tier)):
+            if printed not in (None, lowest):
+                self.off(table, row, column, str(printed), str(lowest), "the lowest tier of the lines is %d" % lowest)
+
+    def deductions(self, rows, total, roles, lines):
+        self.hours({name: row[0] for name, row in rows.items()}, total, roles, "deductions")
+        taken = {}
+        for name, (row, printed, key) in rows.items():
+            for column in ("Low", "High"):
+                self.order("deductions", name, row, column)
+            if lines is not None and key not in lines:
+                self.off("deductions", name, "From", printed, None, "the slices table holds no %s" % key)
+            taken[key] = taken.get(key, 0) + row["Expected"].value
+        for key, hours in taken.items():
+            if lines is not None and key in lines and hours > lines[key][0]["Expected"].value:
+                self.off("deductions", key, "Expected", _num(hours), None, "%s hours come off %s, whose line is %s" % (_num(hours), key, lines[key][0]["Expected"].text))
+
+    def programme(self, rows, total, columns, above):
+        """above: {table: the rows a row of the programme adds up, [] where the document has no such table}, less those that could not be read."""
+        for (name, table), row in zip(PROGRAMME, rows):
+            for column in columns if table in above else ():
+                value = _add(line[column].value for line in above[table])
+                if row[column].value != value:
+                    self.off("programme", name, column, row[column].text, _num(value),
+                             "the rows of the %s table add to %s" % (table, _num(value)) if above[table] else "no table says that anything comes off")
+        for column in columns:
+            slices_in, own, less = (row[column] for row in rows)
+            value = slices_in.value + own.value - less.value
+            if total[column].value != value:
+                self.off("programme", "Total", column, total[column].text, None if value < 0 else _num(value),
+                         "%s and %s less %s are %s" % (slices_in.text, own.text, less.text, _num(value)))
+
+    def baselines(self, rows, total, lines):
+        for key, (_, drivers, printed, whose, most) in rows.items():
+            says = None
+            if (drivers is None) != (printed == "not known"):
+                says = "the Drivers cell says %s" % (drivers.text if drivers else "not known")
+            elif whose and whose != key:
+                says = "it is a driver of another slice"
+            elif drivers and (most.value > drivers.value if most else drivers.value > 0):
+                says = "all its drivers are %s hours" % drivers.text
+            if says:
+                self.off("baselines", key, "Largest driver", printed, None, says)
+        for key in dict.fromkeys([*lines, *rows]) if lines is not None else ():
+            if (key in lines) != (key in rows):
+                self.off("baselines" if key in lines else "slices", key, "Slice", None, None,
+                         "the %s table holds it, and this table does not" % ("slices" if key in lines else "baselines"))
+        self.total("baselines", "Baseline", total, [row[0] for row in rows.values()])
+
+
 def _asked_off(options):
     """[([WP#n], hours)] for the --deduct options."""
     out = []
@@ -3852,13 +4463,17 @@ def _deductions(asked, packages, roles):
     return out
 
 
-def figures(proposal, specs=None, ref=None, hours_per_week=None, deduct=()):
-    """What the tables of a slice's proposal add up to, and every figure in them that disagrees (proposal-format section 4.1)."""
+def figures(proposal, specs=None, ref=None, hours_per_week=None, deduct=(), umbrella=False):
+    """What the tables of a proposal, a slice's or an umbrella's, add up to, and every figure in them that disagrees (proposal-format
+    sections 4.1 and 14)."""
     asked, week, commit = _asked_off(deduct), None, None
     if hours_per_week is not None:
         if not re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,2})?", hours_per_week) or not decimal.Decimal(hours_per_week):
             raise Unrunnable("--hours-per-week %s is not a number of hours above 0" % _shown(hours_per_week))
         week = decimal.Decimal(hours_per_week)
+    if umbrella and (asked or week):
+        raise Unrunnable("--umbrella takes no %s: %s" % (("--deduct", "what comes off a package is worked out on its slice's proposal") if asked
+                                                         else ("--hours-per-week", "no table of an umbrella's weeks is read")))
     if ref is not None and specs is None:
         raise Unrunnable("--ref needs --specs: the root of the repository whose commit it names")
     out = {"readable": False, "unread": [], "mismatches": [], "deviations": []}
@@ -3874,30 +4489,45 @@ def figures(proposal, specs=None, ref=None, hours_per_week=None, deduct=()):
         return {**out, "unread": [{"table": "proposal", "why": why}]}
     lines = LE._lines(held[2])
     tier, start = _tier(lines)
-    tables, read = _tables(lines, start), {}
-    if tier == 1 and isinstance(tables["drivers"], _Missing):
-        del tables["drivers"]
+    tables = _tables(lines, start, UMBRELLA if umbrella else TABLES)
+    # what the document may do without: at tier 1 no driver is known, and of an umbrella nothing need come off
+    for kind in [kind for kind in ("drivers", "deductions") if isinstance(tables.get(kind), _Missing) and (kind == "deductions" or tier == 1)]:
+        del tables[kind]
     if isinstance(tier, _Unread):
         out["unread"].append({"table": "tier", "why": str(tier)})
         tier = None
-    for kind, reader in (("baseline", _read_baseline), ("drivers", _read_drivers), ("hours", _read_hours), ("grades", _read_grades), ("weeks", _read_weeks)):
-        if kind not in tables:
-            continue
+    read = _read_tables(tables, out["unread"])
+    out["readable"] = all(entry["table"] in ("weeks", "deductions") for entry in out["unread"])
+    out["tier"], found = tier, _Check()
+    if umbrella:
+        _umbrella_figures(out, found, tier, tables, read)
+    else:
+        _slice_figures(out, found, tier, tables, read, week, asked)
+    out.update(mismatches=found.mismatches, deviations=found.deviations)
+    return out
+
+
+def _read_tables(tables, unread):
+    """{kind: what its reader makes of it} for each table that is in its form, and holds the roles of the first one read that has any."""
+    read, roles = {}, None
+    for kind, table in tables.items():
         try:
-            if isinstance(tables[kind], _Unread):
-                raise tables[kind]
-            read[kind] = reader(tables[kind])
-            if kind == "weeks" and "hours" in read and sorted(tables[kind].roles) != sorted(tables["hours"].roles):
-                del read[kind]
-                raise _Unread("its roles are %s, and the hours table's %s" % (", ".join(tables[kind].roles), ", ".join(tables["hours"].roles)))
+            if isinstance(table, _Unread):
+                raise table
+            got = READERS[kind](table)
+            if table.roles and roles and sorted(table.roles) != sorted(roles[1]):
+                raise _Unread("its roles are %s, and the %s table's %s" % (", ".join(table.roles), roles[0], ", ".join(roles[1])))
+            read[kind], roles = got, roles or table.roles and (kind, table.roles)
         except _Unread as e:
-            out["unread"].append({"table": kind, "why": str(e)})
-    out["readable"] = all(entry["table"] == "weeks" for entry in out["unread"])
+            unread.append({"table": kind, "why": str(e)})
+    return read
+
+
+def _slice_figures(out, found, tier, tables, read, week, asked):
     packages, grades = read.get("hours", (None,))[0], read.get("grades", (None,))[0]
     if asked and (packages is None or grades is None):
         name = "hours" if packages is None else "grades"
         raise Unrunnable("--deduct: the %s table cannot be read: %s" % (name, next(e["why"] for e in out["unread"] if e["table"] == name)))
-    found = _Check()
     if "baseline" in read:
         found.baseline(*read["baseline"])
         out["baseline"] = _num(_add(figure.value for figure in read["baseline"][0]))
@@ -3914,7 +4544,7 @@ def figures(proposal, specs=None, ref=None, hours_per_week=None, deduct=()):
         found.hours(*read["hours"], roles)
         live = {name: row for name, row in packages.items() if row}
         out["roles"] = {role: _num(_add(row[role].value for row in live.values())) for role in roles}
-        for column in ("Expected", "Low", "High"):
+        for column in SUMS:
             out[column.lower()] = _num(_add(row[column].value for row in live.values()))
         # with a package in one table alone, no sum by grade would hold every hour
         if grades is not None and set(live) == {name for name, row in grades.items() if row}:
@@ -3925,10 +4555,35 @@ def figures(proposal, specs=None, ref=None, hours_per_week=None, deduct=()):
         found.grades(*read["grades"])
     if "weeks" in read:
         found.weeks(*read["weeks"], tables["weeks"].roles, packages, week)
-    out.update(mismatches=found.mismatches, deviations=found.deviations, tier=tier)
     if asked:
         out["deductions"] = _deductions(asked, packages, tables["hours"].roles)
-    return out
+
+
+def _umbrella_figures(out, found, tier, tables, read):
+    lines, above = read.get("slices", (None,))[0], {}
+    if lines is not None:
+        found.slices(*read["slices"], tables["slices"].roles, tier)
+        above["slices"] = [row[0] for row in lines.values()]
+    if "hours" in read:
+        found.hours(*read["hours"], tables["hours"].roles)
+        above["hours"] = [row for row in read["hours"][0].values() if row]
+    found.ranges(read.get("hours", (None,))[0], read.get("grades", (None,))[0])
+    if "grades" in read:
+        found.grades(*read["grades"])
+    if "deductions" in read:
+        found.deductions(*read["deductions"], tables["deductions"].roles, lines)
+    if "deductions" in read or "deductions" not in tables:
+        above["deductions"] = [row[0] for row in read.get("deductions", ({},))[0].values()]
+    if "programme" in read:
+        (first, second, third), total = read["programme"]
+        roles = tables["programme"].roles
+        found.programme(*read["programme"], roles + SUMS, above)
+        value = {column: _num(first[column].value + second[column].value - third[column].value) for column in roles + SUMS}
+        out["roles"] = {role: value[role] for role in roles}
+        out.update({column.lower(): value[column] for column in SUMS})
+    if "baselines" in read:
+        found.baselines(*read["baselines"], lines)
+        out["baseline"] = _num(_add(row[0].value for row in read["baselines"][0].values()))
 
 
 # ---- the command line ----
@@ -3985,6 +4640,7 @@ def main(argv):
     fig.add_argument("--proposal", required=True)
     fig.add_argument("--specs")
     fig.add_argument("--ref")
+    fig.add_argument("--umbrella", action="store_true")
     fig.add_argument("--hours-per-week")
     fig.add_argument("--deduct", action="append", default=[], metavar="'[WP#n]=<hours>'")
     args = parser.parse_args(argv)
@@ -3994,8 +4650,7 @@ def main(argv):
 
     try:
         if args.command in ("record", "land") and args.brd_key and args.included is None:
-            raise Unrunnable("--brd-key needs --included: the slices the walk included, comma-separated, "
-                             "--included \"\" where it included none")
+            raise Unrunnable("--brd-key needs --included: the slices the walk included, comma-separated")
         if args.command == "record":
             sys.stdout.write(record(_dir(args.specs, "--specs"), _dir(args.folder, "--folder"), args.brd_key,
                                     names(args.excluded), args.baseline, args.ref, names(args.included)))
@@ -4015,7 +4670,7 @@ def main(argv):
             _dir(os.path.dirname(os.path.abspath(proposal)), "--proposal's folder")
             specs = None if args.specs is None else _dir(args.specs, "--specs")
             if args.command == "figures":
-                out = figures(proposal, specs, args.ref, args.hours_per_week, args.deduct)
+                out = figures(proposal, specs, args.ref, args.hours_per_week, args.deduct, args.umbrella)
             else:
                 out = check(specs, proposal, args.brd_key, args.ref, args.working_copy)
             print(json.dumps(out, ensure_ascii=False))
