@@ -11,6 +11,8 @@ Author the programme-level effort proposal for the resolved BRD container: $ARGU
 
 These shared references load by part — `escalation-rules`, `finding-triage`, `next-phase-offer` and `session-hygiene`. A citation of one names a rule: before applying it, load the part that holds it, `Skill(skill: "workflows-core:reference", args: "<name> <part>")`, the part its rule index names, unless that part is already in this conversation word for word; never guess a part's name — until you hold the index (every part carries it), load it with `args: "<name> index"`. A citation that names no rule the index holds loads the whole reference, `args: "<name>"`. Never apply a rule of these references from memory.
 
+**Git reads.** Each git read this command makes through `${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py` is `workflows-core:read-only-repos` §9's inert read: it runs no program the repository's configuration names, no filter among them, and fetches nothing. One of the specs repository takes `2>/dev/null`, since a message of git's can quote an address with a credential in it: none is shown, and the run says in its own words what git could not read. **Where there is nothing to ask, no such read is made**: on a specs tree that is no git repository, and of a folder outside that repository's work tree, no ref holds a file and nothing is tracked; and a `<default-ref>` for which `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` prints nothing holds no file. **A read git did not make is no answer**: one that exits 125, or with any code but 0, the 1 of a `diff --quiet` that found a difference, and a code the step itself names. It never counts as an absent file, an unchanged copy, an empty list or no commit, whatever it printed — save that a `HEAD` whose branch has no commit yet holds no file. **A `show` fails on a file the ref does not hold too**, so where the step names no test of its own, ask first with the same script's `ls-tree --name-only "<ref>" -- "./<path>"`: exit 0 and nothing printed is a file that ref does not hold. Where the step decides something by that read and does not say what it does then, the run stops there, as *Ending early* ends a stop: `Git could not read <what> here, so this run cannot tell <what the step decides by it>.`, then, in a partial clone, the command `workflows-core:phase-handoff` §4.4's row G gives for a read that failed in one (load that reference whole for it, there and not before: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`), then the re-run. Where the step only shows the answer, it shows `could not be read here` in its place. **Where a `diff` finds a working copy changed**, ask the same script for `changes -- "./<path>"`: no filter runs, so a file one covers, as git-lfs does, can show in a `diff` with nothing changed. Where that prints no line for the file, its copy is the one HEAD holds, and differs from another ref's only where `diff --name-only --no-renames HEAD "<ref>" -- "./<path>"` prints it; where the line ends `(in doubt: …)`, it may hold nothing new, so the run says that the copy may differ, never that it does.
+
 `/brd-proposal` is the **programme effort-proposal step** (PM phase) — it takes one `BRD-` container and
 writes the document a vendor sends a customer for the whole programme, by rolling each slice's own
 `proposal.md` into one. It prices nothing itself: every slice's hours were computed by
@@ -252,7 +254,7 @@ BRD folder's path. One outside the class that may not be a slice is passed over,
 Record, per slice: its key, its folder, whether `proposal.md` and `proposal-brief.md` are present,
 and, where `proposal.md` is, whether it is current, the basis that decided it and, where the slice's
 `check` below prints one, its `working_copy` — Phase 3 walks that record and decides nothing here. Every path below is relative to `$SPECS_PATH`, and every git call
-runs as `git -C "$SPECS_PATH"`, so the run reads the specs repository wherever it was started.
+names that repository, `-C "$SPECS_PATH"`, so the run reads the specs repository wherever it was started.
 `<default-ref>` is the ref `workflows-core:specs-repo-git` §3.2 names.
 **Every path handed to the script is absolute** — `$SPECS_PATH/` and the path below; the run's working directory is not the specs
 repository, and a relative path stops the run.
@@ -280,14 +282,14 @@ Then re-run.
 
 One line per slice the run's own read finds — never a name taken from `<the cause>`, which is
 printed and never parsed: each folder
-`git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -d --name-only "<default-ref>" -- "./<P>/"`
+`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -d --name-only "<default-ref>" -- "./<P>/" 2>/dev/null`
 lists, a line counting only where it is, whole, `<P>/` followed by one path component, that
 component held to `workflows-core:addressing` §2's class, whose `brd-link.md` that ref holds
-(`git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<P>/<slice>/brd-link.md" 2>/dev/null` exits 0)
+(`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<P>/<slice>/brd-link.md" 2>/dev/null` prints it)
 and which the working tree does not hold; a default branch that moved between the script's read
 and this one can leave none. `<P>` is the BRD folder's path relative to `$SPECS_PATH`. Each line's
-`<cause>` and `<command>` are the first of these that holds:
-- **HEAD holds it** — `git -C "$SPECS_PATH" cat-file -e "HEAD:./<P>/<slice>" 2>/dev/null` exits 0
+`<cause>` and `<command>` are the first of these that holds, a case whose read git did not make passed over, the cause then ending `, as far as git could read here`:
+- **HEAD holds it** — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<P>/<slice>" 2>/dev/null` prints it
   → `removed in the working tree and not committed`, and `restore it ('git -C "$SPECS_PATH" restore --source=HEAD --staged --worktree -- "./<P>/<slice>"'), or commit its removal and land it`
   — HEAD's copy, never the default branch's, which would stage that branch's copy over the
   branch's own committed edits;
@@ -300,8 +302,7 @@ and this one can leave none. `<P>` is the BRD folder's path relative to `$SPECS_
   prints nothing, and nothing otherwise — the recipe
   `workflows-core:specs-repo-git` §5's G0 notice gives, before the switch that would strand them;
 - **the commit HEAD forked from the default branch at holds it** —
-  `git -C "$SPECS_PATH" cat-file -e "$(git -C "$SPECS_PATH" merge-base HEAD "<default-ref>"):./<P>/<slice>" 2>/dev/null`
-  exits 0 → `removed on <branch> and not landed`, and `land that removal, or <undo>`, `<undo>`
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "$(git -C "$SPECS_PATH" merge-base HEAD "<default-ref>")" -- "./<P>/<slice>" 2>/dev/null` prints it → `removed on <branch> and not landed`, and `land that removal, or <undo>`, `<undo>`
   reading `switch to <default> (<switch>)`, or, where `<branch>` is `<default>`, `restore it ('git -C "$SPECS_PATH" restore --source=<default-ref> --staged --worktree -- "./<P>/<slice>"')`;
 - **HEAD is `<default>`** → `added on the default branch since this checkout's <default> was last brought up to date`,
   and, where `git -C "$SPECS_PATH" merge-base --is-ancestor HEAD "<default-ref>"` exits 0,
@@ -365,9 +366,8 @@ decides, with the basis each was taken on. Times are seconds since the epoch, co
 
 - **Basis `commit`** — on a specs tree that is a git repository, every time is a commit time on
   `<default-ref>`'s history, since a re-run prices what landed: for a file, the last commit there that
-  added or changed it, `git -C "$SPECS_PATH" log -1 --follow -M100% --diff-filter=AM --format=%ct
-  "<default-ref>" -- <file>`, which skips a pure rename such as a folder moved with `git mv`, and for
-  the directory `git -C "$SPECS_PATH" log -1 --format=%ct "<default-ref>" -- <slice>/grounding/`,
+  added or changed it, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log -1 --follow -M100% --diff-filter=AM --format=%ct "<default-ref>" -- "<file>" 2>/dev/null`, which skips a pure rename such as a folder moved with `git mv`, and for
+  the directory `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log -1 --format=%ct "<default-ref>" -- "<slice>/grounding/" 2>/dev/null`,
   which also counts a committed deletion. An input whose command prints nothing is one
   `<default-ref>`'s history never held, which a re-run would not price, and is left out.
 - **Basis `file`** — where `git -C "$SPECS_PATH" rev-parse --is-inside-work-tree` fails
@@ -377,8 +377,7 @@ decides, with the basis each was taken on. Times are seconds since the epoch, co
   (`git -C "$SPECS_PATH" rev-parse --is-shallow-repository` prints `true`, which gives every file the
   tip commit's time): one squash or rebase merge, or the preflight's flush, can carry a proposal and
   the change it never priced in a single commit, so a tie says nothing about which came first. So too
-  where `<default-ref>` does not hold the proposal — `git -C "$SPECS_PATH" cat-file -e
-  "<default-ref>:./<slice>/proposal.md" 2>/dev/null` fails: no merge carried the copy being judged.
+  where `<default-ref>` does not hold the proposal — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<slice>/proposal.md" 2>/dev/null` prints nothing: no merge carried the copy being judged. And so too where git could not make one of these reads: a time it could not read decides nothing.
 
 Git sets every file's modification time at checkout, so on a fresh clone file times alone can order a
 stale proposal after the requirement set it priced; a commit time orders by when a change landed on
@@ -428,16 +427,14 @@ and every slice under `unrecorded_slices` the time rule finds not current, with 
   `workflows-core:specs-repo-git` §3.2 resolves it, and `<path>` is the umbrella's `proposal.md`
   relative to `$SPECS_PATH`. Where `$SPECS_PATH` is not a git repository, print *not under git*. Else
   run `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` — non-zero prints *the
-  default branch cannot be resolved* — then `git -C "$SPECS_PATH" cat-file -e
-  "<default-ref>:./<path>" 2>/dev/null` — non-zero prints *the default branch holds no umbrella* —
-  then the worktree test: where `git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints
-  nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"`, and where it prints the
+  default branch cannot be resolved* — then `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<path>" 2>/dev/null` — a run that prints nothing prints *the default branch holds no umbrella* —
+  then the worktree test: where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<path>" 2>/dev/null` prints
+  nothing, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>" 2>/dev/null`, and where it prints the
   path — an untracked copy, which `diff` reads as deleted whatever its bytes — `test -h
-  "$SPECS_PATH/<path>"`, then, where that exits non-zero, `git -C "$SPECS_PATH" hash-object --
-  "<path>"` beside `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"`. A
+  "$SPECS_PATH/<path>"`, then, where that exits non-zero, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<path>" 2>/dev/null` beside `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>" 2>/dev/null`. A
   `diff` exiting 0, or `test -h` exiting non-zero and the two exiting 0 and printing one id, prints *the default
-  branch holds this umbrella as it stands*; anything else *the default branch holds a different
-  umbrella — the one on disk is not merged*. Print the result beside the verdict, and where it is anything but
+  branch holds this umbrella as it stands*; a `diff` exiting 1, `test -h` exiting 0, or the two exiting 0 and printing two ids, *the default branch holds a different
+  umbrella — the one on disk is not merged*; and a read git did not make, anywhere in this chain, *git could not read here whether the default branch holds this umbrella*. Print the result beside the verdict, and where it is anything but
   the one that holds this umbrella as it stands, say that **Stop** leaves it so: current is a
   statement about its content, not about whether anyone has received it. Print, too, every slice
   under `unverifiable_slices` with what it lists — a slice whose baseline this machine cannot
@@ -594,8 +591,8 @@ rows D/E names the concrete branch and pull-request state the gate reported for 
 that came back row F — the proposal is on no ref the plugin's branch prefixes name — collect into
 one stop, in the form the HEAD test selects, made before it prints as
 `workflows-core:phase-handoff` §4.4's row F makes it for a stop that lands several files: on each
-collected slice's `proposal.md`, `git -C "$SPECS_PATH" cat-file -e "HEAD:./<proposal-path>" 2>/dev/null`,
-`<proposal-path>` its path relative to `$SPECS_PATH`, exit 0 where HEAD holds it. Where HEAD holds
+collected slice's `proposal.md`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<proposal-path>" 2>/dev/null`,
+`<proposal-path>` its path relative to `$SPECS_PATH`, the read printing a line where HEAD holds it and nothing where it does not. Where HEAD holds
 none of them — untracked, or staged and never committed — the uncommitted form:
 
 ```
@@ -626,7 +623,7 @@ BRD_PROPOSAL_SLICE_NOT_HANDED_OFF: these included slices have a proposal.md that
   Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run this command. Ignored, every /brd-proposal run that includes these slices stops here until each one's proposal.md is on <default>.
 ```
 
-In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is `prd/` and the `<KEY>-<slug>` of the first slice in `<keys>`, its free name found as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says those proposals are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run this command — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run this command.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its alternative of excluding them. **Where HEAD holds some of the proposals and not the others** — row F's *some* — the stop opens with row F's commit, over every proposal HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<proposal-path>"` exiting 1: the first sentence names the slices whose proposal HEAD holds as committed on `<branch>`, each whose proposal that commit takes as `committed on <branch>, and changed in its folder since and not committed`, and the others as not committed; the sentence opening `Land that branch` opens `Commit the proposals of <the slices whose proposal that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, `-m "<BRD-KEY> slice proposals"`. `<proposal-path>` and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
+In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is `prd/` and the `<KEY>-<slug>` of the first slice in `<keys>`, its free name found as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says those proposals are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run this command — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run this command.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its alternative of excluding them. **Where HEAD holds some of the proposals and not the others** — row F's *some* — the stop opens with row F's commit, over every proposal HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- "<proposal-path>" 2>/dev/null` exiting 1: the first sentence names the slices whose proposal HEAD holds as committed on `<branch>`, each whose proposal that commit takes as `committed on <branch>, and changed in its folder since and not committed`, and the others as not committed; the sentence opening `Land that branch` opens `Commit the proposals of <the slices whose proposal that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, `-m "<BRD-KEY> slice proposals"`. `<proposal-path>` and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
 
 **A slice with no `proposal.md` at all never reaches this gate**: Phase 3 already decided whether to
 stop for it or exclude it, so row F here means *written and not handed off* and nothing else. That

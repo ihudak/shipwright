@@ -218,7 +218,8 @@ the reason, and neither is deleted.
 
 A run that rewrites `specification.md` — `/specify` over an existing copy, `/update-spec` over its base —
 copies each existing copy into `<feature-folder>/revisions/` before its first write: `<default-ref>`'s
-(read with `git -C "$SPECS_PATH" show "<default-ref>:./<feature-folder>/specification.md"`) as
+(read with `show "<default-ref>:./<feature-folder>/specification.md"`, made as the command's *Git
+reads* paragraph has every read of the specs repository made) as
 `specification_<YYYYMMDD>.md`, the working tree's, where it differs, as
 `specification_<YYYYMMDD>-worktree.md`, each taking the first free `-2`, `-3`, … form where its name is
 taken — **unless a file in `revisions/` already holds exactly that content**, byte for byte, which
