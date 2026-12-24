@@ -122,8 +122,7 @@ them is.
    someone" has no route through this command.
 5. **Every prompt this command raises is enumerated, and only two of them carry questions from the
    question set.** They are: the `SPECS_PATH` escalation in *Resolve inputs and gate the grounded
-   BRD*, with the plain-text question its *Set SPECS_PATH* opens; the round re-open cause prompt in *Resolve the round*; the `[V]` queue, with the "why"
-   prompt that follows an answer carrying no reason and the plain-text question its defer entry
+   BRD*, with the plain-text question its *Set SPECS_PATH* opens; the round re-open cause prompt in *Resolve the round*; the `[V]` queue, with the "why" prompt that follows an answer carrying no reason — on *the customer is right* it asks first what holds instead — and the plain-text question its defer entry
    opens; the tail table's question, with the plain-text question its *Let me name the exceptions*
    opens; the code-defect question a sitting's plan raises on a `[V]` this run closes — after its
    answer where it is put singly, after the end-of-sitting list where it closed without being put
@@ -686,8 +685,7 @@ and nothing downstream can tell the difference afterwards.
    resolves to, where it resolves to one — in each folder every `reconciliation-<YYYYMMDD>.md`, whatever its date, every pass
    in each, none where the folder holds none. Their `- **Frozen:**` lines say which decisions of a
    slice's the customer rejected (*Tag every question*, *Then merge*); this slice's own, and its
-   `- **Agreed:**` lines, say which rejected requirement the customer has already answered for
-   (*Round 1 is generated from the grounding*). **Where this BRD holds a `code-defect-log.md`, they
+   `- **Agreed:**` lines, say which rejected requirement the customer has already answered for (*Round 1 is generated from the grounding*), and, with its `- **Hit:**` lines, what they left for us to answer (*What the customer left for us to answer*). **Where this BRD holds a `code-defect-log.md`, they
    flag its entries too**, because a reconciliation's stale cross-reference
    sweep reaches this log from any slice under the parent, and from a slice under another parent
    this BRD declares it depends on, and records what it found in that slice's record, not in this
@@ -772,7 +770,7 @@ and nothing downstream can tell the difference afterwards.
    disposition requires — may be re-taken by the *Put each `[V]` to the operator* phase and written
    by the *Write the register and the round record* phase, because `open` and `conditional` are
    holding states that would otherwise have no exit at all. The second: a decision reopened under
-   `decision-register-format.md` §4, against one of the two causes it admits — the *Write the
+   `decision-register-format.md` §4, against one of the causes it admits — the *Write the
    register and the round record* phase moves its `status` to `reopened` and appends the closing
    `Reopened <YYYYMMDD>:` paragraph §4 puts in its `argumentation`, against the original record's
    id — and the re-decision that follows it, in this same run or a later one, which writes the
@@ -782,12 +780,10 @@ and nothing downstream can tell the difference afterwards.
    `options_considered`, `evidence` and `conditional_on` are taken). The reopen includes one this
    command makes on §4's first cause, against a `decided` `[VD#n]` or `[CD#n]` a re-grounding — a
    `--rebaseline` pass, or a verifier's `contradict` on an on-file finding — moved the ground under
-   (*A decision the re-grounding moved*, in *Generate the round's question set*): on a `[CD#n]` it
-   writes that `status` and that paragraph and nothing else, and the re-decision is
+   (*A decision the re-grounding moved*, in *Generate the round's question set*), and one on its third, against a `decided` record that rests on a finding the team says does not hold, or that was decided while it said so (*What the customer left for us to answer*, there): on a `[CD#n]` it writes that `status` and that paragraph and nothing else, and the re-decision is
    `/product-workflows:brd-reconcile`'s, from the customer's answer. The third: a
    `[VD#n]` reading `open` or `decided` whose question a later round re-put and answered — one the
-   will-change rule held, or a reopened one whose `reopened` a propagation sweep's *Reverted* undid
-   while its re-put question waited — the *Write the register and the round record* phase moves its
+   will-change rule held, or a reopened one whose `reopened` a propagation sweep's *Reverted* undid while its re-put question waited, or our earlier answer to the customer, put again — the *Write the register and the round record* phase moves its
    `status` to `superseded` and appends the closing `Superseded <YYYYMMDD>: by [VD#m]` paragraph
    `decision-register-format.md` §4 fixes, naming the `[VD#n]` that answered the re-put question
    (*A decision the re-grounding moved*).
@@ -966,8 +962,7 @@ the round record*), and where the two disagree the dispositions win.
   question is a contradiction one `[CD#n]` record has no way to hold.
 - **No round record exists at all** → **generate round 1's questions first, then decide.** The *Every
   round is closed* branch below does not apply here: it generates from what changed "after the last
-  round was generated", and no round has been, so it has no referent. Run *Round 1 is generated from the grounding* (below), and *A decision reopened elsewhere* over any register already on file — one `/product-workflows:brd-reconcile --sent` can leave on a slice never interviewed — and branch on what they
-  produced:
+  round was generated", and no round has been, so it has no referent. Run *Round 1 is generated from the grounding* (below), and *A decision reopened elsewhere* and *What the customer left for us to answer* over any register and reconciliation record already on file — `/product-workflows:brd-reconcile --sent` can leave both on a slice never interviewed — and branch on what they produced:
   - **At least one question** → open round 1 and work it, exactly as ever.
   - **No question at all** — no finding whose verdict or verifier outcome leaves the premise open
     (the first two sources: a premise that moved, an absence finding counting only where every
@@ -975,8 +970,7 @@ the round record*), and where the two disagree the dispositions win.
     holds a finding reading `NOT-PROVABLE`, or one carrying an `unprovable` outcome whatever verdict other than `SUPERSEDED` it keeps), no `will-change`
     horizon, no `[DG#n]` divergence, no `rejected` row not already settled, no `deferred-to` row
     whose consequence is unstated, no open requirement defect this BRD asks, nothing the
-    package must assert without evidence, and, where a register is already on file, no record
-    *A decision reopened elsewhere* puts again.
+    package must assert without evidence, and, where a register is already on file, no record *A decision reopened elsewhere* puts again and nothing the customer left for us to answer.
     **The test is the generation's own output, never a gloss on the verdicts**: `SUPERSEDED` raises
     no question and is neither `CONFIRMED` nor a reason to ask one, no finding on a row the ledger reads
     `rejected` or `superseded-by` raises one, a `CONFIRMED` finding whose
@@ -1074,9 +1068,7 @@ the round record*), and where the two disagree the dispositions win.
   was still open was not put again by that round, and its supersession predating the last closure
   must not strand it — or a record *A decision reopened elsewhere* puts again: a `[VD#n]` or
   `[CD#n]` reading `reopened` that no question in flight puts, whichever run reopened it, or one
-  taken `applied` whose basis moved, the decision its `applied_from` names having been reopened,
-  superseded or withdrawn — or, where
-  this BRD holds a `code-defect-log.md`, an entry of it a reconciliation flagged and no round record
+  taken `applied` whose basis moved, the decision its `applied_from` names having been reopened, superseded or withdrawn — or a finding or a requirement *What the customer left for us to answer* takes, whenever their review was taken in — or, where this BRD holds a `code-defect-log.md`, an entry of it a reconciliation flagged and no round record
   has answered (`${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §7, from the records
   *Resolve inputs and gate the grounded BRD*, step 9, read), **whenever that reconciliation ran**: the
   *Put each `[V]` to the operator* phase puts its disposition again, and a round is the only place a
@@ -1141,8 +1133,7 @@ the round record*), and where the two disagree the dispositions win.
   phase, which appends it to `interview/round-<N>.md` — never overwriting the record of what the
   round originally asked and how it was disposed of — and write nothing now: a run that stops before
   that phase leaves round `N` exactly as it stood, closed. Any decision this re-opened round then
-  changes is itself reopened under §4, against one of the two causes that rule admits, and never
-  merely because this round is open again.
+  changes is itself reopened under §4, against one of the causes that rule admits, and never merely because this round is open again. **One cause adds a question: that the team will build after all a requirement round `N` answered `still not built`**, while the customer's latest word still asks for it. The id the cause names, asked for where it names none, is matched against the requirements whose answer of that round still reads `decided`; one a later round has answered since is refused, naming that round, and one that names none of them, or that the customer has agreed on since, adds no question, the run saying why. The question *What the customer left for us to answer* puts for one is added after the round's last, its `- **Re-puts:**` line naming that answer.
   **The cause *requirement defects became a question source* is admissible on round 1 only, and
   only while round 1's record carries no account line** — once it carries one, a defect this source
   would raise belongs in a new round (the round-1 test below), so refuse that cause at the prompt
@@ -1316,16 +1307,13 @@ Write the round's questions **before tagging any of them**, so the set is genera
 needs settled rather than by what would be convenient to route.
 
 **Where *Resolve the round* has already generated the round it opens, this phase works that set and
-generates nothing again.** That phase's no-round-record branch runs the scoping below, *Round 1 is
-generated from the grounding* and *A decision reopened elsewhere* to learn whether there is a round
-to open at all, and its *Every
+generates nothing again.** That phase's no-round-record branch runs the scoping below, *Round 1 is generated from the grounding*, *A decision reopened elsewhere* and *What the customer left for us to answer* to learn whether there is a round to open at all, and its *Every
 round is closed* branch does the same for a later round (*A later round is generated from what
 changed*, below), so both have run once already, and a second pass would write a second copy of the
 same questions. **Nor does it
 generate on a round it resumes or re-opens, whatever the cause**: a resumed or re-opened round's
 questions are on file, and the only questions a run adds to one — round 1 open or re-opened
-included — are those the round-1 test and *One question per row* add (*Resolve the round*) and
-the strategic questions *Plan the sittings* plans over the registry, so this phase generates
+included — are those *Resolve the round* adds, by the round-1 test, *One question per row* and the re-open that takes an answer back, and the strategic questions *Plan the sittings* plans over the registry, so this phase generates
 nothing beyond them. Everything else this phase fixes — how a question is
 numbered and addressed, and which round a question belongs in — binds that set exactly as it binds
 one generated here.
@@ -1462,8 +1450,7 @@ about. The sources:
   hold their latest word on whether the requirement is built, read as `commands/brd-package.md`'s
   *Part 6 — Review scope* reads it — an `- **Agreed:**` line that names the row, or a `decided`
   `[CD#n]` that a `- **Frozen:**` line names against it or that answered a question on it. Where they
-  agreed that it is not built, nothing is left to ask; where they asked for it after all, it waits for
-  a person to settle its row, and is not put to them again. A
+  agreed that it is not built, nothing is left to ask; where they asked for it after all, it is put to the delivery team (*What the customer left for us to answer*, below), and not to them again. A
   defect of the five classes the next bullet asks, owned through a live row, is raised by that
   bullet in the slice that owns it, and its question names every row the defect joins as context,
   this row among them — so a question of this row's own would put one row to the customer twice, in
@@ -1811,14 +1798,12 @@ still reads `decided` while the operator answers. For a `[C]`, it is the registe
 the `/product-workflows:brd-reconcile` run that freezes the answer wrote anything, which that
 command reads every status from (its *Freeze the customer decisions* phase). A
 record reading `reopened` — a plain one this source reopened, in this run or an earlier one, a
-held one written `conditional_on` that a propagation sweep reopened while its question waited, or
-one *A decision reopened elsewhere* (below) puts again — is **re-decided in place** under §4,
+held one written `conditional_on` that a propagation sweep reopened while its question waited, or one *A decision reopened elsewhere* or *What the customer left for us to answer* (below) puts again — is **re-decided in place** under §4,
 keeping its id, the record being the one the question's `- **Re-puts:**` line names: a `[V]` by
 *Put each `[V]` to the operator*'s re-decision rule, a `[C]` by
 `/product-workflows:brd-reconcile` from the answering entry's line. One reading `open` or `decided`
 — a held record, `open` or `conditional_on`, or a reopened one whose `reopened` a propagation
-sweep's *Reverted* undid while its question waited, the reversion restoring its `status` with the
-rest of the position (`decision-register-format.md` §4) — is **superseded** by the answer, never
+sweep's *Reverted* undid while its question waited, the reversion restoring its `status` with the rest of the position (`decision-register-format.md` §4), or our earlier answer to the customer (below) — is **superseded** by the answer, never
 completed or re-decided in place by this round: a `[V]` answered *decided* produces a new `[VD#n]`,
 which *The will-change rule* phase tests like any other, and the *Write the register and the round
 record* phase moves the record the line names to `superseded` with its closing
@@ -1835,8 +1820,7 @@ successor, reads `withdrawn`: the operator records the answer for a human or rej
 way the entry is closed *answered by the customer*, naming the withdrawal
 (its *Confirm every candidate* phase and its *Freeze the customer
 decisions* phase, steps 1 and 3). A question put again and *deferred* keeps its round open, and the
-record stands as it is until the question is answered. **No other source raises a question on a
-successor this source has read** — a successor of a finding in the `evidence` of any held record,
+record stands as it is until the question is answered. **No other source, save *What the customer left for us to answer* (below), raises a question on a successor this source has read** — a successor of a finding in the `evidence` of any held record,
 waiting or put again, or of any plain record any `evidence` finding of which reads `SUPERSEDED`,
 put again, confirmed or waiting — **whatever that successor's verdict and horizon**: which question such a
 successor raises, if any, is this source's to say — the record's own, put again; none while a held
@@ -1845,7 +1829,7 @@ generated from the grounding* bullets therefore pass such a successor over, the 
 included, so the decision a question put again carries is never asked about twice.
 
 **A decision reopened elsewhere is put again.** A `[VD#n]` or `[CD#n]` can read `reopened` with no
-question putting it. Three runs write `reopened`, and each can leave one:
+question putting it. These write `reopened`, and each can leave one:
 - `/product-workflows:brd-reconcile`'s *Freeze the customer decisions* step 3, where what the customer
   decided — an answer, or their own word on a requirement or a position — rejects, contradicts or
   constrains a `decided` record of this BRD without replacing it, or moves the record a `decided` one
@@ -1853,6 +1837,7 @@ question putting it. Three runs write `reopened`, and each can leave one:
 - the propagation sweep of another BRD's `/product-workflows:brd-reconcile`, which reopens a record
   of this BRD's register when a decision of that BRD it rests on moves — by its `conditional_on`,
   or by its `applied_from`, a sibling slice's sweep included (`decision-register-format.md` §4, §5);
+- a run of this command whose answer on a finding the customer disputes reopens what rests on it (*What the customer left for us to answer*, below), or whose write moves the record this one is applied from: the question waits for the next round;
 - a run of this command that wrote a reopen in its register write and stopped before writing the
   round record that held the question putting it (*A decision the re-grounding moved*, above). The
   reopen stands (`decision-register-format.md` §8), and the question, which no counted record ever
@@ -1861,8 +1846,7 @@ question putting it. Three runs write `reopened`, and each can leave one:
   or run without a folder, it is lost.
 
 Only an answer to a question that puts such a record again re-decides it
-(`decision-register-format.md` §4). So this source takes **every `[VD#n]` and `[CD#n]` reading
-`status: reopened` that is not in flight**, whichever run reopened it.
+(`decision-register-format.md` §4). So this source takes **every `[VD#n]` and `[CD#n]` reading `status: reopened` that is not in flight**, whichever run reopened it, save one *What the customer left for us to answer* (below) puts.
 
 **It takes, too, a record whose basis moved, not in flight**: a `[VD#n]` or `[CD#n]` taken
 `applied` (`decision-register-format.md` §1) that reads `decided` while the decision its
@@ -1951,6 +1935,28 @@ question's context, never a test. So a reopened record whose evidence a
 re-grounding has also moved is this source's alone, since *A decision the re-grounding moved* takes
 only `open` and `decided` records.
 
+**What the customer left for us to answer is put to the delivery team.** One source, two kinds, one `[V]` question for each:
+- **a finding their review disputes** — each `[CG#n]` or `[DG#n]` a reconciliation record of this slice flags and nothing has answered (`${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §7);
+- **a requirement they want and we do not build** — each row this slice claims that its ledger reads `rejected`, `superseded-by` or `deferred-to`, where their latest word on whether it is built, read as the bullet on a `rejected` row reads it, asks for it, and no counted round record holds a question whose `- **Answers the customer:**` line names that word and whose last state is *decided*. Not one whose row stands `rejected` on a `[CD#n]` that reads `reopened`: that record's own question settles the row.
+
+One whose question has no terminal disposition is in flight, and nothing raises it again. Any other makes a new round askable, is raised in the round this run opens, and waits for one, reported, where this run works an open round, as a reopened decision does (above). A row taken here raises nothing under the bullets on a `rejected` and a `deferred-to` row. The question:
+- **carries a line of its own in the round record**, `- **Answers the customer:** [CG#4] — <record> › <review file>`, the flag's own, or `- **Answers the customer:** [BR#6] — [CD#8]`, the word it answers;
+- **puts our earlier answer again, where there is one**: where the last counted question whose line names the same requirement, or the same finding or one it replaced, left a `[VD#n]` that reads `decided` or `reopened`, its `- **Re-puts:**` line names that record;
+- **shows the customer's words with their date**, read as `commands/brd-package.md`'s part 6 reads them, a finding's off its hit line and the heading of the pass that holds it. On a finding: the finding as it now reads, or each that replaced it (*A superseded finding's successors*), or that none on file does, with its evidence; and by id each `decided` record whose `evidence` names either, which *the customer is right* reopens, a `[CD#n]` among them being one the customer is then asked again — save a record a question of this round puts again, which is named as answered after this one and is not reopened by it. Where the answer it puts again reads `the customer is right`, it names too, by id and with the same exception, each that *the finding stands* would reopen (`decision-register-format.md` §4, the third cause). On a requirement: its text; what its row reads and what stands behind that; each finding on it with its verdict; and that *still not built* is told to the customer with its reason, and holds the PRD until they answer;
+- **offers its pair and the deferral**, and says that no option is safe to recommend: whether a finding holds against the customer's word, and what we build, is the team's call alone. On a finding, then on a requirement:
+
+```
+choices: ["The finding stands (you'll be prompted for why)", "The customer is right — decide again what rests on it (you'll be prompted for what holds instead, and why)", "Defer this question (you'll be prompted for why it is not answerable yet)"]
+```
+
+```
+choices: ["Build it (you'll be prompted for why)", "Still not built (you'll be prompted for why, which the customer is told)", "Defer this question (you'll be prompted for why it is not answerable yet)"]
+```
+
+**The pair is closed**: a typed answer is read as one of the two, with its other words as the reason, as *Defer this question*, or as words to stop; read as none of them, it is asked once more in plain text, a second such answer is the deferral, its words the reason, and no option the operator names joins `options_considered`. A question another source raises to put a record of either pair again is shown, closed and answered so too.
+
+**The answer is a `[VD#n]`** as `decision-register-format.md` §1 words it for its kind, `chosen` the pair's own words and its reason asked for as any is; on `the customer is right` the same plain-text question asks first what holds instead, their words offered for it. **Where it reads `the customer is right`, first or on a re-decision, the same register write reopens each record the question named as one it reopens**, `status: reopened` and a closing `Reopened <YYYYMMDD>: the customer's review of <its date, in words> disputes [CG#4], and [VD#n] takes it: <what holds instead>.`, with what was applied from it (*Write the register and the round record*). **Where it reads `the finding stands` in place of an answer that read `the customer is right`, superseding it or on a re-decision, the same write reopens what the question named so**, its paragraph `Reopened <YYYYMMDD>: [VD#n] holds to [CG#4] after all, which the customer's review of <its date, in words> disputes.` Their questions come in the next round opened, by *A decision reopened elsewhere*.
+
 **A later round holds only what became askable after the previous round's questions were written.** A question
 that could have been asked in round 1 and was not is not "moved" to round 2; it stays in round 1,
 carrying a holding state, and the resumption in *Resolve the round* is what returns to it. This
@@ -1971,8 +1977,7 @@ as it stands on disk, both as *Resolve the round*'s
 and a finding a `--rebaseline` pass changed while that round was still open predates both its last
 write and its closure, which is why the line and not the write is the anchor — less every successor *A decision the re-grounding moved* reads (above), and less every
 finding reading `SUPERSEDED`, which raises nothing; *A decision the re-grounding moved* itself, one
-question per record it puts again; *A decision reopened elsewhere*, one question per record it puts
-again; and each requirement defect the round-1 test in *Resolve the round* places in a new round. A finding that stood when the last round was generated and has not
+question per record it puts again; *A decision reopened elsewhere*, one question per record it puts again; *What the customer left for us to answer*, one question per finding and per requirement it takes; and each requirement defect the round-1 test in *Resolve the round* places in a new round. A finding that stood when the last round was generated and has not
 changed since raises nothing again: its question, where it had one, is in the round that asked it.
 **One question comes from no change**: a record `decision-register-format.md` §8 counts whose
 `round` is `<highest + 1>` — a re-decision that a run which stopped before writing that round's
@@ -2061,7 +2066,7 @@ than re-deriving it** (*A decision the re-grounding moved* and *A decision reope
 it is the question the record answered, put again against moved ground, so it takes the first
 outcome above with the tag that record's prefix names, and a finding that now seems to settle it is
 context for whoever answers, never a reason to route it to `[G]`. Nor is it split or re-tagged here
-or later: its tag never moves, which is what keeps its answer one the record can take. **The same
+or later: its tag never moves, which is what keeps its answer one the record can take. **So does a question that answers the customer**, which arrives `[V]`: what the code does, the finding says; what is asked is whether the team holds to it, or to the row, against the customer's word (*What the customer left for us to answer*). **The same
 holds for the standing re-decision that section records**, which arrives tagged `[V]` and already
 disposed *decided* — generated so, or recorded so as its round is resumed: this phase records the
 tag, and the disposition it arrived with stands.
@@ -2101,8 +2106,7 @@ meanwhile, and stamps with this file (*Write the register and the round record*)
 `put <folder> 'scratch/held-round.md' --from -`, the round as this run now holds it, in
 the layout *Write the register and the round record* writes a round record in — its number and
 whether this run opened, resumed or re-opened it, its `generated against:` line where this run
-generated it, the scope, and every question with its position, tag, text, rows, findings,
-`- **Re-puts:**` line, on a `[C]` each `- **Requirement defect:**`, `- **Defect image:**` and
+generated it, the scope, and every question with its position, tag, text, rows, findings, `- **Re-puts:**` line, `- **Answers the customer:**` line, on a `[C]` each `- **Requirement defect:**`, `- **Defect image:**` and
 `- **Rejected row:**` line its entry is to carry (*Hold every `[C]`*), and state — followed by every other item Phases 2
 to 5 hold for that phase, for *Put each `[V]` to the operator*, for *Hold every `[C]`* or for the final report: a `--round N` re-open and its cause, each question
 and defect line the round-1 test and *One question per row* added, the causes the requirement-defect
@@ -2221,7 +2225,7 @@ way**: no merge or drop names it, no answer is applied to it, no strategic quest
 Its answer re-decides or supersedes the record its `- **Re-puts:**` line names, and
 `decision-register-format.md` §4 has a re-decision argued against the cause that moved the record,
 which an answer applied from another cannot be — and a question merged or dropped would leave the
-record as it stands, to be put again in the next round opened.
+record as it stands, to be put again in the next round opened. **All of this holds of a question that carries an `- **Answers the customer:**` line too**, wherever this command says it of one putting a record again. **And on a finding it comes first**: until it is answered or deferred, no other question of the round that carries the finding or one that replaced it is put, tabled, covered by a strategic question or applied, whatever the planner returned.
 
 **Then merge (§5), before the first question is asked.** Where the registry holds a question and
 `next --limit <the number of questions it holds>` prints one — a question open and not carried —
@@ -2230,9 +2234,9 @@ write the planner's input as indented JSON,
 `decisions`, every record on file that reads `decided`, is no torn write (§8), carries no
 `conditional_on`, is not the record a question of the registry puts again, is no record whose
 basis moved (*A decision reopened elsewhere*), and is neither a `[VD#n]` whose rejection waits for
-the customer's answer nor a `[CD#n]` that rejects it (below) — a record conditional on a prerequisite holds only
+the customer's answer nor a `[CD#n]` that rejects it (below), nor a `[CD#n]` that asks for a requirement this slice's ledger does not build, nor our `still not built` to one — a record conditional on a prerequisite holds only
 while that holds, which an answer applied from it would not say, each of the next two stands
-on ground that is moving, and between the last two the customer has still to answer — as
+on ground that is moving, between the two after them the customer has still to answer, and between the last two the customer or the team — as
 `{"id", "statement", "chosen", "argumentation"}` — this register's by its own id, and each other
 register's that *Resolve inputs and gate the grounded BRD*, step 9, read by the cross-BRD form
 `<KEY>/[VD#n]` or `<KEY>/[CD#n]`, `<KEY>` that register's BRD (`decision-register-format.md` §5),
@@ -2628,8 +2632,7 @@ in order:
   operator asked to answer; one naming a question the registry already records closed is skipped;
 - **each `proposals` entry** — recorded as *Then merge* records one, with `--sitting <the
   sitting>`, none on a question that puts a record again;
-- **the ranks** — `rank`, its stdin the result's `ranks` less every qid no longer open or now
-  carried (*Tag every question*, *A resumed run's carried check*), so that
+- **the ranks** — `rank`, its stdin the result's `ranks` less every qid no longer open or now carried (*Tag every question*, *A resumed run's carried check*), numbered again so that a question that answers the customer on a finding stands before each that carries the finding or one that replaced it, so that
   `next` prints the questions left in the plan's order;
 - **the table's rows** — the result's `plan.table` rows that *The tail table*'s test (below)
   keeps, in their order, each with its question's text as the registry now holds it, written with
@@ -2760,8 +2763,7 @@ and the plain-text question for a code defect opens only on the code-defect ques
 call that carries two of them asks the second before the answer it turns on exists.
 
 The options presented are that question's own `options_considered`
-(`decision-register-format.md` §1), generated per question rather than drawn from a fixed list, at
-most two of them as entries, and the defer entry:
+(`decision-register-format.md` §1), generated per question rather than drawn from a fixed list, save on a question that answers the customer, whose source gives its array, at most two of them as entries, and the defer entry:
 
 ```
 choices: ["<the strongest option considered><its marker>", "<the next strongest, where a second was weighed><its marker>", "Defer this question (you'll be prompted for why it is not answerable yet)"]
@@ -2792,7 +2794,7 @@ their reason the deferral's, so the deferral's plain-text question then asks onl
 half (*Deferring is a recorded holding state*, below), and nothing where those words already name the held `[C]`s, or say it
 waits on none; words to stop are an abort (below). One clarifying question, in plain
 text, is asked only where the text can be read as none of these, and **the same dialog is never
-put twice**: a question whose typed answer was read is not put again.
+put twice**: a question whose typed answer was read is not put again. **On a question that answers the customer nothing typed joins `options_considered`**: its source says how it is read.
 
 **Then take the argumentation, and refuse the record without it** (§4). It is the reason the answer
 carries: on the recommended option, its `<why>`, unless free text given with it states another,
@@ -2953,9 +2955,7 @@ this run's round record instead.
 **This is one of the three carve-outs from the standing rule that a previous run's records are inputs,
 never scratch** (*Resolve inputs and gate the grounded BRD*, step 9, which states the rule and names
 all three — the others being a decision reopened under `decision-register-format.md` §4 and the
-re-decision that follows it, and a `[VD#n]` reading `open` or `decided` — held by the will-change
-rule, or reopened and then reverted by a propagation sweep — superseded by the answer to the
-question that put it again). Rule and carve-out are not in tension: a re-disposition writes a
+re-decision that follows it, and a `[VD#n]` reading `open` or `decided` — held by the will-change rule, reopened and then reverted by a propagation sweep, or our earlier answer to the customer — superseded by the answer to the question that put it again). Rule and carve-out are not in tension: a re-disposition writes a
 `disposition`, and the `blocked_on` that goes with it, on one record, and deletes, renumbers and
 rewrites nothing. **There is still no `fixed` disposition** — nothing on
 this route builds anything and no command here can observe a repair, so a defect that was fixed
@@ -2997,7 +2997,7 @@ propagation sweep's *Reverted* returned to `open` or `decided` while its questio
 reversion writes `status` afresh with the rest of the position it restores
 (`decision-register-format.md` §4), so the record no longer reads `reopened`, and nothing on it
 awaits a re-decision. It takes the list above exactly as a held one does — a new `[VD#n]`, and the
-record moved to `superseded` with that paragraph by the same phase. **One putting again a `[VD#n]`
+record moved to `superseded` with that paragraph by the same phase. So does one putting again our earlier answer to the customer that reads `decided`. **One putting again a `[VD#n]`
 that reads `reopened` when the answer is taken, or that this run reopens in the same register write, is a re-decision**,
 and takes the paragraph above — a plain record this run or an earlier one reopened, a held one a
 propagation sweep reopened meanwhile (*A decision the re-grounding moved*, in *Generate the round's
@@ -3133,11 +3133,9 @@ decision whose position may yet be held**:
 one every finding of whose `evidence` carries `horizon: will-change`, which *The will-change rule*
 holds `open` or `conditional_on` its prerequisite unless re-based, and one written `conditional_on`
 a prerequisite's decision — **and save one that decides again a `[VD#n]` whose rejection waits for the
-customer's answer** (*Tag every question*, *Then merge*), which the next package puts back to them. Nothing is applied from any of
-the three, by its coverage or by the applier: an
+customer's answer** (*Tag every question*, *Then merge*), which the next package puts back to them, **and save our `still not built`**, which it puts to them. Nothing is applied from any of the four, by its coverage or by the applier: an
 answer applied from one of the first two would stand `decided` while its source waits on a prerequisite, and carry no
-`conditional_on` of its own for `/product-workflows:brd-reconcile`'s propagation sweep to find, and one
-applied from the third would rest on a position the customer has not accepted. The
+`conditional_on` of its own for `/product-workflows:brd-reconcile`'s propagation sweep to find, and one applied from the third or the fourth would rest on a position the customer has not accepted. The
 questions it might have closed stay open, to be asked. Where such an answer is a re-decision, the
 proposals that followed the answer it replaces are withdrawn all the same, as step 2's *Where the
 answer is a re-decision* says, no result of this answer proposing again.
@@ -3896,14 +3894,13 @@ and that paragraph are all this command writes, the customer's `chosen` and quot
 untouched until `/product-workflows:brd-reconcile` re-decides it from the customer's answer. **The
 third is the superseded record's, and it mints a new id for a question already answered**: a `[V]`
 putting again a `[VD#n]` that reads `open` or `decided` when its answer is written — one the
-will-change rule held, or a reopened one whose `reopened` a propagation sweep's *Reverted* undid
-while the question waited — is answered by a new `[VD#n]`, and that record — the one the
+will-change rule held, or a reopened one whose `reopened` a propagation sweep's *Reverted* undid while the question waited, or our earlier answer to the customer, put again — is answered by a new `[VD#n]`, and that record — the one the
 question's `- **Re-puts:**` line names, or the tie picker's held answer names where this write
 gives the question its line — has its `status` moved to `superseded` and its `argumentation` given
 the closing `Superseded <YYYYMMDD>: by [VD#m]` paragraph `decision-register-format.md` §4 fixes,
-naming the new id — nothing else on it moves. Neither kind reads `reopened`, so there is no
+naming the new id — nothing else on it moves. None of them reads `reopened`, so there is no
 re-decision to write onto it: a held one was never reopened, and one `open` under §6 is not a status
-§4 reopens at all; a reverted one's reopen was undone with the rest of its position. **A re-put `[VD#n]` another run has meanwhile left `withdrawn` or
+§4 reopens at all; a reverted one's reopen was undone with the rest of its position; and nothing reopened our earlier answer. **A re-put `[VD#n]` another run has meanwhile left `withdrawn` or
 `superseded` — a held one, or a reopened one — is answered by a new `[VD#n]`
 too, and is not written**: its status is terminal (§3), and the new `[VD#n]` is written beside it,
 both named under what still needs a human in the final report (*A decision the re-grounding
@@ -3912,8 +3909,7 @@ moved*) — a mint with no rewrite, and so no exception.
 **The reopen this phase writes includes, too, the one *A decision reopened elsewhere* takes on a
 record whose basis moved**, its `Reopened` paragraph naming the decision its `applied_from` names —
 another BRD's as `<BRD-KEY> [VD#n]` or `<BRD-KEY> [CD#n]`, in prose (§4) — and how that decision
-moved; on a `[CD#n]` the status and that paragraph are all this command
-writes. **And every reopen or supersession this write makes reaches what was applied from it**
+moved; on a `[CD#n]` the status and that paragraph are all this command writes. **So, too, the one an answer on a finding the customer disputes takes on each record its question named as one it reopens**, in the words *What the customer left for us to answer* gives. **And every reopen or supersession this write makes reaches what was applied from it**
 (`decision-register-format.md` §4): each record of this register taken `applied` and reading
 `decided` whose `applied_from` names a record this write reopens or supersedes — or names one this
 cascade reopens, in turn — is reopened in the same write, `status: reopened` and a closing
@@ -3992,8 +3988,7 @@ where every finding that settles its row is one, and a row no repository in the 
 settles that holds a finding reading `NOT-PROVABLE`, or one carrying an `unprovable` outcome whatever verdict other than `SUPERSEDED` it kept), none carrying a
 `will-change` horizon, no design divergence, no `rejected` row not already settled and no
 `deferred-to` row whose consequence is unstated, no open requirement defect this BRD asks, nothing
-asserted without evidence — and, where a register was on file before the round, that *A decision
-reopened elsewhere* found no record to put again. Naming the verdicts instead would put a false sentence in the record on
+asserted without evidence — and, where a register was on file before the round, that *A decision reopened elsewhere* found no record to put again and the customer left nothing for us to answer. Naming the verdicts instead would put a false sentence in the record on
 any corpus holding a `SUPERSEDED` finding, which raises no question and is not `CONFIRMED` either,
 a finding on a row the ledger reads `rejected` or `superseded-by`, which raises none whatever it reads,
 a `CONFIRMED` finding whose outcome is `unprovable`, which raises one where no repository settles its
@@ -4008,8 +4003,7 @@ raises no question either, and records no walk: it records what made it askable 
 line's `flag answered` parts record the answers. Otherwise: every question in the order it
 was written, its tag, **on every question that puts an existing record again, that record on a
 line of its own labelled exactly `- **Re-puts:** [VD#n]` or `- **Re-puts:** [CD#n]`**, whatever the
-question's tag, **and on every other `[V]` the same line reading `- **Re-puts:** none`**, written
-by the write that first records its `[V]` tag (below), **on every `[V]` and `[C]` a line labelled
+question's tag, **and on every other `[V]` the same line reading `- **Re-puts:** none`**, written by the write that first records its `[V]` tag (below), **on a question that answers the customer, what it answers on a line labelled exactly `- **Answers the customer:**`** (*What the customer left for us to answer*), **on every `[V]` and `[C]` a line labelled
 exactly `- **Findings:**`**, in the form a held entry's has (*Hold every `[C]`*), holding the
 question's own findings and none of a question merged into it, written once, by the write that first
 records the question `[V]` or `[C]`, every re-tag out of `[G]` with the findings that caused it, every
@@ -4096,8 +4090,7 @@ without its record.
 again, and on no other; and every `[V]` carries the line, reading `none` where it names no
 record.** A `[C]` that puts no record again carries no line: its reader,
 `/product-workflows:brd-reconcile`, acts only on one that names a record. The re-puts are the questions *A decision the re-grounding moved* puts for a held record or a
-plain one it reopens, the questions *A decision reopened elsewhere* puts, and the standing
-re-decision *A later round is generated from what changed* records. A question that only names an
+plain one it reopens, the questions *A decision reopened elsewhere* puts, one that puts our earlier answer to the customer again, and the standing re-decision *A later round is generated from what changed* records. A question that only names an
 earlier record as context names none — a requirement defect asked anew, which names the earlier
 `[CD#n]` its row's answer froze (*One question per row*, in *Resolve the round*), among them —
 because the line is what re-decides or supersedes the record it names. Every reader that ties such
@@ -4458,7 +4451,7 @@ held record put again, with the record that superseded it where this round wrote
 reopened record a propagation sweep reverted whose re-put question this round answered, with the
 record that superseded it; every plain
 record reopened on its successor findings, with the question that puts it again; and every reopened
-record *A decision reopened elsewhere* put again, with its question; and every `unsourced` defect
+record *A decision reopened elsewhere* put again, with its question; each finding and requirement the customer left us, with our answer and each record it reopened; and every `unsourced` defect
 this run resolved in the parent's log, with the finding that settled it — saying, where there is
 one, that the parent's log is shared by every slice under the parent, so a sibling's open pull
 request touching it may conflict with this one. Emit
@@ -4562,23 +4555,19 @@ holds, once that merge is made, and
 there is no `not-interviewed` value to compute. Otherwise,
 step 7 passes and step 8 fails →
 `package_offerable: nothing-to-review`, which is not a defect in this run: every question was
-settled from verified findings and the delivery team owes the customer no decision — save a
-reopened `[CD#n]` waiting on the round this run worked, which the customer re-decides and which
-takes the list of its own below. **Whatever the
+settled from verified findings and the delivery team owes the customer no decision — save a reopened `[CD#n]`, which the customer re-decides, or something they left for us to answer, waiting on the round this run worked, which takes the list of its own below. **Whatever the
 state, name beside its list every requirement defect the round-1 test or *One question per row*
 left waiting on an open round** (*Resolve the round*), with the round it will be asked in: a
 package offered now goes out without it, and one built after the run that asks it carries it. For
 a defect owed to an open round — round 1's question, or a held question's defect line — name too
 the bare `/product-workflows:brd-interview <BRD-KEY>`, which works that round once no lower round
-has something to move, since the *Some round is open* bullet counts what is owed there. **Name beside it, too, every reopened record *A decision
-reopened elsewhere* left waiting on the round this run worked**, with the bare
-`/product-workflows:brd-interview <BRD-KEY>` that puts its question once every round is closed: it
-may not be consumed downstream while it reads `reopened` (`decision-register-format.md` §3).
+has something to move, since the *Some round is open* bullet counts what is owed there. **Name beside it, too, every reopened record *A decision reopened elsewhere* left waiting on the round this run worked, every record this run reopened, and every finding or requirement the customer left us that waits so**, with the bare
+`/product-workflows:brd-interview <BRD-KEY>` that puts its question once every round is closed: a reopened record may not be consumed downstream while it reads so (`decision-register-format.md` §3).
 
 **`package_offerable: yes`, where the question set holds no `[C]` held for the customer:**
 
 ```
-choices: ["Stop here — this round's decisions are recorded", "Package this BRD for customer review — /product-workflows:brd-package <BRD-KEY> <merge-clause>", "Work another round now — /product-workflows:brd-interview <BRD-KEY> (only if findings have changed, a requirement defect became this BRD's to ask, a re-grounding moved a decision's evidence, a reconciliation flagged a code defect, or another run reopened a decision — those last two once every round is closed)", "Interview another BRD or slice"]
+choices: ["Stop here — this round's decisions are recorded", "Package this BRD for customer review — /product-workflows:brd-package <BRD-KEY> <merge-clause>", "Work another round now — /product-workflows:brd-interview <BRD-KEY> (only if findings have changed, a requirement defect became this BRD's to ask, a re-grounding moved a decision's evidence, a reconciliation flagged a code defect, the customer left us something to answer, or a decision was reopened — those last three once every round is closed)", "Interview another BRD or slice"]
 ```
 
 **Where `interview/customer-questions.md` holds a `[C]` held for the customer, the contract route joins this list**, and its routes, with `Stop here`, do not fit in the prompt's four slots, so apply the *overflow rule* of the lane loaded above: print every route in prose, in the order below, and put in the question's own text one line saying the list is longer than the prompt, naming the route the array leaves out — interviewing another BRD or slice, the lateral move — and that anything on the list is reachable by typing it into the free-text option. A held question a contract document the customer issued or signed already answers needs no package to put it, and recorded first it is left out of the package (`decision-register-format.md` §10); which held questions such a document answers is the operator's to know, so the route is offered, never recommended, wherever one is held. It carries `<merge-clause>`: contract mode gates the question set, the round records and the register on the default branch, which this run's handoff lands.
@@ -4592,7 +4581,7 @@ Where this run can go next:
 ```
 
 ```
-choices: ["Stop here — this round's decisions are recorded", "Package this BRD for customer review — /product-workflows:brd-package <BRD-KEY> <merge-clause>", "Record answers a contract document already gives — /product-workflows:brd-reconcile <BRD-KEY> --contract <merge-clause>, so the package leaves those questions out", "Work another round now — /product-workflows:brd-interview <BRD-KEY> (only if findings have changed, a requirement defect became this BRD's to ask, a re-grounding moved a decision's evidence, a reconciliation flagged a code defect, or another run reopened a decision — those last two once every round is closed)"]
+choices: ["Stop here — this round's decisions are recorded", "Package this BRD for customer review — /product-workflows:brd-package <BRD-KEY> <merge-clause>", "Record answers a contract document already gives — /product-workflows:brd-reconcile <BRD-KEY> --contract <merge-clause>, so the package leaves those questions out", "Work another round now — /product-workflows:brd-interview <BRD-KEY> (only if findings have changed, a requirement defect became this BRD's to ask, a re-grounding moved a decision's evidence, a reconciliation flagged a code defect, the customer left us something to answer, or a decision was reopened — those last three once every round is closed)"]
 ```
 
 **`package_offerable: rounds-unsettled` — `/brd-package` is left out rather than offered and
@@ -4620,15 +4609,11 @@ choices: ["Re-open round 1 to ask the requirement defects — /product-workflows
 either the packaging step or another round of this command.** Both would stop or report a no-op: the
 packaging step on its step-8 gate, and this command because it opens a new round only where a
 question source puts a question on what changed after the last round was generated — the findings,
-a requirement defect becoming this BRD's to ask, a code defect a reconciliation flagged, or a
-decision reopened; a record moved to
+a requirement defect becoming this BRD's to ask, a code defect a reconciliation flagged, something the customer left for us to answer, or a decision reopened; a record moved to
 `reopened` raises its question through *A decision reopened elsewhere*, and one moved to
-`superseded` raises nothing (*Resolve the round*) — and nothing here has changed. **The one
-exception is a reopened record named waiting beside the list (above)**, and it takes its own list
-below rather than this one. Such a record can only be a `[CD#n]` — a reopened `[VD#n]` is a
+`superseded` raises nothing (*Resolve the round*) — and nothing here has changed. **The one exception is what is named waiting beside the list (above)**, and it takes its own list below rather than this one. A reopened record there can only be a `[CD#n]` — a reopened `[VD#n]` is a
 `[VD#n]` in the register, which step 8 counts — and a `[CD#n]` is re-decided by the customer, so
-this BRD is neither decided nor free of customer review. Say that it holds a reopened decision, and
-never present the array that says otherwise. Every round is closed in this state, so the bare run
+this BRD is neither decided nor free of customer review. Say what waits, and never present the array that says otherwise. Every round is closed in this state, so the bare run
 opens the round that puts its question.
 Of those changes, only the findings can be moved from here: a requirement defect becomes this BRD's to ask, and a decision is reopened, through events outside this command — for instance
 `/product-workflows:brd-intake` re-run over a revised source the customer sends, an allocation or a
@@ -4641,7 +4626,7 @@ grounding pass is what the list carries — and, beside it, the step a decided s
 each gate this slice's `decisions.md` on the default branch and read no reconciliation record. They
 are offered here on the two conditions of `/product-workflows:brd-reconcile`'s advancing list, and none
 where a requirement this slice claims reads `rejected`, `superseded-by` or `deferred-to` while the
-customer's latest `decided` word asks to have it built; what else that command holds an offer for stands in
+customer's latest `decided` word asks to have it built, or a finding their review disputes is unanswered; what else that command holds an offer for stands in
 its reconciliation records, which this one does not read for it, and says so. The two conditions and their
 reasons are both stated in the *PM — the BRD-to-PRD route* lane this phase loaded
 (`Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, its
@@ -4755,11 +4740,10 @@ holds none, and neither, that ledger reported by path and why none is named, whe
 (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2, §5.2); then end the phase on the
 *Stop here* option's words as a line of its own.
 
-**`package_offerable: nothing-to-review` with a reopened record waiting — name each record, with
-what reopened it, and offer the round that puts it:**
+**`package_offerable: nothing-to-review` with a reopened record, or something the customer left us, waiting — name each, with why it waits, and offer the round that puts it:**
 
 ```
-choices: ["Stop here — the reopened decision named above waits for the next round", "Work another round now — /product-workflows:brd-interview <BRD-KEY> (puts the reopened decision's question again)", "Interview another BRD or slice"]
+choices: ["Stop here — what is named above waits for the next round", "Work another round now — /product-workflows:brd-interview <BRD-KEY> (puts what is named above)", "Interview another BRD or slice"]
 ```
 
 **Seven of the eight lists carry no `(Recommended)` marker, each saying so in its question's own text, and that omission is deliberate**, per
@@ -4994,7 +4978,7 @@ it — or, where another run had left that record `withdrawn` or `superseded`, i
 `[VD#n]` beside it, both as still needing a human; each plain record reopened, with its successor findings and the question that puts it, and, for one answered here that another run
 had meanwhile left `withdrawn` or `superseded`, its status and the new `[VD#n]` beside it, both as
 still needing a human; and each
-such record that waits on an open round instead, with that round; every reopened record *A decision
+such record that waits on an open round instead, with that round; each finding and each requirement the customer left us, with their words and the answer taken or the deferral, and, on an answer that reopens what rests on a finding, each record it reopened as waiting for the next round; each that waits on an open round instead, with that round; each flag on a finding this slice's `grounding/` does not hold, with its record; every reopened record *A decision
 reopened elsewhere* put again, with what reopened it and the question that puts it — and, for a `[VD#n]`
 the customer rejected and this run decided again, that the next package puts it back to them — and every one
 that waits on an open round instead, with that round; every re-put `[V]` a resumed round recorded
