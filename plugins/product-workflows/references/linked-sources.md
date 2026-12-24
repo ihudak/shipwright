@@ -175,7 +175,7 @@ operator's answer:
 | Reason | Set by | Fires when |
 |---|---|---|
 | `url` | the walk | the target carries a URI scheme (§3 step 1) |
-| `unreadable` | the walk | the target resolved to no readable file (§3 steps 3–4) |
+| `unreadable` | the walk, or the caller where its copy of the file was refused or failed | the target resolved to no readable file (§3 steps 3–4), or the file could not be copied |
 | `ambiguous` | the walk | a wikilink matched more than one file in the vault (§3 step 3); every candidate is recorded |
 | `excluded` | the caller | the operator's consent answer left the file out (§7) |
 

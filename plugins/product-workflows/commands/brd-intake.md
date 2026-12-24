@@ -22,7 +22,7 @@ row has been given a fate.
 
 Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>] [--no-docs] [--docs <path>] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]`
 
-**Ending early.** Every stop this run takes — each `BRD_INTAKE_*` stop (Phase 0's, Phase 1's `BRD_INTAKE_UNREAD_ATTACHMENTS`, Phase 3's `BRD_INTAKE_DANGLING_ANCHOR` and `BRD_INTAKE_DISPATCH_FAILED`, Phase 4's `BRD_INTAKE_WALK_STOPPED`), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s), Phase 2's stop where its mode-reset program fails, Phase 3's stop where no anchor parses and its `NOT_FOUND` stop — and every run-ending answer — the `$SPECS_PATH` *Cancel*, Phase 0's re-run *Cancel*, Phase 1's *Stop*, *Stop and convert*, *Use a different key or path* and *Cancel*, every *Cancel* in Phases 3 and 4, and Phase 4's *Stop here and continue later* — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 9's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt. Where a stop or answer says nothing is written, that means the run's own work: the cost entry is bookkeeping and is written all the same. A stop after Phase 2's first write leaves what the run wrote in the BRD folder uncommitted, since the tail commits only the bookkeeping paths. **Every stop taken once Phase 0 step 7 has opened the run folder** runs `run-stop-line` (`Skill(skill: "workflows-core:reference", args: "run-folder run-stop-line")`) right after its own message: it logs the stop, by its code where it has one, and prints the `Run folder kept:` line, `<command>` there being `/product-workflows:brd-intake` and this run's arguments as typed — its start-over form on `BRD_INTAKE_SOURCE_CHANGED` and `BRD_INTAKE_RUN_RECORD_LOST`, each of which a resume meets again (Phase 0 step 7). Where a stop's own message gives `/product-workflows:brd-intake <BRD-KEY> @<brd-file>`, print that command the same way, every argument as typed, so the next run keeps a `--sort-existing` or a `--budget`. `BRD_INTAKE_RUN_TAKEN_OVER` is the exception: it takes no tail at all and prints no such line (Phase 0 step 7). The stop message, the `Run folder kept:` line where one prints, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 7's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the files stay written, and the run goes on through Phases 8 and 9.
+**Ending early.** Every stop this run takes — each `BRD_INTAKE_*` stop (Phase 0's, Phase 1's `BRD_INTAKE_UNREAD_ATTACHMENTS`, Phase 2's `BRD_INTAKE_DOCUMENT_NOT_COPIED`, `BRD_INTAKE_DISPATCH_FAILED` in Phases 2.5 and 3, Phase 3's `BRD_INTAKE_DANGLING_ANCHOR`, Phase 4's `BRD_INTAKE_WALK_STOPPED`), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s), Phase 2's stop where its mode-reset program fails, Phase 3's stop where no anchor parses and its `NOT_FOUND` stop — and every run-ending answer — the `$SPECS_PATH` *Cancel*, Phase 0's re-run *Cancel*, Phase 1's *Stop*, *Stop and convert*, *Use a different key or path* and *Cancel*, every *Cancel* in Phases 3 and 4, and Phase 4's *Stop here and continue later* — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 9's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt. Where a stop or answer says nothing is written, that means the run's own work: the cost entry is bookkeeping and is written all the same. A stop after Phase 2's first write leaves what the run wrote in the BRD folder uncommitted, since the tail commits only the bookkeeping paths. **Every stop taken once Phase 0 step 7 has opened the run folder** runs `run-stop-line` (`Skill(skill: "workflows-core:reference", args: "run-folder run-stop-line")`) right after its own message: it logs the stop, by its code where it has one, and prints the `Run folder kept:` line, `<command>` there being `/product-workflows:brd-intake` and this run's arguments as typed — its start-over form on `BRD_INTAKE_SOURCE_CHANGED` and `BRD_INTAKE_RUN_RECORD_LOST`, each of which a resume meets again (Phase 0 step 7). Where a stop's own message gives `/product-workflows:brd-intake <BRD-KEY> @<brd-file>`, print that command the same way, every argument as typed, so the next run keeps a `--sort-existing` or a `--budget`. `BRD_INTAKE_RUN_TAKEN_OVER` is the exception: it takes no tail at all and prints no such line (Phase 0 step 7). The stop message, the `Run folder kept:` line where one prints, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 7's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, the files stay written, and the run goes on through Phases 8 and 9.
 
 ---
 
@@ -721,8 +721,13 @@ content, never its mode bits, by the copy program, whose source, destination and
 each one single-quoted argument, each `'` written `'\''`. A copy it refuses or fails — exit 3, 4, 5 or any
 other — is written and declared nowhere: name it in the final report with the exit, by the path
 the walk recorded where that path is a printable value, by its link's place in the walk record
-otherwise; where the exit is 3, the target resolves to no readable file — a symbolic link, or a file
-reached through one, among them — and its link takes the link log's `unreadable` row below. Phase 0 step 3's markdown-only rule is about the *document*
+otherwise; and each link to it takes the link log's `unreadable` row below. **The document's own copy
+is made first, and where it is refused or fails the run stops**, with nothing to read:
+`BRD_INTAKE_DOCUMENT_NOT_COPIED: the document could not be copied into brd/source/ (exit <n>): <the cause and what cures it>. Then run this command again on it.`
+The cause is, on exit 3, `it is no file this run can read, or a link — give the document itself`; on
+exit 4, `its file name holds a character that cannot be printed — rename it without that character`; on
+exit 5, `<the destination> is no regular file, or a folder above it is a link — move that away`; on
+any other, the last line of the program's stderr. Phase 0 step 3's markdown-only rule is about the *document*
 the inventory anchors into; a file it links is captured as it stands. **What is read, and by whom, is
 Phase 2.5's and Phase 3's** — this phase copies and reads nothing.
 
@@ -738,7 +743,7 @@ file that was not copied has no row (Phase 1):
 | `outside the source directory` | Phase 1's answer was *Only the document's own folder*, the walk record reads `inside: false`, and the target as written does not begin with `/` |
 | `absolute path` | Phase 1's answer was *Only the document's own folder*, the walk record reads `inside: false`, and the target as written begins with `/` |
 | `url` | the target carries a URI scheme |
-| `unreadable` | the target resolves to no readable file (`linked-sources.md` §3) |
+| `unreadable` | the target resolves to no readable file (`linked-sources.md` §3), or its copy was refused or failed (above) |
 | `ambiguous` | a `[[wikilink]]` matched more than one file in the vault; the row's *Candidates* cell names every candidate by its path relative to the vault root the walk searched (`linked-sources.md` §3), never by the absolute path the walk record carries (`brd-format.md` §1.1) |
 
 **Then map every captured link that does not resolve as written**, in the log's second table,
@@ -785,6 +790,14 @@ reading it did (`brd-format.md` §1.2).
 
    An `INPUT_MISSING` return is this run's defect — it sent an empty batch — and is fixed and
    re-dispatched, never recorded as an unread image.
+
+   **An image no return holds a whole entry for** — its dispatch ended in an error, or the return is
+   cut off, is not the YAML `agents/figure-reader.md` fixes, or leaves the image out — is dispatched
+   once more, batched as above, when every wave is back. Where one still has no entry, never write it
+   as `Read: no`, which step 1 would re-use on every later run: make step 3's write for the other
+   images, leaving a section on file for that one as it stands, and stop:
+   `BRD_INTAKE_DISPATCH_FAILED: figure-reader returned no usable entry twice for <each such image, relative to brd/> — the other images are transcribed in brd/brd-figures.md, and no requirement was read. Re-run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>': it reads only the images whose transcription is not on file.`
+   That is a plugin gap, so `emit-block` fires at the halt (Phase 9).
 3. **Write `<BRD-dir>/brd/brd-figures.md`** per `brd-format.md` §1.2: one section per image Phase 2
    copied, in capture order — re-used transcriptions verbatim, new ones from the agent's return in
    the *Text*, *Annotations* and *Flow* forms §1.2 fixes, an image returned `read: false` with its
@@ -819,22 +832,23 @@ never whether this run copied an image.
 
 ## Phase 3 — Extract the inventory
 
-**Hand `brd-reader` the figures file without its *Rows* lines.** Where a figures file exists after
-Phase 2.5, write a copy of it with every section's `- **Rows:**` line removed and nothing else
-changed, as `brd-figures.md` — at `<folder>/scratch/p3/figures/brd-figures.md` where the run folder
+**Hand `brd-reader` the figures file without its counts line and its *Rows* lines.** Where a figures
+file exists after Phase 2.5, write a copy of it with its `Images captured …` line and every section's
+`- **Rows:**` line removed and nothing else changed, as `brd-figures.md` — at `<folder>/scratch/p3/figures/brd-figures.md` where the run folder
 is open, written directly, since the run makes it again wherever it reads it (`workflows-core:run-folder`
 §5), and otherwise in a directory `command mktemp -d` creates — never inside a repository or the
 specs tree — and hand over that copy. A *Rows* line is this command's bookkeeping, not what
 the image shows, and on a section re-used from an earlier run it names that run's `[BR#n]`s: handed
 over, they come back as the agent's own numbering, and the mapping below would then send each onto a
-different row. The copy is made on a first intake too, where every line is empty, so every read is
+different row. The counts line says how many transcriptions the run re-used, which changes on a
+resumed run where no image did, and would make a saved read again. The copy is made on a first intake too, where every line is empty, so every read is
 handed the same shape. Remove a `mktemp` directory once this phase's last read has returned. Then
 dispatch, naming the file the agent writes its whole result to:
 
 → Agent (subagent_type: "product-workflows:brd-reader", model: `<extraction_model — frontmatter-pinned to opus, no override unless §10 enforces a model, then run_flags.enforced_model>`):
   > "source_path: [absolute path to the copied document at `<BRD-dir>/brd/source/<basename>`]
   >  appendices:  [absolute path of every linked markdown file Phase 2 copied — under `brd/source/` or `brd/source-external/` — in Phase 2's capture order; `[]` when none]
-  >  figures_path: [absolute path to that copy of `<BRD-dir>/brd/brd-figures.md`, its *Rows* lines removed; omit when no figures file exists after Phase 2.5]
+  >  figures_path: [absolute path to that copy of `<BRD-dir>/brd/brd-figures.md`, its counts line and *Rows* lines removed; omit when no figures file exists after Phase 2.5]
   >  result_path: [absolute path of the file `brd-reader` writes its result to]"
 
 **Saved, where the run folder is open.** Each read goes through `run-dispatch`
@@ -2277,8 +2291,9 @@ non-markdown source, a `--budget` outside 5 to 50, a run record lost, another do
 unset `$SPECS_PATH` are all environment / user halts, never a plugin
 capability gap, so `emit-block` never fires from this command's own Phase 0. Nor does Phase 1's
 `BRD_INTAKE_UNREAD_ATTACHMENTS`: linked files the operator must convert first are an operator halt,
-as Phase 1 says where it stops; nor Phase 4's `BRD_INTAKE_WALK_STOPPED`, the operator's own choice
-between sittings. Phase 3's `BRD_INTAKE_DISPATCH_FAILED` does fire it, as its own text says; Phase 4's planner failing twice stops nothing, and fires none. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
+as Phase 1 says where it stops; nor Phase 2's `BRD_INTAKE_DOCUMENT_NOT_COPIED`, which the operator
+cures; nor Phase 4's `BRD_INTAKE_WALK_STOPPED`, the operator's own choice
+between sittings. `BRD_INTAKE_DISPATCH_FAILED` does fire it, in Phase 2.5 as in Phase 3, as its own text says; Phase 4's planner failing twice stops nothing, and fires none. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
 
 **Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing — save as *Guarded* (below) has `workflows-core:feedback-emission` loaded for the report's kind. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
 

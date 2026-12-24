@@ -67,7 +67,7 @@ stays beside it (§1). So the log's counts describe the run that wrote them rath
 directory's contents.
 
 **Every link in a captured file whose target the copy did not capture is named in
-`brd/brd-link-log.md`**, never dropped in silence: a URL, a file that could not be read, a wikilink
+`brd/brd-link-log.md`**, never dropped in silence: a URL, a file that could not be read or copied, a wikilink
 matching more than one file in the vault — and, where the operator chose to capture only the
 document's own folder, a link to a file outside it (the walk record's `inside: false`,
 `references/linked-sources.md` §5), with the reason `commands/brd-intake.md` Phase 2's table gives
