@@ -68,6 +68,6 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/after-merge.py" prune --plan '<plan>'
 
 1. Where `next_step` is null, `report` is whole. Otherwise it stops short of the next step: load `Skill(skill: "workflows-core:reference", args: "next-phase-offer after-merge")`, and add to its end a blank line and the lines that *After the merge* gives.
 2. Print it, those lines in the same block.
-3. Remove the file: `command rm -f -- '<plan>'`. Leave a file beside it whose path begins with the plan's: a command that the report names reads it.
+3. Remove the file: `command rm -f -- '<plan>'`.
 
 The run is over. Do not run the command it names.

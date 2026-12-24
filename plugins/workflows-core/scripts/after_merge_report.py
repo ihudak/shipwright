@@ -258,7 +258,7 @@ def _done(item, got):
                "git shows it merged but would not delete it")
         delete = _delete(item, got)
         return "kept %s: %s" % (it, why) + (
-            " \u2014 to delete it: " + delete if delete else
+            " \u2014 to delete it, if you have committed nothing to it since: " + delete if delete else
             _before_leaving(item, got) or _elsewhere(got))
     look = "" if not (item["loose"] and item["url"]) else (
         ". Where %s shows it merged with all your commits, or you no longer need them, delete %s here yourself" % (
@@ -323,15 +323,24 @@ def _repositories(plan):
         entry = next((e for e in (_entry(plan, i)[0] for i in items) if e), None)
         if entry:
             lines += ["  " + _tilde(note) for note in entry["notes"]]
-            lines += ["  In %s/%s, no remote branch holds these, as far as that clone knows: %s. Push what you need of them "
-                      "first, since they go with the worktree" % (short(entry["repo_path"]), name, ", ".join(what[:5]) + (
-                          " and %d more" % (len(what) - 5) if what[5:] else ""))
-                      for name, what in entry.get("unpushed") or [] if entry["finish"]]
-            lines += ["  To finish by hand%s. This also deletes every file git ignores in %s, repositories among them:" % (
-                ", once nothing in its submodules is uncommitted or left to push" if entry["submodules"] else "",
-                short(entry["repo_path"]))] * bool(entry["finish"])
-            lines += ["    " + line for line in entry["finish"]]
+            lines += _by_hand(entry) if entry["finish"] else []
     return lines
+
+
+def _by_hand(entry):
+    """How the user finishes where another worktree has the default branch. The removal is given as a command where one
+    line says all that it takes. Where a submodule there holds what no remote branch does, that comes first, in words."""
+    where, unpushed = short(entry["repo_path"]), entry["unpushed"]
+    if not unpushed:
+        return ["  To finish by hand, if nothing has changed since in %s%s. This also deletes every file git ignores there, "
+                "repositories among them:" % (where, ", its submodules included" * entry["submodules"])] + [
+                    "    " + line for line in entry["finish"]]
+    branches = [line.rpartition(" ")[2] for line in entry["finish"][1:]]
+    return ["  In %s/%s, no remote branch holds these, as far as that clone knows: %s" % (
+        where, name, ", ".join(what[:5]) + " and %d more" % (len(what) - 5) * bool(what[5:])) for name, what in unpushed] + [
+            "  To finish by hand, push or save what you need of these first. Then git worktree remove --force takes %s with them, "
+            "and with every change and every file git ignores there%s" % (
+                where, "; and git branch -D takes " + _and(branches) if branches else "")]
 
 
 # ---- what is left to do, and what was left alone ----
