@@ -488,8 +488,9 @@ in a script, `/api/v1/…` — so the run leaves it alone; only the literal valu
 own paths marks a path as your machine's. A model your requirement, code, configuration or documents
 name counts as such naming too — `claude-sonnet-4-6` in a requirement or a configuration line — and
 is quoted as given, beside the requirement or the path it comes from; only a model your own tooling
-ran on — this run's, a pass's or a tool's — and the record of a tier are kept out. Where a plugin token — a section sign or a command name, say — sits inside such naming,
-the final report names it, because on the BRD route `/brd-package` will still stop on it — save a
+ran on — this run's, a pass's or a tool's — and the record of a tier are kept out. Where a plugin token — a command name, say — sits inside such naming,
+the final report names it, because on the BRD route `/brd-package` will still stop on it, and a section sign
+quoted from your requirement or a file of yours, which it puts to you to rule on — save a
 route that bears one of this family's one-word command names, `/ready`, and a path through a
 `references/` directory of yours, which it puts to you to rule on as your own: one after a folder of
 yours, `src/main/resources/references/…` — never after one of this family's plugin folders or a

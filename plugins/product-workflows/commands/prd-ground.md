@@ -2598,9 +2598,10 @@ one requirement, by the headings, in that prerequisite's round records, of the q
 each merged into it, or, where it answers none, by its `statement`, every one of which a `decided`
 `[CD#n]` of that register drops or puts off by its `statement`, or the delivery side has left unbuilt (Phase 4
 step 3): the prerequisite's `claims:` no longer names it and the parent's ledger reads its row `rejected` or
-`deferred-to`; or, for a decision that answers no question of those round records, the prerequisite's own
-ledger reads the row so while no `[CD#n]` drops it or puts it off. One that answers a question was taken with
-its own walk's word on file, and is judged by what it says. **Two exceptions hold against a customer's drop
+`deferred-to`; or, for a decision that answers no question of those round records, its record carrying no `round`, the
+prerequisite's own ledger reads the row so while no `[CD#n]` drops it or puts it off. Against that own ledger
+alone, one that answers a question is judged by what it says, since it was taken with that walk's word on file;
+what the parent's ledger leaves unbuilt determines nothing, whatever it answers. **Two exceptions hold against a customer's drop
 alone, never against what the delivery side left unbuilt**: a `[CD#n]` that still reads `decided` beside that
 drop, since a drop supersedes what they had answered before it, so this one was given with it or after; and a
 `[VD#n]` decided again since, a `Reopened` paragraph of it naming the `[CD#n]` that drops it. Each of the two is

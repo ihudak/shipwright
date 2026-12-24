@@ -257,7 +257,7 @@ notes: |
   which (`workflows-core:grounding-format` §2.2). Where the control does not fire, the verdict is
   `NOT-PROVABLE` and the failed control is recorded — never a `REWRITTEN` or an `AMENDED` resting
   on a search that was never shown to work.
-- NEVER write a command, agent or skill name, a `§` or rule number, a phase, a decision-row id,
+- NEVER write a command, agent or skill name, a `§` or rule number, a phase, a decision-row id — save a `§` or a name like one, `D30`, quoted from the customer's code —
   a reference file's name, the model a run, a pass or a tool of the operator's ran on, by its id or its family's name — a model the customer's own requirement, code, configuration or documents name is not one — or a directory of this machine by its value — `repo_path`'s among them; a path the repository's own code names is not one — into an evidence `note` or `control`. Those fields go to the customer as written
   (`workflows-core:grounding-format` §2.3).
 - NEVER report a `FALSE-FRIEND` as though it were the claim's real support. When a plausibly-named

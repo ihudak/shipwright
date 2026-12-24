@@ -881,7 +881,7 @@ stopping outright would make that BRD permanently unpackageable, since the only 
 falsify the record — an edit to an immutable file, a transcription saying something the image does
 not, or a quotation saying something the customer did not. So a relation 1 or relation 3 hit inside
 one is reported, grouped as rule 4 below fixes, and put to the operator on the one question *The
-operator's ruling* below fixes. Outside these spans, the customer-derived locators below, for four
+operator's ruling* below fixes. Outside these spans, the customer-derived locators below, for five
 classes alone the naming a grounding block records (after them), and the uncertain readings after that, every
 hit stays a hard stop, in
 the figures file, the inventory, the ledger and the register as anywhere else: the rest of each is
@@ -948,6 +948,8 @@ that cites § 14 of a tax act, the
 written from the repository's root, or naming the folder a command ran in, `git -C "$REPOS_PATH/…"`, is
 the run's own and stays a stop. So does a `§` in an evidence entry's `path` or in the block's own words, where it is this
 plugin's notation for a cross-reference, and so does either of the two whose line does not show which it is.
+In a claim, a `§` is the customer's in the words that give the requirement and nowhere else: one in a claim
+that names no requirement, or in a cross-reference added beside the requirement's words, is the block's own.
 A hit of the plugin-free scan on one there is reported, grouped as rule 4 fixes, and
 put to the operator on the question below, and so is the same text where a part of the prompt
 renders it from there. **The span is recognised by where the token sits, never by the token**,
@@ -1013,7 +1015,8 @@ over the delivery note or over the finished
 bundle (`commands/brd-package.md`'s Phase 0 step 12, *Render the customer prompt*, *Render the delivery note* and
 *Assemble the bundle* rule 7), or this check (that phase's rule 8) — prints its grouped report
 (rule 4) and then asks once, over the whole of it, the question's own text naming each hit as the
-report groups it — its token and the file it sits in — since *Ship it* ships them as they stand
+report groups it — its token and the file it sits in, and, for a `§`, the words it opens and the record that
+holds them, "§ 14 UStG" in [CG#3] — since *Ship it* ships them as they stand
 (`workflows-core:epic-picker` *The cap*):
 
 ```

@@ -2079,7 +2079,7 @@ scan. Every group is read by its `span`:
   `claim`, a value quoted from a file of theirs or a command's search pattern, never a `path` or the folder a
   command ran in; the last part of a picture's target in part 11; or a part of the prompt
   rendered from one of these or from an inventory or ledger `text` cell. **Read every line the group
-  lists**: one outside such a span, or that does not show which it is, is a stop, whatever the others are.
+  lists, and each sign on a line it lists more than once**: one outside such a span, or that does not show which it is, is a stop, whatever the others are.
 
 **`prerequisite: true` changes one class and no span**: a model id in a prerequisite's file is named
 in the Final report and left as packaged (rule 7), whatever its span; every other class is read by
