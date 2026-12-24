@@ -918,7 +918,8 @@ since is what Phase 2's `check` of the umbrella listed.
    changelog then names the cause of every figure that moved — including a figure that moved only
    because a slice was re-priced beneath it, which is a cause and is named as one. **`--redo`
    frees every figure this phase works out and nothing else**: the ids, the archive and the changelog stand,
-   and each figure that moved for no other cause is listed as worked out again at the operator's word.
+   and each figure that moved for no other cause is listed as
+   `worked out again by <the vendor>, which held the earlier figure to be wrong`.
    Say in the report that it was given.
 
    **A prior umbrella of an earlier release** (§4.1) holds drivers of its own, a check of finding
@@ -1050,10 +1051,12 @@ are different facts about the run.
 
 Otherwise write `<folder>/proposal-brief.md` from **the same resolved data set as the umbrella, never
 re-authored from it**, rendering §10's six-row section set. Its first section argues from section
-4's lines: what the slices take at face value, what their drivers add, and each slice's largest. Row
+4's lines: what the slices take at face value, what their drivers add, and each slice's largest. It
+gives the four rows of *Programme*, the slices, the programme's own packages, what comes off and the
+total, that total with its Low and High, called a credible range and no ceiling. Row
 3 does not render here (no
 `--baseline`), and rows 2 and 4–6 are drawn from the umbrella and from the slices it included. **A
-spine-only brief is a defect, not a shorter brief** (§10): every item in rows 2–6 that the umbrella
+spine-only brief is a defect, not a shorter brief** (§10): every item in its rows that the umbrella
 carries reaches the brief, and every figure the brief repeats matches the umbrella.
 
 **Archive the prior brief only where this run renders one** (§2) — the prior `proposal-brief.md`
@@ -1133,11 +1136,12 @@ that file describes the archived revision and not this one.
 
    with the brief's path after it where this run rendered one. Read the groups of six classes,
    `slash-command`, `section-sign`, `reference-citation`, `plugin-root-path`, `agent-or-skill` and
-   `plugin-name`, whose `certain` is true, less those whose `lines` all lie in the `priced-against`
-   record: reword each sentence. Leave the other classes: a dependency numbered D3 reads there as a
-   decision row. It finds none of §11's words and no self-review's file name, so read both artifacts for
-   those as well. Advisory: where the call fails, say in the final report that the words were read and
-   not scanned. Run it again after the last inline edit.
+   `plugin-name`, less those whose `lines` all lie in the `priced-against` record: reword each sentence,
+   an uncertain one only where it does name a command or an agent of the plugin. Leave the other classes:
+   a dependency numbered D3 reads there as a decision row. It finds none of §11's words, no reference
+   file named without its folder and no self-review's file name, so read both artifacts for those as
+   well. Advisory: where the call fails, say in the final report that the words were read and not
+   scanned. Run it again after the last inline edit.
 2. **The review gate.** Dispatch `proposal-reviewer` (Opus, frontmatter-pinned; recorded as `review_model`, no override unless §10 enforces a model). **It is the same reviewer the sibling
    dispatches, unchanged**; a check that reads an umbrella otherwise says so itself, and the agent's hard rule
    on check 9 names each such place (§14):

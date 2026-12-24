@@ -773,12 +773,17 @@ customer and not yet answered cannot vanish between the review package and the p
 
    **First, the corrections of an earlier version**, under `--redo` too. On a revision, the difference
    the anchor states is added to the run's own hours again (§8), which for a package nothing moved are
-   the anchor's less that difference. **Where Phase 0 found a copy that is not the anchor**, on *Neither*
-   and on *None* every copy, each correction that copy states and the anchor does not was made in a
-   version the customer does not have. Match it to its package by the title, since the ids may start
-   anew; one whose package is no longer there is named and left out. It is never applied unasked: name
-   the package, the difference and the reason, and ask of each:
+   the anchor's less that difference. **Where Phase 0 found a copy that is not the anchor**, on
+   *Neither* and on *None* every copy, each correction that copy states and the anchor does not is in no
+   version the customer holds now. Match it to a package by what that package holds, its requirements
+   and its drivers, never by its id or its title alone, since both may be new. It is never applied
+   unasked. Ask once for each package, giving its title then and now, and each difference with its
+   reason and the date of its copy:
    `choices: ["Add it to these hours", "Leave it out"]`
+   Where two copies state different ones for it:
+   `choices: ["Add <the difference> of <date>", "Add <the difference> of <the other date>", "Leave both out"]`
+   Where no package fits, or more than one:
+   `choices: ["Add it (you'll be prompted for the package)", "Leave it out"]`
    Added, it takes the place of any other for that package. Where the sum falls below what the drivers
    put into the package, or below 0, its hours are asked for anew **before `figures` is run**, the
    drivers staying as they are.
@@ -900,7 +905,7 @@ different facts about the run.
 
 Otherwise write `<folder>/proposal-brief.md` from **the same resolved data set as the proposal, never
 re-authored from it**, rendering §10's six-row section set. **A spine-only brief is a defect, not a
-shorter brief** (§10): every item in rows 2–6 that the proposal carries reaches the brief, and every
+shorter brief** (§10): every item in its rows that the proposal carries reaches the brief, and every
 figure the brief repeats matches the proposal.
 
 **Archive the prior brief only where this run renders one** (§2) — the prior `proposal-brief.md` moves

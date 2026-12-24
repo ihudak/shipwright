@@ -177,7 +177,8 @@ letter, and one table of each in the document. Every other table is the run's ow
   other cells empty, and `Withdrawn` as its *Confidence* with the cause as its *Reason*. A driver that is
   gone reads `[ED#n] Withdrawn` with the cause under *What it is*. Neither is in any sum. At tier 1,
   where there is no such table, one sentence under section 4's statement names them, each with its words,
-  `Withdrawn, since <the cause>: [ED#1] <its words>; [ED#2] <its words>`, and each later revision repeats
+  `Withdrawn, since <the cause>: [ED#1] <its words>; [ED#2] <its words>; [ED#3] <its words>, withdrawn earlier since <its cause>`,
+  and each later revision repeats
   it until there is a table again. They count in the series (§3), and there a driver whose subject is
   back takes its own number again.
 
@@ -435,7 +436,7 @@ that is not the run's own, so the bridge names it on a line of its own, added to
 `+6 (<the role's title>)`, where they were put on one. The package's Low and High follow from its band.
 **What carries forward is the difference that line states**: a re-run, under `--redo` too, adds it to the
 run's own hours of the package, whether those moved or not, until the operator takes it back. It goes
-with a package that is withdrawn. One that stands only in a version the customer does not have is never
+with a package that is withdrawn. One that stands only in a copy that is not the anchor is never
 added unasked: the run puts it to the operator.
 
 **QA effort is sized from the authored test-case count at tier 4 and from a stated ratio below it, and
@@ -498,14 +499,14 @@ ends with the same footer note:
 
 | # | Section | Derived from |
 |---|---|---|
-| 1 | The driver argument | §8's bridge, every line of it — an umbrella's, the slices' lines of section 4 — and the Expected total with its Low and High, called a credible range and no ceiling |
+| 1 | The driver argument | §8's bridge, every line of it — an umbrella's, the slices' lines of section 4 and the four rows of its table *Programme* — and the Expected total with its Low and High, called a credible range and no ceiling |
 | 2 | Corrections this revision owes the customer | §12's correction rows |
 | 3 | Reconciliation to their prior estimate | §4 section 22, where `--baseline` was given |
 | 4 | Each requirement or item not priced, with its reason, and the gate that will price it where there is one | section 20 and §8's re-estimate gates; an umbrella's, from section 21's statement |
 | 5 | What is needed before week 1 | §8's open-items sweep |
 | 6 | Any requirement where the vendor's architecture and the customer's own text still contradict each other | the register and the grounding findings |
 
-**Every figure the brief repeats matches the proposal**, and every item in rows 2–6 that the proposal
+**Every figure the brief repeats matches the proposal**, and every item in its rows that the proposal
 carries reaches the brief. A spine-only brief is a defect, not a shorter brief: the brief is the
 document that gets read first.
 

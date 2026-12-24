@@ -221,8 +221,9 @@ guessed at.
 Check both directions independently. **Every figure `proposal-brief.md` repeats matches
 `proposal.md` exactly** — the naive baseline, the largest driver's stated share or, on an umbrella,
 the slices' lines of section 4, any hours figure; a repeated figure that disagrees is a **BLOCKER**.
-**And every item §10's rows require reaches the brief**: every line of the bridge, or on an umbrella
-the slices' lines, and the total with its Low and High (row 1), every §12 correction row, every
+**And every item §10's rows require reaches the brief**: every line of the bridge, or on an umbrella the
+slices' lines and the four rows of *Programme*, and the total with its Low and High (row 1), every §12
+correction row, every
 requirement section 20 names as not priced and every gate's unpriced item (§8), every dependency §4
 section 13 records for week 1, and any requirement the register and the grounding findings still
 contradict. An item the proposal carries and the brief omits is the **spine-only brief** §10 calls a
