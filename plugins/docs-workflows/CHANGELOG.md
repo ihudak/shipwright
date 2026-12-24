@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.59.0] — 2026-12-23
+## [1.60.0] — 2026-12-24
 
 Install with `workflows-core` 1.133.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
 
@@ -13,11 +13,46 @@ Install with `workflows-core` 1.133.0. Beside an older one the documentation bra
 
 - **After the push, `/document`, `/docs-init`, `/docs-brand`, `/docs-profile`, `/docs-write`, `/docs-verify` and `/docs-capture` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`**, on every host. That command checks that the pull request merged, brings the documentation checkout back to an up-to-date default branch, deletes the merged branch and names the next step.
 
+## [1.59.0] — 2026-12-23
+
+With `workflows-core` 1.132.3 and `dev-workflows` 4.76.3, which change texts alone. **Update this plugin on every machine that works on your documentation repository**: an older version there refuses a page you marked `stale`, and its `/docs-audit --refresh` can drop the reason you gave for the mark.
+
+**None of this has been run live on a real project.** The scripts passed their own tests, and the commands' calls were run on scratch repositories, with no agent taking part.
+
+### Added
+
+- **A finished page that has gone wrong has a way back.** Mark its unit `stale` in the backlog, commit on a branch of your own, and run `/docs-verify <unit-id>` from there. It checks every claim on the page against today's product, corrects with you what no longer holds, and moves the unit back to `verified`, in one commit. It shows you why the page was marked beside every claim it found there, so you can see that the one in doubt is among them. Your readers keep the page as it is until you merge the branch. Where the page was live, set its unit to `published` again once the branch is deployed. `--next` takes such a page too. A release version's *What's new* page goes another way, below. Until now you rewrote a wrong page by hand first, and one at `verified` had to be published before you could change it.
+- **`/docs-drift` prints the mark for you.** Under each page that needs a look stand two lines, `status: stale` and a `stale_reason:` that names the change. Paste them into the backlog in place of the lines the report names. The command that corrects the page clears the reason. For a page you found yourself, write the two lines with a few words of your own, in double quotes. The report also names the pages already marked that no command has corrected yet, ten at most: `2 more already stale, not looked at: U-005 and U-025 (What's new)`.
+- **`/docs-drift` compares *What's new* pages too**, each with its version's release-notes drafts, as soon as the page is drafted. It names each drafts file that changed, that is new, or that holds no draft of the version any more.
+- **`/docs-write <unit-id>` puts a *What's new* page together again** once you have marked it `stale`: from the version's drafts as the specs repository's default branch holds them today, keeping the page's frontmatter but for its evidence and its review date. The unit goes to `drafted`, and the page opens with the marker that says it has not been checked, until you have checked it by hand. **It never overwrites a text somebody has edited**: it stops, and names what to add by hand. Where a drafts file's heading has been given a date, so that its drafts would leave the page, the question says so first.
+
+### Fixed
+
+- **A *What's new* page could lack drafts without a word.** `/docs-write` read only the drafts files the last `/docs-audit` had recorded for the version, so a file that gained the version since, such as another PRD's, was left out. It now reads every `release-notes.md` on the specs repository's default branch that holds the version, whether the backlog names it or not, and says which others may hold a draft that it could not use, such as one headed `# 2.4 — 2026-12-01`. **For the pages you drafted before**, run `/docs-drift`: it lists each one that lacks such a file's drafts.
+- **After a run that was cut off just before its commit, do not commit the backlog.** `/docs-write`, `/docs-verify` and `/docs-capture` told you to, which moved a unit on without the files that belong to the move. Their stop now gives the command that sets the run's change aside, in git's stash, and, where you had given answers, says which file to commit to keep them.
+- **Two stops that named no cure, or one that cured nothing.** On a backlog of another schema version, `/docs-write`, `/docs-verify`, `/docs-capture` and `/docs-audit` now say when to update the plugin and when to mend the line. On a repository the backlog records with a relative path, the first three now say to refresh with `$SPECS_PATH` set where that path is the specs repository's; without it, the refresh kept the path as it was.
+- **`/docs-capture --discard` on a finished page** sent you to `/docs-verify`, which took no such page. It now says to mark the page `stale` first.
+- **On a full disk, `/docs-verify` could leave a page cut short, or missing from its path**, when a run failed and it put the committed page back. It now leaves the page it was correcting whole where it stands, and names the copy for you to put back.
+
+### Changed
+
+- **Step 8 of the documentation route** says what to do with a page that is not right, from the mark to the page being live again, and how to do it by hand. The backlog page shows the new moves.
+- **`/release-notes` says that `/docs-drift` does not see a draft either** until it is on the default branch, in the line above its handoff question.
+
+### Known limits
+
+- **A walk does not bring a user page's evidence up to date.** Set each entry's `ref` in the commit that marks the page, as step 8 says, or every later report lists the page again for the same change.
+- **A screenshot already on a marked page is not asked for again.** Look at each one yourself.
+- **Always give a mark its reason.** Where two branches mark one page, it makes git stop at the merge; without it, a mark can be lost.
+- **Do not put a *What's new* page together again on one branch while somebody checks it by hand on another.** The two merge without a conflict, and the page counts as checked with drafts nobody looked at.
+- **Some *What's new* pages read as edited though nobody changed them**, and are then yours to bring up to date by hand: in a checkout with Windows line endings, each one whose drafts changed, which cloning with git's `core.autocrlf` set to `input` cures; and one that 1.53.0 to 1.54.2 assembled with two lists in one section.
+- The commands' own pages give the rest.
+
 ## [1.58.1] — 2026-12-23
 
 ### Fixed
 
-- **On a Mac, a file or folder with an accented name is found in either of the two ways such a name can be stored.** git there looks for only one of them. So `/docs-drift` could say that a page's source names no file, or that it could not be read; a release's drafts in such a PRD folder could be left out or stop the run; and a source or a folder to leave out could be missed when `/docs-write` or `/docs-verify` copies a repository's files to read them. Names without accents were never affected.
+- **On a Mac, a file or folder with an accented name is found in either of the two ways such a name can be stored.** git there looks for only one of them. So `/docs-drift` could say that a page's source names no file, or that it could not be read; a release's drafts in such a PRD folder could be left out or stop the run; and a source or a folder to leave out could be missed when `/docs-write` or `/docs-verify` copies a repository's files to read them. For the drafts of a *What's new* page such a PRD folder is one folder on every machine, however the page and each commit store its name. Names without accents were never affected.
 
 ## [1.58.0] — 2026-12-23
 

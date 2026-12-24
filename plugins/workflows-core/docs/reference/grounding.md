@@ -58,7 +58,7 @@ The status lines are printed in the command's configure or plan step; the off sw
   - `/dev-workflows:implement` — its multi-source exploration, on a run that reads a specs folder — every keyed run — or more than one repository.
   - `/docs-audit` — always, over the repositories the docs profile records, or the set it confirms with you where the profile records none.
   - `/docs-write` — always, over the repositories a unit's evidence names, read at their default branch; a clone outside `$REPOS_PATH` is read only once you agree.
-  - `/docs-verify` — for a drafted engineering page, always, over the repositories its evidence names, read at their default branch and exported at that commit for its claim reader; a clone outside `$REPOS_PATH` is read only once you agree. A user page is walked, and no code is read for it.
+  - `/docs-verify` — for an engineering page, drafted or marked `stale`, always, over the repositories its evidence names, read at their default branch and exported at that commit for its claim reader; a clone outside `$REPOS_PATH` is read only once you agree. A user page is walked, and no code is read for it.
   - `/docs-capture` — always, over the repositories a unit's evidence names, read at their default branch and exported at that commit for its skeleton planner; a clone outside `$REPOS_PATH` is read only once you agree.
   - `/docs-drift` — always, over the repositories the finished pages' evidence names, each file read at the commit the page records and at the default branch; a clone outside `$REPOS_PATH` is read only once you agree.
   - `/document` (keyed mode) — the repositories the implementation record and the commit scan name, always.

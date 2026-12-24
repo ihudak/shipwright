@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.133.0] — 2026-12-23
+## [1.133.0] — 2026-12-24
 
-With `dev-workflows` 4.77.0, `docs-workflows` 1.59.0, `product-workflows` 3.106.3 and `security-workflows` 0.13.28. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.77.0, `docs-workflows` 1.60.0, `product-workflows` 3.106.3 and `security-workflows` 0.13.28. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
@@ -31,6 +31,22 @@ With `dev-workflows` 4.77.0, `docs-workflows` 1.59.0, `product-workflows` 3.106.
 ### Changed
 
 - **A resume pointer that cannot be read, and that a later one has taken over, no longer brings back the older pointers it had taken over itself.** The rule said one thing and its steps another; the steps now hold.
+
+## [1.132.3] — 2026-12-23
+
+With `docs-workflows` 1.59.0. Texts only: no command runs differently, and nothing breaks where one side lags.
+
+### Changed
+
+- **The family map** says how a finished documentation page that has gone wrong comes back: you mark its unit `stale`, and `/docs-verify` checks the page again, or `/docs-write` puts a *What's new* page together again from its drafts.
+- **The handoff's list of what reads a `release-notes.md` on the default branch alone** gains `/docs-drift`, which compares a version's *What's new* page with its drafts there, and says that `/docs-write` reads every file there that holds the version, whether the backlog names it or not. So a draft you declined to hand off is on no such page, and no drift report names it.
+- The page on code grounding, and the `code-scanner` agent's own text, say that `/docs-verify` reads the code for a page marked `stale` too.
+
+## [1.132.2] — 2026-12-24
+
+### Fixed
+
+- **On Linux, a branch move that git could not finish names the right reason.** Where a git filter such as Git LFS applies to files of the specs repository, the files the run had just put back could be reported as changed files in the way of the move. Nothing was lost: the move had been undone as it should be, and only the message was wrong.
 
 ## [1.132.1] — 2026-12-23
 
