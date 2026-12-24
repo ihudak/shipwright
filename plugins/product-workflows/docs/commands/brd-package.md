@@ -182,7 +182,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   learns a third was owed. A round record outside that set, which no gate covers, is read only as
   the default branch holds it, with a `Landed copy:` line for one your working tree holds alone or
   differently; on a specs tree that is no git repository the folder's own records are read.
-- **Nothing your customer left for you ships unanswered without your word.** Three things are listed, each where no interview round has answered it, and you are asked once: a finding their review disputes, a requirement they want and you do not build, and a flagged code defect. Stop with `BRD_PACKAGE_FLAGGED_DEFECTS` and run [`/brd-interview`](brd-interview.md), which opens a round for them, or ship anyway, with each named in the final report — the customer sees nothing of it but the requirement, which part 6 lists as waiting for your answer. The answer is not remembered: the next run asks again while one stays unanswered. The code defects are read so: where the folder holds **code-defect-log.md**, any
+- **Nothing your customer left for you ships unanswered without your word.** Three things are listed, each where no interview round has answered it, and you are asked once: a finding their review disputes, a requirement they want and you do not build, and a flagged code defect. Stop with `BRD_PACKAGE_FLAGGED_DEFECTS` and run [`/brd-interview`](brd-interview.md), which opens a round for them, or ship anyway, with each named in the final report — the customer sees nothing of it but the requirement, which part 6 lists as waiting for your answer. Where a round is still open on questions held for the customer, the run recommends shipping instead: no round can put these to you until the customer has answered. The answer is not remembered: the next run asks again while one stays unanswered. The code defects are read so: where the folder holds **code-defect-log.md**, any
   [`/brd-reconcile`](brd-reconcile.md) record, of any date, of a slice under the parent or of a
   slice under another parent that this slice's `depends-on:` names — read as it
   is in the folder, not gated on the default branch — may flag one of its entries for a human: the
@@ -320,8 +320,7 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 11 | What this session cannot settle | the ledger, the prerequisites, the review's own limits, every `out-of-scope` `[CDF#n]`, and every picture nobody checked or no file holds |
 
 **Part 6 asks nothing about a requirement your customer has settled.** One they dropped or put off is
-listed with the date and their own words, or with the contract document that did it. One you rejected is put to
-them until they agree, then listed too; a review asks about it once, by the question part 7 holds on it
+listed with the date and their own words, or with the contract document that did it. One you rejected, or deferred or replaced and answered *still not built*, is put to them until they agree, then listed too; a review asks about it once, by the question part 7 holds on it
 where there is one, and in section 4 where there is none. One they corrected is put as corrected, and their agent compares
 it with the correction. One they want after all is named as waiting for your team's answer, and nothing
 is asked about it yet: the next [`/brd-interview`](brd-interview.md) round asks you. Built, it is in scope in the next
@@ -377,7 +376,7 @@ may: the item then closes on *It does not give you:* and what that is. One chang
 gives all they asked is put once. One they have accepted since is not listed. Read the reason `/brd-interview` recorded as the customer will: it goes to them as it stands.
 
 **Part 7 tells them, once, what you decided on each finding they disputed**: that you hold to it, and why, or that they
-are right, with what holds instead, and that what rested on it is decided again. It asks nothing of them. It is told in
+are right, with what holds instead, and that what rested on it is decided again, or is being decided. It asks nothing of them. It is told in
 each package until their review of one that tells it has been taken in.
 
 **Part 8 also names every position applied from another BRD's decision** — a sibling slice's or a
