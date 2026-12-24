@@ -15,7 +15,7 @@ Inspect the repo root (and common subdirectories) for these indicator files in p
 | `Gemfile` | Ruby / Bundler |
 | `Cargo.toml` | Rust / Cargo (see its section below) |
 
-Multiple ecosystems may coexist (e.g., a Java backend + npm frontend). Check all of them.
+Multiple ecosystems may coexist (e.g., a Java backend + npm frontend). Check all of them, and run each command below in the folder of the manifest it concerns. A name, a version or a path goes into a command as `${CLAUDE_PLUGIN_ROOT}/references/install-time-code.md`'s *Names, versions and paths in a command* says: in single quotes, as written here.
 
 ---
 
@@ -26,13 +26,13 @@ Multiple ecosystems may coexist (e.g., a Java backend + npm frontend). Check all
 Search for the artifact ID in all `*.gradle` and `*.gradle.kts` files:
 
 ```bash
-grep -r "activemq" . --include="*.gradle" --include="*.gradle.kts" -l
+grep -r 'activemq' . --include='*.gradle' --include='*.gradle.kts' -l
 ```
 
 Also check `gradle.properties` for version variables:
 
 ```bash
-grep -r "activemq" gradle.properties
+grep 'activemq' gradle.properties
 ```
 
 ### Version sources (in priority order)
@@ -46,6 +46,10 @@ grep -r "activemq" gradle.properties
 - **Version catalog**: edit `[versions]` section in `gradle/libs.versions.toml`
 - **gradle.properties**: update the property value
 - **Inline**: update the version string in the dependency declaration
+- **A lock follows the edit.** Where a `gradle.lockfile`, or a file under `gradle/dependency-locks/`, holds the library, the build refuses the new version until the lock moves with it: in each project whose lock holds it, `./gradlew ':<project>:dependencies' --update-locks '<group>:<artifact>'`.
+- **So does a checksum list.** Where `gradle/verification-metadata.xml` exists, the build refuses an artifact it does not list. `./gradlew --write-verification-metadata <the kinds of checksum it already holds, such as sha256> help` adds the new ones, taken from what was just downloaded, so an entry written that way vouches for nothing: name each one in `notes`, for the user to check against what the publisher states.
+
+The last two are from Gradle's documentation, not measured here.
 
 ### Verify build
 
@@ -54,7 +58,7 @@ grep -r "activemq" gradle.properties
 ./gradlew test             # then run tests
 ```
 
-For a single module: `./gradlew :<module>:test`
+For a single module: `./gradlew ':<module>:test'`
 
 ---
 
@@ -65,7 +69,7 @@ Maven commands below are written `./mvnw`, as Gradle's are written `./gradlew`; 
 ### Detect library
 
 ```bash
-grep -r "activemq" . --include="pom.xml" -l
+grep -r 'activemq' . --include='pom.xml' -l
 ```
 
 ### Version sources
@@ -94,23 +98,23 @@ Edit the version in the appropriate `pom.xml`. Prefer updating `<properties>` to
 ### Detect library
 
 ```bash
-grep -r "\"activemq\"" package.json
+grep '"activemq"' package.json
 ```
 
 Also check `package-lock.json` or `yarn.lock` for transitive dependencies.
 
 ### Distinguish direct vs. transitive
 
-- **Direct** (in `package.json` `dependencies`/`devDependencies`): update `package.json` version constraint and run `npm install --ignore-scripts` (pnpm, yarn: `install-time-code.md`).
+- **Direct** (in `package.json` `dependencies`/`devDependencies`): update `package.json` version constraint and run `npm install --ignore-scripts --allow-git=none` (pnpm, yarn: `install-time-code.md`).
 - **Transitive only**: use `overrides` (npm 8.3+) or `resolutions` (yarn) in `package.json`.
 
 ### Update direct dependency
 
 ```bash
-npm install --ignore-scripts <package>@<safe-version>
+npm install --ignore-scripts --allow-git=none '<package>@<safe-version>'
 ```
 
-Or edit `package.json` manually and run `npm install --ignore-scripts`.
+Or edit `package.json` manually and run `npm install --ignore-scripts --allow-git=none`. A workspace member's dependency takes `--workspace '<member>'` as well, and every install that exits `0` the check of its lockfile (`install-time-code.md`).
 
 ### Override transitive dependency
 
@@ -121,7 +125,7 @@ Or edit `package.json` manually and run `npm install --ignore-scripts`.
 }
 ```
 
-Then run `npm install --ignore-scripts` (yarn: `resolutions`, then the install `install-time-code.md` gives).
+Then run `npm install --ignore-scripts --allow-git=none` (yarn: `resolutions`, then the install `install-time-code.md` gives).
 
 ### Verify
 
@@ -140,7 +144,7 @@ Then run `npm install --ignore-scripts` (yarn: `resolutions`, then the install `
 # line is the wrong one by hand too, and loudly: measured, it runs the ROOT's
 # own `scripts.test` and no workspace's, or exits 1 on
 # `npm error Missing script: "test"` where the root declares none. Run one
-# `CI=true npm test --if-present --workspace <name>` per workspace instead,
+# `CI=true npm test --if-present --workspace '<name>'` per workspace instead,
 # which is the division `test-baseliner` itself issues — where no `Makefile`
 # `test` target drives that runner. Where one does, the wrapper rule is asked
 # first, the agent folds rather than divides and runs `CI=true make test`, and
@@ -157,21 +161,23 @@ CI=true npm test
 ### Detect library
 
 ```bash
-grep -ri "requests" requirements.txt Pipfile pyproject.toml
+grep -i 'requests' requirements.txt Pipfile pyproject.toml
 ```
 
 ### Update
 
 - **`requirements.txt`**: change `requests==2.28.0` to `requests==<safe-version>` (use `==` for pinned, `>=` for minimum).
 - **`Pipfile`**: edit `[packages]` section and run `PIP_ONLY_BINARY=:all: pipenv install`.
-- **`pyproject.toml`**: edit `[project.dependencies]` or `[tool.poetry.dependencies]`, then install it — with pip, `pip install --only-binary=:all: -e .`; with uv (a `uv.lock`), `uv lock --no-build` then `uv sync --no-build`, or `uv add --no-build <package>==<safe-version>` in one step; with Poetry, PDM or Hatch, by its own command, unchanged (`install-time-code.md`: not yet covered, and why).
+- **`pyproject.toml`**: edit `[project.dependencies]` or `[tool.poetry.dependencies]`, then install it — with pip, `pip install --only-binary=:all: -e .`; with uv (a `uv.lock`), `uv lock --no-build` then `uv sync --no-build`, or `uv add --no-build '<package>==<safe-version>'` in one step; with Poetry, PDM or Hatch, by its own command, unchanged (`install-time-code.md`: not yet covered, and why).
 
 ### Verify
 
 ```bash
-pip install --only-binary=:all: -r requirements.txt
-pytest                     # or python -m pytest
+'<that python>' -m pip install --only-binary=:all: -r requirements.txt -r '<closing file>'
+'<that python>' -m pytest
 ```
+
+`<that python>` and `<closing file>` are `install-time-code.md`'s: the interpreter that runs the project's tests, and the file that keeps source builds off.
 
 ---
 
@@ -180,13 +186,13 @@ pytest                     # or python -m pytest
 ### Detect library
 
 ```bash
-grep "activemq" go.mod go.sum
+grep 'activemq' go.mod go.sum
 ```
 
 ### Update
 
 ```bash
-go get <module>@<safe-version>
+go get '<module>@<safe-version>'
 go mod tidy
 ```
 
@@ -204,13 +210,13 @@ go test ./...
 ### Detect library
 
 ```bash
-grep -r "ActiveMQ" . --include="*.csproj" -l
+grep -r 'ActiveMQ' . --include='*.csproj' -l
 ```
 
 ### Update
 
 ```bash
-dotnet add package <PackageName> --version <safe-version>
+dotnet add package '<PackageName>' --version '<safe-version>'
 ```
 
 Or edit `<PackageReference Include="..." Version="...">` in the `.csproj` file.
@@ -229,7 +235,7 @@ dotnet test
 ### Detect library
 
 ```bash
-grep -i "<gem_name>" Gemfile Gemfile.lock
+grep -i '<gem_name>' Gemfile Gemfile.lock
 ```
 
 ### Version sources
@@ -242,13 +248,13 @@ grep -i "<gem_name>" Gemfile Gemfile.lock
 Edit the version constraint in `Gemfile`, then:
 
 ```bash
-bundle update <gem_name>
+bundle update '<gem_name>'
 ```
 
 Or to update only to the minimum safe version:
 
 ```bash
-bundle update <gem_name> --conservative
+bundle update '<gem_name>' --conservative
 ```
 
 ### Override transitive gem
@@ -260,7 +266,7 @@ If the vulnerable gem is a transitive dependency, add an explicit constraint to 
 gem '<gem_name>', '>= <safe-version>'
 ```
 
-Then run `bundle update <gem_name>`.
+Then run `bundle update '<gem_name>'`.
 
 ### Verify
 
@@ -285,10 +291,10 @@ grep -n '"<crate>"\|^<crate> =\|^\[dependencies\.<crate>\]\|name = "<crate>"' Ca
 ### Update
 
 ```bash
-cargo update -p <crate>@<current-version> --precise <safe-version>
+cargo update -p '<crate>@<current-version>' --precise '<safe-version>'
 ```
 
-`<crate>@<current-version>` names the one entry to move where `Cargo.lock` holds two versions of the crate, which a bare `-p <crate>` rejects as ambiguous. That moves the pin in `Cargo.lock`, a transitive crate's included, within what `Cargo.toml` allows; editing `Cargo.toml` alone moves no transitive pin. Where the requirement in `Cargo.toml` excludes the safe version, raise it there first, then run the same command.
+`<crate>@<current-version>` names the one entry to move where `Cargo.lock` holds two versions of the crate, which a bare `-p '<crate>'` rejects as ambiguous. That moves the pin in `Cargo.lock`, a transitive crate's included, within what `Cargo.toml` allows; editing `Cargo.toml` alone moves no transitive pin. Where the requirement in `Cargo.toml` excludes the safe version, raise it there first, then run the same command.
 
 ### Verify build
 
@@ -305,8 +311,8 @@ A library can be on the classpath or in the bundle without any manifest naming i
 
 | Ecosystem | Lockfile that lists transitive dependencies | Tree command, where there is none (from the repository's top level) |
 |---|---|---|
-| Maven | none | `./mvnw -B dependency:tree -DoutputType=text -DoutputFile=<absolute path> -DappendOutput=true` (the whole reactor, every module's tree appended to that file; never `-q`, which keeps only errors, and the plugin logs the tree at INFO) |
-| Gradle | `gradle.lockfile` and `*.lockfile` under `gradle/dependency-locks/`, where dependency locking is on | `./gradlew -q dependencies`, which covers the root project only; in a multi-project build run `./gradlew -q :<project>:dependencies` for each project `./gradlew -q projects` lists |
+| Maven | none | `./mvnw -B dependency:tree -DoutputType=text -DoutputFile='<absolute path>' -DappendOutput=true` (the whole reactor, every module's tree appended to that file; never `-q`, which keeps only errors, and the plugin logs the tree at INFO) |
+| Gradle | `gradle.lockfile` and `*.lockfile` under `gradle/dependency-locks/`, where dependency locking is on | `./gradlew -q dependencies`, which covers the root project only; in a multi-project build run `./gradlew -q ':<project>:dependencies'` for each project `./gradlew -q projects` lists |
 | npm / yarn / pnpm | `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml` | not needed |
 | Python | `poetry.lock`, `Pipfile.lock`, `uv.lock`, a fully pinned `requirements*.txt` | not needed where one is on file; otherwise none is run, and the library is searched for in the manifests alone |
 | Go | `go.sum`, `go.mod` | not needed |
@@ -325,30 +331,31 @@ When the vulnerable library is **not** a direct dependency but pulled in transit
 
 ## Confirming the fix
 
-After updating, verify the vulnerable version is no longer on the classpath/bundle:
+After the update and the build, read **every** version of the library that is installed now: from the lockfile where the table above names one that lists them, else from the build tool's own tree, and never from a Python environment, which shows what one interpreter holds and not what the project pins. A library can stand at several versions at once: in npm above all, moving the direct dependency leaves an older copy that another package brings in.
 
 ```bash
-# Gradle
-./gradlew dependencies | grep activemq
+# npm: each copy, under what brings it in (pnpm, yarn: `pnpm why`, `yarn why`)
+npm ls --all --package-lock-only '<package>'
+
+# Gradle, for each project
+./gradlew -q ':<project>:dependencies' | grep -F -e '<artifact>'
 
 # Maven
-./mvnw dependency:tree | grep activemq
-
-# npm
-npm ls <package>
+./mvnw -B dependency:tree | grep -F -e '<artifact>'
 
 # Go
-go list -m all | grep <module>
+go list -m all | grep -F -e '<module>'
 
-# Cargo
-cargo tree -i <crate>
+# Cargo: every version, then what brings one in
+grep -A1 -F -e 'name = "<crate>"' Cargo.lock
+cargo tree -i '<crate>@<version>'
 
-# pip / uv
-pip show <package>          # or: uv pip show <package>
+# Python: the lockfile, or the pin itself
+grep -n -i -F -e '<package>' poetry.lock Pipfile.lock uv.lock requirements.txt
 
 # NuGet
-dotnet list package --include-transitive | grep -i <package>
+dotnet list package --include-transitive | grep -i -F -e '<package>'
 
 # Bundler
-bundle list | grep <gem_name>
+grep -n -F -e '<gem_name>' Gemfile.lock
 ```

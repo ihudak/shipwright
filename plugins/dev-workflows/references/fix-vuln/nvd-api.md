@@ -23,7 +23,8 @@ $vuln = $r.vulnerabilities[0].cve
 | `$vuln.descriptions` | Array of `{lang, value}` — use `lang == "en"` for description |
 | `$vuln.configurations[].nodes[].cpeMatch[]` | CPE entries identifying affected software |
 | `$vuln.configurations[].nodes[].cpeMatch[].criteria` | CPE URI, e.g. `cpe:2.3:a:apache:activemq:*:*:*:*:*:*:*:*` |
-| `$vuln.configurations[].nodes[].cpeMatch[].versionStartIncluding` | Vulnerable from |
+| `$vuln.configurations[].nodes[].cpeMatch[].versionStartIncluding` | Vulnerable from this version on |
+| `$vuln.configurations[].nodes[].cpeMatch[].versionStartExcluding` | Vulnerable from the next version after this one on |
 | `$vuln.configurations[].nodes[].cpeMatch[].versionEndExcluding` | Fixed in (exclusive upper bound — this is the safe version) |
 | `$vuln.configurations[].nodes[].cpeMatch[].versionEndIncluding` | Vulnerable up to and including this version |
 
@@ -46,9 +47,11 @@ cpe:2.3:a:<vendor>:<product>:<version>:...
    - `2.14.3.Final` → safe floor: `2.14.4.Final` (Hibernate-style suffix)
    - `1.2.3-RELEASE` → safe floor: `1.2.4-RELEASE` (Spring-style suffix)
 
-4. If multiple ranges exist, do **not** take the highest `versionEndExcluding` across all ranges. Instead, find the range whose `versionStartIncluding`–`versionEndExcluding` window contains the project's current version, and use that range's upper bound as the safe floor. Taking the globally highest bound may push a `5.15.x` project to `5.16.7` when `5.15.16` is the correct fix.
+4. If multiple ranges exist, do **not** take the highest `versionEndExcluding` across all ranges. Instead, find the range that contains the project's current version — from `versionStartIncluding`, or above `versionStartExcluding`, or from the first release where neither is given, up to `versionEndExcluding` or through `versionEndIncluding` — and use that range's upper bound as the safe floor. Taking the globally highest bound may push a `5.15.x` project to `5.16.7` when `5.15.16` is the correct fix.
 
    Example: a project on `5.15.3` with ranges `[5.0.0, 5.15.16)` and `[5.16.0, 5.16.7)` — the matching range is the first one, so the safe floor is `5.15.16`.
+
+5. Where **no** range contains it, the installed version is not affected, and there is no safe version to derive: another range's bound would be an older release.
 
 ## Example: CVE-2023-46604 (Apache ActiveMQ RCE)
 
@@ -76,7 +79,7 @@ cpe:2.3:a:<vendor>:<product>:<version>:...
 }
 ```
 
-Safe version: by the range holding the current version (step 4 above) — `5.15.16` for a `5.15.x` project, `5.16.7` for a `5.16.x` one, or the latest patch release of that line at or above the bound.
+Safe version: by the range holding the current version (step 4 above) — `5.15.16` for a `5.15.x` project, `5.16.7` for a `5.16.x` one, or, where the bound itself was never released, the lowest release of that line above it.
 
 ## Fallback: NVD web page
 
@@ -88,11 +91,11 @@ https://nvd.nist.gov/vuln/detail/<CVE-ID>
 
 Use `web_fetch` to retrieve the page and extract the affected software table.
 
-## Maven Central / package registries — finding latest safe version
+## Maven Central / package registries — finding the lowest safe version
 
-Once the safe version floor is known, confirm the version exists and find the latest patch in that line:
+Once the safe version floor is known, take the lowest released version at or above it that no range contains, from the registry's own list:
 
-- **Maven/Gradle**: `https://search.maven.org/solrsearch/select?q=g:<groupId>+AND+a:<artifactId>&core=gav&rows=200&wt=json` (`core=gav` lists one document per version; without it the default core returns one per artifact, carrying only `latestVersion`)
+- **Maven/Gradle**: `https://repo1.maven.org/maven2/<groupId, each . a />/<artifactId>/maven-metadata.xml` (each `<version>`). Not `search.maven.org`, whose index lags behind the repository by whole releases
 - **npm**: `https://registry.npmjs.org/<package>`  (`.versions` keys list all published versions)
 - **PyPI**: `https://pypi.org/pypi/<package>/json`  (`.releases` keys)
 - **Go**: `https://proxy.golang.org/<module>/@v/list`

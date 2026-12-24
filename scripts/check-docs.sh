@@ -2563,7 +2563,8 @@ check_untrusted_content() {
 #     upgrade, udpate), dedupe (ddp), link (ln) and audit fix -- flags, and a flag's value, may
 #     come first -- and yarn with install, add, upgrade, up, upgrade-interactive, dedupe or
 #     global add (a workspace's too), or bare at the start of a command, carry --ignore-scripts
-#     (not =false) or, for yarn berry, --mode=skip-build;
+#     (not =false) or, for yarn berry, --mode=skip-build; and npm's carry --allow-git=none too, since
+#     npm prepares a git dependency whatever --ignore-scripts says (pnpm and yarn have no such flag);
 #   - pip / pipN.M install, download, wheel or sync (uv pip's too), pip-sync, and pipenv install,
 #     sync, update, upgrade or lock (a plain lock builds a source distribution's metadata) carry
 #     --only-binary=:all: (or --only-binary :all:, or PIP_ONLY_BINARY=:all:) -- or, for pipenv's
@@ -2583,7 +2584,9 @@ check_untrusted_content() {
 # VACUITY: no install command at all.
 ITC_FILES="$REF_DIR/fix-vuln/build-systems.md $REF_DIR/upgrade/ecosystems.md $REF_DIR/install-time-code.md"
 ITC_OPTIONAL="agents/vuln-fixer.md agents/upgrade-executor.md $CMD_DIR/vuln$CMD_SUFFIX $CMD_DIR/upgrade$CMD_SUFFIX"
-ITC_NODE='(^|[^[:alnum:]_.-])(npm|pnpm)([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+(install|i|in|ins|inst|insta|instal|isnt|isnta|isntal|isntall|add|it|ci|cit|clean-install|ic|install-clean|isntall-clean|install-test|install-ci-test|update|up|upgrade|udpate|dedupe|ddp|link|ln|audit[[:space:]]+fix)([^[:alnum:]_-]|$)|(^|[^[:alnum:]_.-])yarn([[:space:]]+(workspace[[:space:]]+[^[:space:]]+|-[^[:space:]]+))*[[:space:]]+(install|add|upgrade|up|upgrade-interactive|dedupe|global[[:space:]]+add)([^[:alnum:]_-]|$)|^[[:space:]]*yarn([[:space:]]*$|[[:space:]]*\)|[[:space:]]+-)'
+ITC_NPM_SUB='([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+(install|i|in|ins|inst|insta|instal|isnt|isnta|isntal|isntall|add|it|ci|cit|clean-install|ic|install-clean|isntall-clean|install-test|install-ci-test|update|up|upgrade|udpate|dedupe|ddp|link|ln|audit[[:space:]]+fix)([^[:alnum:]_-]|$)'
+ITC_NPM="(^|[^[:alnum:]_.-])npm$ITC_NPM_SUB"
+ITC_NODE="(^|[^[:alnum:]_.-])(npm|pnpm)$ITC_NPM_SUB"'|(^|[^[:alnum:]_.-])yarn([[:space:]]+(workspace[[:space:]]+[^[:space:]]+|-[^[:space:]]+))*[[:space:]]+(install|add|upgrade|up|upgrade-interactive|dedupe|global[[:space:]]+add)([^[:alnum:]_-]|$)|^[[:space:]]*yarn([[:space:]]*$|[[:space:]]*\)|[[:space:]]+-)'
 ITC_PY='(^|[^[:alnum:]_.-])pip[0-9.]*[[:space:]]+(install|download|wheel|sync)([^[:alnum:]_-]|$)|(^|[^[:alnum:]_.-])pip-sync([^[:alnum:]_-]|$)|(^|[^[:alnum:]_.-])pipenv[[:space:]]+(install|sync|update|upgrade|lock)([^[:alnum:]_-]|$)'
 ITC_SETUP='(^|[^[:alnum:]_.-])setup\.py[[:space:]]+(install|develop)([^[:alnum:]_-]|$)'
 ITC_UV='(^|[^[:alnum:]_.-])uv([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+(add|sync|lock)([^[:alnum:]_-]|$)'
@@ -2607,6 +2610,10 @@ check_install_time_code() {
           { grep -qE -- '--ignore-scripts([[:space:]]|$|=true)|--mode=skip-build' <<<"$cmd" \
             && ! grep -qE -- '--ignore-scripts=false' <<<"$cmd"; } \
             || fail 21 "$ITC_PLUGIN_REL/$rel:$ln installs a Node.js dependency without --ignore-scripts (yarn berry: --mode=skip-build) -- a new release's install script would run with the user's permissions"
+          if grep -qE -- "$ITC_NPM" <<<"$seg"; then
+            grep -qE -- '--allow-git[= ]none([[:space:]]|$)' <<<"$cmd" \
+              || fail 21 "$ITC_PLUGIN_REL/$rel:$ln installs by npm without --allow-git=none -- npm would prepare a dependency taken from a git repository, and run code it ships with the user's permissions"
+          fi
         fi
         if grep -qE -- "$ITC_UV" <<<"$seg"; then
           n=$((n + 1))
@@ -4762,13 +4769,20 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
     "mkdir -p $(plugin_parent)fixture-rogue/agents && cp $(plugin_parent)fixture-guarded/agents/kappa.md $(plugin_parent)fixture-rogue/agents/lambda.md"
 
   # Check 21 -- install-time code. The fixture's three install references hold one green form
-  # of every allowed shape: npm/pnpm with --ignore-scripts, yarn berry with --mode=skip-build,
+  # of every allowed shape: npm/pnpm with --ignore-scripts, npm's with --allow-git=none, yarn berry
+  # with --mode=skip-build,
   # pip with --only-binary=:all:, pipenv with PIP_ONLY_BINARY=:all:, and the allow path's named
   # --no-binary install -- so the unmutated pass proves each green twin.
   local itc="$ITC_PLUGIN_REL/$REF_DIR"
   local itca="$ITC_PLUGIN_REL/agents"
   expect_fail_msg "an npm install without --ignore-scripts is rejected" 21 "without --ignore-scripts" \
     "printf '\n\`\`\`bash\nnpm install <package>@<version>\n\`\`\`\n' >> $itc/fix-vuln/build-systems.md"
+  expect_fail_msg "an npm install without --allow-git=none is rejected" 21 "without --allow-git=none" \
+    "printf '\n\`\`\`bash\nnpm install --ignore-scripts <package>@<version>\n\`\`\`\n' >> $itc/fix-vuln/build-systems.md"
+  expect_fail_msg "--allow-git=root is not the flag" 21 "without --allow-git=none" \
+    "printf '\nThen \`npm ci --ignore-scripts --allow-git=root\`.\n' >> $itc/upgrade/ecosystems.md"
+  expect_pass_after "pnpm and yarn, which have no --allow-git, need none" \
+    "printf '\n\`\`\`bash\npnpm install --frozen-lockfile --ignore-scripts\nyarn add --ignore-scripts left-pad\n\`\`\`\n' >> $itc/fix-vuln/build-systems.md"
   expect_fail_msg "a yarn add without --ignore-scripts is rejected" 21 "without --ignore-scripts" \
     "printf '\n\`\`\`bash\nyarn add <package>@<version>\n\`\`\`\n' >> $itc/upgrade/ecosystems.md"
   expect_fail_msg "an install named in prose is held too" 21 "without --ignore-scripts" \
