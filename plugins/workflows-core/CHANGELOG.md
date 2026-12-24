@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.143.0] — 2026-12-24
+
+Known defects, batch K7. With `dev-workflows` 4.78.5, `docs-workflows` 1.62.1 and `product-workflows` 3.110.5, which change one documentation page each or two; nothing breaks where one side lags. None of it has been run live.
+
+### Changed
+
+- **A run that stands on its own open branch sees what was pushed to it since.** The branch check asks `origin` for that branch too, once a run, and brings yours up to `origin`'s copy where a fast-forward does it. It says so in one line and asks nothing. Until now the run worked on the older document, and its push was refused at the end. Where each copy holds commits the other lacks, or git would write over a file of yours, the run stops before its work and names what to do. It asks first only where another command of the session is open on that branch. A re-run waits one connection longer, about 2 seconds.
+- **A command that ends while another one you typed later is still open there moves nothing under it.** It commits its session files, pulls nothing and pushes nothing, and its `Specs repo:` line names the open command. The commit goes out with the next push of that branch: the open command's own end, or a later start. Until now that end could bring a colleague's commits into the files under the open command. In session-branch mode the push goes to your session branch, as before.
+- **Looking up one section of `phase-handoff` reads that section and not the whole file.** The generated files name each section's lines, `scripts/reference-parts.py` keeps them right, and a lookup reads about 9,000 bytes for §3.2 where it read 271,000, or 500,000 outside the phase that runs the gate. A run that executes an entry point by hand still reads its file whole. The request says which it is: a second word names an entry point.
+
+### Fixed
+
+- **An open branch of the same document under a suffix is found although the plain name is free.** Where `spec/<KEY>-<slug>` was merged and is gone, and `spec/<KEY>-<slug>-2` is open, a run now asks about `-2`, and its handoff joins that pull request. It opened a second one beside it before. The handoff's line then says that it used the open branch, not that the plain name was taken.
+- **Submodules follow the update the branch check makes**, where `submodule.recurse` is set, as they follow a pull. One that cannot is named.
+
 ## [1.142.0] — 2026-12-24
 
 With `docs-workflows` 1.62.0, `dev-workflows` 4.78.4 and `product-workflows` 3.110.4; nothing stops where one side lags. From the full review of `docs-workflows`; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.

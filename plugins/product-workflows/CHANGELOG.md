@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.110.5] — 2026-12-24
+
+With `workflows-core` 1.143.0; nothing breaks where one side lags.
+
+### Changed
+
+- The pages on session cost and session feedback say that a run that ends while another command of the session is still open on the same branch pushes nothing there, whichever of the two you typed first. Its commit waits for that branch's next push.
+
 ## [3.110.4] — 2026-12-24
 
 With `workflows-core` 1.142.0; nothing stops where one side lags. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.

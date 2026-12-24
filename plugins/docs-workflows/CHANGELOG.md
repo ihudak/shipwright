@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.62.1] — 2026-12-24
+
+With `workflows-core` 1.143.0; nothing breaks where one side lags.
+
+### Changed
+
+- The page on session cost says that a run that ends while another command of the session is still open on the same branch pushes nothing there, whichever of the two you typed first. Its commit waits for that branch's next push.
+
 ## [1.62.0] — 2026-12-24
 
 Install with `workflows-core` 1.142.0, and on every machine that works on one documentation repository with you. All eleven commands change. From the full review of `docs-workflows`; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository, and D1 to D16 are the maintainer's answers listed there.
