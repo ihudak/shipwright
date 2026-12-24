@@ -131,6 +131,7 @@ CLOSE = "-->"
 PROFILE_REL = ".dev-workflows/proposal-profile.yml"
 PROFILE_TOKEN = "$SPECS_PATH/" + PROFILE_REL
 SLICE_FILES = ("prd.md", "decisions.md", "ard.md", "specification.md", "code-defect-log.md")
+EPIC_FILES = ("epic.md", "specification.md")  # in each EPIC- folder of a slice, one there without the other too
 ROUND_RE = re.compile(r"round-\d+\.md")
 SELF_REVIEW_RE = re.compile(r"self-review-\d{8}(?:-\d+)?\.md")
 LINE_RE = re.compile(r"(?P<path>.+) (?P<id>[0-9a-f]{40}|[0-9a-f]{64})(?: (?P<flag>excluded|baseline))?")
@@ -203,7 +204,7 @@ def _slice(tmp, git=True):
 
 
 SLICE_EXPECTED = [
-    PROFILE_TOKEN, "EPIC-1-01-orders/epic.md", "code-defect-log.md", "decisions.md",
+    PROFILE_TOKEN, "EPIC-1-01-orders/epic.md", "EPIC-1-01-orders/specification.md", "code-defect-log.md", "decisions.md",
     "grounding/code-grounding.md", "grounding/link.md", "grounding/sub/design-grounding.md", "interview/customer-questions.md",
     "interview/round-1.md", "interview/round-12.md", "prd.md", "self-review-20261001-2.md",
     "self-review-20261001.md", "specification.md",
@@ -387,7 +388,7 @@ def case_non_inputs_never_move_the_verdict(tmp):
     specs, folder = _slice(tmp)
     prop, _ = _stamped(tmp, specs, folder)
     for rel in ("proposal-brief.md", "revisions/PRD-1-01_proposal_20261001.md", "revisions/new.md", "brd-link.md",
-                "coverage-ledger.md", "interview/notes.md", "EPIC-1-01-orders/specification.md",
+                "coverage-ledger.md", "interview/notes.md", "EPIC-1-01-orders/design.md", "EPIC-1-01-orders/notes/specification.md",
                 "self-review-notes.md", "grounding/.DS_Store", "grounding/.cache/x.md", "grounding/code-grounding.md~",
                 "grounding/code-grounding.md.orig", "grounding/#code-grounding.md#", "grounding/notes.txt"):
         _put(os.path.join(folder, rel), "moved\n")
@@ -1012,6 +1013,47 @@ def case_land_names_what_did_not_land_and_passes_an_identical_untracked_copy(tmp
                                            if k not in (PROFILE_TOKEN, "grounding/link.md")), out
     assert not os.path.exists(os.path.join(into, "ard.md"))
     assert _read(os.path.join(into, "EPIC-1-01-orders", "epic.md")) == "e\n"
+
+
+def case_an_epics_specification_is_an_input_of_its_own(tmp):
+    specs, folder = _slice(tmp)
+    os.remove(os.path.join(folder, "grounding", "link.md"))
+    for name in ("EPIC-1-01-orders/specification.md", "EPIC-1-01-orders/epic.md"):
+        os.remove(os.path.join(folder, name))
+    _put(os.path.join(folder, "EPIC-1-02-pay", "epic.md"), "e2\n")
+    rel, prop = os.path.relpath(folder, specs), os.path.join(folder, "proposal.md")
+    first = _commit(specs)
+    rec = os.path.join(tmp, "rec.txt")
+    _put(rec, record(specs, folder, None, [], ref=first))
+    stamp(prop, rec)
+    head = _commit(specs)
+    assert check(specs, prop, None)["current"] is True and check(specs, prop, None, ref=head)["current"] is True
+    # one beside its Epic's epic.md, and one in a folder that holds no epic.md
+    news = ["EPIC-1-01-orders/specification.md", "EPIC-1-02-pay/specification.md"]
+    for name in news:
+        _put(os.path.join(folder, name), "# %s\n" % name)
+    for name in ("EPIC-1-01-orders/notes/specification.md", "drafts/specification.md"):
+        _put(os.path.join(folder, name), "of no Epic\n")
+    assert check(specs, prop, None, ref=head)["current"] is True, "on no branch, it is no input"
+    assert land(specs, folder, None, [], head, os.path.join(tmp, "a"))["not_landed"] == [rel + "/" + name for name in news]
+    got = check(specs, prop, None)
+    assert got["current"] is False and got["added"] == news and got["changed"] == got["removed"] == [], got
+    head = _commit(specs)
+    got = check(specs, prop, None, ref=head)
+    assert got["current"] is False and got["added"] == news and got["changed"] == got["removed"] == [], got
+    assert record(specs, folder, None, [], ref=head) == record(specs, folder, None, []), "the disk and the commit disagree"
+    assert _entries(record(specs, folder, None, [], ref=head))[news[0]] == _at(specs, head, rel + "/" + news[0])
+    into = os.path.join(tmp, "b")
+    assert rel + "/" + news[1] in land(specs, folder, None, [], head, into)["landed"] and _read(os.path.join(into, news[1])) == "# %s\n" % news[1]
+    # an umbrella watches an excluded slice that holds no proposal through its inputs, these among them
+    specs, brd = _brd(os.path.join(tmp, "u"))
+    prop, _ = _stamped(tmp, specs, brd, "BRD-1", ["PRD-1-03"])
+    _put(os.path.join(brd, "PRD-1-03", news[0]), "one\n")
+    _put(os.path.join(brd, "PRD-1-01", news[0]), "priced, and its proposal watched in its place\n")
+    _put(os.path.join(brd, news[0]), "in no slice\n")
+    head = _commit(specs)
+    for ref in (None, head):
+        assert check(specs, prop, "BRD-1", ref=ref, working_copy=True)["added"] == ["PRD-1-03/" + news[0]], ref
 
 
 def case_a_non_git_tree_falls_back_to_the_working_tree(tmp):
@@ -2400,9 +2442,10 @@ def slice_inputs(specs, folder):
             if (ROUND_RE.fullmatch(name) or name == "customer-questions.md") and _plain_file(path):
                 out["interview/" + name] = path
     for name in os.listdir(folder):
-        path = os.path.join(folder, name)
-        if name.startswith("EPIC-") and _plain_dir(path) and _plain_file(os.path.join(path, "epic.md")):
-            out[name + "/epic.md"] = os.path.join(path, "epic.md")
+        for held in EPIC_FILES if name.startswith("EPIC-") else ():
+            path = os.path.join(folder, name, held)
+            if _plain_file(path):
+                out[name + "/" + held] = path
     _add_profile(specs, out)
     return out
 
@@ -2729,7 +2772,7 @@ def _ref_kind(sub):
         return "grounding" if ok else None
     if len(parts) == 2 and parts[0] == "interview" and (ROUND_RE.fullmatch(parts[1]) or parts[1] == "customer-questions.md"):
         return "interview"
-    if len(parts) == 2 and parts[0].startswith("EPIC-") and parts[1] == "epic.md":
+    if len(parts) == 2 and parts[0].startswith("EPIC-") and parts[1] in EPIC_FILES:
         return "epic"
     return None
 
