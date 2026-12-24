@@ -702,7 +702,9 @@ and nothing downstream can tell the difference afterwards.
    `depends-on:` resolves to — the registers `workflows-core:question-budget` §8 counts as on file
    beside this one — each with the `interview/round-<N>.md` files beside it, through which §8 reads
    it; and every markdown file under each `bundle-*/` directory of this BRD's folder,
-   which say which held `[C]` a package has already carried. A register or a bundle file that exists
+   which say which held `[C]` a package has already carried. The customer can have chosen the name of
+   a bundle's file: a command that names one single-quotes it, each `'` it holds written `'\''`, since
+   inside double quotes a `$(` or a backtick in it would run. A register or a bundle file that exists
    and cannot be read is reported now, by path. **Every other slice's question set, register and
    coverage ledger this step reads, and the round records read beside each, are read as landed**:
    as `<default-ref>` holds each, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<default-ref>:./<path>" 2>/dev/null`'s standard
@@ -2201,12 +2203,12 @@ failing: it is made once more, and where that fails too, the run goes on with no
 dropped or applied here — every question stays to be asked, which loses no question — and the final
 report names the failure, with the planner's last reply line or why its file could not be read, as a
 defect of the run. A result read is recorded `done <folder> p4-planner`. Then record, each with
-`--sitting 1` so that the first sitting's end-of-sitting list shows it (§10) — each merge's and each
-drop's reason being the planner's own text, written between single quotes, each `'` in it written
+`--sitting 1` so that the first sitting's end-of-sitting list shows it (§10) — each qid and each reason
+on a command line being the planner's own text, written between single quotes, each `'` in it written
 `'\''`, so the shell expands nothing in it:
 
-- **each merge** — `merge --into <its into> --from <its from, comma-separated> --reason '<its reason>' --sitting 1`;
-- **each drop** — `drop --qid <its qid> --reason '<its reason>' --sitting 1`;
+- **each merge** — `merge --into '<its into>' --from '<its from, comma-separated>' --reason '<its reason>' --sitting 1`;
+- **each drop** — `drop --qid '<its qid>' --reason '<its reason>' --sitting 1`;
 - **each applied entry** — a `[V]` a decision on file determines (§2, §8): `record --sitting 1`,
   its event `{"qid": …, "event": "applied", "decision": <the next [VD#n], Decision ids above>, "applied_from": <its applied_from>, "answer": <its answer>, "reason": <its reason>}`
   — its `applied_from` the decision's id as `decisions` gives it: a bare id for this register's,
