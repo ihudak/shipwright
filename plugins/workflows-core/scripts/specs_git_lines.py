@@ -250,7 +250,7 @@ T = {
     "app.register-move.remote": "origin's number",
     # On the rejected row, after its remedy: what the pull it names writes over (specs-git.py's _pull_meets).
     "app.rejected.meets": "; before that pull: <the copies>",
-    "app.rejected.unread": "; that pull writes over a file an ignore rule hides without a word, and whether one stands in its way could not be read, so look first (git status --ignored)",
+    "app.rejected.unread": "; that pull writes over a file an ignore rule hides without a word, and whether one stands in its way could not be read, so look first (git -C <path> status --short --ignored)",
     "app.upstream-error": "; its upstream could not be set (<upstream_error>)",
     # row.moved's <why>, by the first that holds.
     "app.why.later-refused": "a later attempt could not take origin's newer commits in: <reason clause>",
@@ -875,6 +875,7 @@ PH_T = {
     "hand.pr.no-target": "no gh target for origin",
     "hand.pr.capped": "gh did not finish within 30 s",
     "hand.pr.unread": "gh's answer could not be read",
+    "hand.pr.full": "gh gave as many pull requests as were asked for, so one of this repository's own can stand behind them",
     "hand.pr.no-url": "gh pr create printed no pull request URL",
     "hand.pr.unconfirmed": "gh pr create named #<n> under another name than origin's, and it could not be confirmed as this branch's, so look for one from this branch before you open another",
     # §2.6.2, a GitLab origin's <reason>s: a merge request git shows but not the state of, and none.

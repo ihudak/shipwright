@@ -30,7 +30,7 @@ find: {"number", "url", "state", "draft"} of the request whose head is the commi
   is none. draft: null where glab did not say.
 search: {"requests": [{"number", "url", "state", "draft", "branch", "lines"}]}, those whose title or text holds <text>, newest
   first, none from a fork, and the lines that hold it; --open: the open ones alone. Through glab alone: exit 2 where it cannot,
-  and where a full answer holds forks' alone.
+  and where it gave as many as were asked for, 100, since more can stand behind them.
 The specs handoff makes the push itself, with plan()'s options, and reads the answer with answer().
 
 Exit 0: it ran, one JSON object on stdout. Exit 2: it could not, one line on stderr. No URL printed holds a credential, and
@@ -294,8 +294,8 @@ def search(root, text, only_open=False):
     got = _glab(at, "merge_requests?" + urllib.parse.urlencode([("state", "opened" if only_open else "all"), ("in", "title,description"), ("per_page", ROWS), ("search", text)]))
     if not isinstance(got, list):
         raise Stop("glab gave no answer for %s; glab auth status --hostname %s says whether it is logged in there" % (at["host"], at["host"]))
-    if len(got) >= ROWS and not any(isinstance(x, dict) and _inside(x) for x in got):
-        raise Stop("GitLab gave %d merge requests from forks alone, so one of the project's own can stand behind them" % len(got))
+    if len(got) >= ROWS:  # whatever they are: another one of the project's own can stand behind them
+        raise Stop("GitLab gave %d merge requests, as many as were asked for, so there can be more, and these are not the answer" % len(got))
     out, want = [], " ".join(text.split()).lower()
     for x in got:
         if not isinstance(x, dict) or not isinstance(x.get("iid"), int) or not _inside(x):
@@ -691,10 +691,11 @@ def selftest():
         glab(many=[dict(many[0], iid=6, source_project_id=5), dict(many[0], iid=7, source_project_id=None)] + many)
         check([x["number"] for x in look("Proposes to supersede")["requests"]] == [5, 4], "none from a fork, nor one that does not say: %r" % look("Proposes to supersede"))
         forks = [dict(many[0], iid=100 + n, source_project_id=5) for n in range(100)]
-        glab(many=forks)
-        check("from forks alone" in look("Proposes to supersede", code=2), "a full answer of forks': not told: %r" % look("Proposes to supersede", code=2))
-        glab(many=forks[:39] + many[:1] + forks[39:99])
-        check([x["number"] for x in look("Proposes to supersede")["requests"]] == [5], "the project's own among them")
+        for own in ([], [dict(many[0], state="closed")], many[:1]):  # a full answer is none, whatever it holds
+            glab(many=(own + forks)[:100])
+            check("there can be more" in look("Proposes to supersede", code=2), "a full answer: %r" % look("Proposes to supersede", code=2))
+        glab(many=forks[:98] + many[:1])
+        check([x["number"] for x in look("Proposes to supersede")["requests"]] == [5], "the project's own among forks', with none left out")
         glab(many=many)
         check("tok" not in json.dumps(look("https://")) and len(look("https://")["requests"]) == 1, "no credential shown: %r" % look("https://"))
         look("a b&c", "--open")

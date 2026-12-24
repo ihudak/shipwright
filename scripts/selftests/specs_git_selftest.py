@@ -2813,7 +2813,7 @@ def selftest(groups=None):
                                           "remote.unreachable", "substituted", "substituted.open", "unfetched", "ignored", "unaccounted",
                                           "unreadable", "pr.opened", "pr.existed", "pr.not-opened",
                                           "pr.not-opened.no-default", "pr.closed", "pr.other-head", "pr.unchecked",
-                                          "pr.no-target", "pr.capped", "pr.unread", "pr.no-url", "pr.unconfirmed", "pr.misrooted",
+                                          "pr.no-target", "pr.capped", "pr.unread", "pr.full", "pr.no-url", "pr.unconfirmed", "pr.misrooted",
                                           "downstream.gated", "downstream.gated.not-opened", "downstream.advisory",
                                           "downstream.unread", "nogh.lead", "nogh.no-default", "nogh.open",
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
@@ -10278,7 +10278,7 @@ def selftest(groups=None):
         r.write(FEED + "y.md", "secret=1\n")  # with no file ignored, nothing is said: r_timed_out
         for reason, branch in (("conflict", "gone"), ("fetch-failed", "main"), ("timed-out", "main"), ("session-mode", "main")):
             got = _replay_line(lines, cls, None, dict(f, meets=_pull_meets(r.path, branch, reason)))
-            check(got.endswith(lines.T["app.rejected.unread"]),
+            check(got.endswith(lines.fill("app.rejected.unread", {"<path>": lines.AsIs('"%s"' % r.path)})),
                   "r_rejected_unread: %s: what git cannot read, or this clone has not fetched, is said (%r)" % (reason, got))
         # r_rejected_every: the reason would-overwrite counts the files after its first, so the line names each of them
         r, env = world(tmp, "r-meets-every")
@@ -19420,7 +19420,7 @@ def selftest(groups=None):
             mod = _load_module("specs_git_handoff")
             real = mod.in_the_way
 
-            def unread(host, root, paths):
+            def unread(host, root, paths, ends):
                 raise NotRun("git ls-files: a read that fails")
 
             r, env = rworld("ig-beside-unread")
@@ -20297,6 +20297,39 @@ def selftest(groups=None):
             r.git("update-index", "--add", "lib")
             got = gate(env, "--started", s)
             say("rr_submodule_aside: one staged is a change of the user's: row C′", (got.get("row") == "C′", repr(got)))
+            # what stands in the submodule's place is no submodule: a file of the user's, which the move would take away
+            r.git("reset", "-q")
+            shutil.rmtree(os.path.join(r.path, "lib"))
+            r.write("lib", "my notes\n")
+            got = gate(env, "--started", s)
+            say("rr_submodule_aside: a file in its place stops the repair", (
+                got.get("row") == "C′" and got.get("files") == ["lib"] and stands_at(r, "lib") == "my notes\n", repr(got)))
+            # main holds a file where the submodule stands: the move would put it in the submodule's place
+            r, env = rworld("sub-aside-file")
+            one, two = with_lib(r)
+            other_key(r)
+            o = clone(r, "rr-sub-aside-file-o")
+            o.git("rm", "-q", "lib")
+            o.write("lib", "a file now\n")
+            o.write(PRD, REFINED)
+            o.commit_all("ACME-1 changed on main")
+            o.git("push", "-q", "origin", "main")
+            r.git("fetch", "-q", "--no-recurse-submodules", "origin")
+            r.git("-C", "lib", "switch", "-q", "--detach", two)
+            got = gate(env, "--started", own_seed(env, branch=B))
+            say("rr_submodule_aside: one where main holds a file stops it", (got.get("row") == "C′" and got.get("files") == ["lib"], repr(got)))
+            # a submodule's folder an earlier switch left, on a branch that holds none, where main holds it: git takes it as it is
+            r, env = rworld("sub-left")
+            r.git("branch", "-q", B)
+            with_lib(r)
+            main_changes(r, "sub-left-o", {PRD: REFINED})
+            sb.git(r.path, "switch", B)
+            for hidden in (False, True):
+                if hidden:
+                    r.write(".git/info/exclude", "lib/\n")
+                got = gate(env, "--started", own_seed(env, branch=B))
+                say("rr_submodule_aside: the folder left where main holds the submodule stops nothing%s" % (", an ignored one" if hidden else ""),
+                    (question(got) and os.path.exists(os.path.join(r.path, "lib/.git")), repr(got)))
 
         case("rr_submodule_aside", submodule_aside)
 
@@ -21410,7 +21443,7 @@ def selftest(groups=None):
             real = host_mod._bc_warn
             calls = []
 
-            def unread(ctx, paths):
+            def unread(ctx, paths, ends):
                 calls.append(1)
                 if len(calls) > 1:
                     raise ctx.host.not_run("git diff: a read that fails")
@@ -22172,6 +22205,33 @@ def selftest(groups=None):
                 say("bc_ignored_shapes: the merge, a hidden file where main has a %s: its move out opens the form" % name,
                     (got.get("stopped") is True and no_commit(got)
                      and r.path + "/" + hidden in shlex.split((got.get("remedy") or [""])[0]), repr(got)))
+
+            # a submodule's folder left behind and named in .git/info/exclude: the branch holds the submodule, so git leaves it
+            r, env, s = reuse_world("igs-module", files={D + "/notes/open.md": "open\n"})
+            r.git("switch", "-q", OWN)
+            with_lib_here = new_repo(tmp, "bc-igs-lib")
+            r.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", with_lib_here.path, "lib")
+            r.commit_all("a submodule")
+            r.git("push", "-q", "origin", OWN)
+            sb.git(r.path, "switch", "main")
+            hide(r, "/lib/")
+            got = shell(on(bc(env, "--started", s, "--prefix", "spec"), "1"), env)
+            say("bc_ignored_shapes: --switch, a submodule's folder left behind and ignored: the switch goes through",
+                (got.get("switched") == OWN and os.path.exists(os.path.join(r.path, "lib/.git")), repr(got)))
+            # a whole folder of hidden files where the branch has a file: named once, and moved whole
+            for more, n in ((None, 1), ("seen.md", 2)):
+                r, env, s = reuse_world("igs-many-%d" % n, files={D + "/keys": "the branch's\n"})
+                q = bc(env, "--started", s, "--prefix", "spec")
+                hide(r, "*.key")
+                for name in ("a.key", "b.key"):
+                    r.write(D + "/keys/" + name, "secret=1\n")
+                if more:
+                    r.write(D + "/keys/" + more, "seen\n")
+                got = shell(on(q, "1"), env)
+                moves = [c for c in got.get("remedy") or [] if "mv -n" in c]
+                say("bc_ignored_shapes: --switch, a folder of hidden files where the branch has a file%s: %d move(s)" % (
+                    ", with one that is not hidden" if more else "", n), (got.get("stopped") is True and len(moves) == n
+                    and (more is not None or r.path + "/" + D + "/keys" in shlex.split(moves[0])), repr(got)))
 
         case("bc_ignored_shapes", ignored_shapes)
 
@@ -27079,6 +27139,8 @@ exit 3
             os.chmod(os.path.join(ssh, "glab"), 0o755)
 
             def glab(**said):  # what the user's own GitLab client answers; by default it holds no login there
+                if isinstance(said.get("one"), dict):  # as GitLab gives them with every request
+                    said["one"] = {"source_project_id": 4, "target_project_id": 4, **said["one"]}
                 with open(os.path.join(tmp, "glab.json"), "w", encoding="utf-8") as fh:
                     json.dump(said, fh)
             glab(rc=1)
@@ -27263,15 +27325,15 @@ exit 3
             env2 = dict(env, **gh(listed=[{k: v for k, v in pull(66, "OPEN", at).items() if k != "isCrossRepository"}]))
             got = pr(env2, s, "new")
             many = [pull(100 + n, "OPEN", at, fork=True) for n in range(100)]
-            for name, listed, row, n in (("full", many, "pr-not-opened", None), ("full, an own one closed", many[:99] + [pull(6, "CLOSED", at)], "pr-not-opened", None),
+            for name, listed, row, n in (("full", many, "pr-not-opened", None), ("full, an own one closed", many[:99] + [pull(6, "CLOSED", "0" * 40)], "pr-not-opened", None),
                                          ("row 40", many[:39] + [pull(7, "OPEN", at)] + many[39:99], "pr-existed", 7)):
                 r, env, s, at = pr_world("fork-" + name.replace(" ", "-").replace(",", ""), "new")
-                env3 = dict(env, **gh(listed=listed))
+                env3 = dict(env, **gh(listed=[dict(p, headRefOid=at) if p["number"] == 7 else p for p in listed]))
                 got_ = pr(env3, s, "new")
                 say("hpr_fork: %s: 100 pull requests, forks' but for the own one: opened by nobody twice" % name,
                     (got_.get("row") == row and got_.get("pr") == n and logged(env3) == [probe_line()], repr((got_, logged(env3)))))
             say("hpr_fork: unsaid: an answer that does not say it is not read, and nothing is opened",
-                (got.get("row") == "pr-not-opened" and PT["hand.pr.unread"] in "".join(got.get("print") or [])
+                (got.get("row") == "pr-not-opened" and lines.PH_T["hand.pr.unread"] in "".join(got.get("print") or [])
                  and logged(env2) == [probe_line()], repr((got, logged(env2)))))
 
         case("hpr_fork", from_a_fork)

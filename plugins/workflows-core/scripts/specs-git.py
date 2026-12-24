@@ -3322,7 +3322,7 @@ def _replay_line(lines, cls, result, f):
                 t = _swap(t, remedy, new)
             if f.get("meets") != []:
                 tail = (lines.fill("app.rejected.meets", {"<the copies>": lines.AsIs("; ".join(f["meets"]))}) if f.get("meets")
-                        else T["app.rejected.unread"] if "meets" in f else "")
+                        else lines.fill("app.rejected.unread", {"<path>": v.get("<path>") or lines.AsIs('"%s"' % f["specs"])}) if "meets" in f else "")
     line = lines.fill(t, v) + tail
     return lines.preflight_form(line) if f.get("preflight") else line
 
@@ -3408,7 +3408,7 @@ def _pull_meets(specs, branch, reason, refused=None):
         paths = sb.nul_list(sb.git(root, "diff", "--name-only", "-z", "--no-renames",
                                    "refs/heads/%s...refs/remotes/origin/%s" % (branch, branch)))
         handoff = _load_module("specs_git_handoff")
-        hidden = handoff.in_the_way(_handoff_host(), root, paths)
+        hidden = handoff.in_the_way(_handoff_host(), root, paths, ["refs/remotes/origin/" + branch])
         ctx = types.SimpleNamespace(lines=_load_module("specs_git_lines"), values={}, read_only=False, root=root)
         return [handoff._keep_out(ctx, p, rule, None if root is specs else root).text for p, rule in hidden.items()]
     except (NotRun, OSError):

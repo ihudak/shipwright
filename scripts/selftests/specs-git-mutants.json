@@ -1971,8 +1971,8 @@
     "id": "bcheck_bc_ignored_stop",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    words, first = _bc_warn(ctx, _bc_writes(ctx, builds and not unrelated, base))",
-    "new": "    words, first = \"\", []",
+    "old": "    words, first = _bc_warn(ctx, _bc_writes(ctx, builds and not unrelated, base), [ctx.ref] + (",
+    "new": "    words, first = (lambda *_: (\"\", []))(ctx, _bc_writes(ctx, builds and not unrelated, base), [ctx.ref] + (",
     "fails": "bc_ignored_stop:"
   },
   {
@@ -3195,15 +3195,15 @@
     "id": "bcheck_bc_ignored_switch",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        words, cmds = _bc_warn(ctx, brings)",
-    "new": "        words, cmds = _bc_warn(ctx, [])",
+    "old": "        words, cmds = _bc_warn(ctx, brings, [target] * bool(target) + [ctx.theirs] * (ctx.lags == \"behind\"))",
+    "new": "        words, cmds = _bc_warn(ctx, [], [])",
     "fails": "bc_ignored_switch:"
   },
   {
     "id": "locate_loc_default_ignored",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        hidden = in_the_way(host, root, paths)",
+    "old": "        hidden = in_the_way(host, root, paths, targets)",
     "new": "        hidden = {}",
     "fails": "loc_default_ignored:"
   },
@@ -5403,8 +5403,8 @@
     "id": "rr_blocking_exact_path",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return sorted(dirty & moves | {p for p in others if p in moves or p in needed or above[p] & moves})",
-    "new": "    return sorted(dirty & moves | {p for p in others if p in moves})",
+    "old": "    way = {p for p in others if p in moves or p in needed or above[p] & moves}",
+    "new": "    way = {p for p in others if p in moves}",
     "fails": "rr_blocking_shapes:"
   },
   {
@@ -6683,8 +6683,8 @@
     "id": "rom_ignored_beside_wt",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        hidden = in_the_way(ctx.host, tree or ctx.root, paths)",
-    "new": "        hidden = in_the_way(ctx.host, ctx.root, paths)",
+    "old": "        hidden = in_the_way(ctx.host, tree or ctx.root, paths, [theirs])",
+    "new": "        hidden = in_the_way(ctx.host, ctx.root, paths, [theirs])",
     "fails": "rom_ignored_beside_d_wt:"
   },
   {
@@ -6787,7 +6787,7 @@
     "id": "keep_out_cprime",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    files = [f for f in files if f not in hidden and not any(h.startswith(f + \"/\") for h in hidden)]",
+    "old": "    files = [f for f in files if not any(h == f or h.startswith(f + \"/\") or f.startswith(h + \"/\") for h in hidden)]",
     "new": "    pass",
     "fails": "rom_ignored_beside_cdp:"
   },
@@ -6819,7 +6819,7 @@
     "id": "rom_ignored_beside_folder",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    files = [f for f in files if f not in hidden and not any(h.startswith(f + \"/\") for h in hidden)]",
+    "old": "    files = [f for f in files if not any(h == f or h.startswith(f + \"/\") or f.startswith(h + \"/\") for h in hidden)]",
     "new": "    files = [f for f in files if f not in hidden]",
     "fails": "rom_ignored_beside_folder:"
   },
@@ -6843,7 +6843,7 @@
     "id": "rr_submodule_aside",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if dirty & moves:  # a submodule that stands at another commit stops no switch and no pull, which leave it as it is",
+    "old": "    if dirty & moves:  # a submodule that only stands at another commit stops no switch and no pull, which leave it as it is",
     "new": "    if False:",
     "fails": "rr_submodule_aside: the repair is offered"
   },
@@ -6851,16 +6851,16 @@
     "id": "rom_d_fork",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    own = [p for p in got if not p[\"isCrossRepository\"]]",
-    "new": "    own = got",
+    "old": "    return [p for p in got if not p[\"isCrossRepository\"]]",
+    "new": "    return got",
     "fails": "rom_d_fork: alone"
   },
   {
     "id": "hpr_fork",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    own = [p for p in got if not p[\"isCrossRepository\"]]",
-    "new": "    own = got",
+    "old": "    return [p for p in got if not p[\"isCrossRepository\"]]",
+    "new": "    return got",
     "fails": "hpr_fork: alone"
   },
   {
@@ -6883,16 +6883,56 @@
     "id": "rom_d_fork_full",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return None if len(got) >= PR_LIMIT and not any(p.get(\"state\", \"OPEN\") == \"OPEN\" for p in own) else own",
-    "new": "    return own",
+    "old": "        return None, got is not None and not _full(listed)",
+    "new": "        return None, got is not None",
     "fails": "rom_d_fork: full"
   },
   {
     "id": "hpr_fork_full",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return None if len(got) >= PR_LIMIT and not any(p.get(\"state\", \"OPEN\") == \"OPEN\" for p in own) else own",
-    "new": "    return None if len(got) >= PR_LIMIT and not own else own",
+    "old": "    if _full(listed) and not any(commit and p[\"headRefOid\"] == commit for p in got):",
+    "new": "    if _full(listed) and not got:",
     "fails": "hpr_fork: full, an own one closed"
+  },
+  {
+    "id": "rr_submodule_file",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if os.path.islink(full) or not os.path.lexists(os.path.join(full, \".git\")):",
+    "new": "    if os.path.islink(full):",
+    "fails": "rr_submodule_aside: a file in its place"
+  },
+  {
+    "id": "rr_submodule_target",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if r.returncode != 0 or not all(x.startswith(\"160000 \") for x in host.sb.nul_list(r)):",
+    "new": "        if False:",
+    "fails": "rr_submodule_aside: one where main holds a file"
+  },
+  {
+    "id": "rr_submodule_left",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    aside = {p for p in way if p.endswith(\"/\") and _keeps(host, root, p[:-1], ends)}",
+    "new": "    aside = set()",
+    "fails": "rr_submodule_aside: the folder left where main holds the submodule stops nothing"
+  },
+  {
+    "id": "bc_ignored_module",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    met -= {p for p in met if p.endswith(\"/\") and _keeps(host, root, p[:-1], ends)}",
+    "new": "    pass",
+    "fails": "bc_ignored_shapes: --switch, a submodule"
+  },
+  {
+    "id": "bc_ignored_whole",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return _whole(host, root, ignored(host, root, [p for p in want if p in met] + sorted(met - moves)), moves)",
+    "new": "    return ignored(host, root, [p for p in want if p in met] + sorted(met - moves))",
+    "fails": "bc_ignored_shapes: --switch, a folder of hidden files"
   }
 ]
