@@ -167,7 +167,7 @@ It is no field of the request and has no read to fail. It says an earlier dispat
 - _or_ none
 
 ### Tool runs                  <!-- mode: step — an install, code-generation or formatting command a plan step named; mode: fix — the formatter or code generator that fixes a lint failure; each run in repo_root -->
-- `<the command, as run>` — <its result> — <what it wrote: a lockfile, generated files> — skipped: <the dependencies' install-time code, and each project install script that reference never runs, as its *Name what was skipped* names them, or none>
+- `<the command, as run>` — <its result> — <what it wrote: a lockfile, generated files> — skipped: <the dependencies' install-time code, and each project install script that reference never runs, as its *Name what was skipped* names them, or none> — <any `GIT-UNCHECKED: ` line that reference has written, word for word>
 - _or_ none
 
 ### Runs                       <!-- task_shape: bug only -->
