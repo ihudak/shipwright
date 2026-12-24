@@ -3204,7 +3204,7 @@ ledger: <N> requirements — <covered> covered, <deferred> deferred, <rejected> 
 is on the default branch — on `pass_amending` amended on this run's own branch — and every command
 that writes that file —
 `/brd-interview`, `/create-prd` (an `[AS#n]`, and its own `consumed_by` stamps), `/brd-reconcile`, and the
-`consumed_by` stamps of `/create-ard` and `/specify` — itself refuses to run on a root), so that is always a sibling or the parent
+`consumed_by` stamps of `/update-prd`, `/create-ard` and `/specify` — itself refuses to run on a root), so that is always a sibling or the parent
 (§3); a ledger that cannot be
 read there contributes `unresolved`, never `covered` (§6.2). A slice does **not** always reach this with
 nothing to resolve: it can hold **orphan rows** (`coverage-ledger-format.md` §2) — ledger rows for a

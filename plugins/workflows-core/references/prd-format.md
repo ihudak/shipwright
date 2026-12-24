@@ -35,7 +35,7 @@ brd_parent: <that slice's parent BRD key, from its brd-link.md; always present o
 depends_on: [ ... ]           # prerequisite BRD keys, from that brd-link.md's depends-on; omit when empty or outside the BRD route
 revision_of: <path of the archived prior PRD snapshot, relative to $SPECS_PATH; written by `/update-prd` on refresh; omit otherwise>
 built_from_date: <YYYY-MM-DD of the resolved folder the `/update-prd` refresh was built from; omit otherwise>
-upstreams:                    # the lineage record — written only by `lineage.py` (workflows-core:document-lineage §1), by /create-prd and /update-prd: the idea on the idea route, the slice's decision register (and the `prd-seed.md` it read) on the BRD route; `upstreams: []` where the run read none
+upstreams:                    # the lineage record — written only by `lineage.py` (workflows-core:document-lineage §1), by /create-prd and /update-prd: the idea on the idea route, the slice's decision register and requirement inventory (and the `prd-seed.md` it read) on the BRD route; `upstreams: []` where the run read none
   - path: <the idea.md read, relative to $SPECS_PATH>
     blob: <its git blob id>
     version: null
@@ -63,9 +63,9 @@ raises it, saying whether it was authored from a root BRD or, before that stop e
 none of them** — on a PRD that carries them it copies each through the refresh unchanged, and on a
 PRD that does not it writes none — so the *written only by* rule above still reads exactly as it
 says: carrying an existing value forward mints no new one, and `/update-prd` mints none from what
-it reads of a BRD tree — its Phase 0 opens a slice's `brd-link.md` and ledger only to word a
-stop's remedy, and its Phase 2 reads the slice's decision register for product decisions alone,
-never as a source for any of the three. They record, on the PRD itself, the BRD identity and the prerequisites the
+it reads of a BRD tree — it opens a slice's `brd-link.md`, ledger, inventory and decision register
+for the requirements and decisions the PRD has to state, and to word a stop, never as a source for
+any of the three. They record, on the PRD itself, the BRD identity and the prerequisites the
 customer committed to — and **no command of the build ladder consumes them** — which is a claim about
 *behaviour*, not about every read. Neither `/epics` nor `/ready` reads any of the three, and no command from
 `/create-ard` to `/implement` branches on them. Two reads sit outside that claim. `brd_key` and `brd_parent`
@@ -153,7 +153,7 @@ readers. **Never invent one** — an unanswered field is omitted, not filled.
 - `## Scope` — **In scope** (concrete delivered behaviours) / **Out of scope** (concrete confusable exclusions; never "anything else"/"future work").
 - `## Success Metrics` — `[SM#N]`; measurable, technology-agnostic outcomes. Optionally add **counter-metrics** (`[SMC#1]`, `[SMC#2]`…) — a metric explicitly named as *not* to be optimized or gamed, counterbalancing a Primary SM (e.g. "throughput up, but `[SMC#1]` error-rate must not rise").
 
-**The `Traces to:` line, on the BRD route only.** Each user story carries one, on a line of its own under its heading: `Traces to: [BR#4]; [CD#9], [VD#2]` — the requirement rows it delivers, then the decisions it took content from. A part with nothing to name is left out, and a story with neither reads `Traces to: none`. A row delivered by something with no id, such as a non-functional requirement, is traced from the story it serves. What of a row is below product level, or still open, is named by the row's id in an open-question line, beside the story that delivers the rest where there is one, the first as left to a later document: `- [ ] <the row's subject, in product terms> — [BR#4], left to the architecture record`, or `left to the specification`. A PRD written before the line existed carries none, and that is no fault.
+**The `Traces to:` line, on the BRD route only.** Each user story carries one, on a line of its own under its heading: `Traces to: [BR#4]; [CD#9], [VD#2]` — the requirement rows it delivers, then the decisions it took content from. A part with nothing to name is left out, and a story with neither reads `Traces to: none`. A row delivered by something with no id, such as a non-functional requirement, is traced from the story it serves. What of a row is below product level, or still open, is named by the row's id in an open-question line, beside the story that delivers the rest where there is one, the first as left to a later document: `- [ ] <the row's subject, in product terms> — [BR#4], left to the architecture record`, or `left to the specification`. A PRD written before the line existed carries none, and that is no fault: `/update-prd` adds the lines when it next writes it.
 
 ## Adapt-in menu (pulled only when warranted)
 

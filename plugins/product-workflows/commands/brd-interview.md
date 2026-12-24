@@ -4715,8 +4715,7 @@ default branch, or in the folder where that condition reads the folder's own fil
 that is no git repository, or in a slice folder outside the work tree of the repository `$SPECS_PATH` stands in — the PRD line is left out of
 the prose and the array, since `/product-workflows:create-prd` counts that file as found and opens
 on its existing-PRD question, whose recommended answer stops for `/product-workflows:update-prd`.
-Print beside the list `<BRD-KEY>'s PRD is already authored: revise it with '/product-workflows:update-prd <BRD-KEY>'.`,
-then, on a line of its own, `/product-workflows:update-prd checks no requirement row and no decision of the customer's against the PRD yet: after it, read the PRD against brd/brd-inventory.md and each decided [CD#n] of decisions.md — or answer /product-workflows:create-prd <BRD-KEY>'s question on the existing PRD with Overwrite, which checks both.`,
+Print beside the list `<BRD-KEY>'s PRD is already authored: revise it with '/product-workflows:update-prd <BRD-KEY>' <merge-clause>.`,
 and present the forward routes left, which fit beside `Stop here` with the re-ground pass among
 them:
 
