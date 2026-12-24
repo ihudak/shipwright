@@ -494,7 +494,7 @@ def _move_from(root, args):
     """What `git <args>` starts from, where it is a switch or a pull: (HEAD's commit, the ref HEAD names or None, the
     paths to leave alone, whatever becomes of them: those changed, missing or untracked before it, an ignored file and one
     in an ignored folder too, each by itself, those the index hides from git status, assume-unchanged or skip-worktree,
-    and submodules); None for any other call, on a HEAD with no commit, and where one of these cannot be read, so that
+    and submodules, how each of these hidden ones and submodules stands on disk, _stands'); None for any other call, on a HEAD with no commit, and where one of these cannot be read, so that
     _move_ended then puts nothing back."""
     if args[0] not in ("switch", "pull") or not os.path.isdir(root):
         return None
@@ -502,13 +502,23 @@ def _move_from(root, args):
         head = rev(root, "HEAD")
         leave = {p for r in status_records(root) for p in (r.path, r.original) if p}
         leave.update(nul_list(git(root, "ls-files", "--others", "-z", "--", ":/")))
+        unseen = {}
         for entry in nul_list(git(root, "ls-files", "-s", "-v", "-z", "--", ":/")):  # <tag> <mode> <id> <stage>\t<path>
-            tag, mode = entry[:1], entry[2:8]
+            tag, mode, p = entry[:1], entry[2:8], entry.partition("\t")[2]
             if tag != "H" or mode == "160000":
-                leave.add(entry.partition("\t")[2])
-        return head and (head, _head_ref(root), leave)
+                unseen[p] = _stands(root, p)
+        return head and (head, _head_ref(root), leave | set(unseen), unseen)
     except NotRun:
         return None
+
+
+def _stands(root, path):
+    """What tells that <path> was written since: its kind, size and time, a folder's kind alone; None where it is gone."""
+    try:
+        st = os.lstat(os.path.join(root, path))
+    except OSError:
+        return None
+    return st.st_mode if stat.S_ISDIR(st.st_mode) else (st.st_mode, st.st_size, st.st_mtime_ns)
 
 
 def _head_ref(root):
@@ -521,15 +531,14 @@ def _move_ended(root, args, before, r):
     failed after HEAD had moved went through, so it is 0. Else HEAD stands where it was, and git can have stopped part-way:
     in a partial clone it removes the files the commit it goes to lacks and only then fetches those that commit adds; and
     a required filter that fails, or a folder it cannot write, stops it after it wrote others (measured on git 2.56.1). A
-    commit of the session files could take a file so lost for deleted. So a path that is changed now and is none of
-    <before>'s to leave alone is put back where git alone can have left it so: one that is missing, from the index; one
-    whose content is the other commit's, as its blob or git's own index says, as HEAD has it, or removed where HEAD lacks it. Any other
-    is left and named: another session can have written it meanwhile, and what a filter makes of a file no read here
-    tells. All within WRITE_BACK seconds, since a filter can wait for a network. The first line of the message then says
-    what is left, and why."""
+    commit of the session files could take a file so lost for deleted. So of the paths the two commits hold otherwise --
+    git writes no other -- one that is changed now and is none of <before>'s to leave alone is put back where git alone can
+    have left it so (_took_back); any other is left and named: another session can have written or staged it meanwhile, and
+    what a filter makes of a file no read here tells. All within WRITE_BACK seconds, since a filter can wait for a network.
+    The first line of the message then says what is left, and why."""
     if before is None or r is not None and r.returncode == 0:
         return r
-    head, ref, leave = before
+    head, ref, leave, unseen = before
     until = time.monotonic() + WRITE_BACK
     name = args[-1] if args[0] == "pull" or args[-2:-1] != ("-c",) else None
     if args[0] == "pull":
@@ -543,50 +552,67 @@ def _move_ended(root, args, before, r):
     try:
         if (rev(root, "HEAD"), _head_ref(root)) == (head, ref):
             left = _took_back(root, head, to or head, leave, until)
+            left += ["%s, which git status does not show, is not as it was" % p for p in sorted(unseen)
+                     if _stands(root, p) != unseen[p]]
     except (NotRun, OSError) as e:
         left = [" ".join(str(e).split())]
     if left and r is not None:
-        said = "error: it stopped part-way, and %s%s\n" % (left[0], "; and %d more" % (len(left) - 1) if left[1:] else "")
+        said = "error: it can have stopped part-way: %s%s\n" % (left[0], "; and %d more" % (len(left) - 1) if left[1:] else "")
         return subprocess.CompletedProcess(r.args, r.returncode, r.stdout, said.encode("utf-8", "surrogateescape") + r.stderr)
     return r
 
 
 def _took_back(root, head, to, leave, until):
-    """_move_ended's putting back, HEAD still at <head> after a move to <to>: why for each path left, "" where none is."""
-    def made():  # on disk and outside the index now, though not before: git status leaves an ignored one out
-        return {p for p in nul_list(git(root, "ls-files", "--others", "-z", "--", ":/")) if p not in leave}
+    """_move_ended's putting back, HEAD still at <head> after a move to <to>: why for each path left. Of the paths the two
+    commits hold otherwise, a missing one comes back from the index; one whose content is <to>'s, by its blob where no
+    filter covers it or by the index git itself wrote, is written as <head> has it, or removed where <head> lacks it. An
+    index entry is taken for git's only where it is <to>'s: whatever else is staged another session staged meanwhile."""
+    had, goes, index = {}, {}, {}  # path -> (mode, object id), at <head>, at <to> and in the index
+    fields = iter(nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", head, to)))
+    for meta in fields:  # :<mode> <mode> <id> <id> <letter>, then the path
+        mode, mode_to, sha, sha_to, _letter = meta[1:].split()
+        p = next(fields)
+        if p not in leave and not _under(p, leave):  # what stands in a submodule too
+            had[p], goes[p] = ((m, s) if int(m, 8) else None for m, s in ((mode, sha), (mode_to, sha_to)))
 
-    fresh = [x for x in status_records(root) if not {x.path, x.original} & leave]
-    if not fresh and not made():
+    def changed():
+        now = {p for x in status_records(root) for p in (x.path, x.original) if p}
+        now.update(nul_list(git(root, "ls-files", "--others", "-z", "--", ":/")))  # git status leaves an ignored one out
+        return sorted(now & set(had))
+
+    paths = changed() if had else []
+    if not paths:
         return []
-    staged = sorted({p for x in fresh if x.xy[0] not in " ?" for p in (x.path, x.original) if p})
+    for entry in nul_list(git(root, "ls-files", "-s", "-z", "--", ":/")):
+        meta, _tab, p = entry.partition("\t")
+        if p in had:
+            mode, sha, stage = meta.split()
+            index[p] = (mode, sha) if stage == "0" else (mode, sha, stage)
     wrote = set()
-    if staged:  # git wrote its index and could not move HEAD, its lock held: each of these was HEAD's in it
-        wrote = _as_recorded(root, [p for p in staged if os.path.isfile(os.path.join(root, p))])
-        held = _tree_entries(root, head, staged)
-        lines = ["0 %s\t%s" % (ZERO, p) for p in staged] + ["%s %s\t%s" % (*held[p], p) for p in staged if p in held]
+    took = [p for p in paths if index.get(p) != had[p] and index.get(p) == goes[p]]
+    if took:  # git wrote its index and could not move HEAD, its lock held
+        wrote = _as_recorded(root, [p for p in took if goes[p] and os.path.isfile(os.path.join(root, p))])
+        lines = ["0 %s\t%s" % (ZERO, p) for p in took] + ["%s %s\t%s" % (*had[p], p) for p in took if had[p]]
         git(root, "update-index", "-z", "--index-info", data=("\0".join(lines) + "\0").encode("utf-8", "surrogateescape"))
-        fresh = [x for x in status_records(root) if not {x.path, x.original} & leave]
-    paths = sorted({x.path for x in fresh} | made())
+        index.update((p, had[p]) for p in took)
+        paths = changed()
     covered = set(filtered_paths(root, paths))
     gone, left = [], []
     for p in paths:
-        if p.endswith("/") or _under(p, leave):
-            continue  # a repository inside this one, or what stands in one
-        was, full = blob(root, head, p), os.path.join(root, p)
-        if was is not None and (not os.path.lexists(full) or os.path.isdir(full) and not os.path.islink(full)):
+        full = os.path.join(root, p)
+        if index.get(p) != had[p]:
+            left.append("%s is staged" % p if index.get(p) else "%s is staged as deleted" % p)
+        elif had[p] and (not os.path.lexists(full) or os.path.isdir(full) and not os.path.islink(full)):
             gone.append(p)  # a file that became a folder too: what git wrote in it goes below, before it is put back
         elif not os.path.lexists(full):
             continue
-        elif p in wrote or p not in covered and blob(root, to, p) is not None and _link_aware_blob(root, p) == blob(root, to, p):
-            if was is None:
-                _put_back(root, head, p, None)
-            else:
+        elif p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]:
+            if had[p]:
                 gone.append(p)
-        elif was is not None:
-            left.append("%s stands changed" % p)
-        elif blob(root, to, p) is not None:
-            left.append("%s stands there" % p)
+            else:
+                _put_back(root, head, p, None)
+        else:
+            left.append("%s stands %s" % (p, "changed" if had[p] else "there"))
     for p in [p for p in gone if os.path.isdir(os.path.join(root, p)) and os.listdir(os.path.join(root, p))]:
         gone.remove(p)  # git would delete the folder with all it holds
         left.append("a folder stands in the place of %s" % p)
@@ -1673,8 +1699,10 @@ def _restore(root, path, *how, strict=None, until=None):
     required filter fails, and leaves an empty one where it cannot read the content, and either can read as a run's own
     change. <strict>, "<commit>:<path>", is for a file a run then reads and appends to: the call has until <until>
     (_written_back), and one that left something else than the file counts as failed: git-lfs's pointer, which it hands
-    back, exit 0, where it is told to download nothing; and what git stores, end-of-line conversion aside, with a word on
-    stderr, as git leaves it where a filter that is not required fails."""
+    back, exit 0, where it is told to download nothing; and what git stores, end-of-line conversion aside, where git or the
+    filter said something, as it does where a filter that is not required fails, or where the filter would store that
+    otherwise than the commit holds it, as one does that gives back in silence what it could not decrypt: recorded as the
+    commit's version, such a copy with an entry after it would replace that version."""
     full = os.path.join(root, path)
     stood = _bytes_of(root, path) if os.path.isfile(full) and not os.path.islink(full) else None
     runs = stood is not None and os.stat(full).st_mode & 0o100 != 0
@@ -1688,8 +1716,11 @@ def _restore(root, path, *how, strict=None, until=None):
         got = _bytes_of(root, path)
         if _LFS_POINTER.match(got):
             raise NotRun("git-lfs left its pointer in place of the file, whose content it did not download")
-        if said and got and got == git(root, "cat-file", "--filters", strict).stdout:  # inert: every conversion but the filter's
-            raise NotRun("the filter that applies to it failed, and git left what it stores in place of the file")
+        if got and got == git(root, "cat-file", "--filters", strict).stdout:  # inert: every conversion but the filter's
+            if said:
+                raise NotRun("the filter that applies to it failed, and git left what it stores in place of the file")
+            if store_blob(root, path) != blob(root, *strict.split(":", 1)):
+                raise NotRun("the filter that applies to it gave back what git stores, and would store that otherwise")
     except NotRun:
         if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):
             _write_file(root, path, stood, runs)

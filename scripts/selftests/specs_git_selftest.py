@@ -31111,6 +31111,13 @@ exit 3
         said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
         check(said is not None and "git-lfs left its pointer" in said and worktree(r, costs[0]) == "one\n",
               "i_put_back_pointer: the pointer is written as the file (%r)" % said)
+        # as one that hands back in silence what it could not decrypt; stored again, it would be another version
+        r = handed("smudge-silent", "cat", clean="sed s/^/x/")
+        r.write(costs[0], "one\n")
+        r.git("add", costs[0])
+        said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
+        check(said is not None and "would store that otherwise" in said and worktree(r, costs[0]) == "one\n",
+              "i_put_back_silent: what git stores is written as the file (%r)" % said)
         r = handed("smudge-cat", "sed s/x/y/", clean="cat")  # as a keyword filter does in a file with no keyword
         said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
         check(said is None and worktree(r, costs[0]) == "two\n", "i_put_back_cat: a filter that finds nothing to change is refused (%r)" % said)
@@ -31237,11 +31244,56 @@ exit 3
         check([worktree(r, rel) for rel in ("a.md", "gone.md")] == ["one\n"] * 2 and not os.path.lexists(os.path.join(r.path, "new.md")),
               "i_undo_made: what git wrote is not put back (%r)" % r.git("status", "--porcelain"))
         check(all("another session's" in worktree(r, rel) for rel in ("b.md", "c.png", "x.txt", "other.md"))
-              and got.stderr.startswith(b"error: it stopped part-way, and b.md stands changed; and 2 more\nerror: stopped"),
+              and got.stderr.startswith(b"error: it can have stopped part-way: b.md stands changed; and 2 more\nerror: stopped"),
               "i_undo_meanwhile: another session's text is lost, or not named (%r)" % got.stderr)
+        # what another session staged while the move failed: neither unstaged nor written over
+        r = part_way("staged")
+        before = sb._move_from(r.path, MOVE)
+        for rel in ("b.md", "c.png", "x.txt", "other.md"):
+            r.write(rel, "one\nanother session's\n")
+        r.git("add", "-A")
+        r.git("rm", "-q", "gone.md")
+        r.write("a.md", "two\n")
+        stood = r.git("diff", "--cached", "--name-status").replace("D\tgone.md\n", "")
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check(all("another session's" in worktree(r, rel) for rel in ("b.md", "c.png", "x.txt", "other.md")) and worktree(r, "a.md") == "one\n"
+              and r.git("diff", "--cached", "--name-status") == stood and b"b.md is staged; and 2 more" in got.stderr,
+              "i_undo_staged: what another session staged is undone, or not named (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
+        # a path both commits hold alike, which git never writes: another session's deletion of it stands
+        r = part_way("elsewhere")
+        r.write("same.md", "one\n")
+        r.commit_all("same")
+        r.git("switch", "-q", "spec/A-1-x")
+        r.write("same.md", "one\n")
+        r.commit_all("same")
+        r.git("switch", "-q", "main")
+        before = sb._move_from(r.path, MOVE)
+        os.unlink(os.path.join(r.path, "same.md"))
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check(not os.path.exists(os.path.join(r.path, "same.md")) and got.stderr == b"error: stopped\n",
+              "i_undo_elsewhere: another session's deletion is undone (%r)" % got.stderr)
+        # git's loss that git status pairs, as a rename, with a copy the user staged
+        r = part_way("renamed")
+        long = "".join("line %d\n" % i for i in range(40))
+        r.write("gone.md", long)
+        r.commit_all("long")
+        r.write("mine/copy.md", long)
+        r.git("add", "mine/copy.md")
+        r.write(".git/HEAD.lock", "")
+        got = sb.git(r.path, *MOVE, check=False)
+        os.unlink(os.path.join(r.path, ".git", "HEAD.lock"))
+        check(got.returncode != 0 and r.git("status", "--porcelain") == "A  mine/copy.md" and worktree(r, "gone.md") == long,
+              "i_undo_renamed: a file paired as renamed stays lost (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
+        # a file git status does not show is left, and named where the move changed it
+        r = part_way("unseen", smudge="case %f in z.png) exit 1 ;; esac; cat")
+        r.git("update-index", "--assume-unchanged", "a.md", "gone.md")
+        got = sb.git(r.path, *MOVE, check=False)
+        check(got.returncode != 0 and (worktree(r, "a.md"), os.path.exists(os.path.join(r.path, "gone.md"))) != ("one\n", True)
+              and b"it can have stopped part-way" in got.stderr.split(b"\n")[0],
+              "i_undo_unseen: a file git status hides is left without a word (%r)" % got.stderr)
         r = part_way("folder", smudge="case %f in z.png) exit 1 ;; esac; cat")
         got = sb.git(r.path, *MOVE, check=False)
-        check(got.returncode != 0 and worktree(r, "df") == "one\n" and got.stderr.startswith(b"error: it stopped part-way, and c.png stands changed;")
+        check(got.returncode != 0 and worktree(r, "df") == "one\n" and got.stderr.startswith(b"error: it can have stopped part-way: c.png stands changed;")
               and all(x.endswith(".png") for x in r.git("status", "--porcelain", "--untracked-files=all").split("\n")),
               "i_undo_folder: a file that became a folder is not put back (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
         r = part_way("folder-held")
@@ -31283,14 +31335,18 @@ exit 3
         for rel in ("a.png", "b.png", "c.md"):
             r.write(rel, "one\n")
         r.commit_all("one")
-        before = sb._move_from(r.path, ("switch", "main"))
+        r.git("switch", "-q", "-c", "spec/A-1-x")
+        r.git("rm", "-q", "a.png", "b.png", "c.md")
+        r.git("commit", "-q", "-m", "two")
+        r.git("switch", "-q", "main")
+        before = sb._move_from(r.path, MOVE)
         for rel in ("a.png", "b.png", "c.md"):
             os.unlink(os.path.join(r.path, rel))
         r.git("config", "filter.up.smudge", "sleep 20; cat")
         sb.WRITE_BACK, began = 2, time.monotonic()
-        got = sb._move_ended(r.path, ("switch", "main"), before, FAILED)
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
         sb.WRITE_BACK = 30
-        check(time.monotonic() - began < 12 and got.stderr.startswith(b"error: it stopped part-way, and a.png could not be put back (the 2 seconds")
+        check(time.monotonic() - began < 12 and got.stderr.startswith(b"error: it can have stopped part-way: a.png could not be put back (the 2 seconds")
               and b"; and 1 more\n" in got.stderr and got.stderr.endswith(b"error: stopped\n") and worktree(r, "c.md") == "one\n",
               "i_undo_deadline: (%.1f s, %r)" % (time.monotonic() - began, got.stderr))
 

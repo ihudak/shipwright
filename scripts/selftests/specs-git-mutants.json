@@ -3699,7 +3699,7 @@
     "id": "i_move_part_way",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        elif p in wrote or p not in covered and blob(root, to, p) is not None and _link_aware_blob(root, p) == blob(root, to, p):",
+    "old": "        elif p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]:",
     "new": "        elif False:",
     "fails": "i_move_part_way_switch:"
   },
@@ -3747,8 +3747,8 @@
     "id": "i_undo_meanwhile",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        elif p in wrote or p not in covered and blob(root, to, p) is not None and _link_aware_blob(root, p) == blob(root, to, p):",
-    "new": "        elif blob(root, to, p) is not None:",
+    "old": "        elif p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]:",
+    "new": "        elif goes[p]:",
     "fails": "i_undo_meanwhile:"
   },
   {
@@ -3760,10 +3760,58 @@
     "fails": "i_undo_folder_held:"
   },
   {
+    "id": "i_put_back_silent",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if store_blob(root, path) != blob(root, *strict.split(\":\", 1)):",
+    "new": "            if False:",
+    "fails": "i_put_back_silent:"
+  },
+  {
+    "id": "i_undo_unseen",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                     if _stands(root, p) != unseen[p]]",
+    "new": "                     if False]",
+    "fails": "i_undo_unseen:"
+  },
+  {
+    "id": "i_undo_renamed",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        now = {p for x in status_records(root) for p in (x.path, x.original) if p}",
+    "new": "        now = {x.path for x in status_records(root)}",
+    "fails": "i_undo_renamed:"
+  },
+  {
+    "id": "i_undo_elsewhere",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return sorted(now & set(had))",
+    "new": "        had.update((p, had.get(p) or (\"100644\", blob(root, head, p))) for p in now if blob(root, head, p)); goes.update((p, goes.get(p)) for p in now); return sorted(now & set(had))",
+    "fails": "i_undo_elsewhere:"
+  },
+  {
+    "id": "i_undo_staged_left",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if index.get(p) != had[p]:",
+    "new": "        if False:",
+    "fails": "i_undo_staged:"
+  },
+  {
+    "id": "i_undo_staged",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    took = [p for p in paths if index.get(p) != had[p] and index.get(p) == goes[p]]",
+    "new": "    took = [p for p in paths if index.get(p) != had[p]]",
+    "fails": "i_undo_staged:"
+  },
+  {
     "id": "i_undo_index",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if staged:  # git wrote its index and could not move HEAD, its lock held: each of these was HEAD's in it",
+    "old": "    if took:  # git wrote its index and could not move HEAD, its lock held",
     "new": "    if False:",
     "fails": "i_undo_index:"
   },
@@ -3787,16 +3835,16 @@
     "id": "i_put_back_failed",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if said and got and got == git(root, \"cat-file\", \"--filters\", strict).stdout:  # inert: every conversion but the filter's",
-    "new": "        if False:",
+    "old": "            if said:",
+    "new": "            if False:",
     "fails": "i_put_back_fails: required false"
   },
   {
     "id": "i_put_back_cat",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if said and got and got == git(root, \"cat-file\", \"--filters\", strict).stdout:  # inert: every conversion but the filter's",
-    "new": "        if got == git(root, \"cat-file\", \"--filters\", strict).stdout:",
+    "old": "            if said:",
+    "new": "            if True:",
     "fails": "i_put_back_cat:"
   },
   {
