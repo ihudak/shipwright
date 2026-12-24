@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.114.2] — 2026-12-24
+## [3.115.1] — 2026-12-24
 
-Known defects, batch K9, with `workflows-core` 1.151.0; nothing breaks where one side lags. Not run live.
+Known defects, batch K9, with `workflows-core` 1.152.0; nothing breaks where one side lags. Not run live.
 
 ### Security
 
