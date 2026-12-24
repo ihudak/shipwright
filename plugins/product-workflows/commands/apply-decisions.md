@@ -113,7 +113,7 @@ Report:
 - the rows left out, which come back next run; the items *not planned*; the records waiting for their ADR; the suggestions;
 - the test line, the review's verdict and every finding left open, and that no secret scan ran;
 - the pull request's URL, or `committed locally on <branch>`, and that the clone is back on its default branch — pull it once the pull request merges;
-- every problem the script reported, with who settles it: a `section` in the ARD, by `/product-workflows:create-ard`; for a `not-updated` ADR, `status: superseded` and `superseded_by: <id>` in its file, and the status in its catalog entry and its row of the ADR table too, where the repository keeps them, by a person, since no command edits an accepted ADR;
+- every problem the script reported, with who settles it: a `section` in the ARD, by `/product-workflows:create-ard`; a `decision-missing`, whose record stays live and is offered until its decision is put back in the ARD or withdrawn there and harvested, by the same run; for a `not-updated` ADR, `status: superseded` and `superseded_by: <id>` in its file, and the status in its catalog entry and its row of the ADR table too, where the repository keeps them, by a person, since no command edits an accepted ADR;
 - the model routing (and any gate override, or `Model routing: bypassed — enforced <id> (flag|env)`);
 - the `Run flags:` line when Phase 0 printed one;
 - the feedback path, or the `Session feedback:` line;

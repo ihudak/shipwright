@@ -14,7 +14,7 @@ organisation artifact the team side names in a deviation, every place that names
 ARD's Open questions, never a ticked one, or a design's deviation line. With --arch, only what the
 architecture repository holds at <arch-ref> is one, under the id it goes by there and with its path, and a
 link that fits two of them is a problem and counts for neither; without it, whatever a link names by
-something that looks like an id. Nothing under security/ is read: the findings registers and the scan reports copied there are scanner-written text,
+something that looks like an id. A live record whose decision its ARD does not hold is a problem too. Nothing under security/ is read: the findings registers and the scan reports copied there are scanner-written text,
 never a spec artifact, so no line of theirs counts as a link, a deviation or friction.
 --reconcile: the promotion keys each record should carry, given the `Origin: team decisions …` lines
 of the ADRs at <arch-ref> (only the lines naming <specs-name>, when it is given), the records marked
@@ -71,6 +71,7 @@ ART_LINK_RE = re.compile(r"\[(%s|%s)(?![\w-])[^\]]*\]\(<?([^)\s>]*)" % (H.RECORD
 DEVIATION_RE = re.compile(r"^\s*[-*]\s*Architecture deviation:\s*\[(%s|%s)(?![\w-])[^\]]*\]\(<?([^)\s>]*)" % (H.RECORD_ID, ART_ID))
 ITEM_RE = re.compile(r"^(\s*)[-*]\s+(?:\[([ xX]?)\]\s)?")
 KEY_LINE_RE = re.compile(r"^([A-Za-z_][\w-]*):")
+CHAPTER_DIRS = ("standards/", "principles/", "patterns/", "reference-architectures/")
 ADR_DIRS = ("decisions/", "adr/", "adrs/", "docs/adr/", "docs/adrs/", "docs/decisions/", "docs/architecture/decisions/")
 ORIGIN_RE = re.compile(r"^\s*Origin:\s*team decisions\s+(.*)$")
 SUPERSEDE_RE = re.compile(r"^\s*Proposes to supersede:\s*([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)")
@@ -182,7 +183,10 @@ def artifact_finder(arch, arch_ref):
         if p in CATALOGS:
             listed |= set(catalog_ids(H.read(arch, sha, p)))
         elif base.endswith(".md") and base.lower() not in ("readme.md", "index.md"):
-            hit = (artifact_id(H.fm_blocks(H.split_frontmatter(H.read(arch, sha, p))[0])[1], base), p)
+            blocks = H.fm_blocks(H.split_frontmatter(H.read(arch, sha, p))[0])[1]
+            if not p.startswith(ADR_DIRS + CHAPTER_DIRS) and not H.fm_scalar(blocks, "id"):
+                continue  # a note that is called after an ADR is not that ADR
+            hit = (artifact_id(blocks, base), p)
             held.append(hit)
             for name in (hit[0], base[:-3]):
                 called.setdefault(name, set()).add(hit)
@@ -207,6 +211,19 @@ def _note(aid, entry, own, elsewhere):
         elsewhere[aid].append(entry)
 
 
+def astray(recs, parsed, files):
+    """A problem for each live record whose decision is gone: from its ARD, one of <parsed>, or with it, where <files> do not
+    hold it. One its ARD names as there and not read is told of there."""
+    out = []
+    for rid in sorted(recs, key=H.natural):
+        r, n = recs[rid], re.search(r"-AD(\d+)$", rid)
+        info = parsed.get(r["source"])
+        gone = "its ARD, %s, is gone" if r["source"] and r["source"] not in files else "its decision is no longer in %s" if info and n and int(n.group(1)) not in info["numbers"] | info["unread"] else None
+        if r["status"] == "accepted" and gone:
+            out.append(H.problem("decision-missing", r["path"], 0, gone % r["source"] + ", and the record still says accepted: withdraw it there, or put it back"))
+    return out
+
+
 def signals(root, ref, layout="vi", reconsider=False, arch=None, arch_ref=None):
     find = artifact_finder(arch, arch_ref) if arch else None
     sha = H.resolve(root, ref)
@@ -215,7 +232,7 @@ def signals(root, ref, layout="vi", reconsider=False, arch=None, arch_ref=None):
     own = {rid: folder_of(r["source"], layout) for rid, r in recs.items()}
     cited = {rid: set() for rid in recs}
     elsewhere = {rid: [] for rid in recs}
-    artifacts, problems = {}, []
+    artifacts, problems, parsed, bad = {}, [], {}, {}
 
     def note(links, entry):
         """What the links of one line name: a record of the team, or an artifact, each once."""
@@ -247,8 +264,14 @@ def signals(root, ref, layout="vi", reconsider=False, arch=None, arch_ref=None):
             if m:
                 note([m.groups()], {"file": p, "line": i, "kind": "design-deviation", "folder": here})
         if is_ard(p, layout):
+            parsed[p], bad[p] = H.parse_ard("\n".join(lines), p)
             for i, ln in open_questions(lines):
                 note(ART_LINK_RE.findall(ln), {"file": p, "line": i, "kind": "ard-open-question", "folder": here})
+    for p, info in parsed.items():  # what an ARD is told, where it does not give a live record its decision
+        read_ = {"-AD%d" % d["n"] for d in info["decisions"]}
+        if any(r["source"] == p and r["status"] == "accepted" and rid[rid.rfind("-AD"):] not in read_ for rid, r in recs.items()):
+            problems += bad[p]
+    problems += astray(recs, parsed, set(files))
     records = []
     for rid in sorted(recs, key=H.natural):
         r = recs[rid]
@@ -814,9 +837,26 @@ def selftest():
         check(got[0] == {} and len(got[1]) == 2, "a link that says one ADR and leads to another is a problem, and counts for neither: %s" % (got,))
         got = named({"ADR-0007-a.md": plain, "0007-b.md": plain}, [("ADR-0007 A", "https://example.invalid/wiki/7")])
         check(got == ({("ADR-0007", "docs/adr/ADR-0007-a.md"): (2, 2)}, []), "one that is called just that comes before one that shares its number: %s" % (got,))
+        commit(arch, {"reviews/ADR-0004-minutes.md": "# Minutes\n", "notes/2026-plan.md": "# Plan\n", "guides/house.md": "---\nid: GUIDE-0001\n---\n# House\n"}, "notes")
+        got = named({"ADR-0004-outbox.md": plain}, [("ADR-0004 Outbox", "https://example.invalid/wiki/4"), ("FR-12 Export", "../notes/2026-plan.md"), ("GUIDE-0001 House", "https://example.invalid/g")])
+        check(got == ({("ADR-0004", "docs/adr/ADR-0004-outbox.md"): (2, 2), ("GUIDE-0001", "guides/house.md"): (2, 2)}, []), "a note that is called after an ADR, or that a link leads to, is no artifact; a file with an id is: %s" % (got,))
         for body, want in (('artifacts:\n  - id: "Data Radar"   # ours\n  - {type: radar, id: platform/radar, path: x}\n  - id:\n    type: x\n', ["Data Radar", "platform/radar"]),
                            ('{"artifacts": [{"id": "REF.1.2", "path": "x"}, {"path": "y", "id": "RADAR"}]}', ["REF.1.2", "RADAR"]), ("- id: 'Größe-1'\n- id: ADR-0001\r\n", ["Größe-1", "ADR-0001"])):
             check(catalog_ids(body) == want, "the ids of a catalog, whole: %s" % catalog_ids(body))
+
+        # ---- a live record whose decision its ARD does not hold is live still, and that is said
+        ones = [ad(n, "D%d" % n) for n in (1, 2, 3, 4)]
+        commit(tmp, {billing + "ACME-7_ARD.md": ard("Billing", ones), orders + "ACME-1_ARD.md": ard("Orders", ones[:1])}, "four")
+        H.harvest(tmp, "HEAD", "vi", write=True)
+        snapshot(tmp, "harvest")
+        check(signals(tmp, "HEAD")["problems"] == [], "an ARD that holds them all has no problem: %s" % signals(tmp, "HEAD")["problems"])
+        os.remove(os.path.join(tmp, orders + "ACME-1_ARD.md"))
+        commit(tmp, {billing + "ACME-7_ARD.md": ard("Billing", [ones[0], "<!--\n" + ones[1] + "-->\n\n", ones[3].replace("### [AD#4]", "#### [AD#4]")])}, "two of four")
+        s = signals(tmp, "HEAD")
+        check(all({r["id"]: r["candidate"] for r in s["records"]}[i] for i in ("ACME-7-AD2", "ACME-7-AD3", "ACME-1-AD1")), "each is a candidate still")
+        got = [(p["kind"], p["file"].rsplit("/", 1)[-1], next((w for w in ("comment opened", "is not written as", "no longer in", "is gone") if w in p["detail"]), p["detail"])) for p in s["problems"]]
+        check(got == [("unparseable", "ACME-7_ARD.md", "comment opened"), ("unparseable", "ACME-7_ARD.md", "is not written as"), ("decision-missing", "ACME-1-AD1.md", "is gone"),
+                      ("decision-missing", "ACME-7-AD2.md", "no longer in"), ("decision-missing", "ACME-7-AD3.md", "no longer in")], "each is named, with what its ARD says of it: %s" % s["problems"])
 
         # ---- the name on an Origin line is the whole of the repository's
         for n, (line, name, found) in enumerate((("My Specs", "My Specs", True), ("My Specs.", "My Specs", True), ("My Specs; ACME-55-AD9", "My Specs", True), ("specs ACME-55-AD9 mirror", "specs", True),

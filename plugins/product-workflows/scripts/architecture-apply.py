@@ -347,7 +347,7 @@ def record(root, plan_path, check=False, specs=None):
 # --- collecting --------------------------------------------------------------------------
 
 SECTIONS = ("Stack & invariants", "Contracts", "Cross-repo / component approach", "Edge cases & risks")
-CHAPTER_DIRS = ("standards/", "principles/", "patterns/", "reference-architectures/")
+CHAPTER_DIRS = S.CHAPTER_DIRS
 MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 RULE_ROW_RE = re.compile(r"^\|?[\s:|-]*-[\s:|-]*\|?\s*$")
 SKIP = H.SKIP
@@ -935,17 +935,11 @@ class _Survey:
             if missing or changed:
                 self.unharvested.append({"file": a["path"], "ids": missing, "changed": changed})
             changed_ids |= {c["id"] for c in changed}
-            for rid, r in self.recs.items():
-                n = re.search(r"-AD(\d+)$", rid)
-                if r["status"] == "accepted" and r["source"] == a["path"] and n and int(n.group(1)) not in parsed["numbers"] | parsed["unread"]:
-                    self.problems.append(H.problem("decision-missing", r["path"], 0, "its decision is no longer in %s, and the record still says accepted: withdraw it there, or put it back" % a["path"]))
             self.own += _ard_items(a["key"], a["path"], text, known)
             self.sections |= {"%s ARD § %s" % (ard, name) for name in _sections(text, SECTIONS)} | {"%s ARD review" % ard for _ in _sections(text, ("Open questions",))}
             self.stands.setdefault(ard, set()).update(digest(t) for _, body in _sections(text, SECTIONS).values() for _, t in statements(body))
             self.ticked.setdefault(ard, []).extend(_ticked(text))
-        for rid, r in sorted(self.recs.items()):
-            if r["status"] == "accepted" and r["source"] and r["source"] not in files:
-                self.problems.append(H.problem("decision-missing", r["path"], 0, "its ARD, %s, is gone, and the record still says accepted: withdraw it there, or put it back" % r["source"]))
+        self.problems += S.astray(self.recs, {a["path"]: a["parsed"] for a in self.ards}, set(files))
         self.dead = {rid: (r["status"], r["superseded_by"]) for rid, r in self.recs.items() if r["status"] != "accepted"}
         self.dead.update({rid: ("rejected", None) for rid, r in self.recs.items() if r["promotion"] == "rejected" and rid not in self.dead})
         self.dead.update({a["id"]: (a["status"], a["successor"]) for a in adrs if a["status"] in OLD_STATUS})
