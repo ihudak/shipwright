@@ -32,7 +32,7 @@ agent returns is a capability inventory.
 repo_path: <absolute path to a local clone, e.g. /workspace/<repo-name>>
 commit:    <the commit SHA every finding must be pinned to>
 claims:
-  - id:   <the requirement identifier as the caller supplied it — BR#n, AC#n, FR#n, or US#n>
+  - id:   <the requirement identifier as the caller supplied it — [BR#n], [AC#n], [FR#n], or [US#n]>
     text: <the requirement's premise, verbatim or closely paraphrased>
 refresh:
   pull: false   # default false — grounding checks a pinned commit, not the tip; a caller that
@@ -175,7 +175,7 @@ repo_path: <absolute path as received>
 commit: <the resolved commit this run grounded against>
 findings:
   - id: CG#<n>
-    claim: <the requirement id as given — BR#n, AC#n, FR#n, or US#n> — <the claim text as given>
+    claim: <the requirement id as given, in its brackets — [BR#n], [AC#n], [FR#n], or [US#n]> — <the claim text as given>
     verdict: CONFIRMED | AMENDED | REWRITTEN | FALSE-FRIEND | NOT-PROVABLE   # never SUPERSEDED — never emitted by a grounder; only a re-grounding run marks a finding SUPERSEDED, writing its prior_verdict (workflows-core:grounding-format §2)
     evidence:
       - path: <relative to repo_path>   # omit only on an entry stating a search that found nothing, its note saying what was searched and where

@@ -287,7 +287,7 @@ vocabulary and the exact rule.
   evidence:
     - an approval records no approver at this commit — no column, association or writer under app/models matches approver attribution
     - searched `git grep -n 'approv' <commit> -- app/models app/services`
-  control: same grep shape for `submitted` attribution, which BR#9 settled as written — app/models/request.rb:41
+  control: same grep shape for `submitted` attribution, which [BR#9] settled as written — app/models/request.rb:41
   commit: 4f1c9ab0d2e7c35a91b8f6e04c2d7a5b9e13f860
   altitude: implementation
   horizon: current
@@ -307,7 +307,7 @@ re-runs it and fails too **agrees** (§8):
   evidence:
     - no column, association or writer under app/models matches approver attribution
     - searched `git grep -n 'approv' <commit> -- app/models app/services`
-  control: same grep shape for `submitted` attribution, which BR#9 settled as written — no match
+  control: same grep shape for `submitted` attribution, which [BR#9] settled as written — no match
   commit: 4f1c9ab0d2e7c35a91b8f6e04c2d7a5b9e13f860
   altitude: implementation
   horizon: current
@@ -389,8 +389,9 @@ section — never a bare `§ <n>`, which reads as one of the plugin's (`product-
 §6.3 rule 1). What stays may still match a class there — a `references/` directory of the customer's,
 a `§` inside the requirement a `claim` quotes, a model id their configuration sets — and it stays all
 the same, since rewording it would break the record. The package's scan stops on such a token, save
-two it puts to the operator to rule on as the customer's own (`product-workflows:bundle-packaging`
-§6.3): a model id quoted where the record shows whose it is, and a route or a path through a
+three it puts to the operator to rule on as the customer's own (`product-workflows:bundle-packaging`
+§6.3): a model id quoted where the record shows whose it is, a model's name and version in words,
+`Claude Opus 4.6`, and a route or a path through a
 `references/` directory that its scanner cannot tell from the plugin's own; so the run that writes
 such a token reports it rather than leaving it to be found at packaging.
 
@@ -407,6 +408,8 @@ hand edit to its free text is sanctioned (§2.1) and touches none of those field
 ### 2.4 The lineage frontmatter
 
 `code-grounding.md` and `design-grounding.md` each carry a lineage record (`workflows-core:document-lineage` §1): an `upstreams:` block naming what the run that last wrote the file grounded — on the BRD route the slice's `brd/brd-inventory.md` and each frame-set index (§6.2) it read, on the idea route the folder's `prd.md` — and an `accepted:` block where an operator went on past a moved one. `/product-workflows:prd-ground` stamps it after its last write to the file, in a `---` frontmatter above the file's first line, with `document-lineage`'s script; nothing else writes it, and a consuming command's `consumed_by` write leaves it as it stands. It is not a finding: readers find findings by their `id:` field (§2.1), and a frontmatter holds none. A file written before product-workflows 3.72.0 carries none, and a consumer's lineage check asks about it once (`document-lineage` §3).
+
+**A run's heading in `design-grounding.md` is `## <YYYY-MM-DD>`**, the run's date first on the line and at that level: a consumer's lineage check leaves a run's own section out by that heading, and can read one headed otherwise as a change to the grounding.
 
 
 ## 3. Verdicts
@@ -535,9 +538,9 @@ content, not merely in `git status`**.
 Run once per repository, before the first finding against it:
 
 ```bash
-git -C "<repo>" rev-parse HEAD                      # record in baselines.md
-git -C "<repo>" diff --ignore-cr-at-eol --stat      # must be empty
-git -C "<repo>" status --porcelain                  # any entry -> line-count comparison
+git -C "<repo>" rev-parse HEAD                           # record in baselines.md
+git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD --   # must be empty
+git -C "<repo>" status --porcelain                       # any entry -> line-count comparison
 ```
 
 1. **`rev-parse HEAD`** pins the commit every `file:line` in the package will cite. Record it in
@@ -577,13 +580,16 @@ git -C "<repo>" status --porcelain                  # any entry -> line-count co
    is the baseline `[CG#n]` minted for this pin (§4.1). Keys in this order, one space after each
    colon, as §2.1 fixes for a finding. An entry written before this layout existed is read by these
    fields wherever it carries them, and reported where it lacks one, never rewritten.
-2. **`diff --ignore-cr-at-eol --stat`** must produce no output. `--ignore-cr-at-eol` is not
-   optional: without it, a checkout can report hundreds of modified files that differ only in line
+2. **`diff --ignore-cr-at-eol --stat HEAD --`** must produce no output. No part of it is optional:
+   without `HEAD`, a change already staged does not show; without the last `--`, git refuses the
+   command where the repository holds a file or folder named `HEAD`; without `--ignore-cr-at-eol`, a checkout can report hundreds of modified files that differ only in line
    endings, and a gate that fires on every line-ending checkout trains its own operators to ignore
    it.
 3. **`status --porcelain`** — any entry it reports still needs a line-count comparison against the
-   pinned commit before the repository is trusted, even when step 2 came back empty. `--porcelain`
-   surfaces untracked and renamed paths that a `--stat` diff against `HEAD` would not.
+   pinned commit before the repository is trusted, even when step 2 came back empty — save an
+   untracked one, marked `??`, that the commit does not hold: there is nothing to compare it with,
+   and it is no mismatch. `--porcelain` surfaces untracked paths, which a `--stat` diff against
+   `HEAD` does not.
    **Take the path for that comparison from `git -C "<repo>" status --porcelain -z`, never from the
    form printed above.** `--porcelain` wraps a path carrying a space, a `"`, a `\` or a non-ASCII
    byte in double quotes and octal-escapes the non-ASCII bytes — `workflows-core:specs-repo-git`
@@ -593,7 +599,7 @@ git -C "<repo>" status --porcelain                  # any entry -> line-count co
    emitted raw. The block above keeps the readable form deliberately: it is what the customer's
    reviewer runs and reads by hand (`product-workflows:brd-package` Part 4).
 
-**Four files carry this triad, so a change to it here is a change in four places — `grep -rln --exclude=CHANGELOG.md 'ignore-cr-at-eol' plugins/`, run from the repository root and less this file, is the recipe rather than a list to keep in step; the exclusion is not cosmetic, since the release record that states this recipe put the token into a changelog in the same commit — and two of the three that execute it diverge deliberately rather than by oversight:** `product-workflows:prd-ground` Phase 3, `product-workflows:brd-package` Part 4 and `product-workflows:grounding-verifier` step 1 each write the three commands out, and only `/prd-ground` takes step 3's `-z` path read, because it alone goes on to read a reported path — `/brd-package` prints the block for the customer's reviewer to run by hand, and `grounding-verifier` compares `HEAD` against a pinned commit and reads no path at all. The fourth executes nothing: `/prd-ground`'s own documentation page states the same three commands with the same flag, so it moves with them.
+**Four files carry this triad, so a change to it here is a change in four places — `grep -rln --exclude=CHANGELOG.md 'ignore-cr-at-eol --stat' plugins/`, run from the repository root and less this file, is the recipe rather than a list to keep in step; the exclusion is not cosmetic, since the release record that states this recipe put the token into a changelog in the same commit — and two of the three that execute it diverge deliberately rather than by oversight:** `product-workflows:prd-ground` Phase 3, `product-workflows:brd-package` Part 4 and `product-workflows:grounding-verifier` step 1 each write the three commands out, and only `/prd-ground` goes on to read a reported path, which it takes from its git script's `changes` in place of step 3's `-z` form — `/brd-package` prints the block for the customer's reviewer to run by hand, and `grounding-verifier` opens no reported path. `/prd-ground` and `grounding-verifier` read through that script, which runs no filter, so an unchanged file a filter covers can show in step 2, and both count a file step 2 names only where step 3 lists it too. The fourth executes nothing: `/prd-ground`'s own documentation page states the same three commands with the same flag, so it moves with them.
 
 **The failure this prevents:** without this check, every `file:line` this package produces is a
 citation into an unidentifiable snapshot — a reviewer, or the customer's own reviewer, cannot tell
