@@ -81,7 +81,7 @@ Usage: `/ready <ADDRESS> [--claimed "<status>"] [--skip-costs] [--skip-feedback]
      ladder.
 
    A folder none of these places is not guessed at: stop, naming the folder and what it carries — and, where it holds its PRD under its pre-rename file name and no `prd.md`, print §4.1's *The rename* in place of any run, naming none; otherwise, where it holds an `idea.md` and no `prd.md`, name `/product-workflows:create-prd <KEY>` too, whose `prd.md` places it
-   (§4.1). On an `@<path>`, which returns no key to make the first test with (§3 step 1), the `/create-prd <KEY>` it names takes *The rename*'s `@<path>` clause after it. Two positional keys are no longer accepted, because the second was always derivable from
+   (§4.1, whose *Look for it on the refs first* this stop makes: where that finds a `prd.md` for the folder, or cannot tell, print its line in place of naming the run). On an `@<path>`, which returns no key to make the first test with (§3 step 1), the `/create-prd <KEY>` it names takes *The rename*'s `@<path>` clause after it. Two positional keys are no longer accepted, because the second was always derivable from
    the first — `workflows-core:addressing` §4's `key` is what supplies both. Carry forward:
    - `<PRD>` — the **PRD folder's** `key`, read off its carrier (§4): the resolved folder's own on a
      PRD-level run, its parent's on an Epic-level one.

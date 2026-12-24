@@ -78,7 +78,7 @@ this stage). Zero external calls.
    later read. A stale plugin branch the preflight switches away from would otherwise hide a
    slice's `brd-link.md` from step 1a's listing, or the file that places the folder or detects the
    route, and the run would list the wrong slices or stop where it would have proceeded. `absent`
-   runs no preflight at all: step 3 stops it with `CREATE_ARD_NOT_FOUND`, which reads nothing in the checkout — its `locate` call fetches `<default>` itself and reads the refs alone.
+   runs no preflight at all: step 3 stops it with `CREATE_ARD_NOT_FOUND`, which reads nothing in the checkout — its `locate` call asks `origin` for its branches itself and reads the refs alone.
 
    **The resolved folder decides the altitude — as `workflows-core:addressing` §4.1 places it: by
    its prefix, never by the `kind` it asserts**, which on a slice is its `brd-link.md`'s `brd` (§4).
@@ -95,7 +95,7 @@ this stage). Zero external calls.
      placed as an `EPIC-` folder is; a resolved `kind: prd`, or a `brd-link.md` naming a `parent:`,
      as a `PRD-` folder is — the latter a legacy slice, and so the BRD route. A legacy root
      container is placed by neither: §4.1 tests it first, and step 1a refuses it on that test. A
-     folder none of these places is not guessed at — stop with `CREATE_ARD_UNPLACED: <path> carries no prefix and nothing that places it (workflows-core:addressing §4.1): <the carriers it holds>.`, naming the folder and what it carries — and, where it holds its PRD under its pre-rename file name and no `prd.md`, print `workflows-core:addressing` §4.1's *The rename* in place of any run, naming none; otherwise, where it holds an `idea.md` and no `prd.md`, name `/product-workflows:create-prd <KEY>` too, whose `prd.md` places it (`workflows-core:addressing` §4.1). On an `@<path>`, which returns no key to make the first test with (§3 step 1), the `/create-prd <KEY>` it names takes *The rename*'s `@<path>` clause after it.
+     folder none of these places is not guessed at — stop with `CREATE_ARD_UNPLACED: <path> carries no prefix and nothing that places it (workflows-core:addressing §4.1): <the carriers it holds>.`, naming the folder and what it carries — and, where it holds its PRD under its pre-rename file name and no `prd.md`, print `workflows-core:addressing` §4.1's *The rename* in place of any run, naming none; otherwise, where it holds an `idea.md` and no `prd.md`, name `/product-workflows:create-prd <KEY>` too, whose `prd.md` places it (`workflows-core:addressing` §4.1, whose *Look for it on the refs first* this stop makes: where that finds a `prd.md` for the folder, or cannot tell, print its line in place of naming the run). On an `@<path>`, which returns no key to make the first test with (§3 step 1), the `/create-prd <KEY>` it names takes *The rename*'s `@<path>` clause after it.
 
    **Carry `prd_dir` — the PRD folder — beside the resolved folder, because on an Epic-level run
    they are two different folders.** `prd_dir` is the resolved folder itself on a PRD-level run (the
