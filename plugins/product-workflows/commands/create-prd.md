@@ -11,6 +11,8 @@ Author a Product Requirements Document: $ARGUMENTS
 
 These shared references load by part — `escalation-rules`, `finding-triage`, `next-phase-offer` and `session-hygiene`. A citation of one names a rule: before applying it, load the part that holds it, `Skill(skill: "workflows-core:reference", args: "<name> <part>")`, the part its rule index names, unless that part is already in this conversation word for word; never guess a part's name — until you hold the index (every part carries it), load it with `args: "<name> index"`. A citation that names no rule the index holds loads the whole reference, `args: "<name>"`. Never apply a rule of these references from memory.
 
+**Git reads.** Each git read this command makes through `${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py` is `workflows-core:read-only-repos` §9's inert read: it runs no program the repository's configuration names, no filter among them, and fetches nothing. One of the specs repository takes `2>/dev/null`, since a message of git's can quote an address with a credential in it: none is shown, and the run says in its own words what git could not read. **A read git did not make is no answer**: one that exits 125, or with a code other than 0 that the step does not name. It never counts as an absent file, an unchanged copy, an empty list or no commit, whatever it printed — save that a `HEAD` whose branch has no commit yet holds no file. **A `show` fails on a file the ref does not hold too**, so where the step names no test of its own, ask first with the same script's `ls-tree --name-only "<ref>" -- "./<path>"`: exit 0 and nothing printed is a file that ref does not hold. Where the step decides something by that read and does not say what it does then, the run stops there, as *Ending early* ends a stop: `Git could not read <what> here, so this run cannot tell <what the step decides by it>.`, then, in a partial clone, the command `workflows-core:phase-handoff` §4.4's row G gives for a read that failed in one (load that reference whole for it, there and not before: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`), then the re-run. Where the step only shows the answer, it shows `could not be read here` in its place. **Where a `diff` finds a working copy changed**, ask the same script for `changes -- "./<path>"`: where the line for it ends `(in doubt: …)`, a filter such as git-lfs covers the file and it may hold nothing new, so the run says that the copy may differ, never that it does.
+
 `/create-prd` is **sub-project 2 of the PRD-creation flow** (PM phase) — it consumes the `idea.md` from
 `/idea` and a **user-supplied address** and
 authors a high-quality **Product Requirements Document** that feeds the downstream pipeline. The PRD is **product-level**
@@ -89,15 +91,15 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
     copy, as `@<path>` names one (step 3); any other seed is a key, resolved
     with `resolve-address` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), and that folder's `prd.md` is **read as landed**,
     since a key names a PRD and not a copy of it: as `<default-ref>` holds it,
-    `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output where
-    `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` its
+    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<default-ref>:./<path>" 2>/dev/null`'s standard output where
+    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<path>" 2>/dev/null` prints it, `<path>` its
     path relative to `$SPECS_PATH`, printing `Landed copy: <path> differs from the default branch's
     copy — the default branch's copy is read; merge the working copy first for this run to read it`
-    where the working copy differs — where `git -C "$SPECS_PATH" ls-files --others -- "./<path>"`
-    prints nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"` exits 1, and
+    where the working copy differs — where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<path>" 2>/dev/null`
+    prints nothing, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>" 2>/dev/null` exits 1, and
     where it prints the path, an untracked copy, `test -h "$SPECS_PATH/<path>"` exits 0 or
-    `git -C "$SPECS_PATH" hash-object -- "<path>"` prints other than
-    `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints
+    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<path>" 2>/dev/null` prints other than
+    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>" 2>/dev/null` prints
     (`workflows-core:phase-handoff` §3.2's *Worktree matches the ref*); on a specs tree that is no
     git repository, where it stands.
     **A seed the run cannot read stops it**, before step 3's ladder — or, where a `prd.md` already stands, once Phase 1's *Overwrite* is chosen: `ambiguous` names every match and
@@ -304,7 +306,7 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
    `depends-on:`; then read `<slice-dir>/coverage-ledger.md` and take the **`disposition` written on
    each row of the gate set defined immediately below**.
 
-   **Both are read as `<default-ref>` holds them**, with `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`, never from the working tree — and so is every other ledger this step reads, the parent's and its other slices', on the empty-gate-set row (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.2, *The tests are read as the default branch holds the files*, which words the `Landed copy:` line printed for each of the two the folder holds where the default branch's copy is missing or differs). A read of `<default-ref>`'s copy adds nothing to `inputs_read`: it reads the ref's objects and never a file. **Where the folder holds one of the two and `<default-ref>` does not**, read no test and stop, removing nothing since nothing was written:
+   **Both are read as `<default-ref>` holds them**, with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<default-ref>:./<path>" 2>/dev/null`, never from the working tree — and so is every other ledger this step reads, the parent's and its other slices', on the empty-gate-set row (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.2, *The tests are read as the default branch holds the files*, which words the `Landed copy:` line printed for each of the two the folder holds where the default branch's copy is missing or differs). A read of `<default-ref>`'s copy adds nothing to `inputs_read`: it reads the ref's objects and never a file. **Where the folder holds one of the two and `<default-ref>` does not**, read no test and stop, removing nothing since nothing was written:
    ```
    CREATE_PRD_BRD_NOT_ELIGIBLE: <path>[ and <path>] <is | are> in <SLICE-KEY>'s folder and not on the default branch, so its ledger tests cannot be read (coverage-ledger-format.md §5.2). This run read nothing further and wrote nothing: a PRD is not authored on a slice whose allocation has not landed. <path> is <its state>[, and <path> is <its state>]; land <it | them> — the work of a /product-workflows:brd-split, /product-workflows:prd-ground or /product-workflows:brd-reconcile run, or an edit of your own:
      <its landing>
@@ -434,10 +436,9 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
        register absent and carries what the folder holds. Nothing becomes a prerequisite
        (§5 rule 3); a slice nobody has interviewed holds no register, and that is not a stop.
      - **A `decisions.md` in the folder, and on no branch this plugin hands off** — never handed off: written by a run whose handoff was declined, by hand, or in a specs repository whose `.git` cannot be written — → stop, as `CREATE_PRD_REGISTER_NOT_HANDED_OFF` below, in the form the HEAD test
-       selects — `git -C "$SPECS_PATH" cat-file -e "HEAD:./<path>" 2>/dev/null`, `<path>` the
-       register's path relative to `$SPECS_PATH` — the gate's own `path` input, written `./<path>`
-       as §3.2 writes every `<ref>:` object name — whatever form the stop later prints the path in,
-       exit 0 where HEAD holds the file. Where HEAD does not hold it — an untracked file, or one
+       selects — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<path>" 2>/dev/null`, `<path>` the
+       register's path relative to `$SPECS_PATH` — the gate's own `path` input, written `./<path>` so that git reads it from `$SPECS_PATH` — whatever form the stop later prints the path in,
+       the read printing a line where HEAD holds the file and nothing where it does not. Where HEAD does not hold it — an untracked file, or one
        staged and never committed — the uncommitted form; where HEAD holds it — committed on a
        branch no plugin prefix names, or on a local `<default>` that `origin` does not hold — the
        committed form. Reading it would freeze this PRD against decisions the default branch does

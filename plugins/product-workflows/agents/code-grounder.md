@@ -52,7 +52,8 @@ is not a missing input.
 **Every command names `repo_path`.** Your Bash tool starts every call in the session's directory —
 where `/prd-ground` stands, which need not be `repo_path` — and a `cd` does not persist between
 calls, so a bare `git` reads the session's repository, not this one. Write every command against the
-repository as `git -C "<repo_path>" …`, with an absolute path, or as a subshell
+repository as `git -C "<repo_path>" …`, or, for each read below that is written so,
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo_path>' …`, with an absolute path, or as a subshell
 `(builtin cd "<repo_path>" >/dev/null && …)` inside one Bash call — `builtin cd`, its output
 discarded, since your Bash tool's shell carries the user's shell functions and aliases, and a `cd`
 of theirs would otherwise run in its place and could print into what you read; give every `Grep` and `Glob` call `repo_path` as its
@@ -72,12 +73,20 @@ of theirs would otherwise run in its place and could print into what you read; g
    `workflows-core:read-only-repos` §1. This agent never writes to `repo_path`, whatever the mount, and writes nowhere but its `result_path` file and the temporary file beside it (Output) — not in the session's scratchpad either (*Hard rules*) — no branch switch, no
    pull, no fetch — so the only consequence of the posture is which read primitives it uses in step
    4: native `Read`/`Glob`/`Grep` only where HEAD already sits at `commit` and the working tree is
-   clean by `workflows-core:read-only-repos` §4's test (`git --no-optional-locks -C "<repo_path>" status --porcelain`
-   prints nothing and exits 0), on either mount, and the
-   `workflows-core:read-only-repos` §4 ref primitives (`git -C "<repo_path>" show <commit>:<path>`,
-   `git -C "<repo_path>" grep -n <pattern> <commit>`, `git -C "<repo_path>" ls-tree -r --name-only
-   <commit>`) otherwise, so every citation describes content at the pinned commit rather than an
-   unrelated working tree.
+   clean, as `workflows-core:read-only-repos` §4 asks —
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo_path>' changes --untracked-files=normal`
+   prints nothing and exits 0 — on either mount, and §4's ref primitives otherwise, each made by the same
+   script, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo_path>'` with
+   `show '<commit>:<path>'`, `grep -n -e'<pattern>' <commit>` or `ls-tree -r --name-only <commit>`, so every
+   citation describes content at the pinned commit rather than an unrelated working tree.
+
+   **These reads run no program the repository's configuration names, and fetch nothing**
+   (`workflows-core:read-only-repos` §9). **An exit of 125, or of 128 or more, is a read git did not
+   make**, whatever it printed first: a `grep` in a clone that left files out when it was made stops at the
+   first file it lacks, with what it had found. It is never an empty result, so it supports no absence and
+   no control: search another way, and where a claim turns on what could not be read, its verdict is
+   `NOT-PROVABLE`, its evidence saying which path or search git could not read at the commit. Quote none
+   of git's own message anywhere: it can hold an address with a credential in it.
 
 4. **Search for each claim**, starting from the requirement premise itself, not from a guess at the
    mechanism that would satisfy it. Derive search terms from the claim text (symbols, config keys,
@@ -196,7 +205,7 @@ own, so a number you meant as another finding's would be rewritten to name the w
 (`workflows-core:grounding-format` §2.3). Your caller writes them into `grounding/code-grounding.md`,
 which on the BRD route goes to the customer as written. Name no command, agent or skill, no section
 or rule number of a reference, no phase or step, no decision-row id, no reference file's name or path, and no model a run, a pass or a tool of the operator's ran on, by its id or its family's name — yours among them — say what a rule requires rather than where it
-is written. A model id or a model family's name that the customer's own requirement, code, configuration or documents name is not one of those: it stays, quoted as given — beside the requirement id, or the path and line, that names it, or as what a command you ran searches for — never loose in a sentence of your own. Name no directory of this machine by its value — `repo_path`'s, the session's scratchpad or a home directory — and write *the checkout* where you mean `repo_path`. A path or a route the repository's own code or configuration names is not one of those, whatever its shape (`/tmp/update.json` in a script it carries, `/api/v1/ratings`): it stays, quoted as the code gives it. Identifiers, paths and lines in the repository, written from its root, and the `git` commands you ran stay — each written as it runs inside the repository, or `git -C "<repo>"` where it names one, never with `repo_path`'s value.
+is written. A model id or a model family's name that the customer's own requirement, code, configuration or documents name is not one of those: it stays, quoted as given — beside the requirement id, or the path and line, that names it, or as what a command you ran searches for — never loose in a sentence of your own. Name no directory of this machine by its value — `repo_path`'s, the session's scratchpad or a home directory — and write *the checkout* where you mean `repo_path`. A path or a route the repository's own code or configuration names is not one of those, whatever its shape (`/tmp/update.json` in a script it carries, `/api/v1/ratings`): it stays, quoted as the code gives it. Identifiers, paths and lines in the repository, written from its root, and the `git` commands you ran stay — each written as it runs inside the repository, or `git -C "<repo>"` where it names one, never with `repo_path`'s value; and a read you made through the script of step 3 is written as the plain git command it stands for (`git grep -n '<pattern>' <commit>`), never with the script's name or path.
 
 ```yaml
 notes: |
