@@ -68,6 +68,15 @@ import threading
 import time
 from xml.parsers import expat
 
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[1:-1])
+    except (OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
 SKIPPED_DIRS = {".git", ".gradle", ".venv", "venv", "node_modules", "vendor"}
 # A build directory is entered for its reports alone: what else it holds is the build's own, copies of test resources too.
 REPORTS_IN = {"target": "surefire-reports", "build": "test-results"}

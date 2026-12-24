@@ -65,16 +65,10 @@ outside the same documentation set -- a renamed file as its old path and its new
 --docs-named and --exclude as scan does, and [] where "docs" is null or its "rule" is "left-out"
 or "whole".
 
-It decodes every argument as UTF-8 whatever the locale (ARGV-LOCALE). Python before 3.15 decodes
-its arguments by the locale's codec unless its UTF-8 mode is on, and its callers run it without
--X utf8. So where UTF-8 mode is off and the file system encoding is not UTF-8 -- a locale that is
-neither UTF-8 nor C or POSIX -- it starts itself again in UTF-8 mode, under -X utf8, first thing,
-before the rest of the script runs, keeping every flag it ran with and handing on each argument as
-the bytes it came in (_utf8_restart_argv); the new process compiles the script again, since Python
-compiles a script whole before it runs a line of it. Under a UTF-8 locale it does not start again:
-its arguments are decoded as UTF-8 already, UTF-8 mode on or off. -X utf8 given in any form keeps
-it as it is, -X utf8=0 among them; PYTHONUTF8=0 in the environment does not, since the command-line
--X utf8 the start adds overrides it. --selftest calls main in this process and starts nothing again.
+It decodes every argument as UTF-8 whatever the locale: under a codec that is not UTF-8 it starts itself again in Python's
+UTF-8 mode, first thing, as every script the plugins ship does (the block after the imports; scripts/check-inline-python.py
+says why). -X utf8 given in any form keeps it as it is, -X utf8=0 among them. --selftest calls main in this process and
+starts nothing again.
 
 Exit 0: it ran -- a clone or a search it could not reach is a field of the result. Exit 2: it
 could not run; the cause is on stderr. Python standard library only.
@@ -84,43 +78,14 @@ import codecs
 import os
 import sys
 
-
-def _utf8_restart_argv(argv, orig_argv, executable, utf8_mode, xoptions, fs_encoding, os_name):
-    """ARGV-LOCALE: the words to start this script again in Python's UTF-8 mode, or None where it runs as it is.
-
-    Before 3.15 Python decodes each argument by the locale's codec unless its UTF-8 mode is on, and the callers run
-    this script with no -X utf8: under a locale that is neither UTF-8 nor C or POSIX, a non-ASCII path given as an
-    argument and the same path read as UTF-8 from git are two strings. So the script starts itself again, first
-    thing, under -X utf8: the interpreter it ran on, -X utf8, then every word orig_argv gives after the interpreter --
-    each flag it ran with, the script and its arguments --
-    each as the bytes it came in: encoded by fs_encoding with surrogateescape, os.fsencode's own encoding in a real
-    run, which undoes the decoding the arguments took (case_utf8_restart holds it under ISO-8859-15, where a UTF-8
-    encoding would hand on other bytes). None where UTF-8 mode is on, as it is by default from 3.15; where the file
-    system encoding is UTF-8 already, so the arguments were decoded as UTF-8; where -X utf8 was given in any form, so
-    a start never repeats and an explicit -X utf8=0 is kept; off POSIX, where no locale codec decodes the arguments;
-    and where the interpreter cannot be named, or orig_argv does not end in argv, the words this script was given --
-    it was not run as a script. main never calls it, so --selftest, which calls main in this process, starts nothing
-    again (case_utf8_restart). backlog-lines.py holds the same function."""
-    if os_name != "posix" or utf8_mode or "utf8" in xoptions or not executable:
-        return None
-    if not orig_argv or not argv or len(orig_argv) <= len(argv) or list(orig_argv[-len(argv):]) != list(argv):
-        return None
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
-        if codecs.lookup(fs_encoding).name == "utf-8":
-            return None
-        return [w.encode(fs_encoding, "surrogateescape") for w in [executable, "-X", "utf8"] + list(orig_argv[1:])]
-    except (LookupError, TypeError, UnicodeError):
-        return None
-
-
-if __name__ == "__main__":  # ARGV-LOCALE: first thing, so a start runs none of the rest of the script twice
-    _restart = _utf8_restart_argv(sys.argv, getattr(sys, "orig_argv", None), sys.executable, sys.flags.utf8_mode,
-                                  getattr(sys, "_xoptions", {}), sys.getfilesystemencoding(), os.name)
-    if _restart is not None:
-        try:
-            os.execv(_restart[0], _restart)
-        except OSError:  # not started again: the script runs as it is, its arguments decoded by the locale's codec
-            pass
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[1:-1])
+    except (OSError, TypeError, ValueError):
+        pass  # the script runs as it is
 
 import argparse
 import contextlib
@@ -1185,12 +1150,12 @@ def case_cli(tmp):
     assert rc == 0 and set(json.loads(out)["docs"]) == {"root", "top", "repo", "rule", "reason", "content_paths",
                                                         "rejected", "clones", "docs_only"}, out
 
-# What a child interpreter prints of its UTF-8 mode and its file system encoding, for the ARGV-LOCALE cases.
+# What a child interpreter prints of its UTF-8 mode and its file system encoding, for case_utf8_restart.
 UTF8_PROBE = "import sys; print(sys.flags.utf8_mode, sys.getfilesystemencoding())"
 
 
 def _single_byte_locale(env):
-    """ARGV-LOCALE: the first locale `locale -a` lists under which this interpreter, its UTF-8 mode off, decodes its
+    """The first locale `locale -a` lists under which this interpreter, its UTF-8 mode off, decodes its
     arguments by a single-byte codec -- ISO-8859-1 or -15, say, where each byte of a UTF-8 é reads as a character of
     its own -- probed in that order, at most 25 names, those whose name says UTF-8 and C and POSIX passed over; or
     None where locale is absent or none of those probed is one."""
@@ -1214,35 +1179,11 @@ def _single_byte_locale(env):
 
 
 def case_utf8_restart(tmp):
-    """ARGV-LOCALE: started with no -X utf8 under a codec that is not UTF-8, the script starts itself again in UTF-8
-    mode before main: _utf8_restart_argv gives the interpreter, -X utf8, then every word after the interpreter, each
-    as the bytes it came in -- a process under ISO-8859-15 or ASCII holding the words as that codec decoded them, and
-    the bytes handed on the original UTF-8 ones -- and None where UTF-8 mode is on, the file system encoding is UTF-8
-    in any spelling, -X utf8 was given in any form, off POSIX, with no interpreter, under an unknown codec, or where
-    orig_argv does not end in the script's argv. And, run under the C locale and under the first single-byte locale
-    locale -a offers (skipped, and said so, where there is none), each with coercion and UTF-8 mode off,
-    scan --docs-content docs/café, handed as its UTF-8 bytes, prints that content path as UTF-8; where the probe shows
-    the locale's codec is not UTF-8, the same run given -X utf8=0, which the script keeps, does not print it so --
-    whether it exits or prints another path -- so the start is what decodes it."""
-    exe, script = "/usr/bin/python3", "/plugin/scripts/key-discovery.py"
-    raw = [script.encode(), b"scan", b"--docs-content", b"docs/caf\xc3\xa9"]
-    want = [exe.encode(), b"-X", b"utf8", b"-B"] + raw
-    for codec in ("iso8859-15", "ascii"):
-        held = [w.decode(codec, "surrogateescape") for w in raw]
-        assert _utf8_restart_argv(held, [exe, "-B"] + held, exe, 0, {}, codec, "posix") == want, codec
-    argv = [w.decode("ascii", "surrogateescape") for w in raw]
-    orig = [exe, "-B"] + argv
-    for args in ((argv, orig, exe, 1, {}, "ascii", "posix"),  # UTF-8 mode on
-                 (argv, orig, exe, 0, {}, "UTF8", "posix"),  # a UTF-8 file system encoding
-                 (argv, orig, exe, 0, {"utf8": True}, "ascii", "posix"),  # -X utf8 given
-                 (argv, orig, exe, 0, {"utf8": "0"}, "ascii", "posix"),  # -X utf8=0 given
-                 (argv, orig, exe, 0, {}, "ascii", "nt"),  # off POSIX
-                 (argv, orig, "", 0, {}, "ascii", "posix"),  # no interpreter
-                 (argv, None, exe, 0, {}, "ascii", "posix"),  # no orig_argv
-                 (argv, [exe, "-c", "x"], exe, 0, {}, "ascii", "posix"),  # orig_argv shorter than argv
-                 (argv, [exe, "other.py"] + argv[1:], exe, 0, {}, "ascii", "posix"),  # not ending in argv
-                 (argv, orig, exe, 0, {}, "no-such-codec", "posix")):  # an unknown codec
-        assert _utf8_restart_argv(*args) is None, args[3:]
+    """Started with no -X utf8 under a codec that is not UTF-8, the script starts itself again in UTF-8 mode before main:
+    run under the C locale and under the first single-byte locale locale -a offers (skipped, and said so, where there is
+    none), each with coercion and UTF-8 mode off, scan --docs-content docs/café, handed as its UTF-8 bytes, prints that
+    content path as UTF-8; where the probe shows the locale's codec is not UTF-8, the same run given -X utf8=0, which the
+    script keeps, does not print it so -- whether it exits or prints another path -- so the start is what decodes it."""
     script = os.path.abspath(__file__)
     r = _repo(tmp, "r")
     _commit(r, "[ACME-7]")
@@ -1462,6 +1403,31 @@ def case_remote_slug_holds_no_credential(tmp):
         r = _repo(tmp, "slug-%d" % len(os.listdir(tmp)), remote)
         got = remote_slug(r)
         assert got == want and "FAKETOKEN" not in (got or ""), (remote, want, got)
+
+
+def case_slug_as_the_texts_sed(tmp):
+    """remote_slug gives what the command of this plugin's texts prints, for a URL in each form, one in a query's place, a
+    fragment's and a user part's, on this machine's own sed: BSD's on macOS. Every credential here is invented."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "commands", "document.md"), encoding="utf-8") as fh:
+        program, = set(re.findall(r"remote get-url origin 2>/dev/null \| sed -E -n '([^']*)'", fh.read()))
+    web = ["%s://%s%s%s" % (scheme, user, host, path) for scheme in ("https", "HTTP", "ssh", "x::https", "file")
+           for user in ("", "u:FAKETOKEN@", "u?FAKETOKEN@", "u#FAKE/TOKEN@") for host in ("h.example:8443", "")
+           for path in ("", "/", "/api", "/a/api.git", "/a/api.git//", "/C#/api.git", "/a/api@v2.git", "/a/api.git?private_token=FAKETOKEN",
+                        "/a/api?t=FAKE/TOKEN", "/a/api.git/?t=FAKE:TOKEN#x", "/a/api.git?t=FAKE@TOKEN", "/a/api#FAKETOKEN", "?t=FAKETOKEN")]
+    other = ["git@h.example:a/api.git", "git@h.example:api", "h:a/what?.git", "/srv/C#/api.git", "../api.git", "C:/git/api.git", "api", ".git",
+             "https://u:FAKE\nTOKEN@h.example/a/api.git", "a b/c d.git", "caf\u00e9/\u041f\u0440\u0438.git"]
+    r = _repo(tmp, "slugs", "x")
+    for url in web + other:
+        _git(r, "config", "remote.origin.url", url)
+        ran = subprocess.run(["sed", "-E", "-n", program], input=(url + "\n").encode(), capture_output=True, timeout=30)
+        got = remote_slug(r)
+        assert (ran.returncode, ran.stderr) == (0, b"") and (got or "") == ran.stdout.decode()[:-1], (url, got, ran)
+        if re.match(r"(x::)?(http|ftp)", url, re.I):  # any other kind has no query, and git sends none
+            assert not re.search("FAKE|TOKEN", got or ""), (url, got)
+    for url, want in (("https://h/a/api.git?private_token=x/y", "api"), ("https://h/a/api.git?t=x@y", None), ("https://u?x@h/a/api", None),
+                      ("ssh://git@h/C#/api.git", "api"), ("https://h/?t=x", "h")):
+        _git(r, "config", "remote.origin.url", url)
+        assert remote_slug(r) == want, (url, want, remote_slug(r))
 
 
 def case_docs_top_level_markdown(tmp):
@@ -2206,18 +2172,21 @@ def real_host(host, is_ssh):
 
 
 def remote_slug(clone):
-    """The slug the commands' slug->clone map gives a clone (workflows-core:components §1): its origin URL's last
-    path segment, what follows its last /, : or @ -- so an origin with no path gives its host, never a credential
-    before it -- and None for a URL holding a line break, as that map's one-line sed gives none, a credential split
-    by one being out of the rule's reach."""
+    """The slug the commands' slug->clone map gives a clone (workflows-core:components §1), step by step as that map's one
+    sed takes it, which case_slug_as_the_texts_sed holds it to: its origin URL's last path segment, what follows its last
+    /, : or @ -- so an origin with no path gives its host, never a credential before it. A web URL's query, which can hold
+    a token, goes first; None where an @ follows that query's start, since what stands before it can be a password's own
+    text, and for a URL holding a line break, a credential split by one being out of the rule's reach."""
     rc, out, _ = _git_in(clone, "remote", "get-url", "origin")
-    url = out.strip().rstrip("/") if rc == 0 else ""
-    if "\n" in url or "\r" in url:
+    url = out[:-1] if rc == 0 and out.endswith("\n") else ""
+    if "\n" in url:
         return None
-    if url.endswith(".git"):
-        url = url[:-4]
-    slug = re.split(r"[/:@]", url)[-1] if url else ""
-    return slug or None
+    if re.match(r"[^/]*[Tt][Pp][Ss]?://", url):
+        if re.search(r"[?#].*@", url):
+            return None
+        url = re.sub(r"[?#].*", "", url)
+    url = re.sub(r"\.git$", "", re.sub(r"/+$", "", url))
+    return re.split(r"[/:@]", url)[-1] or None
 
 
 def github_slug(clone):

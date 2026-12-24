@@ -51,6 +51,15 @@ import tempfile
 import time
 import urllib.parse
 
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[1:-1])
+    except (OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROBE_CAP, GREET_CAP, PUSH_CAP = 20, 10, 300
 OPTION = 65000  # bytes of the longest push option git sends whole
@@ -129,7 +138,8 @@ def origin(root):
         first = url if first is None else first
         m = re.match(r"^(https?|ssh)://(?:[^/@]*@)?([^/:@]+)(?::(\d+))?/(.+)$", url, re.I) or re.match(r"^()(?:[^/@:]+@)?([^/:@]+)()(?<!\\):(?!//)([^\\].*)$", url)
         if m and not re.match(r"^[A-Za-z]:[\\/]", url) and "@" not in m.group(4):
-            return url, m.group(2), re.sub(r"\.git$", "", m.group(4).strip("/")), m.group(3) or None
+            path = re.sub(r"[?#].*", "", m.group(4)) if m.group(1)[:4].lower() == "http" else m.group(4)  # a query can hold a token
+            return url, m.group(2), re.sub(r"\.git$", "", path.strip("/")), m.group(3) or None
     return first, None, None, None
 
 
@@ -540,6 +550,8 @@ def selftest():
         # which forge an origin is: only what its server says
         w, bare = world("a")
         kind = lambda url: (sh(w, "remote", "set-url", "origin", url, env=env), run("which", "--repo", w).get("forge"))[1]
+        check(kind("https://gitlab.com/acme/shop.git?private_token=FAKE/TOKEN") == "gitlab" and run("which", "--repo", w)["slug"] == "acme/shop",
+              "a token in origin's query is no part of the repository's name: %r" % run("which", "--repo", w))
         for url, want in (("git@github.com:acme/shop.git", "github"), ("https://github.com/acme/shop", "github"), ("git@git.example.com:acme/shop.git", "gitlab"), ("ssh://git@git.example.com:2222/a/b/shop.git", "gitlab"),
                           ("https://gitlab.com/acme/shop.git", "gitlab"), ("git@gitlab.nowhere.example:acme/shop.git", "other"), ("https://u:tok@forge.example/acme/shop.git", "other"), ("/srv/shop.git", "other")):
             check(kind(url) == want, "%s is %s: %r" % (url, want, kind(url)))

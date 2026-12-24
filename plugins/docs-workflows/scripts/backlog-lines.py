@@ -1277,17 +1277,11 @@ back, each an exit 2; stdout is empty, and stderr holds its one line, for a pers
 nav-test and nav-added exit 0 or 2 alone: every failed test and every refused write is an exit 0. reason-marks,
 release-drafts and release-page each exit 0, 2 or 3 alone. --selftest exits 0 when every case passes and 1 otherwise.
 
-It decodes every argument as UTF-8 whatever the locale, as it reads its files (ARGV-LOCALE). Python before 3.15
-decodes its arguments by the locale's codec unless its UTF-8 mode is on, and a caller runs this script as python3
-'<plugin root>/scripts/backlog-lines.py' <verb> ..., without -X utf8. So where UTF-8 mode is off and the file system
-encoding is not UTF-8 -- a locale that is neither UTF-8 nor C or POSIX -- it starts itself again in UTF-8 mode, under
--X utf8, first thing, before the rest of the script runs, keeping every flag it ran with and handing on each argument
-as the bytes it came in (_utf8_restart_argv); the new process compiles the script again, since Python compiles a
-script whole before it runs a line of it. Under a UTF-8 locale it does not start again: its arguments are decoded as
-UTF-8 already, UTF-8 mode on or off. -X utf8 given in any form keeps it as it is, -X utf8=0 among them; PYTHONUTF8=0
-in the environment does not, since the command-line -X utf8 the start adds overrides it. release-drafts' and
-release-page's own decoding of their arguments stays, and holds those wherever it is not started again, as under
--X utf8=0. --selftest calls main in this process and starts nothing again.
+It decodes every argument as UTF-8 whatever the locale, as it reads its files: under a codec that is not UTF-8 it starts
+itself again in Python's UTF-8 mode, first thing, as every script the plugins ship does (the block after the imports;
+scripts/check-inline-python.py says why). -X utf8 given in any form keeps it as it is, -X utf8=0 among them.
+release-drafts' and release-page's own decoding of their arguments stays, and holds those wherever it is not started
+again, as under -X utf8=0. --selftest calls main in this process and starts nothing again.
 
 drift-compare.py, beside this script, loads it as a module and takes names of it, private ones among them: its
 case_names_taken holds each of them to be here, so a name changed here is changed there too.
@@ -1299,44 +1293,14 @@ import codecs
 import os
 import sys
 
-
-def _utf8_restart_argv(argv, orig_argv, executable, utf8_mode, xoptions, fs_encoding, os_name):
-    """ARGV-LOCALE: the words to start this script again in Python's UTF-8 mode, or None where it runs as it is.
-
-    Before 3.15 Python decodes each argument by the locale's codec unless its UTF-8 mode is on, and the commands run
-    this script as python3 '<plugin root>/scripts/backlog-lines.py' <verb> ..., with no -X utf8: under a locale that is
-    neither UTF-8 nor C or POSIX, a non-ASCII path given as an argument and the same path read as UTF-8 from a file or
-    from git are two strings, so that an --omit of a content root whose name is not ASCII leaves nothing out. So the
-    script starts itself again, first thing, under -X utf8: the interpreter it ran on, -X utf8, then every word
-    orig_argv gives after the interpreter -- each flag it ran with, -I among them, the script and its arguments --
-    each as the bytes it came in: encoded by fs_encoding with surrogateescape, os.fsencode's own encoding in a real
-    run, which undoes the decoding the arguments took (case_utf8_restart holds it under ISO-8859-15, where a UTF-8
-    encoding would hand on other bytes). None where UTF-8 mode is on, as it is by default from 3.15; where the file
-    system encoding is UTF-8 already, so the arguments were decoded as UTF-8; where -X utf8 was given in any form, so
-    a start never repeats and an explicit -X utf8=0 is kept; off POSIX, where no locale codec decodes the arguments;
-    and where the interpreter cannot be named, or orig_argv does not end in argv, the words this script was given --
-    it was not run as a script. main never calls it, so --selftest, which calls main in this process, starts nothing
-    again (case_utf8_restart). key-discovery.py holds the same function."""
-    if os_name != "posix" or utf8_mode or "utf8" in xoptions or not executable:
-        return None
-    if not orig_argv or not argv or len(orig_argv) <= len(argv) or list(orig_argv[-len(argv):]) != list(argv):
-        return None
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
-        if codecs.lookup(fs_encoding).name == "utf-8":
-            return None
-        return [w.encode(fs_encoding, "surrogateescape") for w in [executable, "-X", "utf8"] + list(orig_argv[1:])]
-    except (LookupError, TypeError, UnicodeError):
-        return None
-
-
-if __name__ == "__main__":  # ARGV-LOCALE: first thing, so a start runs none of the rest of the script twice
-    _restart = _utf8_restart_argv(sys.argv, getattr(sys, "orig_argv", None), sys.executable, sys.flags.utf8_mode,
-                                  getattr(sys, "_xoptions", {}), sys.getfilesystemencoding(), os.name)
-    if _restart is not None:
-        try:
-            os.execv(_restart[0], _restart)
-        except OSError:  # not started again: the script runs as it is, its arguments decoded by the locale's codec
-            pass
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[1:-1])
+    except (OSError, TypeError, ValueError):
+        pass  # the script runs as it is
 
 import argparse
 import array
@@ -9914,7 +9878,7 @@ def _nav_args(a):
 def _rd_args(a):
     """release-drafts' (function, arguments), every flag checked before anything is read or run: each --path read
     as UTF-8 whatever the locale's codec, then held to its class (_rd_path), and no other argument decoded so here,
-    each decoded as UTF-8 at the script's start (_utf8_restart_argv)."""
+    each decoded as UTF-8 since the script's start."""
     if (a.specs is None or a.commit is None or not (a.path or a.find) or (a.version_index is None) != (a.out is None)
             or (a.title is not None and a.version_index is not None) or (a.find and a.title is None)):
         raise NotRun(WHY_USAGE)

@@ -116,6 +116,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Callable, NamedTuple
 
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[1:-1])
+    except (OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
 NOT_READ = 125
 
 # Before the subcommand of every read, after the caller's settings. Each stops a program one key names; a value given
@@ -987,7 +996,8 @@ def _other_cases(lab):
 
     def two_codes_one_character():
         """Where Python reads a driver's name as the text of another name, no read is made: its override would switch
-        the other one off. Big5 has such names, and git takes any byte in one."""
+        the other one off. Big5 has such names, and git takes any byte in one. Run by its path the script starts again in
+        UTF-8 mode, which has none, and the read is made; under -X utf8=0, which it keeps, it is not."""
         name, probe = b"\xa2\xcc", "import os; n = b'\\xa2\\xcc'; print(os.fsencode(os.fsdecode(n)) == n)"
         same = lab.start([sys.executable, "-c", probe], env=big5).stdout == b"True\n"
         lab.git(lab.tmp, "init", "-q", "big5")
@@ -998,11 +1008,12 @@ def _other_cases(lab):
         lab.git("big5", "status")
         plain = lab.marks()
         lab.before("big5")
-        got = lab.cli("-C", lab.path("big5"), "status", "--porcelain", env=big5)
+        asked = (os.path.abspath(__file__), "-C", lab.path("big5"), "status", "--porcelain")
+        kept, got = (lab.start([sys.executable, *flags, *asked], env=big5) for flags in (("-X", "utf8=0"), ()))
         want = (0, b"") if same else (125, b"git-read: not run (what git config prints cannot be read back in this "
                                            b"locale's encoding)\n")
-        return _problem(plain == ["odd-clean"] and not lab.marks() and (got.returncode, got.stderr) == want,
-                        plain, same, got, lab.marks())
+        return _problem(plain == ["odd-clean"] and not lab.marks() and (kept.returncode, kept.stderr) == want
+                        and (got.returncode, got.stderr) == (0, b""), plain, same, kept, got, lab.marks())
 
     def starts_on_python_3_9():
         """No syntax 3.9 lacks and no annotation it fails on, either of which ends the import with exit code 1."""
