@@ -545,8 +545,8 @@ mark on it.
   rewritten — left as packaged* — and packages on, never asking you to rule on it, even where it sits
   in the customer's own content or naming; every
   other class stops there as anywhere. And a hit inside the customer's own verbatim
-  content (their captured files, and the parts of the transcription, the inventory, the coverage
-  ledger and the register that quote them) or a locator naming their own files, headings and links,
+  content (their captured files, the parts of the transcription, the inventory, the coverage
+  ledger and the register that quote them, and what part 7 quotes of a finding they disputed) or a locator naming their own files, headings and links,
   in the positions where the bundle-packaging rules recognise one — and one of those five in what a
   grounding finding quotes, and, wherever it sits, a model's name and version in words, such as `Claude Opus 4.6` or `Opus 4.6`, a route that bears one of this family's one-word
   command names, such as a `/ready` route their code serves, or a `references/` path the scanner

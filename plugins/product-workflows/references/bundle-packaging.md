@@ -863,6 +863,9 @@ package:
 - in `coverage-ledger.md`, a row's `text`, treated exactly as the inventory's — a prose row's
   whole, an image-drawn row's only in the element it quotes — because each ledger row's `text`
   mirrors its inventory row's (`references/coverage-ledger-format.md` §2);
+- in the prompt's decisions part, under `Findings you disputed, and our answer`, the words quoted from
+  the customer's review, as the `- **Hit:**` line of the slice's reconciliation record holds them: the
+  quotation alone, never our answer beside it (`commands/brd-package.md`'s part 7);
 - and in `decisions.md`, a `[CD#n]`'s `argumentation`, the customer's own reason quoted and never
   paraphrased (`commands/brd-reconcile.md`, *Freeze the customer decisions*) — the customer's quoted
   words only, never a `Reopened`, `Reverted`, `Withdrawn` or `Superseded` paragraph among them, which is the

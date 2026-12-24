@@ -324,9 +324,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      phase's to state, and cited, never restated here — and where the test finds nothing it takes the no-new-round path, which stages a round record already on disk only beside a ledger row it set — where nothing
      changed and its lineage re-stamp of the register changes no byte, it reaches its handoff phase
      with nothing staged, reports `nothing to commit` and opens no pull request — save where the handoff re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push, and either carries only commits already made, never the files on disk — while where it finds something the round it opens is handed
-     off with its own record and not the earlier ones. Either way `handoff-to-main` stages only the
-     paths *that* run declared, and the round records already
-     on disk are not among them. What is needed is the register already written, landed. Which of
+     off with its own record and not the earlier ones. Either way `handoff-to-main` stages only the paths *that* run declared, and the round records already on disk are not among them, save beside such a row. What is needed is the register already written, landed. Which of
      the stop's two forms to print turns on the HEAD test, made before it prints as
      `workflows-core:phase-handoff` §4.4's row F makes it for a stop that lands several files: on
      each of `decisions.md`, the `interview/round-<N>.md` files, `interview/customer-questions.md`
@@ -2060,7 +2058,7 @@ scan. Every group is read by its `span`:
   words and a stop;
 - `none` — a stop, save where the hit sits in a span §6.3 names that position alone cannot place: a
   figures section's *Text*, *Says* or *Flow*, or its heading or *Linked from* line; a manifest map
-  line; a `[CD#n]`'s quoted `argumentation`, its `chosen` where that quotes an answer, or the first two members of its `contract_source`, never its place, which is the operator's words; for a model
+  line; a `[CD#n]`'s quoted `argumentation`, its `chosen` where that quotes an answer, or the first two members of its `contract_source`, never its place, which is the operator's words; the customer's words part 7 quotes on a finding they disputed; for a model
   id, a bare `D<n>` or an agent's filename alone, a grounding block's `claim`, an
   evidence entry's `path` or a value one of its fields quotes, and for a path variable or a `§` alone that
   `claim`, a value quoted from a file of theirs or a command's search pattern, never a `path` or the folder a
@@ -2121,8 +2119,7 @@ names is no exception to either: it is theirs, and removing it would falsify the
 so rather than deadlock.** `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §6.3 defines both
 sets of span this covers: **verbatim customer content** — the customer's own files, copied byte for
 byte and immutable by rule (§2.1 there, `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1), and
-the parts of the figures file, the inventory, the coverage ledger and the register that transcribe
-or quote their words — and **customer-derived locators**, the customer's names for their own files,
+the parts of the figures file, the inventory, the coverage ledger and the register that transcribe or quote their words, and the words part 7 quotes on a finding they disputed — and **customer-derived locators**, the customer's names for their own files,
 headings and links, in the positions §6.3 recognises them in, this package's own writing included.
 For a model id, a bare `D<n>`, an agent's filename, a path variable and a `§` alone it covers a third span, which §6.3 defines too: **the customer's naming a grounding
 block records** — a block's `claim`, an evidence entry's `path`, save for a path variable or a `§`, which is never theirs there, and what a field of it quotes from the customer's code,
