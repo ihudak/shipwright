@@ -825,8 +825,9 @@ def selftest():
             s = signals(tmp, "HEAD", arch=arch, arch_ref="HEAD")
             return {(a["id"], a["path"]): (len(a["folders"]), len(a["friction"])) for a in s["artifacts"]}, [p["detail"] for p in s["problems"]]
         plain, at = "# Use Postgres\n", "https://example.invalid/blob/main/docs/adr/"
+        # No two names here differ in case alone: macOS keeps one file for both, and git the first one's spelling.
         for name, word, aid in (("0007-use-postgres.md", "ADR-0007 Use Postgres", "0007-use-postgres"), ("0007-use-postgres.md", "ADR-7 Use Postgres", "0007-use-postgres"),
-                                ("adr-0007-use-postgres.md", "ADR-0007 Use Postgres", "adr-0007"), ("ADR-0007-use-postgres.md", "ADR-7 Use Postgres", "ADR-0007"),
+                                ("adr-0007-use-sqlite.md", "ADR-0007 Use SQLite", "adr-0007"), ("ADR-0007-use-postgres.md", "ADR-7 Use Postgres", "ADR-0007"),
                                 ("ADR-0007-use-v1.2-api.md", "ADR-0007-use-v1.2-api", "ADR-0007"), ("ADR-0007-use-postgres.md", "ADR-0007-use-mysql Use MySQL", "ADR-0007")):
             for target in (at + name, "https://example.invalid/wiki/7", at + name + "#decision"):
                 got = named({name: plain, "README.md": "---\nid: ADR-0007\n---\n# Decisions\n"}, [(word, target)])
