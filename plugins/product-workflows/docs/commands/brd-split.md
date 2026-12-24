@@ -427,9 +427,10 @@ reads was already independently verified by `/prd-ground`'s own agents.
   re-intake stopped there leaves the old ledger with no row for a new requirement. Either stops the
   run with `BRD_SPLIT_INTAKE_UNFINISHED`, naming the requirements that have no row, or the ones the
   ledger still words as the earlier document did while the new inventory is in no commit, and the
-  `/brd-intake` run to resume. A ledger that is gone from the folder while git still holds it is a lost
-  file, not an unfinished intake: `BRD_SPLIT_LEDGER_LOST` prints the command that restores it, since a
-  new intake would set every requirement back to `unallocated`.
+  `/brd-intake` run to resume. Where the ledger is not in the folder, the run first looks for it
+  on every branch, `origin`'s included: one that holds it stops the run with `BRD_SPLIT_LEDGER_LOST`,
+  which says where it is and how to bring it back, since a new intake would set every requirement back
+  to `unallocated`.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
 - **`python3`** — for three bundled scripts, standard library only. `scripts/git-read.py` reads the specs repository without running a program its git configuration names. `scripts/split-rows.py` makes
   every table row and `claims:` entry the run writes and, after its opening checks, every read of a

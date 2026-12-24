@@ -491,12 +491,14 @@ four-resolution one.
    **Then the ledger must hold every `[BR#n]` the inventory holds.** Run
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" check --brd "<BRD-dir>" --key <BRD-KEY>`
    (*The row script*, after Phase 1), which writes nothing and whose report step 9 reads too.
-   **Where `coverage-ledger.md` is not in the folder and git holds it** —
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<ref>" -- "./<path>" 2>/dev/null`
-   prints it, `<path>` its path relative to `$SPECS_PATH` and `<ref>` HEAD, or `<default-ref>` where
-   HEAD holds none — it was lost, not unwritten. Stop:
-   `BRD_SPLIT_LEDGER_LOST: <BRD-KEY>'s coverage-ledger.md is not in its folder, and git holds it at <ref>. Nothing was written. Restore it with 'git -C "<SPECS_PATH>" restore --source=<ref> --worktree -- "<path>"', then run this command again. Do not run /product-workflows:brd-intake for this: it would set every requirement back to unallocated.`
-   Where neither holds it, or `unledgered` names a row, the intake that read the inventory has not
+   **Where `coverage-ledger.md` is not in the folder, look on the refs before saying so**
+   (`workflows-core:addressing` §3, *When a run may say that something is not there*): call `locate` —
+   `Skill(skill: "workflows-core:specs-git", args: "locate")`, with
+   `--path='<the ledger's path relative to $SPECS_PATH>'` and `--started`, as that skill's *The call*
+   gives them — and print every line of its `print`. Where its `where` is not `none`, or its `unread` is
+   not empty, stop:
+   `BRD_SPLIT_LEDGER_LOST: <BRD-KEY>'s coverage-ledger.md is not in its folder, and the line above says where it is, or what could not be read to tell. Nothing was written. Do what that line says<where `where` is head: , with 'git -C "<SPECS_PATH>" restore --source=HEAD --worktree -- "<path>"'>, then run this command again. Do not run /product-workflows:brd-intake for this: it would set every requirement back to unallocated.`
+   Where it found none, or `unledgered` names a row, the intake that read the inventory has not
    finished: it writes the ledger once its defect walk ends. Nor has it where `unrenewed` names a row
    and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes -- "./<the inventory's path>" 2>/dev/null`
    prints a line, the inventory being changed and that change in no commit; on a committed inventory, or on a specs tree that is no git repository,
@@ -2097,7 +2099,7 @@ a stop added later is classified by the same test. Among them: a missing or malf
 (`BRD_SPLIT_EPIC_LEVEL`), an idea-route PRD folder (`BRD_SPLIT_NOT_A_BRD`), a slice whose `brd-link.md` names no `parent:` (`BRD_SPLIT_BRD_LINK_NO_PARENT`) or any other folder that is
 not a BRD container and holds no `[BR#n]` row (`BRD_SPLIT_EMPTY_INVENTORY`'s second form at step 8) and an unset `$SPECS_PATH`
 are argument or environment halts; an intake that stopped before it wrote the ledger
-(`BRD_SPLIT_INTAKE_UNFINISHED`) is a run to finish, and a ledger git still holds (`BRD_SPLIT_LEDGER_LOST`) a file to restore; a missing instruction on a root with a row still `unallocated`
+(`BRD_SPLIT_INTAKE_UNFINISHED`) is a run to finish, and a ledger another ref holds (`BRD_SPLIT_LEDGER_LOST`) a file to bring back; a missing instruction on a root with a row still `unallocated`
 (`BRD_SPLIT_NEEDS_INSTRUCTION`) is the operator's own argument left out; a missing grounding
 deliverable (`BRD_SPLIT_NEEDS_GROUNDING`) or one written and never handed off
 (`BRD_SPLIT_GROUNDING_NOT_HANDED_OFF`), a grounding file the code findings' gate let through
