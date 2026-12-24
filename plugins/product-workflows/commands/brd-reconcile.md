@@ -186,7 +186,12 @@ leaves ungated — and re-gating each write would re-ask a question already answ
 
 *Confirm every candidate* adopts the passes found here, and no other.
 
-**A finished pass is adopted by no run, so one that never landed is landed by hand.** A session lost at the *Handoff* question, or a handoff declined there, leaves a pass that reads `complete` and its writes uncommitted, and the next run's gates stop on them one file at a time. So where a gate of this run stops on a file, or puts a question on it, and a `reconciliation-<YYYYMMDD>.md` of this folder holding a finished pass has a working copy that differs from HEAD's (by the two reads the paragraph below makes of a file), the stop or the question says after its message, `<record>` that record and `<file>` what its last finished pass is over: `<record> holds a finished reconciliation of <file> that was never committed, and this file may be one it wrote. Its files belong together: commit <record> and every file of it that this run's start listed, with the commit command printed there, then land that commit. Stash or discard none of them: no re-run writes them again.`
+**A finished pass is adopted by no run, so one that never landed is taken up at *Handoff*.** A session lost at the *Handoff* question, or a handoff declined there, leaves a pass that reads `complete` and its writes uncommitted. On the default branch the next run's gates stop on them one file at a time; on the branch the first handoff left HEAD on they pass, and that run's own handoff would land some of them without the rest. So, on a specs tree that is a git repository, look for one with the passes above, before this run's first gate: a finished pass of a `reconciliation-<YYYYMMDD>.md` of this folder that HEAD's copy of that record does not hold, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "HEAD:./<path>" 2>/dev/null` printing it without that pass, or HEAD holding no copy of it.
+
+- **Where this run adopts no pass and was given the file such a pass is over, or no file**, it finishes that pass's run and does nothing else. Print `<record> holds the finished reconciliation of <file>, which was never committed. This run hands it off and reconciles nothing; run the command again for a review still to be taken in.` It runs no gate and none of the phases from *Canonicalise the returned review* to *Write the reconciliation record*, contract mode's walk among them. It goes on at *Handoff*, and that phase and every later one, the Final report included, read the pass from its record and count what it froze, reopened, moved, swept and wrote as this run's.
+- **On any other run** — given another file, or adopting an unfinished pass — print once, now, and again after the message of a gate that stops on a file or puts a question on it: `<record> holds the finished reconciliation of <file>, which was never committed, so files of this slice hold its writes. Stash or discard none of them: no re-run writes them again. To land it first, re-run '/product-workflows:brd-reconcile <BRD-KEY> @<file>'.` — the command with `--contract` where `<file>` is a contract-answer record, and that last sentence left out on a run that adopts a pass. It is a notice, and the run goes on.
+
+On either, *Handoff* declares every file that pass wrote (its *What a finished pass that never landed wrote*).
 
 **What the passes this run adopts wrote is theirs, and is tested before each gate.** A pass lists what its run wrote — the records on its `- **Frozen:**` line and the moves on its `- **Effects:**` line, each with the `[CD#n]` that causes it (*Freeze the customer decisions*), the banners on its `- **Banner:**` lines (*Banner the superseded dated snapshots*) and the defect-log cells on its `- **Resolved:**` lines (*Resolve the defects the review settled*), the `open` a put-back writes among them — and a run that stopped after its freeze leaves those writes in the working tree, uncommitted, whether its first handoff — the review's, or the contract-answer record's — was declined or accepted, and whatever became of that pull request since. So before gating a file such writes can sit in — in review mode, each `customer-review-prompt-<YYYYMMDD>.md` Phase 0 step 6's ordinary gate tests, and the one *Ingest the review* gates where the package it resolves is another, never at step 6's `--sent` redundancy check, whose stopping rows proceed; in contract mode, each file *Contract mode*'s gate names; and in either, the parent's `brd/brd-defect-log.md`, before step 6c's gate and before each check-again there — a run that adopts a pass tests the file for them, where `<default-ref>` resolves and HEAD is on a branch. `<path>` is the file's path relative to `$SPECS_PATH`, written `./<path>` as row B′ writes its pathspec (`workflows-core:phase-handoff` §3.3): an absolute path through a `$SPECS_PATH` that is a symbolic link lies outside the repository to git, which then exits 128. Where the file's working copy differs from HEAD's — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- "./<path>" 2>/dev/null` exits 1, or `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<path>" 2>/dev/null` prints it — HEAD's copy is `<default-ref>`'s — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --name-only --no-renames "<default-ref>" HEAD -- "./<path>" 2>/dev/null` prints nothing, as it does where neither holds the file — and every line that difference adds or removes is one an adopted pass records writing, by the tests below, the file is the default branch's with only that run's writes on it: it is not gated — a prompt it takes counts as one its gate passed — and the run goes on, printing `<path>: uncommitted writes of the run whose pass over <file> this run adopts — they land with this run's handoff`, `<file>` being the review or the record that pass is over. Where git did not make one of the reads this test names, here or below, the file is not taken: it is gated as any other. The lines a pass records writing are:
 
@@ -368,7 +373,7 @@ Anything else in that difference — an edit by hand, another session's write, w
 
    **In contract mode this step and steps 6a and 6b do not run**: no package is reconciled, and *Contract mode*'s gate takes their place, steps 6c and 6d following it.
 
-   **In review mode the passes this run adopts are found first**, before anything else this step reads or asks, and on a `--sent` run too: *The passes a re-run adopts*, whose *An unfinished pass is found before the first gate* stops the run here or says which passes it adopts, whose test the ordinary gate below runs on each prompt where it adopts one, and whose *A review answered from sent material stays a `--sent` review* makes this a `--sent` run, from here on, where a pass over the review records its sent material.
+   **In review mode the passes this run adopts are found first**, before anything else this step reads or asks, and on a `--sent` run too: *The passes a re-run adopts*, whose *An unfinished pass is found before the first gate* stops the run here or says which passes it adopts, whose *A finished pass is adopted by no run* sends the run from here to *Handoff* where one never landed, whose test the ordinary gate below runs on each prompt where it adopts one, and whose *A review answered from sent material stays a `--sent` review* makes this a `--sent` run, from here on, where a pass over the review records its sent material.
 
    **What this gate is actually for, and why `--sent` can satisfy it.** The *Why the gate is the
    prompt and not the register* note below states the reason: a returned review quotes sentences,
@@ -978,7 +983,7 @@ routing is allowed to risk.
 **The gate, in place of Phase 0 steps 6 to 6b.** The mode writes into the question set, the round records and the register `/product-workflows:brd-interview` wrote and handed off, so it gates them on the default branch, per `workflows-core:phase-handoff` §5 rule 2. Where the folder holds no `interview/customer-questions.md`, there is no held question to answer — stop:
 `BRD_RECONCILE_CONTRACT_NO_QUESTIONS: <BRD-KEY> holds no interview/customer-questions.md, so no question is held for the customer — nothing was written. Contract mode answers questions /product-workflows:brd-interview holds; run it on this slice first.`
 
-**The passes this run adopts are found next, before the gate**, as *The passes a re-run adopts* sets out for both modes — its *An unfinished pass is found before the first gate* applied here, the contract-answer record standing for the review: the gate below reads what those passes wrote, and *Freeze the customer decisions* opens this run's pass adopting them.
+**The passes this run adopts are found next, before the gate**, as *The passes a re-run adopts* sets out for both modes — its *An unfinished pass is found before the first gate* applied here, the contract-answer record standing for the review: the gate below reads what those passes wrote, and *Freeze the customer decisions* opens this run's pass adopting them. So is a finished pass that never landed, which can send the run from here to *Handoff* (its *A finished pass is adopted by no run*).
 
 **Then the grounding**, gated as Phase 0 step 6d's *The grounding first* says, with its stop and its `absent` reading, before anything below is tested: the field test of what those passes wrote re-derives the freeze's `status` from the findings' `horizon`, so it reads them in the copy that gate passes.
 
@@ -1568,11 +1573,11 @@ to the register and the confirmations taken in it are lost with the session. Wha
 was on disk before: the canonicalised review, committed if its handoff was accepted. A re-run reads
 it again and re-offers every candidate — which is exactly why the resume rule below keys on the
 `[CD#n]` records **on file** rather than on anything this phase held in memory:
-`BRD_RECONCILE_WALK_ABORTED: the walk was cancelled — nothing was frozen, and the answers confirmed in it are not kept. The returned review stays at <canonical copy>. Re-run '/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>' to walk it again.`
+`BRD_RECONCILE_WALK_ABORTED: the walk was cancelled — nothing was frozen by this run, and the answers confirmed in it are not kept. The returned review stays at <canonical copy>. Re-run '/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>' to walk it again.`
 `<canonical copy>` is the path of the copy the *Canonicalise the returned review* phase wrote, never
 the path the review arrived on: that phase may have moved the customer's committed file, which a run
 naming no file would look for. The command ends with the `--sent` paths and the `--free-text` this
-run was given.
+run was given, each path that holds a space in double quotes, as Phase 0 step 2 reads one.
 
 **Both modes go through this phase, and they are not the same act.** In schema mode the rows come
 back `parsed` — provenance, not promotion — and what the operator is confirming is that the register
@@ -1907,10 +1912,10 @@ asks about no other requirement, and it resolves to no live record (*Every targe
 frozen against it, no `- **Re-puts:**` line), its question stopped applying: the candidate is shown
 on the two-option array an answer matching no question takes (above), the withdrawn defects beside
 it, and the walk says the entry will close with nothing frozen (the *Resolve the defects the review
-settled* phase, its last step) — save *A reopen this same review causes* (below). **An entry asks about no other requirement** where every
-row in the round-record heading of its question, and of each question whose last state is *merged
-into* it, is a row of one of those defects: the one the defect is raised on, or one it names
-(`brd-format.md` §4). A question another was merged into, or one that took a dropped question's
+settled* phase, its last step) — save *A reopen this same review causes* (below). **An entry asks about no other requirement** where the
+round-record heading of its question, and that of each question whose last state is *merged into* it,
+holds the row one of those defects is raised on, and no row but theirs: one a defect is raised on, or
+one it names (`brd-format.md` §4). A question another was merged into, or one that took a dropped question's
 defect, can ask about a row its defects do not touch (`/product-workflows:brd-interview`, *Hold
 every `[C]`*), and that part of it still applies: such an entry is answered like any held question,
 and one left unanswered stays held. **An entry that does have a record of its own takes the array its
@@ -1929,7 +1934,7 @@ would freeze a decision about a requirement this same review withdraws. An entry
 defect:**` line is not this case, and neither is a decline on a question whose requirement still
 stands: that takes *Reject*, stays *held for the customer*, and the next package puts it again.
 
-**A reopen this same review causes.** Where an entry with no record of its own — closed *answered
+**A reopen this same review causes.** Where an entry that asks about no other requirement and has no record of its own — closed *answered
 by the customer — nothing frozen* (the *Resolve the defects the review settled* phase's last step),
 or held with every requirement defect withdrawn (the paragraph above) — carries a withdrawn defect
 that the `defects` slot of a `- **Withdrawal:**` line names (*Resolve the defects the review
@@ -2988,7 +2993,7 @@ dispositions outvote a round's last `Status:` line (`decision-register-format.md
 `/product-workflows:brd-package` renders held entries alone. **An entry whose last state names a
 record** — `answered by the customer — [CD#n]` — **is never held again**: *Put back a withdrawal no
 answer still stands on* resolves each defect put back where a `decided` record settles it, and names it for a
-person where none does and the entry's live record reads `withdrawn`. An entry a sibling slice's
+person where none does and the entry's live record reads `withdrawn` or does not name it. An entry a sibling slice's
 question set holds is that slice's to hold again, and that section names the run that does it.
 
 **A tree reconciled before this step existed is closed by re-running this command on the review it
@@ -3258,12 +3263,13 @@ adopted line.
 - a requirement kept withdrawn only on an `open` record, where its span owes an item;
 - an owed defect the safety rule left `withdrawn`, with the row citing it — on every run while it
   stays;
-- **a defect put back and asked by no question**: no `decided` record settles it, and the entry of
-  this slice's question set carrying it has a live record reading `withdrawn` (*Confirm every
-  candidate*, *Every target resolves to its question's live record*). That entry is not held again —
-  an answer to a withdrawn live record freezes nothing (*A live record reading `withdrawn` takes no
-  answer at all*), so holding it would put it to the customer on every run — and a person decides
-  whether a question is owed;
+- **an `open` defect nothing carries any more**: an entry of this slice's question set names it, no
+  held entry does, and that entry's live record (*Confirm every candidate*, *Every target resolves to
+  its question's live record*) reads `withdrawn` or does not name it in `settles` — a defect put back,
+  one whose record a sweep withdrew, or one an earlier release left out of `settles` — on every run
+  while it stays so. That entry is not held again: its question was answered, and an answer to a
+  withdrawn live record freezes nothing (*A live record reading `withdrawn` takes no answer at all*).
+  A person decides whether a question is owed;
 - a defect put back whose entry a sibling slice's question set holds, with the run that holds it
   again there — `/product-workflows:brd-reconcile <SIBLING-KEY> @<its latest canonical review>`, or,
   where it has none, `--contract @<its latest contract-answer record>` — whose last step does it.
@@ -3562,10 +3568,18 @@ against three ids and some against six, and afterwards nobody can say which.
 
 **A written id is matched by the key it carries, in this sweep and the next.** Every slice numbers its
 `[VD#n]`, `[CD#n]`, `[AS#n]` and `[SR#n]` from 1, so in a file of another BRD's folder, or a bundle's
-copy of one, such an id of the set matches only qualified by this slice's key, `<BRD-KEY> [CD#n]` or
-`<BRD-KEY>/[CD#n]`; bare, it is that BRD's own. A `[BR#n]` or `[DEF#n]` is the parent's: bare, it
-matches in the parent's folder and in every slice under it, and anywhere else only qualified by the
-parent's key. An id that carries any other key never matches.
+copy of one, such an id of the set matches only behind this slice's key — `<BRD-KEY> [CD#n]`,
+`<BRD-KEY>/[CD#n]` or `<BRD-KEY>'s [CD#n]`; bare, it is that BRD's own, save in a bundle's copy of a
+file of this slice's. An id in parentheses after a key is bare: *belongs to EPIC-008-02 ([CD#10])*
+cites the decision that says so, one of the BRD's whose file it stands in. A `[BR#n]` or `[DEF#n]` is
+the parent's: it matches bare in the parent's folder and in every slice under it, and behind the
+parent's key or this slice's anywhere. An id behind any other key never matches.
+
+**A finding's `prerequisite` is the exception**: it always names another BRD's decision, and in no
+fixed spelling (`workflows-core:grounding-format` §5). An id of the set matches there wherever the
+value names this slice's key, and, where the value names no BRD at all, wherever that finding's own
+BRD declares this slice in its `depends-on:`. That second kind is named for a person with the value
+quoted, since a bare id does not say whose decision it is.
 
 **Every later reader takes this set as this step fixed it, and they are not all in this phase.**
 The citation pass below matches items against it, id by id; the rule fixing **which fields of a
@@ -4423,6 +4437,8 @@ recorded-not-written state; and the count of stale-reference hits by outcome. Em
 line in the final report, beside the *Canonicalise the returned review* phase's.
 
 **What a pass this run adopts wrote is handed off with this run's where it sits in a file the list above declares, and is declared on that pass's account nowhere else**, in either mode (*Confirm every candidate*, *A pass an interrupted run left is adopted*): its run stopped before *Write the reconciliation record* finished that pass, so before this phase, and nothing else lands what it wrote. So `deliverable_paths` holds the dated `reconciliation-<YYYYMMDD>.md` holding each such pass — an earlier date's, where that run started on another day — and the files the list above names carry that pass's register writes, the lines closing its questions and rounds, its ledger rows and its defect resolutions; a dated artifact it bannered is declared only as the list above declares one. **No other file it wrote is declared on its account**: neither a dependent BRD's `decisions.md` that a `- **Swept:**` line of it reading `written` names, or in which *The propagation sweep* found its write with no line, nor an artifact that a `- **Correction <n>:**` line of it records changing, or in which *Apply the required corrections* found its correction with no line — **and that artifact is not declared on this run's account either where this run's own correction lands in it while that pass's is still uncommitted there**, as *Apply the required corrections* tests before its write: declared as one this run changed, it would carry that pass's correction as this run's, which no test re-derives, so it is named with both. Held to the test *The passes a re-run adopts* gives a pass's own writes — HEAD's copy `<default-ref>`'s, and every line of the file's difference from HEAD one those lines record writing, re-derived from what is on file as its *What the passes this run adopts wrote is theirs* re-derives a line — none of them could pass: a `reverted`, `reopened` or `withdrawn` sweep write puts words into a record's `argumentation`, and a correction words into its artifact, that no test re-derives, while `inherited-unchanged` writes nothing. Staged whole, such a file would carry whatever else is uncommitted in it — another run's records beside the sweep's write among them. So each such file whose working copy differs from HEAD's is named under *what still needs a human* instead (*Write the reconciliation record*). `body_facts` counts that pass's banners, defect resolutions and ledger rows with this run's own, and names each dependent it swept as swept by the stopped run.
+
+**What a finished pass that never landed wrote** (*The passes a re-run adopts*) is declared whole, on the run that takes that pass up and on any other that reaches this phase: its record, and each record its `- **Adopts:**` line names; the file it is over, the move of the customer's committed review where that is not committed either, and every file beneath the folder its `- **Sent:**` line names; the register, round records, question set, ledger and requirement defect log the list above names; the file of each `- **Banner:**` line; the artifact of each `- **Correction <n>:**` line reading `applied` or `applied-with-deviation`, its document resolved as *Apply the required corrections* resolves a bundle filename; the `decisions.md` of each dependent that a `- **Swept:**` line reading `written`, with any disposition but `inherited-unchanged`, names; and the `<path>` of each `- **Hit:**` line reading `updated`. Where an earlier release wrote the pass and it carries no line of one of these kinds, its *What changed* and *The sweeps* name those files. The run that wrote them was to declare each, and no later run writes one again. Each goes as it stands now: print the files declared for that pass above the array, and say that an edit made to one since then goes with it. On the run that takes the pass up, `title` carries the date of its record, and `body_facts` are read from it.
 
 This handoff **reuses the branch that phase created** — in contract mode, the contract-answer record's handoff — (§2.2 rule 3), so both commits land on one
 branch and one pull request — the customer's document first, then what was decided about it, in the
