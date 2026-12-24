@@ -42,7 +42,8 @@ there and prints the value to write by hand. Every command of the route runs as 
   tracker.
 - **`@<path>` in place of the key** — an `@` token naming an existing directory under `$SPECS_PATH/specifications/` is the address: it resolves that folder and nothing else, the run taking the key the folder asserts, and it is how you get past an `ambiguous` stop naming two folders that assert one key. A bare key beside it — never a flag or a flag's value — naming the same folder is dropped as the same address typed twice; any other such bare token stops with `BRD_INTAKE_TWO_ADDRESSES`. Any other `@` token is the source file, which is always a markdown file and never a directory.
 - **`@<brd-file>`** (mandatory) — the customer's source document. Must already be markdown — a PDF,
-  a Word document, or a slide deck is rejected rather than converted.
+  a Word document, or a slide deck is rejected rather than converted. A path that holds a space goes
+  in quotes: `@"Acme BRD.md"`.
 - **`[--budget <N>]`** (optional) — the most questions one sitting of the defect walk asks, a whole number from 5 to 50; 25 without it. Anything else stops the run with `BRD_INTAKE_BAD_BUDGET` before anything is written. On a run that resumes, the value given now applies, and without one the value the run started with.
 - **`[--sort-existing <dir>]`** (optional) — additionally migrate an already-hand-written package
   at `<dir>` into seed files. The source is still required and still gated (Phase 0) — this never
@@ -93,11 +94,22 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   report it. Both leave the folder as it
   stands and ask for a key no folder asserts, since the run creates a BRD folder only where the key
   resolves to nothing; an existing root BRD is the one folder a key may name, and that is a re-run.
-- **`@<brd-file>`** — mandatory; absent stops the run with `BRD_INTAKE_NEEDS_SOURCE`.
+- **`@<brd-file>`** — mandatory; absent, or naming no file, it stops the run with
+  `BRD_INTAKE_NEEDS_SOURCE`.
+- **On a re-run, your consent to it.** Where the folder already holds an inventory with a row in it,
+  the run lists what it keeps and what it may change, and asks *Re-run over this folder* or *Cancel*
+  before it copies anything, recommending neither. Going on sets every row of the coverage ledger
+  back to `unallocated`, so each fate [`/brd-split`](brd-split.md) recorded there — `covered-by`,
+  `deferred-to`, `rejected` or `superseded-by` — has to be taken again; the question names each of
+  them. With `--sort-existing` it names each seed file it writes over, too. Only a read that finds no
+  requirement at all leaves the ledger as it was.
 - **Your answer about what the document links.** Phase 1 walks every link first, read-only, and shows
   you what it found. Where anything lies outside the document's own folder it asks whether to capture
   it; where anything is neither markdown nor an image it asks you to convert it first
-  (`BRD_INTAKE_UNREAD_ATTACHMENTS` on *Stop*), because nothing reads such a file.
+  (`BRD_INTAKE_UNREAD_ATTACHMENTS` on *Stop*), because nothing reads such a file. Every run then
+  asks you to confirm: *Proceed with <folder>*, which it recommends, *Use a different key or path*,
+  or *Cancel*. *Use a different key or path* asks for the other one, ends the run and prints the
+  command to type with it.
 - **A markdown source.** A non-markdown source (a PDF chief among them) stops the run with
   `BRD_INTAKE_NEEDS_MARKDOWN` rather than being converted automatically — the source becomes
   immutable the moment it is intaken, and every `[BR#n]` this run writes anchors into it, so an
@@ -161,7 +173,7 @@ name the run creates:
   numbered suffix; an identical one is re-used); immutable as `brd/source/` is, and never replaced
   by a re-run either, since a changed file lands under a new name.
 - `brd/brd-link-log.md` — every link in a captured file whose target the copy did **not**
-  capture, each with its reason (a URL, an unreadable target, a wikilink matching several files,
+  capture, each with its reason (a URL, a target that could not be read or copied, a wikilink matching several files,
   or — where you chose the document's own folder only — a link to a file outside it), the run's
   counts, and a table mapping every captured link that does not resolve as written (a wikilink, an
   external file) to its copy. Written on every run.
@@ -198,9 +210,11 @@ name the run creates:
   settles later, and each you chose to send on unreviewed, its reason marked *not reviewed at
   intake*. A re-run keeps every entry already there, id and resolution unchanged, and adds only the
   defects it newly logs.
-- `coverage-ledger.md` — one row per `[BR#n]`, disposition `unallocated` on every row.
+- `coverage-ledger.md` — one row per `[BR#n]`, disposition `unallocated` on every row, on a re-run
+  too.
 - With `--sort-existing <dir>`: `prd-seed.md`, `ard-seed.md`, `spec-seed.md`, sorted by altitude
-  from the hand-written package — seeds only, never findings.
+  from the hand-written package — seeds only, never findings, and without the frontmatter its files
+  open with. A re-run with the flag writes each of them again whole.
 
 The link log, the inventory, the defect log and the ledger each have one fixed layout — frontmatter,
 an opening line where a reader needs one, and a markdown table — and share one cell encoding: a
@@ -214,6 +228,15 @@ slice's `/brd-reconcile`, which waits at its gate on the defect log.
 
 ## Gates
 
+- **Phase 2 — the copy.** Before it copies anything, the run resets the mode of the files already
+  under `brd/source/` and `brd/source-external/` and asks git which of them no commit holds; where
+  that fails, it stops, naming the error. Where the document itself cannot be copied, it stops with
+  `BRD_INTAKE_DOCUMENT_NOT_COPIED`, naming the cause — a character in its file name that cannot be
+  printed, for instance — and what cures it. A linked file that cannot be copied stops nothing: the
+  link log names it.
+- **Phase 2.5 — `figure-reader`.** An image it returned nothing usable for is sent to it once more.
+  Where that fails too, the run stops with `BRD_INTAKE_DISPATCH_FAILED` and keeps the
+  transcriptions it has, so running the command again reads only the images still missing.
 - **Phase 3 — `brd-reader`** (Opus, frontmatter-pinned; no override unless `--enforce-model`/`WORKFLOWS_ENFORCE_MODEL` enforces one). Extraction from the document, its
   linked markdown and the image transcriptions, which it reads and never changes, writing only its
   own result file: it proposes a `[BR#n]` row per requirement plus
@@ -227,7 +250,8 @@ slice's `/brd-reconcile`, which waits at its gate on the defect log.
   an earlier intake filled it changes nothing — the inventory, the defect log and the ledger stand
   as they were, since an empty read has not shown any requirement gone — and Phase 8 offers
   `/brd-split` only where a ledger row is still `unallocated`. `NOT_FOUND` stops the run and surfaces
-  the agent's exact message.
+  the agent's exact message, and an agent that returns no usable result twice stops it with
+  `BRD_INTAKE_DISPATCH_FAILED`.
 
   **The inventory's coverage of its own source is then checked, both directions, from what the run
   already holds** — the anchors the read returned, the image transcriptions, and the rows
@@ -310,7 +334,9 @@ slice's `/brd-reconcile`, which waits at its gate on the defect log.
     recommended with its reason, from how sure the reader was. A narrower point asks you for the
     narrowed reason, which the customer's question is later built from. An answer you type is read
     as the option it expresses, and the same question is never put to you twice; you are asked why
-    only where you chose against the recommendation without saying.
+    only where you chose against the recommendation without saying. On an `unsourced` candidate you
+    named from the list, the first two options read *Log it — grounding settles it* and *Log it,
+    about a narrower point*, since no customer question follows.
   - **At the end of each sitting** — at the budget, or once nothing is left to ask — what it closed
     without asking you singly is shown once for you to accept or reopen: each group with the
     candidates it covers, each candidate folded into another, each restatement the list noted and each row of the table. The `unsourced`
@@ -346,7 +372,7 @@ slice's `/brd-reconcile`, which waits at its gate on the defect log.
   `unallocated` row may survive), not a merge-state one, and it belongs to
   [`/brd-split`](brd-split.md), which walks it on both the root and each slice.
 
-A run that stops — on a refusal under *What it needs*, a stop above, *Stop* or *Stop and convert* at the confirmation, a *Cancel* that ends the run, or *Stop here and continue later* between two sittings of the defect walk — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer; what it copied or wrote before the stop stays in the folder, uncommitted. A stop taken once the run's folder is open also prints, after its own message, a `Run folder kept:` line ([Stopping and resuming](#stopping-and-resuming)). Cancelling the handoff is not a stop: the files stay written and the run goes on to its next-step offer. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+A run that stops — on a refusal under *What it needs*, a stop above, *Stop*, *Stop and convert* or *Use a different key or path* at the confirmation, a *Cancel* that ends the run, or *Stop here and continue later* between two sittings of the defect walk — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer; what it copied or wrote before the stop stays in the folder, uncommitted. A stop taken once the run's folder is open also prints, after its own message, a `Run folder kept:` line ([Stopping and resuming](#stopping-and-resuming)). Cancelling the handoff is not a stop: the files stay written and the run goes on to its next-step offer. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 ## Stopping and resuming
 
@@ -354,7 +380,7 @@ A session can end in the middle of the defect walk — you stop between two sitt
 
 - **Your answers.** Every answer in the defect walk is recorded as you give it, before the next question is shown, so a resumed run goes on at the next question you have not answered, in the sitting you were in — or, after *Stop here and continue later*, the next one. A *Cancel* is never recorded, so a resume asks that question again.
 - **Agent results.** `brd-reader`'s and `question-planner`'s results are saved once the run has gone on with them, and reused while the dispatch it would make now is the same — the same files, byte for byte, and the same agent instructions and model. The final report of a resumed run says what it reused, on one `Resumed:` line.
-- **What the run already wrote.** Once Phase 3 has written the inventory, a resumed run does not read the source again — it would take its own inventory for an earlier intake's — and goes on from what it recorded then; where the earlier session stopped before that write, the run goes through Phases 1 to 3 again, re-using every copy and transcription already there. Once the walk has written the defect log, a resumed run does not walk again. Your handoff choice is recorded too, and the handoff — and, on a run that finishes, the session maintenance, the feedback, the cost entry and the resume pointer — are each recorded once made, so a resumed run never branches, pushes, opens a pull request or writes a cost entry twice. A stop's own cost entry is not recorded as made, so the session that finishes the run measures its own spend.
+- **What the run already wrote.** Once Phase 3 has written the inventory, a resumed run does not read the source again — it would take its own inventory for an earlier intake's — and goes on from what it recorded then; where the earlier session stopped before that write, the run goes through Phases 1 to 3 again, re-using every copy and transcription already there. If the document you give on the resume is not the one the run read — a corrected conversion, or a revised version — it asks whether to go on with the copy it has or to stop (`BRD_INTAKE_SOURCE_CHANGED`); run the command again then and choose *Start over*, and the new one is read. It does not look for a change in the files the document links, and a `--docs` or `--no-docs` given on such a resume changes nothing. Where the record of what the run read is lost, it stops with `BRD_INTAKE_RUN_RECORD_LOST`, and *Start over* is the way on there too. Once the walk has written the defect log, a resumed run does not walk again. Your handoff choice is recorded too, and the handoff — and, on a run that finishes, the session maintenance, the feedback, the cost entry and the resume pointer — are each recorded once made, so a resumed run never branches, pushes, opens a pull request or writes a cost entry twice. A stop's own cost entry is not recorded as made, so the session that finishes the run measures its own spend.
 
 Another session that resumes the run, or starts it over, takes it over: the first one stops at its next step with `BRD_INTAKE_RUN_TAKEN_OVER` and writes nothing more — no cost entry, no terminal commit and no final report. A run that finishes removes its folder; one that stops keeps it.
 
