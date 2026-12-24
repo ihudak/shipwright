@@ -10275,8 +10275,25 @@ def selftest(groups=None):
                   if put else got.endswith("push origin refs/heads/main"), "r_rejected_meets: %s (%r)" % (name, got))
         f = {"sha7": "abc1234", "files": 1, "branch": "gone", "specs": r.path, "standing": "gone"}
         cls = {"row": "rejected", "why": None, "reason": "timed-out"}
-        got = _replay_line(lines, cls, None, dict(f, meets=_pull_meets(r.path, "gone")))
-        check(got.endswith(lines.T["app.rejected.unread"]), "r_rejected_meets: what git cannot read is said (%r)" % got)
+        for reason, branch in (("conflict", "gone"), ("fetch-failed", "main"), ("timed-out", "main"), ("session-mode", "main")):
+            got = _replay_line(lines, cls, None, dict(f, meets=_pull_meets(r.path, branch, reason)))
+            check(got.endswith(lines.T["app.rejected.unread"]),
+                  "r_rejected_unread: %s: what git cannot read, or this clone has not fetched, is said (%r)" % (reason, got))
+        # r_rejected_every: the reason would-overwrite counts the files after its first, so the line names each of them
+        r, env = world(tmp, "r-meets-every")
+        o = other_pushes(r, "r-meets-every-other", FEED + ".env")
+        o.write(FEED + "z.key", "o\n")
+        o.commit_all("NOISSUE one more")
+        o.git("push", "-q", "origin", "main")
+        seed(env, "/create-ard")
+        with open(os.path.join(r.path, ".git/info/exclude"), "a") as fh:
+            fh.write(".env\n*.key\n")
+        for p in (".env", "z.key"):
+            r.write(FEED + p, "secret=1\n")
+        r.write(FEED + "x.md", "x\n")
+        got = shell(ended(r, env)["run"], env)
+        check(got.get("row") == "rejected" and " and 1 more" in got["line"] and got["line"].count("mv -n -- ") == 2
+              and " add " not in got["line"] and "secret=" not in got["line"], "r_rejected_every: %r" % got)
 
         # r_exit2: nothing found, nothing done
         r, env = world(tmp, "r-exit2")
@@ -11389,11 +11406,17 @@ def selftest(groups=None):
         # t_g1_submodule_half: a submodule moved or added by hand is committed whole or not at all: .gitmodules and the path
         # it left stay out of the commit beside the new path no commit is given; one removed needs none, and goes whole
         for name, args, commits in (("moved", ("mv", "lib", "elsewhere"), "notes.md"),
-                                    ("removed", ("rm", "-q", "lib"), ".gitmodules,lib,notes.md")):
-            r, env = world(tmp, "t-g1-half-" + name)
+                                    ("removed", ("rm", "-q", "lib"), ".gitmodules,lib,notes.md"),
+                                    ("for a file", ("rm", "-q", "one"), "notes.md"), ("for a folder", ("rm", "-q", "-r", "two"), "notes.md")):
+            r, env = world(tmp, "t-g1-half-" + name.replace(" ", "-"))
+            r.write("one", "1\n")
+            r.write("two/file", "2\n")
+            r.commit_all("a file and a folder")
             with_lib(r)
             r.write("notes.md", "n\n")
             r.git(*args)
+            if name.startswith("for"):
+                r.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", r.path + "-lib", args[-1])
             got = _g1_block(lines, r.path, status(r.path)["other"])
             fix = next((x.strip() for x in got.split("\n") if "update-index" in x), "")
             subprocess.run(["sh", "-c", fix.replace(" commit -- ", " commit -q -m by-hand -- ")], check=True, stderr=subprocess.DEVNULL)
@@ -11430,6 +11453,21 @@ def selftest(groups=None):
         check(got.get("branch") == SPEC and (got.get("print") or [""])[-1] == lib_line(r)
               and r.git("-C", "lib", "rev-parse", "HEAD") == one,
               "t_switch_submodule: the re-run's switch back leaves the submodule, and it is named (%r)" % got)
+
+        # t_submodule_gone: a submodule the default branch does not hold stays when a start leaves the branch that does, and
+        # a line of its own says so; the way back finds it in place
+        r, env = world(tmp, "t-sm-gone")
+        inner = new_repo(tmp, "t-sm-gone-lib")
+        r.git("switch", "-q", "-c", SPEC)
+        r.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", inner.path, "lib")
+        r.commit_all("ACME-1-01 a submodule")
+        r.git("config", "submodule.recurse", "true")
+        got = run_start(env, "/document", "--key", "ACME-2")
+        check(got.get("branch") == "main" and got.get("print", [""])[-1] == lines.fill("pre.submodules.gone", {"<path list>": "lib"})
+              and os.path.exists(os.path.join(r.path, "lib/.git")), "t_submodule_gone: left and named (%r)" % got)
+        got = run_start(env, "/document", "--rerun", "--key", "ACME-2", "--key", "ACME-1-01")
+        check(got.get("branch") == SPEC and got.get("print") == [env_line(r.path)] and r.git("status", "--porcelain") == "",
+              "t_submodule_gone: back on the branch that holds it (%r)" % got)
 
         # t_flush
         r, env = world(tmp, "t-flush")
@@ -17497,6 +17535,14 @@ def selftest(groups=None):
             got = rom(env, path=EPIC)
             check(is_row(got, "E", True, None) and got.get("branch") == "spec/ZED-9-z",
                   "rom_ask_live_first: a branch origin has is named before one it has no longer (%r)" % got)
+            # rom_own_prd: a branch cut from the PRD's own holds the PRD too: the gate names the PRD's own, whatever its name
+            r, env = rworld("own-prd")
+            NEW_PRD = "specifications/PRD-ACME-7-x/prd.md"
+            elsewhere(r, "own-prd", "prd/ACME-7-x", {NEW_PRD: "# PRD\n"})
+            elsewhere(r, "own-prd-ard", "ard/ACME-7-x", {"specifications/PRD-ACME-7-x/ard.md": "# ARD\n"}, base="prd/ACME-7-x")
+            got = rom(env, path=NEW_PRD)
+            check(is_row(got, "E", True, None) and got.get("branch") == "prd/ACME-7-x",
+                  "rom_own_prd: the PRD's own branch is named before one cut from it (%r)" % got)
             r, env = rworld("ask-landed")
             elsewhere(r, "ask-landed", "main", {EPIC: "# Spec\n"})
             got = rom(env, path=EPIC)
@@ -19274,6 +19320,23 @@ def selftest(groups=None):
             # commit of it goes out with the handoff's push
             BESIDE = "specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/.env"
 
+            def in_a_folder():
+                """Row C′, a tracked file replaced here by a folder that holds a hidden .env, which main changed."""
+                r, env = rworld("ig-beside-folder")
+                r.write("notes/config", "one\n")
+                r.commit_all("NOISSUE config")
+                r.git("push", "-q", "origin", "main")
+                other_key(r)
+                main_changes(r, "ig-beside-folder-o", {PRD: REFINED, "notes/config": "two\n"})
+                hide(r, "/notes/config/.env")
+                os.remove(os.path.join(r.path, "notes/config"))
+                r.write("notes/config/.env", "secret=1\n")
+                got = rom(env, "--prefix", "spec")
+                said = "\n".join((got.get("print") or []) + (got.get("remedy") or []))
+                return got, (got.get("row") == "C′" and len(got.get("remedy") or []) == 1 and "mv -n" in got["remedy"][0]
+                             and "/notes/config/.env" in got["remedy"][0] and "stash push" not in said and "restore" not in said
+                             and "committed, set aside" not in said)
+
             def beside(name, build, path, *args):
                 """<build>'s world, a file at BESIDE hidden in the checkout the merge runs in: the gate's return, and
                 whether its remedy moves that file out, opening with it, and names no commit or stash of it."""
@@ -19293,6 +19356,13 @@ def selftest(groups=None):
                 r.write(EPIC, "# Spec\n")
                 r.commit_all("ACME-1-01 spec")
                 main_changes(r, os.path.basename(r.path) + "-o", {PRD: REFINED, BESIDE: "theirs\n"})
+                return ("--started", own_seed(env, branch=SPEC)), None
+
+            def on_file(r, env):
+                r.git("switch", "-q", "-c", SPEC)
+                r.write(EPIC, "# Spec\n")
+                r.commit_all("ACME-1-01 spec")
+                main_changes(r, os.path.basename(r.path) + "-o", {PRD: REFINED, BESIDE[:-len("/deep")]: "theirs\n"})
                 return ("--started", own_seed(env, branch=SPEC)), None
 
             def on_main(r, env):
@@ -19327,23 +19397,29 @@ def selftest(groups=None):
                 got, named = beside(name, build, path)
                 say("rom_ignored_beside_%s: row %s: an ignored file at another path the move brings is named, to be moved "
                     "out" % (name.replace("-", "_"), row), (got.get("row") == row and named, repr(got)))
+            got, named = in_a_folder()
+            say("rom_ignored_beside_folder: row C′, a tracked file replaced by a folder with a hidden .env: no command takes that "
+                "path, and the .env is moved out", (named, repr(got)))
+            BESIDE += "/deep"  # origin has a file .env where a folder with a hidden file stands here
+            got, named = beside("bp-file", on_file, PRD)
+            say("rom_ignored_beside_shape: a hidden file in a folder where the merge brings a file is named",
+                (got.get("row") == "B′" and named, repr(got)))
+            BESIDE = BESIDE[:-len("/deep")]
             mod = _load_module("specs_git_handoff")
-            real = mod.ignored
+            real = mod.in_the_way
 
             def unread(host, root, paths):
-                if paths != [PRD]:
-                    raise NotRun("git ls-files: a read that fails")
-                return real(host, root, paths)
+                raise NotRun("git ls-files: a read that fails")
 
             r, env = rworld("ig-beside-unread")
             on_spec(r, env)
-            mod.ignored = unread
+            mod.in_the_way = unread
             try:
                 with in_env(env):
                     got = mod.require_on_main(_handoff_host(), r.path, "/specify", PRD, ["spec"],
                                               (record(env, "/specify") or {}).get("started"), True, None, ())
             finally:
-                mod.ignored = real
+                mod.in_the_way = real
             say("rom_ignored_beside_unread: a read of them that fails stops no gate: the line says so",
                 (got.get("row") == "B′" and lines.fill(PT["loc.ignored.unread"], {
                     "<git's first line>": "git ls-files: a read that fails", "<SPECS_PATH>": r.path}) in "\n".join(got["print"]),
@@ -20188,6 +20264,29 @@ def selftest(groups=None):
                  and stands_at(r, "lib/own.md") == "mine\n", repr(got)))
 
         case("rr_submodule", submodule)
+
+        # rr_submodule_aside: a submodule that stands at another commit than the checkout names, as a switch the plugin made
+        # leaves one, stops neither the switch nor the pull, so the repair is offered; one staged so does stop it
+        def submodule_aside():
+            r, env = rworld("sub-aside")
+            one, two = with_lib(r)
+            other_key(r)
+            o = clone(r, "rr-sub-aside-o")
+            o.git("update-index", "--cacheinfo", "160000,%s,lib" % two)
+            o.write(PRD, REFINED)
+            o.git("add", PRD)
+            o.git("commit", "-q", "-m", "ACME-1 changed on main")
+            o.git("push", "-q", "origin", "main")
+            r.git("fetch", "-q", "--no-recurse-submodules", "origin")
+            r.git("-C", "lib", "switch", "-q", "--detach", two)
+            s = own_seed(env, branch=B)
+            got = gate(env, "--started", s)
+            say("rr_submodule_aside: the repair is offered over a submodule that only stands elsewhere", (question(got), repr(got)))
+            r.git("update-index", "--add", "lib")
+            got = gate(env, "--started", s)
+            say("rr_submodule_aside: one staged is a change of the user's: row C′", (got.get("row") == "C′", repr(got)))
+
+        case("rr_submodule_aside", submodule_aside)
 
         # rr_repair_twice_same_path: a path gate_repaired holds: the gate makes no second offer, and a --repair call
         # for it is a usage error; rr_repair_other_path: another path's held: the offer made and the repair made
@@ -22038,6 +22137,31 @@ def selftest(groups=None):
                 (ok and no_commit(got) and standing(r) == before and body == "secret=1\n", why or repr((body, got))))
 
         case("bc_ignored_switch", ignored_switch)
+
+        # bc_ignored_shapes: a hidden file stands in a move's way without its path: where the move needs a folder, and in a
+        # folder where it needs a file; git would take the one away for the folder, and the folder away for the file
+        def ignored_shapes():
+            for name, hidden, theirs in (("folder", D + "/.env", D + "/.env/readme"), ("file", D + "/keys/.env", D + "/keys")):
+                r, env, s = reuse_world("igs-" + name, files={theirs: "the branch's\n"})
+                q = bc(env, "--started", s, "--prefix", "spec")
+                hide(r, "/" + hidden)
+                r.write(hidden, "secret=1\n")
+                before = standing(r)
+                got = shell(on(q, "1"), env)
+                say("bc_ignored_shapes: --switch, a hidden file where the branch has a %s: nothing moved, its move out named" % name,
+                    (got.get("stopped") is True and standing(r) == before and no_commit(got) and len(got.get("remedy") or []) == 1
+                     and r.path + "/" + hidden in shlex.split(got["remedy"][0]), repr(got)))
+                r, env = bworld("igm-" + name)
+                on_branch(r, OWN, {D + "/notes/own.md": "the branch's own\n"})
+                main_changes(r, "igm-o-" + name, {theirs: "main's\n"})
+                hide(r, "/" + hidden)
+                r.write(hidden, "secret=1\n")
+                got = bc(env, "--started", own(env, branch=OWN), "--prefix", "spec")
+                say("bc_ignored_shapes: the merge, a hidden file where main has a %s: its move out opens the form" % name,
+                    (got.get("stopped") is True and no_commit(got)
+                     and r.path + "/" + hidden in shlex.split((got.get("remedy") or [""])[0]), repr(got)))
+
+        case("bc_ignored_shapes", ignored_shapes)
 
         # bc_switch_ignored_before_ask, bc_switch_ignored_midrun, bc_switch_ignored_ended (SWITCH-ASKS-BEFORE-D15): the
         # --switch call's read for an ignored copy stops it before the moving question -- with no run open, the plain

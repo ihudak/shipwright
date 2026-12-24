@@ -184,6 +184,23 @@ def ignored(host, root, paths):
     return {p: rules.get(p, "") for p in hidden}
 
 
+def in_the_way(host, root, paths):
+    """ignored's answer for each file an ignore rule hides here that a move writing <paths> would write over or take away:
+    one at such a path, one where the move needs a folder, and one in a folder where it needs a file. Those at a path come
+    first, in <paths>' order. Read as ignored reads."""
+    want, moves = list(dict.fromkeys(p for p in paths if p)), set(paths)
+    if not want:
+        return {}
+    with _no_lazy_fetch():
+        hidden = host.sb.nul_list(host.sb.git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "-z"))
+
+    def above(p):
+        return {p.rsplit("/", n)[0] for n in range(1, p.count("/") + 1)}
+    needed = set().union(*(above(p) for p in moves)) if hidden else set()
+    met = {p for p in hidden if p in moves or p in needed or above(p) & moves}
+    return ignored(host, root, [p for p in want if p in met] + sorted(met - moves))
+
+
 ARGV_BATCH = 65536  # bytes: the most pathspec bytes one call's argument list carries (ignored's ls-files read)
 
 
@@ -306,6 +323,9 @@ def _blocking(host, root, default, ref, remote, mode, path):
         moves |= _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", target, ref)
     above = {p: {p.rsplit("/", n)[0] for n in range(1, p.count("/") + 1)} for p in others | moves}
     needed = set().union(*(above[p] for p in moves))  # a file where a move needs a folder, or in one where it needs a file
+    if dirty & moves:  # a submodule that stands at another commit stops no switch and no pull, which leave it as it is
+        links = {e.partition("\t")[2] for e in host.sb.nul_list(host.sb.git(root, "ls-files", "-s", "-z")) if e.startswith("160000 ")}
+        dirty -= links - _names(host, root, "diff", "--cached", "--name-only", "-z", "--relative", "--no-renames", "HEAD") if links else set()
     return sorted(dirty & moves | {p for p in others if p in moves or p in needed or above[p] & moves})
 
 
@@ -554,8 +574,9 @@ def _carrier(host, root, path, default, ref, partial=False, asked=None):
     one, and whether _inherited could not tell, or None. Each branch of the eleven prefixes is read, origin's and this clone's own, save one that only inherited
     its copy (_inherited). One whose name is in the safe class comes before one whose name is not, whose name is then
     None, since no command may hold it; one origin has, or this clone alone, before one origin has no longer; one
-    known to hold it by its own work before one a shallow clone cannot tell of; one
-    origin's ref carries it on before one only a local ref does; then the first by name."""
+    known to hold it by its own work before one a shallow clone cannot tell of; for a prd.md
+    the PRD's own, one under prd/ (_own_prd); then one origin's ref carries it on before one only a local ref does; then the
+    first by name."""
     found = []
     for name, commit, where, full in _branches(host, root, default, asked):
         if _plugin_prefixed(host, name) and _holds(host, root, commit, path, partial):
@@ -564,8 +585,14 @@ def _carrier(host, root, path, default, ref, partial=False, asked=None):
                 continue
             safe = host.branch_key(name, [])["plugin_branch"]
             local = full is not None and full.startswith("refs/heads/")
-            found.append(((not safe, where == "gone", only is None, local, name), (name if safe else None, where, full, commit, only is None)))
+            found.append(((not safe, where == "gone", only is None, not _own_prd(path, name), local, name), (name if safe else None, where, full, commit, only is None)))
     return min(found, key=lambda f: f[0])[1] if found else None
+
+
+def _own_prd(path, name):
+    """Whether the branch <name> is the PRD's own for the file <path>, a prd.md: one under prd/. One cut from it, ard/ say,
+    holds that file too, and a merge of it lands its own document with the PRD."""
+    return path is not None and posixpath.basename(path) == "prd.md" and name.startswith("prd/")
 
 
 def _call(host, root, command, path, prefixes, started, ended, flag):
@@ -1201,8 +1228,8 @@ def _keep_out(ctx, path, rule, tree=None):
 def _merge_meets(ctx, fix, tree):
     """The lines that open a stop's <fix> for what its merge would write over at any path but the gated one, whose own
     read is _hidden's: _keep_out's for each file an ignore rule hides, in the checkout at <tree> -- SPECS_PATH's where
-    None -- at a path the merge brings (what its other side changed since the two parted, or, where they share no commit
-    here, every path they differ on); or loc.ignored.unread where that cannot be read. [] where <fix> names no merge of
+    None -- in the way of a path the merge brings (in_the_way; what its other side changed since the two parted, or, where
+    they share no commit here, every path they differ on); or loc.ignored.unread where that cannot be read. [] where <fix> names no merge of
     _MERGES, and where <tree>'s folder is not there, as _hidden finds none."""
     sides = next((_MERGES[t] for line in fix for t in line.tids if t in _MERGES), None)
     if sides is None or not os.path.isdir(tree or ctx.root):
@@ -1212,10 +1239,10 @@ def _merge_meets(ctx, fix, tree):
         with _no_lazy_fetch():
             base = ctx.sb.git(ctx.root, "merge-base", ours, theirs, check=False)
             paths = _bc_diff(ctx, *((ours + "..." + theirs,) if base.returncode == 0 else (ours, theirs)))
-        hidden = ignored(ctx.host, tree or ctx.root, [p for p in paths if p != ctx.path])
+        hidden = in_the_way(ctx.host, tree or ctx.root, paths)
     except ctx.host.not_run as e:
         return [_say(ctx, "loc.ignored.unread", {"<git's first line>": _first_said(ctx.host, e)}, (), tree)]
-    return [_keep_out(ctx, p, hidden[p], tree) for p in paths if p in hidden]
+    return [_keep_out(ctx, p, rule, tree) for p, rule in hidden.items() if p != ctx.path]
 
 
 def _midrun_lines(ctx):
@@ -1492,8 +1519,9 @@ def _form_bprime(ctx, finding):
 def _form_cprime(ctx, files):
     """§4.4's C′: each untracked file among <files> that holds <default-ref>'s bytes named first in §2.2's words;
     then the three ways, all printed -- commit, set aside, discard (restore over the tracked ones, an rm for each
-    untracked one) -- over <files> less those an ignore rule hides, the gated path aside: the first two put what they
-    hold into a git object, so each of those takes _keep_out's line alone, after them."""
+    untracked one) -- over <files> less those an ignore rule hides, the gated path aside, and less a tracked file in whose
+    place a folder with one of those stands: the first two ways put what they hold into a git object, and the third can
+    delete it, so each hidden one takes _keep_out's line alone, after them."""
     host, root, ref = ctx.host, ctx.root, ctx.ref
     untracked = set(ctx.sb.nul_list(ctx.sb.git(root, "ls-files", "--others", "-z", "--",
                                                *[_spec(f) for f in files])))
@@ -1504,7 +1532,7 @@ def _form_cprime(ctx, files):
             fix.append(_say(ctx, "rom.stop.default-copy", {"<path>": f}, ("rom.stop.rm-copy",)))
     hidden = ignored(host, root, [f for f in files if f in untracked and f != ctx.path])
     apart = [_keep_out(ctx, f, hidden[f]) for f in files if f in hidden and f not in same]
-    files = [f for f in files if f not in hidden]
+    files = [f for f in files if f not in hidden and not any(h.startswith(f + "/") for h in hidden)]
     if not files:
         return fix + apart
     every = {"<file>": files}
@@ -1899,12 +1927,10 @@ def _bc_held(ctx, held):
 
 
 def _bc_warn(ctx, paths):
-    """§6.1's *An ignored copy the merge or the switch would meet*: for each of <paths> a copy of which an ignore rule
-    hides here (ignored, §4.4's read), in <paths>' order, _keep_out's words, joined by "; ", and its command, the move --
+    """§6.1's *An ignored copy the merge or the switch would meet*: for each file an ignore rule hides here in the way of
+    <paths> (in_the_way, §4.4's read), in its order, _keep_out's words, joined by "; ", and its command, the move --
     ("", []) where none stands."""
-    hidden = ignored(ctx.host, ctx.root, paths)
-    found = [p for p in paths if p in hidden]
-    out = [_keep_out(ctx, p, hidden[p]) for p in found]
+    out = [_keep_out(ctx, p, rule) for p, rule in in_the_way(ctx.host, ctx.root, paths).items()]
     return "; ".join(line.text for line in out), [c for line in out for c in line.cmds]
 
 
@@ -2288,8 +2314,8 @@ def _bc_switch_ignored(ctx, branch, words, cmds, runs):
     """§6.2's *Switch*, its stop on a copy an ignore rule hides at a path the switch writes (D15's read: <words> and
     <cmds>, _bc_warn's), nothing moved: bc.switch.ignored, each copy's _keep_out words, ".", then the re-run clause,
     the copies' commands in remedy -- or, where <runs> (_others_open's (path, record) for each other run of the session
-    open on HEAD's branch, oldest first) holds any, the mid-run form, naming nothing, since the copy's commit would land
-    on the branch those runs stand on: the same opening, then bc.midrun.switch for each run, <branch> HEAD's, and the
+    open on HEAD's branch, oldest first) holds any, the mid-run form, naming nothing, since the move
+    would take a file out of the checkout those runs work in: the same opening, then bc.midrun.switch for each run, <branch> HEAD's, and the
     re-run clause, remedy empty."""
     lines = ctx.lines
     rerun = _render(ctx, "rom.stop.rerun")
@@ -2307,7 +2333,7 @@ def _bc_switch_ignored(ctx, branch, words, cmds, runs):
 
 def _bc_switch(ctx, branch, target, words, cmds, lazy):
     """The --switch call past its first write: where D15's read found a copy (<words>, <cmds>) -- on an answer call,
-    the protection its --ended named ended first -- the plain stop naming its commit, nothing moved
+    the protection its --ended named ended first -- the plain stop naming its move out, nothing moved
     (_bc_switch_ignored); else the switch -- switch <branch>, or switch --no-track -c <branch> refs/remotes/origin/<branch> where
     only origin's ref exists -- with GIT_NO_LAZY_FETCH as the call found it (<lazy>), uncapped, as row C's repair's
     switch, then, where the branch here is behind origin's (ctx.lags), a fast-forward merge of the commit D15's read was
@@ -2382,10 +2408,10 @@ def _bc_in_way(ctx, paths, lift):
     first, then each other file that stands uncommitted -- less, where a lift takes them back first (<lift>), the session
     files."""
     words, cmds = _bc_warn(ctx, paths)
-    hidden = ignored(ctx.host, ctx.root, paths) if words else {}
+    hidden = in_the_way(ctx.host, ctx.root, paths) if words else {}
     mine = set(_changed(ctx.host, ctx.root, "HEAD", [], relative=True)[0]) | _names(
         ctx.host, ctx.root, "ls-files", "--others", "--exclude-standard", "-z")
-    return words, cmds, [p for p in paths if p in hidden] + [
+    return words, cmds, list(hidden) + [
         p for p in paths if p in mine and p not in hidden and not (lift and ctx.sb.classify(p))]
 
 
@@ -2396,7 +2422,7 @@ def _bc_apart(ctx, merged, lead, switched, runs=(), way=()):
     it; else its
     reason bc.apart.each where each holds commits the other lacks, read again where a merge was made (<merged>), since
     another session can have committed meanwhile, else bc.apart.capped or git's line and the files it names; the lift
-    first in session-branch mode; then what has to go out of that merge's way first: the commit of each ignored copy the
+    first in session-branch mode; then what has to go out of that merge's way first: the move of each ignored file the
     pull it names would write over (_bc_warn), since a person's own does that without a word, and bc.apart.dirty for the
     other files that stand uncommitted at a path it writes, bc.apart.unread where these cannot be read, or, where git
     stopped for another reason, bc.apart.cause; then the re-run clause, printed under <lead>. Made after the switch, so
@@ -2417,7 +2443,7 @@ def _bc_apart(ctx, merged, lead, switched, runs=(), way=()):
         each = each or merged.returncode != 124 and _bc_lags(ctx, "HEAD") == "apart"
         paths = _bc_diff(ctx, "HEAD", ctx.theirs)
         words, cmds, found = _bc_in_way(ctx, paths, lift)
-        hidden = ignored(host, ctx.root, paths) if words else {}
+        hidden = in_the_way(host, ctx.root, paths) if words else {}
         dirty = [p for p in found if p not in hidden]
         if dirty:
             words += ("; " if words else "") + _render(ctx, "bc.apart.dirty", {"<path list>": lines.shown_list(dirty)})
@@ -2555,11 +2581,9 @@ def _loc_find(ctx, commit):
 
 
 def _loc_rank(ctx, name, where):
-    """What puts one branch before another whatever their dates: one origin still has before one it has no longer, and,
-    where the file looked for is a prd.md, one under prd/, the PRD's own, before any other, which was cut from it and
-    lands its own document with the PRD."""
-    own = ctx.path is not None and posixpath.basename(ctx.path) == "prd.md" and name.startswith("prd/")
-    return (where == "gone", not own)
+    """What puts one branch before another whatever their dates: one origin still has before one it has no longer, and
+    the PRD's own before any other (_own_prd)."""
+    return (where == "gone", not _own_prd(ctx.path, name))
 
 
 def _loc_refs(ctx):
@@ -2656,9 +2680,9 @@ def _loc_move(ctx, here, shown):
                 raise _Unread(host.first_line(r, error=True))
             paths += sb.nul_list(r)
         paths = list(dict.fromkeys(paths))
-        hidden = ignored(host, root, paths) if paths else {}
+        hidden = in_the_way(host, root, paths)
         warn = [_render(ctx, "rom.ignored", {"<rule>": lines.Shown(lines.shown_path(hidden[p])), "<path>": p})
-                if p == ctx.path else _keep_out(ctx, p, hidden[p]).text for p in paths if p in hidden]
+                if p == ctx.path else _keep_out(ctx, p, hidden[p]).text for p in hidden]
     except (_Unread, host.not_run, OSError) as e:
         first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
         warn = [_render(ctx, "loc.ignored.unread", {"<git's first line>": first})]

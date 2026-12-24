@@ -1684,8 +1684,8 @@ def submodules_line(root, left):
 
 def submodules_named_after(specs, call):
     """<call>'s JSON, that of a subcommand that can move the checkout at <specs>, its print ended with submodules_line over
-    what every switch, pull, merge and replay it made left behind, read off HEAD's commit before it and after it; as it
-    is where submodule.recurse is not set, where none is left behind, and where git cannot read which, since the call has
+    what every switch, pull, merge and replay it made left behind, and with pre.submodules.gone over those that still stand
+    where the new commit holds none, read off HEAD's commit before it and after it; as it is where submodule.recurse is not set, where none is left behind, and where git cannot read which, since the call has
     done its work by then."""
     def read(make):
         try:
@@ -1694,9 +1694,11 @@ def submodules_named_after(specs, call):
             return None
     stood = read(lambda: sb.rev(specs, "HEAD") if specs and sb.config(specs, "submodule.recurse", as_bool=True) == "true" else None)
     out = call()
-    line = read(lambda: submodules_line(specs, sb.submodules_behind(sb.submodules_named(specs, stood, "HEAD")))) if stood else None
-    if line and line not in (out.get("print") or []):
-        out["print"] = (out.get("print") or []) + [line]
+    left, gone = read(lambda: sb.submodules_behind(sb.submodules_named(specs, stood, "HEAD"))) or ([], []) if stood else ([], [])
+    lines = _load_module("specs_git_lines")
+    for line in (submodules_line(specs, left), lines.fill("pre.submodules.gone", {"<path list>": lines.shown_list(gone)}) if gone else None):
+        if line and line not in (out.get("print") or []):
+            out["print"] = (out.get("print") or []) + [line]
     return out
 
 
@@ -3318,7 +3320,7 @@ def _replay_line(lines, cls, result, f):
                 v.update({"<the script's path>": SB_SCRIPT, "<identity>": _identity(f["session_branch"])})
             if new != remedy:
                 t = _swap(t, remedy, new)
-            if cls["reason"] != "would-overwrite" and f.get("meets") != []:  # that reason names the files itself
+            if f.get("meets") != []:
                 tail = (lines.fill("app.rejected.meets", {"<the copies>": lines.AsIs("; ".join(f["meets"]))}) if f.get("meets")
                         else T["app.rejected.unread"] if "meets" in f else "")
     line = lines.fill(t, v) + tail
@@ -3387,18 +3389,26 @@ def _run_replay(specs, branch, register_rebuild, set_upstream, timed_out):
         return None, _sb_stderr(e), False
 
 
-def _pull_meets(specs, branch, refused=None):
-    """For each file an ignore rule hides at a path origin's <branch> changed since the local one left it, which the pull
-    --rebase of §6's rejected line writes over, specs_git_handoff.py's line for one (_keep_out): read in the checkout that
-    pull runs in, the worktree <refused> names or <specs>. None where git cannot read them."""
+# §6's reasons with which nothing says that this clone's ref of the branch is what origin rejected the push for: no fetch
+# of it was made since, or none that went through.
+_UNFETCHED = ("fetch-failed", "not-run", "timed-out", "session-mode")
+
+
+def _pull_meets(specs, branch, reason, refused=None):
+    """For each file an ignore rule hides in the way of a path origin's <branch> changed since the local one left it, which
+    the pull --rebase of §6's rejected line writes over, specs_git_handoff.py's line for one (_keep_out): read in the
+    checkout that pull runs in, the worktree <refused> names or <specs>. None where git cannot read them, and on a <reason>
+    of _UNFETCHED, whose pull brings commits this clone has not seen."""
+    if reason in _UNFETCHED:
+        return None
     root = refused["path"] if refused and refused.get("reason") == "checked-out" else specs
     try:
         paths = sb.nul_list(sb.git(root, "diff", "--name-only", "-z", "--no-renames",
                                    "refs/heads/%s...refs/remotes/origin/%s" % (branch, branch)))
         handoff = _load_module("specs_git_handoff")
-        hidden = handoff.ignored(_handoff_host(), root, paths)
+        hidden = handoff.in_the_way(_handoff_host(), root, paths)
         ctx = types.SimpleNamespace(lines=_load_module("specs_git_lines"), values={}, read_only=False, root=root)
-        return [handoff._keep_out(ctx, p, hidden[p], None if root is specs else root).text for p in paths if p in hidden]
+        return [handoff._keep_out(ctx, p, rule, None if root is specs else root).text for p, rule in hidden.items()]
     except (NotRun, OSError):
         return None
 
@@ -3412,7 +3422,7 @@ def _replay_facts(run, rec, cls, result, error, branch, standing, preflight):
          "default": rec.get("default"), "standing": standing, "register_rebuild": bool(rec.get("register_rebuild")),
          "error": error, "preflight": preflight}
     if cls["row"] == "rejected":
-        f["meets"] = _pull_meets(run["specs"], branch, (result or {}).get("refused"))
+        f["meets"] = _pull_meets(run["specs"], branch, cls["reason"], (result or {}).get("refused"))
     if cls["why"] == "refused":
         written = _record_refusal(run["specs"], branch)
         f.update(reason=_remote_refusal(_summary(result.get("porcelain"))), record=written["record"],
@@ -3598,8 +3608,8 @@ def _g1_fix_lists(specs, paths):
     what the index or HEAD knows once update-index has run, and names no folder, which the commit would try to read as a
     repository: a path neither holds -- the new name of a rename since deleted (RD), a staged file since deleted (AD) --
     is left out, and so is a file that became a folder, whose removal the commit carries with the files under it. Where a
-    submodule is new at its path, added or moved there, .gitmodules and each path a submodule has left are in neither
-    list, as it is: a commit of those alone would hold half of the change. Where HEAD or the index cannot be listed (no repository, say), every path but an embedded one is staged and committed."""
+    submodule is new at its path, added or moved there, .gitmodules, each path a submodule has left and each file that
+    stood under the new one are in neither list, as it is: a commit of those alone would hold half of the change. Where HEAD or the index cannot be listed (no repository, say), every path but an embedded one is staged and committed."""
     embedded = [p for p in paths if p.endswith("/")]
     rest = [p for p in paths if not p.endswith("/")]
     if not os.path.isdir(specs):
@@ -3612,8 +3622,10 @@ def _g1_fix_lists(specs, paths):
     entries = {p: mode for mode, _, p in (e.partition("\t") for e in sb.nul_list(index))}
     in_index = {p for p, mode in entries.items()
                 if not mode.startswith("160000 ")}
-    if any(p not in in_head and entries.get(p, "").startswith("160000 ") for p in rest):
-        rest = [p for p in rest if p != ".gitmodules" and (p in entries or not in_head.get(p, "").startswith("160000 "))]
+    new = [p for p in rest if entries.get(p, "").startswith("160000 ") and not in_head.get(p, "").startswith("160000 ")]
+    if new:
+        rest = [p for p in rest if p != ".gitmodules" and not p.startswith(tuple(n + "/" for n in new))
+                and (p in entries or not in_head.get(p, "").startswith("160000 "))]
     staged, committed = [], []
     for p in rest:
         full = os.path.join(os.fsencode(specs), os.fsencode(p))
@@ -4217,7 +4229,7 @@ def _push(run, branch, sync=None):
             _emit(run, _session_rejected_preflight(lines, branch, rec["default"], sync))
         else:
             _emit(run, _replay_line(lines, {"row": "rejected", "why": None, "reason": "session-mode"}, None,
-                                    dict(f, session_branch=sbranch, meets=_pull_meets(specs, branch))))
+                                    dict(f, session_branch=sbranch, meets=_pull_meets(specs, branch, "session-mode"))))
         return {"outcome": "unreplayed", "set_upstream": check["set_upstream"]}
     return {"outcome": p["outcome"], "set_upstream": check["set_upstream"]}
 

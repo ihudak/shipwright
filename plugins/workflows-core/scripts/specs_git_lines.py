@@ -368,6 +368,8 @@ T = {
     "pre.pull-failed": "Specs preflight: could not fast-forward <default> (<git's first error line>); the run goes on from it as it stands",
     # §3.4's, for row C's repair and branch-check too (submodules_line).
     "pre.submodules": "Submodules: what stands at <path list> is not the commit this checkout names for it, since no switch, pull, merge or replay this plugin makes updates a submodule. git -C \"<SPECS_PATH>\" submodule update --init --recursive --checkout -- <path list> does; it writes over a file an ignore rule hides in one, without a word, and moves one off a commit no branch there holds, so save such a file or commit first.",
+    # After it, or alone: a submodule the new commit does not hold, whose folder git leaves (submodules_named_after).
+    "pre.submodules.gone": "Submodules: a submodule still stands at <path list>, where this checkout holds none any more, since no switch, pull, merge or replay this plugin makes removes one. git status lists its folder as untracked: move it away, or remove it once nothing in it is wanted.",
     "pre.leave-failed": "Specs preflight: could not switch from merged <branch> to <default> (<git's first error line>)",
     # In these three, <the first line of its stderr> is the line the entry point's CLI prints on stderr:
     # specs-git: not run (<why>).
@@ -621,7 +623,7 @@ PH_T = {
     "rom.stop.not-done.bprime": "<command> did not read <path> from <branch> and did not go on: the phase that reads it did not start, and nothing was merged.",
     "rom.stop.if-ignored.bprime": "the next run of <command> stops here again, until <branch> holds what <default> changed in <path>.",
     "rom.stop.not-done.cprime": "<command> did not read <path> and did not go on: the phase that reads it did not start, and no switch or pull was offered, since git would refuse it or carry these files unsettled.",
-    "rom.stop.if-ignored.cprime": "the next run of <command> stops here again, until these files are committed, set aside or discarded.",
+    "rom.stop.if-ignored.cprime": "the next run of <command> stops here again, until none of these files stands in the way.",
     "rom.stop.not-done.cdoubleprime": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was committed, pushed or discarded.",
     "rom.stop.if-ignored.cdoubleprime": "the next run of <command> stops here again, until <path> here is <default-ref>'s copy.",
     "rom.stop.not-done.c": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was switched or pulled.",
@@ -784,7 +786,7 @@ PH_T = {
     "bc.switch.move": "the switch to <branch>",
     "bc.already": "Branch check: <branch> is checked out already, so nothing was switched",
     "bc.switch.ignored": "the switch to <branch> would write over a copy an ignore rule hides here, so nothing was switched:",
-    "bc.refused": "git would not switch to <branch> (<git's first line>), and nothing was moved or removed<: commit or remove what git names yourself, then re-run | ; re-run once the cause is fixed>.",
+    "bc.refused": "git would not switch to <branch> (<git's first line>), and nothing was moved or removed<: clear what git names out of the way yourself, committing nothing an ignore rule hides, then re-run | ; re-run once the cause is fixed>.",
     "bc.own.move": "the fast-forward of <branch> to origin's",
     "bc.switch.skipped": "<the switch to <branch> | the fast-forward of <branch> to origin's> was skipped (<the lift's line>), and nothing was moved or removed; re-run once the cause is fixed.",
     "bc.session-not-run": "Branch check: session-branch.py could not run (<the first line of its stderr>)",

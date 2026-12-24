@@ -739,7 +739,7 @@ given one, since a key two folders assert would stop the next run too.
   the falling-back half. The **gated — stopping** array would promise a refusal `/create-prd` does
   not make: on `absent` it names the file without reading it and goes on down its idea ladder,
   which is what the falling-back array's parenthetical and the declined outcome line both warn of.
-  Beside a finished PRD, where `<next>` is `/update-prd`, that array is the true one on every run: `/update-prd`
+  Beside a finished PRD, where `<next>` is `/update-prd`, the falling-back array is the true one on every run: `/update-prd`
   puts no gate on the brief, never stops on it, and reads it as the default branch holds it.
   **Save on a run that refined an `idea.md` the default branch already carries, where `<next>` is `/create-prd`** (Phase 0's *Refine
   the existing `idea.md`* path, tested by `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<its path>" 2>/dev/null`

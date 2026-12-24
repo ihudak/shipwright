@@ -3354,22 +3354,23 @@ def _pulled(root, seconds, name):
 def submodules_named(root, old, new):
     """What submodules_behind reads after a move of the checkout from commit <old> to <new>, or one that ends so: for each
     submodule <new> names otherwise than <old> does, whatever its `ignore` setting, (its path from the top level, where it
-    stands on disk, <new>'s commit of it, whether <old> names one there). Where submodule.recurse is set, git's own switch
+    stands on disk, <new>'s commit of it, None where <new> holds none, whether <old> names one there). Where submodule.recurse is set, git's own switch
     and pull bring them along. No switch, pull, merge or replay here does, and specs-git.py names them then
     (submodules_named_after): git writes over a file an ignore rule hides in one, and takes no option that keeps it."""
     raw = nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", "--ignore-submodules=none", old, new))
     top, out = text(git(root, "rev-parse", "--show-toplevel")), []
     for entry, p in zip(raw[::2], raw[1::2]):
         before, after, _, wanted = entry.split(" ")[:4]
-        if after == "160000":
-            out.append((p, os.path.join(top, p), wanted, before == ":160000"))
+        if "160000" in (before[1:], after):
+            out.append((p, os.path.join(top, p), wanted if after == "160000" else None, before == ":160000"))
     return out
 
 
 def submodules_behind(named):
-    """The paths of those of <named>, submodules_named's, that do not stand at the commit named for them, one whose own
-    cannot be read among them; not one <old> names too that nobody has checked out here. It raises nothing."""
-    out = []
+    """Two lists of paths of <named>, submodules_named's: those that do not stand at the commit named for them, one whose own
+    cannot be read among them, and not one <old> names too that nobody has checked out here; and those that still stand
+    where <new> holds none. It raises nothing."""
+    out, gone = [], []
     for p, there, wanted, known in named:
         if not os.path.lexists(os.path.join(there, ".git")):
             if not known:
@@ -3379,9 +3380,11 @@ def submodules_behind(named):
                 stands = rev(there, "HEAD")
             except NotRun:
                 stands = None
-            if stands != wanted:
+            if wanted is None:
+                gone.append(p)
+            elif stands != wanted:
                 out.append(p)
-    return out
+    return out, gone
 
 
 def _git_bounded(root, seconds, *args, bring=False, settings=()):

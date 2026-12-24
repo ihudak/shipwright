@@ -1755,8 +1755,8 @@
     "id": "rom_rom_d_remote_preferred",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            found.append(((not safe, where == \"gone\", only is None, local, name), (name if safe else None, where, full, commit, only is None)))",
-    "new": "            found.append(((not safe, where == \"gone\", only is None, name), (name if safe else None, where, full, commit, only is None)))",
+    "old": "            found.append(((not safe, where == \"gone\", only is None, not _own_prd(path, name), local, name), (name if safe else None, where, full, commit, only is None)))",
+    "new": "            found.append(((not safe, where == \"gone\", only is None, not _own_prd(path, name), name), (name if safe else None, where, full, commit, only is None)))",
     "fails": "rom_d_remote_preferred:"
   },
   {
@@ -3203,7 +3203,7 @@
     "id": "locate_loc_default_ignored",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        hidden = ignored(host, root, paths) if paths else {}",
+    "old": "        hidden = in_the_way(host, root, paths)",
     "new": "        hidden = {}",
     "fails": "loc_default_ignored:"
   },
@@ -5107,8 +5107,8 @@
     "id": "rom_ask_live_first",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            found.append(((not safe, where == \"gone\", only is None, local, name), (name if safe else None, where, full, commit, only is None)))",
-    "new": "            found.append(((not safe, only is None, local, name), (name if safe else None, where, full, commit, only is None)))",
+    "old": "            found.append(((not safe, where == \"gone\", only is None, not _own_prd(path, name), local, name), (name if safe else None, where, full, commit, only is None)))",
+    "new": "            found.append(((not safe, only is None, not _own_prd(path, name), local, name), (name if safe else None, where, full, commit, only is None)))",
     "fails": "rom_ask_live_first:"
   },
   {
@@ -5251,8 +5251,8 @@
     "id": "rom_shallow_order",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            found.append(((not safe, where == \"gone\", only is None, local, name), (name if safe else None, where, full, commit, only is None)))",
-    "new": "            found.append(((not safe, where == \"gone\", local, name), (name if safe else None, where, full, commit, only is None)))",
+    "old": "            found.append(((not safe, where == \"gone\", only is None, not _own_prd(path, name), local, name), (name if safe else None, where, full, commit, only is None)))",
+    "new": "            found.append(((not safe, where == \"gone\", not _own_prd(path, name), local, name), (name if safe else None, where, full, commit, only is None)))",
     "fails": "rom_shallow_order:"
   },
   {
@@ -5955,8 +5955,8 @@
     "id": "t_catch_up_submodule_said",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    if line and line not in (out.get(\"print\") or []):",
-    "new": "    if False:",
+    "old": "        if line and line not in (out.get(\"print\") or []):",
+    "new": "        if False:",
     "fails": "t_catch_up_submodule: hidden"
   },
   {
@@ -6091,8 +6091,8 @@
     "id": "t_catch_up_submodule_there",
     "group": "start",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            if stands != wanted:",
-    "new": "            if True:",
+    "old": "            elif stands != wanted:",
+    "new": "            else:",
     "fails": "t_catch_up_submodule: one that stands at the new commit"
   },
   {
@@ -6651,7 +6651,7 @@
     "id": "t_g1_submodule_half",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    if any(p not in in_head and entries.get(p, \"\").startswith(\"160000 \") for p in rest):",
+    "old": "    if new:",
     "new": "    if False:",
     "fails": "t_g1_submodule_half: moved"
   },
@@ -6659,7 +6659,7 @@
     "id": "t_g1_submodule_whole",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    if any(p not in in_head and entries.get(p, \"\").startswith(\"160000 \") for p in rest):",
+    "old": "    if new:",
     "new": "    if True:",
     "fails": "t_g1_submodule_half: removed"
   },
@@ -6683,15 +6683,15 @@
     "id": "rom_ignored_beside_wt",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        hidden = ignored(ctx.host, tree or ctx.root, [p for p in paths if p != ctx.path])",
-    "new": "        hidden = ignored(ctx.host, ctx.root, [p for p in paths if p != ctx.path])",
+    "old": "        hidden = in_the_way(ctx.host, tree or ctx.root, paths)",
+    "new": "        hidden = in_the_way(ctx.host, ctx.root, paths)",
     "fails": "rom_ignored_beside_d_wt:"
   },
   {
     "id": "r_rejected_meets",
     "group": "replay",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        f[\"meets\"] = _pull_meets(run[\"specs\"], branch, (result or {}).get(\"refused\"))",
+    "old": "        f[\"meets\"] = _pull_meets(run[\"specs\"], branch, cls[\"reason\"], (result or {}).get(\"refused\"))",
     "new": "        pass",
     "fails": "r_rejected_meets: named"
   },
@@ -6739,8 +6739,8 @@
     "id": "loc_path_own",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    own = ctx.path is not None and posixpath.basename(ctx.path) == \"prd.md\" and name.startswith(\"prd/\")",
-    "new": "    own = False",
+    "old": "    return path is not None and posixpath.basename(path) == \"prd.md\" and name.startswith(\"prd/\")",
+    "new": "    return False",
     "fails": "loc_path_own:"
   },
   {
@@ -6787,7 +6787,7 @@
     "id": "keep_out_cprime",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    files = [f for f in files if f not in hidden]",
+    "old": "    files = [f for f in files if f not in hidden and not any(h.startswith(f + \"/\") for h in hidden)]",
     "new": "    pass",
     "fails": "rom_ignored_beside_cdp:"
   },
@@ -6795,8 +6795,56 @@
     "id": "keep_out_locate_any",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                if p == ctx.path else _keep_out(ctx, p, hidden[p]).text for p in paths if p in hidden]",
-    "new": "                if True else _keep_out(ctx, p, hidden[p]).text for p in paths if p in hidden]",
+    "old": "                if p == ctx.path else _keep_out(ctx, p, hidden[p]).text for p in hidden]",
+    "new": "                if True else _keep_out(ctx, p, hidden[p]).text for p in hidden]",
     "fails": "loc_default_ignored: an ignored file"
+  },
+  {
+    "id": "rom_own_prd",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            found.append(((not safe, where == \"gone\", only is None, not _own_prd(path, name), local, name), (name if safe else None, where, full, commit, only is None)))",
+    "new": "            found.append(((not safe, where == \"gone\", only is None, local, name), (name if safe else None, where, full, commit, only is None)))",
+    "fails": "rom_own_prd:"
+  },
+  {
+    "id": "bc_ignored_shapes",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    met = {p for p in hidden if p in moves or p in needed or above(p) & moves}",
+    "new": "    met = {p for p in hidden if p in moves}",
+    "fails": "bc_ignored_shapes: --switch, a hidden file where the branch has a folder"
+  },
+  {
+    "id": "rom_ignored_beside_folder",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    files = [f for f in files if f not in hidden and not any(h.startswith(f + \"/\") for h in hidden)]",
+    "new": "    files = [f for f in files if f not in hidden]",
+    "fails": "rom_ignored_beside_folder:"
+  },
+  {
+    "id": "r_rejected_unread",
+    "group": "replay",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if reason in _UNFETCHED:",
+    "new": "    if False:",
+    "fails": "r_rejected_unread: fetch-failed"
+  },
+  {
+    "id": "t_submodule_gone",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    for line in (submodules_line(specs, left), lines.fill(\"pre.submodules.gone\", {\"<path list>\": lines.shown_list(gone)}) if gone else None):",
+    "new": "    for line in (submodules_line(specs, left),):",
+    "fails": "t_submodule_gone: left and named"
+  },
+  {
+    "id": "rr_submodule_aside",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if dirty & moves:  # a submodule that stands at another commit stops no switch and no pull, which leave it as it is",
+    "new": "    if False:",
+    "fails": "rr_submodule_aside: the repair is offered"
   }
 ]
