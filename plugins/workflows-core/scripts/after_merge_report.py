@@ -54,22 +54,24 @@ UNBLOCK = {"put them aside, or commit them on another branch":
 LOOK = "put right what the line on %s names"
 # Where a merge request that git does not show allows the delete of its branch: one that merged can have dropped a commit.
 SAFE = "merged with all your commits, or was closed and you no longer need them"
-# The commands that the report may name, each with what must stand before it: a closed list. The report names no other, since
-# none may delete, move or overwrite: what a command does is settled when it is typed, and no line knows what the user has
-# done by then. So it says what stands where, and the next run, which judges anew, does the work. Two take something, and say
-# what in the words before them: worktree remove, only for one that is not there, and submodule deinit. reset touches no file:
-# it takes back what git staged of one before it broke a move off. The last is no command to type but a call of the run's own,
-# named in the reason why it failed.
+# The commands that the report may name, git's, gh's or any other, each with what must stand before it: a closed list. The
+# report names no other, since none may delete, move or overwrite: what a command does is settled when it is typed, and no line
+# knows what the user has done by then. So it says what stands where, and the next run, which judges anew, does the work. Two
+# take something, and say what in the words before them: worktree remove, only for one that is not there, and submodule deinit.
+# reset touches no file: it takes back what git staged of one before it broke a move off. The last is no command to type but a
+# call of the run's own, named in the reason why it failed.
 _WORD = r"""(?:[^\s'"()]|'[^']*'|"[^"]*")+"""
 FORMS = [re.compile(form.replace("AT", "git -C " + _WORD).replace("WORD", _WORD)) for form in (
     r"AT status(?: -u)?(?![\w-])", r"git status(?![\w-])", r"AT log -p --cc WORD(?: --not [0-9a-f]{12})?",
-    r"AT log -p --output=/dev/null WORD", r"AT worktree repair <where it is now>",
+    r"AT log -p --output=/dev/null WORD", r"AT worktree repair(?: <where it is now>)?(?=[,;.]|$)",
     r"git still has what was staged there, its commits on no branch and its submodules' commits: if you need none of that, run "
     r"(?:AT worktree unlock WORD, since it is locked, and then )?AT worktree remove WORD",
-    r"save what you need of it, the files git ignores there too.*?, then run AT submodule deinit -- WORD",
+    r"save what you need of it, the files git ignores there too(?:(?!\bgit -|\bgit [a-z-]+ -).)*?, then run AT submodule deinit -- "
+    r"WORD",
     r"Put each back with AT reset -- <file>, which touches no file, only what is staged of that one",
     r"AT remote set-head origin -a", r"AT config --remove-section branch\.WORD", r"gh auth status",
-    r"git [a-z-]+[^;()]*?(?: exited \d+|, which runs the filter that applies to it, could not store it)?: (?:fatal|error): ")]
+    r"git [a-z][a-z-]*(?:(?!\bgit )[^;()])*?(?: exited \d+|, which runs the filter that applies to it, could not store it)?: "
+    r"(?:fatal|error): ")]
 # What a command writes behind the next step of its pointer: each value next-phase-offer's table gives <merge-clause>, word for
 # word, and what shows that all it waits for has happened: OWN, the merge of the request its own run opened; BROUGHT, only that
 # the default branch has the pointer with work, since a run that wrote this one pushed nothing, so that a request of that branch
@@ -220,14 +222,13 @@ def _before_leaving(item, got):
 def _look(item, got, gone):
     """Why the branch stays though git, or the hosting service, shows it merged, and the commits to read before it goes: an
     amended one looks no other than one that was dropped in review, and one that was taken back is no work of the sum."""
-    (n, alone), default, branch, ahead = got["look"], item["default"], item["branch"], got["ahead"]
+    (n, alone), default, branch = got["look"], item["default"], item["branch"]
     host, them = item["evidence"] == "host" and not got["replaced"], "it" if n == 1 else "them"
-    why = "its pull request got other commits before it merged" if got["replaced"] else \
-        "git shows it merged but would not delete it" if not host else "%d later commit%s on it, which%s nothing that %s lacks" % (
-            n, *(("", " changes") if n == 1 else ("s", " together change")), default)
-    if ahead:
-        why += ", and %d commit%s here %s not on %s as you pushed %s" % (
-            ahead, *(("", "is") if ahead == 1 else ("s", "are")), default, them)
+    why = "%d later commit%s on it, which%s nothing that %s lacks" % (
+        n, *(("", " changes") if n == 1 else ("s", " together change")), default) if host else "%s, and %d commit%s here %s not on " \
+        "%s %s" % ("its pull request got other commits before it merged" if got["replaced"] else
+                   "git shows it merged but would not delete it", n, *(("", "is") if n == 1 else ("s", "are")), default,
+                   "as you pushed " + them if got["ahead"] else "by name")
     if alone:
         why += ". No other branch or tag holds %s" % (them if alone == n else "%d of them" % alone)
     return "%s. Look at %s: git -C %s log -p --cc %s..%s%s \u2014 %s" % (
@@ -374,7 +375,7 @@ def _held(plan):
     if not entries or not all(e and e["stopped"] for e in entries):
         return None
     way, there = entries[0]["way"], entries[0]["default_at"]
-    return "%s, then run %s again" % (way if there or way.startswith("run git ") else UNBLOCK.get(way, LOOK) % short(
+    return "%s, then run %s again" % (way if there or way.startswith(("run git ", "use ")) else UNBLOCK.get(way, LOOK) % short(
         entries[0]["repo_path"]), _command(plan))
 
 

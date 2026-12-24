@@ -107,8 +107,8 @@ def _core():
 
 
 # What git prints on failing: its own messages, a ref it could not push, and, under one of them, a file's name on a tab and
-# the sentences that end a refusal.
-_GITS = re.compile(r"(?:fatal|error|warning): |\s*! \[|\t|Please |and the repository exists|Aborting$")
+# the sentences that end a refusal. Behind a tab it names a command to type too, which is left out.
+_GITS = re.compile(r"(?:fatal|error|warning): |\s*! \[|\t(?!git )|Please |and the repository exists|Aborting$")
 # Two messages that name a command of the user's, beside those that session-branch.py's without_commands knows.
 _NAMED = re.compile(r"((?:credential helper|askpass response from) )'[^\n]*'")
 

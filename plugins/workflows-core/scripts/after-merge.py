@@ -192,8 +192,8 @@ Where git alone answered, one goes only where the default branch holds its lines
 unless origin's default branch holds each of its commits: a patch id, by which git can call it merged, skips blanks. A closed
 item with a null pr, or on a GitLab, keeps its record where the branch stands here again.
 A merged branch's record goes once the branch is deleted, is not here, or is kept for commits neither of the two holds,
-save where it is checked out: then the user reads its commits after the next run. Where the line lets them remove the
-worktree that the record names, the record goes on to the checkout that stays, so that the next run starts from there.
+save where the user is to read its commits first and it is checked out: that takes a later run. Where the line lets them
+remove the worktree at hand, each record that names it goes on to another that is here, and the next run starts from there.
 With a branch that is deleted or not here goes its tracking ref, where origin had no such branch when check asked and the
 merged head or origin's default branch holds the ref's commit.
 In the specs repository session files (specs-repo-git §2.1) are no uncommitted changes: the switch carries them, and in
@@ -1119,14 +1119,14 @@ def _planned(sg, op, item):
 
 
 def _still_recorded(op, item):
-    """Whether <item>'s record stands as check read it, pr and url aside, which check fills in; False where it has none
-    or the file is gone. ValueError where that path holds anything else, such as the record of a later push."""
+    """<item>'s record, where it stands as check read it, pr and url aside, which check fills in; None where it has none or
+    the file is gone. ValueError where that path holds anything else, such as the record of a later push."""
     if item["path"] is None or not os.path.lexists(item["path"]):
-        return False
+        return None
     rec = next((r for r in op.read_all()[0] if r["path"] == item["path"]), None)
     if rec is None or any(rec[f] != item[f] for f in op.FIELDS if f not in ("pr", "url")):
         raise ValueError("its record is not the one that was checked")
-    return True
+    return rec
 
 
 def _said(sg, r):
@@ -1292,16 +1292,20 @@ def _one(a, b):
 
 
 def _worktrees(sg, root):
-    """[{path, branch (its full ref, or None), locked, own, gone, taken}] of the worktrees of <root>'s repository, as git
-    lists them, the main one first, by its git directory where that stands elsewhere, as a submodule's does. <own> is the
-    checkout at <root>, wherever git takes it to stand. A linked one is there where the .git at its path and git's entry for
-    it lead to one another; else it is <gone>, deleted or moved, though git goes on refusing to switch to its branch, and
-    <taken> says whether anything stands at its path, a new clone or another worktree, say. Nothing here goes into that."""
+    """[{path, branch (its full ref, or None), locked, own, state}] of the worktrees of <root>'s repository, as git lists
+    them, the main one first, by its git directory where that stands elsewhere, as a submodule's does. <own> is the checkout
+    at <root>, wherever git takes it to stand. A linked one is here, its state None, where the .git at its path and git's
+    entry for it lead to one another, and where that cannot be read. Else git goes on refusing to switch to its branch, and
+    nothing here goes into what stands there. Its state is then
+      gone    nothing stands at its path: it was deleted or moved, or this repository was, with relative links
+      moved   its .git leads to where this repository stood once, and our entry of that name leads to it
+      other   its .git and an entry of another repository lead to one another, most often of the one this was copied from
+      taken   anything else, such as a new clone or another worktree of this repository"""
     out, common = [], _common(sg, root)
     for field in sg.sb.nul_list(sg.sb.git(root, "worktree", "list", "--porcelain", "-z")):
         name, _, value = field.partition(" ")
         if name == "worktree":
-            out.append({"path": value, "branch": None, "locked": False, "own": False, "gone": False, "taken": False})
+            out.append({"path": value, "branch": None, "locked": False, "own": False, "state": None})
         elif name in ("branch", "locked"):
             out[-1][name] = value if name == "branch" else True
 
@@ -1310,16 +1314,23 @@ def _worktrees(sg, root):
         return sum(y["path"] == x["path"] for y in out) == 1 or x["branch"] == (sg.sb.text(sg.sb.git(
             root, "symbolic-ref", "-q", "worktrees/%s/HEAD" % os.path.basename(entry), check=False)) or None)
 
+    def state(x):
+        file, ours = os.path.join(x["path"], ".git"), os.path.join(common, "worktrees")
+        entry = _leads(file, "gitdir: ") or ""
+        led = lambda entry: _one(_leads(os.path.join(entry, "gitdir")) or "", file)
+        if entry and led(entry):
+            return "other" if not _one(os.path.dirname(entry), ours) else None if is_of(x, entry) else "taken"
+        if entry and not os.path.lexists(entry) and led(os.path.join(ours, os.path.basename(entry))) and is_of(x, entry):
+            return "moved"
+        return "taken" if os.path.lexists(x["path"]) else "gone"
+
     for x in out[1:]:
-        file = os.path.join(x["path"], ".git")
-        entry = _leads(file, "gitdir: ")
-        x["gone"] = not (entry and _one(os.path.dirname(entry), os.path.join(common, "worktrees")) and _one(
-            _leads(os.path.join(entry, "gitdir")) or "", file) and is_of(x, entry))
-        x["taken"] = x["gone"] and os.path.lexists(x["path"])
+        with contextlib.suppress(PermissionError):
+            x["state"] = state(x)
     mine = os.path.realpath(sg.sb.text(sg.sb.git(root, "rev-parse", "--absolute-git-dir")))
     at = None if mine == common else os.path.realpath(os.path.dirname(_leads(os.path.join(mine, "gitdir")) or ""))
     for x in out[:1] if at is None else [x for x in out[1:] if os.path.realpath(x["path"]) == at and is_of(x, mine)][:1]:
-        x.update(path=root, own=True, gone=False, taken=False)
+        x.update(path=root, own=True, state=None)
     if not out[0]["own"] and not os.path.lexists(os.path.join(out[0]["path"], ".git")):
         out[0]["path"] = os.path.normpath(os.path.join(out[0]["path"], sg.sb.config(root, "core.worktree") or ""))
     return out
@@ -1330,31 +1341,44 @@ def _elsewhere(listed, branch):
     return next((x for x in listed if x["branch"] == "refs/heads/" + branch and not x["own"]), None)
 
 
+STATES = {"gone": "which is not here", "taken": "which is not here", "moved": "which looks for this repository at its old place",
+          "other": "which is another repository's worktree, most often of the one that this was copied from"}
+
+
 def _not_here(root, listed, tree):
-    """What to do about <tree>, one of <listed>, _worktrees', that is gone. From a container one that stands outside it looks
-    the same, so each step has its if. git worktree prune would drop each that is not here, and repair would lead whatever
-    stands at the path of one to that one's entry: so nothing is named while anything stands at any such path."""
+    """What to do about <tree>, one of <listed>, _worktrees', that has a state. From a container one that stands outside it
+    looks gone, so each step has its if. git worktree prune would drop each that is gone; and repair, whatever path it is
+    given, leads each .git that stands at a listed path to our entry. That is right for one that is moved, and takes a live
+    worktree from its own repository where another is, so it is named beside none of these."""
     words, git = _ar(), "git -C %s worktree " % _ar().word(root)
-    taken = [words.short(x["path"]) for x in listed if x["taken"]]
-    if taken:
-        return "move what stands at %s to another place, since it is not the worktree that git lists there" % words._and(taken)
-    repair = "if you moved it, run %srepair <where it is now>" % git
+    at = lambda state: words._and(words.short(x["path"]) for x in listed if x["state"] == state)
+    if tree["state"] == "other":
+        return "use the repository that %s was copied from, or a new clone, in its place" % words.short(root)
+    if at("taken"):
+        return "move what stands at %s to another place, since it is not the worktree that git lists there" % at("taken")
+    if at("moved") and not at("other"):
+        return "run %srepair" % git
+    if tree["state"] == "moved":
+        return "take %s off git's list first, another repository's worktree, since git's repair would write into it too" % at("other")
+    repair = "if it was moved, or this repository was, run %srepair <where it is now>; " % git if not at("other") else ""
     if sum(x["path"] == tree["path"] for x in listed) > 1:
-        return repair + "; if you deleted it, first run that for the other one that git lists at that path"
-    return "%s; if you deleted it, git still has what was staged there, its commits on no branch and its submodules' commits: if " \
+        return repair + "if you deleted it, first run that for the other one that git lists at that path"
+    return "%sif you deleted it, git still has what was staged there, its commits on no branch and its submodules' commits: if " \
            "you need none of that, run %s%sremove %s" % (
                repair, "%sunlock %s, since it is locked, and then " % (git, words.word(tree["path"])) if tree["locked"] else "",
                git, words.word(tree["path"]))
 
 
-GOES = "with it go the files git ignores there, what git status does not show and what was committed there on no branch"
+GOES = "with it go the files git ignores there, what git status does not show, what was committed there on no branch and, where " \
+       "it has submodules, all that is in it, their repositories too"
 
 
 def _held_there(root, listed, tree):
     """That <tree>, one of <listed>, _worktrees', has the branch, and what to do so that a later run can delete it."""
-    if tree["gone"]:
-        return "git still lists a worktree for it at %s, which is not here: %s; then run this command again" % (
-            tree["path"], _not_here(root, listed, tree))
+    if tree["state"]:
+        return "git still lists a worktree for it at %s, %s: %s" % (
+            tree["path"], STATES[tree["state"]], "nothing there is to be moved, and git keeps the branch as long as it lists that one"
+            if tree["state"] == "other" else _not_here(root, listed, tree) + "; then run this command again")
     return "it is checked out at %s: once it no longer is, run this command again%s" % (
         tree["path"], ". If you remove that worktree, " + GOES if tree is not listed[0] else "")
 
@@ -1818,11 +1842,11 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
     to = new if new and (old is None or sg.sb.is_ancestor(root, old, new)) else old
     if other:  # git refuses the switch, now and in any later run, so it is not tried
         entry["stayed"] = "%s is checked out in another worktree, %s%s" % (
-            at["default"], other["path"], ", which is not here" * other["gone"])
-        entry["way"] = _not_here(root, listed, other) if other["gone"] else (
+            at["default"], other["path"], ", " + STATES[other["state"]] if other["state"] else "")
+        entry["way"] = _not_here(root, listed, other) if other["state"] else (
             "take %s off %s" % (at["default"], _ar().short(other["path"])) if listed[0]["own"] else
             "take %s off %s, or remove that worktree, though %s" % (head, _ar().short(root), GOES))
-        entry["default_at"] = None if other["gone"] else other["path"]
+        entry["default_at"] = None if other["state"] else other["path"]
         return False
     if to and to != was:
         stuck = _in_the_way(sg, root, to, at["default"])
@@ -1887,9 +1911,9 @@ def _untrack(sg, root, item):
         sg.sb.git(root, "update-ref", "-d", ref, tip, check=False)
 
 
-def _settle_repo(sg, op, root, specs, items, seen):
+def _settle_repo(sg, op, root, specs, items, seen, known):
     """settle's entry for the checkout at <root>, whose merged and closed items are <items>, all with one default, which
-    origin had at <seen>."""
+    origin had at <seen>; <known> are all of the plan's."""
     entry = {"repo_path": items[0]["repo_path"], "kind": "specs" if specs else items[0]["kind"], "switched": False,
              "stayed": None, "stopped": False, "way": None, "default_at": None, "pulled": None, "pull_error": None,
              "notes": [], "branches": []}
@@ -1936,22 +1960,35 @@ def _settle_repo(sg, op, root, specs, items, seen):
         try:
             got["record"] = "kept" if item["path"] and os.path.lexists(item["path"]) else None
             listed = _worktrees(sg, root) if got["kept"] else []
-            held = next((x for x in listed if x["branch"] == "refs/heads/" + item["branch"]), None)
-            got["at"] = held and held["path"]
+            held = next((x for x in listed if x["branch"] == "refs/heads/" + item["branch"] and x["state"] != "other"), None)
+            got["at"] = held and held["path"]  # no later run finds another repository's gone
             if held and held["own"] and not _elsewhere(listed, at["default"]):
                 got["first"] = _on_the_way_off(sg, root, at)
             got["held"] = _held_there(root, listed, held) if held else None
-            waits = bool(got["look"] and got["at"])  # for the run after this one, which has to find the branch again
-            if done and not waits and _still_recorded(op, item):
+            # A branch to look at that is checked out waits for the run after this one, which has to find it again.
+            if done and not (got["look"] and got["at"]) and _still_recorded(op, item):
                 op.remove(item["path"])
                 got["record"] = "removed"
-            elif got["record"] and (waits or entry["default_at"]) and not listed[0]["own"]:
-                stays = entry["default_at"] or listed[0]["path"]  # since the line lets the user remove this worktree
-                if os.path.lexists(os.path.join(stays, ".git")) and _still_recorded(op, item):
-                    op.write(dict({field: item[field] for field in op.FIELDS}, repo_path=stays))
         except Exception as e:
             entry["notes"].append("the record of %s was not removed: %s" % (item["branch"], _reason(e)))
+    if entry["default_at"] or any(got["look"] and got["at"] for got in entry["branches"]):
+        _go_on(sg, op, root, known, entry["notes"])
     return entry
+
+
+def _go_on(sg, op, root, known, notes):
+    """Where the report lets the user remove the linked worktree at <root>: the record of each of <known> that names it names
+    another worktree now that is here, so that the next run starts from there."""
+    try:
+        listed = _worktrees(sg, root)
+        stays = None if listed[0]["own"] else next((x["path"] for x in listed if not (x["own"] or x["state"])
+                                                    and os.path.lexists(os.path.join(x["path"], ".git"))), None)
+        for item in known if stays else ():
+            rec = _still_recorded(op, item) if item.get("path") and os.path.realpath(item["repo_path"]) == root else None
+            if rec:
+                op.write(dict({field: rec[field] for field in op.FIELDS}, repo_path=stays))
+    except Exception as e:
+        notes.append("a record goes on naming %s: %s" % (_ar().short(root), _reason(e)))
 
 
 def _settled(sg, op, plan):
@@ -1987,7 +2024,7 @@ def _settled(sg, op, plan):
             skipped += [{"path": item["path"], "reason": "%s in %s: %s" % (item["branch"], item["repo_path"], _reason(e))}
                         for item in members]
             continue
-        repos.append(_settle_repo(sg, op, root, is_specs, members, seen))
+        repos.append(_settle_repo(sg, op, root, is_specs, members, seen, plan["items"]))
     return {"repos": repos, "skipped": skipped}
 
 
@@ -2760,12 +2797,13 @@ GIT_NAMES = set()  # git's own commands, as git lists them
 
 
 def _off_list(line):
-    """The commands of git's and gh's that <line> names and after_merge_report.py's FORMS do not have."""
+    """The commands that <line> names, git's, gh's and glab's, rm and mv, and after_merge_report.py's FORMS do not have."""
     if not GIT_NAMES:
         GIT_NAMES.update(subprocess.run(["git", "--list-cmds=main"], check=True, capture_output=True, text=True).stdout.split())
     for form in _ar().FORMS:
         line = form.sub(" ", line)
-    return [x[0] for x in re.finditer(r"\b(?:git((?: -[cC] \S+| --?[\w=./-]+)*) ([a-z][\w-]*)|gh (?:api|auth|issue|pr|release|repo|run|workflow)\b[^,;]*)", line)
+    return [x[0] for x in re.finditer(r"\b(?:git((?: -[cC] \S+| --?[\w=./-]+)*) ([a-z][\w-]*)|(?:glab|rm|mv) [\w~/'-]+|"
+                                      r"gh (?:api|auth|issue|pr|release|repo|run|workflow)\b[^,;]*)", line)
             if x[1] or x[2] is None or x[2] in GIT_NAMES]
 
 
@@ -5040,7 +5078,8 @@ def group_settle(tmp):
 
     # A branch made in a linked worktree, the main checkout on the default branch: no run there can ever switch to it. So the
     # report says what to do, and the record goes on to the checkout that stays, from which the next run deletes the branch.
-    goes = "with it go the files git ignores there, what git status does not show and what was committed there on no branch"
+    goes = "with it go the files git ignores there, what git status does not show, what was committed there on no branch and, " \
+        "where it has submodules, all that is in it, their repositories too"
     for name, start, off in (("linked", "tree", ("worktree", "remove", "TREE")), ("linked2", "tree", None),
                              ("linked3", "repo", ("worktree", "remove", "TREE"))):
         repo, head = _merged(tmp, name)
@@ -5075,6 +5114,42 @@ def group_settle(tmp):
         check("#7  merged \u2014 deleted " + FEAT in report and "~/%s \u2014 on main, up to date" % name in report, "and the next "
               "run deletes the branch itself, %s: %s" % ("the worktree removed" if off else "on another branch there", report))
         _same((_out(tmp, repo, "branch", "--list", FEAT), at), ("", None), "which is gone, its record too")
+
+    # Each record that names the worktree goes on, whatever became of its branch or its request.
+    second = "feat/A-2-y"
+    for name, state in (("both", "MERGED"), ("waits", "OPEN")):
+        repo, head = _merged(tmp, name)
+        _git(tmp, repo, "checkout", "-q", "main")
+        tree = repo + "-3"
+        _git(tmp, repo, "worktree", "add", "-q", tree, FEAT)
+        shutil.rmtree(_op().folder(), ignore_errors=True)
+        for pr, branch in ((7, FEAT), (8, second)):
+            _op().write(_rec(repo_path=tree, slug="acme/" + name, branch=branch, pr=pr, url=URL % (name, pr), head=head))
+        _gh_says(tmp, _pr(7, FEAT, repo=name, headRefOid=head), _pr(8, second, state, repo=name, headRefOid=head))
+        report, _ = run()
+        _same((sorted((r["branch"], r["repo_path"]) for r in _op().read_all()[0]), "removed: " in report), (
+            [(FEAT, repo), (second, repo)], False), "two pushed from one worktree, the second %s: %s" % (
+                state.lower(), report))
+        _git(tmp, repo, "worktree", "remove", tree)
+        report, _ = run()
+        check("deleted " + FEAT in report and "Not here" not in report, "and the next run finds them: " + report)
+    # A bare repository, which holds no checkout, with a worktree of each branch.
+    repo, head = _merged(tmp, "hull")
+    url, bare = _out(tmp, repo, "remote", "get-url", "origin"), os.path.join(tmp, "hull-bare")
+    _git(tmp, tmp, "clone", "-q", "--bare", url, bare)
+    _git(tmp, bare, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+    _git(tmp, bare, "fetch", "-q", "origin")
+    _git(tmp, bare, "remote", "set-head", "origin", "main")
+    for end, branch in (("-m", "main"), ("-f", FEAT)):
+        _git(tmp, bare, "worktree", "add", "-q", bare + end, branch)
+    _git(tmp, bare + "-f", "commit", "-q", "--allow-empty", "-m", "nothing")  # which keeps the branch for a look
+    shutil.rmtree(_op().folder(), ignore_errors=True)
+    _op().write(_rec(repo_path=bare + "-f", slug="acme/hull", pr=7, url=URL % ("hull", 7), head=head))
+    _gh_says(tmp, _pr(7, FEAT, repo="hull", headRefOid=head))
+    report, at = run()
+    check("Look at it: git -C " in report and at == bare + "-m", "the record goes on to a worktree that is one, not to the bare "
+          "repository: %s, %s" % (at, report))
+    shutil.rmtree(_op().folder(), ignore_errors=True)
 
     _submodules_kept(tmp, settle)
     repo, head = _merged(tmp, "mainaway")
@@ -6755,7 +6830,7 @@ def group_settle_gone(tmp):
     def follow(said, tree, moved):
         """What <said> says to do about one that was <moved>, or else deleted, done as printed."""
         end = re.search(r"%s, run (.*?)(?:; if you|; then|, then run|$)" % (
-            "if you moved it" if moved else "if you need none of that"), said)
+            "if it was moved, or this repository was" if moved else "if you need none of that"), said)
         for command in end[1].replace("<where it is now>", shlex.quote(tree + "-moved")).split(", since it is locked, and then "):
             subprocess.run(["sh", "-ec", command], check=True, capture_output=True, env=_env(tmp))
 
@@ -6777,7 +6852,7 @@ def group_settle_gone(tmp):
                 item = _planning(repo, head, loose=False)
                 _settle(tmp, item, said=said)
                 line, at = next(x for x in said if "kept " + FEAT in x), "~/" + os.path.basename(tree)
-                check("git still lists a worktree for it at %s, which is not here: if you moved it, run " % at in line
+                check("git still lists a worktree for it at %s, which is not here: if it was moved, or this repository was, run " % at in line
                       and "; if you deleted it, git still has what was staged there, its commits on no branch and its submodules' "
                       "commits: if you need none of that, run " in line
                       and line.endswith("; then run this command again") and ("unlock " + at in line) == locked
@@ -6883,7 +6958,7 @@ def group_settle_gone(tmp):
 
     # A listed worktree is there only where the .git at its path and git's own entry for it lead to one another.
     def listed(at):
-        return [(os.path.basename(x["path"]), (x["branch"] or "").rpartition("/")[2], x["gone"], x["taken"], x["own"])
+        return [(os.path.basename(x["path"]), (x["branch"] or "").rpartition("/")[2], x["state"], x["own"])
                 for x in _call(tmp, "m._worktrees(sg, %r)" % at)]
 
     def three(name, *how):
@@ -6898,7 +6973,7 @@ def group_settle_gone(tmp):
     for name, how in (("plain", ()), ("relative", ("-c", "worktree.useRelativePaths=true"))):
         repo, _ = three(name, *how)
         for at, own in ((repo, 0), (repo + "-m", 1), (repo + "-f", 2)):
-            _same(listed(at), [(name + end, branch, False, False, n == own) for n, end, branch in (
+            _same(listed(at), [(name + end, branch, None, n == own) for n, end, branch in (
                 (0, "", ""), (2, "-f", short), (1, "-m", "main"))], "%s: all three are here, and one of them is the checkout itself" % name)
     away = os.path.join(tmp, "through")
     os.symlink(tmp, away)
@@ -6945,10 +7020,10 @@ def group_settle_gone(tmp):
         if right:  # as git does by itself, once a day
             _write(os.path.join(_out(tmp, repo + "-m", "rev-parse", "--absolute-git-dir"), "gitdir"), repo + "-m/.git\n")
         name, f = os.path.basename(repo), "-m" if right else "-f"
-        _same(sorted(listed(repo)), sorted([(name, "", False, False, True), (name + "-m", "main", True, True, False),
-                                            (name + f, short, not right, False, False)]), "swap, %s: which stands there is told by "
+        _same({x[1]: x for x in listed(repo)}, {"": (name, "", None, True), "main": (name + "-m", "main", "taken", False), short: (
+            name + f, short, None if right else "gone", False)}, "swap, %s: which stands there is told by "
               "git's entry, not by the path" % right)
-        _same([x for x in listed(repo + "-m") if x[4]], [(name + "-m", short, False, False, True)], "and seen from there it is "
+        _same([x for x in listed(repo + "-m") if x[3]], [(name + "-m", short, None, True)], "and seen from there it is "
               "the checkout itself")
         said = []
         _settle(tmp, _planning(repo, head, loose=False), said=said)
@@ -6962,13 +7037,101 @@ def group_settle_gone(tmp):
     said = []
     _settle(tmp, _planning(repo, head, loose=False), said=said)
     line = next(x for x in said if "kept " + FEAT in x)
-    check("worktree remove" not in line and "if you moved it, run git -C ~/swap1 worktree repair <where it is now>; if you deleted "
-          "it, first run that for the other one that git lists at that path; then run this command again" in line, "of two at one "
-          "path none is named for removal: " + line)
+    check("worktree remove" not in line and "if it was moved, or this repository was, run git -C ~/swap1 worktree repair <where it "
+          "is now>; if you deleted it, first run that for the other one that git lists at that path; then run this command again"
+          in line, "of two at one path none is named for removal: " + line)
     _git(tmp, repo, "worktree", "repair", repo + "-x")
-    _same((_out(tmp, repo + "-x", "branch", "--show-current"), _out(tmp, repo + "-x", "show", ":staged.txt"), sorted(listed(repo))), (
-        FEAT, "mine", sorted([("swap1", "", False, False, True), ("swap1-m", "main", True, False, False),
-                              ("swap1-x", short, False, False, False)])), "and with that done each has a path of its own")
+    _same((_out(tmp, repo + "-x", "branch", "--show-current"), _out(tmp, repo + "-x", "show", ":staged.txt"), listed(repo)), (
+        FEAT, "mine", [("swap1", "", None, True), ("swap1-m", "main", "gone", False), ("swap1-x", short, None, False)]), "and with "
+        "that done each has a path of its own")
+
+    # The repository's own folder moved, or copied: the linked worktrees stand where they stood, and are live.
+    def lines(root, head, slug):
+        said = []
+        _settle(tmp, _planning(root, head, slug="acme/" + slug, loose=False), said=said)
+        text = "\n".join(said)
+        return text, next((x for x in said if "kept " + FEAT in x), "")
+
+    def standing(repo, *ends):
+        """What each of these worktrees holds: where its .git leads, its branch, what is staged there alone."""
+        return [(_read(repo + end, ".git"), _out(tmp, repo + end, "status", "--porcelain", "-b"), _out(
+            tmp, repo + end, "show", ":staged.txt")) for end in ends]
+
+    def staged(name, ends, *how):
+        repo, head = three(name, *how)
+        for end in ends:
+            _write(os.path.join(repo + end, "staged.txt"), "mine\n")
+            _git(tmp, repo + end, "add", "staged.txt")
+        os.mkdir(os.path.join(tmp, name + "-new"))
+        return repo, head, os.path.join(tmp, name + "-new", "api")  # a folder further down, which a relative link tells
+
+    false = ("move what stands", "if you deleted", "worktree remove", "not the worktree")
+    for name, how in (("shift", ()), ("slide", ("-c", "worktree.useRelativePaths=true"))):
+        repo, head, new = staged(name, ("-m", "-f"), *how)
+        os.rename(repo, new)
+        text, line = lines(new, head, name)
+        if _read(repo + "-f", ".git").startswith("gitdir: /"):  # as before git 2.48 it always is
+            check("~/%s-f, which looks for this repository at its old place: run git -C ~/%s-new/api worktree repair; then run "
+                  "this command again" % (name, name) in line and not any(x in text for x in false), "moved: the worktree is no other, "
+                  "and one command puts it right: " + line)
+            subprocess.run(["sh", "-ec", re.search(r"run (git -C .*? worktree repair);", line)[1]], check=True, env=_env(tmp),
+                           capture_output=True)
+        else:  # git lists them where they never stood
+            check("which is not here: if it was moved, or this repository was, run git -C ~/%s-new/api worktree repair <where it is now>;"
+                  % name in line, "moved, with relative lines: the command that finds it is there: " + line)
+            _git(tmp, new, "worktree", "repair", repo + "-m", repo + "-f")
+        _same(([x[2:] for x in listed(new)], [x[1:] for x in standing(repo, "-m", "-f")]), (
+            [(None, True), (None, False), (None, False)], [("## main\nA  staged.txt", "mine"), (
+                "## %s\nA  staged.txt" % FEAT, "mine")]), name + ": after which each is here, with what was staged in it")
+        check("it is checked out at ~/%s-f: once" % name in lines(new, head, name)[1], "and the next run goes on")
+    # Beside one that was deleted: the live one is not offered as gone, nor the other way round.
+    for end in ("-m", "-f"):
+        repo, head, new = staged("beside" + end, ("-m", "-f"))
+        shutil.rmtree(repo + end)
+        os.rename(repo, new)
+        text, line = lines(new, head, "beside" + end)
+        check("run git -C ~/beside%s-new/api worktree repair; then" % end in line and not any(x in text for x in false), "with %s deleted "
+              "first the same, and nothing else: %s" % (end, line))
+    # main in a linked worktree, where no switch can be made.
+    for copied in (False, True):
+        name = "far%d" % copied
+        repo, head = _merged(tmp, name)
+        _git(tmp, repo, "worktree", "add", "-q", repo + "-m", "main")
+        new = repo + "-new"
+        shutil.copytree(repo, new, symlinks=True) if copied else os.rename(repo, new)
+        text = lines(new, head, name)[0]
+        check(("Next: use the repository that ~/%s-new was copied from, or a new clone, in its place, then run " if copied else
+               "Next: run git -C ~/%s-new worktree repair, then run ") % name in text and not any(x in text for x in false),
+              "%s, main in a linked worktree: %s" % ("copied" if copied else "moved", text))
+    # The copy lists the original's worktrees, which stay as they are.
+    repo, head, copy = staged("twin", ("-m", "-f"))
+    shutil.copytree(repo, copy, symlinks=True)
+    was = standing(repo, "-m", "-f"), listed(repo)
+    text, line = lines(copy, head, "twin")
+    check("~/twin-f, which is another repository's worktree, most often of the one that this was copied from: " in line and "To stop "
+          "hearing" in text and not any(x in text for x in (*false, "repair")), "a copy: the original's worktree is said to be that, "
+          "and nothing is asked for: " + text)
+    shutil.rmtree(repo + "-f")
+    line = lines(copy, head, "twin")[1]
+    check("if you deleted it, git still has" in line and "repair" not in line, "one that is gone is offered for removal alone, since "
+          "a repair would write into the original's other one: " + line)
+    subprocess.run(["sh", "-ec", re.search(r"run (git -C .*? worktree remove \S+);", line)[1]], check=True, env=_env(tmp),
+                   capture_output=True)
+    _same((standing(repo, "-m"), [x[0] for x in listed(repo)], [x[2] for x in listed(copy)]), (
+        was[0][:1], [x[0] for x in was[1]], [None, "other"]), "which leaves the original as it was")
+
+    # One whose .git, or whose folder, cannot be read: it is not told, so it counts as here, and stops nothing.
+    for shut in (("x", ".git"), ()):
+        name = "shut%d" % len(shut)
+        repo, head = _merged(tmp, name)
+        _git(tmp, repo, "worktree", "add", "-q", "--detach", os.path.join(tmp, name + "-of", "x"))
+        at = os.path.join(tmp, name + "-of", *shut)
+        os.chmod(at, 0)
+        try:
+            text = lines(repo, head, name)[0]
+        finally:
+            os.chmod(at, 0o755)
+        check("deleted " + FEAT in text, "a worktree that cannot be read, and has nothing to do with it %r: %s" % (shut, text))
 
 
 def group_english(tmp):
@@ -7060,6 +7223,12 @@ def group_settle_trouble(tmp):
           and [s["path"] for s in got["skipped"]] == [items[1]["path"]] and os.path.exists(items[1]["path"]),
           "a repository whose configuration cannot be read any more is skipped, and what was done to the others is on file: %r"
           % got)
+    # git names a command of its own where another user owns the repository, as in a container.
+    _gh_says(tmp, _pr(7, FEAT, repo="two", headRefOid=other))
+    owned = "\n".join(_json(tmp, "settle", "--plan", _json(tmp, "check", GIT_TEST_ASSUME_DIFFERENT_OWNER="1")["plan"],
+                            GIT_TEST_ASSUME_DIFFERENT_OWNER="1")["report"])
+    check("detected dubious ownership" in owned and "safe.directory" not in owned, "that a repository is another user's is said, "
+          "in one line and with no command: " + owned)
     check(any(x.startswith("Skipped: %s in ~/two: " % FEAT) for x in said) and any("deleted " + FEAT in x for x in said),
           "and in the report: %r" % said)
     os.unlink(os.path.join(one, "shared.cfg"))
@@ -8204,13 +8373,14 @@ def group_report_items(tmp):
              dict(look=[2, 2], record="removed")),
             ("3 later commits on it, which together change nothing that main lacks. No other branch or tag holds 1 of them"
              + read % ("them", late, "them"), host, "or one of them", dict(look=[3, 1])),
-            (other + read % ("them", "", "them"), host, "commits that a reviewer replaced", dict(look=[2, 0], replaced=True)),
+            (other + ", and 2 commits here are not on main by name" + read % ("them", "", "them"), host, "commits that a reviewer "
+             "replaced", dict(look=[2, 0], replaced=True)),
             (other + ", and 2 commits here are not on main as you pushed them" + read % ("them", "", "them"), host, "which main "
              "lacks as they were pushed: how many", dict(look=[2, 0], ahead=2, replaced=True)),
             (other + ", and 1 commit here is not on main as you pushed it. No other branch or tag holds it" + read % (
                 "it", "", "it"), lab, "one of them, on a GitLab", dict(look=[1, 1], ahead=1, replaced=True)),
-            ("git shows it merged but would not delete it" + read % ("them", "", "them"), lab, "a delete git refused",
-             dict(look=[2, 0]))):
+            ("git shows it merged but would not delete it, and 1 commit here is not on main by name" + read % ("it", "", "it"), lab,
+             "a delete git refused, and how many it is about", dict(look=[1, 0]))):
         one("%s \u2014 kept feat/x: %s" % ("!97  merged, as git shows it" if item is lab else "#97  merged", want), item, name,
             **dict(kept, **dict({"record": "kept"}, **kw)))
     held = "it is checked out at %s/b: once it no longer is, run this command again" % home
@@ -8310,6 +8480,13 @@ def group_report_items(tmp):
             ("run git -C ~/a status, which tells", 0), ("(git -C ~/a status lists them)", 0), ("git status -u lists them", 0),
             ("Look at it: git -C ~/'a b' log -p --cc origin/main..feat/x --not %s \u2014 and" % ("a" * 12), 0),
             ("git can remove what is yours, and git shows it", 0), ("git -C ~/a branch -D feat/x", 1), ("git branch -d x", 1),
+            ("run git -C ~/a worktree repair, then", 0), ("run git -C ~/a worktree repair ~/b", 1), ("rm -rf ~/a", 1),
+            ("run mv ~/a ~/b", 1), ("glab mr close 1", 1), ("git rev-parse --verify x: fatal: bad", 0),
+            ("git would not delete it. Run git -C ~/a branch -D feat/x: error: no", 1),
+            ("save what you need of it, the files git ignores there too, and n/, of which git shows nothing, then run git -C ~/a "
+             "submodule deinit -- p, then", 0),
+            ("save what you need of it, the files git ignores there too, and run git -C ~/a stash drop, then run git -C ~/a "
+             "submodule deinit -- p", 2),
             ("git -C ~/a switch main && git -C ~/a branch -D x", 2), ("git -C ~/a worktree remove ~/b", 1), ("git stash pop", 1),
             ("git -c a=b restore -- x", 1), ("git -C ~/a worktree prune", 1), ("git -C ~/a worktree unlock ~/b", 1),
             ("git -C ~/a submodule deinit -- p", 1), ("git -C ~/a log -p origin/main..x", 1), ("gh pr close 1", 1)):
