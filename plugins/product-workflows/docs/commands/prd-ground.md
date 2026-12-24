@@ -210,12 +210,12 @@ per repository — or, where a repository has more than 30 claims to answer, one
   unreadable, or carrying no markdown file is a silent, non-blocking skip. Turned off with
   `--no-docs`, and also off under `--no-code` — a divergence is written into `code-grounding.md`,
   which that mode does not write. **A document is never evidence for a `[CG#n]`** — see the Phase 4.5 gate below.
-- **`python3`** — for four bundled scripts, standard library only: `scripts/bounded.py`, which caps
+- **`python3`** — for five bundled scripts, standard library only: `scripts/git-read.py`, which reads the clones and the specs repository without running a program their git configuration names; `scripts/bounded.py`, which caps
   the `git remote` call Phase 1 makes in each clone it lists; `scripts/run-folder.py`, which keeps
   the run's folder ([Stopping and resuming](#stopping-and-resuming)); `scripts/evidence-check.py`,
   which checks every place a finding cites before Phase 8 writes it; and, on the BRD route,
   `scripts/ledger-evidence.py`, which writes the coverage ledger's `evidence` column in Phase 8.
-  Without it the run stops at its start, having written nothing, before any of the four runs.
+  Without it the run stops at its start, having written nothing, before any of the five runs.
 - **A clean working tree per resolved repository.** The Phase 3 baseline-integrity gate runs
   `rev-parse HEAD`, a `diff --ignore-cr-at-eol --stat HEAD --`, and a line-count check on any
   tracked file `status --porcelain` reports, **before any finding is written**, each read in a way that runs no

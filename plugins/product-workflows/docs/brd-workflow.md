@@ -307,8 +307,7 @@ takes a list of its own, which offers that round and none of the three.
 each per slice, and all three commands refuse a `BRD-` folder in their own Phase 0
 (`CREATE_PRD_BRD_NOT_SLICED`, `CREATE_ARD_BRD_NOT_SLICED`, `SPECIFY_BRD_NOT_SLICED`). A root BRD
 never reaches this phase at all: `/brd-reconcile` refuses a resolved root at its own Phase 0, with
-`BRD_RECONCILE_ROOT_LEVEL`, naming `/brd-split <BRD-KEY> "<how to cut it>"` as the way to carve a
-slice first — so the level question is already settled by the time this next-step phase runs.
+`BRD_RECONCILE_ROOT_LEVEL`, naming the slices it is carved into, or `/brd-split <BRD-KEY> "<how to cut it>"` where it has none — so the level question is already settled by the time this next-step phase runs.
 
 That phase then decides whether the slice can advance: a reopened decision, a `[C]` still held for the
 customer, a finding the review left to re-derive, a dependent it could only record, or — on a `--contract` run that froze an answer — something left for [`/brd-package`](commands/brd-package.md) to send each drops the three advance options:

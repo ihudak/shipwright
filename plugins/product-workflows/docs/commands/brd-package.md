@@ -308,7 +308,7 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 2 | What each package in the bundle is for | this BRD, plus each prerequisite package, marked *not for re-review*, and any prerequisite of one that this bundle does not hold, named as context not included |
 | 3 | Documents to review | the manifest, by its bundled filename, then every other document the bundle admits, by the bundled filename it carries — the names the manifest lists |
 | 4 | Code baselines and the verification procedure | `baselines.md`, with the three pin commands written out |
-| 5 | The single most important claim to verify first | the finding the most standing decisions rest on, never a superseded one, else the most-relied-on open assumption, else the finding the most held `[C]` questions bear on — or a statement that none rests on one |
+| 5 | The single most important claim to verify first | the live finding most standing decisions rest on, else the most-relied-on open assumption, else the finding most held `[C]` questions bear on — or a statement that there is none |
 | 6 | Review scope | the ledger's dispositions — the rows this slice answers for, each orphan row (a claim the parent withdrew) as another BRD's, `<PARENT-KEY> [BR#n]`, not for review — plus every `in-scope` `[CDF#n]` |
 | 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` question set — strategic questions first, then proposals as a table, then the rest; every open `[AS#n]`; every escalated `[SR#n]` |
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
