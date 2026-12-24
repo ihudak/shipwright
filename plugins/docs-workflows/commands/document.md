@@ -825,7 +825,7 @@ Spawn `diff-summarizer` instances in **batches of up to 4 concurrent agents** pe
 
 **Rationale:** Claude Code's practical parallel-subagent limit is ~4–5; going above that causes silent serialisation or rate-limiting. Capping at 4 makes runtime deterministic.
 
-**Where a dispatch below sets `refresh.pull`**, first record what its clone stands on, since the agent leaves it on its default branch: `git -c safe.bareRepository=explicit -C '<repo_path>' branch --show-current`, or, where that prints nothing or a name outside `workflows-core:read-only-repos` §3's *Branch names* class, the commit `rev-parse HEAD` prints there. Phase 9's `### Repos analysed` names it, with `git -C '<repo_path>' switch '<branch>'`, or `switch --detach '<commit>'`, which goes back.
+**Where a dispatch below sets `refresh.pull`**, first record what its clone stands on, since the agent leaves it on its default branch: `git -c safe.bareRepository=explicit -C '<repo_path>' branch --show-current`, or, where that prints nothing or a name outside `workflows-core:read-only-repos` §3's *Branch names* class, the commit `rev-parse HEAD` prints there. Where the agent moved the clone, Phase 9's `### Repos analysed` names it, with `git -C '<repo_path>' switch '<branch>'`, or `switch --detach '<commit>'`, which goes back.
 
 For each repo, in the same Agent message:
 

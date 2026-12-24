@@ -176,7 +176,7 @@ verification_warnings:        # source-truth findings, VERIFIED included (step 9
     claim:           <short label, e.g. "Target version preset list">
     prd_phrasing:   <verbatim phrasing from the PRD description>
     spec_phrasing:   <verbatim phrasing from the spec markdown, or "(no spec)">
-    source_phrasing: <verbatim phrasing from the code — where AMBIGUOUS, each phrasing found, with its location; "(not found)" for a NOT_FOUND claim the code has no wording for; "(not verifiable)" for a no-source-evidence one>
+    source_phrasing: <verbatim phrasing from the code — where AMBIGUOUS, each phrasing found, with its location; "(not found)" where the code has no wording for the claim; "(not verifiable)" for a no-source-evidence one>
     source_location: <the place checked, as <slug>/<path in the repository>:<line>, or null>
     technique:       <schema-json | datasource-class | constant | openapi | ui-source | test-fallback | menu-builder | spec-markdown | no-source-evidence>
     finding:         VERIFIED | CONTRADICTED | NOT_FOUND | AMBIGUOUS | SPEC-VS-PRD
