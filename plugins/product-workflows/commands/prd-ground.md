@@ -2579,7 +2579,8 @@ judgement*):
 
 For each finding, and for each declared prerequisite whose decisions Phase 4 found **frozen**:
 read the frozen decision text and judge whether it directly determines this finding's claim once
-built — not merely mentions the same area. Where it does, set `horizon: will-change` and record
+built — not merely mentions the same area. **A customer's decision that drops or puts off a requirement
+determines none**: nothing is built from it. Where one does, set `horizon: will-change` and record
 `prerequisite: <the specific decision, by id and a one-line summary>` — on an on-file finding by
 superseding it (below), never in place — naming the decision itself,
 never merely the prerequisite BRD (`workflows-core:grounding-format` §5). **A class-4 `[DG#n]` is

@@ -102,7 +102,8 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   BRD; the slice's own key is dropped with a warning. Persisted to `brd-link.md` additively across runs; the file may also be edited by hand. A
   prerequisite contributes a `will-change` horizon only through its **frozen** decisions, and frozen
   is a field test rather than a judgement — `status: decided` in that BRD's own register, never a record
-  that merely reads as settled. The register, and the round records that tell a torn write, are read
+  that merely reads as settled. One by which that BRD's customer drops or puts off a requirement changes
+  nothing here, since nothing is built from it. The register, and the round records that tell a torn write, are read
   as the specs repo's default branch holds them, with a `Landed copy:` line for one your working tree
   holds differently or alone, so only a decision that has landed sets a horizon; on a specs tree that
   is no git repository the folder's files are read. A prerequisite declared while it is still in flight carries `open`
