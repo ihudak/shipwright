@@ -176,7 +176,7 @@ array carries every option.
   this sentence's place.
 - `/product-workflows:brd-proposal <BRD-KEY>` — **no forward advance.** The umbrella is the end of this
   branch, not a phase in the build ladder. It offers re-runs: `/product-workflows:prd-proposal
-  <SLICE-KEY>` for each slice its readiness walk found stale or unreadable, or left out though it holds a `prd.md`,
+  <SLICE-KEY>` for each slice its readiness walk found stale or unreadable, or left out though it holds a merged `prd.md`,
   and itself once those land.
 - **Neither is a prerequisite for the build ladder.** `/product-workflows:create-ard`,
   `/product-workflows:specify`, `/product-workflows:epics`, `/dev-workflows:design`,

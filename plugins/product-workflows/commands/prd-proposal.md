@@ -875,8 +875,9 @@ executes them:
 - **Section 15 is not section 20** — §9 states what separates them and what conflating them costs.
 - **Section 11's indicative schedule carries peak concurrency, never a sum of FTEs** (§4). Its weeks
   follow from the hours (§8).
-- **Section 21 cites a requirement with its words, in the form its source carries** (§11), and opens with
-  §11's key. **Every live `[SM#n]` and `[SMC#n]` in `prd.md` reaches it** (§4 section 21), mapped to the
+- **Section 21 cites a requirement with its words, in the form its source carries** (§11), its rows and
+  section 20's in §4.1's form, and opens with §11's key. **Every live `[SM#n]` and `[SMC#n]` in `prd.md`
+  reaches it** (§4 section 21), mapped to the
   `[WP#n]` that delivers or measures it or named in section 20 as excluded.
 
 **Attribute every decision to the side that made it** (§8): a `[VD#n]` is the delivery team's and a

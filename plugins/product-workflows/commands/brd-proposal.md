@@ -612,7 +612,7 @@ answer left a slice out:
 
 ```
 BRD_PROPOSAL_NO_SLICE_INCLUDED: every slice of <BRD-KEY> is left out, so there is no programme to price. This run wrote no umbrella.
-  <SLICE-KEY> — <what it needs, as the walk printed it>
+  <SLICE-KEY> — <what it needs, as the walk or Phase 6 printed it>
 Re-run once a slice has a proposal on <default> that this command can read. Ignored, every /brd-proposal run on this BRD stops here.
 ```
 
@@ -837,11 +837,14 @@ since is what Phase 2's `check` of the umbrella listed.
    it leaves no slice included, stop with `BRD_PROPOSAL_NO_SLICE_INCLUDED` (Phase 3).
 
    **Beside a line whose slice Phase 2 found stale, note which inputs moved** (§14 rule 1). **Then
-   see, whatever a slice's currency, whether its line still holds hours for a requirement that is no
-   longer that slice's to build.** Take each row its landed `coverage-ledger.md` reads `rejected`,
+   see, whatever a slice's currency, whether its line still holds hours for a requirement that slice no
+   longer builds as it was priced.** Take each row its landed `coverage-ledger.md` (read as Phase 7
+   reads it) reads `rejected`,
    in either spelling (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3),
-   `deferred-to`, `superseded-by` or `covered-by`, and each it reads `covered-here` that the
-   container's landed ledger does not give to that slice. Read the `prd.md` its proposal priced: the
+   `deferred-to`, `superseded-by` or `covered-by`, and each it reads `covered-here` that the container's
+   landed ledger does not give to that slice; and, where Phase 2's `check` of that slice lists `prd.md`
+   under `changed` or `removed`, each other row it reads `covered-here` that §14 rule 2 does not count
+   as priced. Read the `prd.md` its proposal priced: the
    landed copy, or, where Phase 2's `check` of that slice lists `prd.md` under `changed` or
    `removed`,
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob "<id>" 2>/dev/null`,
@@ -849,8 +852,14 @@ since is what Phase 2's `check` of the umbrella listed.
    there carries the row, and that slice's proposal prices that story (§14 rule 2), the requirement
    was priced before it went, and the note under the table names it, by id and words, says what
    became of it, and that its hours are still in the line. Where no story there carries it, there is
-   nothing to note. Where that PRD holds no `Traces to:` line, the proposal carries no record, or
+   nothing to note. Where that ledger cannot be read, that PRD holds no `Traces to:` line, the proposal
+   carries no record, or
    git no longer holds the blob, the note says of that slice, once, that this could not be told.
+
+   Print each note. Where an included slice has no requirement of the container's that counts as priced
+   (§14 rule 2), ask:
+   `choices: ["Keep it — its hours stay in the total, with the notes", "Exclude it, and disclose the exclusion in the coverage statement"]`
+   The second is an exclusion as above.
 2. **The umbrella's own work packages** — §14 rule 3's, in its order: running the programme, the
    discovery and design across the slices, joining them, and testing them together with one release
    across them, each saying what it rests on. Give each its `[WP#n]` in the umbrella's own
@@ -872,8 +881,9 @@ since is what Phase 2's `check` of the umbrella listed.
    from their landed proposals, and find each piece of work that two or more of them seem to build,
    by what the rows say and never by their numbers: `[CG#3]` in two slices is two findings. A record
    two of them cite by its qualified form, `<BRD-KEY>/<id>`, comes first, and with it a requirement
-   step 1 found priced in one slice that another included slice prices too. On a revision take a
-   ruling the anchor lists wherever §14 rule 4 lets it stand. For each group left, ask once, quoting
+   step 1 found priced in one slice that another included slice prices too. On a revision take a ruling
+   the anchor lists wherever §14 rule 4 lets it stand, and print each one taken over, saying that
+   `--redo` asks about it again. For each group left, ask once, quoting
    its rows whole with their hours, and saying what each answer takes off and what a ruling already
    given takes off the same package:
    `choices: ["Separate pieces of work — keep all", "One piece of work — count it once; the umbrella names what comes off", "Partly the same (you'll be prompted for the hours and the reason)"]`
@@ -903,7 +913,9 @@ since is what Phase 2's `check` of the umbrella listed.
 7. **Re-estimate gates for the umbrella's own packages** — §4's section 8, derived here and not
    anywhere else. §6 makes a declared gate **mandatory** at Low, and step 6's ceiling makes Low the
    common outcome rather than an edge: the umbrella's tier is the minimum of its included slices',
-   so a single tier-1 slice caps every package this phase minted at Low. Give each such package a
+   so a single tier-1 slice caps every package this phase minted at Low. A package of 0 hours takes no
+   question; its gate names what would give it hours, which with one included slice is the pricing of a
+   second. Give each such package a
    gate naming its trigger event, and offer the no-hours commitment **per gate, never by default**,
    exactly as `/product-workflows:prd-proposal` Phase 6 step 5 does at slice altitude:
    `choices: ["Declare the gate only — a re-estimate promise", "Add the no-implementation-hours-before-the-gate commitment"]`
@@ -916,8 +928,10 @@ since is what Phase 2's `check` of the umbrella listed.
    worked out with `decimal`. The ranges are summed, and stated as summed.
 9. **Apply §8's stability rule** on a re-run, against the anchor; §12's
    changelog then names the cause of every figure that moved — including a figure that moved only
-   because a slice was re-priced beneath it, which is a cause and is named as one. **`--redo`
-   frees every figure this phase works out and nothing else**: the ids, the archive and the changelog stand,
+   because a slice was re-priced beneath it, which is a cause and is named as one, in the class the
+   slice's own changelog gives it. **`--redo`
+   frees every figure this phase works out and the rulings on shared work, and nothing else**: the ids,
+   the archive and the changelog stand,
    and each figure that moved for no other cause is listed as
    `worked out again by <the vendor>, which held the earlier figure to be wrong`.
    Say in the report that it was given.
@@ -951,11 +965,12 @@ with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
 For each `covered-here` row of an included slice, see that its landed `prd.md` holds it, with
 `grep -nE '^[[:space:]]*Traces to:'` once for each PRD and `grep -nF '[BR#n]'` for each row, on
-`<the directory>/<slice-dir>/prd.md`; a line under a story marked `Withdrawn` or `Superseded by`
-counts for nothing. Where a story carries it, see whether that slice's proposal prices it:
+`<the directory>/<slice-dir>/prd.md`; a line under a story marked `Withdrawn` or `Superseded by`, and a
+question whose box is ticked, count for nothing. Where a story carries it, see whether that slice's
+proposal prices it:
 `grep -nF` for the id of each story that carries the row, on
-`<the directory>/<slice-dir>/proposal.md`, each hit read in section 21 first, then in section 20
-(§14 rule 2).
+`<the directory>/<slice-dir>/proposal.md`, each hit read in section 21 first, then in section 20 (§14
+rule 2); where section 21 has none, it is read whole for a range or a criterion that names the story.
 
 **Which slices are included is this run's own input to that**: the list as Phase 3 and Phase 6 step
 1 left it, the one `--excluded` passes to Phase 8's `stamp`. Check that the seven counts add up to N
@@ -963,6 +978,10 @@ before writing them. Report the counts beside the statement, and each row counte
 though its slice's ledger reads `covered-here`, by id: the slice's PRD and its ledger disagree.
 `/product-workflows:update-prd` on that slice brings the requirement into the PRD; the ledger's row
 moves only by a decision of the customer's that `/product-workflows:brd-reconcile` takes in.
+
+**Where the container's ledger holds `unallocated` rows that an included slice's reads `covered-here`**,
+say so in the report first, by id: `/product-workflows:brd-split <BRD-KEY>` places them, and until then
+the statement counts them as not yet placed.
 
 **Where the resolved folder holds no landed `coverage-ledger.md` at all** — a root ledger only the
 working tree holds has none, and its `Landed copy:` line names it — §14 says the document claims no
@@ -1024,8 +1043,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS
 
 `--working-copy` reads the record from the `proposal.md` this run just stamped, which no merge has
 carried yet; every input, each included slice's own record among them, is still read as
-`<default-ref>` holds it. `--excluded` names every slice this run excluded — in the walk, and in Phase 6 step 1 where a slice's
-figures could not be read — less one the record holds no line for (Phase 5), and is omitted where
+`<default-ref>` holds it. `--excluded` names every slice this run excluded — in the walk, and in Phase 6
+step 1 — less one the record holds no line for (Phase 5), and is omitted where
 that leaves none: it sets the marks Phase 5 recorded, so a slice Phase 6 excluded is not recorded as
 included.
 The record holds the ids Phase 5 took, so where `check` lists any path `changed`, `added` or `removed`,
@@ -1050,10 +1069,10 @@ two reasons applied**, in the report — a brief withheld by the tier and a brie
 are different facts about the run.
 
 Otherwise write `<folder>/proposal-brief.md` from **the same resolved data set as the umbrella, never
-re-authored from it**, rendering §10's six-row section set. Its first section argues from section
-4's lines: what the slices take at face value, what their drivers add, and each slice's largest. It
-gives the four rows of *Programme*, the slices, the programme's own packages, what comes off and the
-total, that total with its Low and High, called a credible range and no ceiling. Row
+re-authored from it**, rendering §10's six-row section set. Its first section gives the four rows of the
+table *Programme* — the slices, the programme's own packages, what comes off and the total, that total
+with its Low and High, called a credible range and no ceiling — and then argues from section 4's lines:
+what the slices take at face value, what their drivers add, and each slice's largest. Row
 3 does not render here (no
 `--baseline`), and rows 2 and 4–6 are drawn from the umbrella and from the slices it included. **A
 spine-only brief is a defect, not a shorter brief** (§10): every item in its rows that the umbrella
@@ -1104,7 +1123,8 @@ that file describes the archived revision and not this one.
      the script says that no line can be held to a slice, see first that `<the directory>` is the
      one Phase 5 landed, and whole; where it is, this document is not at fault, and the slice takes
      the two outcomes of Phase 6 step 1, the entry quoted, an exclusion there taking the run back to
-     that step.
+     that step; on *End the run* the `proposal.md` and the archived revision stay, uncommitted, and the
+     report says so in place of its sentence that none was written.
    - **A line of the slices' table, or of the baselines, is never put right here**: it is copied
      again from what `figures` prints for that slice, *Hours by grade*, *Drivers* and *Largest
      driver* with it. A role a slice carries and the tables have no column for gets its column in
@@ -1193,9 +1213,10 @@ that file describes the archived revision and not this one.
 
 **After the last inline edit to `proposal.md` — a triage fix, or an edit a later prompt asked for —
 run Phase 8's `stamp` once more** with the same record file and `--excluded`, so no edit carries a damaged record into the
-handoff; `{"written": true}` there is reported beside the edit that caused it. **Before that stamp
-run step 1's `figures` once more, by the same rule**: a figure an edit left wrong is put right and
-named in the final report, and Phase 11 is not reached while one disagrees. **After the last inline
+handoff; `{"written": true}` there is reported beside the edit that caused it. **After that stamp run
+step 1's `figures` once more, by the same rule**, since it reads the record: a figure an edit left wrong
+is put right, `stamp` run again after it, and named in the final report, and Phase 11 is not reached
+while one disagrees. **After the last inline
 edit to either artifact — `proposal.md` or `proposal-brief.md` — re-run step 1's
 decision-attribution check too**, over every sentence an inline edit wrote or changed in either
 artifact — an edit made after the review is read by no reviewer, so this is the only check it gets.
@@ -1385,8 +1406,8 @@ it; the umbrella check's verdict at Phase 2 with every reason it printed, or tha
 no umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for
 each included slice; the profile's `engagement_model`, whether the profile was read back, corrected,
 re-grilled, or grilled because none was on disk, and any correction that moved a field the included slices were priced under, with
-the slices it affects; every slice step 1 excluded before that answer, with what could not be read
-and from where; and the slice the run ended over, quoting what could not be read and from where,
+the slices it affects; every slice step 1 excluded before that answer, and why, with what could not be
+read and from where; and the slice the run ended over, quoting what could not be read and from where,
 with the re-pricing run the answer named. It says
 plainly that no umbrella artifact was written — no `proposal.md`, no brief, no archive, no handoff —
 and, where Phase 5 wrote the profile, that it stays written and uncommitted, since this run commits

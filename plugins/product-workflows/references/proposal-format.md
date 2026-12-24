@@ -136,8 +136,8 @@ tier, and a section with nothing to say says so rather than being omitted.
 | 17 | Change control | shaped by `engagement_model` |
 | 18 | Scope levers and priced options | shaped by `engagement_model` — the `[WP#n]`s that may be dropped, deferred or taken up, and what each does to the range. **This is the priced-options table §7's defect-package prohibition names**, and a defect-remediation package never renders in it |
 | 19 | Acceptance | per package, which is why a package must be independently acceptable |
-| 20 | Exclusions from scope | each live requirement this proposal does not price, with its reason (§8), among them; an umbrella's stand in section 21's statement (§14) |
-| 21 | Traceability | opens with §11's key; every live requirement, a story standing for its criteria, → its `[WP#n]`, or section 20 where this proposal does not price it, in the form §11 fixes. **Every live `[SM#n]` and `[SMC#n]` in a slice's `prd.md` is traced** — to the `[WP#n]` that delivers or measures it, or to section 20 as an exclusion — so a success measure the customer wrote is never silently left unpriced; an umbrella traces its slices, and holds the coverage statement (§14) |
+| 20 | Exclusions from scope | each live requirement this proposal does not price, with its reason (§8), among them, in §4.1's form; an umbrella's stand in section 21's statement (§14) |
+| 21 | Traceability | opens with §11's key; every live requirement, a story standing for its criteria, → its `[WP#n]`, or section 20 where this proposal does not price it, in the forms §4.1 and §11 fix. **Every live `[SM#n]` and `[SMC#n]` in a slice's `prd.md` is traced** — to the `[WP#n]` that delivers or measures it, or to section 20 as an exclusion — so a success measure the customer wrote is never silently left unpriced; an umbrella traces its slices, and holds the coverage statement (§14) |
 | 22 | Reconciliation to a prior estimate | **conditional** — renders only under `--baseline`; absent is not a gap and is never apologised for |
 | 23 | Changelog | **conditional** — renders only on a revision; §12 |
 
@@ -181,6 +181,13 @@ letter, and one table of each in the document. Every other table is the run's ow
   and each later revision repeats
   it until there is a table again. They count in the series (§3), and there a driver whose subject is
   back takes its own number again.
+
+**Sections 20 and 21 keep one form, since a programme's proposal reads there what became of each
+requirement** (§14 rule 2). A row of section 21 that maps a requirement is one line of a table and holds
+the story's id, `[US#n]`, and each `[WP#n]` that delivers it: no range of ids, and never the criteria
+alone. A line of section 20 that leaves a story out whole opens, after its list's mark, with the id,
+`[US#n] <its words>: <the reason>`; one that leaves out a part opens with the part's words and names the
+id after them.
 
 **A total is the sum of the figures as printed.** Every figure is rounded once, halves up, to one decimal
 (an FTE to two), and computed with `decimal`, never with binary floating point: 45 hours at −15 % is
@@ -552,7 +559,8 @@ one line for each kind of id the two artifacts cite: `[BR#n]` a requirement of y
 numbered it; `[US#n]` a story of what a user does, `[AC#n]` a test it must pass, and the other kinds of
 the PRD and the specification as those name them; `[CG#n]` something we found in the code, and `[DG#n]`
 in the designs, which was checked a second time, independently; `[VD#n]` a decision of ours; `[CD#n]` a
-decision of yours; `[AS#n]` an assumption; `[CDF#n]` a defect in the code; `[SR#n]` a point our own
+decision of yours; `[AS#n]` an assumption; `[DEF#n]` a defect we found in your document; `[CDF#n]` a
+defect in the code; `[SR#n]` a point our own
 review raised; `[AD#n]` an architecture decision; `[WP#n]` a work package; `[ED#n]` a reason for its
 hours.
 
@@ -617,9 +625,10 @@ landed `proposal.md`: its hours by role, Expected, Low and High, its hours by gr
 umbrella computes none of them again, and restates neither the slice's drivers nor its packages,
 save the rows rules 3 and 4 quote. A proposal `figures` cannot read, or in which a figure disagrees,
 is priced again by `/prd-proposal`, never mended here. A line whose slice's inputs have moved since
-it was priced carries a note under the table naming them, in §11's words. Where a requirement the
-slice priced is no longer its to build — the customer has withdrawn it since, or it was deferred,
-replaced or given to another slice — the note names it and says that its hours are still in the
+it was priced carries a note under the table naming them, in §11's words. Where the slice no longer
+builds a requirement as it was priced — the customer has withdrawn it since, it was deferred, replaced
+or given to another slice, or the slice's PRD has dropped it or put a new story in its place — the note
+names it and says that its hours are still in the
 line, whether or not anything else of the slice has moved. What the umbrella adds around the lines
 is its own: aggregated roles, one team, one schedule, the dependencies between slices, and the
 coverage statement.
@@ -644,30 +653,55 @@ the working tree; a proposal prices what landed), and the slice's word comes fir
 A row of the container's own that reads `deferred-to` or `rejected` is counted as such;
 `unallocated` or `covered-here` is not yet placed; `superseded-by` is in no count.
 
-- **A slice's PRD holds a row** where a live story's `Traces to:` line carries its `[BR#n]` or an
-  open question names it (`workflows-core:prd-format`); a line that reads `not in this PRD` is no
-  such question, and the statement gives its reason. Where a story carries the row and such a line
-  leaves a part of it out, the statement names that part under the row. A PRD with no `Traces to:`
-  line was written before a run checked this: its rows count as priced, and the statement says of
-  that slice that *priced* means *taken on by it*.
+- **A slice's PRD holds a row** where a live story's `Traces to:` line carries its `[BR#n]`, or an open
+  question, its box not ticked, names it: a line `- [ ] …` under `## Assumptions & open questions` that
+  holds the id (`workflows-core:prd-format`). A line that reads `not in this PRD` is no such question,
+  and the statement gives its reason. Where a story carries the row and such a line leaves a part of it
+  out, the statement names that part under the row. Where an open question names a row that a story
+  carries, the statement gives the question under the row too, save a line that reads `left to` a later
+  document. A PRD with no `Traces to:` line was written before a run checked this: its rows count as
+  priced, and the statement says of that slice that *priced* means *taken on by it*.
 - **A slice's proposal prices a row** where section 21 of its landed `proposal.md` maps a live story
-  that carries the row in its PRD to a `[WP#n]`. Where it maps none of them the row is not priced,
+  that carries the row in its PRD to a `[WP#n]` (§4.1). Where it maps none of them the row is not
+  priced,
   for the reason section 20 gives; where section 20 names none of them either, as a proposal written
-  before §8 asked for it may leave it, the reason reads `its slice's proposal does not name it`.
-  Where it maps some of them alone, or section 20 leaves out a criterion or another part of one it
+  before §8 asked for it may leave it, the reason reads `its slice's proposal gives no hours for it`;
+  where
+  the PRD that proposal priced (rule 1) carries the row in a story it maps, the reason reads
+  `its wording has changed since its slice was priced`. Where it maps some of them alone, or section 20
+  leaves out a criterion or another part of one it
   maps, the row is priced and the statement names that part under it. A row that only an open
   question names is not priced, and its reason is the question. In a PRD with no `Traces to:` line
-  nothing says which story carries a row, and this test is not made.
+  nothing says which story carries a row, and this test is not made. A range, two ids joined by a dash,
+  names each id in it, a criterion the story the PRD holds it under, and a package marked `Withdrawn`
+  prices nothing. A story that section 21 maps and section 20 names whole is not priced; in a proposal
+  written before §4.1 fixed the form, a line there that names the story and no part of it names it
+  whole.
 
 **The statement** opens `<N> requirements, and <M> more replaced by another`, then gives the seven
 counts in this order, each printed though it is zero: priced; not priced; withdrawn or rejected;
-deferred; in a slice left out; not yet placed; not readable. They add up to N. Then: `The count is
-of your document as we first took it in. A requirement you added in a review is in none of these
-counts: the proposal of its slice says whether it is priced.` Then every requirement outside the
-first count, under its own, with its id, its words, which are the container's ledger's `text`, and
-the reason on record. **It names each slice left out**, whether or not a requirement is counted
-there, and what that slice needs before it can be priced. Where the container holds no landed
-ledger, the document claims no count, never one made up from the slices' own ledgers, and says so.
+deferred; in a slice left out; not yet placed; not readable. They add up to N. Then:
+`The count is of your document as we last took it in. A requirement you added in a review is in none of these counts: the proposal of its slice, where there is one, says whether it is priced.`
+Then every requirement outside the first count, under its own, with its id, its words, which are the
+container's ledger's `text`, and its reason, in these words, or as the last two rows say:
+
+| The row | The reason |
+|---|---|
+| `rejected: <KEY>/[CD#n]` | `you withdrew it, by your decision [CD#n] on <the slice's title>` |
+| `rejected: [DEF#n]` | `withdrawn or rejected over a defect we raised on it, [DEF#n]` |
+| `deferred-to` | `put off; nothing in this programme builds it` |
+| `covered-here`, in a slice left out | `<the slice's title> is left out` |
+| `unallocated`, or the container's `covered-here` | `it is not decided yet which part builds it` |
+| not readable | `our own records on it do not agree yet` |
+| the slice's PRD leaves it out | the reason of its `not in this PRD` line; where no line names it, `its slice's PRD does not hold it` |
+| not priced | as this rule gives it above |
+
+Only the first of these is always the customer's own doing (`references/coverage-ledger-format.md` §3),
+so no other says `you`.
+
+**It names each slice left out**, whether or not a requirement is counted there, and what that slice
+needs before it can be priced. Where the container holds no landed ledger, the document claims no count,
+never one made up from the slices' own ledgers, and says so.
 
 **Rule 3 — the umbrella prices only work that no slice holds**, in packages printed in this order:
 running the programme; the discovery and design across the slices; joining them; testing them
@@ -700,13 +734,16 @@ High and the roles in that package's own proportion (`figures --deduct`), and ne
 slice's figures.
 
 **Section 6 lists every group the operator ruled on**, kept or taken off, in a table
-`Shared work | Rows | Ruling`, each row quoted with its slice, its id and its hours, the ruling
-written `Separate pieces`, `One piece: <hours> off <SLICE-KEY>/[WP#n]`, or
+`Shared work | Rows | Ruling`, each row quoted as `<SLICE-KEY>/[WP#n]` or `<SLICE-KEY>/[ED#n]`, with its
+words and its hours, the ruling written `Separate pieces`, `One piece: <hours> off <SLICE-KEY>/[WP#n]`,
+or
 `Partly the same: <hours> off <SLICE-KEY>/[WP#n] — <the reason>`, with one `<hours> off …` for each
 line, joined by `, `, and `Gives way to <the other piece of work>` in place of what takes nothing
-off for that reason. A re-run takes a ruling from that list where every row of its group still reads
-so, one that gives way only where the ruling it names is taken too, asks about the others, and names
-in the changelog each group the prior revision did not list. **The document says** that work which
+off for that reason. A re-run takes a ruling from that list where the group it finds holds the same
+rows, each of a slice it includes and each still reading so, and one that gives way only where the
+ruling it names is taken too; under `--redo` it takes none. It asks about the others, naming the earlier
+ruling, and names in the changelog each group the prior revision did not list. **The document says**
+that work which
 no slice's proposal names cannot be found this way (section 15).
 
 **Rule 5 — the total is the slices' lines, plus rule 3, less rule 4**, added up by

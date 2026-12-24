@@ -82,7 +82,7 @@ check 3 respectively, never refused.
 
 **On an umbrella** (check 9's test) there is no `[ED#n]` to resolve: a `<SLICE-KEY>/[ED#n]` stands
 in that slice's `proposal.md` under `Sources:` with the hours the line gives, and an `[ED#n]`
-without a slice key, outside the changelog, is a **BLOCKER** (§14).
+without a slice key, outside the changelog and section 21's key, is a **BLOCKER** (§14).
 
 Every `[ED#n]` row in §4 section 4, save one marked `Withdrawn` (§4.1), cites at least one identifier
 from §8's closed three-class set —
@@ -148,7 +148,8 @@ header, in a quotation or in a list is read by no script: two that differ are a 
   together are no more than its hours, nor those from one driver's part of it more than that part.
   The deductions and the list of shared work answer each other: each ruling that takes hours off has
   one line for each package it names, with its hours, and each line is one ruling's; else a
-  **BLOCKER**. A requirement a slice no longer builds that a story of its `prd.md` under `Sources:`
+  **BLOCKER**. A requirement a slice no longer builds as it was priced, and that a story of its `prd.md`
+  under `Sources:`
   still carries has its note under the table; a note without such a story is no finding, since the
   run read the PRD as it was priced. Every group of shared work the list holds has a ruling, and
   section 15 says what this reading cannot find (§14). An umbrella has no bridge: its table
@@ -219,8 +220,9 @@ guessed at.
 ## 7. Brief agreement, in both directions
 
 Check both directions independently. **Every figure `proposal-brief.md` repeats matches
-`proposal.md` exactly** — the naive baseline, the largest driver's stated share or, on an umbrella,
-the slices' lines of section 4, any hours figure; a repeated figure that disagrees is a **BLOCKER**.
+`proposal.md` exactly** — the naive baseline, the largest driver's stated share or, on an umbrella, the
+slices' lines of section 4 and the four rows of its table *Programme*, any hours figure; a repeated
+figure that disagrees is a **BLOCKER**.
 **And every item §10's rows require reaches the brief**: every line of the bridge, or on an umbrella the
 slices' lines and the four rows of *Programme*, and the total with its Low and High (row 1), every §12
 correction row, every
@@ -253,8 +255,9 @@ Read the root ledger and every slice's under `Sources:`, and count each row by
 `${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §14 rule 2, the included slices' `prd.md` and
 `proposal.md`, its sections 20 and 21, beside them, before you read the document's own counts. No
 script reads a requirement, so nobody else holds these counts. The seven counts, N, the number
-replaced by another, each requirement listed under its count with its words and its reason, each
-part named as left out, each slice left out named with what it needs, and the sentence on a
+replaced by another, each requirement listed under its count with its words and its reason, each part
+named as left out, each question still open on a priced row, each slice left out named with what it
+needs, and the sentence on a
 requirement added in a review: each that differs from yours is a **BLOCKER**. A requirement a slice
 rejected, deferred, left out of its PRD or does not price, and the document calls priced, is the one
 this check exists for.
@@ -285,6 +288,7 @@ without its words where it first stands, or a key that leaves out a kind of id, 
 **Every live requirement is priced or named as not priced** (§8): on a `PRD-` slice's proposal, one
 of `prd.md`, a story standing for its criteria, that section 21 maps to no package and section 20
 does not name is a **BLOCKER**, and so is one the baseline shows at 0 hours because it is not priced.
+One that either section names in another form than §4.1's is a **RECOMMENDATION**.
 Section 20's reason names something not yet decided or not yet described that settles whether or how the
 requirement is built, or who other than the vendor does the work and where the PRD or a decision says
 so. Any other reason, such as small, unclear in size or new to the team, is a **BLOCKER**, and so is a
