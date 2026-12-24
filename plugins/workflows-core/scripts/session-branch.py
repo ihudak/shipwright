@@ -309,7 +309,7 @@ QUOTE_CAP = 300  # characters of a git message a message of this script quotes
 # say anything, a password on its command line too, and in any words, git's among them. What a call did is in git's own event
 # log (GIT_TRACE2_EVENT, from 2.22 on). Of one call, as a CompletedProcess's `ran`:
 #   messages  {the first line of a message git printed: [(the message, what is shown of it)]}
-#   lines     the command lines that ran; words, the words of them that no line but git's own may repeat
+#   lines     the command lines that ran, in each form a text can hold; words, the words of them that no line but git's own may repeat
 #   hooks     the hooks that ran; hidden, whether their words cannot be told from another program's
 #   failed    whether another program than a hook's file failed; ours, what this script says of that itself
 #   asked     what git was asked for, a branch by its short name
@@ -329,8 +329,10 @@ _REASON = re.compile(r"fetch first|non-fast-forward|already exists|needs force|s
                      r"branch is currently checked out|deletion prohibited|(?:new shallow roots|shallow update) not allowed|failed to (?:update ref|lock)|unpacker error")
 # Terminal codes: a title, a colour or a move, a letter struck over, and what a terminal does not show.
 _CODES = re.compile(r"\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[ -/]*[0-~]|[^\n]\x08|[\0-\x08\x0b\x0c\x0e-\x1f\x7f]")
-# ssh's, a forge's and a signing program's fixed messages: what varies in one is a host, a port, a user, a path, a
-# repository's name with its owner's or a kind of key, and a reason out of a list.
+_CONTROL = re.compile(r"[\0-\x08\x0b-\x1f\x7f]")  # for which git prints a ?
+_VALUE = re.compile(r"%(?:\d+\$)?[-+ #0]*[\d*]*(?:\.[\d*]*)?(?:hh?|ll?|[jzt])?[A-Za-z]")  # where a message's form, as git logs it, takes a value
+# ssh's, a forge's and a signing program's fixed messages: what varies in one is a host, a port, a user, a login method, a path, a
+# repository's name with its owner's, a kind of key, a signing key's name or a git command's, and a reason out of a list.
 _HOST, _NET = r"[\w.:%\[\]-]+", r"(?:Connection|Operation) timed out|Connection (?:refused|reset by peer)|No route to host|Network is unreachable|Host is down"
 _FIXED = re.compile("|".join((
     r"(?:\S+@)?%s: Permission denied \([\w,-]+\)\." % _HOST, r"ssh: connect to host %s port \d+: (?:%s)" % (_HOST, _NET),
@@ -377,7 +379,18 @@ def _words(line, root, given=()):
             if (len(w) > 2 or re.fullmatch(r"\w\w", w)) and not (w == program and _PLAIN.fullmatch(w))}
 
 
-def _child(e, root):
+def _forms(lines):
+    """<lines>, each as it is, as git prints it, and as it stands in a text whose terminal codes are gone (without_commands)."""
+    return list(dict.fromkeys(y for x in lines for y in (x, _CONTROL.sub("?", x), _CODES.sub("", x)) if y))
+
+
+def _configured(lines, values):
+    """Those of <values>, what git's messages were given, that are one of the command lines <lines> as the configuration has it: with
+    %f for a file's path, whatever its name and wherever it is, and %% for %."""
+    return [v for v in values if any(re.fullmatch(".*".join(re.escape(x.replace("%%", "%")) for x in v.split("%f")), line, re.DOTALL) for line in lines)]
+
+
+def _child(e):
     """Of a program a git started, as its log has it (<e>): (its kind, its command lines, what git gave it)."""
     argv, kind = e["argv"], e.get("child_class") or ""
     lines, given = [argv[0]], argv[1:]
@@ -389,8 +402,7 @@ def _child(e, root):
         helper = re.fullmatch(r"(?s)(?:git credential-)?(.*) (?:get|store|erase|capability)", argv[0])
         kind = "hook" if kind == "hook" else "filter" if kind == "subprocess" else "credential helper" if helper else \
             "file-system monitor" if len(argv) == 3 and argv[1] in "12" else "program"
-        named = re.sub(_QUOTED, lambda m: "%f" if os.path.lexists(os.path.join(root, m[0][1:-1])) else m[0], argv[0])
-        lines += [helper[1]] if helper else [named]  # as the configuration has it, and git's messages
+        lines += [helper[1]] if helper else []  # as the configuration has it, and git's messages
     elif not re.match(r"(?:User|Pass)\w+ for '", argv[-1]) and kind != "hook":  # else an askpass program, given git's question
         kind = "signing program"
         if argv[1:3] not in (["--status-fd=2", "-bsau"], ["-Y", "sign"]):  # its arguments are the user's own
@@ -401,7 +413,7 @@ def _child(e, root):
 def _ran(told, said, root):
     """The Ran of a call, from <told>, the events of git, of each git it started and of each a hook started with its environment;
     <said>, what the call printed, tells of a git started without. None where the events do not say."""
-    messages, lines, words, hooks, ours, signs = {}, [], set(), set(), {}, set()
+    messages, lines, values, words, hooks, ours, signs = {}, [], [], set(), set(), {}, set()
     try:
         events = [json.loads(x) for x in told.decode("utf-8", "replace").split("\n") if x]
         begun = next((e for e in events if e["event"] == "start"), None)
@@ -411,7 +423,9 @@ def _ran(told, said, root):
         codes = {(e["sid"], e["child_id"]): e["code"] for e in events if e["event"] == "child_exit"}
         for e in events:
             if e["event"] == "error":
-                text, form = re.sub(r"[\0-\x08\x0b-\x1f\x7f]", "?", e["msg"]), e["fmt"]  # as git prints it
+                text, form = _CONTROL.sub("?", e["msg"]), e["fmt"]  # as git prints it
+                filled = re.fullmatch("(.*)".join(map(re.escape, _VALUE.split(form))), e["msg"], re.DOTALL)
+                values += filled.groups() if filled else ()
                 # an ssh command can speak for the server: git ends without waiting for it, so it counts as failed
                 shown = re.sub(r"%[.\d*]*\w", "...", form) if _REPEATS.match(text) or failed and text.startswith("remote error: ") else text
                 if e["sid"] in signs and form.split("\n")[-1] == "%s":  # what the signing program said
@@ -419,13 +433,13 @@ def _ran(told, said, root):
                     shown = "\n".join(rows[:own] + [x for x in rows[own:] if _FIXED.fullmatch(x)])
                 messages.setdefault(text.split("\n")[0], []).append((text, shown))
             elif e["event"] == "child_start" and (e["use_shell"] or e["argv"][0] != "git" and e.get("child_class") != "dashed"):
-                (kind, held, given), code = _child(e, root), codes.get((e["sid"], e["child_id"]))
+                (kind, held, given), code = _child(e), codes.get((e["sid"], e["child_id"]))
                 probe = e["argv"][1:2] == ["-G"]  # git asks an ssh for its settings first, and goes on whatever it says
                 if kind == "hook":
                     hooks.add(e["argv"][0])
                 signs |= {e["sid"]} if kind == "signing program" else set()
                 lines += held
-                words.update(*(_words(x, root, given) for x in held))
+                words.update(*(_words(x, root, given) for x in _forms(held)))
                 bad = code != 0 and not probe and (kind != "hook" or e["use_shell"])
                 failed |= bad
                 # A program that ran and failed can have said anything, a key it holds itself too; one that did not start leaves
@@ -441,6 +455,7 @@ def _ran(told, said, root):
         return None
     if hooks and any(_FAILED_THERE.search(x) and x.partition(": ")[2] not in messages for x in said.split("\n")):
         hidden = failed = True
+    lines = _forms(lines + _configured(lines, values))
     return Ran(messages, sorted(lines, key=len, reverse=True), words, hooks, hidden, failed, tuple(ours), asked)
 
 
@@ -523,12 +538,13 @@ def _masked(text, ran):
 
 def _gits(text, at, ran):
     """(where the message of git's that opens at <at> in <text> ends, what is shown of it), or None: one git logged, whole, or its
-    first line, where git printed no more of it; behind one word such as error, or its translation, for which error stands."""
+    first line, where no more of it was printed, a line that is cut off only once no command line runs over its end; behind one
+    word such as error, or its translation, for which error stands."""
     row = text[at:text.find("\n", at)]
     for m in re.finditer(r": |：", row[:40]):
         found = ran.messages.get(row[m.end():])
         if found:
-            said, shown = next((x for x in found if text.startswith(x[0] + "\n", at + m.end())), (row[m.end():], found[0][1].split("\n")[0]))
+            said, shown = next((x for x in found if text.startswith(x[0] + "\n", at + m.end())), (row[m.end():], _masked(found[0][1], ran).split("\n")[0]))
             word = row[:m.start()] if row[:m.start()] in ("fatal", "error", "warning") else "error"
             return at + m.end() + len(said) + 1, shown and "%s: %s\n" % (word, re.sub("'?\0'?", "'...'", _masked(shown, ran)))
     return None
@@ -556,13 +572,14 @@ def _others(text, ran, hooks):
 
 def _by_first_word(text):
     """What may be shown of <text> where nobody said what ran: a line is taken for git's by its first word, so a program that
-    words its own so, and repeats a password there, is not caught. A command one names goes, by the words ahead of it."""
+    words its own so, and repeats a password there, is not caught. A command one names goes, by the words ahead of it, to
+    the text's end where the message breaks off in it."""
     def masked(m):
         return m[1] + (m[2] if re.fullmatch(r"'?[\w./+-]+'?(?:: .*)?", m[2], re.DOTALL) else "'...'")
 
     out = []
     for said in re.split(r"^(?=(?:fatal|error|warning|hint|remote): )", "\n" + text, flags=re.MULTILINE):
-        for shape in (r"((?:filter|subprocess|exec|helper|command|from) )('.*')", r"((?:cannot (?:run|spawn|fork\(\) for|start proxy)|waitpid "
+        for shape in (r"((?:filter|subprocess|exec|helper|command|from) )('.*'|'.*)", r"((?:cannot (?:run|spawn|fork\(\) for|start proxy)|waitpid "
                       r"for) |waitpid is confused \()(.*)", r"(?<=: )()(.*)(?= died of signal \d+)"):
             said = re.sub(shape, masked, said, flags=re.DOTALL)
         first, *rest = said.split("\n")

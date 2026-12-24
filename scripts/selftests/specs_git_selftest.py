@@ -34554,6 +34554,8 @@ exit 3
         WAYS["is ended by a signal"] = script("shot", given + "echo \"enc: key $v\" >&2\nkill -9 $$\n")
         FORMS = {"plain": "%s -k hunter2", "attached": "%s -khunter2", "$NAME": "%s -k \"$KEY\"", "a $ beside it": "%s -k hunter2 \"$OTHER\"",
                  "$(…)": "%s -k \"$(cat " + key + ")\"", "several lines": "%s \\\n -k \\\n 'hunter2'", "a block": "if true\nthen %s -k 'hunter2'\nfi",
+                 "a carriage return in it": "%s -k hunter2 \r --x", "an escape in it": "%s -k hunter2 '\x1b[1m'",
+                 "several lines, above git's 4,095 bytes": "%s -k hunter2 \\\n --x '" + "y" * 4300 + "'",
                  "no key, the program holds it": "%s"}
 
         import http.server
@@ -34650,7 +34652,11 @@ exit 3
         KINDS = {
             "clean": (None, lambda c: [("filter.up.clean", c)], ("add", "--", "a.md")),
             "clean, its path given": (None, lambda c: [("filter.up.clean", c + " %f"), ("filter.up.required", "true")], ("add", "--", "a.md")),
+            "clean, for a name git quotes in parts": (lambda r: (r.write("it's!.md", "x\n"), r.commit_all("more")), lambda c: [("filter.up.clean", c + " --at=%% %f")],
+                                                      ("add", "--renormalize", "--", "it's!.md")),
             "smudge": (None, lambda c: [("filter.up.smudge", c)], ("restore", "--source=side", "--", "a.md")),
+            "smudge, for a file that is not there yet": (lambda r: (r.git("switch", "-q", "side"), r.write("new.md", "x\n"), r.commit_all("more"), r.git("switch", "-q", "main")),
+                                                         lambda c: [("filter.up.smudge", c + " '%f'"), ("filter.up.required", "true")], ("restore", "--source=side", "--", "new.md")),
             "process": (None, lambda c: [("filter.up.process", c)], ("add", "--", "a.md")),
             "process, for a file git writes": (None, lambda c: [("filter.up.process", c)], ("restore", "--source=side", "--", "a.md")),
             "credential helper": (None, lambda c: [("credential.helper", "!" + c)], ("ls-remote", http_ + "x.git")),
@@ -34667,6 +34673,8 @@ exit 3
             "ssh-keygen": (None, lambda c: [("gpg.format", "ssh"), ("gpg.ssh.program", c), ("user.signingKey", key)], commit + ("-S",)),
             "hook, a command line": (None, lambda c: [("hook.x.event", "pre-commit"), ("hook.x.command", c)], commit),
             "a hook's own git": (lambda r: hook(r, "echo lint: 3 errors\ngit add -- a.md\nexit 1\n"), lambda c: [("filter.up.clean", c)], commit),
+            "a hook's own git, the first line of its words alone": (lambda r: hook(r, "echo lint: 3 errors\ngit add -- a.md 2>&1 | grep '^error: ext' | head -1\nexit 1\n"),
+                                                                    lambda c: [("filter.up.clean", c)], commit),
             "a hook's own git, its environment cleared": (lambda r: hook(r, "echo lint: 3 errors\n" + bare + "git add -- a.md\nexit 1\n"),
                                                           lambda c: [("filter.up.clean", c)], commit),
             "a hook's own fetch, its environment cleared": (lambda r: hook(r, "echo lint: 3 errors\n" + bare + "git ls-remote " + ssh_ + "\nexit 1\n"),
@@ -34709,6 +34717,7 @@ exit 3
                     ("fatal: cannot exec 'enc -k x': Permission denied\n", None, "fatal: cannot exec '...': Permission denied"),
                     ("error: cannot fork() for enc\n -k x: Cannot allocate memory\n", None, "error: cannot fork() for '...'"),
                     ("error: cannot run enc -k x: No such file or directory\nx\n", None, "error: cannot run '...'"),
+                    ("error: external filter 'enc -k x \\\n", None, "error: external filter '...'"),
                     ("error: cannot run gpg: No such file or directory\n", None, "error: cannot run gpg: No such file or directory"),
                     ("fatal: credential helper '!f() {\n k 'x'; }' told us to quit\n", None, "fatal: credential helper '...' told us to quit"),
                     ("enc -k x: 1: enc: not found\nfatal: path 'a b.md' is none\nlint: 3\n", None, "fatal: path 'a b.md' is none"),
@@ -34724,8 +34733,9 @@ exit 3
                     (("error: " + long)[:4095] + "\nAborting\n", told({"msg": long}), "error: over:"),
                     ("fatal: a\nb, hunter2\n", told({"msg": "a\nb"}), "fatal: a"), ("enc: a word of its own\nfatal: a\n", told({"argv": ["enc"]}, {"msg": "a"}), "fatal: a"),
                     ("fatal: invalid: a\tb?c\n", told({"msg": "invalid: a\tb\1c"}), "fatal: invalid: a\tb?c"),
-                    ("fatal: filtre « enc -k hunter2 %f » : échec\n", told({"argv": ["enc -k hunter2 'bin'"], "code": 3}, {"msg": "filtre « enc -k hunter2 %f » : échec"}),
+                    ("fatal: filtre « enc -k hunter2 -%%s %f » : échec\n", told({"argv": ["enc -k hunter2 -%s 'it'\\''s'"], "code": 3}, {"msg": "filtre « enc -k hunter2 -%%s %f » : échec", "fmt": "filtre « %s » : échec"}),
                      "fatal: filtre « '...' » : échec"),
+                    ("error: a 'enc \\\n", told({"argv": ["enc \\\n -k hunter2"]}, {"msg": "a 'enc \\\n -k hunter2' b"}), "error: a '...' b"),
                     ("fatal: protocol error: bad line length character: hunt\n", told({"msg": "protocol error: bad line length character: hunt",
                      "fmt": "protocol error: bad line length character: %.4s"}), "fatal: protocol error: bad line length character: ..."),
                     # what git does not log, beside a command that ran: its words go, and all of it where that failed
@@ -34739,6 +34749,7 @@ exit 3
                     # a hook's words: a password of signs, one glued to its option; a shell's message about what no log tells of
                     ("key !!??!!\nkey hunter2\nkey none\n", told(pre, {"argv": ["enc -k '!!??!!' -phunter2"]}), "key none"),
                     ("lint: 3\n" + enc + ": line 1: enc: not found\nno\n", told(pre), "no"), ("lint: 3\n" + enc + ": enc: command not found\nno\n", told(pre), "no"),
+                    ("key hunt\1er2\nkey hunt?er2\nkey none\n", told(pre, {"argv": ["enc -k 'hunt\1er2'"]}), "key none"),
                     ("no: enc x\nlint\n", told(pre, {"argv": ["enc x"]}), "lint"),
                     ("lint\nenc -k hunter2 \\\n -v: 1: enc: not found\nno\n", told(pre), "no"), ("if x; then enc -k x\nfi: line 1: enc: not found\nno\n", told(pre), "no"),
                     ("lint\n.git/hooks/pre-commit: line 3: x: not found\n", told(pre), "lint\n.git/hooks/pre-commit: line 3: x: not found"),

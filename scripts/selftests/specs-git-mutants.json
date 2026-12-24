@@ -6011,8 +6011,8 @@
     "id": "leak_message_whole",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], found[0][1].split(\"\\n\")[0]))",
-    "new": "            said, shown = next((x for x in found if True), (row[m.end():], found[0][1].split(\"\\n\")[0]))",
+    "old": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], _masked(found[0][1], ran).split(\"\\n\")[0]))",
+    "new": "            said, shown = next((x for x in found if True), (row[m.end():], _masked(found[0][1], ran).split(\"\\n\")[0]))",
     "fails": "leak_by_hand:"
   },
   {
@@ -6035,15 +6035,55 @@
     "id": "leak_message_as_configured",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        lines += [helper[1]] if helper else [named]  # as the configuration has it, and git's messages",
-    "new": "        lines += [helper[1]] if helper else []  # as the configuration has it, and git's messages",
+    "old": "    lines = _forms(lines + _configured(lines, values))",
+    "new": "    lines = _forms(lines)",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_message_cut_masked",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], _masked(found[0][1], ran).split(\"\\n\")[0]))",
+    "new": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], found[0][1].split(\"\\n\")[0]))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_forms_printed",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(x, _CONTROL.sub(\"?\", x), _CODES.sub(\"\", x))",
+    "new": "(x, _CODES.sub(\"\", x))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_forms_codes",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(x, _CONTROL.sub(\"?\", x), _CODES.sub(\"\", x))",
+    "new": "(x, _CONTROL.sub(\"?\", x))",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_configured_percent",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "re.escape(x.replace(\"%%\", \"%\"))",
+    "new": "re.escape(x)",
+    "fails": "leak_by_hand:"
+  },
+  {
+    "id": "leak_first_word_open",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "('.*'|'.*)\"",
+    "new": "('.*')\"",
     "fails": "leak_by_hand:"
   },
   {
     "id": "leak_message_cut",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], found[0][1].split(\"\\n\")[0]))",
+    "old": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], _masked(found[0][1], ran).split(\"\\n\")[0]))",
     "new": "            said, shown = next((x for x in found if text.startswith(x[0] + \"\\n\", at + m.end())), (row[m.end():], \"\"))",
     "fails": "leak_seen: a switch over more files"
   },
