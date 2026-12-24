@@ -199,7 +199,8 @@ and Vale runs wherever the session stands. For the
 same reason `mktemp`, `vale` and `rm` run as `command <name>` — an `rm -i` or `rm -I` alias would
 ask before removing the directory, be answered no from an empty standard input, and leave the
 directory behind — and `--` ends `rm`'s options. Where the session names a scratchpad directory that exists,
-the `mktemp -d` runs with `TMPDIR` set to it, so the directory lands there rather than in `/tmp`.
+the `mktemp -d` is written `command mktemp -d "<that directory>/dw-vale-XXXXXX"`, so the directory
+lands there rather than in `/tmp`.
 
 **This is the one definition of the form this plugin runs Vale in** — `/prose-review-docs` step 5
 cites it — **and every part of both forms is load-bearing** (Vale 3.21, measured, and read from

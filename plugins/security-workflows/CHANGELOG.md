@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [0.13.28] — 2026-12-24
+## [0.13.29] — 2026-12-24
 
-With `workflows-core` 1.133.0; nothing breaks where one side lags.
+With `workflows-core` 1.134.0; nothing breaks where one side lags.
 
 ### Fixed
 
@@ -16,6 +16,12 @@ With `workflows-core` 1.133.0; nothing breaks where one side lags.
 ### Changed
 
 - `git-read.py`, the shared script `register.py` reads git through, gains a `changes` form that no command uses yet, and shows no credential in its own messages.
+
+## [0.13.28] — 2026-12-24
+
+### Changed
+
+- `/scan --verify-fixes` says that its temporary worktree stays out of the session's scratchpad, where a later session could not find what a crash left.
 
 ## [0.13.27] — 2026-12-23
 

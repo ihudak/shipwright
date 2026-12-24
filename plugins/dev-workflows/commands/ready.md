@@ -363,7 +363,7 @@ each `epic.md` is read where it stands, that text is its landed copy, and no lin
 run carries each landed copy as text, as it carries the PRD's, and writes it to a file only for the
 reviewer: to `scratch/p3-<c>/epics/<folder name>/epic.md` at Phase 3's *The reading*, where the run
 folder is open, and otherwise, when Phase 4's brief is built, under one directory
-`command mktemp -d -t ready-epics-XXXXXX` makes outside every repository — `TMPDIR` set as
+`command mktemp -d -t ready-epics-XXXXXX` makes outside every repository — where
 `workflows-core:run-flags` §7 says — removed with `command rm -rf -- "<that path>"` wherever the PRD's
 `mktemp` file is removed. **The broad PRD-level slice has neither** — it is the PRD folder, which holds no
 `epic.md` and can hold none (`${CLAUDE_PLUGIN_ROOT}/references/workflow-states.md`, Epic ladder) —
@@ -626,7 +626,7 @@ and a pointer to the rubric.
   > repo_availability:       [paste Phase 3(c)]
   > multi_component:         [paste Phase 3(d)'s two tables — or omit this line entirely where it recorded N/A]
   > artifact paths:
-  >   PRD:      [the path of Phase 2's landed copy of the PRD — `<folder>/scratch/p3-<c>/prd.md`, the run folder's own path, where the run folder is open, and otherwise a file `command mktemp -t ready-prd-XXXXXX` makes outside every repository, holding that text — `TMPDIR` set as `workflows-core:run-flags` §7 says — and removed with `command rm -f -- "<that path>"` once Phase 5 step 4's report has printed, or right after the plugin-gap halt's message, the one stop the run can take once the file is made]
+  >   PRD:      [the path of Phase 2's landed copy of the PRD — `<folder>/scratch/p3-<c>/prd.md`, the run folder's own path, where the run folder is open, and otherwise a file `command mktemp -t ready-prd-XXXXXX` makes outside every repository, holding that text — made where `workflows-core:run-flags` §7 says — and removed with `command rm -f -- "<that path>"` once Phase 5 step 4's report has printed, or right after the plugin-gap halt's message, the one stop the run can take once the file is made]
   >   ARD:     [absolute path(s), or 'none']
   >   Epics:   [the path of each in-scope Epic's landed copy of its epic.md (Phase 2) — under `<folder>/scratch/p3-<c>/epics/` where the run folder is open, and otherwise under the `mktemp -d` directory Phase 2 names, made now]
   >   specs:   [absolute path(s) in scope]
