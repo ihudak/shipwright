@@ -24,7 +24,7 @@
 | write a specification | [`/specify`](commands/specify.md) |
 | revise a merged specification, keeping its IDs | [`/update-spec`](commands/update-spec.md) |
 | price a requirement set — work packages, hours by role, a range with its evidence | [`/prd-proposal`](commands/prd-proposal.md) |
-| roll a BRD's priced slices into one programme proposal, with its coverage computed from the ledger | [`/brd-proposal`](commands/brd-proposal.md) |
+| roll a BRD's priced slices into one programme proposal, with its coverage counted from the ledgers | [`/brd-proposal`](commands/brd-proposal.md) |
 | read an effort proposal, or know what one guarantees before sending it | [Effort proposals](reference/proposal-format.md) |
 | understand what a run cost | [Session cost](reference/session-cost.md) |
 
@@ -36,7 +36,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [`/brd-intake`](commands/brd-intake.md) — intake a customer BRD verbatim, with the files it links, extract its requirement inventory, and write a coverage ledger with every row unallocated.
 - [`/brd-interview`](commands/brd-interview.md) — tag every open question `[G]`/`[V]`/`[C]` before it is asked, answer the `[G]`s from the findings, and record the delivery team's decisions.
 - [`/brd-package`](commands/brd-package.md) — attack the decided package, then render a plugin-free customer prompt and a de-Obsidianised bundle for a reviewer with nothing installed.
-- [`/brd-proposal`](commands/brd-proposal.md) — roll a BRD container's slice proposals into one programme umbrella: one row per included slice, the cross-slice effort that exists in no slice, and coverage computed from the root ledger.
+- [`/brd-proposal`](commands/brd-proposal.md) — roll a BRD container's slice proposals into one programme umbrella: one line for each included slice, the work across slices, work two slices share counted once, and what became of every requirement.
 - [`/brd-reconcile`](commands/brd-reconcile.md) — freeze the customer's returned answers as `[CD#n]` once an operator confirms each one, then sweep every dependent BRD and every stale cross-reference; with `--contract`, record an answer the customer already gave in a contract document, with no package.
 - [`/brd-split`](commands/brd-split.md) — on a root, propose and key slices from a mandatory slicing instruction; on a slice, walk every ledger row to a recorded fate.
 - [`/create-ard`](commands/create-ard.md) — author an Architecture Requirements/Decision Document for a PRD, or for one Epic inside it, grounded on the mounted code.

@@ -109,7 +109,7 @@ flowchart TD
     prdproposal -.->|"tier 1 on a slice — settle the register, then re-price"| brdinterview
     prdproposal -.->|"tier 2 — raise the tier, then re-price"| createard
     prdproposal -.->|"tier 3 — raise the tier, then re-price"| specify
-    brdproposal -.->|"a slice stale or excluded — re-price it"| prdproposal
+    brdproposal -.->|"a slice stale, unreadable or left out — price it"| prdproposal
     createard -.->|"a prd.md — price against the ARD"| prdproposal
     specify -.->|"a prd.md — price against the specification"| prdproposal
     brdreconcile -.->|"a [CD#n] frozen — price the slice once its prd.md is on the default branch"| prdproposal
