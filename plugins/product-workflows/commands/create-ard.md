@@ -660,7 +660,13 @@ five states and their treatment are `decision-register-format.md` §3's, applied
 **input** the ARD is authored from and never a question; `superseded` and `withdrawn` are terminal
 and read for context only; `open`, `reopened` and an open `[AS#n]` are **gaps**, which may not be
 consumed downstream while open (§3) and reach the ARD's `## Open questions` by id rather than being
-quietly settled. Carry each `decided` record's `altitude` with it: only `architecture` ones have a
+quietly settled. **A `decided` `[CD#n]` that rejects an `architecture` `[VD#n]` is no input on its
+own.** While that `[VD#n]` reads `reopened`, name both in one open question. Once the team has decided
+it again, and the rejection still stands against what it now holds
+(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, `options_considered`), the two are
+a contradiction Phase 4 records by both ids and settles neither way: neither becomes an `[AD#N]`, and
+neither is stamped `consumed_by`. Where the new decision meets the rejection, the `[VD#n]` is the
+input, and the `[CD#n]` is drawn on with it. Carry each `decided` record's `altitude` with it: only `architecture` ones have a
 home here, and a `product` or `implementation` decision is read for context and **left for the
 command that authors at its altitude** — `/product-workflows:create-prd` and `/product-workflows:specify` —
 and it is not discarded by being skipped. **The channel that carries it is `decisions.md` itself, not
@@ -670,6 +676,13 @@ this phase does, so a decision skipped here is picked up there from the file it 
 `/product-workflows:brd-intake --sort-existing` creates one, migrating a package authored before the route
 existed — so naming a seed as the thing that carries it would send a reader after a file that is not
 there.
+
+**Where the slice holds no `prd.md`, the customer's word on a requirement frames this run all the
+same**, `product` as its altitude is: each `decided` `[CD#n]` whose `statement` drops, puts off,
+corrects or extends a `[BR#n]`, or opens `A requirement the package left out: `. A requirement it drops
+or puts off is out of scope: a finding on it seeds no theme and grounds nothing. One it corrects or
+extends is read as amended, and a finding on it is cited as made on the earlier words. One the package
+left out is in scope. The final report names each.
 
 ### grounding — read wherever `prd_dir` holds it, on either route
 
@@ -742,7 +755,7 @@ that ordering. A reader who arrives here has the load in front of them and needs
 There are no PRs at ARD time, so repos are **architect-driven**, not PR-derived:
 1. **Cheap discovery.** List the top-level directories under each `$REPOS_PATH` entry (`ls`), keeping those where `test -e '<dir>/.git'` succeeds — tested before any git call names the directory, and `<dir>` single-quoted in both commands, each `'` it holds written `'\''` (`workflows-core:read-only-repos` §0). Optionally attach each dir's one-line identity — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 5 git -c safe.bareRepository=explicit -C '<dir>' remote get-url origin 2>/dev/null | sed -E -n '$!q; s#/+$##; s#\.git$##; s#.*[/:@]##; p'` (`workflows-core:bounded-run`), one command, so origin's URL never reaches the run's output, which prints its `<repo-slug>` alone (`workflows-core:components` §1's derivation — the slug step 4 hands `code-scanner` as `repo_url_slug`), or its README first heading. Do **not** deep-scan to guess relevance. Where `arch_grounding: ON`, mark the directory that is `arch_toplevel` `architecture repository — scanned without refresh`; a theme reaches it like any other directory, so a code repository whose `docs/adr/` is the architecture root is still proposed.
 2. **Propose + ask.** **Where `prd_dir` holds verified `[CG#n]`/`[DG#n]` grounding, seed the
-   theme set from those findings before falling back to the PRD/Epic-derived themes** — the same
+   theme set from those findings, less any Phase 2 put out of scope, before falling back to the PRD/Epic-derived themes** — the same
    composition `workflows-core:model-routing/classification` §8.5's seeded second round already
    establishes for a scan narrowed by verified anchors, applied here to a folder's own grounding corpus
    rather than to a prior scan round. A finding whose verdict says a capability is absent is a theme
@@ -831,8 +844,8 @@ Author the ARD against `${CLAUDE_PLUGIN_ROOT}/references/ard-format.md`, applyin
 
 **Where the seed's content lands.** `[CG#n]`/`[DG#n]` findings seed
 `## Grounding findings (architecture as-is)`, each keeping its own id and citing the `file:line`
-evidence at the commit it is pinned to. Architecture-altitude `decided` records seed
-`## Architecture decisions`: the record's `statement` and `argumentation` become the `[AD#N]`'s
+evidence at the commit it is pinned to. The architecture-altitude records Phase 2's partition took as
+inputs seed `## Architecture decisions`: the record's `statement` and `argumentation` become the `[AD#N]`'s
 substance, and the grill supplies the **Binds** / **Prevents** / **Rule** triple
 `${CLAUDE_PLUGIN_ROOT}/references/ard-format.md` requires and the register does not carry. Naming the
 `[VD#n]` or `[CD#n]` beside the `[AD#N]` it became is what keeps the two records findable from each
@@ -1270,7 +1283,8 @@ absent (`none`) — or, on an Epic-level run under the slice, whether the slice'
 were present; the frontmatter
 `scope` / `prd` / `epic` / `inherits` / `derived_from` as written, saying why `derived_from` names
 the file it does; every `[VD#n]`/`[CD#n]`/`[AS#n]` carried in as a gap rather
-than an input, by id and status; every architecture-altitude `decided` record that did **not** become
+than an input, by id and status; each requirement a decision of the customer's changed or added, where
+the slice holds no `prd.md`, with that `[CD#n]`; every architecture-altitude `decided` record that did **not** become
 an `[AD#N]` and where its content went instead; every `will-change` finding and `conditional_on`
 decision recorded as a prerequisite rather than as settled architecture, with the prerequisite decision
 named; `ard-seed.md`'s consumption at file granularity; and any product- or

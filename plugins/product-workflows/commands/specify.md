@@ -1016,6 +1016,13 @@ be consumed downstream while open (§3) and reach the spec as `- [ ]` items unde
 chosen here, because the depths differ per stage and heading depth alone is what places an
 open-questions heading under its story or its criterion, so a gap written at the wrong one reads as
 the neighbouring criterion's. Placing them there is also what keeps the header's `- **Open questions**: N` count honest.
+**A `decided` `[CD#n]` that rejects an `implementation` `[VD#n]` is no input on its own.** While that
+`[VD#n]` reads `reopened`, name both in one open question. Once the team has decided it again, and the
+rejection still stands against what it now holds
+(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, `options_considered`), the two are
+a contradiction Phase 5 records by both ids and settles neither way: neither grounds a statement, and
+neither is stamped `consumed_by`. Where the new decision meets the rejection, the `[VD#n]` is the
+input, and the `[CD#n]` is drawn on with it.
 Carry each `decided` record's `altitude` with it: only `implementation` ones have a home here, and a
 `product` or `architecture` decision is read for context and **left for the command that authors at
 its altitude** —
@@ -1024,6 +1031,13 @@ filter it by `altitude` exactly as this phase does, so the channel that carries 
 itself and never a seed file (`prd-seed.md` and `ard-seed.md` are created by nothing on this route).
 That is what the altitude partition exists
 for (D5), and it is not discarded by being skipped.
+
+**Where the slice holds no `prd.md`, the customer's word on a requirement frames this run all the
+same**, `product` as its altitude is: each `decided` `[CD#n]` whose `statement` drops, puts off,
+corrects or extends a `[BR#n]`, or opens `A requirement the package left out: `. A requirement it drops
+or puts off is out of scope: a finding on it seeds no theme and grounds nothing. One it corrects or
+extends is read as amended, and a finding on it is cited as made on the earlier words. One the package
+left out is in scope. The final report names each.
 
 ### grounding — read wherever `prd_dir` holds it, on either route
 
@@ -1061,7 +1075,7 @@ and the specific decision. A `DEPENDENCY`-classed derivation-matrix row is the s
 data element, wherever the matrix exists, and is recorded the same way.
 
 **Extract capability themes.** **Where `prd_dir` holds verified `[CG#n]`/`[DG#n]` grounding
-— on either route — seed the theme set from those findings before falling back to the themes Step B
+— on either route — seed the theme set from those findings, less any put out of scope above, before falling back to the themes Step B
 extracted from the PRD/Epic text**: a finding whose verdict says a capability is absent is a theme
 worth scanning, since that is where the work still needs doing; one whose verdict says it is present
 names the code that already implements it, so the scan is directed at it rather than searching blind
@@ -1261,8 +1275,8 @@ As each decision settles, append it to `_session.md` (which opens with its `## R
 
 ### the BRD route — where the seed lands, and the grill is restricted to gaps
 
-**Where the seed's content lands.** `spec-seed.md` and the implementation-altitude `decided` records
-supply the raw material the PRD supplies on the other route: the problem frame and scope
+**Where the seed's content lands.** `spec-seed.md` and the implementation-altitude records Phase 2's
+partition took as inputs supply the raw material the PRD supplies on the other route: the problem frame and scope
 boundary, the behaviours that become `[U01]…` user stories, and the settled choices those stories must
 honour. **Derivation-matrix rows are behaviour, not prose to paste**: an `EXISTS` or `DERIVED` row is
 a fact the acceptance criteria can rely on; a `NEW-CAPTURE` or `NEW-CONFIG` row is work this spec must
@@ -1631,7 +1645,8 @@ granularity, the same way `spec-seed.md`'s is below.
 `parent:` key, the slice above the Epic where `focus_key` is set, and the `(prd, epic)` pair Phase
 2.5 passed to `workflows-core:ard-resolution` with the `status` it returned; which of `spec-seed.md`
 and `decisions.md` were present; every `[VD#n]`/`[CD#n]`/`[AS#n]`
-carried in as a gap rather than an input, by id and status; every contradiction Phase 5 recorded
+carried in as a gap rather than an input, by id and status; each requirement a decision of the
+customer's changed or added, where the slice holds no `prd.md`, with that `[CD#n]`; every contradiction Phase 5 recorded
 rather than decided, with the reopening route named for each; `spec-seed.md`'s
 consumption at file granularity; and any product- or
 architecture-altitude content the grill surfaced and left for the command that authors at that
