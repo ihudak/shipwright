@@ -1336,7 +1336,7 @@ def _by_hand(sg, root, listed, other, default, merged):
     here, at, index = words.short(root), "git -C %s worktree " % words.word(other["path"]), _index(sg, root)
     left, untold = _changes(sg, root, "normal", True, index)
     first = []
-    for name, inside, files, doubt, stash, marked in _in_submodules(sg, root, "", index):
+    for name, inside, files, doubt, stash, marked, apart in _in_submodules(sg, root, "", index):
         if files:
             first.append(_tell(inside, files, here) if set(files) == doubt else
                          "commit and push what stands uncommitted in the submodule %s of %s (%s), or copy it to a place outside "
@@ -1345,8 +1345,8 @@ def _by_hand(sg, root, listed, other, default, merged):
             first.append("pop the stash in %s, commit and push it, or save it outside %s with git -C %s stash show -p "
                          "--include-untracked --binary > <a file there>, and drop it" % (
                              words.short(inside), here, words.word(inside)))
-        first += [_tell(inside, paths, here, mark) for mark, paths in marked.items()] + _apart(
-            sg, inside, here, _index(sg, inside))
+        first += [_tell(inside, paths, here, mark) for mark, paths in marked.items()] + [
+            _move_out(inside, folder, own_one, here) for folder, own_one in apart]
     for name in [name for name in _submodules(sg, root, False, index) if name in left]:
         del left[name]
         first.append("push the commit that the submodule %s of %s stands at, save what you need of the files git ignores there, "
@@ -1355,8 +1355,8 @@ def _by_hand(sg, root, listed, other, default, merged):
         first.append(_tell(root, left) if set(left) == untold else
                      "put the %s files of %s (%s) aside, or commit them on another branch" % (
                          "untracked" if set(left.values()) == {"??"} else "uncommitted", here, _some(left)))
-    first += [_tell(root, paths, mark=mark) for mark, paths in _marked(sg, root, index).items()] + _apart(
-        sg, root, here, index)
+    first += [_tell(root, paths, mark=mark) for mark, paths in _marked(sg, root, index).items()] + [
+        _move_out(root, folder, own_one, here) for folder, own_one in _apart(sg, root, index)]
     for tree in (x["path"] for x in listed):
         if tree.startswith(own["path"] + os.sep) and os.path.lexists(tree):
             first.append("move or remove the worktree %s, which stands inside %s" % (words.short(tree), here))
@@ -1451,11 +1451,11 @@ def _move_out(root, folder, own, outside):
     return "move %s to a place outside %s" % (at + "/.git" if own else "all that %s holds" % at, outside)
 
 
-def _apart(sg, root, outside, index):
-    """_move_out for each such folder at <root>, since no status names what it holds."""
+def _apart(sg, root, index):
+    """[(folder, whether it is a repository of its own, whose other files git tracks)] for each such folder at <root>: no
+    status names what it holds, and git asks about none of it."""
     links, inside = _submodules(sg, root, True, index), _submodules(sg, root, False, index)
-    return [_move_out(root, folder, folder not in links, outside) for folder in _folders(sg, root, index)
-            if folder not in inside]
+    return [(folder, folder not in links) for folder in _folders(sg, root, index) if folder not in inside]
 
 
 def _listed(sg, root, commit):
@@ -1534,13 +1534,16 @@ def _in_the_way(sg, root, commit, default):
     else:
         return None
     if folder in _submodules(sg, root) and _mapped(sg, root, folder):
-        inside, marked = os.path.join(root, folder), {}  # what git submodule deinit does not ask about
-        for within, found in [("", _marked(sg, inside))] + [(x[0] + "/", x[5]) for x in _in_submodules(sg, inside)]:
+        inside, asked = os.path.join(root, folder), {}  # what git submodule deinit does not ask about
+        own = _index(sg, inside)
+        for within, found, apart in [("", _marked(sg, inside, own), _apart(sg, inside, own))] + [
+                (x[0] + "/", x[5], x[6]) for x in _in_submodules(sg, inside, "", own)]:
             for mark, paths in found.items():
-                marked.setdefault(mark, []).extend(within + path for path in paths)
+                asked.setdefault("marked " + mark, []).extend(within + path for path in paths)
+            for path, repository in apart:
+                asked.setdefault("of which git shows nothing", []).append(within + path + "/" + ".git" * repository)
         return why, "save what you need of it, the files git ignores there too%s, then run git -C %s submodule deinit -- %s" % (
-            "".join(", and %s, marked %s" % (_some(paths), mark) for mark, paths in marked.items()), words.word(root),
-            shlex.quote(folder))
+            "".join(", and %s, %s" % (_some(paths), of) for of, paths in asked.items()), words.word(root), shlex.quote(folder))
     return why, _move_out(root, folder, folder not in links, words.short(root))
 
 
@@ -1612,16 +1615,17 @@ def _submodules(sg, root, every=False, index=None):
 
 def _in_submodules(sg, root, above="", index=None):
     """[(path, its checkout, its uncommitted files, those of which it is not told whether they changed, whether it has a
-    stash, its _marked files)] for each submodule checked out at <root>, at any depth, that holds any of these or a folder of
-    _apart's, whatever its repository's settings show of them."""
+    stash, its _marked files, its folders _apart)] for each submodule checked out at <root>, at any depth, that holds any of
+    these, whatever its repository's settings show of them."""
     out = []
     for path in _submodules(sg, root, False, index):
         inside = os.path.join(root, path)
         own = _index(sg, inside)
         files, untold = _changes(sg, inside, "normal", True, own)
         stash, marked = bool(sg.sb.rev(inside, "refs/stash")), _marked(sg, inside, own)
-        held = files or stash or marked or _apart(sg, inside, "", own)
-        out += [(above + path, inside, files, untold, stash, marked)] * bool(held) + _in_submodules(
+        apart = _apart(sg, inside, own)
+        out += [(above + path, inside, files, untold, stash, marked, apart)] * bool(
+            files or stash or marked or apart) + _in_submodules(
             sg, inside, above + path + "/", own)
     return out
 
@@ -5856,6 +5860,16 @@ sb.git = git
           "assume-unchanged, and x/t.txt, marked skip-worktree, then run git -C ~/%s submodule deinit -- p" % (
               os.path.basename(repo)), "marked files that differ are named before the submodule goes")
 
+    # Nor does it ask about what no status shows: a tracked folder that is a repository of its own, and further down what
+    # stands in the folder of a submodule that is not checked out.
+    def veiled(at):
+        own_repository(os.path.join(at, "x"))
+
+    repo, head = world(S, "file", "p", veiled)
+    _same(settle(repo, head)[0]["way"], "save what you need of it, the files git ignores there too, and x/.git, of which git "
+          "shows nothing, then run git -C ~/%s submodule deinit -- p" % os.path.basename(repo), "a repository in a tracked "
+          "folder of the submodule is named before it goes")
+
     # The removal of a linked worktree.
     def inner(at):
         _git(tmp, os.path.dirname(at), "worktree", "add", "-qb", "other", os.path.join(at, "x"))
@@ -5928,6 +5942,12 @@ sb.git = git
     def unborn(at):
         _git(tmp, at, "init", "-q", "in")
         _git(tmp, at, "update-index", "--add", "--cacheinfo", "160000,%s,in" % OID)
+
+    repo, head = world(S, "file", "p", lambda at: _write(os.path.join(at, "n", "mine.txt"), "mine\n"))
+    way = settle(repo, head)[0]["way"]
+    subprocess.run(["sh", "-ec", way.partition("then run ")[2]], check=True, capture_output=True, env=_env(tmp))
+    check(", and n/, of which git shows nothing, then run " in way and not os.path.exists(os.path.join(repo, "p", "n")), "what "
+          "stands in the folder of one within it that is not checked out is named too, since that command takes it: " + way)
 
     look = "p, a submodule, still stands where it stood, and main names another commit"
     update = look + "; to move it there: git -C ~/%s -c submodule.recurse=false submodule update --checkout -- p"
@@ -6222,9 +6242,11 @@ def group_settle_random(tmp):
             for note in entry["notes"] for names in re.findall(r"next move(?:\. Delete them)?: (.*?)(?:\. Delete them|$)", note)]
 
     def marked(at, entry, paths):
-        """Those of <paths> that the way on names as marked, by their paths in the submodule at hand."""
-        listed = re.findall(r"and ([^:]*?), marked (?:assume-unchanged|skip-worktree)", entry["way"] or "")
-        return {path for path in paths for x in ", ".join(listed).split(", ") if path.endswith("/" + x)}
+        """Those of <paths> that the way on names, by their paths in the submodule at hand, or by a folder they are in."""
+        listed = re.findall(r"and ([^:]*?), (?:marked (?:assume-unchanged|skip-worktree)|of which git shows nothing)",
+                            entry["way"] or "")
+        return {path for path in paths for x in ", ".join(listed).split(", ") if path.endswith("/" + x) or x.endswith("/")
+                and "/" + x in path}
 
     def lost_in(n):
         """What is gone in the world <n> that no line named: [the step, a path...], [] where nothing."""
