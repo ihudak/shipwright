@@ -6,7 +6,7 @@
 
 - **`$SPECS_PATH`** — the shared, team-visible repository holding every PRD, ARD, specification, idea, and BRD folder these nineteen commands read and write, and the one place any of them commits its own session bookkeeping; required for every keyed run, with no built-in default.
 
-**Resolution.** Read straight from the shell environment — there is no config file, CLI flag, or derived fallback that feeds it. Every git call against it is `git -C "$SPECS_PATH"`, never a `cd`, so your current working directory is untouched.
+**Resolution.** Read straight from the shell environment — there is no config file, CLI flag, or derived fallback that feeds it. Every git call against it names it, never a `cd`, so your current working directory is untouched.
 
 **When unset.** Every command that needs it stops naming `SPECS_PATH` explicitly — there is no fallback and no silent default, because a PM/PA/PE artifact has nowhere else to live. All but three then offer to enter a path or cancel, and take the path you type once it names an existing directory, asking again where it does not. `/harvest-decisions`, `/promote-decisions` and `/apply-decisions` stop and name the variable with no question: set it and run the command again. `/init-architecture` does not need it: unset, that run keeps no session feedback and says so.
 

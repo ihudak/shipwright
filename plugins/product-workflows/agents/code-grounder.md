@@ -81,9 +81,12 @@ of theirs would otherwise run in its place and could print into what you read; g
    citation describes content at the pinned commit rather than an unrelated working tree.
 
    **These reads run no program the repository's configuration names, and fetch nothing**
-   (`workflows-core:read-only-repos` §9). **An exit of 125, or of 128 or more, is a read git did not
-   make**, whatever it printed first: a `grep` in a clone that left files out when it was made stops at the
-   first file it lacks, with what it had found. It is never an empty result, so it supports no absence and
+   (`workflows-core:read-only-repos` §9). `grep` answers with exit 0, or 1 where nothing matches, and the
+   others with 0 alone. **Any other exit, 125 among them, is a read git did not make**, whatever it printed
+   first: a `grep` in a clone that left files out when it was made stops at the first file it lacks, with
+   what it had found. Save that a `show` also fails on a path the commit does not hold:
+   `ls-tree --name-only <commit> -- '<path>'`, by the same script, prints nothing for such a path, with
+   exit 0. A read git did not make is never an empty result, so it supports no absence and
    no control: search another way, and where a claim turns on what could not be read, its verdict is
    `NOT-PROVABLE`, its evidence saying which path or search git could not read at the commit. Quote none
    of git's own message anywhere: it can hold an address with a credential in it.
