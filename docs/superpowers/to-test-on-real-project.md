@@ -940,7 +940,7 @@ Install all three together, and on every machine that harvests one specs reposit
 - **FIX-ASKS — a finding only you can settle** (D2-8). Run `/dev-workflows:fix` on a bug whose review finds something that needs a design choice. Expect the question after the first fixer pass, not after round 3; on *Keep going* your decision carried out, a guard included; on *Accept the open finding* a draft pull request.
 - **HARVEST-OLD-LINES — a departure in the older form** (review of D3-2). Run `/product-workflows:harvest-decisions` over a specification that holds `- [ ] ARD deviation: …`. Expect it under *Deviated in*.
 
-## The full review: effort proposals, and departures in `/epics` and `/implement` — `product-workflows` 3.113.0, `workflows-core` 1.148.0, `dev-workflows` 4.81.0
+## The full review: effort proposals, and departures in `/epics` and `/implement` — `product-workflows` 3.113.0, `workflows-core` 1.149.0, `dev-workflows` 4.81.0
 
 Install all three together, on every machine that shares the specs repository, before a proposal is priced. **Price every slice again before the first programme proposal**, as the changelog says. No item below has been run: the script and the command lines were run on scratch repositories, and the questions were followed by the text. The finding each item proves stands in brackets.
 

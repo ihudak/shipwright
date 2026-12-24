@@ -253,7 +253,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **P10-5** MAJOR — The umbrella reads a slice-level confidence that no slice proposal carries. *Fixed: `product-workflows` 3.113.0.*
 - **P10-6** MAJOR — Every slice excluded still produces an umbrella: a programme total over nothing. *Fixed: `product-workflows` 3.113.0.*
 - **P10-7** MAJOR — Excluding a slice that is carved but not yet merged stops the run in Phase 8, after the umbrella is written. *Fixed: `product-workflows` 3.113.0.*
-- **P10-8** MAJOR — Pricing the next slice before the first pull request merges asks for the whole profile again, and then makes the first proposal stale. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.148.0.*
+- **P10-8** MAJOR — Pricing the next slice before the first pull request merges asks for the whole profile again, and then makes the first proposal stale. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.149.0.*
 - **P10-9** MAJOR — Nothing keeps the plugin's own vocabulary out of the customer's document, and two instructions put it in. *Fixed: `product-workflows` 3.113.0.*
 - **P10-10** MAJOR — The anchor is whatever `proposal.md` is on disk, so a blocked draft or a hand edit becomes "the previous revision" the customer is told about. *Fixed: `product-workflows` 3.113.0.*
 - **P10-11** MAJOR — A re-run mints packages, drivers and ids before it opens the anchor, and has no rule for one that goes away. *Fixed: `product-workflows` 3.113.0.*
@@ -262,18 +262,18 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **P10-14** MINOR (first MAJOR) — The schedule has no computation, and the reviewer's FTE test contradicts the peak-concurrency rule. *Fixed: `product-workflows` 3.113.0.*
 - **P10-15** MAJOR — The remainder is listed by `[BR#n]`, which the format calls the customer's own identifier and the customer never wrote. *Fixed: `product-workflows` 3.113.0.*
 - **P10-16** MAJOR — A PRD worked Epic by Epic never reaches tier 4, and tier 3 keeps recommending the step that cannot raise it. *Fixed: `product-workflows` 3.113.0.*
-- **P10-17** MAJOR — A slice priced on an open pull request, or landed but not in this checkout, is walked as never priced. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.148.0.*
+- **P10-17** MAJOR — A slice priced on an open pull request, or landed but not in this checkout, is walked as never priced. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.149.0.*
 - **P10-18** MINOR — The brief for the reviewer's obligations check points at the wrong file, so an unanswered customer question can go missing unseen. *Fixed: `product-workflows` 3.113.0.*
 - **P10-19** MINOR — No rule says totals are the sum of the rendered figures, and the rounding of a half is open, so a correct grid can fail the sum check by 0.1 h. *Fixed: `product-workflows` 3.113.0.*
-- **P10-20** MINOR — A slice with no PRD is offered "Price the slice first", a run that stops. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.148.0.*
+- **P10-20** MINOR — A slice with no PRD is offered "Price the slice first", a run that stops. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.149.0.*
 - **P10-21** NIT (first MINOR) — The grill asks for the vendor's name, a footer note and the client's name, and no section uses them. *Fixed: `product-workflows` 3.113.0.*
 - **P10-22** MINOR — Check 2 asks for role totals of Low and High, which the grid does not have. *Fixed: `product-workflows` 3.113.0.*
 - **P10-23** MINOR — "Narrower than the default of the grade one step above" does not say on which side, and has no answer for High. *Fixed: `product-workflows` 3.113.0.*
 - **P10-24** MINOR — A confirmed self-review finding sends the customer to the one file the family keeps from them. *Fixed: `product-workflows` 3.113.0.*
 - **P10-25** MINOR — An inclusion taken against the walk's advice is to be "enumerated in the coverage statement", which the customer reads. *Fixed: `product-workflows` 3.113.0.*
-- **P10-26** MINOR — At tier 1 the run says nothing raises the tier, on a slice where two commands do. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.148.0.*
+- **P10-26** MINOR — At tier 1 the run says nothing raises the tier, on a slice where two commands do. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.149.0.*
 - **P10-27** MINOR — The command page leaves out a question each Low package brings. *Fixed: `product-workflows` 3.113.0.*
-- **P10-28** NIT — `stamp` rewrites the proposal in place, so a failed write leaves it cut short. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.148.0.*
+- **P10-28** NIT — `stamp` rewrites the proposal in place, so a failed write leaves it cut short. *Fixed: `product-workflows` 3.113.0, `workflows-core` 1.149.0.*
 - **P10-29** NIT — The record's temporary file is never removed. *Fixed: `product-workflows` 3.113.0.*
 
 ## P11 — `/init-architecture`, `/harvest-decisions`, `/promote-decisions`, `/apply-decisions`

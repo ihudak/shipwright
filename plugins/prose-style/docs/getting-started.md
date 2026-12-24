@@ -1,5 +1,15 @@
 # Getting started
 
+> **Do this first, once per machine: give Claude Code room to list your skills.** Claude picks a skill by its description. With many plugins installed, Claude Code cuts descriptions or leaves them out to save room, and Claude then misses the skill that fits. Put this top-level key in `~/.claude/settings.json`, then start a new session:
+>
+> ```json
+> "skillListingBudgetFraction": 0.1
+> ```
+>
+> **In a container, set a variable instead.** Where the environment variable `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set, as [ai-containers](https://github.com/ihudak/ai-containers) always sets it, the key above does nothing. Put `export SLASH_COMMAND_TOOL_CHAR_BUDGET=80000` in your shell profile on the host, then start the container again from a new terminal.
+>
+> [Why, and how to check that it is enough](https://github.com/ihudak/shipwright#4-raise-claude-codes-skill-listing-budget).
+
 Add the marketplace, then install this plugin:
 
 ```bash

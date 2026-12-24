@@ -36,7 +36,7 @@ plugins/
 
 `plugins/security-workflows/` provides one slash command, `/security-workflows:scan`, which records Claude Security's scans in a findings register in the specs repository. It depends on `workflows-core` and on `claude-security@claude-plugins-official`, which Claude Code installs only because `marketplace.json` allowlists `claude-plugins-official` (`allowCrossMarketplaceDependenciesOn`); no other family plugin depends on it. Facts, map and invariants: `.claude/rules/security-workflows.md`.
 
-`plugins/workflows-core/` carries the family's shared foundation — reference corpus, agents, skills, three session-wide hooks, and seven family-meta commands (listed in `.claude/rules/workflows-core.md`). **All four of `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` name it in `dependencies`**; an unsatisfied dependency disables the plugin that named it rather than letting it half-run, and there is no degraded mode to fall back to.
+`plugins/workflows-core/` carries the family's shared foundation — reference corpus, agents, skills, four session-wide hooks, and seven family-meta commands (listed in `.claude/rules/workflows-core.md`). **All four of `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` name it in `dependencies`**; an unsatisfied dependency disables the plugin that named it rather than letting it half-run, and there is no degraded mode to fall back to.
 
 The catalog also ships `prose-style`, `guideline-reviewers` and `acli`; none has a rules file of its own.
 

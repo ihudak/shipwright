@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.148.0] — 2026-12-24
+## [1.149.0] — 2026-12-24
 
 With `product-workflows` 3.113.0 and `dev-workflows` 4.81.0: install the three together. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "question" are explained too.
 
@@ -20,6 +20,18 @@ With `product-workflows` 3.113.0 and `dev-workflows` 4.81.0: install the three t
 ### Fixed
 
 - The rule on the temporary file a cut-off write can leave names the proposal script's too. Such a file is not committed, and was not before (P10-28).
+
+## [1.148.0] — 2026-12-24
+
+Needs nothing from the other plugins' releases. The new message was seen in a live session, on Claude Code 2.1.358.
+
+### Added
+
+- **You are told when Claude Code leaves skill descriptions out.** It gives the list of your skills a limited room; past it, it cuts descriptions or drops them, and only its debug log says so. Claude then misses the skill that fits. A new hook, `skill-listing`, reads the list your session got and, where descriptions are missing, shows one message under Claude's answer: how many, and what to set on your machine. It says the same numbers once a day, and nothing where the list is whole, in `claude -p`, or in a session you resume on another day. It notes the day's numbers in `~/.claude/dev-workflows/skill-listing-told`.
+
+### Changed
+
+- **Getting started opens with that setting**, in a box, where it was the last item of a long list. **The value is `0.1` now, no longer `0.025`**, which gave too little room on a 200K window: Claude Code counts less room per token than it did in October. The box also says what to do in a container, where `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set and the setting does nothing. If you set `0.025`, raise it.
 
 ## [1.147.0] — 2026-12-24
 
