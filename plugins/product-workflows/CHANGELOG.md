@@ -14,6 +14,15 @@ With `workflows-core` 1.138.0; nothing breaks where one side lags. Known defects
 - **`/specify`, `/update-prd` and `/brd-proposal` keep the git settings your environment gives.** Their read of a folder's Epics or slices on the default branch set one of its own in their place, so where a container or a CI runner allows the specs repository through those variables (`safe.directory`), git refused the read and the command took the folder for one it could not read.
 - **`/brd-split` and `/epics` give no child folder a number a teammate's open branch holds already.** With `workflows-core` 1.138.0 both ask `origin` about that branch before they number anything, and offer to continue on it. Nothing in the two commands changed.
 
+## [3.110.1] — 2026-12-24
+
+With `workflows-core` 1.138.0; nothing breaks where one side lags.
+
+### Changed
+
+- Fourteen commands, `/brd-intake` to `/update-prd`: each one's start text says that it also asks before it moves the specs checkout, where it goes on after a pause and another command of the session is open on that branch. `workflows-core` asks it.
+- `/brd-interview` names no commit and no landing for the parent's defect log while another command of the session is open on the branch: it names that command.
+
 ## [3.110.0] — 2026-12-24
 
 With `workflows-core` 1.137.0; nothing breaks where one side lags. Beside an older one, a look that passes `--path` or `--create` is refused, and the run goes on without it, as before.

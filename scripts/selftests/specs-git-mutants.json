@@ -2096,12 +2096,76 @@
     "fails": "ask_end_after_reads: a read failing after the question's test ends no run's protection"
   },
   {
-    "id": "ask_midrun_ending_kept",
+    "id": "ask_continued_second",
     "group": "ask",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                         if full not in ending_at and (full not in mine or _keys_differ(o, keys))]",
-    "new": "                         if (full not in mine or _keys_differ(o, keys))]",
-    "fails": "ask_finished:"
+    "old": "            elif command in ASK_EXEMPT and not ended:",
+    "new": "            elif command in ASK_EXEMPT:",
+    "fails": "ask_continued_second:"
+  },
+  {
+    "id": "ask_continued_answer_kept",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            ending = _answered(run, head, g[\"top\"], now)",
+    "new": "            ending = []",
+    "fails": "ask_continued: late: the answer call"
+  },
+  {
+    "id": "ask_continued_remade",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    rec[\"call_returned\"] = not asked",
+    "new": "    rec[\"call_returned\"] = True",
+    "fails": "ask_continued: remade: the call that goes on"
+  },
+  {
+    "id": "ask_continued_open_runs_files",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if dirty and _under(run, head):  # they may be that run's work in progress, as under a run typed mid-run (above)",
+    "new": "    if False:",
+    "fails": "ask_continued: stale: the call that goes on"
+  },
+  {
+    "id": "ask_replay_call",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if stage == \"flush\" and not timed_out:  # the one replay that moves the checkout, in a call of its own",
+    "new": "    if False:",
+    "fails": "ask_replay_call: a replay handed over"
+  },
+  {
+    "id": "ask_continued_flush_again",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                run[\"rec\"][\"stage\"] = \"flush\"",
+    "new": "                pass",
+    "fails": "ask_continued: stale: the answer call"
+  },
+  {
+    "id": "ask_continued_g1",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                            rec[\"stay\"] if _stayed_on(rec, head) else None, _under(run, head),",
+    "new": "                            rec[\"stay\"] if _stayed_on(rec, head) else None, rec.get(\"midrun\"),",
+    "fails": "ask_continued_g1:"
+  },
+  {
+    "id": "ask_continued_first",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    run[\"goes_on\"] = rerun or (resume and old is not None)",
+    "new": "    run[\"goes_on\"] = rerun",
+    "fails": "ask_continued: first: the call that goes on"
+  },
+  {
+    "id": "ask_continued_stale_typed_midrun",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            elif command in ASK_EXEMPT and not ended:",
+    "new": "            elif not ended:",
+    "fails": "ask_continued: stale: the call that goes on"
   },
   {
     "id": "locate_runs_after_ancestry",
@@ -3003,41 +3067,57 @@
     "id": "rom_stop_rom_midrun_bprime_after",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
-    "new": "        fix = list(form()) if row == \"B′\" else [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "old": "    fix = list(runs)",
+    "new": "    fix = [] if row == \"B′\" else list(runs)",
     "fails": "rom_midrun_bprime_after:"
   },
   {
     "id": "rom_stop_rom_midrun_cprime_before",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
-    "new": "        fix = list(form()) if row == \"C′\" else [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "old": "    fix = list(runs)",
+    "new": "    fix = [] if row == \"C′\" else list(runs)",
     "fails": "rom_midrun_cprime_before:"
   },
   {
     "id": "rom_stop_rom_midrun_cprime_after",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
-    "new": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.default,",
+    "old": "    return [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "new": "    return [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.default,",
     "fails": "rom_midrun_cprime_after:"
   },
   {
     "id": "rom_stop_rom_midrun_c_before",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
-    "new": "        fix = list(form()) if row == \"C\" else [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "old": "    fix = list(runs)",
+    "new": "    fix = [] if row == \"C\" else list(runs)",
     "fails": "rom_midrun_c_before:"
   },
   {
     "id": "rom_stop_rom_midrun_two_runs",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "               for _, rec in runs]",
-    "new": "               for _, rec in runs[:1]]",
+    "old": "            for _, rec in _others_open(ctx)]",
+    "new": "            for _, rec in _others_open(ctx)[:1]]",
     "fails": "rom_midrun_two_runs:"
+  },
+  {
+    "id": "rom_open_runs_passing_row",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        runs = [] if row == \"H\" else _midrun_lines(ctx)  # H's gate failed before HEAD was read",
+    "new": "        runs = [] if row == \"H\" or on_main is not None else _midrun_lines(ctx)",
+    "fails": "rom_open_runs:"
+  },
+  {
+    "id": "open_runs_own_record",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    ctx = types.SimpleNamespace(host=host, lines=host.lines, root=root, command=command, started=started, top=g[\"top\"],",
+    "new": "    ctx = types.SimpleNamespace(host=host, lines=host.lines, root=root, command=command, started=None, top=g[\"top\"],",
+    "fails": "open_runs_call:"
   },
   {
     "id": "rom_stop_rom_midrun_other_branch",
@@ -5389,14 +5469,14 @@
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "    if merged and merged.returncode == 0:",
     "new": "    if merged:",
-    "fails": "bc_switch_apart: a pull git refuses"
+    "fails": "bc_switch_apart: a merge git refuses"
   },
   {
     "id": "bcheck_bc_switch_apart_lift",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                   remedy=([lift.text] if lift else []) + cmds + [merge],",
-    "new": "                   remedy=cmds + [merge],",
+    "old": "                   remedy=[] if runs else ([lift.text] if lift else []) + cmds + [merge],",
+    "new": "                   remedy=[] if runs else cmds + [merge],",
     "fails": "bc_switch_apart: apart-sb:"
   },
   {
@@ -5475,8 +5555,8 @@
     "id": "bcheck_bc_switch_between_words",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "\"<the copies>\": lines.AsIs(words) if words else None}) + \" \" + rerun",
-    "new": "\"<the copies>\": None}) + \" \" + rerun",
+    "old": "\"<the copies>\": lines.AsIs(words) if words else None})",
+    "new": "\"<the copies>\": None})",
     "fails": "bc_switch_between: an ignored copy"
   },
   {
@@ -5550,5 +5630,13 @@
     "old": "\"refs/remotes/origin/\" + branch, ours, was, check=False)",
     "new": "\"refs/remotes/origin/\" + branch, \"refs/heads/\" + branch, check=False)",
     "fails": "bc_ask_pushed: a commit made"
+  },
+  {
+    "id": "bcheck_bc_switch_apart_midrun",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    ctx.head = ctx.values[\"<branch>\"]",
+    "new": "    pass",
+    "fails": "bc_switch_apart: another run"
   }
 ]
