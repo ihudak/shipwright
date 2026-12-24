@@ -19,7 +19,7 @@ grilling loop refines into `idea.md`. This agent does NOT grill, decide gaps, or
 argument:        <what the caller's Phase 1 classified: prompt text | file path, with no leading @>
 provenance_hint: prompt | markdown   # the caller's Phase 1 classification — the only two it computes
 walk:            <the caller's walk record — ${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md §5, every entry carrying `taken`, `false` on one carrying a walk `reason`; absent for a prompt>
-figures:         <every figure-reader return entry for the taken images; absent where none was taken>
+figures:         <one entry for each taken image: figure-reader's own, or `read: false`, `reason: unreadable` where its reading failed; absent where none was taken>
 ```
 
 Refuse to run without `argument` and `provenance_hint`, and — for a markdown source — without `walk`,
@@ -30,7 +30,7 @@ or without `figures` where the walk took an image.
 **prompt** (`provenance_hint: prompt`) — treat `argument` as the raw idea text. No filesystem reads.
 Distill it into `raw_context`; `source_refs: []`.
 
-**markdown** (`provenance_hint: markdown`) — resolve `argument` to an existing `.md` file (accept an
+**markdown** (`provenance_hint: markdown`) — resolve `argument` to an existing `.md` or `.markdown` file (accept an
 absolute path, or one relative to the caller's working directory). Read it, then read every page the
 `walk` took and every transcription in `figures` (*What the caller hands over*, below). For a
 community post (a markdown file with a thread or comment shape),
@@ -41,7 +41,7 @@ names/handles, upvote/vote counts, recurring asks — into `signals`.
 frontmatter: `kind: prd` (or a `prd.md` / `idea.md` under a `PRD-<KEY>-<slug>/` folder) means the operator
 handed over prior art rather than demand evidence, so return `provenance: prd` and fill `tracked` from
 that same frontmatter — `key` from `key:`, `status` from `status:`, `summary` from the document's own goal
-line. The caller passes `provenance_hint: markdown` for every existing `.md` path, so this upgrade is the
+line. The caller passes `provenance_hint: markdown` for every existing `.md` or `.markdown` path, so this upgrade is the
 only thing that ever produces `provenance: prd`, and `## Prior art` is written off nothing else.
 
 ### What the caller hands over
