@@ -65,7 +65,7 @@ on:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # fixed, so that a result means the same next month; linux.yml looks at the other systems
     steps:
       - uses: actions/checkout@v4
 
