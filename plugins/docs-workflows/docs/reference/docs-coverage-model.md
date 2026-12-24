@@ -15,8 +15,8 @@ A **surface** is a thing in the product that documentation can be about, found b
 | `concept` | Domain models, the vocabulary the code itself uses, state machines | An explanation page |
 | `reference` | API endpoints, configuration keys, jobs, data schemas, the CLI | A reference page |
 | `service` | Deployables, containers, external integrations | An engineering architecture page |
-| `decision` | Architecture decision records already on the specs repo's default branch | An engineering decision record |
-| `release` | Release-notes drafts on the specs repo's default branch, grouped by version — a heading outside the release-version class, such as `Release 2.4`, counted and given no surface | A "What's new" page per release version, a public one under its major's hub page, plus its maintenance page |
+| `decision` | Architecture decisions on the specs repo's default branch, each a file named `ard.md` — an ARD split by area, `ard-<area>.md`, is named in the report and given no surface | An engineering decision record |
+| `release` | Release-notes drafts on the specs repo's default branch, grouped by version — a heading outside the release-version class, such as `Release 2.4`, counted and given no surface | A "What's new" page per release version, a public one under its major's hub page |
 
 **Roles are a dimension, not an extra.** "What can somebody in this role actually do?" is the question user documentation exists to answer, which is why a walkthrough is always written for a role rather than for a generic user.
 

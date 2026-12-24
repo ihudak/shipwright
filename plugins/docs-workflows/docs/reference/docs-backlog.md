@@ -102,10 +102,17 @@ So a unit marked `visibility: internal` whose `page_path` is outside `docs/inter
 
 ## What a run will never do to this file
 
-- **Delete a unit.** A `--refresh` that can no longer find a unit's surface, or one a tutorial's `journey` names, marks the unit `blocked_by: [surface-removed]` and reports it, leaving the status alone. A surface vanishing from a scan is as likely to be one the scan passed over as a feature that was really removed, and a run cannot tell those apart. Deleting it is your call. A refresh that could not read the specs repository marks no unit about a decision or a release: it keeps their surfaces, and the commit they were last read at, as the file had them. Nor does a refresh mark a unit about a code repository, or part of one, that it could not read, or that you left out of the run. A unit whose `page_path` no longer resolves gets the mirror treatment — `blocked_by: [page-missing]`, reported, status untouched — because a page that has moved, been renamed, or was never committed look identical from here, and clearing a `published` status would erase the record that a page once shipped.
+- **Delete a unit it found in the file**, unless you say so at the review. A `--refresh` that finds a unit's surface, or one a tutorial's `journey` names, neither in the scan nor by one of its files marks the unit `blocked_by: [surface-removed]` and reports it, leaving the status alone. The files may have moved, or the feature may really be gone, and a run cannot tell those apart. Deleting it is your call. A refresh that could not read the specs repository marks no unit about a decision or a release: it keeps their surfaces, and the commit they were last read at, as the file had them. Nor does a refresh mark a unit about a code repository, or part of one, that it could not read, or that you left out of the run. A unit whose `page_path` no longer resolves gets the mirror treatment — `blocked_by: [page-missing]`, reported, status untouched — where no page carries its id: a page that was deleted, was moved without its `unit:` line, or was never committed look identical from here, and clearing a `published` status would erase the record that a page once shipped. A page that was moved with its `unit:` line is found, and the unit takes its new path.
 - **Write a coverage figure it did not derive from the units in the same run.**
 - **Mint a second unit for a tutorial candidate it has already minted one for.**
 - **Overwrite your tutorial picks.**
+- **Drop a key it does not know.** An `owner:` you added to a unit stands as you wrote it, and the report names it once.
+
+## A page you do not want
+
+**Keep its unit, and write `blocked_by: [not-planned]` in it.** With `--next`, `/docs-write`, `/docs-capture` and `/docs-verify` then pass it over, a run that names it stops, and no refresh plans the page again, since its place is taken. A unit you delete comes back: while its surface stands, the next `--refresh` finds the place empty and adds the page again, under a new id. Delete a unit only where its surface has gone. A unit kept this way still counts in its cell's denominator, and, where its priority is at or below the threshold, among the pages still to publish.
+
+**A tutorial you do not want** works the same way: leave its entry in `tutorial_candidates` with `picked: false`. A role that has an entry gets no new proposal, and one you delete is proposed again.
 
 ## See also
 
