@@ -83,7 +83,7 @@ KEY = r"[A-Z][A-Z0-9_]*(?:-\d+)+"
 KEY_RE = re.compile("^%s$" % KEY)
 # an area part as an area ARD's name gives it: letters, digits and marks of any script and . _ @ + -
 RECORD_ID = KEY + r"(?:-[\w.@+\-\x80-\U0010ffff]{1,255}?)?-AD\d+"  # one class, since two that share a letter try each letter both ways; no longer than a file's name
-SUPERSEDES_RE = re.compile(r"\[((%s)\b[^\]]*)\]\(([^)]*)\)" % RECORD_ID)
+SUPERSEDES_RE = re.compile(r"\[((%s)\b[^\]]{0,1000})\]\(([^)]*)\)" % RECORD_ID)
 VI_ARD_RE = re.compile(r"^([A-Z][A-Z0-9_]*-\d+)(?:-([a-z0-9][a-z0-9-]*))?_ARD\.md$")
 VI_FOLDER_RE = re.compile(r"^([A-Z][A-Z0-9_]*-\d+)")
 # ard-seed.md is the seed /product-workflows:brd-intake --sort-existing writes, never an ARD
@@ -227,7 +227,7 @@ def entry(root, rev, path):
 
 
 def natural(s):
-    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", s)]
+    return [int(t[:999]) if t.isdecimal() else t for t in re.split(r"(\d+)", s)]
 
 
 def in_class(name):
@@ -236,6 +236,78 @@ def in_class(name):
     class workflows-core:ard-resolution holds an area ARD's name to before it reads one."""
     return bool(name) and ".." not in name and (name[0] == "_" or name[0].isalnum()) and all(
         c.isalnum() or c in "._@+-" or unicodedata.category(c).startswith("M") for c in name)
+
+
+# --- what may be shown -------------------------------------------------------------------
+# A name in a repository can hold a line that passes for one of the run's, a terminal's escape, or marks that nobody sees or
+# that turn the text round. The scripts here print what they read through printed(): a name that is not fit is told of by a
+# phrase, and a file's that is honest and only not in the class is shown whole, in quotes.
+
+BRANCH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*")  # read-only-repos's safe class
+OUTSIDE = "whose name is outside the safe class"
+SEEN_RE = re.compile(r"[ '!#%&(),=?~]")  # what an honest file's name holds beside the class
+HIDDEN_RE = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")  # letters and marks nobody sees
+
+
+def fit(name):
+    """Whether a name is in the class and holds nothing that is not seen."""
+    return in_class(name) and not HIDDEN_RE.search(name)
+
+
+def shown(name, what="a file"):
+    """A path as it may be shown: whole where each part of it is fit; a file's in quotes where a part is not for a sign of
+    SEEN_RE alone, or for a dot, an @ or a + in front; else a phrase, with the folders above."""
+    parts = name.rstrip("/").split("/") if name else []
+    if all(map(fit, parts)):
+        return name
+    if what == "a file" and all(x[:1] != "-" and fit("_" + SEEN_RE.sub("", x)) for x in parts):
+        return '"%s"' % name
+    above = parts[:next(i for i, x in enumerate(parts) if not fit(x))]
+    return "%s%s %s" % (what, " in %s/" % "/".join(above) if above else "", OUTSIDE)
+
+
+def a_folder(name):
+    return shown(name, "a folder")
+
+
+def an_id(name):
+    return name if all(map(fit, name.split("/"))) else "an id outside the safe class"
+
+
+def a_word(name):
+    return name if fit(name) else "a value outside the safe class"
+
+
+def a_branch(name):
+    return name if BRANCH_RE.fullmatch(name) else "a branch " + OUTSIDE
+
+
+def one_line(text, most=1000):
+    """Free text, a title or what a document says, as it may be shown: one line of what can be read."""
+    return "".join(c if c.isprintable() else " " if c.isspace() else "" for c in HIDDEN_RE.sub("", text)).strip()[:most]
+
+
+def whole(text):
+    return one_line(text, None)
+
+
+FILES = dict.fromkeys(("file", "files", "path", "source"), shown)
+
+
+def printed(v, how, key=None):
+    """What is printed of <v>, the output or a part of it under <key>: each string by <how>, {key: the function that shows it},
+    and any other as one_line(). Of files or folders told of by one phrase, one is listed."""
+    if isinstance(v, dict):
+        return {k: printed(x, how, k) for k, x in v.items()}
+    if isinstance(v, list):
+        out = [printed(x, how, key) for x in v]
+        return [x for i, x in enumerate(out) if x not in out[:i]] if how.get(key) in (shown, a_folder) or key == "doubt" else out
+    return how.get(key, one_line)(v) if isinstance(v, str) else v
+
+
+def not_run(script, e):
+    """The one line an exit 2 prints."""
+    return one_line("%s: not run (%s: %s)" % (script, type(e).__name__, " ".join(str(e).split())), 2000)
 
 
 def conflict_key(key):
@@ -1740,6 +1812,21 @@ def selftest():
                        ("fatal: u:tok@h.example:o/r not found", "fatal: <an address> not found"), ("a\nb https://h/r?token=x c", "a b <an address> c"),
                        ("fatal: bad revision 'x'", "fatal: bad revision 'x'")):
         check(quoted(said) == want, "no address of git's is repeated: %r" % quoted(said))
+
+    # ---- what may be shown, and how
+    hid = "a file%s whose name is outside the safe class"
+    for name, want in (("docs/adr/0001-a.md", None), ("Gr\u00f6\u00dfe-1", None), ("Gro\u0308\u00dfe", None), ("\u51b3\u5b9a", None), ("", None), ("a/b/", None)) + tuple(
+            (n, '"%s"' % n) for n in (".github/workflows/ci.yml", "standards/data model.md", "d/@scope/b+c", "0009 - don't (yet), 50% = ok?.md", "+page.ts")) + (
+            ("a/-x", hid % " in a/"), ("a/../b", hid % " in a/"), ("a:b", hid % ""), ("a/x\ny/z", hid % " in a/"), ("a [b]", hid % ""), ("a`b", hid % ""), ("a $(b)", hid % ""), ("a \u3164b", hid % ""), ("a\ufe0f", hid % ""),
+            ("a\U000e0141", hid % ""), ("a\u200bb", hid % ""), ("a\u202eb", hid % ""), ('a "b"', hid % ""), ("a\u00a0b", hid % "")):
+        check(shown(name) == (name if want is None else want), "shown(%r): %r" % (name, shown(name)))
+    check([a_folder("a b"), an_id("a b"), a_word("a b"), a_branch("a b"), a_folder("a/b"), an_id("AD-1"), a_branch("kb/x")] == ["a folder whose name is outside the safe class", "an id outside the safe class",
+          "a value outside the safe class", "a branch whose name is outside the safe class", "a/b", "AD-1", "kb/x"], "a folder, an id, a word and a branch have no quotes")
+    check(whole("a\u00a0b\u200cc\u00ad\U000e0041\U000e0141\u3164\ufe0f\x1b\n d") == "a bc  d" and len(one_line("x" * 5000)) == 1000 and len(whole("x" * 5000)) == 5000, "a text loses what cannot be read or seen: %r" % whole("a\u00a0b\u200cc\u00ad\U000e0041\U000e0141\u3164\ufe0f\x1b\n d"))
+    check(sorted(["A-10", "A-9", "A-1\u00b21", "A-" + "9" * 5000], key=natural)[1:] == ["A-9", "A-10", "A-" + "9" * 5000], "a raised figure is no number, and a long one is one")
+    long, was = "[A-1-AD1 x" * 16000, time.monotonic()
+    SUPERSEDES_RE.match(long), SUPERSEDES_RE.findall(long)
+    check(time.monotonic() - was < 5, "a line of 160,000 characters made of the start of a link: %.1f s" % (time.monotonic() - was))
 
     # ---- an exit 2 prints one line, however many lines git's error spans: callers quote that line
     real, argv = globals()["harvest"], sys.argv

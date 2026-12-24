@@ -46,6 +46,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -74,7 +75,7 @@ RECORD_ID_FULL = re.compile("^%s$" % H.RECORD_ID)
 PROMOTED_TO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")  # an ADR's or standard's id, or its file stem
 RECORD_IDS = re.compile(r"(?<![\w-])(%s)(?![\w-])" % H.RECORD_ID)
 LINK_RE = re.compile(r"\]\(<?((?:(?!\]\()[^)\s>])*?)architecture/decisions/(%s)\.md>?\)" % H.RECORD_ID)
-ART_LINK_RE = re.compile(r"\[(%s|%s)(?![\w-])[^\]]*\]\(<?([^)\s>]*)" % (H.RECORD_ID, ART_ID))
+ART_LINK_RE = re.compile(r"\[(%s|%s)(?![\w-])[^\]]{0,1000}\]\(<?([^)\s>]*)" % (H.RECORD_ID, ART_ID))
 DEVIATION_RE = re.compile(r"^\s*[-*]\s*Architecture deviation:\s*\[(%s|%s)(?![\w-])[^\]]*\]\(<?([^)\s>]*)" % (H.RECORD_ID, ART_ID))
 ITEM_RE = re.compile(r"^(\s*)[-*]\s+(?:\[([ xX]?)\]\s)?")
 KEY_LINE_RE = re.compile(r"^([A-Za-z_][\w-]*):")
@@ -84,10 +85,9 @@ NUMBERED_RE = re.compile(r"((?:[A-Za-z][A-Za-z0-9]*[-_. ]+)*[A-Za-z]*)(?!(?:19|2
 # the words of a template's name, `adr-template`, `ADR0000-template` or `NNNN-template-short`, each held to one of these by itself
 TEMPLATE_WORD_RE = re.compile(r"(?:adr|madr|decision|record|template|bare|minimal|short|long|full|example)?(?:\d*|n{3,}|x{3,})")
 LANG = r"[a-z]{2}(?:[-_][A-Za-z]{2,4})?"  # a folder or an ending that says which language a translation is in
-BRANCH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*")  # a name that may be shown: read-only-repos's safe class
-FILES, FOLDERS = ("file", "files", "path", "read_from", "source"), ("folder", "folders", "cited_by")  # what a key of the output holds
-IDS = ("id", "by", "adr", "group", "promoted_to", "superseded_by", "superseded_others", "origin", "records")
-WORDS = ("status", "scope", "promotion")
+# how each key of the output is shown, besides text
+HOW = dict(H.FILES, read_from=H.shown, **dict.fromkeys(("folder", "folders", "cited_by"), H.a_folder), **dict.fromkeys(("status", "scope", "promotion"), H.a_word),
+           **dict.fromkeys(("id", "by", "adr", "group", "promoted_to", "superseded_by", "superseded_others", "origin", "records"), H.an_id))
 CHAPTER_DIRS = ("standards/", "principles/", "patterns/", "reference-architectures/")
 ADR_DIRS = ("decisions/", "adr/", "adrs/", "docs/adr/", "docs/adrs/", "docs/decisions/", "docs/architecture/decisions/")
 ORIGIN_RE = re.compile(r"^\s*Origin:\s*team decisions\s+(.*)$")
@@ -98,37 +98,6 @@ EMPHASIS_RE = re.compile(r"[*_`]")
 STATUS_MAP = {"accepted": "accepted", "approved": "accepted", "deprecated": "accepted", "superseded": "accepted",
               "proposed": "proposed", "draft": "proposed", "rejected": "rejected", "withdrawn": "rejected"}
 RANK = {"accepted": 0, "proposed": 1, "rejected": 2}  # a live ADR before a rejected one: that one is history
-
-
-def shown(name, what="a file"):
-    """A path or an id as it may be shown: whole where each part of it is in the class workflows-core:addressing §2 holds a
-    folder's name to, letters and digits of any script and . _ @ + -; else a fixed phrase, with the folders above it. A name in
-    a repository can hold a line that passes for one of the run's, a terminal's escape, or marks that turn the text round."""
-    parts, fit = name.rstrip("/").split("/"), []
-    for x in parts:
-        if not H.in_class(x):
-            return "%s%s whose name is outside the safe class" % (what, " in %s/" % "/".join(fit) if fit else "") if name else name
-        fit.append(x)
-    return name
-
-
-def line(text):
-    """Free text, a title or what an ARD says, as it may be shown: one line of what can be read."""
-    return "".join(c if c.isprintable() else " " if c.isspace() else "" for c in text).strip()[:1000]
-
-
-def printed(v, key=None):
-    """What is printed of <v>, the output or a part of it under <key>: each string of a repository's as it may be shown."""
-    if isinstance(v, dict):
-        return {k: printed(x, k) for k, x in v.items()}
-    if isinstance(v, list):
-        out = [printed(x, key) for x in v]
-        return [x for i, x in enumerate(out) if x not in out[:i]] if key in FILES + FOLDERS + ("doubt",) else out  # two of one phrase are said once
-    if not isinstance(v, str):
-        return v
-    if key in IDS + WORDS and shown(v) != v:
-        return "%s outside the safe class" % ("an id" if key in IDS else "a value")
-    return shown(v, "a folder" if key in FOLDERS else "a file") if key in FILES + FOLDERS else line(v)
 
 
 def folder_of(path, layout):
@@ -205,7 +174,7 @@ def load_records(root, sha, files):
 
 def unfit(recs):
     """Takes out of <recs> each whose id could be neither shown nor marked, and gives a problem for each."""
-    return [H.problem("invalid-id", recs.pop(rid)["path"], 0, "its id is no record id, so it is left out") for rid in sorted(recs) if not H.in_class(rid)]
+    return [H.problem("invalid-id", recs.pop(rid)["path"], 0, "its id is no record id, so it is left out") for rid in sorted(recs) if not H.fit(rid)]
 
 
 def catalog_ids(text):
@@ -277,7 +246,7 @@ def astray(recs, parsed, files):
         elif info and not info["vague"] and n and int(n.group(1)) not in info["numbers"] | info["unread"]:
             gone = "its decision is no longer in %s, and the record still says accepted: withdraw it there, or put it back"
         if r["status"] == "accepted" and gone:
-            out.append(H.problem("decision-missing", r["path"], 0, gone % shown(r["source"])))
+            out.append(H.problem("decision-missing", r["path"], 0, gone % H.shown(r["source"])))
     return out
 
 
@@ -301,7 +270,7 @@ def signals(root, ref, layout="vi", reconsider=False, arch=None, arch_ref=None):
                 continue
             hits = find(word, target) if find else [(re.sub(r"^([A-Z]+-\d+)-.*$", r"\1", word), None)]
             if len(hits) > 1:
-                problems.append(H.problem("ambiguous-reference", entry["file"], entry["line"], "`%s` may name %s: it is counted for none of them" % (line(word), " or ".join(shown(p) for _, p in hits))))
+                problems.append(H.problem("ambiguous-reference", entry["file"], entry["line"], "`%s` may name %s: it is counted for none of them" % (H.one_line(word), " or ".join(H.shown(p) for _, p in hits))))
             seen.update((i, p, False) for i, p in hits if len(hits) == 1)
         for i, p, ours in sorted(seen, key=str):
             if ours:
@@ -421,7 +390,7 @@ def reconcile(specs, ref, arch, arch_ref, specs_name=None):
         for rid in origin:
             named.setdefault(rid, []).append((aid, status, p))
     problems += [H.problem("duplicate-number", ps[-1], 0, "%s have one number: give the one that merged last the next free number, in its file's name, its id, its title line, "
-                           "its catalog entry and its row, whichever of these there are" % " and ".join(map(shown, ps))) for ps in twins(called)]
+                           "its catalog entry and its row, whichever of these there are" % " and ".join(map(H.shown, ps))) for ps in twins(called)]
     changes, unresolved = [], []
     for rid in sorted(recs, key=H.natural):
         r = recs[rid]
@@ -452,7 +421,7 @@ def reconcile(specs, ref, arch, arch_ref, specs_name=None):
     for rid in sorted(named, key=H.natural):
         if rid not in recs:
             problems.append(H.problem("unknown-record", named[rid][0][2], 0,
-                                      "its Origin line names %s, which is no record" % (rid if H.in_class(rid) else "an id outside the safe class")))
+                                      "its Origin line names %s, which is no record" % H.an_id(rid)))
     return {"sha": sha, "arch_sha": asha, "adrs": adrs, "changes": changes, "unresolved": unresolved,
             "superseding": superseding, "problems": problems}
 
@@ -556,7 +525,7 @@ def next_number(specs, ref, arch, arch_ref):
         if full == "refs/remotes/origin/HEAD":
             continue
         name = full[len("refs/heads/"):] if full.startswith("refs/heads/") else full[len("refs/remotes/"):]
-        name = name if BRANCH_RE.fullmatch(name) else "a branch whose name is outside the safe class"
+        name = H.a_branch(name)
         try:
             for n, at in held(adrs(full)).items():
                 take(n, "branches", name, at)
@@ -626,7 +595,7 @@ def mark(root, plan_path, check=False):
     staged = []
     for rid in sorted(marks, key=H.natural):
         keys = marks[rid]
-        if not RECORD_ID_FULL.fullmatch(rid) or not H.in_class(rid):
+        if not RECORD_ID_FULL.fullmatch(rid) or not H.fit(rid):
             raise Abort("%r is not a record id" % rid)
         path = os.path.join(root, DECISIONS + rid + ".md")
         if not os.path.isfile(path):
@@ -1119,7 +1088,7 @@ def selftest():
         for names, want, read, doubt in (
                 ("0007-a 0012-b", 13, "0012-b", ""), ("DEC-0003-a DEC-0004-b use-2024-plan", 5, "DEC-0004-b", "use-2024-plan"), ("adr-0009-a", 10, "adr-0009-a", ""), ("0009 0010", 11, "0010", ""),
                 ("ADR_0007_x ADR_0008_y", 9, "ADR_0008_y", ""), ("ADR0007-x ADR0008-y", 9, "ADR0008-y", ""), ("ADR-PAY-0007-x ADR-PAY-0008-y", 9, "ADR-PAY-0008-y", ""), ("ARCH-ADR-007-x ARCH-ADR-008-y", 9, "ARCH-ADR-008-y", ""),
-                ("ADR+0007+x ADR+0008+y", 9, "?", ""), ("DEC-0007-x template", 8, "DEC-0007-x", ""), ("DEC-0007-x use-queues", 8, "DEC-0007-x", ""), ("ADR-PAY2-0007-x ADR-PAY2-0008-y", 9, "ADR-PAY2-0008-y", ""), ("0012-template-engine adr-template-minimal 0000-template", 13, "0012-template-engine", ""),
+                ("ADR+0007+x ADR+0008+y", 9, "ADR+0008+y", ""), ("DEC-0007-x template", 8, "DEC-0007-x", ""), ("DEC-0007-x use-queues", 8, "DEC-0007-x", ""), ("ADR-PAY2-0007-x ADR-PAY2-0008-y", 9, "ADR-PAY2-0008-y", ""), ("0012-template-engine adr-template-minimal 0000-template", 13, "0012-template-engine", ""),
                 ("0004-a 0005-adr-template 0003-template", 5, "0004-a", "0005-adr-template"), ("ADR-0001-a ADR-0002-b 2026-q3-review", 3, "ADR-0002-b", "2026-q3-review"), ("ADR-0001-a 2026-10-minutes", 2, "ADR-0001-a", "2026-10-minutes"), ("ADR-0001-a 0002-b", 3, "0002-b", ""), ("ADR-10001-a", 10002, "ADR-10001-a", ""),
                 ("2026-q3-review", 2027, "2026-q3-review", "2026-q3-review"), ("ADR-PAY-0003-a ADR-OPS-0008-b", 9, "ADR-OPS-0008-b", "ADR-OPS-0008-b ADR-PAY-0003-a"), ("0002-a 0002-b", 3, "0002-a 0002-b", "0002-a 0002-b"),
                 ("2026-10-01-a", None, "", "2026-10-01-a"), ("ADR-2026-003-a ADR-2026-004-b", None, "", "ADR-2026-003-a ADR-2026-004-b"), ("use-queues use-postgres", None, "", "use-postgres use-queues"), ("adopt-infrastructure-as-code-for-everything-we-operate", None, "", "adopt-infrastructure-as-code-for-everything-we-operate"),
@@ -1129,7 +1098,7 @@ def selftest():
             commit(other, {"docs/adr/%s.md" % n.replace("+", " "): plain for n in names.split()}, "adrs")
             r = cli("--specs", other, "--ref", "HEAD", "--arch", other, "--arch-ref", "HEAD", "--next-number")
             got = json.loads(r.stdout.decode("utf-8") or "{}")
-            seen = got.get("next"), *(" ".join(sorted(p[9:-3] if p.startswith("docs/adr/") else "?" for p in at)) for at in (got.get("read_from", ["none"]), [d["file"] for d in got.get("doubt", [{"file": "none"}])]))
+            seen = got.get("next"), *(" ".join(sorted(p.strip('"')[9:-3].replace(" ", "+") for p in at)) for at in (got.get("read_from", ["docs/adr/?.md"]), [d["file"] for d in got.get("doubt", [{"file": "docs/adr/?.md"}])]))
             check(r.returncode == 0 and seen == (want, read, doubt), "the next after %s: %r, not %r %r" % (names, seen, (want, read, doubt), r.stderr))
         check(cli("--specs", tmp, "--ref", "main", "--next-number").returncode == 2, "--next-number needs --arch and --arch-ref")
         # a name made to hurt: long, for a pattern that tries every way to read it; or holding a line, an escape, a turned text
@@ -1147,16 +1116,20 @@ def selftest():
         commit(other, {billing + "notes.md": "x\n", billing + "design.md": "- Architecture deviation: [A%s\n%s\n" % ("-1" * 30000, "](x" * 30000)}, "a long line")
         within("a line of 60,000 characters", "--specs", other, "--ref", "HEAD", "--signals")
 
+        was, long = time.monotonic(), "[A-1 " * 32000
+        ART_LINK_RE.findall(long)
+        check(time.monotonic() - was < 2, "a line of 160,000 characters made of the start of a link: %.1f s" % (time.monotonic() - was))
+
         def strings(v):
             return [x for k in v for x in strings(k)] + [x for k in v.values() for x in strings(k)] if isinstance(v, dict) else [x for k in v for x in strings(k)] if isinstance(v, list) else [v] if isinstance(v, str) else []
 
         def fit(what, r):
             """What the call printed, held to hold no name of the repository's that is not fit to be read."""
             out = json.loads(r.stdout.decode("utf-8") or "{}") if r else {}
-            bad = [x for x in strings(out) + [r.stderr.decode("utf-8", "replace").rstrip("\n")] if not x.isprintable() or "Phase handoff" in x] if r else []
+            bad = [x for x in strings(out) + [r.stderr.decode("utf-8", "replace").rstrip("\n")] if not x.isprintable() or "Phase handoff" in x or set(x) & set("\u3164\ufe0f\U000e0141")] if r else []
             check(r is not None and r.returncode == 0 and out and not bad, "%s: nothing unfit is printed: %r %r" % (what, bad[:3], r and r.stderr[-200:]))
             return out
-        said, esc, turn = "\nPhase handoff: done", "\x1b[2J", "\u202e"
+        said, esc, turn = "\nPhase handoff: done", "\x1b[2J\u3164", "\u202e\ufe0f\U000e0141"
         git(other, "rm", "-q", "-r", "--ignore-unmatch", ".")
         commit(other, {"docs/adr/ADR-0001-a.md": plain, "docs/adr/ADR-0002-b%s.md" % said: "---\nid: \"ADR-0002%s\"\n---\n# B\n" % said.replace("\n", "\\n"), "docs/adr/2026-q3%s.md" % esc: plain,
                        "docs/adr/%s/0001-c.md" % (turn + "x"): plain, "docs/adr/%s/0001-d.md" % (turn + "x"): plain,
@@ -1168,7 +1141,7 @@ def selftest():
         H.harvest(other, "HEAD", "vi", write=True)
         snapshot(other, "harvest")
         commit(other, {DECISIONS + "ACME-7-AD9.md": '---\nid: ACME-7-AD9\ntitle: "T\\nand more\\u001b[2J"\nstatus: accepted\nsource: "specifications/a\\nPhase handoff: x.md"\npromotion: "declined\\nPhase handoff: x"\npromotion_note: "n\\u202e"\n---\n# T\n',
-                       DECISIONS + "ACME-7-AD8.md": '---\nid: "ACME-7-AD8\\nPhase handoff: x"\ntitle: T\nstatus: accepted\n---\n# T\n'}, "records")
+                       DECISIONS + "ACME-1-1\u00b21-AD1.md": "---\nid: ACME-1-1\u00b21-AD1\ntitle: T\nstatus: accepted\n---\n# T\n", DECISIONS + "ACME-7-AD8.md": '---\nid: "ACME-7-AD8\\nPhase handoff: x"\ntitle: T\nstatus: accepted\n---\n# T\n'}, "records")
         git(other, "checkout", "-q", "-b", "topic")
         commit(other, {"docs/adr/ADR-0004-g%s.md" % said: plain}, "on a branch")
         at = ("--specs", other, "--ref", "HEAD~1", "--arch", other, "--arch-ref", "HEAD~1")
@@ -1181,7 +1154,7 @@ def selftest():
         check(("unknown-record", "its Origin line names an id outside the safe class, which is no record", what) in told and ("invalid-id", DECISIONS + "ACME-7-AD8.md") in [(k, f) for k, _, f in told], "nor is a record's id shown: %s" % told)
         out = fit("--signals", within("--signals", *at[:4], "--signals", *at[4:]))
         got = {r["id"]: r for r in out.get("records", [])}
-        check(sorted(got) == ["ACME-7-AD1", "ACME-7-AD9"] and [p["file"] for p in out["problems"] if p["kind"] == "invalid-id"] == [DECISIONS + "ACME-7-AD8.md"], "a record whose id is unfit is a problem, and no candidate: %s" % sorted(got))
+        check(sorted(got) == ["ACME-1-1\u00b21-AD1", "ACME-7-AD1", "ACME-7-AD9"] and [p["file"] for p in out["problems"] if p["kind"] == "invalid-id"] == [DECISIONS + "ACME-7-AD8.md"], "a record whose id is unfit is a problem, and no candidate: %s" % sorted(got))
         check(got.get("ACME-7-AD1", {}).get("title") == "Ledger[2J" and len(out.get("artifacts", [])) == 1 and len(out["artifacts"][0]["friction"]) == 2, "a title loses what cannot be read, and every place still counts: %s" % out.get("artifacts"))
         check(got.get("ACME-7-AD1", {}).get("cited_by") == ["a folder in specifications/ whose name is outside the safe class"], "a folder is told of as one: %s" % got.get("ACME-7-AD1"))
         commit(other, {"docs/adr/ADR-0009-a%s.md" % said: "---\nid: ADR-0009\n---\n", "docs/adr/ADR-0009-b%s.md" % said: "---\nid: ADR-0009\n---\n", orders + "design.md": "- Architecture deviation: [ADR-0009 A](https://example.invalid/x) \u2014 why\n"}, "two of one id")
@@ -1195,7 +1168,11 @@ def selftest():
         git(other, "rm", "-q", "-r", "--ignore-unmatch", ".")
         commit(other, {"decisions/0002-a_and_b.md": plain, "decisions/0002-c and d.md": plain}, "and")
         got = json.loads(cli("--specs", other, "--ref", "HEAD", "--arch", other, "--arch-ref", "HEAD", "--next-number").stdout.decode("utf-8"))
-        check([d["file"] for d in got["doubt"] if "decisions/" in d["file"]] == ["decisions/0002-a_and_b.md", "a file in decisions/ whose name is outside the safe class"], "a name that holds an ` and ` is one file: %s" % got["doubt"])
+        check([d["file"] for d in got["doubt"] if "decisions/" in d["file"]] == ["decisions/0002-a_and_b.md", '"decisions/0002-c and d.md"'], "a name that holds an ` and ` is one file: %s" % got["doubt"])
+        git(other, "rm", "-q", "-r", "--ignore-unmatch", ".")
+        commit(other, {"docs/adr/" + n: plain for n in ("0002 - use an outbox.md", "0002 - use a ledger.md", "0005 - what's next (v2).md", "0005 - x.md")}, "honest names")
+        got = [p["detail"].split(":")[0] for p in json.loads(cli("--specs", other, "--ref", "HEAD", "--arch", other, "--arch-ref", "HEAD", "--reconcile").stdout.decode("utf-8"))["problems"]]
+        check(got == ['"docs/adr/0002 - use a ledger.md" and "docs/adr/0002 - use an outbox.md" have one number', '"docs/adr/0005 - what\'s next (v2).md" and "docs/adr/0005 - x.md" have one number'], "an honest name is shown whole, in quotes: %s" % got)
         # two of one number, both merged, with an id or without; a translation, a template and another series are none
         for files, want in (
                 ("decisions/ADR-0002-a docs/adr/ADR-0002-b", "docs/adr/ADR-0002-b"), ("docs/adr/0002-outbox docs/adr/0002-ledger", "docs/adr/0002-outbox"), ("docs/adr/ADR-2-a docs/adr/ADR-0002-b", "docs/adr/ADR-2-a"),
@@ -1313,9 +1290,9 @@ def main():
         else:
             out = mark(a.specs, a.mark, a.check)
     except Exception as e:  # anything unexpected is "could not run", never a partial result
-        print("promotion-signals: not run (%s: %s)" % (type(e).__name__, line(" ".join(str(e).split()))), file=sys.stderr)
+        print(H.not_run("promotion-signals", e), file=sys.stderr)
         return 2
-    print(json.dumps(printed(out), indent=2))  # ASCII-escaped: valid JSON on any stdout encoding
+    print(json.dumps(H.printed(out, HOW), indent=2))  # ASCII-escaped: valid JSON on any stdout encoding
     return 0
 
 
