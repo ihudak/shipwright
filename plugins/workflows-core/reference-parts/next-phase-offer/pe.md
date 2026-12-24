@@ -185,7 +185,8 @@ array carries every option.
   this sentence's place.
 - `/product-workflows:update-spec <KEY>` (a merged specification revised in place) → for each design it
   names — one citing an ID that changed, or one built on the specification it replaced — Dev →
-  `/dev-workflows:design <ITS-KEY>` to revise it;
+  `/dev-workflows:design <ITS-KEY>` `<merge-clause>` to revise it; for each Epic's `specification.md` it names,
+  `/product-workflows:update-spec <EPIC>` `<merge-clause>`;
   where it names an Epic's `## Covers` or the PRD's `_coverage.md`, `/product-workflows:epics <PRD>` to
   refine; where it names nothing, the next step `/product-workflows:specify` gives a specification at
   the same altitude. Where the PRD folder holds no `prd.md`, or its Phase 0 went on past a PRD
