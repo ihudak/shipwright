@@ -88,7 +88,7 @@ Two commands start from text that often comes from outside your team. `/brd-inta
 - **It has an `origin` remote, for the pull requests.** Without one, a handoff still commits on a plugin branch, but pushes nothing and opens no pull request, and it reports that the phase is not handed off; the run says so before it asks. You then merge that branch into your default branch yourself.
 - **A large context window for the longer commands.** Run the longer commands in a session with a large context window, about 1M tokens: they do not fit one of 200K.
 
-Each command ends with what the session cost and what the plugins should do better, and writes both into your specs repository. Add `--skip-costs --skip-feedback` where that has no place, in front of a customer for example: the cost is left out, and of the feedback only a real defect of the plugins stays ([Environment](reference/environment.md)).
+Each command ends with what the session cost and what the plugins should do better, and writes both into your specs repository. Add `--skip-costs --skip-feedback` where that has no place, in front of a customer for example: the cost is left out, and of the feedback only a real defect of the plugins stays ([Session cost](reference/session-cost.md), [Session feedback](reference/session-feedback.md)).
 
 ```bash
 export SPECS_PATH="$HOME/specs"
