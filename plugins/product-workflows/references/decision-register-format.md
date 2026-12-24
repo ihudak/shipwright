@@ -26,7 +26,8 @@ shape, enforces §6, and — on §4's first cause — reopens a `decided` `[VD#n
 for a customer-authority gap that only PRD authoring could surface (§7); by `agents/brd-package-reviewer.md`, which reads them; and by
 `commands/brd-package.md`, which surfaces every open `[AS#n]` in the customer prompt (§7) and finds
 every live position and open assumption resting on a prerequisite by its `conditional_on` field
-(§5, §7), and every live position following another BRD's decision by its `applied_from` (§1); and by
+(§5, §7), and every live position following another BRD's decision by its `applied_from` (§1), and puts back
+to the customer each `[VD#n]` they rejected that was decided again since; and by
 `commands/brd-reconcile.md`, which mints the `[CD#n]` records — the only command that does — and
 enforces §6 on them as it freezes them, freezes an answer the reviewer's agent applied from another as one taken `applied` (§1), freezes an answer the customer already gave in a contract document as one taken `contract`, with no package (§10), supersedes the `[AS#n]` each one settles, reopens what an incoming customer decision overturns under
 §4, and what is applied from a record it moves, re-decides in place a `[CD#n]` whose reopened question the customer has answered, and runs the propagation sweep §5 exists to serve, which follows `applied_from` into a sibling's or a dependent's register too (§4). **It has more readers than those**: the three

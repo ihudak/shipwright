@@ -241,7 +241,7 @@ note, and the dated bundle. `/brd-reconcile` takes the file that comes back, fre
 confirmed answer as a `[CD#n]`, and each requirement the customer corrected, dropped or called missing and
 each decision of yours they rejected, only once an operator has confirmed it against the customer's own
 words, flags a code defect the review disputes, and then sweeps every dependent BRD and every artifact still asserting a position the answer
-overturned. A held question the customer has already answered in a contract document — a tender's conditions, a signed scope workbook — needs no package: `/brd-reconcile --contract` records that answer, quoted from the document and confirmed by you, closes the question as a package answer would, and the next package leaves it out.
+overturned. A held question the customer has already answered in a contract document — a tender's conditions, a signed scope workbook — needs no package: `/brd-reconcile --contract` records that answer, quoted from the document and confirmed by you, closes the question as a package answer would, and the next package leaves it out. A decision of yours they rejected is taken again in `/brd-interview`, and the next package puts it back to them with your reason, kept or changed, for one answer.
 
 **A decision resting only on findings a prerequisite is about to make false is answered, not
 settled.** Both `/brd-interview` and `/brd-reconcile` write it `conditional_on` that prerequisite or
