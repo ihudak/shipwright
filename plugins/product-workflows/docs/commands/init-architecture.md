@@ -89,7 +89,7 @@ You name the project, two code clones and the contract's technical annex. The ra
 
 ## What it offers next
 
-It asks no next-step question. After a run that adds standards, merge the pull request and pull the clone. After a set-up, the report names what follows: merge the pull request, pull the clone and set `ARCHITECTURE_REPO_PATH` to it. Where the specs repository holds ARDs already, run [`/harvest-decisions`](harvest-decisions.md), [`/promote-decisions`](promote-decisions.md) and [`/apply-decisions`](apply-decisions.md), in that order, to bring their decisions in.
+It asks no next-step question. The report names what follows: merge the pull request, then run `/workflows-core:after-merge`, which pulls the clone, or pull it yourself; after a set-up, also set `ARCHITECTURE_REPO_PATH` to it. That command also checks the merge, deletes the merged branch, and names the commands below and, where it is not set, the variable. Where the run did not push the branch, that command has nothing to go by, and the report names the pull alone. Where the specs repository holds ARDs already, run [`/harvest-decisions`](harvest-decisions.md), [`/promote-decisions`](promote-decisions.md) and [`/apply-decisions`](apply-decisions.md), in that order, to bring their decisions in.
 
 ## See also
 

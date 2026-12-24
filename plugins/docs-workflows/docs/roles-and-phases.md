@@ -29,7 +29,7 @@
   - from `/docs-drift`, a printed list of the pages to look at again, and no file in the documentation repository;
   - from the late `/release-notes`, a draft appended to `release-notes.md` in the PRD folder.
 - **Hands over:**
-  - each documentation-repository branch to that repository's own review, through its pull request — opened by the run, where you answer *Push* on a GitHub- or GitLab-hosted repository, or by you, from the draft the run prints;
+  - each documentation-repository branch to that repository's own review, through its pull request — opened by the run, where you answer *Push* on a GitHub- or GitLab-hosted repository, or by you, from the draft the run prints — and, once you have merged it, `/workflows-core:after-merge` brings the checkout back to its default branch;
   - each walkthrough `/docs-capture` committed to `/docs-write`, which drafts the unit's page from it, and each record an interactive capture committed alone to the next `/docs-capture` run on its branch, which resumes it;
   - each page `/docs-write` drafted, a release version's *What's new* page aside, to `/docs-verify`, which walks it with you or reads it;
   - each walkthrough a `--prepare` committed to whoever walks it outside the session, from its checklist, and from them back to `/docs-verify` with the answers;

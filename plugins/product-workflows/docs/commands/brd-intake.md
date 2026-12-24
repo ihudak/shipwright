@@ -238,6 +238,9 @@ Behind Phase 7's consent choice, these are committed, pushed, and a pull request
 specs repo's default branch under a new `brd/<BRD-KEY>-<slug>` branch prefix. Declining leaves them
 for you to land, and that option says the next phase will stop until they are on main: it is each
 slice's `/brd-reconcile`, which waits at its gate on the defect log.
+After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
+pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
+branch and names the next command.
 
 ## Gates
 

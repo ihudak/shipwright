@@ -50,7 +50,7 @@ flowchart TD
 
 ## What it produces
 
-`<repo-root>/.dev-workflows/docs-profile.yml`, and, where you agree, a few lines in the repository's `CLAUDE.md`, as one commit on a new branch. It then drafts a pull request and asks once whether to push the branch and open it: on GitHub through `gh`, on GitLab with the push itself, on any other host, or where `gh` is missing or not logged in, by printing the draft for you to paste. *Skip* pushes nothing. **It never merges.** The branch name comes from the repository's convention and is announced in one line, `Branch: <name>`.
+`<repo-root>/.dev-workflows/docs-profile.yml`, and, where you agree, a few lines in the repository's `CLAUDE.md`, as one commit on a new branch. It then drafts a pull request and asks once whether to push the branch and open it: on GitHub through `gh`, on GitLab with the push itself, on any other host, or where `gh` is missing or not logged in, by printing the draft for you to paste. *Skip* pushes nothing. **It never merges.** After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has pushed: it checks the merge, brings the documentation checkout back to its default branch and deletes the merged branch. The branch name comes from the repository's convention and is announced in one line, `Branch: <name>`.
 
 Before the commit, the repository's formatter and linter run on the written files, where they take file names. One that names files of its own, as `prettier --write .` does, is not run, and the report says so.
 

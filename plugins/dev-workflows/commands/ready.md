@@ -906,7 +906,8 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
    **Where the run folder is unavailable**, Phase 4's brief named a `mktemp` copy of the PRD as its `PRD:` path, and a `mktemp -d` directory holding the Epics' landed copies under its `Epics:` paths; once the report has printed, remove them, `command rm -f -- "<that path>"` and `command rm -rf -- "<that path>"`, each the path its `mktemp` call printed — nothing after this step reads either.
 
 `/ready` **NEVER** writes outside `$SPECS_PATH`, save three kinds of file: what it keeps under
-`~/.claude/` — Phase 6's knowledge-base entries under `~/.claude/memory/`, and the cost state
+`~/.claude/` — Phase 6's knowledge-base entries under `~/.claude/memory/`; the record of the branch
+step 3's handoff leaves to merge, under `~/.claude/dev-workflows/opened-prs/`; and the cost state
 `workflows-core:cost-emission` keeps under `~/.claude/dev-workflows/`, the checkpoint Phase 8 advances
 among it (§3 there); its run folder, outside every repository (`workflows-core:run-folder` §1), which
 Phase 8 removes on a run that finishes; and the temporary files the run and the references it loads make

@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.115.1] — 2026-12-24
+
+With `workflows-core` 1.152.0; nothing breaks where one side lags.
+
+### Changed
+
+- **Each command that pushes a branch for you to merge now prints `After you merge, run /workflows-core:after-merge.`** near its end, a line that comes from `workflows-core`. That command checks the merge, brings your checkout back to the default branch, deletes the merged branch and names the next step. The pages say where it fits, and `/init-architecture`'s next step names it beside pulling by hand.
+
 ## [3.115.0] — 2026-12-24
 
 Install with `workflows-core` 1.151.0, **on every machine that shares a specs repository**; 1.150.0 is the least it works beside. **None of this has been run live.** The texts were traced by reading, and the scripts and the git commands were run on scratch repositories. The ids in brackets are explained in `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository.

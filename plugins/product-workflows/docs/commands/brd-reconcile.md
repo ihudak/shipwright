@@ -361,6 +361,9 @@ which of the customer's sentences is their reason is a reading the run cannot te
 The run makes **two** handoff offers, and they are two different questions: the first hands off the
 customer's document — the contract-answer record, in contract mode — the second hands off what the run decided about it. Both land on one `brd/`
 branch and one pull request, in the order they happened.
+After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
+pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
+branch and names the next command.
 
 ### It puts back a withdrawal no answer still stands on
 

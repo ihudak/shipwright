@@ -127,24 +127,26 @@ carried into the next:
 ```
 
 **Read the folder's open pointers first.** Before it writes, the run reads the folder's **open**
-pointers in the working tree: each `dev-workflows/resume/*.md` whose file name no other readable
-pointer of the folder lists in its *Read* line, and the legacy `dev-workflows/resume.md`, where it
-stands, unless a readable pointer lists `resume.md` with the datetime that file's *Last completed*
-line holds now — an earlier release still rewrites that file, so a changed datetime makes it open
-again. A pointer is **readable** where the run can read it and, for a per-run one, it holds the
-template's *Last completed*, *Next step*, *Carry-forward decisions* and *Read* lines, each once,
-and **unreadable** otherwise; **only a readable pointer's *Read* line supersedes anything** — an
-unreadable pointer's *Read* line counts for nothing, whatever it names. Find the open pointers in
-this order, never by opening every pointer:
+pointers in the working tree: each `dev-workflows/resume/*.md` whose file name no other pointer's
+counted *Read* line lists, and the legacy `dev-workflows/resume.md`, where it stands, unless a
+counted line lists `resume.md` with the datetime that file's *Last completed* line holds now — an
+earlier release still rewrites that file, so a changed datetime makes it open again. **Which lines
+count, and so which pointers are open, is what the two steps below find, and nothing else decides
+it**: every pointer's *Read* line counts until the steps open that pointer and find it unreadable,
+and a pointer a counted line lists is never opened, so its own line goes on counting. A pointer that
+only its own *Read* line lists is open, since no pointer closes itself. A pointer is **readable**
+where the run can read it and, for a per-run one, it holds the template's *Last completed*, *Next
+step*, *Carry-forward decisions* and *Read* lines, each once, and **unreadable** otherwise. The
+steps, in this order, never opening every pointer:
 1. **List every *Read* line in one call.**
    `grep -H '^- \*\*Read:\*\*' '<PRD-dir>/dev-workflows/resume/'*.md`, the folder single-quoted and
    each `'` it holds written `'\''`, prints each per-run pointer's *Read* line after its file name,
    and nothing for a pointer that holds none. Each line it prints counts until step 2 finds its
-   pointer unreadable. Take as open each per-run pointer no counted line lists, and the legacy file,
+   pointer unreadable. Take as open each per-run pointer no other pointer's counted line lists, and the legacy file,
    which the run reads in full where it stands, unless a counted line lists `resume.md` with the
    datetime its *Last completed* line holds now.
 2. **Read each pointer taken as open in full, and test it.** Where one is unreadable, its *Read*
-   line stops counting: take as open, in turn, each per-run pointer it listed that no counted line
+   line stops counting: take as open, in turn, each per-run pointer it listed that no other pointer's counted line
    lists now, and the legacy file, where it listed that, unless a counted line lists `resume.md`
    with the datetime its *Last completed* line holds now — a counted line naming an older datetime
    does not keep it closed; read each per-run pointer so taken in full, and test it the same way,
@@ -154,8 +156,8 @@ this order, never by opening every pointer:
    per-run pointer is never changed once written.
 
 A pointer the run finds named `resume.md` is the legacy one, which only an earlier release
-writes. A pointer that is not open — a per-run one another readable pointer lists, or the legacy
-file listed with the datetime it holds now — is **superseded**, and is skipped whole: each of its
+writes. A pointer that is not open — a per-run one another pointer's counted line lists, or the legacy
+file a counted line lists with the datetime it holds now — is **superseded**, and is skipped whole: each of its
 open items reached the pointer that read it, and was carried or settled there. The new pointer's
 *Read* line lists each pointer this run read — a per-run one by its file name, the legacy one as
 `resume.md (<its Last completed datetime, as it reads>)` — or `none`. The folder's pointers are
@@ -170,7 +172,7 @@ an item is held to the checks with its own old pointer's datetimes, and the unse
 item — the same line in two or more open pointers, its `(waiting since <ISO datetime>)` marker
 aside, an item of a *Next step* comparing as its command text — are carried as one line, keeping
 the **earliest** of their waiting datetimes, so carrying from several pointers never makes an item
-look newer than it is. An unreadable pointer lists nothing, whatever its *Read* line names, so it
+look newer than it is. A pointer the steps opened and found unreadable lists nothing, whatever its *Read* line names, so it
 supersedes nothing; it contributes nothing, is kept, is left out of the new pointer's *Read* line,
 and is named in the run's final report. **An item is settled where this run settled
 it, or where the check for what the item waits on shows it settled** — each check a read that
@@ -354,8 +356,12 @@ nothing to carry.
 **A run removes nothing.** It never deletes or edits another pointer, nor the legacy `resume.md`,
 however settled their items: two branches that each delete a pointer and add one carrying its
 items conflict as a `rename/rename`, since git pairs each deletion with the near-copy beside it as
-a rename, while branches that only add pointers merge clean. Removing pointers is a later
-cleanup's, never a run's.
+a rename, while branches that only add pointers merge clean. **`/workflows-core:after-merge` alone
+removes pointers**, and it writes none: once a PRD or BRD folder of work it found merged holds 20 or
+more superseded ones on the default branch, it offers a pull request that deletes them and changes
+nothing else, which merges clean beside any run's added pointer. It removes only pointers a counted
+*Read* line of another pointer lists, so an open one always stays, and the legacy `resume.md` among
+them only once it has stood unchanged there for 14 days.
 
 **Redact before writing.** The `Carry-forward decisions` line may summarize
 content pulled from a PRD or the session — redact any secret,

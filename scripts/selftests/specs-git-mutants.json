@@ -2667,8 +2667,8 @@
     "id": "hpr_hpr_no_slug",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return cannot(lines.PH_T[\"hand.pr.no-target\"])",
-    "new": "        return cannot(lines.PH_T[\"hand.pr.unread\"])",
+    "old": "        return left(cannot(lines.PH_T[\"hand.pr.no-target\"]), mode == \"reused\")",
+    "new": "        return left(cannot(lines.PH_T[\"hand.pr.unread\"]), mode == \"reused\")",
     "fails": "hpr_no_slug:"
   },
   {
@@ -2699,8 +2699,8 @@
     "id": "hpr_hpr_nopr_open_reused",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            return _hr_out(row=\"nothing\", pr=n, url=str(url), print=[recorded])",
-    "new": "            return _hr_out(row=\"nothing\", pr=n, url=str(url), print=[row(\"hand.pr.existed\", {\"<n>\": n, \"<url>\": url})])",
+    "old": "            return left(_hr_out(row=\"nothing\", pr=n, url=str(url), print=[recorded]))",
+    "new": "            return left(_hr_out(row=\"nothing\", pr=n, url=str(url), print=[row(\"hand.pr.existed\", {\"<n>\": n, \"<url>\": url})]))",
     "fails": "hpr_nopr_open_reused:"
   },
   {
@@ -3779,8 +3779,8 @@
     "id": "i_undo_filtered",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    wrote = sorted(filtered - _as_recorded(root, sorted(filtered)))",
-    "new": "    wrote = []",
+    "old": "        if path in recorded:",
+    "new": "        if path in filtered:",
     "fails": "i_undo_filtered:"
   },
   {
@@ -3859,8 +3859,8 @@
     "id": "quote_git_unredacted",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), quoted(r), fetch_note(root, args, r)))",
-    "new": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), r.stderr.decode(\"utf-8\", \"replace\").strip()[:300], fetch_note(root, args, r)))",
+    "old": "    e = NotRun(before + (quoted(r) if said is None else said) + after)",
+    "new": "    e = NotRun(before + (r.stderr.decode(\"utf-8\", \"replace\").strip()[:300] if said is None else said) + after)",
     "fails": "i_quote_branch_merged_plain:"
   },
   {
@@ -4011,7 +4011,7 @@
     "id": "i_move_sparse",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    paths = [p for p in paths if p not in skipped or os.path.lexists(os.path.join(root, p))]",
+    "old": "    paths = [p for p in paths if tags.get(p) not in (\"S\", \"s\") or os.path.lexists(os.path.join(root, p))]",
     "new": "    pass",
     "fails": "i_move_sparse:"
   },
@@ -4099,16 +4099,16 @@
     "id": "i_move_attrs_gain",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if mode is not None and filtered_paths(root, [path]):  # by an attributes file put back before it",
-    "new": "        if False:",
+    "old": "        if had[path] and (path in filtered or filtered_paths(root, [path])):  # by an attributes file put back before it",
+    "new": "        if had[path] and path in filtered:",
     "fails": "i_move_attrs_dropped:"
   },
   {
     "id": "i_move_attrs_order",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "key=lambda p: posixpath.basename(p) != \".gitattributes\"",
-    "new": "key=lambda p: posixpath.basename(p) == \".gitattributes\"",
+    "old": "posixpath.basename(p) != \".gitattributes\"))",
+    "new": "posixpath.basename(p) == \".gitattributes\"))",
     "fails": "i_move_attrs_dropped:"
   },
   {
@@ -4603,8 +4603,8 @@
     "id": "i_move_part_way",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        elif p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]:",
-    "new": "        elif False:",
+    "old": "            if gits:",
+    "new": "            if False:",
     "fails": "i_move_part_way_switch:"
   },
   {
@@ -4651,16 +4651,16 @@
     "id": "i_undo_meanwhile",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        elif p in wrote or p not in covered and goes[p] and _link_aware_blob(root, p) == goes[p][1]:",
-    "new": "        elif goes[p]:",
+    "old": "            if gits:",
+    "new": "            if goes[p]:",
     "fails": "i_undo_meanwhile:"
   },
   {
     "id": "i_undo_folder_held",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        gone.remove(p)  # git would delete the folder with all it holds",
-    "new": "        pass",
+    "old": "                return \"a folder stands in the place of %s%s\" % (path, \"\" if held or unread else \", with no file in it\"), False",
+    "new": "                return None",
     "fails": "i_undo_folder_held:"
   },
   {
@@ -4707,8 +4707,8 @@
     "id": "i_undo_unseen",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                     if _stands(root, p) != unseen[p]]",
-    "new": "                     if False]",
+    "old": "            hidden = [p for p in sorted(unseen) if _stands(root, p) != unseen[p]]",
+    "new": "            hidden = []",
     "fails": "i_undo_unseen:"
   },
   {
@@ -4723,8 +4723,8 @@
     "id": "i_undo_elsewhere",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        return sorted(now & set(had))",
-    "new": "        had.update((p, had.get(p) or (\"100644\", blob(root, head, p))) for p in now if blob(root, head, p)); goes.update((p, goes.get(p)) for p in now); return sorted(now & set(had))",
+    "old": "        now = sorted(now & set(had))",
+    "new": "        had.update((p, had.get(p) or (\"100644\", blob(root, head, p))) for p in now if blob(root, head, p)); goes.update((p, goes.get(p)) for p in now); now = sorted(now & set(had))",
     "fails": "i_undo_elsewhere:"
   },
   {
@@ -4739,8 +4739,8 @@
     "id": "i_undo_staged",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    took = [p for p in paths if index.get(p) != had[p] and index.get(p) == goes[p]]",
-    "new": "    took = [p for p in paths if index.get(p) != had[p]]",
+    "old": "    moved = {p for p in had if index.get(p) != had[p] and index.get(p) == goes[p]}",
+    "new": "    moved = {p for p in had if index.get(p) != had[p]}",
     "fails": "i_undo_staged:"
   },
   {
@@ -4859,7 +4859,7 @@
     "id": "i_put_back_rest",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                failed.append(\"%s could not be put back through the filter that applies to it: %s\" % (p, e))",
+    "old": "                failed.append((\"%s could not be put back through the filter that applies to it: \" % p, e))",
     "new": "                raise",
     "fails": "i_put_back_rest:"
   },
@@ -4867,8 +4867,8 @@
     "id": "i_put_back_told",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        raise NotRun(failed[0] + ",
-    "new": "        str(failed[0] + ",
+    "old": "        raise _within(*failed[0], ",
+    "new": "        _within(*failed[0], ",
     "fails": "i_put_back_fails:"
   },
   {
@@ -4926,6 +4926,238 @@
     "old": "        sb.write_through(root, source, p, strict=False)",
     "new": "        sb.write_through(root, source, p)",
     "fails": "i_lift_plain:"
+  },
+  {
+    "id": "hpr_hpr_record_not_opened",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return left(not_opened(why, more))",
+    "new": "        return not_opened(why, more)",
+    "fails": "hpr_record: --mode new, row pr-not-opened"
+  },
+  {
+    "id": "hpr_hpr_record_none",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return cannot(lines.fill(\"hand.pr.misrooted\", {\"<that notice's first line>\": first}))",
+    "new": "        return left(cannot(lines.fill(\"hand.pr.misrooted\", {\"<that notice's first line>\": first})))",
+    "fails": "hpr_record_none:"
+  },
+  {
+    "id": "hpr_hpr_record_key",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        opened.write(dict(fields, key=branch_key(fields[\"branch\"], named)[\"key\"] or (last if is_key(last) else None),",
+    "new": "        opened.write(dict(fields, key=(last if is_key(last) else None) or branch_key(fields[\"branch\"], named)[\"key\"],",
+    "fails": "hpr_record_key: the branch's own key"
+  },
+  {
+    "id": "hpr_hpr_record_kept",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return left(cannot(why), mode == \"reused\")",
+    "new": "        return left(cannot(why), True)",
+    "fails": "hpr_record_kept: --mode new keeps none"
+  },
+  {
+    "id": "hpr_hpr_record_head",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                return entry.get(\"sha\") if mode == \"new\" else sb.rev(root, \"refs/remotes/origin/\" + branch)",
+    "new": "                return sb.rev(root, \"refs/heads/\" + branch)",
+    "fails": "hpr_record_head: --mode new, a commit made there since"
+  },
+  {
+    "id": "hpr_hpr_record_head_damaged",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        fields.update(head=fields[\"head\"] if opened.is_commit(fields[\"head\"]) else None)",
+    "new": "        pass",
+    "fails": "hpr_record_head: --mode new, a damaged one"
+  },
+  {
+    "id": "hpr_hpr_record_kept_commit",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if old and old[\"head\"] and old[\"head\"] == fields[\"head\"]:",
+    "new": "        if old:",
+    "fails": "hpr_record_kept: an old record of another commit gives none"
+  },
+  {
+    "id": "hpr_hgl_record_opened",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            return left(_hr_out(row=\"pr-existed\" if got[\"existed\"] else \"pr-opened\", pr=got[\"number\"], url=str(url),",
+    "new": "            return (_hr_out(row=\"pr-existed\" if got[\"existed\"] else \"pr-opened\", pr=got[\"number\"], url=str(url),",
+    "fails": "hgl_opened: one record"
+  },
+  {
+    "id": "hpr_hgl_record_held",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                        held={\"number\": held[\"number\"], \"url\": str(url)})",
+    "new": "                        held=None)",
+    "fails": "hgl_answers: one whose state git cannot tell"
+  },
+  {
+    "id": "i_undo_at_once",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    wrote |= _written_as(root, {p: goes[p][1] for p in paths if goes[p] and p not in covered and not look.missing(p)})",
+    "new": "",
+    "fails": "i_undo_at_once:"
+  },
+  {
+    "id": "undo_look_write",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        batch = [p for p in batches.pop(0) if free(p)]",
+    "new": "        batch = batches.pop(0)",
+    "fails": "undo_look_write:"
+  },
+  {
+    "id": "undo_look_removal",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if free(p):",
+    "new": "        if True:",
+    "fails": "undo_look_removal:"
+  },
+  {
+    "id": "undo_way",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if self._blocked(path):",
+    "new": "        if False:",
+    "fails": "undo_way_merge:"
+  },
+  {
+    "id": "undo_name",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "and p[:1] != '\"' and p[-1:] != \"\\r\" ",
+    "new": "",
+    "fails": "undo_name:"
+  },
+  {
+    "id": "undo_slow_name",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        files = files[len(ids) + 1:] if r.returncode else []",
+    "new": "        files = []",
+    "fails": "undo_unread_alone:"
+  },
+  {
+    "id": "undo_unread",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            except (NotRun, OSError) as e:  # one that cannot be read keeps no other from being put back",
+    "new": "            except ZeroDivisionError as e:",
+    "fails": "undo_unread:"
+  },
+  {
+    "id": "undo_new_at_once",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                _put_back(root, head, p, None, folders)",
+    "new": "                _put_back(root, head, p, None)",
+    "fails": "undo_new_at_once:"
+  },
+  {
+    "id": "undo_own_step",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            look.found.update((p, None) for p in batch if _stands(root, p) is None)  # taken away by that call, to be written",
+    "new": "            pass",
+    "fails": "undo_own_step:"
+  },
+  {
+    "id": "undo_own_step_back",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            batches[:0] = [[p] for p in batch if p in still]",
+    "new": "            batches[:0] = [[p] for p in batch]",
+    "fails": "undo_own_step:"
+  },
+  {
+    "id": "undo_replay_look",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        why = look.barred(path, had[path])",
+    "new": "        why = None",
+    "fails": "undo_replay_look:"
+  },
+  {
+    "id": "undo_replay_unread",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return ask(root, path) == goes[path][1]",
+    "new": "        return True",
+    "fails": "undo_replay_unread:"
+  },
+  {
+    "id": "undo_replay_hidden",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if why and why[0] and (not why[1] or tags.get(path, \"H\") != \"H\"):  # what _would_overwrite does not name, or not why",
+    "new": "        if why and why[0] and not why[1]:",
+    "fails": "undo_replay_hidden:"
+  },
+  {
+    "id": "undo_replay_way",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if why and why[0] and (not why[1] or tags.get(path, \"H\") != \"H\"):  # what _would_overwrite does not name, or not why",
+    "new": "        if False:",
+    "fails": "undo_replay_way:"
+  },
+  {
+    "id": "undo_replay_late",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if free is None or free():",
+    "new": "    if True:",
+    "fails": "undo_replay_late:"
+  },
+  {
+    "id": "undo_index",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        moved = {p for p in moved if goes[p] or p not in above and not _under(p, staged)}",
+    "new": "        pass",
+    "fails": "undo_index:"
+  },
+  {
+    "id": "undo_replay_index",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if _index_moved(root, *_sides(root, old, tip))[1]:",
+    "new": "            if nul_list(git(root, \"diff-index\", \"--cached\", \"-z\", \"--name-only\", \"--no-renames\", old)):",
+    "fails": "undo_replay_index:"
+  },
+  {
+    "id": "undo_mode",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return (stood & 0o100 != 0) == (mode == \"100755\") or config(self.root, \"core.fileMode\", as_bool=True) == \"false\"",
+    "new": "        return True",
+    "fails": "undo_mode:"
+  },
+  {
+    "id": "undo_replay_mode",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if goes[path] is None or not look.has_mode(path, goes[path][0]):",
+    "new": "        if goes[path] is None:",
+    "fails": "undo_replay_mode:"
+  },
+  {
+    "id": "undo_left",
+    "group": "undo",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        done.gits, done.hidden, done.left = r, hidden, left",
+    "new": "        done.gits, done.hidden, done.left = r, hidden, left[:1]",
+    "fails": "undo_left:"
   },
   {
     "id": "start_t_merged_ignored",
