@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [0.15.5] — 2026-12-24
 
-No command changes (`workflows-core` 1.151.0). The pages say where `/workflows-core:after-merge` fits: once an Epic's pull request has merged, it brings the code checkout back to its default branch and says where no scan ran on the merged work.
+No command changes (`workflows-core` 1.152.0). The pages say where `/workflows-core:after-merge` fits: once an Epic's pull request has merged, it brings the code checkout back to its default branch and says where no scan ran on the merged work.
 
 ## [0.15.4] — 2026-12-24
 

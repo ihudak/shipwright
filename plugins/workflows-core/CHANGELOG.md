@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.151.0] — 2026-12-24
+## [1.152.0] — 2026-12-24
 
-With `dev-workflows` 4.82.0, `docs-workflows` 1.66.0, `product-workflows` 3.114.1 and `security-workflows` 0.15.5. Update the five together, then restart Claude Code; there is nothing else to do.
+With `dev-workflows` 4.83.0, `docs-workflows` 1.66.0, `product-workflows` 3.115.1 and `security-workflows` 0.15.5. Update the five together, then restart Claude Code; there is nothing else to do.
 
 ### Added
 
@@ -34,6 +34,24 @@ With `dev-workflows` 4.82.0, `docs-workflows` 1.66.0, `product-workflows` 3.114.
 - **SECURITY: where a push to a GitLab fails, the reason holds neither a command of your configuration nor what a hook of yours printed.** It could quote a credential helper's whole command, with a password on it. It is in git's own words now, the server's, or a usual message of ssh's or the forge's. What a hook words as git words a refused ref (`! [rejected] …`), as a server words its answer (`remote: …`), or as one of the usual messages, and what a git that the hook itself starts says, is taken for git's all the same, also in the note on a push that went through. Where git keeps no record of the call, as before 2.22, so is each line that opens with `error:`, `fatal:` or `warning:`. `/workflows-core:after-merge` gives the reason of every git call so.
 - **A pull, a merge or a switch that breaks off half way no longer costs you a file you saved meanwhile.** Every command puts back then what git left undone. Where git had taken a folder away and you had made a file of its name, bringing the folder's files back removed yours. The same happened where a push of session files was refused and moving your branch onto `origin`'s broke off: a file you saved meanwhile got its old text back, or was removed. A version you had staged meanwhile could be unstaged, and an executable bit you had set taken off. A path is written or removed now only while what git left still stands there; anything else stays as it is, and the run names the first such path and counts the rest (`/workflows-core:after-merge` names more of them).
 - **Where a pull or a switch breaks off after git wrote many files, a run takes them back in seconds.** It asked git about each file on its own, so with some 300 files its minute was over first, and all of them were left as they were.
+
+## [1.151.0] — 2026-12-24
+
+Install with `product-workflows` 3.115.0. None of it has been run live.
+
+### Changed
+
+- **The lineage record of a BRD slice's PRD names the slice's requirement inventory beside its decision register**, so a requirement given later makes the PRD read as out of date. A PRD stamped before that is not reported as missing it; its next update adds it.
+- `document-lineage`'s `built-inputs` serves `/update-prd` on a BRD slice too: it names the requirements and the decisions that moved since the PRD was written.
+- Where a slice already has a PRD, the offer after a review names `/update-prd` with what has to be merged first; and after an update of a PRD that has no Epics yet, the next step is `/epics`.
+
+## [1.150.1] — 2026-12-24
+
+With `dev-workflows` 4.82.0, `product-workflows` 3.114.1 and `prose-style` 0.10.3; nothing breaks where one side lags. Known defects, batch K10. Not run live.
+
+### Fixed
+
+- **Steps no longer fail in a shell set to protect files (`noclobber`).** Claude Code carries that setting of your profile into each command it runs, and a file that `mktemp` has just made counts as one that stands. `run-flags` §7 now has every command that loads it write onto such a file with `>|`, save where a recipe refuses to overwrite on purpose (NOCLOBBER-PLAIN).
 
 ## [1.150.0] — 2026-12-24
 

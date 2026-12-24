@@ -194,8 +194,8 @@ reconstruct it.
    - **On every one of those values, `OK` included**, copy into `notes` — verbatim, beside whatever else that
      arm records there — each `### Notes` line the report opens with `CAVEAT: `, by the same rule and for the
      same reason step 1 states. On a green verify it is the report's own account of a comparison that is not
-     what it appears to be: a suite that aborted and lost no baseline test, a `Make` fold's identifiers
-     left unattributed; and where the status is `REGRESSIONS` it can say those identifiers reached **Missing
+     what it appears to be: a suite that aborted and lost no baseline test, a test that passed before and is
+     skipped now, a `Make` fold's identifiers left unattributed; and where the status is `REGRESSIONS` it can say those identifiers reached **Missing
      from run** without that being evidence this fix removed them. It is **never** a reason to revert — a marked line says what the comparison could not see,
      not that the fix is bad, which is the same disposition every value but `REGRESSIONS` already carries.
    - **On every one of those values, read `### New failures` beside the `Status`.** A test failing now

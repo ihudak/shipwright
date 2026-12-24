@@ -131,7 +131,7 @@ Asked **after** the first successful commit, and presented verbatim — order, w
 
     choices: ["Push the branch and open a pull request (Recommended)", "Push the branch only — no pull request", "Neither — the commit stays on this machine"]
 
-**On a branch that stood before the run**, the unit's own, which `/implement`'s Phase 1.4 or `/fix`'s Phase 2 continued on, say beside the choice, which stays verbatim, that either push option updates `<branch>`'s pull request where one is open.
+**On a branch that stood before the run**, the unit's own, which `/implement`'s Phase 1.4 or `/fix`'s Phase 2 continued on, say beside the choice, which stays verbatim, that either push option updates `<branch>`'s pull request where one is open. **Where `clean_finish` is false on such a branch, say this beside it too**: `On GitHub, either push option also turns that pull request back into a draft, and a comment on it says why, in your name.` §2.5's *Push only* and §2.6 do both. Say it nowhere else: on a branch this run cut, or a run that ended clean, no comment is posted.
 
 There is deliberately no `Cancel`: the commit has already happened, so there is nothing left to cancel, and the third option *is* the decline.
 
@@ -158,7 +158,9 @@ On a GitLab origin, §2.6.1 comes first.
 
 **First, probe for an existing pull request** — a re-run against a branch that already has one is ordinary, not exceptional:
 
-    gh pr list -R "<owner_repo>" --head <branch> --state open --json number,url,isDraft
+    gh pr list -R "<owner_repo>" --head <branch> --state open --limit 100 --json number,url,isDraft,isCrossRepository
+
+**Take only an entry whose `isCrossRepository` is `false`**, here and wherever else this reference or `/implement` runs this probe. `--head` matches the branch's name alone, so in a public repository the list also holds a stranger's pull request from a fork whose branch bears that name; taken for this run's, it would be reported as its own, turned into a draft and commented on. A list that holds only such entries is *no open pull request* — save one of 100 entries, where this repository's own may be among those left out: the lookup then counts as not made, as after a `gh` that failed, never as *no open pull request*, so where §2.4's answer opens a pull request none is created, and §3.1's *Pushed, PR not opened* row and §3.2 follow, the reason `gh listed 100 pull requests from branches of that name, none of them this repository's`.
 
 One already open ⇒ the push in §2.5 has already updated it. Report it through §3.1's *pushed to existing PR* row — not the rows for a pull request this run opened, which would assert something that did not happen (§2.10) and would leave that row reachable by nothing — and do **not** call `gh pr create`, which would fail on the duplicate and send the run down §3.2 telling the user to open a pull request that exists. This is `workflows-core:phase-handoff` §3.5's primitive, applied here.
 
@@ -357,7 +359,7 @@ Exactly one per **full** call, prefixed `Code repo:`. A caller that finishes sev
 | A unit commit rejected (§2.12) | append `; <unit> NOT committed — rejected by <who> (<reason>); its changes are <where>.` |
 | Pre-existing dirty paths skipped | append `; <n> pre-existing dirty path(s) were left uncommitted.`, `<n>` counting no path whose entry carries a `reason` |
 | Paths a check run changed skipped | append `; <n> path(s) a check run changed were left uncommitted, with whatever else they held (<path>, …).` — each path left out of the commit whose `pre_existing_dirty` entry carries `"reason": "changed by a check run"` |
-| Pre-existing dirty paths committed (§2.2) | append `; <n> path(s) dirty before this run whose content changed during it were committed whole, their earlier changes included, each with the other half of its rename where it has one (<path>, …).`, a path whose entry carries a `reason` written `<path> (<reason>)` |
+| Pre-existing dirty paths committed (§2.2) | append `; <n> path(s) dirty before this run whose content changed during it were committed whole, their earlier changes included, which this run's review may not have read, each with the other half of its rename where it has one (<path>, …).`, a path whose entry carries a `reason` written `<path> (<reason>)` |
 | A staged deletion kept (§2.2) | append `; <path>, … changed during this run but stay uncommitted, since committing them would undo a deletion you had staged.` |
 | Removals left staged (§2.3) | append `; <path>, … left the index and stay on disk, and that removal is staged but NOT committed, since the index holds a change of yours too — commit both with git commit.` |
 | A stash is outstanding | append `; a stash from this run's branch step is still on the stack (<stash_ref>).` |
@@ -421,6 +423,8 @@ Six obligations. Omitting any one is a defect, not a style choice.
 `vuln-fixer` and `upgrade-executor` undo their own work on two returns: a build they could not fix (`BUILD_FAILED`), and a regression the user chose to revert (`REVERTED`, `TEST_REGRESSION_REVERTED`). The tree they undo it in may hold the user's own uncommitted work — `/vuln` never stashes, and both of `/upgrade`'s continuing answers leave paths dirty — so a revert that restores a file from `HEAD` discards that work along with the fix. The revert restores the tree as it stood before the unit's first edit instead, and touches nothing that has not changed since. A **unit** is one CVE in `/vuln` and one component in `/upgrade`: everything from its first dispatch to its last return, `review-fixer`'s edits included. §1's rules 1, 3 and 4 bind this section as they bind §2. It needs git 2.26 or later.
 
 `/fix`'s orchestrator undoes its own run the same way, on one answer: the revert both of its *When a fix is not small* stops offer where something the run wrote stands — where no item it set out to fix remains, and where items remain but the back-out of the one handed over fails twice — after which the run commits nothing. Its run's edits count as one unit throughout this section — from its first edit, its first write of a file in the repository (its Phase 4, *Snapshot the tree before the first edit*), to the last edit before either stop, every agent's included — so it takes §6.1's snapshot once, before that first edit, in its Phase 4, its baseline already taken, passes it to no agent, and runs §6.2's script itself (§6.2, *Where `/fix`'s orchestrator runs it*).
+
+`/implement` takes §6.1's snapshot too, on a tree that was not clean, and undoes nothing by it: it is the base of its review diffs (its Pre-Phase 3.5, *Then record the tree*), as `/vuln`'s, `/upgrade`'s and `/fix`'s snapshots are of theirs (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, *The review-diff capture*). Where git cannot write it, that phase says how the run goes on.
 
 ### 6.1 The snapshot — the caller's, before the unit's first dispatch
 
@@ -546,11 +550,11 @@ A **unit** is §6's — one CVE in `/vuln`, one component in `/upgrade` — and 
    ```
    ( t=$(command mktemp -t dw-revert-XXXXXX) && o=$(command mktemp -t dw-revert-XXXXXX) || exit 5
      trap 'command rm -f -- "$t" "$o"' EXIT
-     bash > "$o" <<'REVERT_EOF'
+     bash >| "$o" <<'REVERT_EOF'
    <§6.2's script, its two values replaced as §6.2 says>
    REVERT_EOF
      command cat -- "$o"
-     { command cat -- '<folder>/scratch/<unit>-a<m>/revert.md' 2>/dev/null; command cat -- "$o"; } > "$t" || exit 5
+     { command cat -- '<folder>/scratch/<unit>-a<m>/revert.md' 2>/dev/null; command cat -- "$o"; } >| "$t" || exit 5
      python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-folder.py" put <folder> 'scratch/<unit>-a<m>/revert.md' --from "$t" )
    ```
 
@@ -613,7 +617,7 @@ The caller guards each call of §2 it makes — §2.12's unit-level call and the
 
 The files this machinery hands on lie in the run folder (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, **Hand off by file, not paste**), each kept as `workflows-core:run-folder` §5 says. **A capture a resumed run reads back** — a review's diff and its tree id (§7.8), the tree read of `pre_existing_dirty` — is made and kept in one shell command, which exits `5` where the capture fails, before anything is kept:
 
-    ( t=$(command mktemp -t dw-capture-XXXXXX) || exit 5; trap 'command rm -f -- "$t"' EXIT; <the capture> > "$t" || exit 5; python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-folder.py" put <folder> 'scratch/<path>' --from "$t" )
+    ( t=$(command mktemp -t dw-capture-XXXXXX) || exit 5; trap 'command rm -f -- "$t"' EXIT; <the capture> >| "$t" || exit 5; python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-folder.py" put <folder> 'scratch/<path>' --from "$t" )
 
 `run-folder.py` never exits `5`, so the two failures stay apart. Exit `5` is the capture's, met as the caller meets that capture failing — a tree read that read nothing as the caller's own text says, taken once more and then a stop; a diff that could not be captured as the caller meets an unreadable `review_diff_file`, stopping that unit — and nothing was kept, so no half-written or failed capture is ever found and read. Any other exit but `0` is the `put`'s, met as `workflows-core:run-folder` §2 says.
 
