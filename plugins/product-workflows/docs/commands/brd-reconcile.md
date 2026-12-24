@@ -39,7 +39,7 @@ raised only about the defects of a requirement the customer withdrew, to close t
 - **`<BRD-KEY>`** (mandatory) — the slice this review answers. `resolve-address` searches every
   level it bounds (three) — a root, a slice, an idea-route PRD folder or an Epic folder alike — because a root has to resolve before it can be refused by name;
   format-validated only, never checked against a tracker. **Only a slice is reconciled**: a resolved
-  root stops with `BRD_RECONCILE_ROOT_LEVEL`, naming [`/brd-split`](brd-split.md) as the way to carve one, and an idea-route PRD folder — a `PRD-`
+  root stops with `BRD_RECONCILE_ROOT_LEVEL`, naming the slices it is carved into, or [`/brd-split`](brd-split.md) as the way to carve one where it has none, and an idea-route PRD folder — a `PRD-`
   folder no BRD carved, carrying no `brd-link.md` — stops with `BRD_RECONCILE_NOT_A_SLICE`, naming
   [`/create-ard`](create-ard.md) and [`/specify`](specify.md) as the way that route goes on, once its PRD is on the default branch wherever the specs tree is a git repository — after [`/create-prd`](create-prd.md), its handoff merged, where the folder holds none yet. An `EPIC-` folder stops with `BRD_RECONCILE_EPIC_LEVEL`, naming the slice the Epic sits in where it sits in one — or, where that slice's `brd-link.md` names no `parent:`, the run stops with `BRD_RECONCILE_BRD_LINK_NO_PARENT` on that slice instead. `--sent`
   does not lift it.
@@ -171,8 +171,8 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   folder's asserted `kind:`. An `EPIC-` folder stops with `BRD_RECONCILE_EPIC_LEVEL` before any gate runs: an Epic holds none of what this command reads, so the stop names `/brd-reconcile <SLICE-KEY>` on the slice above it where there is one — a `PRD-` folder carrying a `brd-link.md`, whatever its `parent:` says, the run stopping with `BRD_RECONCILE_BRD_LINK_NO_PARENT` on that slice instead where it names none — and no command where there is none. A `PRD-` folder carrying no `brd-link.md` was never carved from a BRD
   and stops with `BRD_RECONCILE_NOT_A_SLICE` before any gate runs: it has no package, ledger or inventory for a returned review to land in, and `--sent` does not lift it, so the stop sends it on along the
   idea route — `/create-ard` or `/specify`, or, where the folder holds a `prd.md`, [`/update-prd`](update-prd.md) to revise that PRD from what the review says — or, on a `--contract` run, what the contract document says, the stop saying there that the folder holds no question set for a contract answer to close. A resolved root stops with
-  `BRD_RECONCILE_ROOT_LEVEL`, naming `/brd-split <BRD-KEY> "<how to cut it>"` to carve a slice and
-  then `/brd-reconcile <SLICE-KEY> @<review-file>` on it — `/brd-reconcile <SLICE-KEY> --contract` on a `--contract` run; where the root already carries
+  `BRD_RECONCILE_ROOT_LEVEL`, naming the slices it is carved into and `/brd-reconcile <SLICE-KEY> @<review-file>`
+  for the one to reconcile — `/brd-reconcile <SLICE-KEY> --contract` on a `--contract` run — or, where it has none, `/brd-split <BRD-KEY> "<how to cut it>"` to carve one first; where the root already carries
   reconciliation artifacts, the stop names those files and leaves them in place, unread.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level
   `resolve-address` bounds (three below `specifications/`) — stops with `BRD_RECONCILE_NOT_FOUND` — where the folder is elsewhere in this clone (in your checkout's last commit, on another branch, or on the default branch at origin), or the clone could not be read to tell, saying which and what to do, and otherwise naming both ways a folder comes to
@@ -599,7 +599,8 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   naming the withdrawal, so its round can close and no later package carries it. **A held question
   whose requirement defects are all withdrawn closes too**, once this run has resolved the defects:
   every `Requirement defect` line on it names a defect the parent's defect log now resolves
-  `withdrawn` — by an earlier run, or by this one, on a decision it froze, completed or re-decided — and the question has no
+  `withdrawn` — by an earlier run, or by this one, on a decision it froze, completed or re-decided — the question asks about
+  no requirement those defects do not touch, as one that another question was merged into can, and it has no
   record of its own: none frozen against it, by this run or an earlier one, and no `Re-puts:` line.
   Such a question closes *answered by the customer — nothing frozen*, naming the withdrawn defects
   and, where this run withdrew them, the decision that did, whichever order the walk took the
@@ -607,11 +608,11 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   customer again, its round open again, and the next package puts it. The `answered by the customer — nothing frozen` line is never read as the question's own record, so a later answer
   cannot supersede the other question's withdrawal through it. A reply — a decline included — is kept,
   with the customer's condition for asking again, under *what still needs a human*. One defect still
-  standing keeps the question held, and a withdrawal frozen `open` withdraws nothing yet. A question
+  standing, or one other requirement asked about, keeps the question held, and a withdrawal frozen `open` withdraws nothing yet. A question
   that does carry a record — an answer frozen `open` for its reason, say — stays held, is named under
   *what still needs a human*, and a later answer to it is walked against that record — one that
   completes or replaces it with a reason closes the question. Where the
-  defects were already withdrawn before this review and the question has no record of its own, the
+  defects were already withdrawn before this review and the question asks about no other requirement and has no record of its own, the
   walk offers such a reply the two record-or-reject options only — save where every answer that
   withdrawal still stands on is one this same review answers too: the reply then takes the full
   confirmation picker, since freezing those answers may put the defects back, and the walk names the
@@ -984,8 +985,8 @@ precondition the offered command actually enforces:
 | [`/specify <SLICE-KEY>`](specify.md) (PE) | **On a slice**, on the same two conditions as `/create-ard` | The same reasons, read out of its own Phase 0 rather than assumed symmetric with `/create-ard`'s |
 
 **A root BRD never reaches this phase.** `/brd-reconcile` refuses one at its own Phase 0, with
-`BRD_RECONCILE_ROOT_LEVEL`, naming `/brd-split <BRD-KEY> "<how to cut it>"` as the way to carve a
-slice first. `prd.md`, `ard.md` and `specification.md` are authored in the `PRD-` slice folders
+`BRD_RECONCILE_ROOT_LEVEL`, naming the slices it is carved into, or, where it has none,
+`/brd-split <BRD-KEY> "<how to cut it>"` as the way to carve one first. `prd.md`, `ard.md` and `specification.md` are authored in the `PRD-` slice folders
 under a BRD, one of each per slice, and every one of the three also refuses a `BRD-` folder in its
 own Phase 0 (`CREATE_PRD_BRD_NOT_SLICED`, `CREATE_ARD_BRD_NOT_SLICED`, `SPECIFY_BRD_NOT_SLICED`) —
 so by the time Phase 14 makes this offer, the level question has already been settled twice over,
