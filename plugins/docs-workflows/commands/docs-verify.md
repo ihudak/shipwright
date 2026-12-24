@@ -294,7 +294,7 @@ choices: ["Prepare it", "Cancel"]
 
 **The branch.** Run §6.2 of the finish. The `<slug>` it names is `docs-verify-<id>`, the unit id lowercased with every character outside `a-z`, `0-9` and `-` dropped (`workflows-core:branch-naming` §1.3); the prefix, a `branch_naming.pattern` and the class test of a built or typed name are §6.2's and §6's opening's. §6.2 step 2 builds the name before the consent, which names it, and no question confirms it: this phase cuts that name, or the one a free-text answer at the consent or the adopt question gave, as that step says. Where §6.2 asks whether to continue on the branch HEAD stands on or cut one, its question's own text also says, as the consent does, where *Cut a new branch from <base>* fails closed. Where Phase 1 resolved no `<base>`, §6.2 cuts from where HEAD stands, asking nothing about adopting. **A *Cancel* there ends the run with no page, walkthrough, image or backlog change written — what git wrote for the fetch, and for a switch onto `<base>` or a stash, aside, as §6.2's own *Cancel* says — by the stop route**, its report saying what §6.2 says it says.
 
-**A user unit's walkthrough at §6.2.** Its step 3 leaves every walkthrough and every record not committed, whatever unit's, out of its question and of its stash, and the report names each (*Git state*): so nothing hides an answer, and the walk takes this unit's, or clears them, as the consent said. Where the switch call or the pull call names this unit's, git refusing to put `<base>`'s version over it, the run ends as that section's *Cancel* does, the report saying `commit .dev-workflows/walkthroughs/<wid>.yml on a branch of your own, and run /docs-verify <id> again there`.
+**A user unit's walkthrough at §6.2.** Its step 3 leaves every walkthrough and every record not committed, whatever unit's, out of its question and of its stash, and the report names each (*Git state*): so nothing hides an answer, and the walk takes this unit's, or clears them, as the consent said. Where the switch call or the pull call names this unit's, git refusing to put `<base>`'s version over it, the run ends as that section's *Cancel* does, the report saying `commit .dev-workflows/walkthroughs/<wid>.yml on a branch of your own, and run /docs-verify <id> again there, answering Continue on <branch>`.
 
 **The re-check.** On the branch the run now stands on, read again:
 
@@ -1362,7 +1362,7 @@ Branches:    <not read — <no base resolved | no candidate was left for the rea
 ### Git state
 Branch: <name> (cut from <base> | adopted | cut from where HEAD stood); commits this run made: <n>; push: <pushed | skipped | cancelled | failed — <git exited <n>, or on GitLab the reason §3.2 gives> | not offered — why, no `origin` among the reasons>; pull request: <opened: <url> | already open: <url> | not opened — <reason, or that the host is one the run cannot open one on: open it from the draft below> | none — not pushed>; never merged by this run
 <any stash the run took, by its message, with its restore commands, as `workflows-core:escalation-rules`' § Stashing the user's changes step 4 names it>
-<each walkthrough or record not committed that §6.2 step 3 of the finish left where it stands, by its path, for a run of its own unit to take — omit the line where there is none>
+<each other unit's walkthrough or record not committed, as §6.2 step 3 of the finish names it — omit the line where there is none>
 <where the run switched onto <base> and ended there, the switch back>
 
 ### Pull-request draft
