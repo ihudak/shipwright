@@ -60,7 +60,7 @@ four-resolution one.
   (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5), which would make slicing
   pointless. The run announces the mode rather than quietly behaving differently.
 
-**Ending early.** Every stop this run takes — each `BRD_SPLIT_*` stop (`BRD_SPLIT_ON_SLICE` is a notice, not one), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of Phase 0 step 6's or step 7's `require-on-main` gate), the `$SPECS_PATH` *Cancel*, and every *Cancel* that ends the run — in Phase 1.5, at Phase 2's proposal, mid-key-taking in Phase 3, and mid-walk in Phase 4 — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 8's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — `BRD_SPLIT_MALFORMED_FINDING`'s, as Phase 8's capture-at-block rule says. Where a stop says nothing was written, that means the run's own work: the cost entry is bookkeeping and is written all the same; a *Cancel* mid-walk leaves every row it already wrote written and uncommitted, since the tail commits only the bookkeeping paths. The stop message, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. Three later ends are not these stops: Phase 6's *Cancel* declines the handoff on its consent choice, and the run goes on through Phases 7 and 8; Phase 7's *Stop here* answers, and every *Cancel* its *Ground now* questions borrow, end the run through the whole of Phase 8, as *Ground each child later* does; and the *Ground now* continuation runs after Phase 8's `commit-artifacts` has already run (§4's cede-control case), so a stop there — its merge gate's *Stop here*, or a child run's — takes nothing more. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line.
+**Ending early.** Every stop this run takes — each `BRD_SPLIT_*` stop (`BRD_SPLIT_ON_SLICE` is a notice, not one), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of Phase 0 step 6's or step 7's `require-on-main` gate), the `$SPECS_PATH` *Cancel*, the *Stop here* of Phase 0 step 10's question, and every *Cancel* that ends the run — in Phase 1.5, at Phase 2's proposal, mid-key-taking in Phase 3, and mid-walk in Phase 4 — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 8's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — `BRD_SPLIT_MALFORMED_FINDING`'s, as Phase 8's capture-at-block rule says. Where a stop says nothing was written, that means the run's own work: the cost entry is bookkeeping and is written all the same; a *Cancel* mid-walk leaves every row it already wrote written and uncommitted, since the tail commits only the bookkeeping paths. The stop message, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. Three later ends are not these stops: Phase 6's *Cancel* declines the handoff on its consent choice, and the run goes on through Phases 7 and 8; Phase 7's *Stop here* answers, and every *Cancel* its *Ground now* questions borrow, end the run through the whole of Phase 8, as *Ground each child later* does; and the *Ground now* continuation runs after Phase 8's `commit-artifacts` has already run (§4's cede-control case), so a stop there — its merge gate's *Stop here*, or a child run's — takes nothing more. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line.
 
 ---
 
@@ -608,7 +608,8 @@ four-resolution one.
    On a git tree, run
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes -- "./<the BRD folder's path>" 2>/dev/null`:
    a line whose status holds a `D`, for the `brd-link.md` of a folder directly under this BRD's, names
-   one. This run leaves it as it stands, and the Final report names that folder with the two
+   one, save where a child found above carries the key in that folder's name: it was renamed, and is not
+   named here. This run leaves it as it stands, and the Final report names that folder with the two
    ways on: commit its deletion on a branch and merge it, or put it back with
    `git -C "<SPECS_PATH>" restore --source=HEAD --staged --worktree -- "<the folder's path>"`. A folder
    named outside `workflows-core:addressing` §2's class is named by its position, with no command.
@@ -654,14 +655,16 @@ four-resolution one.
       stop on this route names — a bare `/product-workflows:brd-split <BRD-KEY>`.
       **Ask first about a carve that stopped part way.** Where a child still claims a row, its own row
       for it `unallocated`, that this BRD defers itself or delegates to another child that deferred it,
-      a re-cut may have stopped before it moved the row, and Step 3 would take the row off that child
-      for good. Before Step 3, name each such child with those rows, say that no option is recommended,
+      a re-cut may have stopped before it moved the row, or a walk that put the row off before its
+      Step 3, and Step 3 would take the row off that child for good. Before Step 3, name each such child with those rows, say that no option is recommended,
       since only the operator knows whether that carve is still wanted, and ask:
       ```
       choices: ["Stop here — the same instruction, typed again, finishes that carve", "Take those rows off the slice — they stay deferred, and it can never take them"]
       ```
-      *Stop here* ends the run as a *Cancel* does, naming
-      `/product-workflows:brd-split <BRD-KEY> "<what to carve>"`.
+      *Stop here* ends the run as a *Cancel* does, printing one command that finishes the carve, since
+      this run does not hold the first instruction:
+      `/product-workflows:brd-split <BRD-KEY> "<the rows named, by [BR#n]> to <CHILD-KEY>"`, each such
+      child with its rows.
     - Otherwise → the ordinary run: Phases 2–6 as written, in whichever mode step 5 resolved.
 11. **Stop on a missing slicing instruction — `split_mode: full`, and only on the ordinary run.**
     Step 1a parsed the instruction; this is where its absence stops the run, and it is here rather
@@ -822,7 +825,7 @@ Present the candidate slices — each: a short working name, its target (below),
 
 **On an ordinary run, propose as a group's target** the standing child the instruction names for it; else the one whose `claims:` names the most of its rows, the lowest key where two name as many; else a new slice. Where that child holds a `decisions.md`, a round under `interview/` or a `prd.md`, say so beside the target, and that a requirement new to it there means another round. A child is the target of one group at most, and one Phase 0 step 9 marked unreconcilable is the target of none. A row a child is barred from (Phase 4 Step 2, *The children barred for a row*) counts for nothing in this, and where its group's target is that child, say that the walk will ask about it. So a run that meets standing slices, after a cancelled walk or after a `/product-workflows:brd-intake` re-run reset this ledger, gives each its own rows back instead of keying a second slice beside it. **The instruction still decides the groups**: where a group takes a row that a standing child other than its target claims, say beside it which child loses which rows. Phase 4's Step 3 then withdraws the claim, and the orphan row that leaves bars that child from the row for good (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §2).
 
-**On the re-cut path a standing target comes from the eligible receiver set (Phase 0 step 9a), and the two per-row clauses constrain it further.** That set is global while both exclusions are per row, and a group carries several rows — so **a standing child cannot be a group's target where it is the donor of any row in that group, or where it already holds a ledger row for any `[BR#n]` in it, save the `unallocated` row of one it still claims** (Phase 0 step 9a), even though it is eligible and even though it may be a legitimate target for a different group. Where an instruction clusters rows from several donors together, or clusters a row some standing child already holds a row for, either the group takes a new slice as its target — which is nobody's donor and holds no row for anything, by construction — or it is split until no group is aimed at a child either clause excludes for one of its own rows. Propose it that way rather than presenting a target the confirmation would have to refuse. **Of the children that remain, propose the one the instruction names, else the one whose `claims:` names the most of the group's rows, else a new slice**, so that a re-cut cut off part way goes on into the slice it seeded; and name each row a child claims that no group gives it, since Step 3 takes it off that child for good.
+**On the re-cut path a standing target comes from the eligible receiver set (Phase 0 step 9a), and the two per-row clauses constrain it further.** That set is global while both exclusions are per row, and a group carries several rows — so **a standing child cannot be a group's target where it is the donor of any row in that group, or where it already holds a ledger row for any `[BR#n]` in it, save the `unallocated` row of one it still claims** (Phase 0 step 9a), even though it is eligible and even though it may be a legitimate target for a different group. Where an instruction clusters rows from several donors together, or clusters a row some standing child already holds a row for, either the group takes a new slice as its target — which is nobody's donor and holds no row for anything, by construction — or it is split until no group is aimed at a child either clause excludes for one of its own rows. Propose it that way rather than presenting a target the confirmation would have to refuse. **Of the children that remain, propose the one the instruction names, else the one whose `claims:` names the most of the group's rows, else a new slice**, so that a re-cut cut off part way goes on into the slice it seeded; and name each candidate that a child other than its donor claims and no group gives it, since Step 3 takes it off that child for good.
 
 **On the re-cut path every `[BR#n]` in that presentation also names its donor**: the donor's key, this BRD's own where it deferred the row itself, and the fact that the donor's own ledger records `deferred-to` against that row, which is what makes the row movable at all (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2). So the operator sees who is giving each row up before confirming anything; a proposal that hides the donor asks them to approve a transfer they cannot see. **The donor is a property of the row, never of the proposed slice** — one candidate slice may take rows from several donors — so it is named per row and never once per group.
 
@@ -1524,7 +1527,7 @@ choices: ["Re-point to <B-KEY> — <A-KEY> deferred it and <B-KEY> will build it
 
 **A free-text or otherwise unusable answer falls to the second option — leave it with the donor.** The fall-through must always be the answer that writes least, which is the rule Step 1 applies at both of its own prompts, and here the least-writing answer is also the one that changes nothing: the row keeps the fate already recorded for it.
 
-**A *Cancel*, or a session that ends, leaves the rows already moved where they are.** Say so on the *Cancel*, naming how many are left: the same instruction, typed again, goes on where this run stopped, into the same slice, while a bare run first asks whether to take the rest off that slice.
+**A *Cancel*, or a session that ends, leaves the rows already moved where they are.** Say so on the *Cancel*, naming how many are left: the same instruction, typed again, goes on where this run stopped, into the slice this run keyed — one that already stood has to be named in it — while a bare run first asks whether to take the rest off a slice this run keyed.
 
 **The writes, per row, once the operator chooses to re-point — in this order:**
 
@@ -1679,8 +1682,8 @@ fetched it, so what a colleague has merged into the folder counts as held.
   as a default branch that could not be read here.
 - **`ahead` names anything** — the default branch holds these files of the slice, and this branch has not
   taken them, so a removal here would leave them there in a folder no `brd-link.md` names. Leave the
-  child standing, put no question, and report the files: once this run's pull request is merged, a bare
-  `/product-workflows:brd-split <BRD-KEY>` has them in its checkout and asks.
+  child standing, put no question, and report the files: once this branch's pull request is merged, or the
+  default branch is merged into it, a bare `/product-workflows:brd-split <BRD-KEY>` has them in its checkout and asks.
 - **`holds` names anything** — the lists under *Where the folder holds work of its own* are put.
 - **Otherwise** the folder is the slice's three files and session files, and the two pickers below are
   put as they stand.
