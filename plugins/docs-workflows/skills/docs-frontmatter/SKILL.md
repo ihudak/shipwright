@@ -9,7 +9,7 @@ allowed-tools: Read, Edit, Glob, Grep, Bash, Skill
 
 Apply when creating or editing `.md` pages under any `spaces[].content_root` declared by
 the applicable docs profile. Three conventions, all in the
-page's YAML frontmatter, applied in the same pass, each only where it belongs (below): changelog entries, self-hosted-docs
+page's YAML frontmatter, applied in the same pass: changelog entries, self-hosted-docs
 owners, and the core metadata fields.
 
 **Which pages carry these fields.** §1 and §3 are one kind of site's: the built-in
@@ -18,8 +18,7 @@ at two or three neighbours before adding one. On any other repository, one
 `/docs-init` scaffolded among them, add none of them: keep `title` and
 `description` right, and `type`, `audience`, `visibility` and `order` where the
 page's neighbours carry them, never writing `unit`, which `/docs-write` or a
-person sets. A page that carries `unit` takes no `changelog:` entry on any site:
-the documentation route keeps its history in the backlog and in git.
+person sets.
 
 ## 0. Read the profile redacted
 
