@@ -133,7 +133,8 @@ plain `init` and `init --resume` are not guarded. `session`, `started`, `updated
                                      a label naming no path location exits 3.
   run-state.py remove [--keep <path>] ...
                                      the end-of-run removal: every temp file `files` names, each
-                                     `step_groups` report, each `reviews` diff and return file and each `patches` path marked `temp`
+                                     `step_groups` report, each `reviews` diff and return file, each
+                                     `patches` path marked `temp` and `lineage.check_file`
                                      -- only a regular file whose name begins `dw-impl-`, and never
                                      a --keep path; a path inside the durable directory is skipped,
                                      unprinted -- then the file itself, only at the git path, leaving
@@ -176,7 +177,7 @@ Exit codes:
      append, init); a persist label naming no path location; an init --resume key outside its list
   4  the file could not be reached: an OSError reading or writing it -- an unreadable directory on
      its path included -- or git failing to name it
-  5  the run-state file is there and does not parse
+  5  the run-state file is there and does not parse, one that is not UTF-8 among them
   8  the run-state file's format is not 2 (peek, init --resume)
   9  the session guard: the file belongs to another session; or, from init --recover, the tombstone
      names another session
@@ -624,11 +625,10 @@ def require(f):
 
 def load(f):
     require(f)
-    with open(f, encoding="utf-8") as r:
-        text = r.read()
     try:
-        d = json.loads(text)
-    except ValueError as e:
+        with open(f, encoding="utf-8") as r:
+            d = json.load(r)
+    except ValueError as e:  # a byte that is no UTF-8 among them
         raise Fail(5, "the run-state file at %s does not parse: %s" % (f, e))
     if not isinstance(d, dict):
         raise Fail(5, "the run-state file at %s is not a JSON object" % f)
@@ -1919,6 +1919,13 @@ def selftest():
         with open(gf, "w", encoding="utf-8") as w:
             w.write("{broken")
         check("peek on a file that does not parse exits 5", call(["peek"], repo=g)[0] == 5)
+        with open(gf, "wb") as w:
+            w.write(b'{"format": 2, "phase": "Phase \xff"}')
+        try:  # main() turns the decode error into exit 2, which names no file
+            code, _ = call(["peek"], repo=g)
+        except UnicodeError:
+            code, said[0] = 2, ""
+        check("peek on a file that is not UTF-8 exits 5, naming the file", code == 5 and gf in said[0])
         with open(gf, "w", encoding="utf-8") as w:
             json.dump({"format": 1, "phase": "Phase 3B"}, w)
         code, out = call(["peek"], repo=g)
