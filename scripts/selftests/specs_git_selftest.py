@@ -31407,9 +31407,14 @@ exit 3
         check(told("enc -k x", start=False) is None and told({"argv": None}) is None and sb._ran(b"{", c.path) is None and sb._ran(b"", c.path) is None,
               "i_command_events: events that do not say what ran are read as saying that nothing did")
 
+        def script(path, body):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("#!/bin/sh\n" + body)
+            os.chmod(path, 0o755)
+
         # a hook's words stay beside a command that fails in the same call, and where git does not say what ran they go
         up, origin, c = covered("filter-hook")
-        hook(os.path.join(c.path, ".git", "hooks", "pre-commit"), "echo lint: 3 errors\necho '12: a: b'\nno-such-lint\nexit 1\n")
+        script(os.path.join(c.path, ".git", "hooks", "pre-commit"), "echo lint: 3 errors\necho '12: a: b'\nno-such-lint\nexit 1\n")
         kept = tempfile.tempdir
         for n, (monitor, shown) in enumerate(((None, True), ("no-such-monitor -k 'pass: hunter2'", True), ("no-such-monitor \\\n -k hunter2", True),
                                               ("no-such-monitor -k \"$KEY\" hunter2", False), ("no-such-monitor -k hunter2", None))):
@@ -31437,7 +31442,7 @@ exit 3
 
         # the handoff's push, over an ssh command of the user's: no command line for a refusal, and ssh's own words for one
         gate, says = _load_module("specs_git_handoff"), os.path.join(base, "says.sh")
-        hook(says, "echo 'git@example.invalid: Permission denied (publickey).' >&2\nexit 255\n")
+        script(says, "echo 'git@example.invalid: Permission denied (publickey).' >&2\nexit 255\n")
         c.git("config", "remote.origin.url", "ssh://git@example.invalid/x")
         ctx = types.SimpleNamespace(host=_handoff_host(), sb=sb, lines=_flow()[1], root=c.path, default="main", lazy=None)
         for command, want in ((noexec + " -k 'a: hunter2'", ("failed", "fatal: Could not read from remote repository.")),

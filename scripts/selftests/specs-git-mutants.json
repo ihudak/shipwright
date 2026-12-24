@@ -4501,7 +4501,7 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "        or any(shape.search(text) for shape in _NAMES_COMMAND)",
     "new": "        or False",
-    "fails": "i_filter_killed_words: 'enc: a word of its own"
+    "fails": "i_filter_killed_words: \"enc: a word of its own"
   },
   {
     "id": "i_command_whole",
@@ -4621,7 +4621,7 @@
     "file": "plugins/workflows-core/scripts/specs-git.py",
     "old": "    found = [line.strip() for stream, ran in ((r.stderr, getattr(r, \"ran\", None)), (r.stdout, ()))",
     "new": "    found = [line.strip() for stream, ran in ((r.stderr, ()), (r.stdout, ()))",
-    "fails": "i_filter_command_quoted:"
+    "fails": "i_command_hook:"
   },
   {
     "id": "i_command_push",
