@@ -552,7 +552,7 @@ def _move_ended(root, args, before, r):
     try:
         if (rev(root, "HEAD"), _head_ref(root)) == (head, ref):
             left = _took_back(root, head, to or head, leave, until)
-            left += ["%s, which git status does not show, is not as it was" % p for p in sorted(unseen)
+            left += ["%s, a submodule or hidden from git status, is not as it was" % p for p in sorted(unseen)
                      if _stands(root, p) != unseen[p]]
     except (NotRun, OSError) as e:
         left = [" ".join(str(e).split())]

@@ -30999,8 +30999,11 @@ exit 3
             return r.git("cat-file", "-p", "%s:deck.bin" % ref)
 
         def worktree(r, rel="deck.bin"):
-            with open(os.path.join(r.path, rel), encoding="utf-8") as fh:
-                return fh.read()
+            try:
+                with open(os.path.join(r.path, rel), encoding="utf-8", newline="") as fh:
+                    return fh.read()
+            except OSError as e:  # a check then fails by its own label
+                return "<%s>" % type(e).__name__
 
         r = lfs_repo("lfs-move")
         old = r.git("rev-parse", "HEAD")
@@ -31132,11 +31135,10 @@ exit 3
         check(said is not None and "would store that otherwise" in said and worktree(r, costs[0]) == "two\n",
               "i_lift_silent: what git stores is taken for HEAD's file (%r)" % said)
         r = handed("stores-anew", "cat", clean="sed s/^/x/")
-        for _ in range(40):  # until git itself takes the file it wrote for unchanged
-            r.git("restore", "--source=main", "--staged", "--worktree", "--", costs[0])
-            time.sleep(0.05)
-            if r.git("diff-files", "--name-only") == "":
-                break
+        r.git("restore", "--source=main", "--staged", "--worktree", "--", costs[0])
+        ahead = time.time() + 5  # an index younger than the file by seconds, so that git takes the file for unchanged
+        os.utime(os.path.join(r.path, ".git", "index"), (ahead, ahead))
+        check(r.git("diff-files", "--name-only") == "", "i_filter_stores: the fixture's file reads as changed")
         check(sb.store_blob(r.path, costs[0]) == r.git("rev-parse", "main:" + costs[0]) != sb._filter_stores(r.path, costs[0]),
               "i_filter_stores: the filter is not run on a file git takes for unchanged")
         r = handed("crlf-kept", "cat", clean="cat")  # stored with its \r\n before text=auto, which git then keeps
@@ -31146,9 +31148,8 @@ exit 3
         r.commit_all("auto")
         os.unlink(os.path.join(r.path, costs[0]))
         said = raised(lambda: sb.write_through(r.path, "main", costs[0]))
-        with open(os.path.join(r.path, costs[0]), "rb") as fh:
-            got = fh.read()
-        check(said is None and got == b"one\r\n", "i_write_crlf: a file whose line endings git keeps is refused (%r, %r)" % (said, got))
+        got = worktree(r, costs[0])
+        check(said is None and got == "one\r\n", "i_write_crlf: a file whose line endings git keeps is refused (%r, %r)" % (said, got))
         r = handed("smudge-cat", "sed s/x/y/", clean="cat")  # as a keyword filter does in a file with no keyword
         said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
         check(said is None and worktree(r, costs[0]) == "two\n", "i_put_back_cat: a filter that finds nothing to change is refused (%r)" % said)
@@ -31265,6 +31266,12 @@ exit 3
             got = sb.git(r.path, *MOVE, check=False)
             check(got.returncode != 0 and (worktree(r, "h.png"), worktree(r, "h.txt")) == ("mine\n", "two\n"),
                   "i_undo_hidden%s: a change git status hides is lost (%r)" % (flag, got.stderr))
+            before = sb._move_from(r.path, MOVE)
+            r.git("read-tree", "spec/A-1-x")  # as where git wrote its index, which holds no flag, and could not move HEAD
+            r.git("update-index", "-q", "--refresh", check=False)
+            sb._move_ended(r.path, MOVE, before, FAILED)
+            check((worktree(r, "h.png"), worktree(r, "h.txt")) == ("mine\n", "two\n"),
+                  "i_undo_hidden%s: what git status hid is taken for the move's (%r)" % (flag, r.git("status", "--porcelain")))
         r = part_way("meanwhile")
         before = sb._move_from(r.path, MOVE)
         for rel, body in (("a.md", "two\n"), ("b.md", "one\nanother session's\n"), ("c.png", "one\nanother session's\n"),
@@ -31316,11 +31323,14 @@ exit 3
         check(got.returncode != 0 and r.git("status", "--porcelain") == "A  mine/copy.md" and worktree(r, "gone.md") == long,
               "i_undo_renamed: a file paired as renamed stays lost (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
         # a file git status does not show is left, and named where the move changed it
-        r = part_way("unseen", smudge="case %f in z.png) exit 1 ;; esac; cat")
-        r.git("update-index", "--assume-unchanged", "a.md", "gone.md")
-        got = sb.git(r.path, *MOVE, check=False)
-        check(got.returncode != 0 and (worktree(r, "a.md"), os.path.exists(os.path.join(r.path, "gone.md"))) != ("one\n", True)
-              and b"it can have stopped part-way" in got.stderr.split(b"\n")[0],
+        r = part_way("unseen")
+        r.git("update-index", "--assume-unchanged", "a.md", "b.md", "gone.md")
+        before = sb._move_from(r.path, MOVE)
+        r.write("a.md", "two\n")
+        os.unlink(os.path.join(r.path, "gone.md"))
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check(worktree(r, "a.md") == "two\n" and got.stderr.startswith(
+              b"error: it can have stopped part-way: a.md, a submodule or hidden from git status, is not as it was; and 1 more\n"),
               "i_undo_unseen: a file git status hides is left without a word (%r)" % got.stderr)
         r = part_way("folder", smudge="case %f in z.png) exit 1 ;; esac; cat")
         got = sb.git(r.path, *MOVE, check=False)
@@ -31359,6 +31369,17 @@ exit 3
         got = sb.git(r.path, *MOVE, check=False)
         check(got.returncode != 0 and worktree(r, "lib/i") == "two\n" and b"part-way" not in got.stderr and worktree(r, "a.md") == "mine\n",
               "i_undo_module: a refused switch touches a submodule (%r, %r)" % (got.stderr, r.git("status", "--porcelain")))
+        before = sb._move_from(r.path, MOVE)
+        r.git("read-tree", "spec/A-1-x")  # as above: the index now holds lib/i, a file of the submodule's
+        r.git("update-index", "-q", "--refresh", check=False)
+        sb._move_ended(r.path, MOVE, before, FAILED)
+        check(worktree(r, "lib/i") == "two\n", "i_undo_module: a file in a submodule is taken for the move's")
+        r.git("switch", "-q", "--discard-changes", "main")
+        before = sb._move_from(r.path, MOVE)
+        shutil.rmtree(os.path.join(r.path, "lib"))
+        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        check(not os.path.exists(os.path.join(r.path, "lib")) and b"lib, a submodule" in got.stderr,
+              "i_undo_module: a submodule is put back as a file is, or not named (%r)" % got.stderr)
         r = new_repo(base, "undo-slow")
         for k, v in (("filter.up.clean", "cat"), ("filter.up.smudge", "cat")):
             r.git("config", k, v)
