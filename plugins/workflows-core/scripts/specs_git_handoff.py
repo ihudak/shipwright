@@ -1231,7 +1231,7 @@ def _form_c(ctx):
 
 def _once_merged(ctx):
     """§4.4's *On a read-only specs mount*, after a landing that goes through a pull request: the line that says a run on
-    the mount fetches nothing, then row C's commands (_form_c), without which the re-run meets the same stop, the merge
+    the mount fetches nothing, then the switch and the pull row C names too (_form_c), without which the re-run meets the same stop, the merge
     in the forge having changed nothing the mount shows. None off a mount, nor under misrooted, which names no switch or
     pull."""
     if not ctx.read_only or _misrooted_of(ctx) is not None:
