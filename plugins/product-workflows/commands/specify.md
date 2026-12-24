@@ -580,7 +580,7 @@ Use `choices` arrays; 2–4 options, and never author an "Other" option — the 
    ```
    On resume, Phase 5 begins at the first unsettled stage instead of the header, once what changed in the
    inputs since the settled stages were built on them is settled (Phase 2.5, *Record and check lineage*).
-   Where `<default-ref>` holds the specification too, the question's own text adds that the draft may be a
+   Where step 4 found a draft, and `<default-ref>` holds the specification too, the question's own text adds that the draft may be a
    revision `/product-workflows:update-spec` left half way, which this session knows nothing of: to go on
    with that one, answer *Cancel*, discard the draft, and run `/product-workflows:update-spec <ADDRESS>` again.
 
