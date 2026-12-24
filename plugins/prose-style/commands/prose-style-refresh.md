@@ -166,28 +166,37 @@ kept:
       workspace, not tenant
 ```
 
-For each file this run generates, a record holds while the old file has its `rule` word for word and what
-this run read states nothing of it, or only what `source` says, wording aside. Then put the rule into the
-new file as *Keep them* does below, and leave it off the list. Where the sources now state something else
-of it, the rule is on the list, even where that would make it changed and not lost. Drop a record whose
-`rule` the old file no longer has, or the sources now state whole, wording aside. A `kept.yml` you cannot
-read records nothing.
+Look up each record of a file this run generates, taking the first of these that applies:
+
+1. The old file holds the rule in no form, or in one that the sources now state whole, wording aside: drop
+   the record.
+2. The old file holds the rule in another form: the user has edited it, and that form is on the list, a
+   changed value as much as an addition, even where the sources would make it changed and not lost.
+3. The sources state something of the rule that `source` does not record: the rule is on the list, even
+   where they would make it changed and not lost.
+4. Otherwise the record holds: put the rule into the new file as *Keep them* does below, and leave it off
+   the list.
+
+A `kept.yml` you cannot read may have recorded any rule, so a rule the sources state in another form is
+then on the list too. The question and the report say that the file could not be read, so that rules kept
+before are asked about again, and that *Keep them* writes it anew.
 
 Under `--dry-run`, print the diff and that list, ask nothing and write nothing. Otherwise, where the
 list is not empty, ask once for all the files, with AskUserQuestion. Its text gives the list and says
-that nothing this run read states these; where `--source` or `--from` stood in for a `source.yml`, that
-the sources it names were not read and may state them; and, beside an `## Allowed` entry or a rule kept
-before, what a source now states against it. A question holds about 2,000 characters: for a longer list,
-give the number per file and the path of a scratch file (`command mktemp`) that holds it whole, removed
-once the question is answered.
+that nothing this run read states these as they stand; where `--source` or `--from` stood in for a
+`source.yml`, that the sources it names were not read and may state them; and, beside each that a source
+states otherwise or contradicts, what it states. A question holds about 2,000 characters: for a longer
+list, give the number per file and the path of a scratch file (`command mktemp`) that holds it whole,
+removed once the question is answered.
 
 ```
 choices: ["Keep them (Recommended)", "Remove them", "Write nothing"]
 ```
 
 - *Keep them* — put each back into the new file where it stood, a part of a rule into that rule, and in
-  place of what the sources state otherwise. Record each in `kept.yml`, `rule` as the new file holds it.
-- *Remove them* — leave them out, and out of `kept.yml`.
+  place of what the sources state otherwise. Record each in `kept.yml`, `rule` as the new file holds it,
+  in place of any record the rule had.
+- *Remove them* — leave them out, and drop any record they had.
 - *Write nothing* — leave the overlay as it was, and go on to step 6, whose report says so.
 
 A typed answer that keeps some and removes others is followed entry by entry, and an entry it does not
@@ -205,6 +214,7 @@ Summarise per file:
 - Rules changed
 - Rules removed
 - Rules kept that nothing this run read states, and which of them unasked, by `kept.yml`
+- A `kept.yml` that could not be read, and whether this run wrote it anew
 - Terminology entries added or removed
 - Sources that failed and were skipped
 - Each target left as it was, and why: the source that could not be read whole, or that none states a

@@ -162,8 +162,9 @@ If the diff is empty, also try `main...<branch>` (local branch) and
 `main...remotes/origin/<branch>`. Where the default branch is not `main`, each form takes its
 name instead (**The default branch**, above). The form that lists files is the range. Where every form
 git could read is empty, stop: where `git -C '<top>' merge-base --is-ancestor 'origin/<branch>' origin/main`
-exits `0`, say that the default branch already holds the whole branch, so there is nothing to compare, and
-suggest `/prose-review-docs` on its files; otherwise give step 4's message for no files.
+exits `0` — for a branch `origin` does not hold, the same with `'<branch>' main` — say that the default
+branch already holds the whole branch, so there is nothing to compare, and suggest `/prose-review-docs` on
+its files; otherwise give step 4's message for no files.
 
 #### 2c. Settle the two commits
 

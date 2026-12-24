@@ -57,9 +57,9 @@ A rule you wrote by hand, or one your style guide no longer states, is in your o
 | *Remove them* | They are dropped from the refreshed files |
 | *Write nothing* | Your overlay stays as it was |
 
-You can also type which to keep and which to remove; one you do not name is kept. A rule your sources state differently is no loss: it is changed, and the report lists it.
+You can also type which to keep and which to remove; one you do not name is kept. A rule your sources state differently is no loss: it is changed, and the report lists it. That holds for a rule of the guide you have changed by hand as well, unless you kept it before: `--dry-run` shows it first.
 
-**What you keep is recorded in `kept.yml`**, beside the rules, with what your sources said of it then. You are asked about it again only where you have since edited the rule, or your sources state something new of it. The checker does not read the file; delete it to be asked about everything again.
+**What you keep is recorded in `kept.yml`**, beside the rules, with what your sources said of it then. You are asked about it again only where you have since edited the rule, or your sources state something new of it. The checker does not read the file; delete it to be asked about everything again. Commit it with the rules, and the answers hold for everyone who shares them. Where the run cannot read it, it says so and asks again, about each rule your sources state differently too.
 
 ## What it produces
 
