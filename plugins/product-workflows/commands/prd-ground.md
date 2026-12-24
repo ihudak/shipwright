@@ -1511,10 +1511,14 @@ the list holds it, say so and leave it for the operator to remove by hand):
 
    **Where one is frozen, read too what says that the delivery side has since left its requirement
    unbuilt**, each as landed and with no `Landed copy:` line: the prerequisite's `brd-link.md`, for the
-   `[BR#n]`s its `claims:` names, and the `coverage-ledger.md` of the parent folder above it, for the
-   disposition of each it does not. A parent walked again after a revised document can reject or put off a
-   requirement this prerequisite had decided on, and that prerequisite's own ledger and register keep
-   what they held (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §2, the third route).
+   `[BR#n]`s its `claims:` names; the `coverage-ledger.md` of the parent folder above it, for the
+   disposition of each it does not; and the prerequisite's own `coverage-ledger.md`, for each row that reads
+   `rejected` or `deferred-to` while no `[CD#n]` of its register drops the requirement or puts it off. Two
+   routes lead there. A parent walked again after a revised document can reject or put off a requirement this
+   prerequisite had decided on, whose own ledger and register then keep what they held
+   (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §2, the third route). And a review taken in
+   with `--sent` can freeze a customer's decision on a row the prerequisite had not allocated yet, which its
+   own walk then rejects or puts off.
    One that cannot be read says nothing, and Phase 6 goes by the register alone.
 
 No declared prerequisite but this slice's own key, or none at all → `prerequisites: none declared`. Hold this block, and each
@@ -2592,9 +2596,15 @@ nothing**, since nothing is built from it; what the same decision keeps or choos
 as any other. **Nor does another decision taken only on what they dropped or put off**: one taken on at least
 one requirement, by the headings, in that prerequisite's round records, of the question it answers and of
 each merged into it, or, where it answers none, by its `statement`, every one of which a `decided`
-`[CD#n]` of that register drops or puts off by its `statement`, or the delivery side has left unbuilt — the
-prerequisite's `claims:` no longer names it, and the parent's ledger reads its row `rejected` or
-`deferred-to` (Phase 4 step 3) — save a `[CD#n]` that still reads `decided` beside a drop, since a drop supersedes what they had answered before it, so this one was given with it or after; and save a `[VD#n]` decided again since, a `Reopened` paragraph of it naming that `[CD#n]`. Each of those is judged as any other. Where a decision does determine the claim, set `horizon: will-change` and record
+`[CD#n]` of that register drops or puts off by its `statement`, or the delivery side has left unbuilt (Phase 4
+step 3): the prerequisite's `claims:` no longer names it and the parent's ledger reads its row `rejected` or
+`deferred-to`; or, for a decision that answers no question of those round records, the prerequisite's own
+ledger reads the row so while no `[CD#n]` drops it or puts it off. One that answers a question was taken with
+its own walk's word on file, and is judged by what it says. **Two exceptions hold against a customer's drop
+alone, never against what the delivery side left unbuilt**: a `[CD#n]` that still reads `decided` beside that
+drop, since a drop supersedes what they had answered before it, so this one was given with it or after; and a
+`[VD#n]` decided again since, a `Reopened` paragraph of it naming the `[CD#n]` that drops it. Each of the two is
+judged as any other. Where a decision does determine the claim, set `horizon: will-change` and record
 `prerequisite: <the specific decision, by id and a one-line summary>` — on an on-file finding by
 superseding it (below), never in place — naming the decision itself,
 never merely the prerequisite BRD (`workflows-core:grounding-format` §5). **A class-4 `[DG#n]` is
@@ -2616,7 +2626,7 @@ change which findings Phase 7 verifies, and under which numbers (`workflows-core
 The record is `scratch/phase6.json`, named by fact `phase6` as a path relative to the run folder:
 one JSON object holding `generation`, a whole number counted from 1, `decisions` — for each prerequisite with a frozen decision, by key, every
 file Phase 4 read its frozen set from, which is its `decisions.md` and each file under its
-`interview/` (the round records that tell a torn write, Phase 4 step 3), and the two that step reads for
+`interview/` (the round records that tell a torn write, Phase 4 step 3), and the three that step reads for
 what is left unbuilt, each by its path relative
 to `$SPECS_PATH` and its blob — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<its path>" 2>/dev/null`,
 the copy Phase 4 read, or, on a specs tree that is no git repository, `git hash-object --no-filters -- "<its path>"` — each file's name
