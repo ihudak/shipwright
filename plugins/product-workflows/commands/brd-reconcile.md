@@ -3640,6 +3640,8 @@ puts back before this phase runs (its *Put back a withdrawal no answer still sta
 | `rejected: <SLICE-KEY>/[CD#n]` | a `[CD#n]` withdrew it and the previous phase wrote no entry `withdrawn` for it — no defect still `open` was raised on the requirement, since that phase resolves every such one `withdrawn` for a record that did not leave it `open`, whatever the answer's `settles` names — citing that decision, qualified by this slice's key exactly as `resolved-by` is (`coverage-ledger-format.md` §3) |
 | `superseded-by: [BR#n]` | a `[CD#n]` replaced it with another requirement — a `[BR#n]` of the parent's inventory, which this slice need not claim or hold a row for, so a sibling slice's row qualifies (`coverage-ledger-format.md` §3) |
 
+**Each move is written by the script, never by an edit of the run's own**, one call a row, since `--expect` takes one value: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" disposition --ledger "<BRD-dir>/coverage-ledger.md" --expect "<what the row reads now>"`, one JSON object, `{"<[BR#n]>": "<the disposition>"}`, on its standard input. Its exits are read as *Put back a withdrawal no answer still stands on* reads them: any but `0` wrote nothing, so that row keeps what it reads, and it goes under *what still needs a human* with the disposition it was to take and the script's stderr line. A row that already reads its disposition needs no call.
+
 **A row this ledger already reads `rejected` is never rewritten here**, whatever the answer
 (`coverage-ledger-format.md` §3): the
 *Resolve the defects the review settled* phase says why, and what happens instead to a row no
@@ -4624,7 +4626,7 @@ changed, why, which ids, and what still needs a human:
   withdrew, with the customer's words; and each held entry with a record of its own whose requirement
   was withdrawn, with that record; every ledger row two of this run's
   records would have moved differently, with the row, every record set aside and the disposition
-  each would have written (*Update the coverage ledger*); every
+  each would have written, and every row the script refused to write, with the disposition it was to take and the script's line (*Update the coverage ledger*); every
   question the review did not answer, in **all three** of the id shapes the package put to it, so
   an escalated `[SR#n]` the customer passed over is not lost
   behind the `[C]` questions that were — in contract mode, which reads no review, the count of questions the walk admitted and left as they stand instead, for the next package to put; every candidate not frozen that no item below names; every correction deferred, and
@@ -4867,7 +4869,7 @@ this phase offers.
 **Advance and re-entry are two lists, not one, and they are mutually exclusive.** Resolve `advance_ready` first, from what **this run actually left behind**, and present exactly one
 of the two arrays below.
 
-**`advance_ready: no` where any of these is true**, all but the last of which is a fact this run holds, or
+**`advance_ready: no` where any of these is true**, all but the last two of which is a fact this run holds, or
 reads off the files as it leaves them, rather than a judgement:
 
 | Trigger | Why it blocks advancing |
@@ -4883,9 +4885,10 @@ reads off the files as it leaves them, rather than a judgement:
 | a requirement the customer calls missing was **recorded for a human** | the PRD would leave it out; this command, run again on the same review, puts it again, to take in or reject |
 | section 2 reads **`not-approved`**, or the review names a **blocker** (`blockers`), and no pass opened after the first over this review is over one that approves, with or without required changes, and names none — on a run that takes up a finished pass, as that pass's record gives them, and none where it says nothing of them, which the run says | nothing in the plugin clears it; the customer does, in a written reply that says they approve, taken in by this command, or in the review of another package (`/product-workflows:brd-package <BRD-KEY>`). Print the row's own words on what would clear it and who clears it |
 | a requirement this slice claims whose row reads `rejected`, `superseded-by` or `deferred-to`, and that the customer's latest `decided` word asks to have built (`/product-workflows:brd-package`, *Part 6 — Review scope*, says which word is the latest) | the PRD is authored from the register, so it would build what the ledger says we do not; a person settles it: the row set to `covered-here` and landed, or the customer's agreement in a later review |
+| a decision of ours the customer **rejected and the team has decided again since** waits for their answer: a `[VD#n]` that the dispatch's `standing` (*Ingest the review*) names once this run's own pass is counted too — save one whose new position meets the rejection (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, `options_considered`; in doubt it does not), from the time a pass in this folder is over a review of a package whose prompt lists it, with its `statement` as it now reads, under *Decisions of ours you rejected, and what we have decided since* | both records read `decided`, so a document authored now would build on a position the customer refused and has not answered. The next package (`/product-workflows:brd-package <BRD-KEY>`) lists it for their word: accepted, their later record ends it; refused again, it reads `reopened`, the first trigger; and where the team gave them what they asked, one package that shows it is enough, whether or not they speak of it |
 
-**What a later run sees of these.** One over any file reads the reopened records, the held questions,
-the open rounds, the flags and the ledger as they then stand. The rest it meets again only over the same
+**What a later run sees of these.** One over any file reads the reopened records, the decisions rejected and
+decided again, the held questions, the open rounds, the flags and the ledger as they then stand. The rest it meets again only over the same
 review: over another file it does not know of them, and `/product-workflows:create-prd` typed by hand is
 stopped by nothing. So, beside either list, name each earlier pass over another file whose record holds a
 challenged finding, an answer or a row sent back, a missing requirement recorded for a human, a `not-approved` verdict
@@ -4912,7 +4915,7 @@ decided, the propagation sweep reaches it by that field when the prerequisite's 
 it is named in *what still needs a human* alone.
 
 None true → `advance_ready: yes`. Each re-entry option below is **also** conditioned on its own
-trigger — *Work another round*'s the first, the sixth or the seventh, *Package again*'s the second or the fifth — and dropped where that trigger did not fire, exactly as the three advance options are dropped
+trigger — *Work another round*'s the first, the sixth or the seventh, *Package again*'s the second, the fifth or the last — and dropped where that trigger did not fire, exactly as the three advance options are dropped
 where the slice fails its ledger tests — so the second array is typically two or three options long.
 
 **`advance_ready: yes` — the route is finished with this slice and crosses into the PRD
@@ -5198,7 +5201,7 @@ the customer is over among them — is settled by `/product-workflows:brd-interv
 a reopened decision, and a flagged code defect, by another interview round,
 once every round is closed; a row sent back, and a `not-approved` verdict or a blocker, by the customer's written
 reply, taken in by this command; a missing requirement recorded for a human, by this command on the same
-review; a requirement the customer wants and the ledger does not build, by a person — and once a flag is answered or
+review; a requirement the customer wants and the ledger does not build, by a person; a decision they rejected and the team has decided again, by their word on it in a review of the next package — and once a flag is answered or
 such a row set, this command run again on the same review makes the offer, where nothing else holds it; a record the sweep reopened in a dependent, by that dependent's own
 interview round; a
 challenged finding is settled by a grounding pass that changes it, or, where the pass upholds it, by the
