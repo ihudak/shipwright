@@ -276,7 +276,7 @@ FILLED = ("fable_escalation", "address")
 # The one redaction rule, and the credential line, as workflows-core's scripts hold them -- redact_url and the line
 # specs-git.py, redact_text session-branch.py: this plugin cannot reach those scripts, so it carries the text byte for
 # byte, as its selftest checks in a checkout of the repository. CREDENTIAL_LINE is workflows-core:session-hygiene §6's credential line; <file> is the file it was found in.
-CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part, which can be a "
+CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part or its query, which can be a "
                    "credential, in <file>, and it may have been printed, committed and pushed: where it is a credential, "
                    "rotate it, and remove it from the history of every repository it was pushed to.")
 
@@ -290,7 +290,8 @@ def redact_url(url):
     its text (https://host/acme/repo@v2.git keeps https://v2.git, and so two repositories whose paths end in the same
     text after an @ give one value, the accepted cost) -- save an ssh:// URL (ASCII case aside) whose one @ follows a
     plain login name, letters, digits, ., _ and -, which keeps it, as an scp-like URL keeps its user, and a file:///
-    URL, whose authority is empty, kept whole. A path -- one opening with /, ./ or ../, one holding no :, or one with a
+    URL, whose authority is empty, kept whole. Everything from its first ? or # goes too, since a query can hold a token
+    (?private_token=…), and where an @ follows that, everything after ://, since the @ can be the token's own. A path -- one opening with /, ./ or ../, one holding no :, or one with a
     / before its first : -- carries no credential and is kept whole. A <transport>::<address> keeps its transport and
     redacts its address. An scp-like [<user>@]<host>:<path> keeps its user, an SSH login name, which authenticates
     nothing, where that is a plain login name and no @ follows its first :, and otherwise loses everything through its
@@ -298,10 +299,12 @@ def redact_url(url):
     runs, and two releases, compare equal."""
     scheme = re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", url)
     if scheme and url[:8].lower() != "file:///":
-        rest = url[scheme.end():]
+        rest, query = re.fullmatch(r"([^?#]*)(.*)", url[scheme.end():], re.DOTALL).groups()
+        if "@" in query:
+            return url[:scheme.end()]
         user, at, after = rest.partition("@")
         if url[:6].lower() == "ssh://" and at and "@" not in after and re.fullmatch(r"[A-Za-z0-9._-]+", user):
-            return url
+            return url[:scheme.end()] + rest
         return url[:scheme.end()] + rest.rpartition("@")[2]
     transport = re.match(r"[A-Za-z0-9][A-Za-z0-9+.-]*::", url)
     if transport:
@@ -347,6 +350,12 @@ def redact_text(text):
     rest and quotes none of it; where that head holds a :// the rule acts on, it ends with the last one -- or before
     its run, where the rule strips from the run's start -- and otherwise before the run its last run would be
     stripped back to were an @ to follow, so no text past the cut decides what of the head is kept.
+
+    Before all of that, a URL's query goes, from the first ? after its :// to its run's end, less the quotes, brackets and
+    stops that close it, since one can hold a token; and where an @ follows that ? in the run, everything after the ://,
+    since the @ can be the token's own. The one query kept is a GitLab page's for a new merge request, which holds
+    parameters named merge_request[…] alone: the run prints that page for the user to open. What follows a # stays, since
+    git sends no such part, so no token works there, and it is a page's anchor in a notice.
 
     The rules are applied again to what they return until that changes nothing, at most four times in all, and
     where it still would, everything through the last @ goes, so what this returns, redacted again, is unchanged."""
@@ -466,7 +475,21 @@ def redact_text(text):
             out.append(text[pos:stop])
         return "".join(out)
 
-    out = once(text, cut)
+    parameter = re.compile(r"merge_request(?:\[|%5B)[a-z_]+(?:\]|%5D)=", re.IGNORECASE)
+
+    def query(m):
+        run = m[0]
+        i = run.find("://") + 3
+        q = run.find("?", i)
+        if i < 3 or q < 0:
+            return run
+        kept = run[len(run.rstrip("'\"`>)]}.,:;")):]
+        asked = run[q:len(run) - len(kept)]
+        if "@" in asked:
+            return run[:i] + kept
+        return run if all(map(parameter.match, asked[1:].split("&"))) else run[:q] + kept
+
+    out = once(re.sub(r"\S+", query, text), cut)
     for _ in range(3):
         again = once(out, False)
         if again == out:
