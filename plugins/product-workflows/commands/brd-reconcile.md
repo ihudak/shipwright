@@ -3114,9 +3114,9 @@ slice's ledger returns to `unallocated` (`coverage-ledger-format.md` §3), no `/
 `rejected` row — its walk takes only `unallocated` rows, and its re-cut only a deferred one
 (`coverage-ledger-format.md` §3.2) — and this command's put-back rewrites only a row its own
 recorded withdrawal rejected (*Put back a withdrawal no answer still stands on*, below;
-`coverage-ledger-format.md` §3), which this row is not — so no route is named. The row goes into the reconciliation
+`coverage-ledger-format.md` §3), which this row is not — so no route is named there. The row goes into the reconciliation
 record's *what still needs a human*, with the customer's words quoted, for a person to take up with
-them.
+them; *Next steps* prints the command a person sets the row with.
 
 **A `conflict` or a `duplicate` settled by keeping one row and dropping the other** names two rows,
 and only one of them lists the defect. **`withdrawn` — and the *Update the coverage ledger* phase's
@@ -5049,7 +5049,8 @@ that is no longer held too, beside *Package again*, which does not put again a `
 is dropped where such an answer alone fired the second trigger. A reply that only takes a row back leaves nothing to
 freeze: say beside the line to run this command on `<canonical copy>` again instead, and *Reject* the row,
 saying so. `<canonical copy>` is the copy *Canonicalise the returned review* wrote; its line, and *Sweep a
-dependent*'s, end with the `--free-text` this run was given.
+dependent*'s, end with the `--free-text` this run was given, and *Take in a written reply*'s, on a `--sent` run, with
+its `--sent` paths.
 
 **A requirement they want and the ledger does not build** has no line. Print for each `[BR#n]` their words
 and what the row reads, then these lines, the command on a line of its own:
@@ -5067,7 +5068,10 @@ say, which is what the script holds the row to; and each `'` in either written `
 
 For a row this run was to move and the script refused, no command is printed, since the script has just refused that
 write. Print in place of those lines: `In <BRD-dir>/coverage-ledger.md, set this row's disposition to <what it was to take> by hand, commit it, land it on <default>, and run '/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>' again.`
-In contract mode both texts name `--contract @<the contract-answer record>` in place of `@<canonical copy>`.
+In contract mode both texts name `--contract @<the contract-answer record>` in place of `@<canonical copy>`, and
+otherwise each such re-run ends with the `--sent` paths and the `--free-text` this run was given, each path that holds
+a space in double quotes. The re-run on the customer's reply is over a file no pass names yet, so on a `--sent` run it
+ends with the `--sent` paths too.
 
 ```
 choices: ["Stop here — this run's changes are recorded; the route resumes when the items named above are settled", "Work another round — /product-workflows:brd-interview <BRD-KEY><round-flag>, for the reopened decision, the flagged code defect or the delivery-team question a round still holds open", "Package again — /product-workflows:brd-package <BRD-KEY> <merge-clause>, for what the customer has still to answer or see", "Re-ground a moved claim — /product-workflows:prd-ground <BRD-KEY> --rebaseline <merge-clause>"]

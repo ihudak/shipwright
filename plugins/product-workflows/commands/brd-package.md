@@ -2838,7 +2838,7 @@ merges, and an archive of it would be a second copy nobody asked for.
 On the archive route, make it here, once the bundle stands in place, in a folder of its own beside the bundle; the delivery-route item names it (*Next steps*):
 
 ```
-command mkdir -p -- "<BRD-dir>/bundle-<YYYYMMDD>-archive" && printf '*\n' > "<BRD-dir>/bundle-<YYYYMMDD>-archive/.gitignore" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" pack "<BRD-dir>/bundle-<YYYYMMDD>" --set "<the set file>" --out "<BRD-dir>/bundle-<YYYYMMDD>-archive/<BRD-KEY>-bundle-<YYYYMMDD>.zip"
+command mkdir -p -- "<BRD-dir>/bundle-<YYYYMMDD>-archive" && printf '*\n' >| "<BRD-dir>/bundle-<YYYYMMDD>-archive/.gitignore" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" pack "<BRD-dir>/bundle-<YYYYMMDD>" --set "<the set file>" --out "<BRD-dir>/bundle-<YYYYMMDD>-archive/<BRD-KEY>-bundle-<YYYYMMDD>.zip"
 ```
 
 **That folder's `.gitignore` hides all it holds, itself among it, and is written before the archive.** Beside the bundle

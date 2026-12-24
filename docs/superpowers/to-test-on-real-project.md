@@ -918,6 +918,14 @@ Install all of them together, on every machine that shares the specs repository,
 - **PR-NUMBER — a number nobody knows** (Q1-3). `/prose-style:prose-review-pr 42` beside a branch `fix/b142`. Expect the question for the branch.
 - **What a miss looks like**: a requirement in no PRD and named nowhere; a customer's "no" that no record holds; a PRD offered while one is open; a question put to the customer about what they have settled; a path of your machine in a package; a half-written PRD offered for merging; an Epic drafted that no plan showed; a CVE reported fixed with the old version installed; a fix nobody asks for again; a file rewritten by a check. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## The full review: departures from an architecture rule, and `/fix`'s question — `product-workflows` 3.112.0, `dev-workflows` 4.80.0, `workflows-core` 1.145.0
+
+Install all three together, and on every machine that harvests one specs repository together. **PACKAGE-ARCHIVE** and **WANTED-AFTER-ALL** above need this release too. No item below has been run: the texts were traced by reading, and the harvest script was run on scratch repositories. The finding each item proves stands in brackets.
+
+- **DESIGN-DEPARTS — a design that departs from an architecture rule** (D3-2). Run `/dev-workflows:design` on an Epic with a merged ARD and choose to depart from one Rule. Expect one question that quotes the Rule and says what keeping it would change; the line under `## ARD deviations`; a `MINOR` in the review; the handoff made, the line in the pull request. Then take the line out by hand and let the review run again: expect to be asked, never the line written for you.
+- **FIX-ASKS — a finding only you can settle** (D2-8). Run `/dev-workflows:fix` on a bug whose review finds something that needs a design choice. Expect the question after the first fixer pass, not after round 3; on *Keep going* your decision carried out, a guard included; on *Accept the open finding* a draft pull request.
+- **HARVEST-OLD-LINES — a departure in the older form** (review of D3-2). Run `/product-workflows:harvest-decisions` over a specification that holds `- [ ] ARD deviation: …`. Expect it under *Deviated in*.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

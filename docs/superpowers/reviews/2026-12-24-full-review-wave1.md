@@ -4,7 +4,7 @@
 
 **How to read a line.** The id, the severity, what is wrong, and what became of it. The severity is the one an independent check left; where that check moved it, the first one stands in brackets. A second reader checked every BLOCKER and MAJOR and many of the rest. None was refuted; 14 findings changed their severity, and many a proposed fix was replaced. How the fixes were checked is in `docs/superpowers/verification/2026-12-24-full-review-wave1.md` and, for `security-workflows` and `guideline-reviewers`, in `2026-12-24-full-review-scan-and-guidelines.md` beside it.
 
-**Where the 392 stand:** 355 fixed, 1 fixed in part, 34 that wait for a design, a later release or the work a question allows, 2 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
+**Where the 392 stand:** 358 fixed, 1 fixed in part, 31 that wait for a design, a later release or the work a question allows, 2 in `docs/superpowers/to-fix.md`. By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
 
 When a finding that waits is fixed, change its line here in the same commit.
 
@@ -305,7 +305,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **D1-3** MINOR — From about Phase 5 the state file's `open` is longer than the Bash tool shows, and nothing says to read the rest. *Fixed: `dev-workflows` 4.78.0.*
 - **D1-4** MINOR — The report and the pull request say no edit followed the review, though Phase 4's agents edited files after it. *Fixed: `dev-workflows` 4.78.0.*
 - **D1-5** MINOR — The user page never mentions the question that confirms the branch name. *Fixed: `dev-workflows` 4.78.0.*
-- **D1-6** MINOR — The routing policy requires a `### Model Routing` section that the report template does not have. *Waits for question 19.*
+- **D1-6** MINOR — The routing policy requires a `### Model Routing` section that the report template does not have. *Fixed: `dev-workflows` 4.80.0, `workflows-core` 1.145.0.*
 - **D1-7** MINOR — A stop that dies in its tail is offered for resume as a finished run. *Fixed: `dev-workflows` 4.78.0.*
 - **D1-8** MINOR — A plan whose first step is "ask user X" goes to the approval question like any other. *Fixed: `dev-workflows` 4.78.0.*
 - **D1-9** MINOR — On a specs tree that is no git repository, a failing slice is sent to the wrong stop message. *Fixed: `dev-workflows` 4.78.0.*
@@ -323,7 +323,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **D2-5** MAJOR — An incomplete fix of a queued `/conformance` item is set aside as "not caused by the item", and the gate clears. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-6** MAJOR — `/fix` hands the fixer the whole review, and the fixer treats every finding in it as confirmed. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-7** MINOR (first MAJOR) — A requirement that was already only partly built can be completed inside a bug fix, with no review after it. *Fixed: `dev-workflows` 4.78.0.*
-- **D2-8** MINOR — A finding the fixer defers for a human decision goes round the loop twice before anyone is asked. *Waits for question 18.*
+- **D2-8** MINOR — A finding the fixer defers for a human decision goes round the loop twice before anyone is asked. *Fixed: `dev-workflows` 4.80.0.*
 - **D2-9** MINOR — `/fix` reads the tree after a check run, but nothing tells it to read the tree before. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-10** MINOR — On an open pull request, `/fix`'s push choice does not say that it updates it. *Fixed: `dev-workflows` 4.78.0.*
 - **D2-11** MINOR — A bug fix on a `feat/` branch gets a `feat:` subject. *Fixed: `dev-workflows` 4.78.0.*
@@ -342,7 +342,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 ## D3 — `/design`, `/ready`
 
 - **D3-1** MAJOR — After the second Epic, *Next Epic* shows the first one as not started and recommends designing it again; with a run folder that pick goes round in circles. *Fixed: `dev-workflows` 4.78.0, `workflows-core` 1.136.0.*
-- **D3-2** MAJOR — An ARD deviation must be recorded as an open question, and an open question blocks the handoff. *Waits for question 14.*
+- **D3-2** MAJOR — An ARD deviation must be recorded as an open question, and an open question blocks the handoff. *Fixed: `dev-workflows` 4.80.0, `workflows-core` 1.145.0, `product-workflows` 3.112.0.*
 - **D3-3** MINOR (first MAJOR) — The strict repository gate has a *Skip* in front of it, and a path given outside `$REPOS_PATH` still fails it. *Fixed: `dev-workflows` 4.78.0.*
 - **D3-4** MINOR — The handoff declares `_design-glossary.md` even where the run never wrote one. *Fixed: `dev-workflows` 4.78.0, `product-workflows` 3.109.0.*
 - **D3-5** MINOR — `/design` adds open questions to the specification and leaves its header count wrong. *Fixed: `dev-workflows` 4.78.0, `product-workflows` 3.109.0.*
