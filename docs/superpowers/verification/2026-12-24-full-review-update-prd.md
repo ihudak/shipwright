@@ -1,19 +1,19 @@
 # Verification record: `/update-prd` checks a slice's PRD
 
-**Releases:** `product-workflows` 3.115.0, `workflows-core` 1.151.0. **What:** batch 3 of the design that carries a customer's corrections and requirements into the PRD (`docs/superpowers/specs/2026-12-24-brd-carry-design.md`), Tasks 1 to 6 of `docs/superpowers/plans/2026-12-24-brd-carry-batch3-4.md`; finding P7-10 of the full review. **Branch:** `feat/brd-carry-34`. Written on 2026-12-24. Section 1 is the tree at `cface4a90`, before the release files; the checks of section 2 ran with them and this record in.
+**Releases:** `product-workflows` 3.115.0, `workflows-core` 1.151.0. **What:** batch 3 of the design that carries a customer's corrections and requirements into the PRD (`docs/superpowers/specs/2026-12-24-brd-carry-design.md`), Tasks 1 to 6 of `docs/superpowers/plans/2026-12-24-brd-carry-batch3-4.md`; finding P7-10 of the full review. **Branch:** `feat/brd-carry-34`. Written on 2026-12-24. Section 1 is the tree at `5d06896be`, the last join with `main`, with the release files in; the checks of section 2 ran on it with this record as it stands.
 
-## 1. The tree, at `cface4a90`
+## 1. The tree, at `5d06896be`
 
-- **V1.** On `main` at `0f9ff714d`: 14 commits, 3 of them merges; 32 files, 1,108 insertions, 109 deletions. The plan of batches 3 and 4 is one of the files, and most of the insertions. No other file was added, removed or renamed.
+- **V1.** On `main` at `be4b08395`: 16 commits, 4 of them merges; 43 files, 1,231 insertions, 126 deletions. The plan of batches 3 and 4, most of the insertions, and this record are the two files added. None was removed or renamed.
 - **V2.** One script changed, `lineage.py`, by two test cases and no other line.
-- **V3.** `specs-repo-git.md` and `phase-handoff.md` are as on `main`. No line this branch adds reads `origin`'s address: `git diff 0f9ff714d cface4a90 | grep '^+' | grep -c 'get-url\|remote\.origin'` prints 0.
+- **V3.** `specs-repo-git.md` and `phase-handoff.md` are as on `main`. No line this branch adds outside this record reads `origin`'s address: `git diff be4b08395 5d06896be -- ':!docs/superpowers/verification' | grep '^+' | grep -c 'get-url\|remote\.origin'` prints 0.
 - **V4.** Twenty-one phrases that said what `/update-prd` does not read or check, or that the plan retires for another reason, stand nowhere over `plugins/`, `README.md`, `CLAUDE.md`, `.claude/rules/` and `docs/maintainers/`, whitespace collapsed, changelogs left out.
 
 ## 2. The self-tests and the gates
 
 | What | Result |
 |---|---|
-| The eight gates | 8 of 8, `check-docs.sh` by its 27 parts, side by side; seven of them, all but that one, again with this record in the tree |
+| The eight gates | 8 of 8, `check-docs.sh` by its 27 parts, side by side |
 | `lineage.py --selftest`, plain and with names that differ only in case refused, as on macOS | 126 of 126, both |
 | The lines added since `main`, searched for names, addresses and home paths | nothing |
 | `specs-git.py --selftest --group skill`, which holds sentences of `brd-reconcile.md` | 168 checks, pass |
@@ -31,6 +31,7 @@ The complete CI list, the self-tests no change touched among them, and the macOS
 - **Three more states on that slice:** the customer drops what a person had cut; a requirement not allocated yet is rejected; a typed change departs from the customer's word. After each, the next run finds that nothing moved.
 - **The marks:** a mark alone, a mark beside a hand edit, and another run's uncommitted decision, each told apart by the two git reads the command makes.
 - **The new comparison case, broken four ways** — another altitude counted, the marks counted, no rows read, the notes counted: it fails each time.
+- **The joins with `main`.** #320 brought the inventory's notes, which the comparison leaves out, and batch K10 a rule on files that stand: `/update-prd` writes the register's copy by it, run twice in bash with `noclobber` set.
 
 ## 4. What the checks found that the plan had not
 
