@@ -359,7 +359,7 @@ An Epic whose `epic.md` names no `target:` has no component to tell its own part
    repositories:
    [each repository of the run, in Phase 1 (a)'s order: its repo_slug, its clone's path or none, the ref traced or none, its commit or none, and how Phase 1 (c) settled it — unit-branch's state and after_merge, the merged test's outcome, or the answer that chose the default branch — one per line]
    not_read:
-   [what Phase 3 needs of these two phases for the report's Not traced: line, in that line's words: each document not read, each folder Phase 0 step 3 refused by its name, each ARD file Phase 1 (b) refused by its name, on a PRD run each Epic that gave no requirement of its own, and each untraced repository, with why — one per line, or none]
+   [what Phase 3 needs of these two phases for the report's Not traced: line, in that line's words: each document not read, each folder Phase 0 step 3 refused by its name, each ARD file Phase 1 (b) refused by its name, on a PRD run each Epic that gave no requirement of its own, and each untraced repository, with why and, on an Epic run, its branch — one per line, or none]
    report:
    [Phase 7's ### Scope section, from its Run: line to its Not checked here: line, its Lineage: line among them, as Phase 7 prints it; on a PRD run, then, each requirement an Epic record lists under ## Not checkable, with the reason recorded there, for its ### Verdicts — each path under the specs repository written @@SPECS_PATH@@/<its path relative to $SPECS_PATH>]
    ```
@@ -434,7 +434,7 @@ yourself, at the `commit` handed to its repository's tracer.
 **Not traced.** Where an untraced repository (Phase 1 (a)) is among those a requirement is routed to or holds beside them (Phase 2), the requirement is **not traced**, naming that repository, wherever one of these holds:
 - each of them is untraced, so no tracer returned a verdict — save a mitigation routed to one whose tracer blocked, which Phase 2's labels leave *unverified*;
 - this phase, by any step, confirms it `partial` or `missing`: what it lacks may be there;
-- an entry on file on it has evidence there (`conformance-format.md` §2, *A location's repository*), unless a traced repository contradicts it too or, where the entry's verdict is not `contradicts`, satisfies it.
+- an entry on file on it has evidence there, or may have (`conformance-format.md` §2, *A location's repository*), unless a traced repository contradicts it too or, where the entry's verdict is not `contradicts`, the traced ones satisfy it.
 
 The first two leave a `## Contract` line on a PRD run to the merge, which settles it side by side. A requirement not traced is no discrepancy: it takes no `[DD#n]`, and nobody is asked about it.
 
@@ -475,7 +475,7 @@ trace_model: [the --model of Phase 2's dispatch calls, each tracer's where they 
 [each distinct Untrusted-content notice line a tracer added, verbatim — one per line]
 ```
 
-One block per requirement of `requirements.md`, in its order. **The *Not traced* line is settled here and written nowhere before**: Phase 5's record and Phase 7's report take it from here. An inventory an older release wrote holds no `not_read:`; its `report:` ends with an earlier form of that line, whose documents, folders and Epics this one takes over. Every later step that names a verdict, an outcome, that line, a section's text, an entry's flag or a tracer's notice reads it from this file. Where the run folder is unavailable, nothing is written here.
+One block per requirement of `requirements.md`, in its order. **The *Not traced* line is settled here and written nowhere before**: Phase 5's record and Phase 7's report take it from here. On a run an older release began: an inventory with no `not_read:` holds an earlier form of that line in its `report:`, whose documents, folders and Epics this one takes over, and which is not printed beside it, and the untraced repositories beside a requirement are then found again from its `repositories:`, as Phase 2 routes one; and where the verdicts hold no `## Not traced`, that earlier form is the line. Every later step that names a verdict, an outcome, that line, a section's text, an entry's flag or a tracer's notice reads it from this file. Where the run folder is unavailable, nothing is written here.
 
 ---
 
@@ -857,7 +857,7 @@ Emit the terminal report:
 - Traced where not shown merged: [PRD run only — each Epic traced under (c)'s *Trace anyway*, or the PRD itself where it has no Epic folder and its own blocks were the ones not shown merged, its requirements marked as traced where its merge was not shown — the units the record's `Not shown merged:` line names (Phase 5); omit otherwise]
 - Conformance branches: [the `conformance/` fetch's failure, where Phase 0 step 5 could not fetch — the record check read those branches as last fetched; omit otherwise]
 - Lineage: [the `Lineage:` line (`workflows-core:document-lineage` §7), naming each accepted link]
-- Not checked here: test cases, and the design's decisions save a threat review's Rules — `/dev-workflows:implement`'s code review, where one ran, reads the change against both, and the run notes under `## Engineering review` each requirement it left missing or contradicted
+- Not checked here: test cases, and the design's decisions save a threat review's Rules — `/dev-workflows:implement`'s code review, where one ran, reads the change against both, and that run notes under `## Engineering review` each requirement it left missing or contradicted
 - Not traced: [each document not read, each folder under the PRD folder Phase 0 step 3 refused by its name, in that step's words, its position and remedy among them, each untraced repository, with why, and the requirements it left not traced — on an Epic run, its branch too; on a PRD run each Epic that gave no requirement of its own — or "none"; the record's `Not traced:` line holds the requirement-bearing subset of this report line, never a `design.md` (Phase 5)]
 
 ### Verdicts
