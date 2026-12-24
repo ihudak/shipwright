@@ -4054,6 +4054,13 @@ record, whichever round that is:
   round* reads (*A deferred `[V]` whose wait is over*) and `/product-workflows:brd-package`'s rounds
   gate reads too.
 
+**A `[V]` of the worked round that would be left with no state** — the run had no registry, or lost it,
+before the question was put, or the question is in the skip set, and its record on file gives it no
+state either — is written `- **State:** deferred — no answer recorded: <the run had no question registry |
+the question registry refused it twice>`, with no `- **Blocked-on:**` line. So the next run that works
+the round puts it, and `/product-workflows:brd-package`'s rounds gate names it. The registry holds no
+such deferral, so an account that counts the question counts it `open`.
+
 **Every held `[C]` an answer reached** (*Hold every `[C]`*, *A held `[C]` an answer reaches*) gets
 the lines that section fixes, at its own address in its own round's record, whichever round that
 is, beneath the question's last line: a proposal's `- **Proposed answer:**` line and a
