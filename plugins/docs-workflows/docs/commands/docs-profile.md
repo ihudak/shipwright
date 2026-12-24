@@ -114,6 +114,7 @@ There is no reviewer agent, and nothing reviews the profile once it is written: 
 - whether to go on when the repository shows no sign of being documentation;
 - each field the scan could not settle, and the folder for screenshots;
 - a field-level diff before an existing profile changes, or the profile and the lines for `CLAUDE.md` on a first run;
+- a prefix for the branch, where none is found in `$GIT_USER_INITIALS`, in git's `user.initials` or among your branches: `docs/`, or your initials;
 - what to do with uncommitted changes, before anything is written;
 - after the commit, whether to push.
 

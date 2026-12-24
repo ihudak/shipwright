@@ -142,7 +142,8 @@ That run takes the answers as *Answers already recorded* above says: it shows yo
 **What else the run can ask**, beside the questions above:
 
 - **a tool the profile's commands need is missing**, at the start, save with `--prepare`: cancel, which it recommends, or go on, when a page whose build needs that tool cannot be committed;
-- **a file in the documentation repository has changes you have not committed**, a walkthrough or a record aside: stash them and go on, go on with them, or cancel;
+- **no prefix for your branches is found**, neither in `$GIT_USER_INITIALS` nor in git's `user.initials` nor among your branches, where the run cuts one: take `docs/`, or give your initials;
+- **a file in the documentation repository has changes you have not committed**, a walkthrough or a record aside, which stays as it stands and is named in the report: stash them and go on, go on with them, or cancel;
 - **a code repository is missing, has uncommitted changes, or cannot be fetched**: clone it or give its path, stash its changes, or skip it, when the unit cannot move in this run. *Continue with current local state* reads its default branch from what your clone holds of `origin`, never your checkout; where no default branch can be found, only skipping and cancelling are left;
 - **a read-only clone was last fetched more than two weeks ago**, or stands ahead of what it fetched: go on, or cancel;
 - **a major style violation is left** after the fixer: go on to the review, fix it yourself, or cancel. A smaller one is never asked about: the report names each;
