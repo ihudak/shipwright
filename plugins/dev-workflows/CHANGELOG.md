@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.76.4] — 2026-12-24
+## [4.76.5] — 2026-12-24
 
-With `workflows-core` 1.133.0; nothing breaks where one side lags.
+With `workflows-core` 1.134.0; nothing breaks where one side lags.
 
 ### Fixed
 
@@ -16,6 +16,12 @@ With `workflows-core` 1.133.0; nothing breaks where one side lags.
 ### Changed
 
 - `git-read.py`, the shared script the prompt hook and the secret scan read git through, gains a `changes` form that no command uses yet, and shows no credential in its own messages.
+## [4.76.4] — 2026-12-24
+
+### Fixed
+
+- **On a Mac, the temporary files of `/implement`, `/fix`, `/design` and `/ready` land in the session's scratchpad**, as on Linux. macOS's `mktemp -t` ignores `TMPDIR`, by which the runs named the place.
+
 ## [4.76.3] — 2026-12-23
 
 Pages only; no command changes. With `docs-workflows` 1.59.0.

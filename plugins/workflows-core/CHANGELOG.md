@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.133.0] — 2026-12-24
+## [1.134.0] — 2026-12-24
 
-GIT-READ-CONFIG batch C1, with `dev-workflows` 4.76.4, `product-workflows` 3.106.3, `docs-workflows` 1.59.2 and `security-workflows` 0.13.28; nothing breaks where one side lags. In an ordinary clone with no filter such as git-lfs, only what *Fixed* names changes.
+GIT-READ-CONFIG batch C1, with `dev-workflows` 4.76.5, `product-workflows` 3.107.1, `docs-workflows` 1.59.3 and `security-workflows` 0.13.29; nothing breaks where one side lags. In an ordinary clone with no filter such as git-lfs, only what *Fixed* names changes.
 
 ### Added
 
@@ -32,6 +32,16 @@ GIT-READ-CONFIG batch C1, with `dev-workflows` 4.76.4, `product-workflows` 3.106
 ### Left
 
 - git's own messages under `git-read.py`, once the command has become git, are git's: a setting git cannot read is still quoted whole there, as every git command in that repository does.
+## [1.133.0] — 2026-12-24
+
+### Added
+
+- **Standards from documents can be added to an architecture repository that is set up**, for `/product-workflows:init-architecture`: the planner counts the standards that stand there, writes none of them twice, and leaves out a rule that contradicts one or an accepted ADR, both sides quoted.
+
+### Fixed
+
+- **On a Mac, a run's temporary files land in the session's scratchpad.** macOS's `mktemp -t` ignores `TMPDIR`, by which the runs named the place, so the files stood in your own temporary folder, and commands that check where such a folder lies could stop. The place is now given as a full path, which works on every system.
+
 ## [1.132.3] — 2026-12-23
 
 With `docs-workflows` 1.59.0. Texts only: no command runs differently, and nothing breaks where one side lags.
