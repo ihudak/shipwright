@@ -11,18 +11,22 @@
 --state: what the repository at <dir> holds already — its default branch, its remote, whether it is an architecture
 repository, what else is in it, the branches of an earlier run, and the paths that are not committed, as `dirty`. Of
 those, `unsure` names each one git-lfs or another filter covers: it was written since git last looked at it, and whether
-its content changed only the filter could say, which is not run. Reads only.
+its content changed only the filter could say, which is not run. `add` says whether standards can be added to it, and
+`adding` names the branches that hold a standard it lacks. Reads only.
 --foundation: writes the files bundled in ../scaffold/architecture into <dir>, with {"project", "approver", "date"}
 from the answers file in their placeholders, and an applied.yaml that already holds the one decision they record. A
 file that is there already is left as it stands and listed, unless --replace names it; a .gitignore gets the lines it
 lacks.
 --inventory: each technology the clones' npm, Composer, Python and container files declare, with its version and the
-line that says so, one marked `own` where the clone gives a package of its own that name; read at each clone's default
+line that says so, one marked `own` where the clone gives a package of its own that name, and `fixture` where only a test's
+fixture asks for it; as `undeclared`, what no package file says: the languages of the source files, container files, the
+pipeline and Claude Code plugins, `few` on a language of only a few files; a script whose name has no ending is not counted; read at each clone's default
 branch and never from its working tree; and the package files of other kinds, which it does not read, one entry for a kind with how many `more` there are. Each
 clone's `branch` is the one read, `guessed` where nothing says it is the default.
 --radar: writes radar/radar.yaml and its catalog entry from {"entries": [{"pick": [<n>, …], "name", "quadrant",
-"ring", "note"}]}, `n` being an inventory's numbers; an entry for what no file declares gives "components" and "source"
-in place of "pick". What is in use where, at which version, is the inventory's to say
+"ring", "note"}]}, `n` being an inventory's numbers, and "undeclared": [<name>, …] beside or in place of "pick" what it lists as
+undeclared; an entry for what no file declares gives "components" and "source"
+in place of both. What is in use where, at which version, is the inventory's to say
 and never the plan's. With --check it validates the plan and writes nothing.
 --headings: [line, heading] of each heading of a Markdown document, code, comments and frontmatter left out.
 
@@ -33,6 +37,7 @@ Exit 0: it ran — problems are listed in the JSON. Exit 2: it could not run, an
 """
 
 import argparse
+import collections
 import datetime
 import importlib.util
 import json
@@ -177,6 +182,7 @@ def foundation(into, answers, replace=(), ci=None):
 
 
 SOURCE_RE = re.compile(r"^(index\.(yaml|json)|catalog\.yaml|(radar/)?radar\.(yaml|yml|json|csv))$")  # architecture-grounding's validity gate
+STANDARD_RE = re.compile(r"^standards/(?:.+/)?(STD-[A-Z0-9]+-\d+)[^/]*\.md$")
 HOUSEKEEPING_RE = re.compile(r"^(README|LICEN[CS]E|COPYING|NOTICE|SECURITY|CODEOWNERS|AGENTS|CLAUDE)[^/]*$|^\.git|^(docs/)?CODEOWNERS$|^\.editorconfig$", re.I)
 
 
@@ -201,7 +207,7 @@ def _set_up(root, ref):
     return {"index.yaml", P.LEDGER} <= set(H.list_files(root, ref))
 
 
-RUN_BRANCH_RE = re.compile(r"(^|/)init-\d{4}-\d{2}-\d{2}(-[0-9a-z]+)?$")  # what this command calls the branch it cuts
+RUN_BRANCH_RE = re.compile(r"(^|/)(init|standards)-\d{4}-\d{2}-\d{2}(-[0-9a-z]+)?$")  # what this command calls the branch it cuts
 
 
 def _default(root, branch):
@@ -219,10 +225,26 @@ def _default(root, branch):
         return usual[0]
     if theirs or not branch or branch not in mine:  # the last, a branch with no commit yet
         return held[0] if len(held) == 1 else branch
-    others = [b for b in mine if b != branch and not RUN_BRANCH_RE.search(b) and not _set_up(root, "refs/heads/" + b)]
+    others = [b for b in mine if b != branch and not RUN_BRANCH_RE.search(b)]
+    ready = [b for b in others if _set_up(root, "refs/heads/" + b)]
+    if ready and "standards-" in branch:  # a run that adds standards was cut from a branch that is set up
+        return ready[0]
+    others = [b for b in others if b not in ready]
     # a run's branch, committed to or stopped before that
     ours = RUN_BRANCH_RE.search(branch) or _set_up(root, "HEAD") or all(os.path.isfile(os.path.join(root, p)) for p in ("index.yaml", P.LEDGER))
     return others[0] if others and ours else branch
+
+
+def _standards(files):
+    """The ids of the standards among <files>, whatever a file is called behind its id."""
+    return {m.group(1) for m in map(STANDARD_RE.search, files) if m}
+
+
+def _new_standards(root, at, ref):
+    """The ids of the standards <ref> added since it left <at>: a file the default branch renamed since is none."""
+    base = (H.git(root, "merge-base", at, ref, none=1) or "").strip()
+    held = _standards(H.list_files(root, ref))
+    return held - _standards(H.list_files(root, base)) if base else held
 
 
 def _host(root):
@@ -256,7 +278,7 @@ def state(root):
     local, theirs = "refs/heads/" + default, "refs/remotes/origin/" + default
     out = {"commit": None, "branch": branch, "default": default, "host": _host(root), "remotes": remotes, "dirty": dirty, "unsure": unsure, "ahead": 0, "behind": 0,
            "origin": "none" if "origin" not in remotes else "ok" if _has(root, theirs) else "empty",
-           "sources": [], "adrs": [], "other": [], "other_count": 0, "pending": []}
+           "sources": [], "adrs": [], "other": [], "other_count": 0, "pending": [], "add": False, "adding": []}
     at = next((r for r in (local, theirs, "HEAD") if _has(root, r)), None)
     if not at or not _has(root, "HEAD") and not _has(root, local):
         return out  # nothing here yet; what origin holds has to be pulled
@@ -270,6 +292,9 @@ def state(root):
         # a run's branch holds both files from its first commit, and a branch that only adds an ADR is somebody's work
         if ref not in ("refs/remotes/origin/HEAD", theirs) and _set_up(root, ref) and not {"index.yaml", P.LEDGER} & set(files):
             out["pending"].append(re.sub(r"^refs/(heads|remotes)/", "", ref))
+        if sources and ref not in ("refs/remotes/origin/HEAD", theirs) and _new_standards(root, at, ref) - _standards(files):
+            out["adding"].append(re.sub(r"^refs/(heads|remotes)/", "", ref))
+    out["add"] = {"index.yaml", "templates/STD-template.md"} <= set(files)
     return out
 
 
@@ -289,6 +314,31 @@ VERSION_RE = re.compile(r"^[\w.*+~^<>=!|, -]*(#[0-9a-f]{6,40}\b[\w.*+~^<>=!|, -]
 IMAGE_RE = re.compile(r"^((?:[\w.-]+(?::\d+)?/)?[\w.-]+(?:/[\w.-]+)*)(?::([\w.-]+))?(?:@sha256:[0-9a-f]+)?$")
 DEV_RE = re.compile(r"(^|[-_./])(dev|develop|development|test|tests|testing|lint|docs|ci)($|[-_./])", re.I)
 PIP_RE = re.compile(r"^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[[^\]]*\])?\s*\(?((?:[<>=!~][^;)]*)?)\)?\s*(?:;.*|@.*)?$")
+
+
+# What no package file declares: the languages of a clone's own source files, by their endings, and what runs it.
+LANGUAGES = {"py": "Python", "sh": "Bash", "bash": "Bash", "js": "JavaScript", "mjs": "JavaScript", "cjs": "JavaScript", "jsx": "JavaScript", "ts": "TypeScript", "mts": "TypeScript",
+             "tsx": "TypeScript", "php": "PHP", "rb": "Ruby", "go": "Go", "rs": "Rust", "java": "Java", "kt": "Kotlin", "swift": "Swift", "cs": "C#", "c": "C", "cc": "C++", "cpp": "C++",
+             "dart": "Dart", "scala": "Scala", "ex": "Elixir", "exs": "Elixir", "pl": "Perl", "lua": "Lua", "ps1": "PowerShell"}
+# {ecosystem: {package or image: the technology it names}}
+SAID_BY = {"npm": {"typescript": "TypeScript", "node": "JavaScript"}, "composer": {"php": "PHP"}, "python": {"python": "Python"},
+           "container": {"python": "Python", "node": "JavaScript", "php": "PHP", "ruby": "Ruby", "golang": "Go", "rust": "Rust", "openjdk": "Java", "eclipse-temurin": "Java", "amazoncorretto": "Java",
+                         "swift": "Swift", "dart": "Dart", "elixir": "Elixir", "perl": "Perl", "bash": "Bash", "docker": "Docker"}}
+RUNS_ON = ((re.compile(r"^\.github/workflows/[^/]+\.ya?ml$"), "GitHub Actions"), (re.compile(r"^\.gitlab-ci\.yml$"), "GitLab CI/CD"), (re.compile(r"(^|/)Jenkinsfile$"), "Jenkins"),
+           (re.compile(r"^\.circleci/config\.yml$"), "CircleCI"), (re.compile(r"^azure-pipelines\.yml$"), "Azure Pipelines"), (re.compile(r"^bitbucket-pipelines\.yml$"), "Bitbucket Pipelines"),
+           (re.compile(r"(^|/)\.claude-plugin/(plugin|marketplace)\.json$"), "Claude Code plugins"))
+FEW = 5  # a language with fewer files than this, and under a tenth of the clone's, is most often a helper script's
+# what a test brings along is no part of the product; a folder that is only called `fixtures`, beside no tests, is
+FIXTURE_RE = re.compile(r"(^|/)(__fixtures__|testdata|test[-_]fixtures?)/|(^|/)(__tests__|tests?|specs?|e2e|testing|selftests?)/(.*/)?fixtures?/")
+
+
+def _undeclared(seen, rows, name):
+    """{technology: (its files, whether they are few)} of <seen>, the same for one clone: a language no package or image there
+    names, and what the clone runs on."""
+    said = {SAID_BY[eco].get(package.rsplit("/", 1)[-1].lower()) for eco, package, _, place in rows if place["repo"] == name and not FIXTURE_RE.search(place["path"])}
+    spoken = set(LANGUAGES.values())
+    total = sum(len(paths) for what, paths in seen.items() if what in spoken)
+    return {what: (paths, what in spoken and len(paths) < FEW and len(paths) * 10 < total) for what, paths in seen.items() if what not in said}
 
 
 def _line(lines, pattern, start=0):
@@ -642,7 +692,8 @@ def _guessed(clone, default):
 
 
 def inventory(clones):
-    out, rows, own = {"repos": [], "technologies": [], "unread": [], "problems": []}, [], set()  # own: (clone, ecosystem, name)
+    out, rows, own = {"repos": [], "technologies": [], "undeclared": [], "unread": [], "problems": []}, [], set()  # own: (clone, ecosystem, name)
+    bare, enough = {}, set()  # technology no package file declares -> its places; those with more than a few files in a clone
     for clone in clones:
         try:
             H.resolve(clone, "HEAD")
@@ -679,7 +730,8 @@ def inventory(clones):
                     pass
 
         def lost(kind, path, line, why):
-            out["problems"].append(dict(H.problem(kind, path, line, why), repo=name))
+            if not FIXTURE_RE.search(path):
+                out["problems"].append(dict(H.problem(kind, path, line, why), repo=name))
 
         def catalogued(path, text, name, package):
             """The version a package file's `catalog:` stands for: of its own folder's workspace, or of the nearest above it
@@ -702,9 +754,11 @@ def inventory(clones):
                     return version
                 folder = folder[:folder.rstrip("/").rfind("/") + 1]
 
-        skipped = {}  # kind -> its one entry in `unread`
+        skipped, seen = {}, {}  # kind -> its one entry in `unread`; technology -> the files that show it
 
         def unread(path, kind):
+            if FIXTURE_RE.search(path):
+                return
             if kind in skipped:
                 skipped[kind]["more"] = skipped[kind].get("more", 0) + 1
             else:
@@ -719,6 +773,11 @@ def inventory(clones):
                 if not known and (eco or path in named or UNREAD_RE.search(path)):
                     unread(fetched, fetched)
                 continue
+            if not FIXTURE_RE.search(path):
+                hidden = any(d.startswith(".") for d in folders)
+                spoken = LANGUAGES.get(path.rsplit(".", 1)[-1].lower()) if "." in path.rsplit("/", 1)[-1] and not hidden else None
+                for what in [spoken] * bool(spoken) + [w for pattern, w in RUNS_ON if pattern.search(path)]:
+                    seen.setdefault(what, []).append(path)
             if not eco and path in named and not any(d.startswith(".") for d in folders):
                 try:
                     said = _show(clone, sha, path)
@@ -733,6 +792,8 @@ def inventory(clones):
                     base = path.rsplit("/", 1)[-1]
                     unread(path, base if base in ONE_NAME else re.sub(r"^.*(?=\.\w+$)", "", base))
                 continue
+            if eco == "container" and not FIXTURE_RE.search(path):
+                seen.setdefault("Docker", []).append(path)
             try:
                 text = _show(clone, sha, path)
                 got = list(reader(text, path))
@@ -757,6 +818,14 @@ def inventory(clones):
         if dim:
             lost("unreadable", dim[0], 0, "git could not read it%s%s, so whether it is a Compose file is not known" % (
                 " and %d more YAML files" % (len(dim) - 1) if dim[1:] else "", ": this partial clone has not fetched them" if H.partial(clone) else ""))
+        for what, (paths, few) in _undeclared(seen, rows, name).items():
+            most = collections.Counter(p.split("/")[0] for p in paths).most_common(1)[0][0]  # an example from where most of them stand
+            bare.setdefault(what, []).append({"repo": name, "files": len(paths), "path": next(p for p in paths if p.split("/")[0] == most)})
+            enough.update([] if few else [what])
+    for what in sorted(bare, key=lambda w: (w not in LANGUAGES.values(), w)):
+        said = "; ".join("%s: %d file%s%s" % (p["repo"], p["files"], "s" * (p["files"] > 1), ", such as " + p["path"] if p["path"].isprintable() else "") for p in bare[what])
+        out["undeclared"].append(dict({"name": what, "quadrant": "languages-frameworks" if what in LANGUAGES.values() else "platforms", "source": said, "places": bare[what]},
+                                      **({} if what in enough else {"few": True})))
     found = {}
     for eco, package, group, place in rows:
         t = found.get((eco, package))
@@ -769,6 +838,8 @@ def inventory(clones):
     for t in out["technologies"]:
         if all((d["repo"], t["ecosystem"], t["package"]) in own for d in t["declared"]):
             t["own"] = True  # named like a package of the clone that asks for it: most often it is that one
+        if all(FIXTURE_RE.search(d["path"]) for d in t["declared"]):
+            t["fixture"] = True
     return out
 
 
@@ -801,25 +872,27 @@ def _some(values, glue):
 
 
 def radar(root, inv, plan, check=False):
-    known = {t["n"]: t for t in inv["technologies"]}
+    known, bare = {t["n"]: t for t in inv["technologies"]}, {u["name"]: u for u in inv.get("undeclared", [])}
     entries = plan.get("entries") if isinstance(plan, dict) else None
     if not isinstance(entries, list) or not entries or not all(isinstance(e, dict) for e in entries):
         raise Abort("the plan holds no entries")
     said = lambda v: re.sub(r"[\x7f-\x9f]", lambda m: "\\u%04x" % ord(m.group(0)), json.dumps(v, ensure_ascii=False))
     out, names, used = [], set(), set()
     for i, e in enumerate(entries, 1):
-        pick = e.get("pick", [])
+        pick, extra = e.get("pick", []), e.get("undeclared", [])
         ours = e.get("components"), e.get("source")  # a technology no file declares: a managed service, a hosted platform
-        if pick and ours != (None, None):
+        if not isinstance(extra, list) or not all(isinstance(w, str) and w in bare for w in extra) or len(set(extra)) != len(extra):
+            raise Abort("entry %d: undeclared names nothing the inventory lists there, or one twice" % i)
+        if (pick or extra) and ours != (None, None):
             raise Abort("entry %d: components and source are the inventory's to say where it picks from one" % i)
-        if not pick and not (isinstance(ours[0], list) and all(isinstance(c, str) and c.isprintable() for c in ours[0])
+        if not pick and not extra and not (isinstance(ours[0], list) and all(isinstance(c, str) and c.isprintable() for c in ours[0])
                              and isinstance(ours[1], str) and ours[1] and ours[1].isprintable()):
             raise Abort("entry %d: pick names no technology of the inventory, and no components and source are given" % i)
         if pick and not isinstance(pick, list) or pick and any(type(n) is not int or n not in known or n in used for n in pick) or pick and len(set(pick)) != len(pick):
             raise Abort("entry %d: pick names no technology of the inventory, or one already taken" % i)
         used |= set(pick)
         packages = list(dict.fromkeys(known[n]["package"] for n in pick))
-        name, ring, note = e.get("name") or (packages[0] if len(packages) == 1 else None), e.get("ring", "adopt"), e.get("note", "")
+        name, ring, note = e.get("name") or (packages[0] if len(packages) == 1 else extra[0] if not packages and len(extra) == 1 else None), e.get("ring", "adopt"), e.get("note", "")
         for what, v in (("name", name), ("note", note)):
             if not isinstance(v, str) or not (v or what == "note") or v and not v.isprintable():
                 raise Abort("entry %d: give its %s as one line of text" % (i, what))
@@ -833,8 +906,8 @@ def radar(root, inv, plan, check=False):
         others = [p for p in packages if p.casefold() != name.casefold()]
         about = " ".join(x for x in (versions, "(%s)" % _some(others, ", ") if others else "") if x)
         out.append("  - name: %s\n    ring: %s\n    quadrant: %s\n    components: %s\n    note: %s\n    source: %s\n" % (
-            said(name), ring, e["quadrant"], said(sorted({d["repo"] for d in places}) if pick else ours[0]), said(". ".join(x for x in (about, note) if x)),
-            said(_some(["%s %s:%d" % (d["repo"], d["path"], d["line"]) for d in places], "; ") if pick else ours[1])))
+            said(name), ring, e["quadrant"], said(sorted({d["repo"] for d in places} | {p["repo"] for w in extra for p in bare[w]["places"]}) if pick or extra else ours[0]), said(". ".join(x for x in (about, note) if x)),
+            said("; ".join([_some(["%s %s:%d" % (d["repo"], d["path"], d["line"]) for d in places], "; ")] * bool(pick) + [bare[w]["source"] for w in extra]) if pick or extra else ours[1])))
     with open(_regular(root, "index.yaml"), encoding="utf-8", newline="") as fh:
         catalog = fh.read()
     if not re.search(r"^artifacts:\s*$", catalog, re.M):
@@ -1155,6 +1228,52 @@ def selftest():
             code, _, err = cli("--state", "--root", os.path.join(tmp, bad))
             check(code == 2 and err.count("\n") == 1, "state_refuses %s: %s" % (bad, err))
 
+    # --- a repository that is set up already: standards can be added to it
+    with tempfile.TemporaryDirectory() as tmp:
+        r = os.path.join(tmp, "arch")
+        init(r)
+        base = {"index.yaml": "artifacts:\n", "templates/STD-template.md": "x\n", "applied.yaml": "applied:\n", "standards/a/STD-A-001-x.md": "x\n"}
+        commit(r, base)
+        look = lambda: cli("--state", "--root", r)[1]
+        check((look()["add"], look()["adding"]) == (True, []), "state_can_add: %r" % look())
+        git(r, "switch", "-q", "-c", "docs/other")
+        commit(r, {"decisions/ADR-0002-y.md": "x\n", "standards/a/STD-A-001-x.md": "changed\n", "standards/README.md": "x\n"})
+        git(r, "switch", "-q", "main")
+        check(look()["adding"] == [] and look()["pending"] == [], "state_no_new_standard_there: %r" % look())
+        git(r, "switch", "-q", "-c", "docs/standards-2026-12-24")
+        commit(r, {"standards/b/STD-B-001-z.md": "x\n"})
+        git(r, "switch", "-q", "main")
+        check(look()["adding"] == ["docs/standards-2026-12-24"] and look()["default"] == "main", "state_names_a_branch_with_new_standards: %r" % look())
+        git(r, "merge", "-q", "--squash", "docs/standards-2026-12-24")
+        git(r, "commit", "-q", "-m", "squashed")
+        check(look()["adding"] == [], "state_a_squashed_one_is_merged: %r" % look())
+        git(r, "switch", "-q", "-c", "feat/glossary")
+        commit(r, {"GLOSSARY.md": "x\n"})
+        git(r, "switch", "-q", "main")
+        git(r, "mv", "standards/b/STD-B-001-z.md", "standards/b/STD-B-001-renamed.md")
+        git(r, "commit", "-q", "-m", "renamed")
+        check(look()["adding"] == [], "state_a_rename_on_the_default_branch_adds_nothing: %r" % look())
+        git(r, "switch", "-q", "docs/standards-2026-12-24")
+        check(look()["default"] == "main", "state_a_run_branch_is_no_default: %r" % look()["default"])
+        for lacks in ("index.yaml", "templates/STD-template.md"):
+            o = os.path.join(tmp, lacks.replace("/", "-"))
+            init(o)
+            commit(o, dict({k: v for k, v in base.items() if k != lacks}, **{"radar.yaml": "x\n"}))
+            got = cli("--state", "--root", o)[1]
+            check(got["add"] is False and got["sources"] != [], "state_cannot_add_without %s: %r" % (lacks, got))
+
+        # no origin, and a default branch of another name
+        t = os.path.join(tmp, "trunk")
+        init(t, "trunk")
+        commit(t, {"README.md": "x\n"})
+        commit(t, base)
+        got = cli("--state", "--root", t)[1]
+        check((got["default"], got["add"]) == ("trunk", True), "state_a_set_up_branch_is_the_default: %r" % got)
+        git(t, "switch", "-q", "-c", "docs/standards-2026-12-24")
+        commit(t, {"standards/b/STD-B-001-z.md": "x\n"})
+        got = cli("--state", "--root", t)[1]
+        check((got["default"], got["adding"]) == ("trunk", ["docs/standards-2026-12-24"]), "state_an_unfinished_addition_is_no_default: %r" % got)
+
     # --- the inventory
     with tempfile.TemporaryDirectory() as tmp:
         def scan(files, name="acme-api", origin=None):
@@ -1347,6 +1466,33 @@ def selftest():
                        "pnpm-workspace.yaml": 'catalog:\n  next: ">=18 <20"\ncatalogs:\n  v3:\n    vue: ^3.5  # c\n', ".yarnrc.yml": "catalog:\n  other: 1\n"})
         got = {k: v[1][0][0] for k, v in said(out).items()}
         check(got == {"next": ">=18 <20", "vue": "^3.5", "bun": "^1", "vite": "^7", "lost": ""} and [p["kind"] for p in out["problems"]] == ["unknown-version"], "inv_catalogs: %r %r" % (got, out["problems"]))
+        # what no package file declares: scripts, container files, pipelines, and a package of a test's own
+        many = lambda pattern, n: {pattern % i: "x\n" for i in range(n)}
+        _, out = scan(dict(many("bin/%d.sh", 6), **many("lib/%d.py", 5), **many("node_modules/x/%d.js", 9), **many(".hidden/%d.rb", 9), **many("tests/fixtures/%d.php", 9), **{
+            "one.lua": "x\n", ".github/workflows/ci.yml": "on: push\n", ".github/workflows/b.yaml": "on: push\n", "Dockerfile": "FROM redis:7\n", "p/.claude-plugin/plugin.json": "{}\n"}))
+        check([(u["name"], u["quadrant"], [(p["repo"], p["files"], p["path"]) for p in u["places"]]) for u in out["undeclared"]] == [
+            ("Bash", "languages-frameworks", [("acme-api", 6, "bin/0.sh")]), ("Lua", "languages-frameworks", [("acme-api", 1, "one.lua")]), ("Python", "languages-frameworks", [("acme-api", 5, "lib/0.py")]),
+            ("Claude Code plugins", "platforms", [("acme-api", 1, "p/.claude-plugin/plugin.json")]), ("Docker", "platforms", [("acme-api", 1, "Dockerfile")]),
+            ("GitHub Actions", "platforms", [("acme-api", 2, ".github/workflows/b.yaml")])], "inv_undeclared: %r" % out["undeclared"])
+        check(out["undeclared"][0]["source"] == "acme-api: 6 files, such as bin/0.sh", "inv_undeclared_source: %r" % out["undeclared"][0])
+        _, out = scan({"a.sh": "x\n", "b.sh": "x\n"})
+        check([u["name"] for u in out["undeclared"]] == ["Bash"] and out["technologies"] == [], "inv_undeclared_in_a_small_repository: %r" % out["undeclared"])
+        _, out = scan(dict(many("app/%d.py", 60), **many("web/%d.ts", 8), **many("web/%d.js", 8), **many("t/%d.sh", 2), **{
+            "Dockerfile": "FROM python:3.12\n", "package.json": json.dumps({"dependencies": {"vue": "^3"}, "devDependencies": {"typescript": "^5"}})}))
+        check([(u["name"], u.get("few")) for u in out["undeclared"]] == [("Bash", True), ("JavaScript", None), ("Docker", None)], "inv_declared_ones_are_not_said_twice: %r" % out["undeclared"])
+        _, out = scan({"package.json": json.dumps({"dependencies": {"vue": "^3", "both": "1"}}), "tests/fixtures/app/package.json": json.dumps({"dependencies": {"left": "1", "both": "1"}}),
+                       "tests/fixtures/app/Dockerfile": "FROM redis:7\n", "src/testdata/package.json": json.dumps({"dependencies": {"right": "1"}})})
+        check(sorted(t["package"] for t in out["technologies"] if t.get("fixture")) == ["left", "redis", "right"] and out["undeclared"] == [], "inv_a_tests_own_package_is_marked: %r %r" % (out["technologies"], out["undeclared"]))
+        check(out["unread"] == [] and out["problems"] == [], "inv_a_fixture_is_no_problem: %r" % out)
+        _, out = scan(dict(many("services/fixtures/%d.ts", 9), **{"services/fixtures/package.json": json.dumps({"dependencies": {"fastify": "5"}}), "requirements.txt": "docker==7.0\n", "Dockerfile": "FROM x/y:1\n",
+                                                                "tests/fixtures/package.json": "{", "tests/a/fixtures/go.mod": "x\n", "__fixtures__/pom.xml": "x\n"}))
+        check([t["package"] for t in out["technologies"] if t.get("fixture")] == [] and [u["name"] for u in out["undeclared"]] == ["TypeScript", "Docker"] and out["unread"] == [] and out["problems"] == [],
+              "inv_a_service_called_fixtures: %r" % out)
+        r1, _ = scan(many("s/%d.sh", 5), "one")
+        r2, _ = scan(many("s/%d.sh", 7), "two")
+        code, out, err = cli("--inventory", r1, r2)
+        check([u["source"] for u in out["undeclared"]] == ["one: 5 files, such as s/0.sh; two: 7 files, such as s/0.sh"], "inv_undeclared_in_two: %r %s" % (out["undeclared"], err))
+
         # a workspace below the top: each package's own, the nearest that gives the version, and never one beside it
         ask = lambda *more: json.dumps({"dependencies": dict({"next": "catalog:"}, **{m: "catalog:" for m in more})})
         _, out = scan({"package.json": ask("top"), "pnpm-workspace.yaml": "catalog:\n  next: ^13\n  top: ^1\n",
@@ -1488,6 +1634,16 @@ def selftest():
         inv["technologies"][3]["declared"][0]["path"] = "a\x7f/composer.json"
         new, code, out, err = draw([dict(L, pick=[4])])
         check(code == 0 and "\x7f" not in text(new, "radar/radar.yaml") and "a\\u007f/composer.json:3" in text(new, "radar/radar.yaml"), "radar_escapes_control_characters: %s" % err)
+        both = {"repos": inv["repos"], "technologies": inv["technologies"], "undeclared": [{"name": "PHP", "quadrant": "languages-frameworks", "source": "tools: 9 files, such as a.php", "places": [{"repo": "tools", "files": 9, "path": "a.php"}]}]}
+        json.dump(both, open(os.path.join(tmp, "both.json"), "w"))
+        for name, entry, want in (("one", {"pick": [1], "undeclared": ["PHP"], "name": "PHP", "quadrant": "languages-frameworks"}, "; tools: 9 files, such as a.php"),
+                                  ("alone", {"undeclared": ["PHP"], "quadrant": "languages-frameworks"}, 'components: ["tools"]\n    note: ""\n    source: "tools: 9 files, such as a.php"')):
+            json.dump({"entries": [entry]}, open(os.path.join(tmp, "p.json"), "w"))
+            code, out, err = cli("--radar", os.path.join(tmp, "p.json"), "--from", os.path.join(tmp, "both.json"), "--root", ar)
+            got = text(ar, "radar/radar.yaml") if code == 0 else err
+            check(code == 0 and want in got and '"tools"' in got and "name: \"PHP\"" in got, "radar_takes_what_no_file_declares %s: %s" % (name, got[-400:]))
+        json.dump({"entries": [{"undeclared": ["Go"], "quadrant": "platforms"}]}, open(os.path.join(tmp, "p.json"), "w"))
+        check(cli("--radar", os.path.join(tmp, "p.json"), "--from", os.path.join(tmp, "both.json"), "--root", ar)[0] == 2, "radar_refuses_an_undeclared_one_it_does_not_know")
         _, code, out, err = draw(full[:1], keep=ar)
         check(code == 0 and text(ar, "radar/radar.yaml").count("- name:") == 1 and text(ar, "index.yaml").count("path: radar/radar.yaml") == 1, "radar_written_again_replaces: %s" % err)
         ar, code, out, err = draw(full, "--check")

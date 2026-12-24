@@ -52,7 +52,7 @@ The radar's rings are `adopt` (in use, the default choice), `trial` (use it on o
 |---|---|
 | A team decision | In its ARD, with `/product-workflows:create-ard`, then `/product-workflows:harvest-decisions` |
 | An ADR | `/product-workflows:promote-decisions` proposes one from the team decisions, or write it by hand from the template |
-| Standards, patterns, principles, radar, glossary | `/product-workflows:apply-decisions` carries accepted decisions into them and records each in `applied.yaml`. Any other change is made by hand |
+| Standards, patterns, principles, radar, glossary | `/product-workflows:apply-decisions` carries accepted decisions into them and records each in `applied.yaml`. `/product-workflows:init-architecture`, run here again, drafts standards from documents. Any other change is made by hand |
 
 Every change is a pull request (a merge request on GitLab). [`CONTRIBUTING.md`](CONTRIBUTING.md) says who approves it and what it has to hold.
 
