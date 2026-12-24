@@ -96,6 +96,8 @@ The sections a reader would predict need no defence. These nine do, and each is 
 
 **Each directory gets one stub that states what belongs there and what does not**, carrying the section's default `type:` in its frontmatter. The stub is that directory's own `index.md`. §1's tree names an `index.md` only where the spec had something to say about its content; every other directory in the tree gets one from this section, and the three in §3.13 get none at all.
 
+**A path that already holds a file keeps it**, here and in every other section: `/docs-init` writes no stub, config or workflow over one (its Phase 3), and adds lines only to `.gitignore` and `requirements-docs.txt` (§7).
+
 This is not filler. The commonest failure of a documentation tree is contributors putting explanation into how-to guides — a guide that starts with four paragraphs of background, a reference page that becomes a tutorial, a concept page that grows numbered steps. The stub is where that is prevented, at the moment someone opens the directory to add a page. A convention stated only in a style guide nobody opens is not a convention; a convention stated in the file you are about to edit is.
 
 Every **directory** stub carries six frontmatter fields — `title`, `description`, `type`, `audience`, `visibility`, `order` — being the six that record where the page sits, who it is for, and which build it belongs to (the build itself is decided by path — `visibility.md` §1 — and each stub's `visibility` matches its path). The full page contract is larger (`references/docs-profiles/frontmatter-guidelines.md` and the `docs-frontmatter` skill own it), and the writer fills the rest when the page stops being a stub. **A leaf-page stub carries a lighter shape**, defined with its reason in §3.12.
@@ -584,7 +586,7 @@ Created or merged into first, before `vale sync` downloads anything and before e
 
 - **Leave it unstaged** — never force-added past the project's own rule. The line that matched is the project's, and it stays as it is.
 - **Remove every reference a committed config makes to it**, before staging, so that no committed config ever names a file the commit leaves out: a `theme.logo` or `theme.favicon` key, an `extra_css` entry, or — for a page — its `nav:` entry, by regenerating the block by §4's rule over the pages being committed. A logo the project's `.gitignore` keeps out would otherwise be a broken image on every page of the committed site.
-- **Name it in the pull-request draft and in the run's report**: the path, the ignoring line with its line number, and every reference removed. Those removals come after the run's own verification and review looked at the tree, so the report says the committed configs differ from the verified ones by exactly those references.
+- **Name it in the pull-request draft and in the run's report**: the path, the ignoring line with its line number, and every reference removed. Those removals come after the run's review looked at the tree, so the report says the committed configs differ from the reviewed ones by exactly those references.
 
 **Two of these rules are narrower than they could be, and each is narrow on purpose.** `/styles/*` with `!/styles/config/` rather than `/styles/`, because git cannot re-include a file whose parent directory is ignored: ignoring `styles/` wholesale would drop `accept.txt` — the one file under it the scaffold commits — from the repository. And the `/docs-serve` state file by name rather than `.dev-workflows/`, because that directory also holds `docs-profile.yml`, which is committed and which the family's other commands read; ignoring the directory would silently drop the profile from the next commit that touched it.
 
@@ -596,7 +598,7 @@ The CI workflow's first job is to reproduce the build, so the scaffold writes th
 mkdocs-material
 ```
 
-**One pin is all a `--strict` build needs.** `mkdocs-material` pulls `mkdocs` and the `pymdownx` extensions §5 enables, so every extension in that config resolves from this single requirement. A project adds to this file as it adds plugins; the scaffold does not guess at any.
+**One pin is all a `--strict` build needs.** `mkdocs-material` pulls `mkdocs` and the `pymdownx` extensions §5 enables, so every extension in that config resolves from this single requirement. A project adds to this file as it adds plugins; the scaffold does not guess at any. Where the repository has the file already, the scaffold adds that line alone, on a line of its own, and only where the file holds none for `mkdocs-material`.
 
 The file is not optional and is not a convenience: `visibility.md` §6's workflow runs `pip install -r requirements-docs.txt`, and a workflow whose first substantive step installs a file the scaffold never wrote fails on the repository's very first CI run.
 
@@ -659,7 +661,7 @@ The file is created on every `/docs-init` run. An absent `accept.txt` beside a `
 - NEVER let the two configs differ in their content source — `docs_dir`, `markdown_extensions`, `theme`, `extra_css`, `validation`, or the nav-generation rule. `exclude_docs`, `site_name`, `site_dir` and the generated `nav:` are the four that may differ, and §6's table is the list (§6).
 - NEVER omit `site_dir: site-internal` from the internal config — without it both builds write to `site/` and gate 2 greps the wrong tree (§6).
 - NEVER remove `_snippets/` from either config's `exclude_docs`, and never remove `base_path: [docs/_snippets]` to "match" it — the pairing is what makes fragments includable without rendering them (§5).
-- NEVER write a directory without its stub, and never write a **directory** stub without its "what does not belong" half (§3). A leaf-page stub carries the lighter shape §3.12 defines and is exempt from that half, by the narrowing recorded there.
+- NEVER write a directory without its stub, save one whose `index.md` already stands (§3), and never write a **directory** stub without its "what does not belong" half (§3). A leaf-page stub carries the lighter shape §3.12 defines and is exempt from that half, by the narrowing recorded there.
 - NEVER write a file under `internal/` without the visibility marker on its first line after the frontmatter (`visibility.md` §5).
 - NEVER put a page stub in `_snippets/`, `assets/` or `stylesheets/` (§3.13).
 - NEVER create `.vale.ini` without also creating `accept.txt` carrying the scaffold seed, and never write the CI workflow without `requirements-docs.txt` beside it — a workflow installing a file the scaffold never wrote fails on the first run (§7).
