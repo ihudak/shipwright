@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.134.2] — 2026-12-24
+
+Known defects, batch K1, on its own; nothing breaks where one side lags.
+
+### Fixed
+
+- **A run on a branch that shares its name with a tag knows its branch.** With a tag `main` beside the branch `main`, a start took the checkout for a branch the plugin had not made, printed that notice and never brought it up to date; and in a specs repository with no origin, no `main` and no `master`, it named a default branch that does not exist.
+- **A specs clone narrowed to other branches is no longer read at an old default branch.** After `git remote set-branches origin <another branch>`, the fetch a start makes succeeded and left `origin/<default>` where it stood, so the run's gates read an old commit and said nothing. The fetch now names the ref it writes (`specs-repo-git` §3.2), which also helps where origin has a tag of the default branch's name.
+- **A run's end always reports what became of its session files.** Where the run's record held a handoff that could not be read, or one that declared four or more files with an absolute path among them, `specs-git.py end` stopped with exit 2 before it committed anything. It now passes over the first and names each file of the second.
+- `specs-git.py`, run by hand with `python3 -B`, writes no `__pycache__` into the plugin.
+
 ## [1.134.1] — 2026-12-24
 
 With `dev-workflows` 4.76.6, `product-workflows` 3.107.2 and `security-workflows` 0.13.30; nothing breaks where one side lags.
