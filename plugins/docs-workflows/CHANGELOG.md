@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.62.1] — 2026-12-24
+
+### Fixed
+
+- **`backlog-lines.py --selftest` passes on macOS again.** Two of its cases named their folders `null`, `Null` and `NULL`, which a Mac's file system takes for one. No command changes, and nothing that a command does.
+
 ## [1.62.0] — 2026-12-24
 
 Install with `workflows-core` 1.142.0, and on every machine that works on one documentation repository with you. All eleven commands change. From the full review of `docs-workflows`; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository, and D1 to D16 are the maintainer's answers listed there.
