@@ -105,7 +105,7 @@ Everything the convention leaves open comes from the repository, never from habi
 
 **Body.** What changed and why — one line per notable item — plus the review verdict where the caller has one, and the test result where the caller ran tests. **Trailers.** `Co-Authored-By: Claude <noreply@anthropic.com>`, plus `Work-Item:` where the folder or a `ticket` supplies one; a caller's own template may add more. This diverges from `workflows-core:specs-repo-git` §1 rule 6, which forbids the trailer, and follows `workflows-core:phase-handoff` §1 rule 6 instead, for the same reason: a bookkeeping file is plugin-generated, and code is authored.
 
-**Write the whole message to a file and commit with `-F`:**
+**Write the whole message to a file, in the way §2.7 writes its body, and commit with `-F`:**
 
     git -C "<repo>" commit -F <msg-path>
 
@@ -215,7 +215,7 @@ GitLab opens a merge request from the push, and neither `gh` nor a token has a p
 
 Title: the commit subject of §2.3 — on a §2.12 terminal call, which makes no commit of its own, the caller's `title`, written the way §2.3 writes a subject.
 
-Body: **written to a file** — `<body-path>`, a `command mktemp -t dw-pr-body-XXXXXX` path outside any repo tree — never passed inline, which would break on newlines and quoting. The same file is what §3.2 names when `gh` is unavailable, so the user pastes the identical body — banner included — into the web UI.
+Body: **written to a file** — `<body-path>`, a `command mktemp -t dw-pr-body-XXXXXX` path outside any repo tree — never passed inline, which would break on newlines and quoting. The body holds words other people wrote, so the file is written with the Write tool, its path first read with the Read tool, the empty file `mktemp` made included, since the Write tool can refuse to write over a file the run has not read. Where it refuses all the same, or only a shell can write the file, the body goes through a here-document whose delimiter, in single quotes, is the word `printf 'RUN_EOF_%s\n' "$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"` prints in a call of its own: a fixed word can be a line of the body, and the shell would run the lines after it. The same file is what §3.2 names when `gh` is unavailable, so the user pastes the identical body — banner included — into the web UI.
 
 **What the body holds.** Four sections, in this order, rendered from `body_facts`, with no preamble: on a `clean_finish: false` run §2.9's banner is the body's **first line**, and otherwise its first heading is — save where a template resolves (below), which keeps its own opening first, under the banner where there is one.
 
