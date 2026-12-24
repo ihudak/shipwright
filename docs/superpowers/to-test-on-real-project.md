@@ -781,6 +781,11 @@ Install all of them together. No item below has been run. Why it needs a live ru
 - **ACLI-LOGIN — a token for Confluence** (Q1-30). In a container, run the skill's `acli confluence auth login --site … --email … --token`. Expect `acli confluence auth status` to report it.
 - **What a miss looks like**: a file named `INJECTED`; a requirement called missing that the code holds; an Epic offered again that the run has just done; a document called done that nobody can find on origin; a customer's bundle with a name of ours in it; a package fetched by a test run.
 
+## The known defects' batch K6 — `workflows-core` 1.138.0, `product-workflows` 3.110.1
+
+- **TEAMMATE-BRANCH — a branch pushed from another clone is asked about before the work.** Setup: two clones of one specs repository; in the second, `/product-workflows:create-ard <KEY>` handed off, its pull request open. In the first, which has not fetched since, run `/product-workflows:create-ard <KEY>`. Expect the question *Switch to ard/<KEY>-<slug> and continue there*, or *Stop*, before the first question on the ARD, and, on *Switch*, the second clone's `ard.md` in the checkout and a push at the end that `origin` takes. Say how long the run waited for `origin`.
+- **RENAMED-REPO — a pull request in a renamed repository.** Setup: a throwaway GitHub specs repository, cloned and then renamed on GitHub, the clone's `origin` left on the old name. Run any handoff and accept it. Expect *PR #<n> open* with the address under the new name, and one `gh pr view` call. Until now only a stand-in for `gh` has shown it.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.
