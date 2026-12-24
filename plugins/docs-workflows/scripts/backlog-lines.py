@@ -252,8 +252,8 @@ byte, but base's presumed, why and dropped, which came after it.
 
 edit writes one unit's move. It refuses, exit 3, the file untouched: a backlog out of shape; an --id no entry or two
 entries hold; where --from is given, an entry whose status: is another -- tested before the refusals after it; where
---page-path is given, an entry with no page_path: line, or a page_path already set to another path (null, ~ and an empty
-value are unset); where --walkthrough is given, an entry with no walkthrough: line, or a walkthrough already set to
+--page-path is given, an entry with no page_path: line, or a page_path already set to another path (null, Null, NULL, ~,
+an empty value and an empty quoted scalar are unset); where --walkthrough is given, an entry with no walkthrough: line, or a walkthrough already set to
 another id, unset as page_path is -- or, for --walkthrough null, the one spelling YAML reads as no string it takes,
 which clears the walkthrough instead, one holding a block or a value this reader cannot read as text; where --block is
 given, an entry with no blocked_by: line, or a blocked_by holding anything but [] or an empty value; where
@@ -275,7 +275,7 @@ edit, in shape, each of those keys holding what was asked; and writes it atomica
 renamed over it. Immediately before the rename it reads the backlog again and refuses, exit 3, one that no longer holds
 the bytes it read; after it, it reads the backlog back and requires the bytes it wrote. That narrows the window in which
 another writer's change is lost to the instant between the last read and the rename; it does not close it. Then it runs
-`git -C <top> diff -U0 --no-color -- .dev-workflows/docs-backlog.yml`. Where the lines that
+`git -C <top> diff --text -U0 --no-color -- .dev-workflows/docs-backlog.yml`. Where the lines that
 diff removes and adds are not exactly the lines it changed, all inside the entry, and the comments it wrote -- or git
 cannot show them -- it writes back the bytes it read, by the same rename, only where the file still holds what it wrote,
 reads them back, and exits 4; where the file no longer holds what it wrote, it writes nothing back and exits 2; and
@@ -3415,14 +3415,14 @@ def _is_unset(item):
 
 
 def _set_unset(entry, key, new, texts, absent, taken):
-    """Set `key`'s value to `new` in `texts` where it is unset -- null, ~, or an empty value with no block under it --
-    and leave it where it already reads as `new`. The refusal where the entry has no such line (`absent`, at the
-    entry's first line) or the line holds anything else (`taken`, at its line); None otherwise."""
+    """Set `key`'s value to `new` in `texts` where it is unset -- as _is_unset has it, or another word YAML reads as null,
+    or an empty quoted scalar, which a command reads as none too -- and leave it where it already reads as `new`. The
+    refusal where the entry has no such line (`absent`, at the entry's first line) or the line holds anything else
+    (`taken`, at its line); None otherwise."""
     item = entry.keys.get(key)
     if item is None:
         return _refuse(absent, entry.first)
-    unset = _is_unset(item)
-    if unset:
+    if _is_unset(item) or item.value.text in NULL_WORDS + ("''", '""'):
         texts[item.line - 1] = _replace(texts[item.line - 1], item.value, new)
     elif item.had_child or _scalar_text(item.value) != new:
         return _refuse(taken, item.line)
@@ -3573,7 +3573,7 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         raise NotRun(WHY_RACED)
     why = None
     try:
-        r = _git(top, "diff", "-U0", "--no-color", "--", BACKLOG_PATH)
+        r = _git(top, "diff", "--text", "-U0", "--no-color", "--", BACKLOG_PATH)  # whatever its attributes hide
         lines = _diff_lines(r[1]) if r is not None and r[0] == 0 else None
         if lines is None:
             why = "diff-failed"
@@ -10502,6 +10502,30 @@ def case_edit_tilde_null(tmp):
             name)
 
 
+def case_edit_page_path_unset(tmp):
+    """E9-3: a page_path a hand left as an empty quoted scalar, or as another word YAML reads as null, is unset, as the
+    commands read it, and takes the path."""
+    for name, value in (("dquote", '""'), ("squote", "''"), ("NULL", "NULL"), ("Null", "Null")):
+        data = MINI.replace("    page_path: null\n", "    page_path: %s\n" % value)
+        top = _repo(tmp, data, name)
+        code, out, err = _edit(top, "U-001", "drafted", "docs/x.md")
+        _eq((code, err, _obj(out)), (0, "", _edited(3, 8, [6, 7])), name)
+        _eq(_get(top), _bprot(DRAFTED.replace("page_path: null", "page_path: docs/x.md")).encode("utf-8"), name)
+
+
+def case_edit_backlog_out_of_diffs(tmp):
+    """E9-4: a repository that keeps the backlog out of its diffs, -diff or binary, takes the edit as any other does: git
+    is asked for the lines whatever the attribute says."""
+    for k, name in enumerate(("-diff", "binary", "linguist-generated -diff", "-text")):
+        top = _repo(tmp, MINI, "top%d" % k)
+        with open(os.path.join(top, ".gitattributes"), "w", encoding="utf-8") as fh:
+            fh.write(".dev-workflows/** %s\n" % name)
+        _fx(top, "add", "-A")
+        _fx(top, "commit", "-qm", "attributes")
+        code, out, err = _edit(top, "U-001", "drafted", "docs/x.md")
+        _eq((code, err, _obj(out)), (0, "", _edited(3, 8, [6, 7])), name)
+
+
 def case_edit_page_path_set(tmp):
     data = MINI.replace("page_path: null", "page_path: docs/old.md")
     top = _repo(tmp, data)
@@ -12220,11 +12244,15 @@ def case_edit_from_ok(tmp):
 
 
 def case_edit_walkthrough_unset(tmp):
-    """An unset walkthrough line -- null, ~, or an empty value, with a comment or without -- takes the id; every other
-    byte is kept, a CRLF ending and the comment included."""
+    """An unset walkthrough line -- a word YAML reads as null, an empty value or an empty quoted scalar, with a comment or
+    without -- takes the id; every other byte is kept, a CRLF ending and the comment included (E9-3)."""
     for name, line, want in (("null", WALK8, "    walkthrough: U-001\n"),
                              ("tilde", "    walkthrough: ~\n", "    walkthrough: U-001\n"),
                              ("empty", "    walkthrough:\n", "    walkthrough: U-001\n"),
+                             ("dquote", "    walkthrough: \"\"\n", "    walkthrough: U-001\n"),
+                             ("squote", "    walkthrough: ''  # none\n", "    walkthrough: U-001  # none\n"),
+                             ("NULL", "    walkthrough: NULL\n", "    walkthrough: U-001\n"),
+                             ("Null", "    walkthrough: Null\n", "    walkthrough: U-001\n"),
                              ("commented", "    walkthrough:   # none yet\n", "    walkthrough: U-001   # none yet\n")):
         for eol in ("\n", "\r\n"):
             label = name + ("-crlf" if eol == "\r\n" else "")
@@ -12239,6 +12267,7 @@ def case_edit_walkthrough_unset(tmp):
 def case_edit_walkthrough_other(tmp):
     """A walkthrough line naming another id, or holding a block, is set: exit 3, walkthrough-set, its line."""
     for name, lines in (("other", "    walkthrough: W-9\n"), ("quoted", "    walkthrough: 'W-9'\n"),
+                        ("space", "    walkthrough: ' '\n"), ("quoted-null", "    walkthrough: \"null\"\n"),
                         ("child", "    walkthrough:\n      id: U-001\n")):
         data = MINI_W.replace(WALK8, lines)
         top = _repo(tmp, data, name)
@@ -24152,7 +24181,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_unprotected_named, case_for
          case_moved_budget_spent, case_moved_on_branch,
          case_ref_name_outside_class, case_ref_unreadable, case_absent_not_moved, case_twenty_cap,
          case_examined_cap, case_no_base, case_moved_working_refused, case_edit_two_keys, case_edit_tilde_null,
-         case_edit_page_path_set, case_edit_page_path_same, case_edit_no_page_path_key, case_edit_refused_content,
+         case_edit_page_path_unset, case_edit_backlog_out_of_diffs, case_edit_page_path_set, case_edit_page_path_same, case_edit_no_page_path_key, case_edit_refused_content,
          case_edit_changed_while_reading, case_edit_changed_after_write, case_edit_undo_blocked, case_edit_undo_failed,
          case_edit_undo_failed_over_another_writer, case_edit_undo_failed_unreadable,
          case_edit_noop, case_edit_protects,
