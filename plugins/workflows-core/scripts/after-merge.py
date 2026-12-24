@@ -133,11 +133,11 @@ the local branch of that name, at every branch with a plugin prefix and, where s
 branch, each here and on origin where origin still has it. They are the unit's implementation.md; the _conformance.md
 (Code checked) of its folder and of each folder above it up to the PRD's, whose record covers its Epics; and, for scans,
 the unit's _security.md and the run records under security/<slug>/runs/ (security-register-format §2), in both the kinds
-scan and import. A scan of part of the repository settles nothing. Where a run record holds the scan a block of
-_security.md names, by its folder, that record decides and not the block, which does not say what was scanned. Another
-unit's change scan counts only where the change it read holds the work. For each unit and repository, conformance and scan
-are, of the commits those records name for the repository, against the commit of the unit's latest implementation.md block
-there:
+scan and import. A scan of part of the repository settles nothing, nor does one of a single commit or one Claude
+Security calls unverified. Where a run record holds the scan a block of _security.md names, by its folder, that record
+decides and not the block, which does not say what was scanned. Another unit's change scan counts only where the change
+it read holds the work. For each unit and repository, conformance and scan are, of the commits those records name for
+the repository, against the commit of the unit's latest implementation.md block there:
   run      one of them holds that commit; or the merge commit; or the unit's work, by content, as a squash or a rebase does
   not-run  none is named, or each is shown to be of older code: an ancestor of that commit, or of what the default branch
            was before the merge commit; or a commit whose work that commit's parent holds and which lacks that commit's own
@@ -1831,11 +1831,14 @@ def _half_made(sg, root, ahead, before, hidden):
       folder    those in whose place a folder stands, which git restore would take with all in it
       new       the files HEAD has not, where nothing stood
       unsure    those of which no read tells whether git wrote them or the user, who can have saved one meanwhile
-      hidden    those that changed and that no git status shows, beside left
-    }. None where git refused before it wrote anything, so that nothing is left, in a folder's place or new."""
+      hidden    those that changed and that no git status shows
+    }. None where git refused before it wrote anything or all is taken back, so that nothing is left, in a folder's place or
+    new, and <hidden> is empty."""
     ours = {path: x for path, x in (ahead or {}).items() if path not in before}
+    alone = dict({"left": [], "folder": [], "new": [], "unsure": [], "hidden": list(hidden), "veiled": []}, staged=False,
+                 skipped=False) if hidden else None
     if not ours:
-        return None
+        return alone
     now = _changes(sg, root, "no")[0]
     fields = sg.sb.nul_list(sg.sb.git(root, "diff-index", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev",
                                       "--ignore-submodules=none", "HEAD"))
@@ -1867,7 +1870,7 @@ def _half_made(sg, root, ahead, before, hidden):
         if kind:
             got[kind].append(path)
     if not (got["left"] or got["folder"] or got["new"]):  # another alone is no sign that git had begun
-        return None
+        return alone
     got["hidden"] += [path for path in hidden if path not in sum(got.values(), [])]
     return dict(got, veiled=[path for path in got["left"] if path in marked and path not in now],
                 staged=bool(staged.intersection(got["left"])),
@@ -2406,6 +2409,7 @@ _SCAN = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} \u2014 /security-workflows:sc
 SCANS = ("scan", "import")  # the kinds that record a scan of a unit's work; a verify reads the files of findings alone
 FULL_SCAN = ("scan.full", "scan")  # a scan's mode, by Claude Security's name now and before: register.py's two lists
 CHANGE_SCAN = ("scan.changes", "scan.commit", "changes", "commit")
+ONE_COMMIT = ("scan.commit", "commit")  # those of them that read the change of one commit, whatever the base is
 STEPS = 50  # a branch's commits read to tell whether another commit holds its work
 TRACKED = "refs/remotes/origin/"
 OFFLINE = {"GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"}  # the second is not known to every git 2.43
@@ -2646,23 +2650,26 @@ def _scan_folder(text):
 def _recorded_scan(text, ours, ran, noted):
     """[<ran>'s answer] for a run record of the security register (security-register-format §2), or [] where it says
     nothing of the unit, whose key <ours> knows and whose _security.md names the scan folders <noted>. A change scan
-    read what its commit has and its base has not; what one of a mode not known here read cannot be told."""
+    read what its commit has and its base has not. Whether the work was scanned cannot be told of a scan at a commit that
+    holds it where the scan read a part alone, a scope's or one commit's, where Claude Security calls it unverified, as
+    where none of its researchers returned, or where its mode is not known here."""
     try:
         record = json.loads(text)
         kind, unit, scan = record["kind"], record["unit"], record["scan"]
         if kind not in SCANS:
             return []
         said, own = ran(scan["commit"]), isinstance(unit, str) and ours(unit) or _scan_folder(text) in noted
+        scope = [part.rstrip("/") for part in scan["scope"]]
+        told = (not said or scan["verified"] is True and (not scope or "" in scope or "." in scope)
+                and scan["mode"] in FULL_SCAN + CHANGE_SCAN and scan["mode"] not in ONE_COMMIT)
         if scan["mode"] not in CHANGE_SCAN:
-            scope = [part.rstrip("/") for part in scan["scope"]]
-            whole = scan["mode"] in FULL_SCAN and (not scope or "" in scope or "." in scope)
-            return [said if whole or not said else None]
+            return [said if told else None]
         base = ran(scan["base"]) if said and scan["base"] else None
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return [None]
     if base or not (said or own):
         return []
-    return [said if own or base is False else None]
+    return [said if told and (own or base is False) else None]
 
 
 def _answer(ran):
@@ -7036,6 +7043,67 @@ m.time.time_ns = lambda: 0  # as where a disk's clock runs ahead: each file on i
           == notes[1] and "a-new.bin" not in notes[0], "nor is one that no read tells of: %s" % notes)
 
 
+def group_settle_meanwhile(tmp):
+    """after-merge.py where a move is broken off half way and somebody writes a file while the run is at it."""
+    _tools(tmp)
+
+    def world(name, on, before, main, smudge, mine=lambda repo: None):
+        """(a checkout on <on>, the merged head): origin's main has <main>, {path: text or None}, over <before>, and changes
+        z.bin last, where the filter <smudge>, shell lines run at the checkout's top level, stops git."""
+        repo = _clone(tmp, name)
+        _write(os.path.join(repo, ".gitattributes"), "*.bin filter=turn\n")
+        for file in before + ("z.bin",):
+            _write(os.path.join(repo, file), "one\n")
+        _git(tmp, repo, "add", "-A")
+        _git(tmp, repo, "commit", "-qm", "base")
+        _git(tmp, repo, "push", "-q", "origin", "main")
+        _git(tmp, repo, "checkout", "-qb", FEAT)
+        _git(tmp, repo, "commit", "-q", "--allow-empty", "-m", "a")
+        head = _out(tmp, repo, "rev-parse", "HEAD")
+        _git(tmp, repo, "push", "-q", "origin", FEAT, "HEAD:refs/pull/7/head")
+        theirs = repo + "-theirs"
+        _git(tmp, tmp, "clone", "-q", os.path.join(tmp, "remote", "acme", name + ".git"), theirs)
+        for file, text in dict(main, **{"z.bin": "two\n"}).items():
+            full = os.path.join(theirs, file)
+            if os.path.isdir(full):
+                shutil.rmtree(full)
+            if text is None:
+                os.unlink(full)
+            else:
+                _write(full, text)
+        _git(tmp, theirs, "add", "-A")
+        _git(tmp, theirs, "commit", "-qm", "on")
+        _git(tmp, theirs, "push", "-q", "origin", "main")
+        _git(tmp, repo, "checkout", "-q", on)
+        os.utime(os.path.join(repo, "z.bin"), ns=(10 ** 18 + 1, 10 ** 18 + 1))  # so that git asks no filter whether it changed
+        _git(tmp, repo, "status")
+        for key, value in (("smudge", smudge), ("clean", "cat"), ("required", "true")):
+            _git(tmp, repo, "config", "filter.turn." + key, value)
+        mine(repo)
+        return repo, head
+
+    once = "test -e .git/once || { : > .git/once; %s; }; exit 1"
+    for n, on in enumerate((FEAT, "main")):
+        for m, (what, main) in enumerate((("made a file of", {"s/in.txt": None, "s": "two\n"}), ("dropped", {"s/in.txt": None}))):
+            repo, head = world("way%d%d" % (n, m), on, ("s/in.txt", "f.txt"), dict(main, **{"f.txt": "two\n"}),
+                               once % "rm -rf s; echo mine > s")
+            entry = _settle(tmp, _planning(repo, head, loose=False))["repos"][0]
+            _same((_read(repo, "s") if os.path.isfile(os.path.join(repo, "s")) else "taken away", _read(repo, "f.txt")),
+                  ("mine\n", "one\n"), "from %s: a file somebody made where the folder was that main %s stays, and the rest is put "
+                  "back: %s" % (on, what, entry["notes"]))
+        # All is put back, and what stands otherwise no git status shows.
+        def marked(repo):
+            _git(tmp, repo, "update-index", "--assume-unchanged", "keep.cfg")
+
+        repo, head = world("seen%d" % n, on, ("keep.cfg", "f.txt"), {"f.txt": "two\n"},
+                           "touch .git/HEAD.lock; echo again > keep.cfg; cat", marked)
+        entry = _settle(tmp, _planning(repo, head, loose=False))["repos"][0]
+        said = [x for x in entry["notes"] if "fast-forwarded" not in x]
+        _same((_out(tmp, repo, "status", "--porcelain"), _read(repo, "keep.cfg"), said), ("", "again\n", [
+            "keep.cfg changed while git was at it, which no git status shows: look there first"]), "from %s, all put back: a "
+              "file that a mark hides and somebody wrote is named, and nothing else" % on)
+
+
 def group_settle_gone(tmp):
     """after-merge.py settle where git lists a worktree whose folder is not there: it holds its branch for ever, so the line
     says how to end that, as printed, for one that was deleted and for one that was moved, locked or not."""
@@ -7988,9 +8056,9 @@ def _at(commit):
     return _checked("api at origin/main @ " + commit)
 
 
-def _run(commit, kind="scan", unit=None, mode="scan", scope=(), base=None, folder="another", **more):
+def _run(commit, kind="scan", unit=None, mode="scan", scope=(), base=None, folder="another", verified=True, **more):
     return json.dumps({"seq": 1, "kind": kind, "unit": unit, "scan": commit and dict(
-        more, folder=folder, commit=commit, mode=mode, scope=list(scope), base=base)})
+        more, folder=folder, commit=commit, mode=mode, scope=list(scope), base=base, verified=verified)})
 
 
 def group_next(tmp):
@@ -8050,7 +8118,21 @@ def group_next(tmp):
             ("a whole scan by its newer name counts, on the default branch too", _run(impl, mode="scan.full", base=impl), "run"),
             ("one of part does not", _run(impl, unit="PRD-12-3", mode="scan.full", scope=["src"]), "unknown"),
             ("a change scan by its newer name is one", _run(t.review, unit="PRD-12-4", mode="scan.changes", base=impl), "not-run"),
-            ("and one of a kind not known here leaves it unknown", _run(impl, unit="PRD-12-3", mode="scan.new"), "unknown")):
+            ("and one of a kind not known here leaves it unknown", _run(impl, unit="PRD-12-3", mode="scan.new"), "unknown"),
+            ("a scan of one commit read that commit alone, the branch's last or not",
+             _run(t.review, "import", "PRD-12-3", "scan.commit", base=before), "unknown"),
+            ("by its older name too", _run(t.review, "import", "PRD-12-3", "commit", base=before), "unknown"),
+            ("and by a path, for no unit", _run(t.review, "import", None, "scan.commit", base=before), "unknown"),
+            ("one of older code is none", _run(before, "import", "PRD-12-3", "scan.commit", base=before), "not-run"),
+            ("a change scan of one folder leaves it unknown", _run(t.review, unit="PRD-12-3", mode="scan.changes", scope=["docs"],
+                                                                    base=before), "unknown"),
+            ("one with the whole for its scope does not", _run(t.review, unit="PRD-12-3", mode="scan.changes", scope=["./"],
+                                                               base=before), "run"),
+            ("nor does one of a folder where its base holds the work", _run(t.review, unit="PRD-12-4", mode="scan.changes",
+                                                                            scope=["docs"], base=impl), "not-run"),
+            ("an unverified scan leaves it unknown, a whole one", _run(impl, mode="scan.full", verified=False), "unknown"),
+            ("and a change scan", _run(t.review, unit="PRD-12-3", mode="scan.changes", base=before, verified=False), "unknown"),
+            ("one that did not reach each file still counts", _run(impl, mode="scan.full", complete=False), "run")):
         check(nxt(more={runs: run, "security/api/runs/old.json/x": "a folder is no record"})[1] == want, name)
     same = "20261210T090000Z-0123abc"
     for name, run, want in (
@@ -9121,7 +9203,7 @@ GROUPS = (group_settle_folders, group_settle, group_settle_random, group_report_
           group_check_partial, group_check_records, group_check_folders, group_check_specs, group_check_unhosted,
           group_check_reached, group_check_no_pull_request, group_check_reused_name, group_check_replaced, group_gitlab,
           group_check_fallback, group_settle_unread, group_secrets, group_settle_held, group_settle_gone,
-          group_settle_broken, group_settle_unpushed, group_english, group_fetches, group_foreign_refs,
+          group_settle_broken, group_settle_meanwhile, group_settle_unpushed, group_english, group_fetches, group_foreign_refs,
           group_settle_trouble, group_settle_specs, group_pointers, group_prune, group_next, group_waits,
           group_next_merges, group_selftest)
 AT_MOST = 4  # groups side by side: each runs git by the hundred
