@@ -820,7 +820,7 @@ interview, which reads the basis as it then stands. Last come
 the decisions and assumptions whose text names a changed id. Every slice numbers its own decisions
 from 1, so a bare `[CD#3]` in another slice's register is that slice's own and never matches: only
 one written with this slice's key does, there and in the sweep below. Requirement and defect ids are
-the parent's, and match in every slice under it, bare or with the parent's key or this slice's. The
+the parent's, and match in every slice under it, bare, or with the parent's key or that of any slice under it. The
 one bare decision id that does match is in the `prerequisite` of a grounding finding, which always
 names another BRD's decision: where that finding's BRD declares this slice in `depends-on:`, it is
 named for you, since the id does not say whose decision it is. A dependent whose
