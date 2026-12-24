@@ -83,10 +83,16 @@ that holds:
 
 1. **A draft** — the folder's copy carries no `upstreams:` in its frontmatter. The stamp is the run's
    last write to it, and `/create-prd`'s, `/specify`'s, `/update-spec`'s and `/design`'s first write over an
-   earlier copy leaves that block out, so a rewrite that stopped half way is a draft too. One copy without it is no draft, since it was
-   written before the record existed: the default branch's
-   (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3.2, *Worktree matches the ref*), or HEAD's of a
-   document the default branch holds too.
+   earlier copy leaves that block out, so a rewrite that stopped half way is a draft too. A copy without it is no draft where it was
+   written before the record existed or was handed off as it stands, which is one of these:
+   - the default branch's, now (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3.2, *Worktree
+     matches the ref*) or at an earlier commit, by the read below with that branch's ref in place of
+     `--remotes=origin`, which then prints `held`;
+   - HEAD's, of a document whose copy on the default branch carries none either;
+   - one that a branch of the document's own handoff prefix (`prd/`, `spec/`, `design/`), local or on
+     `origin`, holds as it stands, by the same test against that branch: a handoff follows the stamp,
+     and the commands a stop prints to rename an old file commit it there, so `require-on-main` names
+     that branch and its pull request.
 2. **Finished, not handed off** — the folder holds the document, the specs tree is a git repository, and
    no ref of `origin` holds the document as it stands on disk, or, where it has no `origin`, no local
    branch does: it was never committed, its commit was never pushed, or it was

@@ -199,15 +199,15 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
 
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: prd`; a stop it makes ends the run here.
 
-5. **Gate `prd.md` on main.** **First, a draft PRD**: on a specs tree that is a git repository, where
-   the resolved folder's `prd.md` carries no `upstreams:` in its frontmatter, read it by
+5. **Gate `prd.md` on main.** **First, a draft PRD**: on a specs tree that is a git repository whose
+   `<default-ref>` exists, where the resolved folder's `prd.md` carries no `upstreams:` in its frontmatter, read it by
    `workflows-core:epic-picker`'s *Finished, or a draft* test (`Skill(skill: "workflows-core:reference", args: "epic-picker")`).
    Where it is a draft, do not execute the gate, whose stops name the commands that land the file, and
    stop with neither `PRD_PROPOSAL_PRD_NOT_HANDED_OFF` form below but this one:
 
    ```
-   PRD_PROPOSAL_PRD_NOT_HANDED_OFF: <path>/prd.md carries no lineage record: a /create-prd run stopped before it finished the file, or a person or a release before 3.72.0 wrote it. This run read none of it and priced nothing.
-     Do not land what a stopped run left: start it again with '/product-workflows:create-prd <KEY>', which goes on from the ids of a PRD the default branch holds, and merge its handoff, then re-run this command. Only a PRD you know to be finished is committed and merged as it stands. Ignored, every /prd-proposal run on this folder stops here until a finished prd.md is on <default>.
+   PRD_PROPOSAL_PRD_NOT_HANDED_OFF: <path>/prd.md carries no lineage record: a /create-prd run stopped before it finished the file, or a person or a product-workflows release before 3.72.0 wrote it. This run read none of it and priced nothing.
+     Do not land what a stopped run left: start it again with '/product-workflows:create-prd <KEY>', which goes on from the ids of a PRD the default branch holds, and merge its handoff, then re-run this command. Only a PRD you know to be finished is committed and merged as it stands, or taken through '/product-workflows:update-prd <KEY>', which asks and then hands it off; to keep the PRD <default> holds instead, where it holds one, move this copy out of the folder and restore that one. Ignored, every /prd-proposal run on this folder stops here while this copy stands.
    ```
 
    Otherwise execute `require-on-main`
