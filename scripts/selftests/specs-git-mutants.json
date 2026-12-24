@@ -5451,7 +5451,7 @@
     "id": "rr_ignored_elsewhere_unnamed",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    blocks = dirty & moves | set(ignored(host, root, sorted(moves)))  # each move refuses an ignored file in its way too",
+    "old": "    blocks = dirty & moves | set(ignored(host, root, sorted(moves - {path})))  # each move refuses an ignored file in its way too",
     "new": "    blocks = dirty & moves",
     "fails": "rr_ignored_elsewhere_named:"
   },

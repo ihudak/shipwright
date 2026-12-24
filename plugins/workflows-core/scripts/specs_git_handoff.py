@@ -284,9 +284,9 @@ def _names(host, root, *args):
     return set(host.sb.nul_list(host.sb.git(root, *args)))
 
 
-def _blocking(host, root, default, ref, remote, mode):
+def _blocking(host, root, default, ref, remote, mode, path):
     """§3.3 row C′'s dirt: the paths dirty here -- a change to a tracked one against HEAD, staged or not, and an
-    untracked one, one an ignore rule hides among them; in session-branch mode not the session files, which the repair lifts -- that
+    untracked one, one an ignore rule hides among them save the gated <path>, which the rows read for themselves; in session-branch mode not the session files, which the repair lifts -- that
     the switch to <default> or the pull --ff-only after it changes: those git refuses to carry, or the pull to
     overwrite. A path a filter driver applies to that no read could tell was changed is not counted, unless what is staged
     there differs from HEAD: git, which runs the filter, refuses a changed one. Read from SPECS_PATH (--relative), sorted."""
@@ -299,7 +299,7 @@ def _blocking(host, root, default, ref, remote, mode):
     moves = _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", "HEAD", target)
     if remote == "origin" and target != ref:
         moves |= _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", target, ref)
-    blocks = dirty & moves | set(ignored(host, root, sorted(moves)))  # each move refuses an ignored file in its way too
+    blocks = dirty & moves | set(ignored(host, root, sorted(moves - {path})))  # each move refuses an ignored file in its way too
     return sorted(p for p in blocks if mode != "on" or not host.sb.classify(p))
 
 
@@ -767,7 +767,7 @@ def _on_ref(ctx):
         return done("B", on_main="pass_amending", shown=[lines.fill(tid, values)], branch=ctx.head)
     on_default = ctx.head == ctx.default
     gated = _dirty(ctx)
-    files = _blocking(host, root, ctx.default, ref, ctx.remote, _mode(ctx)[0])
+    files = _blocking(host, root, ctx.default, ref, ctx.remote, _mode(ctx)[0], path)
     if gated and not on_default and path not in files:
         files.append(path)
     if files:  # C′
@@ -843,7 +843,7 @@ def _repair(ctx):
     cap ended or that failed with the local <default> holding no commit <default-ref> lacks, row C's stop with no
     re-test, its finding rom.finding.c.refused or .pull naming git's line, the copies §2.2 names first where git refused
     (ctx.copies); otherwise -- a pull failed, its cap aside, with the local <default> holding commits <default-ref>
-    lacks among them -- the re-test (_again), its row returned, repair made where it does not stop and failed where it
+    lacks, or refused over a file of the work tree (_blocking), among them -- the re-test (_again), its row returned, repair made where it does not stop and failed where it
     does -- row G's, its Fix: the re-run clause alone, where a read of the re-test raises (a partial clone's that fails
     is its own row G, _unread). Each line a lift, its commit or a put-back that could not run printed
     (rom.repair.session-not-run) opens print; every stop after a switch off another branch says so in its Not done
@@ -871,6 +871,8 @@ def _repair(ctx):
     why = _moves(ctx)
     if why is not None and why[0] == "diverged":  # no fast-forward can bring <default> level: the re-test names it
         why = None
+    if why is not None and why[0] == "pull" and why[2] and _blocking(host, ctx.root, ctx.default, ctx.ref, ctx.remote, _mode(ctx)[0], ctx.path):
+        why = None  # its fetch brought <default-ref> up to date: the re-test names the file in the way, on row C′
     if why is not None:
         stage, line, refused = why
         if refused:

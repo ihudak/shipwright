@@ -19185,18 +19185,16 @@ def selftest(groups=None):
             o.git("push", "-q", "origin", "main")
             r.write(".git/info/exclude", "local.txt\n")
             r.write("notes/local.txt", "mine\n")
-            stood = gate(env, "--started", s)
-            os.unlink(os.path.join(r.path, "notes/local.txt"))
-            q = gate(env, "--started", s)
-            r.write("notes/local.txt", "mine\n")
+            q = gate(env, "--started", s)  # origin's file is not known here yet, so the repair is offered
             got = shell(on(q, "1"), env)
-            say("rr_ignored_elsewhere_named: an ignored file where origin's main adds one, at the gate: row C′ names it, with its "
-                "commit, and offers no repair", (stood.get("row") == "C′" and stood.get("files") == ["notes/local.txt"]
-                and stood.get("ask") is None and any(" add -f -- " in c and "notes/local.txt" in c for c in stood.get("remedy") or []),
-                repr(stood)))
-            say("rr_ignored_elsewhere: one written after the question: the repair's pull refuses it, its "
-                "finding naming the file, whose content stands", (question(q) and got.get("repair") == "failed"
-                and stands_at(r, "notes/local.txt") == "mine\n" and "notes/local.txt" in str(got.get("finding")), repr((q.get("row"), got))))
+            say("rr_ignored_elsewhere: an ignored file in the way of a commit the repair's own fetch brought: the pull is refused, "
+                "the file's content stands, and the re-test names it on row C′", (question(q) and got.get("row") == "C′"
+                and got.get("files") == ["notes/local.txt"] and got.get("repair") == "failed"
+                and stands_at(r, "notes/local.txt") == "mine\n", repr((q.get("row"), got))))
+            stood = gate(env)
+            say("rr_ignored_elsewhere_named: known here, row C′ names it at the gate, with the commands that take it, and offers no "
+                "repair", (stood.get("row") == "C′" and stood.get("files") == ["notes/local.txt"] and stood.get("ask") is None
+                and any(" add -f -- " in c and "notes/local.txt" in c for c in stood.get("remedy") or []), repr(stood)))
 
         case("rr_ignored_elsewhere", ignored_elsewhere)
 
