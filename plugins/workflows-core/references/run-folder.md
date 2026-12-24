@@ -242,7 +242,7 @@ Where the run folder is unavailable, or the run did not resume: skip it.
 On every stop the command takes after `open-run` — a refusal, a `NEEDS HUMAN`, the user ending the run, a stop `run-effect` asked for — save the taken-over stop (§2):
 
 1. `log <folder> 'stop <CODE>'`, `<CODE>` being the stop's code. A stop with no code logs `stop: <the first line of its message>`, or `stop: ended by the user` where the user ended the run.
-2. After the command's own stop message, print `Run folder kept: <folder> — run <command> again to resume.`, `<command>` being the command and its address as the user types it (`/product-workflows:prd-ground MWC-001-01`). On a stop the command names as one a resume meets again — its own message says to start over — print `Run folder kept: <folder> — resuming it meets this stop again; run <command> again and choose Start over.` instead.
+2. After the command's own stop message, print `Run folder kept: <folder> — run <command> again to resume.`, `<command>` being the command with its arguments as the user typed them (`/product-workflows:prd-ground MWC-001-01 --repos api,web`). On a stop the command names as one a resume meets again — its own message says to start over — print `Run folder kept: <folder> — resuming it meets this stop again; run <command> again and choose Start over.` instead.
 
 An exit 9 from step 1 makes this the taken-over stop: print that instead, and no line. The folder is kept, so running the same command again finds it and offers to resume. Where the run folder is unavailable: print nothing.
 
