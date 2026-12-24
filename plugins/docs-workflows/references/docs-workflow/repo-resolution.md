@@ -118,7 +118,7 @@ Keeping resolution free of policy is what lets every command named at the head o
 
 ## 7. The folders of `$REPOS_PATH`
 
-`$REPOS_PATH` names the folder clones lie in, or several, joined by `:` as `$PATH` joins its own; unset or empty, it is `/workspace`. A list is the name of no directory, so a command handed one whole finds no clone in it and takes every clone to lie outside it. These two programs read it, one folder or several, for every command named at the head of this file; `/document` and `/release-notes` read the same list in the loop that builds their slug→clone map. Each takes the value as one argument, `"${REPOS_PATH:-/workspace}"`, double-quoted, which the shell expands, splits it at `:` and drops an empty entry; a value that is left with none, `:` alone among them, names no folder, as an unset one names none, and is `/workspace` too.
+`$REPOS_PATH` names the folder clones lie in, or several, joined by `:` as `PATH` joins its own; unset or empty, it is `/workspace`. A list is the name of no directory, so a command handed one whole finds no clone in it and takes every clone to lie outside it. These two programs read it, one folder or several, for every command named at the head of this file; `/document` and `/release-notes` read the same list in the loop that builds their slug→clone map. Each takes the value as one argument, `"${REPOS_PATH:-/workspace}"`, double-quoted, which the shell expands, splits it at `:` and drops an empty entry; a value that is left with none, `:` alone among them, names no folder, as an unset one names none, and is `/workspace` too.
 
 **The place test** prints where `<path>` lies against every folder, each path resolved: `inside` where it lies under one, else `equal` where it is one, else `outside`. An empty path is no answer: it exits 2, printing nothing.
 
@@ -156,6 +156,6 @@ print(json.dumps({"clones": [d for d in C if best[os.path.realpath(d)] == d], "u
 
 **Each path, and each name taken from one, is data**: a run shows it as `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §2 writes a free-text value, so that it opens no line of its own.
 
-**Two clones can share a directory name**, one in each of two folders. Wherever a run shows a clone by its name, it shows the path beside a name two of them share, and an answer that names only that name is asked again, for the path. **Where a run matches a repository by its `origin` and two clones answer**, it takes the first in the listing's order, as `$PATH` gives the first of two programs.
+**Two clones can share a directory name**, one in each of two folders. Wherever a run shows a clone by its name, it shows the path beside a name two of them share, and an answer that names only that name is asked again, for the path. **Where a run matches a repository by its `origin` and two clones answer**, it takes the first in the listing's order, as `PATH` gives the first of two programs.
 
 **A program that does not answer in the form above**, `python3` missing among the causes, has found nothing out, never `outside` or no clone. A command that has a stop for a `python3` that gives no answer takes it; any other says so and asks for the path, as where it found nothing.
