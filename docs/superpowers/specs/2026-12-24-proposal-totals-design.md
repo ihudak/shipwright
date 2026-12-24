@@ -1,6 +1,6 @@
 # The BRD price proposal: totals that add up and promises that hold
 
-Date: 2026-12-24, revision 3, after two looks by a design reviewer. Status: **draft, for the maintainer's approval.** The first half is for the decision; the annex holds the exact rules for the builders.
+Date: 2026-12-24, revision 3, after two looks by a design reviewer. Status: **approved by the maintainer on 2026-12-24, its three questions as recommended; built in `product-workflows` 3.113.0.** Where the two differ, `proposal-format.md` stands. The first half is for the decision; the annex holds the exact rules for the builders.
 
 ## In short
 
