@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.61.1] — 2026-12-24
+## [1.61.2] — 2026-12-24
 
 Pages only; no run changes. Needs nothing from the other plugins' releases.
 
@@ -13,6 +13,14 @@ Pages only; no run changes. Needs nothing from the other plugins' releases.
 
 - The pages of `/document` and `/release-notes` say in which form a conformance record has to give its date, `YYYY-MM-DD`, to be read (review of the shared files).
 - The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
+
+## [1.61.1] — 2026-12-24
+
+Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **The self-tests of `drift-compare.py`, `key-discovery.py` and `git-read.py` can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while a test deleted or copied the repository. The self-tests' git no longer starts that clean-up; nor does the self-test of `backlog-lines.py` or `tree-snapshot.py`.
 
 ## [1.61.0] — 2026-12-24
 

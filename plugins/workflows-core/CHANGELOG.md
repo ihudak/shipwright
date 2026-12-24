@@ -35,6 +35,14 @@ Update `dev-workflows`, `product-workflows` and `security-workflows` with this r
 - An ADR without an `id:` has one name everywhere: the `ADR-0004` that opens its file's name, else the whole name (P11-10).
 - The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
 
+## [1.135.2] — 2026-12-24
+
+Self-tests alone; no command changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **The self-tests of `git-read.py` and `specs-git.py` can no longer fail at random.** On a recent git, 2.56 among them, a commit, a fetch or a push leaves git's own clean-up running for a moment beside the test. Its lock file could disappear while a test copied the repository, or between the two listings that show that a call wrote nothing. The self-tests' git no longer starts that clean-up; nor does the self-test of `forge.py`, `lineage.py`, `run-folder.py`, `session-branch.py`, `sibling-epics.py`, `tree-snapshot.py` or `weakness-classes.py`.
+
 ## [1.135.1] — 2026-12-24
 
 On its own; nothing breaks where one side lags.

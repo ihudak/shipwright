@@ -1988,7 +1988,7 @@ def _partial(r, tmp, name, flt, *flags):
     """A clone of r's repository that fetches what flt leaves out only when a plain read asks for it."""
     for key in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
         r.run("config", key, "true")
-    r.run("clone", "-q", f"--filter={flt}", *flags, "file://" + r.root, os.path.join(tmp, name))
+    r.run("clone", "-q", "-c", "maintenance.auto=false", f"--filter={flt}", *flags, "file://" + r.root, os.path.join(tmp, name))
     return os.path.join(tmp, name)
 
 

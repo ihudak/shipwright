@@ -492,7 +492,7 @@ def selftest():
 
     def init(tmp):
         git(tmp, "init", "-q")
-        for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false")):
+        for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false"), ("maintenance.auto", "false")):
             git(tmp, "config", k, v)
 
     def commit(tmp, files, message):

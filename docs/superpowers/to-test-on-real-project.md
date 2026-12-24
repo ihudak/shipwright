@@ -743,7 +743,7 @@ None of these was run live. The calls were run on scratch repositories, each fro
 - **PRETTIER-ALWAYS — a page under `proseWrap: always`.** Setup: a drafted page with two claims' markers, one in a quote, formatted twice. Run `/docs-verify <unit-id>` and leave one claim open. Expect: both claims listed; the unit stays `drafted`, `claims-unresolved` naming the open one's line.
 - **CONFLICT-BY-HAND — step 8's advice at a real conflict.** Setup: WHATSNEW-TWO-BRANCHES above. Expect now: git stops at the merge; step 8 followed, the unit reads `drafted`, with the `# out of stale` line kept.
 
-## The full review's first wave — `workflows-core` 1.136.0, `product-workflows` 3.109.0, `dev-workflows` 4.78.0, `security-workflows` 0.13.33, `prose-style` 0.9.0, `acli` 0.1.7
+## The full review's first wave — `workflows-core` 1.136.0, `product-workflows` 3.109.0, `dev-workflows` 4.78.0, `security-workflows` 0.13.34, `prose-style` 0.9.0, `acli` 0.1.7
 
 Install all of them together. No item below has been run. Why it needs a live run: the scripts are held by their self-tests, and each command line was taken from its text and run on scratch repositories, but no agent followed the new texts, and nothing ran on macOS. The finding each item proves stands in brackets; `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` lists them.
 

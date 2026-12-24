@@ -1780,7 +1780,7 @@ def _fixture_env():
 
 def _g(repo, *args, data=None):
     """git in a fixture repository; its stdout, stripped."""
-    r = subprocess.run(["git", "-C", repo] + list(args), input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    r = subprocess.run(["git", "-C", repo, "-c", "maintenance.auto=false"] + list(args), input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                        env=_fixture_env())
     assert r.returncode == 0, (args, r.stderr)
     return r.stdout.decode("utf-8").strip()

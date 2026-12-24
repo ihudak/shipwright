@@ -675,7 +675,7 @@ def _run_git(cwd, *args):
     env = dict(os.environ)
     env.update(SELFTEST_GIT_ENV)
     return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid",
-                           "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", *args],
+                           "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", *args],
                           cwd=cwd, check=True, capture_output=True, env=env).stdout.decode().strip()
 
 

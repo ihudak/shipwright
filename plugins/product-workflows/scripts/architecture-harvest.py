@@ -1067,7 +1067,7 @@ def lab_partial(source, tmp):
     clones, left = [], os.path.join(tmp, "fetched")
     for name in ("full", "blob:none", "tree:0"):
         folder = os.path.join(tmp, "clone-" + name.replace(":", "-"))
-        _plain(tmp, "clone", "-q", "--no-checkout", *(["--filter=" + name] if ":" in name else []), "file://" + os.path.realpath(source), folder, check=True)
+        _plain(tmp, "clone", "-q", "--no-checkout", "-c", "maintenance.auto=false", *(["--filter=" + name] if ":" in name else []), "file://" + os.path.realpath(source), folder, check=True)
         _plain(folder, "config", "remote.origin.uploadpack", "echo x >> '%s'; false" % left)
         _plain(folder, "config", "protocol.file.allow", "always")
         clones.append((name, folder))
@@ -1118,6 +1118,7 @@ def selftest():
         git(tmp, "config", "user.email", "t@example.invalid")
         git(tmp, "config", "user.name", "t")
         git(tmp, "config", "commit.gpgsign", "false")
+        git(tmp, "config", "maintenance.auto", "false")
 
     def commit(tmp, files, message):
         for rel, body in files.items():
@@ -1670,7 +1671,7 @@ def selftest():
         os.makedirs(repo2)
         init(repo2)
         commit(repo2, {KB + "/a.md": "a\n", "only-there.md": "x\n"}, "a")
-        git(repo2, "branch", "kb/a")
+        git(repo2, "branch", "-m", "kb/a")  # no branch is left of the name git gave the first: main, by Apple's git
         git(repo2, "checkout", "-q", "--orphan", "main")
         git(repo2, "rm", "-q", "-f", "only-there.md")
         commit(repo2, {}, "squash of a")

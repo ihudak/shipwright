@@ -3570,9 +3570,9 @@ def _served(tmp, name, *steps):
 
 def _cloned(source, name, *how):
     """A clone of `source` beside it, by the git protocol, a file:// path its origin, so that --filter and --depth
-    hold."""
+    hold. No fetch in it starts git's own clean-up, which would run on beside the case."""
     top = os.path.join(os.path.dirname(source), name)
-    _fx(os.path.dirname(source), "clone", "-q", *how, "file://" + source, top)
+    _fx(os.path.dirname(source), "clone", "-q", "-c", "maintenance.auto=false", *how, "file://" + source, top)
     return top
 
 
@@ -6977,7 +6977,7 @@ def planted(folder):
         _docs(folder, {path: then for path, (then, _) in PLANTED_CODE.items()}, "seed")
         ref = _now(seed)
         _now(seed, dict(PLANTED_NEW, **{path: then.replace(*change) for path, (then, change) in PLANTED_CODE.items()}))
-        _fx(folder, "clone", "-q", "--bare", seed, bare)
+        _fx(folder, "clone", "-q", "--bare", "-c", "maintenance.auto=false", seed, bare)
         shutil.rmtree(seed)
         _fx(folder, "clone", "-q", bare, app)
         files, right, units = {}, {}, []
