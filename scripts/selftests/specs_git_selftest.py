@@ -20758,6 +20758,7 @@ def selftest(groups=None):
                     (bc_ok(got, [text], ([lift] if fields else []) + [merge], v,
                            lead=[switched_line()], switched=OWN)[0] and r.git("rev-parse", "HEAD") == mine, repr(got)))
             r, env, s, tip = world_("apart-midrun", mine=True)
+            time.sleep(1.1)  # HEAD left that branch just now: in the second the run starts, that reads as its own leave
             seed(env, "/feedback", branch=OWN, keys=[])
             got = shell(on(bc(env, "--started", s, "--prefix", "spec"), "1"), env)
             v = V(r, OWN)
