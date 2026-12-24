@@ -82,8 +82,8 @@ This test reads a document its command stamps with a lineage record
 that holds:
 
 1. **A draft** — the folder's copy carries no `upstreams:` in its frontmatter. The stamp is the run's
-   last write to it, and `/specify`'s and `/design`'s first write over an earlier copy leaves that block
-   out, so a rewrite that stopped half way is a draft too. One copy without it is no draft, since it was
+   last write to it, and `/specify`'s, `/update-spec`'s and `/design`'s first write over an earlier copy
+   leaves that block out, so a rewrite that stopped half way is a draft too. One copy without it is no draft, since it was
    written before the record existed: the default branch's
    (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3.2, *Worktree matches the ref*), or HEAD's of a
    document the default branch holds too.
@@ -111,7 +111,9 @@ presence decides.
 **The second answer leaves only the handoff.** The stamp comes before the handoff's question, which can
 wait for hours, and a push can be refused after it. So the row is ◐ and says *finished, not handed off*,
 and the next run on it offers that handoff and recommends no rewrite. A handoff the user declined, to
-handle git themselves, reads the same until they push it, or, where there is no `origin`, commit it.
+handle git themselves, reads the same until they push it, or, where there is no `origin`, commit it. So
+does a document another command (`/design`, `/implement`, `/conformance`) has written notes into since
+and not landed; a handoff made here lands those notes with it.
 
 **An Epic this run has finished** — its handoff offered, whatever the answer, in a command that has a
 *Next Epic* loop — is ● whatever the checkout holds, since the branch the next Epic's handoff cuts can take

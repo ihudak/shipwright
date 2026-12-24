@@ -87,8 +87,9 @@ command takes it.
 
 **Put every text you pass in single quotes, never double**: a comment, a summary, a JQL query. Inside
 double quotes the shell runs what stands between backticks or in `$(…)` and drops a `$word`, and the
-result is posted at once. Write a `'` in the text as `'\''`. A longer comment goes into a file, written
-through a quoted here-document (`<<'EOF'`), and is passed with `--body-file`. The examples below use
+result is posted at once. Write a `'` in the text as `'\''`. A longer comment goes into a file
+written with the Write tool, never through a here-document, which a line of the text can end, and is
+passed with `--body-file`. The examples below use
 double quotes only where the text holds none of these.
 
 ## Work Items

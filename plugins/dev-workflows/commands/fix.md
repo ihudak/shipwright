@@ -225,7 +225,7 @@ Keep its report in the run's `test_report` file. A first line `Bugs: unreadable 
 
 ## Phase 6 — Review
 
-**Strip every probe first.** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' grep --untracked -n -F -e '[DEBUG-' -- <each file the change touches>`, `--untracked` since the plain search leaves out a new file; exit `1` finds none, and any other but `0` is a search that failed, so read those files instead; strip each tagged line (`${CLAUDE_PLUGIN_ROOT}/references/bug-diagnosis.md` step 3's cleanup gate) before the diff is captured.
+**Strip every probe first.** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' grep --untracked -n -F -e '[DEBUG-' -- <each file the change touches>`, each path single-quoted, each `'` it holds written `'\''`, since a `$` in a file's name expands without them, `--untracked` since the plain search leaves out a new file; exit `1` finds none, and any other but `0` is a search that failed, so read those files instead; strip each tagged line (`${CLAUDE_PLUGIN_ROOT}/references/bug-diagnosis.md` step 3's cleanup gate) before the diff is captured.
 
 **Capture the review diff** into the run's `diff` file, from `<repo>`, with **the review-diff capture**, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/review-diff.py"` (`${CLAUDE_PLUGIN_ROOT}/references/context-management.md`, *The review-diff capture*). Where it exits other than `0` it captured nothing: show its error and stop, as `Diff: unreadable` does (below), dispatching nothing on it. The same holds each time this command captures the `diff` file.
 

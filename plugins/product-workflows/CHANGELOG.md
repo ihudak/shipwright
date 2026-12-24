@@ -16,6 +16,7 @@ Install with `workflows-core` 1.136.0. Beside an older one nothing stops, but th
 - **SECURITY: `/brd-interview` and `/brd-intake` quote each question number an agent gives them.** One that held `$(…)` ran (review of P4).
 - **SECURITY: `/brd-package`'s delivery note never holds a password or token from your repository's address.** It gives an address only where a stranger could open it; otherwise the run tells you so (P5-5).
 - **SECURITY: no document can end the shell text in which a run saves an answer, a finding or an agent's result.** `/prd-ground` and its agents used a fixed word that a line of a requirement or of scanned code could hold, and the lines after it ran as commands. The end mark is now random (HEREDOC).
+- **SECURITY: `/idea` and `/create-ard` check the branch or commit an agent says it read before a command names it**, and say so where they recorded none (final review).
 
 ### Changed
 
@@ -38,6 +39,7 @@ Install with `workflows-core` 1.136.0. Beside an older one nothing stops, but th
 - **`/idea` never overwrites the copy of one source with another file of the same name.** It refreshes a copy only where it can tell whose it is; otherwise it adds the new text beside it and names the older copy as possibly out of date (P7-5).
 - **`/update-prd <KEY> "what should change"` works.** Without that text, and with no notes and nothing changed above the PRD, the run asks. Its confirmation names every word it did not take as your request (P7-11).
 - `/promote-decisions` tells the architect every place where an ADR's status stands: its file, its catalog entry and its row in the ADR table. An ADR that was merged while it still said *proposed* is named on each run until somebody decides it (P11-1, P11-5).
+- **A specification that a stopped `/update-spec` left half revised shows as a draft**, never as one whose handoff alone is left, so `/specify` does not offer to land it unreviewed (final review).
 
 ### Fixed
 

@@ -14,6 +14,7 @@ Update `dev-workflows`, `product-workflows` and `security-workflows` with this r
 - **SECURITY: no document can end the shell text in which a run saves an answer or an agent's result.** The end mark was a fixed word, so a line of a customer's requirement, a file an agent reads or a scanned source could end the text, and the shell ran the lines after it. `run-folder.py` now draws a random mark for each session. A run you stopped before the update resumes as before (HEREDOC).
 - **SECURITY: a date or a time in a `/conformance` or an implementation record is checked before a command uses it.** One that held `$(…)` ran. A conformance record whose date is not in the form `YYYY-MM-DD` is named as malformed (D4-5).
 - **SECURITY: the text of the pull request that `/init-architecture`, `/promote-decisions` or `/apply-decisions` opens is written with the Write tool**, never in a shell text that one of its lines could end (HEREDOC).
+- **SECURITY: the shared rule for recording what a scan read quotes the agent's ref and checks it first** (final review).
 
 ### Changed
 

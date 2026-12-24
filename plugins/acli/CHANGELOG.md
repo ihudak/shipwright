@@ -5,6 +5,7 @@
 ### Security
 
 - **SECURITY: the skill passes every text in single quotes.** Backticks or `$(…)` in a comment could run as a command, and a `$word` was lost (Q1-31).
+- **SECURITY: a longer comment is written to its file with the Write tool.** A line of the comment could end the shell text that wrote it, and the lines after it ran (final review).
 
 ### Fixed
 

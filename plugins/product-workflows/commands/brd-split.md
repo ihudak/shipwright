@@ -1891,12 +1891,13 @@ On *Ground now*, record the commit Phase 6's handoff pushed — `git -C "$SPECS_
    whitespace is refused and asked for again**, naming why — the Skill tool's `args` are split on
    whitespace, so such a path would reach the child as two tokens. Then build the slug→clone map and put the repository question exactly as
    that file's Phase 1 steps 1–4 build and put them — its
-   candidate list, its two arrays and its zero-match escalation — once for every child chosen:
+   candidate list, its arrays, *Which of them* and its zero-match escalation — once for every child chosen:
    they are slices of one root, ground against the same code. **Borrowed into this run, every
    *Cancel* these carry means *Stop here — ground later by hand*** — never "end the run before
    anything is written", which here would end a run whose allocation is complete as a stop, taking
    only the refusal tail (*Ending early*) and skipping Phase 8's maintenance and resume pointer. A clone named
-   through *Specify a different absolute path for this repo* is carried as that absolute path, which
+   through *Specify a different absolute path for this repo*, or chosen at *Which of them*, is carried as
+   its absolute path, which
    `--repos` takes as it takes a slug. Then print that phase's cost
    statement once per chosen child — its N that child's inventory claims, its M that child's
    findings on file, K the count just named, and its F, and whether its frame-set clause stands,
