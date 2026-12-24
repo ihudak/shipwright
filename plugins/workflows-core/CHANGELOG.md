@@ -5,6 +5,45 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.144.0] — 2026-12-24
+
+Known defects, batch K7. With `dev-workflows` 4.79.1, `docs-workflows` 1.63.1 and `product-workflows` 3.111.1, which change one documentation page each or two; nothing breaks where one side lags. None of it has been run live.
+
+### Changed
+
+- **A run that stands on its own open branch sees what was pushed to it since.** The branch check asks `origin` for that branch too, once a run, and brings yours up to `origin`'s copy where a fast-forward does it. It says so in one line and asks nothing. Until now the run worked on the older document, and its push was refused at the end. Where each copy holds commits the other lacks, or git would write over a file of yours, the run stops before its work and names what to do; where `origin` does not answer, it goes on from yours and says so. It asks first only where another command of the session is open on that branch. A re-run waits one connection longer, about 2 seconds, or two in a partial clone.
+- **A command that ends while another one you typed later is still open there moves nothing under it.** It commits its session files, pulls nothing and pushes nothing, and its `Specs repo:` line names the open command. The commit goes out with the next push of that branch: the open command's own end, where it commits there too, or a later start. Where `origin` refused that branch before, the line says that nothing pushes it. Until now that end could bring a colleague's commits into the files under the open command. In session-branch mode the push goes to your session branch, as before.
+- **Looking up one section of `phase-handoff` reads that section and not the whole file.** The generated files name each section's lines, `scripts/reference-parts.py` keeps them right, and a lookup reads about 12,000 bytes for §3.2 where it read 271,000, or 500,000 outside the phase that runs the gate. A run that executes an entry point by hand still reads its file whole. The request says which it is: a second word names an entry point.
+
+### Fixed
+
+- **An open branch of the same document under a suffix is found although the plain name is free.** Where `spec/<KEY>-<slug>` was merged and is gone, and `spec/<KEY>-<slug>-2` is open, a run now asks about `-2`, and its handoff joins that pull request. It opened a second one beside it before. Past a free name only a branch counts that changed something under the document's folder and that `origin` still has, so somebody's `…-2025` is left alone. The handoff's line then says that it used the open branch, not that the plain name was taken.
+- **The branch check names a submodule its update leaves behind**, where `submodule.recurse` is set, with the command that brings it up. It ran without a word before. The run does not make that call itself, since git writes over an ignored file in the submodule there.
+
+## [1.143.0] — 2026-12-24
+
+With `product-workflows` 3.111.0, `dev-workflows` 4.79.0 and `security-workflows` 0.15.0: install the four together, on every machine that shares your specs repository. The ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave1.md` in the repository, where "review" and "design A" are explained too.
+
+### Changed
+
+- **An open question in a PRD is one `- [ ]` line in every profile.** Raising or settling one no longer makes later documents ask about a changed PRD. The first run that rewrites an older PRD's section makes them ask once (P7-15, question 13).
+- **A user story of a BRD slice's PRD carries a `Traces to:` line**, the check before the review names each requirement no such line accounts for, and the comparison of documents reads past the line (P7-1).
+- **A PRD, specification or design that waits on its own open branch is not taken for a half-written one**, however old it is. A half-written one committed over a finished one is (P7-3).
+- **A finding marked as about to change loses the mark also where the other BRD's customer has dropped or put off everything the naming decision was taken on**, unless that decision was taken with their word in view. Until now only the decision's release did that. Every rule that waits for it then waits no longer (review of the join).
+- **Ticking a follow-up says that its fix was committed, never that the defect is gone.** The follow-up rules and the format of the security register say who ticks one, and when a fix is asked for again (D4-1, S1-2, question 15).
+- The rules for the customer's agent ask for a review row only on the requirements a package puts for review, and never propose agreement to one that will not be built (design A).
+- The BRD route's next steps hold the PRD back while a customer's "no" is unsettled, and name `/create-prd` for a half-written PRD. The next steps after `/update-prd`, `/update-spec` and `/create-ard` name the run on each Epic concerned (P6-3, P7-3, P8-1).
+- The architecture references hold the rules behind the tests before the approvals, the packages those tests run with, and the numbering of ADRs (P11-2, P11-6, final review).
+- Where a unit's branch is found gone from the remote, the removed reference's commit is printed with the command that brings the branch back (review of the join).
+
+### Fixed
+
+- The grounding format says how the second check's result follows from the two verdicts (P3-1).
+- The fetches `/design` and `/specify` make for the other Epics delete no branch reference in your clone, and a branch the remote has deleted is passed over (review of the join).
+- The rules for branch names say that `/vuln` asks one question for all its CVEs and never adds a suffix (D5-14, D5-15).
+- `phase-handoff` says what the commands do with a half-written PRD, what `/create-prd` is made from on a BRD slice, which files never travel to the customer, and when `/brd-split` can give an empty slice a requirement (P7-1, P7-3, review of the join).
+- `components` and `document-lineage` name who confirms an ARD's components, and what an Epic is drafted from (P8-2, P8-26).
+
 ## [1.142.0] — 2026-12-24
 
 With `docs-workflows` 1.62.0, `dev-workflows` 4.78.4 and `product-workflows` 3.110.4; nothing stops where one side lags. From the full review of `docs-workflows`; the ids in brackets are those of `docs/superpowers/reviews/2026-12-24-full-review-wave2-docs.md` in the repository.

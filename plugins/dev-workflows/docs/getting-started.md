@@ -119,9 +119,10 @@ Once `design.md` is on the specs repo's default branch, start Claude Code inside
 
 It changes the repository it is run from. Run from the specs repository, a keyed run stops: that is no code repository. It reads the same Epic folder `/design` wrote into, and writes its own record there, as the directory layout on [Environment](reference/environment.md#directory-layout) shows.
 
-Before your first run, check five things:
+Before your first run, check six things:
 
 - **A session on Opus.** Unlike `/design`, which stops below Opus only on `SIGNIFICANT` or `HIGH-RISK` work, it asks on every run below Opus, before it reads anything, recommending you relaunch with `claude --model opus`. Going on anyway is recorded in the report and in the pull request.
+- **A large context window for the longer commands.** Run the longer commands in a session with a large context window, about 1M tokens: they do not fit one of 200K.
 - **A clean working tree.** Where the clone has uncommitted changes, it shows them and asks whether to stash your tracked changes (recommended), go on with them in the diff, or cancel.
 - **A test suite it can find.** It records a test baseline before it edits anything. Where it finds no test command, or no suite it ran gives a result, it asks before the first edit whether to name the command, skip tests for this run, giving a reason the report records, or cancel.
 - **`gh`, signed in, for the pull request**, as `/design`'s handoff needs it, here for the code repository's pull request. The commit is made without asking, unless its scan of the added lines finds a possible secret, and the push and the pull request sit behind one question. A repository on GitLab needs no `gh`: the push opens the merge request itself. Where neither can open one, the branch is still pushed and the run prints the title and a body file, for you to open it in the web UI.

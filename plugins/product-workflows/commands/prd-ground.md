@@ -2584,7 +2584,7 @@ nothing**, since nothing is built from it; what the same decision keeps or choos
 as any other. **Nor does another decision taken only on what they dropped or put off**: one taken on at least
 one requirement, by the headings, in that prerequisite's round records, of the question it answers and of
 each merged into it, or, where it answers none, by its `statement`, every one of which a `decided`
-`[CD#n]` of that register drops or puts off by its `statement`. Where a decision does determine the claim, set `horizon: will-change` and record
+`[CD#n]` of that register drops or puts off by its `statement` — save a `[CD#n]` that still reads `decided` beside a drop, since a drop supersedes what they had answered before it, so this one was given with it or after; and save a `[VD#n]` decided again since, a `Reopened` paragraph of it naming that `[CD#n]`. Each of those is judged as any other. Where a decision does determine the claim, set `horizon: will-change` and record
 `prerequisite: <the specific decision, by id and a one-line summary>` — on an on-file finding by
 superseding it (below), never in place — naming the decision itself,
 never merely the prerequisite BRD (`workflows-core:grounding-format` §5). **A class-4 `[DG#n]` is

@@ -38,8 +38,8 @@ recorded none, parked or marked so (stop_protecting) -- a restart, after which i
 the later run's own record protects it while that run stands (§3.5); one parked by a later start whose key set
 differs keeps it true; and it is false on a record whose protection a later start's question ended (specs-repo-git
 §3.5, *A pipeline command asks first*), or a re-run's or a continuation's before a move (*A re-run asks before it moves*), or
-the one row C's repair asks before its switch (phase-handoff §3.3's *Row C's repair*), or the one branch-check's switch
-asks before it moves (phase-handoff §6.2's *Switch*), or the one a handoff asks before its own move (phase-handoff
+the one row C's repair asks before its switch (phase-handoff §3.3's *Row C's repair*), or the one branch-check
+asks before its switch or its fast-forward of the run's own branch (phase-handoff §6.2), or the one a handoff asks before its own move (phase-handoff
 §2.2's *The move asks first*), which then holds ask_ended_by. park sets it by the two starts' key sets (the
 start passes protects), or false where a question's answer parks it, stop_protecting writes it false, unpark keeps it
 as it stands, a re-run of a parked record keeps it on the record it saves in its place, and a

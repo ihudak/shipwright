@@ -107,11 +107,11 @@ other byte of the file kept. It refuses, writing nothing: a value that is not on
 spellings the plugin's coverage-ledger-format reference, section 3, fixes, and unallocated always,
 since no command writes a row back to it on a slice's ledger, and the one that may on a root, an
 intake rewriting that ledger whole, never comes here; covered-by naming the ledger's own key, or
-deferred-to naming another, where its frontmatter carries key:; an id the ledger has no row for, an id
-named twice, a key that is not a [BR#n]; and a row whose disposition is not --expect (default
-unallocated). --expect is one whole value for every row the map names, so a map whose rows read
-different values is refused: /brd-reconcile, putting back a row its own recorded withdrawal rejected,
-makes one call per row, --expect the rejected value that withdrawal wrote and the map the value the
+deferred-to, or a rejected value citing a [CD#n], naming another, where its frontmatter carries
+key:; an id the ledger has no row for, an id named twice, a key that is not a [BR#n]; and a row
+whose disposition is not --expect (default unallocated). --expect is one whole value for every row
+the map names, so a map whose rows read different values is refused: /brd-reconcile, putting back a
+row its own recorded withdrawal rejected, makes one call per row, --expect the rejected value that withdrawal wrote and the map the value the
 row held before it. It writes covered-by naming any key but the ledger's own -- a sibling's on a
 slice's ledger -- and a rejected row's put-back must never write one, so that caller refuses
 covered-by itself before it calls. Prints {"written", "rows", "set", "before", "after"}: before and
@@ -923,6 +923,9 @@ def disposition(ledger_path, mapping, expect="unallocated"):
         if own and kind_of(value) == "deferred-to" and value != "deferred-to: " + own:
             raise InputRefused("the value for %s defers it to %s, not to the ledger's own key, %s"
                                % (rid, value[len("deferred-to: "):], own))
+        if own and value.startswith("rejected: ") and "/" in value and not value.startswith("rejected: " + own + "/"):
+            raise InputRefused("the value for %s cites a decision of %s, not under the ledger's own key, %s"
+                               % (rid, value[len("rejected: "):].split("/")[0], own))
     missing = sorted((r for r in mapping if r not in table.by_id), key=_num)
     if missing:
         raise InputRefused("the map names %s, which no row of the ledger holds" % ", ".join(missing))
@@ -1417,6 +1420,7 @@ def case_disposition_refuses_unallocated_a_bad_value_an_unknown_or_repeated_id(t
                           ({"[BR#1]": "covered-by:K-1-01"}, "not one of the six"),
                           ({"[BR#1]": "covered-by: K-1"}, "own key"),
                           ({"[BR#1]": "deferred-to: K-1-01"}, "not to the ledger's own key"),
+                          ({"[BR#1]": "rejected: K-1-02/[CD#3]"}, "not under the ledger's own key"),
                           ({"[BR#9]": "covered-here"}, "[BR#9]"),
                           ({"BR#1": "covered-here"}, "not a [BR#n]"),
                           ([], "JSON object")):
@@ -1424,7 +1428,7 @@ def case_disposition_refuses_unallocated_a_bad_value_an_unknown_or_repeated_id(t
     _refused(_json, '{"[BR#1]": "covered-here", "[BR#1]": "covered-here"}', "map", want="twice", exc=InputRefused)
     _refused(disposition, path, {}, expect="pending", want="not one of the six", exc=InputRefused)
     assert _get(path) == before
-    ok = ["covered-here", "covered-by: K-1-02", "deferred-to: K-1", "rejected: [DEF#4]", "rejected: K-1-02/[CD#3]",
+    ok = ["covered-here", "covered-by: K-1-02", "deferred-to: K-1", "rejected: [DEF#4]", "rejected: K-1/[CD#3]",
           "superseded-by: [BR#4]"]
     disposition(path, {"[BR#%d]" % (i + 1): v for i, v in enumerate(ok[:5])})
     assert kind_of("superseded-by: [BR#4]") == "superseded-by"

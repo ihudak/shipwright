@@ -1457,7 +1457,7 @@ about. The sources:
   settled**, and raises nothing, where it reads `rejected: <SLICE-KEY>/[CD#n]` — the customer's own
   decision withdrew it (`coverage-ledger-format.md` §3) — or where the `[DEF#n]` it cites is no
   longer `open` in the log, is **asked** (the next bullet's test), is **owned through a live row by
-  any slice under the same parent, this one included**, or is carried by another slice (below).
+  any slice under the same parent, this one included**, or is carried by another slice (below) whose own row for it the customer has not answered for, by that slice's reconciliation records.
   **A row the customer has already answered for is settled too**: this slice's reconciliation records and register
   hold their latest word on whether the requirement is built, read as `commands/brd-package.md`'s
   *Part 6 — Review scope* reads it — an `- **Agreed:**` line that names the row, or a `decided`
@@ -2245,8 +2245,7 @@ names it after `rejects`, or its record's `chosen` is `not as the package states
 decided it again or not, until they accept it or a package has put it back to them as giving all they asked,
 by the test `commands/brd-package.md`'s part 7 leaves it out on (*One changed so that it gives all they asked
 is put once*), the one prompt that test names read here for it. Where one of those records cannot be read, a
-`[VD#n]` of that register with a `Reopened` paragraph counts as one whose rejection waits, by each `[CD#n]`
-the paragraph names. Write the input with `put <folder> 'scratch/p4/planner-input.json' --from -`
+`[VD#n]` of that register with a `Reopened` paragraph counts as one whose rejection waits, by each `[CD#n]` the paragraph names. **Name each `[VD#n]` so left out once, before the first question of the run**, by id and `statement`: the customer has still to answer it, so nothing is settled from it, and a question it would have settled is put here. Say that such a question is to be answered now, since a deferred one holds back the package that puts `[VD#n]` to them. Write the input with `put <folder> 'scratch/p4/planner-input.json' --from -`
 — a resumed run that finds the file reads it and builds none, so the merge it reuses is the one
 built from that input — or, where the run folder is unavailable, into a file `command mktemp`
 creates. Then dispatch:
@@ -4710,6 +4709,7 @@ that is no git repository, or in a slice folder outside the work tree of the rep
 the prose and the array, since `/product-workflows:create-prd` counts that file as found and opens
 on its existing-PRD question, whose recommended answer stops for `/product-workflows:update-prd`.
 Print beside the list `<BRD-KEY>'s PRD is already authored: revise it with '/product-workflows:update-prd <BRD-KEY>'.`,
+then, on a line of its own, `/product-workflows:update-prd checks no requirement row and no decision of the customer's against the PRD yet: after it, read the PRD against brd/brd-inventory.md and each decided [CD#n] of decisions.md — or answer /product-workflows:create-prd <BRD-KEY>'s question on the existing PRD with Overwrite, which checks both.`,
 and present the forward routes left, which fit beside `Stop here` with the re-ground pass among
 them:
 
