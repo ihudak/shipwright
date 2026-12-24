@@ -222,7 +222,7 @@ RUN_BRANCH_RE = re.compile(r"(^|/)(init|standards)-\d{4}-\d{2}-\d{2}(-[0-9a-z]+)
 def _default(root, branch, heads=None):
     """Origin's HEAD branch; where nothing recorded it, the branch of origin that can only be it; with no branch on origin,
     the same of this clone's own, a run's branch never being it. Empty where nothing tells it."""
-    name = (H.git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD", none=1) or "").strip()[len("origin/"):]
+    name = (H.git(root, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD", none=1) or "").strip()[len("refs/remotes/origin/"):]
     if name and _has(root, "refs/remotes/origin/" + name):
         return name
     theirs, mine = [b for b in _branches(root, "refs/remotes/origin/") if heads is None or b in heads], _branches(root, "refs/heads/")
@@ -1720,6 +1720,14 @@ def selftest():
         json.dump({"entries": [{"pick": [t["n"] for t in v.get("technologies", []) if t["package"] == "laravel"], "name": "Laravel", "quadrant": "platforms"}]}, open(os.path.join(tmp, "p.json"), "w"))
         code, out, err = cli("--radar", os.path.join(tmp, "p.json"), "--from", os.path.join(tmp, "inv.json"), "--root", r)
         check(code == 0 and H.lab_leaks(text(r, "radar", "radar.yaml").encode()) == [] and json.dumps('code "@scope/my app/package.json":1')[1:-1] in text(r, "radar", "radar.yaml"), "planted_names_never_reach_the_radar: %s" % err)
+        # origin's HEAD is read whole: beside a tag called origin/trunk, its short name is another
+        bare, far = os.path.join(tmp, "far.git"), os.path.join(tmp, "far")
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "trunk", bare], check=True)
+        git(r, "push", "-q", bare, "main:refs/heads/trunk", "main:refs/heads/feature")
+        subprocess.run(["git", "clone", "-q", "-b", "feature", bare, far], check=True)
+        git(far, "tag", "origin/trunk")
+        s = cli("--state", "--root", far)[1]
+        check((s.get("branch"), s.get("default")) == ("feature", "trunk"), "a_tag_called_as_origin_s_branch: %r" % s)
         git(r, "branch", "-q", "-m", "main", "main$(id)")
         s = cli("--state", "--root", r)[1]
         check((s.get("branch"), s.get("default")) == (hid % "branch", ""), "a_default_branch_of_such_a_name_is_none: %r" % s)
