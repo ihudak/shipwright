@@ -39,7 +39,8 @@ its `|` — an alias, or an embed's width — and any `#heading` or `^block` suf
 after that is an in-document jump** — `[[#Scope]]`, `[see below](#scope)` — and is neither followed
 nor recorded.
 
-The record keeps the target **as written** (§5), what follows a wikilink's `|` aside: normalising is
+The record keeps the target **as written** (§5), what follows a wikilink's `|` and what a `data:`
+target embeds aside: normalising is
 how a target is resolved, never how it is reported, because every caller that maps a link back to
 its copy compares written forms.
 
@@ -48,7 +49,7 @@ its copy compares written forms.
 In this order, stopping at the first that applies:
 
 1. **A target carrying a URI scheme** (`https:`, `http:`, `mailto:`, `data:`, …) is a `url`. It is
-   recorded and never followed, fetched or read.
+   recorded — a `data:` target in §5's short form — and never followed, fetched or read.
 2. **Resolve it against the directory of the file the link sits in**, normalised **as text** — `..`
    segments collapsed, symlinks never resolved. An absolute path resolves as itself. Where it names a
    readable regular file reached through no symbolic link, that is the target: **neither the file nor
@@ -143,7 +144,7 @@ One entry per link found, including a second link to a file already visited (the
 the visited set is of files):
 
 ```yaml
-- target:     <the link target exactly as written, what follows a wikilink's | dropped>
+- target:     <the link target exactly as written, what follows a wikilink's | dropped, a data: target in the short form below>
   from:       <absolute path of the file the link sits in>
   path:       <resolved absolute path — absent only when the walk itself sets reason>
   kind:       markdown | image | other     # absent only when the walk itself sets reason
@@ -159,8 +160,10 @@ for an inline link or image, and any title after the target; the `]:` of a refer
 and its title; the `<` `>` markdown allows around the target of either of those two; and the quotes
 of an `<img src="…">`. What is between them is kept exactly, save whatever follows a wikilink's `|`
 — an alias, or an embed's width: `![[Pasted image 1.png|300]]` records `Pasted image 1.png`, and
-`[fields](<appendix/field list.md>)` records `appendix/field list.md`. Nothing else is normalised
-here (§2).
+`[fields](<appendix/field list.md>)` records `appendix/field list.md`. **A `data:` target holds a
+whole file, a picture as a rule, and is recorded short**: `data:<media type> (embedded, <n> bytes)`,
+`<n>` the target's own length as written, counted by a program that reads the file, never estimated.
+Nothing else is normalised here (§2).
 
 `depth` is the depth at which the file was **first** reached. `inside` compares the resolved `path`
 with the starting document's own directory by normalised text, exactly as step 2 of §3 resolves. A

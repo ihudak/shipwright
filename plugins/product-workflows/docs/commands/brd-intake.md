@@ -117,7 +117,11 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   for. Converting is the operator's own step, done where the result can be checked against the
   original. A source that is a symbolic link, or no regular file, stops the run with
   `BRD_INTAKE_SOURCE_NOT_A_FILE`: the document is captured only as the file it is, never through a
-  link.
+  link. **Its pictures must be image files the markdown links**, since those are the ones the run
+  transcribes: a conversion that writes no picture files, or that writes the pictures into the text
+  itself, leaves them unread. For a Word document,
+  `pandoc orders.docx -t gfm --extract-media=. -o orders-brd.md` writes the pictures out beside the
+  text and links them.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
 - **On a re-run, a specs checkout not behind for the BRD.** Where the key names a BRD folder that
   already exists, the run checks the branch the specs checkout stands on once the specs-repo
