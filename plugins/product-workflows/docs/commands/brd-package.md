@@ -319,7 +319,8 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 
 **Part 6 asks nothing about a requirement your customer has settled.** One they dropped is listed with
 the date and their own words, or with the contract document that dropped it. One you rejected is put to
-them until they agree, then listed too. One they corrected is put as corrected, and their agent compares
+them until they agree, then listed too; a review asks about it once, by the question part 7 holds on it
+where there is one, and in section 4 where there is none. One they corrected is put as corrected, and their agent compares
 it with the correction. One they want after all is put again, saying that they asked for it, until your
 team has answered them. Where their words name a file or an id the package does not hold, and so could
 stop it, the line leaves the words out and the final report names it.

@@ -1538,7 +1538,9 @@ claims, never an orphan row:
   `[BR#6] — not built, as you agreed on 12 October 2026`. They have where a `decided` `[CD#n]` accepts
   it — the one that answered the entry with its `- **Rejected row:** [BR#n]` line, or that the
   `[DEF#n]` the row cites is `resolved-by` — or where a pass of this slice names it on an
-  `- **Agreed:**` line. Until then each package puts it to them, as one it will not build. Where their
+  `- **Agreed:**` line. Until then each package puts it to them, as one it will not build, and, where
+  a held entry's `- **Rejected row:**` line names it, names beside it that entry's question by its
+  `<round>/<position>`, so that the review asks about it there and not in section 4 too. Where their
   latest word on it is a record asking for it to be built after all, it is put again, saying that they
   asked for it and that nobody has answered them.
 
