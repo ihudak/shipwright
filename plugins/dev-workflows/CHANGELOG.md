@@ -24,6 +24,13 @@ GIT-READ-CONFIG, the prose of this plugin. Works with any `workflows-core` that 
 - **A tree is no longer called clean, or a file unchanged or absent, because a read failed.** `/fix`, `/implement` and `/upgrade` stop where the changed paths cannot be read; the commit leaves the work uncommitted, saying so, where it has to name each path and cannot list them; `/ready` and `/conformance` tell a record or a document git could not read from one the default branch does not hold.
 - **A file git-lfs covers that was written since git last looked at it counts as changed** where a command tests the tree, though it may hold nothing new, since the test runs no filter. The run marks it as in doubt, and a `git status` of your own settles it.
 - `/fix`'s search for leftover probes reads new files too.
+## [4.76.6] — 2026-12-24
+
+With `workflows-core` 1.134.1; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a token in the query of origin's URL (`?private_token=…`) is no longer printed or kept** by `/implement`'s state file, by a run folder's record, or in the git messages the scripts quote; and the pull request of `/implement`, `/fix`, `/upgrade` and `/vuln` is no longer asked of a repository named with it. Where an origin of yours holds a token so, rotate it.
 
 ## [4.76.5] — 2026-12-24
 

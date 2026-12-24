@@ -162,8 +162,8 @@ Otherwise derive the repository and create it. Run the cheap `gh auth status` pr
 
     url=$(git -C "<repo>" remote get-url origin)
     case "$url" in *$'\n'*|*$'\r'*) url= ;; esac
-    host=$(printf '%s' "$url" | sed -E 's#^[a-zA-Z][a-zA-Z0-9+.-]*://##; s#^[^/]*@##; s#[:/].*$##')
-    slug=$(printf '%s' "$url" | sed -E 's#^[a-zA-Z][a-zA-Z0-9+.-]*://##; s#^[^/]*@##; s#^[^/:]+(:[0-9]+)?[/:]##; s#/+$##; s#\.git$##')
+    host=$(printf '%s' "$url" | sed -E 's|^([a-zA-Z][a-zA-Z0-9+.-]*://[^?#]*)[?#].*$|\1|; s#^[a-zA-Z][a-zA-Z0-9+.-]*://##; s#^[^/]*@##; s#[:/].*$##')
+    slug=$(printf '%s' "$url" | sed -E 's|^([a-zA-Z][a-zA-Z0-9+.-]*://[^?#]*)[?#].*$|\1|; s#^[a-zA-Z][a-zA-Z0-9+.-]*://##; s#^[^/]*@##; s#^[^/:]+(:[0-9]+)?[/:]##; s#/+$##; s#\.git$##')
     case "$url" in
       http://*|https://*) ;;
       *) case "$host" in
