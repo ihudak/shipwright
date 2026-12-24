@@ -57,7 +57,8 @@ The caller passes:
   `BLOCKER` (generalizes the paired-state-transition check from binary to N-ary).
 - **Orphaned/misplaced content, duplicates:** ambiguous ownership → `BLOCKER`; otherwise `MINOR`.
 - **Identifier integrity:** `[Uxx]` unique+contiguous doc-wide; `[ACxx]` per story; `[TCxx]` per AC,
-  superseded and withdrawn items counted; any cross-reference points at an existing ID. A heading
+  superseded and withdrawn items counted; any cross-reference points at an existing ID, save one after
+  the words `PRD-level specification`, which cites a file you are not given. A heading
   marker that is neither of `specification-format.md` § Identifier conventions' two forms → `MAJOR`; a
   `Superseded by` naming an ID that is not in the same scope → `BLOCKER`; one naming an item since superseded in turn is a chain, and valid.
 - **Live items only:** every traceability, coverage, contradiction and NFR check above reads live

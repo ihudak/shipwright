@@ -19,7 +19,7 @@ upstreams:                   # the lineage record — written by workflows-core'
 ---
 ```
 
-**`upstreams:` is the lineage record** (`workflows-core:document-lineage` §1): one entry per input the writing run read — the PRD, the ARDs, the Epic's `epic.md`, the grounding files and, on the BRD route, the slice's `decisions.md` — with the git blob id of the bytes it read and the input's `Version` where its kind carries one. An optional `accepted:` block beside it records what an operator accepted when an input had moved (§6 there). `/specify` stamps both on every run that writes this file and `/product-workflows:update-spec` on every run; every other writer — `/dev-workflows:design`, `/dev-workflows:implement` and `/dev-workflows:conformance`, which add notes (*Notes other commands write*, below) — keeps them unchanged, as every unknown key is kept. `/update-spec` diffs each input from its recorded blob to find what moved upstream, and every consumer's `upstream-check` reads it.
+**`upstreams:` is the lineage record** (`workflows-core:document-lineage` §1): one entry per input the writing run read — the PRD, the ARDs, on an Epic its `epic.md` and the PRD-level `specification.md` where the PRD has one, the grounding files and, on the BRD route, the slice's `decisions.md` — with the git blob id of the bytes it read and the input's `Version` where its kind carries one. An optional `accepted:` block beside it records what an operator accepted when an input had moved (§6 there). `/specify` stamps both on every run that writes this file and `/product-workflows:update-spec` on every run; every other writer — `/dev-workflows:design`, `/dev-workflows:implement` and `/dev-workflows:conformance`, which add notes (*Notes other commands write*, below) — keeps them unchanged, as every unknown key is kept. `/update-spec` diffs each input from its recorded blob to find what moved upstream, and every consumer's `upstream-check` reads it.
 **`inputs_at` is the legacy form** — the default-branch commit an earlier run read its inputs at, a 40-character SHA. Nothing writes it any more; `/update-spec` reads it, on a specification with no `upstreams:`, as the baseline for its upstream diff, and a revision it writes carries `upstreams:` instead. **Absent both — every specification written before either existed — it is a null baseline**: what moved upstream since cannot be told, and `/update-spec` says so rather than guess a baseline from this file's history, which records those other writers' notes as well as its authoring.
 
 **Unknown frontmatter keys are preserved.** Every command that rewrites this file keeps fields it does not recognise, in place and unmodified — the same rule `workflows-core:prd-format` states for a PRD, and for the same reason: a user's own field must survive a run that did not author it. `workitem_key` is the documented example, and it is reserved rather than special-cased.
@@ -148,6 +148,10 @@ unique+contiguous within each AC. After `Published: yes`, IDs are contracts — 
 change/remove; changes are traced via the specs repo's change-management (human-run). **Once the
 specification has merged, an ID is never renumbered or reused either**: `/dev-workflows:design` may
 already cite it, and `/update-spec` revises by the rules below, never by renumbering.
+
+**An Epic's specification names each item of the PRD-level specification it builds on**, in the story or
+criterion built on it: `PRD-level specification [Uxx/ACxx]`, or `[Uxx]` for a whole story, the phrase once
+before several IDs, each written out and never a range. A bare `[Uxx]` or `[ACxx]` is the Epic's own.
 
 **Changing an item of a merged specification** — the rule `workflows-core:prd-format` § Changing a
 requirement applies to a PRD's requirements, applied here to `[Uxx]`, `[ACxx]` and `[TCxx]`:
