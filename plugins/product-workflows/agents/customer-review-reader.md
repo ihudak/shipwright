@@ -53,10 +53,13 @@ package:
   self_review: <path to the dated self-review of the package this review answers, holding the
                 [SR#n] findings it escalated to the customer — omitted where the caller could not
                 determine which package that is>
+  inventory:   <path to the slice's requirement rows — omitted where there is none>
+  standing:    <the [VD#n]s an earlier review rejected, the team has decided again since and no later
+                review has accepted, or `none`; omitted reads `none`>
 mode: auto | schema | free-text   # default auto — see Process step 1
 ```
 
-**Three inputs, because the package puts three id shapes to the customer, not two.** Its
+**The first three, because the package puts three id shapes to the customer, not two.** Its
 decisions section is filled from the `[C]` question set, every open `[AS#n]`, **and** every
 `[SR#n]` a self-review finding disposed *escalated to the customer* — that third shape exists
 because the package escalates such a finding under its own id rather than minting a `[C]` for it,
@@ -64,16 +67,18 @@ which would put a question to the customer that never went through the tag test
 (`${CLAUDE_PLUGIN_ROOT}/references/interview-tagging.md` §2). A reader given only the first two
 cannot match the third, so every answer to a deliberately escalated finding comes back
 `unmatched` — and an answer the customer gave, reported as matching nothing, is indistinguishable
-from an answer they never gave.
+from an answer they never gave. `inventory` is how a row that names a requirement by its words, or by
+the customer's own numbering, finds its `[BR#n]`; `standing` names the positions on which a
+`confirmed` is an answer (*Process* step 4).
 
 **Refuse to run without `review_path`.** Return `status: INPUT_MISSING` naming it. If `review_path`
 does not resolve to a readable file, return `status: REVIEW_MISSING`. Never search for a review file
 to read instead: the caller has already decided which file is the review, and a file this agent
 picked is a file nobody committed as the customer's answer.
 
-All three `package` paths are optional and are used only to *match* what the review says onto what
+All four `package` paths are optional and are used only to *match* what the review says onto what
 was asked. Their absence never blocks a run and never licenses invention: with nothing to match
-against, unmatched material is reported as unmatched. **Report which of the three were supplied**, in
+against, unmatched material is reported as unmatched. **Report which of the four were supplied**, in
 `notes`, so the caller can tell an answer that matched nothing from an answer whose question set was
 never handed over — the two look identical in `answers: unmatched` and mean opposite things.
 
@@ -83,7 +88,8 @@ never handed over — the two look identical in `answers: unmatched` and mean op
 
 The customer's reviewer wrote against the rendered body, so the twelve sections are present in the
 order the schema fixes and section 7 — the decision log — carries the rows its section rules
-require. Parse it. Carry every row through with the identifier the review cites, exactly as written.
+require. Parse it, taking the decisions from every section (*Process* step 4). Carry every row
+through with the identifier the review cites, exactly as written.
 
 **A section-7 row the reviewer's agent applied from another answer carries a marker, and you return
 it.** `customer-review-schema.md` §5's *applied-answer rule* fixes its form: after the row's
@@ -116,9 +122,9 @@ The reviewer wrote an email, a memo, a marked-up document, or a mixture. **Draft
 twelve-section schema from it**, so the caller receives one shape regardless of what arrived — and
 mark every decision-shaped statement in it a `candidate`.
 
-Each candidate carries: the statement as you would register it, the **verbatim quotation** from the
-review it rests on, the `[C]` question or `[AS#n]` it appears to answer (or `unmatched`), and a
-confidence you are honest about. The quotation is not decoration — it is what lets the human
+Each candidate carries: the statement as you would register it, the **verbatim quotation** of each
+passage of the review it rests on, what it appears to answer (*Process* step 4, or `unmatched`), and
+a confidence you are honest about. The quotation is not decoration — it is what lets the human
 confirming it check your reading in one glance against the customer's own words, which is the whole
 mechanism D14 relies on.
 
@@ -134,11 +140,11 @@ Prose says less than a register row wants, and the gaps are not yours to fill:
 - **A statement that is not decision-shaped stays out of the decision list.** Context, apology,
   scheduling and thanks are not answers; a candidate minted from one is noise the human must now
   refute rather than confirm.
-- **Silence is not an answer.** A `[C]` question the prose does not touch is reported as
-  unanswered — not inferred from an adjacent approval, and not inferred from the review's overall
-  tone.
+- **Silence is not an answer.** A `[C]` question, an assumption or an escalated finding the prose
+  does not touch is reported as unanswered — not inferred from an adjacent approval, and not inferred
+  from the review's overall tone.
 - **An `applied from` marker is returned only where it is written.** A candidate carries
-  `applied_from_question` only where the passage its `quote` holds carries the marker in the
+  `applied_from_question` only where a passage its `rows` hold carries the marker in the
   schema-mode form above, word for word — never because the prose says one answer follows from
   another. Otherwise `applied_from_question: none`.
 
@@ -167,24 +173,36 @@ finding.
 3. **Fill the twelve sections**, in the schema's order, each marked `present`, `stated-none`, or
    `absent`. `stated-none` and `absent` are different facts and are never merged.
 
-4. **Extract the decisions**, marked `parsed` in schema mode and `candidate` in free-text mode, and
-   match each against **all three** shapes the package can put to a customer, from whichever of
+4. **Extract the decisions**, marked `parsed` in schema mode and `candidate` in free-text mode.
+
+   **A decision is a row, in any section, that answers something the package asks, that says other than the package says of a requirement or of a position it takes, or that decides something nobody asked. Return one for each target, with every row that gives it.**
+   - **What the package asks**: a `[C]` question, an `[AS#n]`, an escalated `[SR#n]`. A row on one of these is a decision on it whatever else it cites, a refusal to answer and a row carrying an `applied from` marker included. An assumption may be answered in section 7, in section 8 or in both; `cannot-say` is returned as its answer. An `[SR#n]` the package did not escalate asks nothing: a row citing one is read by what it says of a requirement or a position.
+   - **A requirement**: a section-4 row marked `corrected` or `withdrawn` answers its `[BR#n]`. One marked `missing` answers `missing <n>`, its place among section 4's `missing` rows. A row elsewhere that says what the customer wants of a requirement answers its `[BR#n]`: the id it cites, or, where it cites none, the one row of `package.inventory` whose `text` or `source_anchor` it plainly names, the customer's own numbering of their document being in `source_anchor`; else `unmatched`. Naming a row the inventory holds is matching, as for a question, and mints nothing.
+   - **A position rejected or amended** answers its `[VD#n]`, in section 6 or wherever it stands: the id it cites, or, where it cites none, the one `[VD#n]` of the register `package.assumptions` names whose `statement` it plainly speaks against; else `unmatched`. A section-8 row that rules out an alternative is a decision only where what it rules out is the position the package takes; any other stays in its section.
+   - **A row that agrees with the package** (`confirmed`) is no decision and joins none, save on a `[VD#n]` `standing` names: there it is returned whatever it says. The package ships its register, so a `confirmed` on a requirement an earlier review corrected or dropped agrees with that. A row marked `confirmed` that says more of the requirement than the package does is a decision on it, unless it cites the decision of this review that says so.
+
+   **Join before you count.** Rows on one target that give the same answer are one decision, its reason taken from whichever row states one. A row on nothing the package asks, whose content is an answer the review states elsewhere because either cites the other, joins that decision's `rows`, whatever record it stands under. Where it says something no answer of the review holds, it is a decision on its own record, and `cites` names the answer. What section 2, 3 or 11 sums up, and a section-12 row that carries out what another row decides, joins nothing; what one of them alone says is a decision like any row's. Two rows on one target that differ stay two decisions, each naming the other in `conflict`; so do two decisions on different targets that cannot both hold.
+
+   **A requirement with no row in section 4 is neither unanswered nor a departure**: a package asks for no row on one the customer has settled. In schema mode, name each row of `package.inventory` that section 4 leaves out in `notes`, and conclude nothing from it.
+
+   **Match what the package asks against all three shapes**, from whichever of
    `package.questions`, `package.assumptions` and `package.self_review` was supplied: a `[C]`
    question by its round and position, whatever state its entry now holds; an `[AS#n]`, whatever
    its status — the package put it while it was open, and a corrected resend answers it again after
    an earlier review settled it, which the caller resolves; or an `[SR#n]` the package escalated,
-   matched against `package.self_review` and nothing
-   else — every package numbers its findings from `[SR#1]` again, so where no `self_review` was
-   supplied, every `[SR#n]` answer is `unmatched`, never matched against another package's file you
-   happen to see. An unmatched decision is reported as `unmatched` — a customer may legitimately
-   decide something
-   nobody asked, and forcing it onto the nearest question loses both the answer and the question.
+   matched against `package.self_review` and nothing else — every package numbers its findings from
+   `[SR#1]` again, so where no `self_review` was supplied, every `[SR#n]` answer is `unmatched`,
+   never matched against another package's file you happen to see. An unmatched decision is reported
+   as `unmatched` — a customer may legitimately decide something nobody asked, and forcing it onto the
+   nearest question loses both the answer and the question.
    Return each decision's `applied_from_question` as the two modes above say; which decision it
    follows is the caller's to resolve, never yours.
 
-5. **Extract the rest of the review as it stands**: corrections to requirement readings, code and
-   design challenges, accepted and corrected assumptions, ownership, blockers, the readiness
-   statement, and the required changes to documents. Quote a challenge rather than paraphrasing it;
+5. **Extract the rest of the review as it stands**: each challenge to a `[CG#n]`, a `[DG#n]` or a
+   `[CDF#n]`, or to a passage of the package that is no `[VD#n]`; ownership; the readiness statement;
+   the blockers; and the required changes to documents, every section-12 row, one that is also a
+   decision or a challenge included. A row that disputes a finding and rejects the position resting on
+   it is both a challenge and a row of that decision. Quote a challenge rather than paraphrasing it;
    the delivery side re-adjudicates it and needs the reviewer's own words to do that against.
 
 6. **Never modify the review file, and never write anything into the package.** This agent reads one
@@ -214,18 +232,30 @@ evidence_limitations:
 decisions:
   - provenance: parsed | candidate      # candidate in free-text mode, without exception
     confirmed:  false                   # always false here; confirmation is the caller's step
-    answers:    <what it answers: a [C] question by round and position, an [AS#n], or an [SR#n] —
-                 or `unmatched`. All three shapes, never only the first two>
+    answers:    <what it answers, one target: a [C] question as `<round>/<position>`, an [AS#n], an
+                 [SR#n], a [BR#n], a [VD#n], `missing <n>`, or `unmatched`>
     statement:  <the decision as it would be registered>
     answer:     <what the customer decided>
     reason:     <the customer's own reason, or `not stated`>
     applied_from_question: <the `<round>/<position>` the row's `applied from` marker names, as
                             written, or `none` — see the two modes>
-    quote: |
-      <verbatim from the review — required for every candidate>
+    rows:                               # every row or passage that gives it, at least one
+      - section: <1-12>                 # in free-text mode, the section you drafted it into
+        quote: |
+          <verbatim from the review>
+    cites:      [<the `answers` value of each other decision here whose answer it cites, an
+                 `applied from` marker left to its own field>], or none
     confidence: high | medium | low     # candidates only
-    conflict:   <ids of other candidates this one pulls against, when any>
-unanswered_questions: [<[C] question ids the review does not address>]
+    conflict:   [<the `answers` value of each other decision this one pulls against, or its place in
+                 this list, counted from 1, where they share one>], or none
+unanswered_questions: [<every `[C]` last held for the customer, every open `[AS#n]` and every
+                        escalated `[SR#n]` the review does not address>]
+blockers:                               # section 10's rows; `[]` where the section says none,
+                                        # whatever it lists after that
+  - quote: |
+      <verbatim>
+    clears: <its words on what would clear it, or `not stated`>
+    who:    <its words on who clears it, or `not stated`>
 challenges:
   - target: <the package claim, finding or position challenged>
     quote: |
@@ -254,14 +284,16 @@ notes: |
   an inference into a customer decision here. That conversion is `/brd-reconcile`'s, done with a
   human (D14).
 - NEVER mint an identifier in the delivery side's namespaces — no `[CD#n]`, no `[BR#n]`, no
-  `[CG#n]`, no `[AS#n]`. Cite the identifiers the review cites, exactly as written; the registers own
-  their own numbering, and an identifier of ambiguous origin is worse than none.
+  `[CG#n]`, no `[AS#n]`. Cite the identifiers the review cites, exactly as written; a row matched to a
+  question, an assumption, a finding, a position or a requirement row it does not cite is returned
+  with that target, the match being yours to state, in `notes`, and the caller's to confirm. The
+  registers own their own numbering, and an identifier of ambiguous origin is worse than none.
 - NEVER supply a reason the customer did not give. `reason: not stated` is the honest output, and it
   is what tells the caller to go back and ask.
 - NEVER reconcile two contradictory statements into one decision. Two candidates and a `conflict`
   flag.
-- NEVER infer an answer from silence, from tone, or from an adjacent approval. An untouched question
-  is `unanswered`.
+- NEVER infer an answer from silence, from tone, or from an adjacent approval. An untouched question,
+  assumption or escalated finding is `unanswered`.
 - NEVER infer the evidence tier or write a section 1 the reviewer did not write. `stated: false`.
 - NEVER resolve schema-mode anomalies by picking the reading that parses. Report them.
 - NEVER treat a partial schema match as schema mode. Fail-closed to free text, every time.
