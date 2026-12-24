@@ -4,7 +4,7 @@
 
 **Batch 3 is Tasks 1 to 6. It can be built, reviewed and published alone, now**: it needs nothing of batch 4 and no answer. **Batch 4 is Tasks 7 to 15**, built on batch 3, since Task 13 edits two sentences that Tasks 3 and 5 write.
 
-**State on 2026-12-24.** Tasks 7 to 12 are built on `feat/brd-carry-4` and reviewed; where the shipped text and a task's words differ, the shipped text stands, and `$F/fix/BC4-report.md` says why. Tasks 13 to 15 are built once batch 3 is on `main`, on the controller's word. Tasks 7 to 12 are not released without Task 13: until then the authoring commands take our answers to the customer as decisions to build.
+**State on 2026-12-24.** Tasks 7 to 14 are built on `feat/brd-carry-4`, 7 to 12 reviewed, 13 and 14 on top of batch 3 at 1ef9f4437. Where the shipped text and a task's words differ, the shipped text stands, and `$F/fix/BC4-report.md` says why. Task 15 is the controller's. Tasks 7 to 12 are not released without Task 13: without it the authoring commands take our answers to the customer as decisions to build.
 
 **Goal:** `/update-prd` checks a PRD that exists against the slice's requirements and the customer's decisions, as `/create-prd` does since `product-workflows` 3.111.0; and what the customer's review leaves for the team to answer, a disputed finding or a requirement we turned down and they still want, is put to the team in `/brd-interview`, whose answer reaches the customer.
 
