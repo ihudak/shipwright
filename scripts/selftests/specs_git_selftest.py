@@ -2702,8 +2702,8 @@ def selftest(groups=None):
             "speaks of the working copy: `_conformance.md`'s record — a PRD's, which `/dev-workflows:ready` "
             "reads on the default branch, and a PRD's or an Epic's, which `/product-workflows:create-ard` "
             'reads there — and `release-notes.md`, which `/docs-workflows:docs-audit`, '
-            '`/dev-workflows:ready` and `/docs-workflows:docs-write` read on the default branch, are the two '
-            'cases that print one. `grounding/baselines.md`, which `/product-workflows:brd-package` reads on '
+            '`/dev-workflows:ready`, `/docs-workflows:docs-write` and `/docs-workflows:docs-drift` read on the '
+            'default branch, are the two cases that print one. `grounding/baselines.md`, which `/product-workflows:brd-package` reads on '
             'the default branch alone (its Phase 0 step 8a), is a third such reader, whose producer prints '
             'no line for it: `/product-workflows:prd-ground` hands it off with the gated grounding files, '
             'under the stopping array in every mode (§4.1 bullet 1), whose second option promises no later '
@@ -30929,7 +30929,8 @@ exit 3
                 check(sb.blob(path, "HEAD", deep) == up.git("rev-parse", "HEAD:" + deep),
                       "i_partial_entry: an entry whose blob is missing is not named")
                 said = raised(lambda: sb._fill(path, "HEAD", "security/s/", os.path.join(base, "fill")))
-                check(said is not None and "not in this repository" in said,
+                # git before 2.45 stops at the blob in words of its own; the script then says that the clone is partial
+                check(said is not None and ("not in this repository" in said or "this is a partial clone" in said),
                       "i_partial_fill: a blob the clone lacks is read (%r)" % said)
                 new = subprocess.run(["git", "-C", path, "hash-object", "-w", "--stdin"], input=b"n\n",
                                      stdout=subprocess.PIPE, check=True).stdout.decode().strip()
