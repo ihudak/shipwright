@@ -811,7 +811,7 @@ redact_text = sb.redact_text
 # The line a run prints where it finds origin's URL as an earlier release recorded it, user part and all
 # (session-hygiene §6's credential line, character for character; the selftest fails where they differ): <file> is the
 # file it was found in. run-folder.py and dev-workflows' run-state.py hold the same text.
-CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part, which can be a "
+CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part or its query, which can be a "
                    "credential, in <file>, and it may have been printed, committed and pushed: where it is a credential, "
                    "rotate it, and remove it from the history of every repository it was pushed to.")
 

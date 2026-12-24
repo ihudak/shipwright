@@ -33,7 +33,7 @@ SHA-256 over the identity: the specs repository's origin URL as redact_url gives
 (its physical path where it has none), the working directory's repository root only where --workdir is passed,
 and the canonical arguments only for a keyless run. open takes as its own a folder an earlier release named by
 origin's URL whole, matching the redacted forms -- of several, the one updated last -- and, while that folder's
-run.json still records the URL with its user part, names it in credential_line (CREDENTIAL_LINE), null otherwise;
+run.json still records the URL with its user part or its query, names it in credential_line (CREDENTIAL_LINE), null otherwise;
 resume stores its identity redacted. A redacted form can stand for two repositories: two origins whose paths end in
 the same text after an @ (the accepted cost redact_url names) share a folder where command, key and working directory
 match too.
@@ -269,7 +269,7 @@ def redact_url(url):
 # The line a run prints where it finds origin's URL as an earlier release recorded it, user part and all
 # (session-hygiene §6's credential line; specs-git.py's selftest fails where this differs from its own): <file> is the
 # file it was found in. specs-git.py and dev-workflows' run-state.py hold the same text.
-CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part, which can be a "
+CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part or its query, which can be a "
                    "credential, in <file>, and it may have been printed, committed and pushed: where it is a credential, "
                    "rotate it, and remove it from the history of every repository it was pushed to.")
 
@@ -475,7 +475,7 @@ def earlier_folder(root, command, key, identity):
     (path, held) for a direct child of <root> named as make_run_key names one for <command> and <key>, its run.json
     recording that command and key and an identity equal to <identity> once its specs value is redacted (redact_url),
     whatever credential either side held -- of several, one per credential the URL held, the one whose run.json records
-    the latest updated -- held true while that run.json still records the URL with its user part, before a resume
+    the latest updated -- held true while that run.json still records the URL with its user part or its query, before a resume
     writes it redacted; None where there is none, as wherever origin's URL held no credential, its folder then being
     named by this identity already. A folder whose run.json cannot be read is passed over."""
     prefix = "%s-%s-" % (command, key) if key else "%s-" % command
@@ -555,7 +555,7 @@ def cmd_open(a):
             earlier = earlier_folder(root, a.command, a.key, identity)
             if earlier is not None:
                 folder, run_key = earlier[0], os.path.basename(earlier[0])
-                if earlier[1]:  # its run.json still records the URL with its user part, which can be a credential
+                if earlier[1]:  # its run.json still records the URL with its user part or its query, which can be a credential
                     credential = CREDENTIAL_LINE.replace("<file>", os.path.join(folder, "run.json"))
         rj = os.path.join(folder, "run.json")
         if keyless and a.workdir:
@@ -1333,7 +1333,7 @@ def selftest():
                 json.dump({"command": CMD, "key": "MWC-001-01", "run_key": key, "identity": ident, "args": "a",
                            "run_id": "r1", "started": day_ago, "updated": day_ago,
                            "owner": "A", "last_phase": None, "facts": {}}, fh)
-            # while its run.json holds the URL with its user part, open says so in credential_line, naming that file
+            # while its run.json holds the URL with its user part or its query, open says so in credential_line, naming that file
             # and never the credential; a folder that holds none, and every other open, carry null
             warn = CREDENTIAL_LINE.replace("<file>", os.path.join(old, "run.json"))
             for url in (raw, "https://x-access-token:ROTATED1@git.example.com/org/specs.git",

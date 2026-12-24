@@ -276,7 +276,7 @@ FILLED = ("fable_escalation", "address")
 # The one redaction rule, and the credential line, as workflows-core's scripts hold them -- redact_url and the line
 # specs-git.py, redact_text session-branch.py: this plugin cannot reach those scripts, so it carries the text byte for
 # byte, as its selftest checks in a checkout of the repository. CREDENTIAL_LINE is workflows-core:session-hygiene §6's credential line; <file> is the file it was found in.
-CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part, which can be a "
+CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part or its query, which can be a "
                    "credential, in <file>, and it may have been printed, committed and pushed: where it is a credential, "
                    "rotate it, and remove it from the history of every repository it was pushed to.")
 

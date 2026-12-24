@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.76.6] — 2026-12-24
+
+With `workflows-core` 1.134.1; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a token in the query of origin's URL (`?private_token=…`) is no longer printed or kept** by `/implement`'s state file, by a run folder's record, or in the git messages the scripts quote; and the pull request of `/implement`, `/fix`, `/upgrade` and `/vuln` is no longer asked of a repository named with it. Where an origin of yours holds a token so, rotate it.
+
 ## [4.76.5] — 2026-12-24
 
 With `workflows-core` 1.134.0; nothing breaks where one side lags.

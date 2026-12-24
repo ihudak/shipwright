@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.134.1] — 2026-12-24
+
+With `dev-workflows` 4.76.6, `product-workflows` 3.107.2 and `security-workflows` 0.13.30; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a token in the query of origin's URL is no longer printed or kept.** An origin such as `https://host/owner/repo.git?private_token=…` went whole through the rule that strips credentials, which knew the user part alone. So the token stood in the `Environment:` line, in session files, in a docs profile's recorded origins, in a run folder's record and in the git messages the scripts quote, and as part of the repository's name in a `gh` call, which then failed. Everything from the first `?` or `#` of such a URL now goes, and where an `@` follows it, all but the scheme. **Where an origin of yours holds a token so, rotate it**: a session file or a profile with it may have been committed.
+- A GitLab page for a new merge request keeps its query, which names the branch and holds no credential.
+
 ## [1.134.0] — 2026-12-24
 
 GIT-READ-CONFIG batch C1, with `dev-workflows` 4.76.5, `product-workflows` 3.107.1, `docs-workflows` 1.59.3 and `security-workflows` 0.13.29; nothing breaks where one side lags. In an ordinary clone with no filter such as git-lfs, only what *Fixed* names changes.
