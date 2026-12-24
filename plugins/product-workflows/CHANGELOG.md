@@ -16,6 +16,15 @@ With `workflows-core` 1.136.0; nothing breaks where one side lags. Beside an old
 - With no network the three commands go on, under a line saying that `origin` did not answer.
 - `/create-ard` and `/specify`, on a folder from before the kind prefixes that they cannot place, look for its `prd.md` on the other branches before they name `/create-prd`.
 
+## [3.108.1] — 2026-12-24
+
+With `workflows-core` 1.135.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: `git-read.py`, the shared reader of git, no longer writes a file or runs a pager an argument names.** `--output=<file>` made a read write its output over that file, and grep's `-O` ran the program it names. Both are refused now.
+- A file that git-lfs or another filter covers, whose mode alone was changed in git's index, counts as changed.
+
 ## [3.108.0] — 2026-12-24
 
 With `workflows-core` 1.134.0; nothing breaks where one side lags. In an ordinary clone, with no filter such as git-lfs and nothing left out by `--filter`, a run answers as before.

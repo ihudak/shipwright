@@ -22138,7 +22138,8 @@ def selftest(groups=None):
                 r, env = lworld("orphan-" + flt[:4])
                 for key in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
                     subprocess.run(["git", "-C", r.bare, "config", key, "true"], check=True)
-                r.git("push", "-q", "origin", r.git("commit-tree", "-m", "pages", "main^{tree}") + ":refs/heads/gh-pages")
+                here_branch(r, "pages", {"pages/index.md": "a tree of its own\n"})
+                r.git("push", "-q", "origin", r.git("commit-tree", "-m", "pages", "pages^{tree}") + ":refs/heads/gh-pages")
                 here_branch(r, "prd/ZED-9-z", {"specifications/PRD-ZED-9-z/prd.md": "---\nkind: prd\nkey: ZED-9\n---\n"})
                 r.git("push", "-q", "origin", "prd/ZED-9-z")
                 pc = os.path.join(tmp, "loc-orphan-pc-" + flt[:4])
@@ -32349,6 +32350,7 @@ exit 3
                            ("exit 1\n: enc -k x: line 2: enc: command not found\nfatal: no\n", "fatal: no"),
                            ("if x; then enc -k x\nfi: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
                            ("enc -k x\n: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
+                           ("enc -k x .git/hooks/pre-commit: line 1: enc: command not found\nfatal: no\n", "fatal: no"),
                            ("fatal: a\nk=x\n/bin/enc: 2: enc: not found\nfatal: b\n", "fatal: a\nfatal: b"),
                            ("Running lint\n.git/hooks/pre-commit: line 3: lint: command not found\n",) * 2,
                            (me + ": 3: x\n",) * 2):

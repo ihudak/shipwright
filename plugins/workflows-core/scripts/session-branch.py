@@ -325,13 +325,13 @@ _HOOKS = ("applypatch-msg", "commit-msg", "post-applypatch", "post-checkout", "p
 
 
 def _names_command(text):
-    """Whether a line of <text> is the shell's about a command (_SHELL_LINE). Not one that opens with a hook's path, nor,
-    where nothing but git's words stands ahead of it, with one plain word or a file's path. With other lines ahead of it
-    the command may be those lines too, its last a plain word, as fi or done."""
+    """Whether a line of <text> is the shell's about a command (_SHELL_LINE). Not one that opens with one plain word or a
+    file's path alone, where nothing but git's words stands ahead of it or the path is a hook's. With other lines ahead of
+    it the command may be those lines too, its last a plain word, as fi or done."""
     for m in _SHELL_LINE.finditer(text):
         ahead = text[:m.start()].rstrip("\n").rpartition("\n")[2]
         alone = m.start() == 0 or re.match(_GITS, ahead)
-        if not (posixpath.basename(m[1]) in _HOOKS or alone and (re.fullmatch(r"[\w./+-]+", m[1]) or os.path.isfile(m[1]))):
+        if not (re.fullmatch(r"[\w./+-]+", m[1]) or os.path.isfile(m[1])) or not (alone or posixpath.basename(m[1]) in _HOOKS):
             return True
     return False
 

@@ -20361,7 +20361,7 @@ def case_moved_records_worktree_states(tmp):
               "skipped": both(("update-index", "--skip-worktree", "U.yml"), os.remove),
               "renamed": both(("mv", "U.yml", "V.yml")), "copied by intent": both(lambda p: wrote(old)(p.replace("U.yml", "V.yml")),
                                                                                   ("add", "-N", "V.yml"))}
-    unsure = {"cat": {"edited", "edited at its size", "executable"}}
+    unsure = {"cat": {"edited", "edited at its size"}}
     unsure["shouts"] = unsure["cat"] | {"touched", "written back"}
     for name, clean in (("none", None), ("shouts", "tr a-z A-Z"), ("cat", "cat")):
         top = _repo(tmp, _units(("U", "missing"), ("V", "missing"), ("W", "missing")), name)

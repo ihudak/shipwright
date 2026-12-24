@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.136.0] — 2026-12-24
 
-With `product-workflows` 3.109.0 and `dev-workflows` 4.77.2; nothing breaks where one side lags. Known defects, batch K2: a folder or a PRD on another branch or in another clone is no longer reported as missing.
+With `product-workflows` 3.109.0 and `dev-workflows` 4.77.3; nothing breaks where one side lags. Known defects, batch K2: a folder or a PRD on another branch or in another clone is no longer reported as missing.
 
 ### Changed
 
@@ -29,7 +29,7 @@ With `product-workflows` 3.109.0 and `dev-workflows` 4.77.2; nothing breaks wher
 
 ## [1.135.0] — 2026-12-24
 
-GIT-READ-CONFIG batch P-core. Nothing breaks where another plugin lags. In an ordinary clone, with no filter such as git-lfs and no `--filter`, what changes is where a message says something new.
+GIT-READ-CONFIG batch P-core, with `dev-workflows` 4.77.2, `product-workflows` 3.108.1, `docs-workflows` 1.60.1 and `security-workflows` 0.13.32, each for its copy of `git-read.py`. Nothing breaks where one side lags. In an ordinary clone, with no filter such as git-lfs and no `--filter`, what changes is where a message says something new.
 
 ### Changed
 
@@ -44,6 +44,9 @@ GIT-READ-CONFIG batch P-core. Nothing breaks where another plugin lags. In an or
 ### Fixed
 
 - **SECURITY: a switch, a pull or a read that fails no longer shows an address with a credential in it.** In a clone made with `--filter` a `git switch` and a `git show` fetch what the clone lacks, and git's message about a failed fetch can quote `origin`'s URL. `code-scanner` returned that line, and a promotion's switch back to the default branch left it on the screen. Only the lines that name a file or a worktree are shown now.
+- **SECURITY: `git-read.py`, the shared reader of git, no longer writes a file or runs a pager an argument names.** `--output=<file>` made a read write its output over that file, and grep's `-O` ran the program it names. Both are refused now.
+- A file that git-lfs or another filter covers, whose mode alone was changed in git's index, counts as changed.
+- **SECURITY: a filter's command line that ends in the path of a git hook is no longer printed** where the filter's program is missing under an older git.
 - **A switch or a pull of the specs checkout that stops part-way no longer leaves files missing or changed.** In a `--filter` clone with `origin` out of reach git removes the files the other branch lacks before it fetches that branch's own, and in any clone a required filter that fails, as git-lfs's does where its server does not answer, stops it after it wrote others. The checkout stayed on its branch with files gone, and the next run could commit and push a missing cost entry as removed. What git alone can have left so is put back now, and any other file changed since is left alone and named: one a filter covers, or one another session wrote or staged meanwhile. `code-scanner` names such files, with the command that restores them.
 - **A switch whose `post-checkout` hook failed after the branch changed is no longer reported as refused**, with the run going on as if it stood on the old branch.
 - **A session file that holds git-lfs's pointer with an entry after it is no longer stored.** Where a checkout had left the pointer in place of the file, a run that appended to it replaced the entries the pointer stands for. The run stops, naming the file and `git lfs pull`, wherever that file would be committed.

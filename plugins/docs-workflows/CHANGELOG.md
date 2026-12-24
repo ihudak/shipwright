@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.60.1] — 2026-12-24
+
+With `workflows-core` 1.135.0; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: `git-read.py`, the shared reader of git, no longer writes a file or runs a pager an argument names.** `--output=<file>` made a read write its output over that file, and grep's `-O` ran the program it names. Both are refused now.
+- A file that git-lfs or another filter covers, whose mode alone was changed in git's index, counts as changed.
+
 ## [1.60.0] — 2026-12-24
 
 With `workflows-core` 1.134.2, which changes texts alone. **Update this plugin on every machine that works on your documentation repository.** An older version leaves nothing in the backlog that makes git stop where two people moved one page, and takes a *What's new* page of this version for one that somebody has edited. On a read-only specs folder, `/release-notes` also needs `workflows-core` 1.134.0 or later to see that a branch has been merged.

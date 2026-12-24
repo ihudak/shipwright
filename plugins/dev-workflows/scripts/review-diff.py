@@ -142,10 +142,6 @@ def capture(args, folder, repo=".", env=None, stderr=None):
     asked = ("diff", "--no-relative", "--name-only", "--no-renames", "-z", base, "--", *paths)
     names, notes, covered, ignore = items(*asked), [], set(), {}
 
-    def runs(name):
-        """Whether the file on disk has the mode the index holds for it."""
-        return tracked[name] == ("100755" if os.lstat(under(name)).st_mode & 0o100 else "100644")
-
     try:
         whole = GR.Inert(top, read.env, read.drivers)
         covered = set(GR.filtered(whole, [name for name in names
@@ -153,8 +149,7 @@ def capture(args, folder, repo=".", env=None, stderr=None):
         # A file written in the second the index was is one whose content git compares, and without its filter that reads
         # as changed. Where nothing has written it since, by its times, size and mode, git is told so, on the copy.
         written = {entry[0] for xy, entry in seen if xy[1] != " "}
-        still = [] if unread else [name for name in names if name in covered and name in tracked and name not in written
-                                   and runs(name)]
+        still = [] if unread else [name for name in names if name in covered and name in tracked and name not in written]
         if still:
             r = GR.run(whole, "update-index", "--assume-unchanged", "-z", "--stdin",
                        input=b"".join(os.fsencode(name) + b"\0" for name in still), stderr=stderr)
