@@ -1574,7 +1574,14 @@ waited for the whole list would leave that record `decided` on a premise the cod
 takes, and none while it is in flight. **One whose `evidence` names no finding** —
 `evidence: []`, or any `[AS#n]`, whose `evidence` holds the statement of why no evidence exists
 rather than finding ids (`decision-register-format.md` §7): it rests on no finding, so no finding of
-its list can read `SUPERSEDED` (`decision-register-format.md` §6).
+its list can read `SUPERSEDED` (`decision-register-format.md` §6). **Where such a record is a `decided`
+`[CD#n]` that corrects or drops a requirement** — its `statement` names the `[BR#n]`, or its `settles` a
+defect raised on it — **and a superseded finding on that requirement carries the note
+`the requirement was reworded`, the final report names the two**: the customer's document words the
+requirement anew, and their earlier word still corrects or drops it. This run settles nothing and raises no
+question, since no file says which came later. Where the document did, the customer's written reply saying
+so, taken in by `/product-workflows:brd-reconcile <BRD-KEY> @<their reply> --free-text`, takes the earlier
+word back.
 **And a `[CD#n]` frozen `open` for want of its reason** — the one
 `open` record whose `argumentation` names its reason absent (`/product-workflows:brd-reconcile`,
 *Confirm every candidate*): its question is still *held for the customer* and travels in the next
@@ -4952,7 +4959,8 @@ propagation sweep reverted while its re-put `[V]` waited, answered here, with th
 superseded it; every held record waiting on its
 prerequisite, with the successor still `will-change` and the prerequisite it names; every plain record that waits
 for a finding on a reworded requirement, with each superseded one still owed a successor and the run
-that brings it;
+that brings it; every customer decision on a requirement a revised document reworded, with that
+requirement and the reply that would take it back;
 and every plain record whose successors confirmed it, which raised nothing; the count of decisions and assumptions still `consumed_by: none`
 (`decision-register-format.md` §1); whether the round closed or stays open, and what it is waiting on;
 the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line) and cost path (or, under `--skip-costs`, the `Session cost: …` line); the `Phase handoff:` outcome line (`workflows-core:phase-handoff` §4.1); the

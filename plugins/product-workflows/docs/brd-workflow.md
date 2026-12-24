@@ -50,7 +50,7 @@ flowchart TD
     review -->|answers come back as one file| reconcile
     reconcile -.->|"a decision reopened, a question askable again, or a dependent slice to re-decide"| interview
     reconcile -.->|questions still held for the customer| package
-    reconcile -.->|"the review challenged a code claim — --rebaseline, or a question needing grounding before its round resumes"| ground
+    reconcile -.->|"the review challenged a code or design finding — --rebaseline, or a question needing grounding before its round resumes"| ground
     interview -.->|"a question no finding bears on yet, or a --rebaseline"| ground
     reconcile -->|"slice key + the BRD route — nothing left to re-enter for, fully allocated, one row covered-here, no prd.md"| createprd
     reconcile -->|"slice key + the BRD route — nothing left to re-enter for, fully allocated, one row covered-here, any prd.md landed"| createard
@@ -139,11 +139,12 @@ recorded reason it does not. The route's re-entries from `/brd-reconcile` are di
 they are not capped, because a review can legitimately reopen a decision, leave a question the
 customer did not answer, or challenge a code claim, and each state is settled by running the
 command that owns it again. There are four: another `/brd-interview` round for a reopened
-decision, or for a question a round still holds open for the delivery team — `--round <N>` naming
+decision or a code defect the customer's review disputes, or for a question a round still holds open for the delivery team — `--round <N>` naming
 the round where more than one is open — the next `/brd-package` for a question still held for the
 customer, one held again among them, a
-`/prd-ground --rebaseline` pass for a challenged code claim, and `/brd-reconcile` itself, again on
-the same review, where its run could only record a dependent's sweep. The diagram draws the first
+`/prd-ground --rebaseline` pass for a challenged code or design finding, and `/brd-reconcile` itself, again on
+the same review, where its run could only record a dependent's sweep, or a requirement the customer calls
+missing was recorded for a person. The diagram draws the first
 three as dashed edges; the fourth is the command offering itself, so it is not drawn.
 
 Where the round another `/brd-interview` run would resume holds a question that needs grounding,
@@ -237,8 +238,9 @@ register and the held `[C]` questions, attacks the package before the customer d
 build a bundle while any `[SR#n]` self-review finding is undisposed, refuses to ship one whose own
 identifier and filename citations do not resolve inside it, and renders the prompt, the delivery
 note, and the dated bundle. `/brd-reconcile` takes the file that comes back, freezes each
-confirmed answer as a `[CD#n]` only once an operator has confirmed it against the customer's own
-words, and then sweeps every dependent BRD and every artifact still asserting a position the answer
+confirmed answer as a `[CD#n]`, and each requirement the customer corrected, dropped or called missing and
+each decision of yours they rejected, only once an operator has confirmed it against the customer's own
+words, flags a code defect the review disputes, and then sweeps every dependent BRD and every artifact still asserting a position the answer
 overturned. A held question the customer has already answered in a contract document — a tender's conditions, a signed scope workbook — needs no package: `/brd-reconcile --contract` records that answer, quoted from the document and confirmed by you, closes the question as a package answer would, and the next package leaves it out.
 
 **A decision resting only on findings a prerequisite is about to make false is answered, not
@@ -316,8 +318,10 @@ each per slice, and all three commands refuse a `BRD-` folder in their own Phase
 never reaches this phase at all: `/brd-reconcile` refuses a resolved root at its own Phase 0, with
 `BRD_RECONCILE_ROOT_LEVEL`, naming the slices it is carved into, or `/brd-split <BRD-KEY> "<how to cut it>"` where it has none — so the level question is already settled by the time this next-step phase runs.
 
-That phase then decides whether the slice can advance: a reopened decision, a `[C]` still held for the
-customer, a finding the review left to re-derive, a dependent it could only record, or — on a `--contract` run that froze an answer — something left for [`/brd-package`](commands/brd-package.md) to send each drops the three advance options:
+That phase then decides whether the slice can advance: a decision that reads `reopened`, a `[C]` still held for the
+customer or an answer or a row sent back, a finding in dispute, a flagged code defect no round has answered, a missing requirement
+recorded for a person, a `not-approved` verdict or a blocker, a requirement the customer wants and the ledger does not
+build, a dependent it could only record, or — on a `--contract` run that froze an answer — something left for [`/brd-package`](commands/brd-package.md) to send each drops the three advance options:
 a `reopened` record may not be consumed downstream and all three consume the register, a
 dependent recorded-not-written still reads a position the customer has since settled, and an answer recorded from a contract document reaches the customer only in the register a package carries. On an advancing slice run, each of the three carries two further conditions.
 **The first of them is the slice's ledger tests**: the reconciled ledger leaves no row the slice claims

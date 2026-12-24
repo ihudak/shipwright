@@ -604,7 +604,10 @@ option is picked.
   where it reads the same verdict as the one that corrected the old. **A decision is not reopened for a
   finding still owed**: where all that is missing is successors on reworded requirements, in
   repositories the re-grounding left out, the decision stands and waits, and the report names it
-  with the `/prd-ground <KEY> --repos <repository>[,<repository>…]` run that brings them. The test
+  with the `/prd-ground <KEY> --repos <repository>[,<repository>…]` run that brings them. **A customer's
+  word that corrects or drops a requirement their document has since reworded** rests on no finding and is
+  not reopened: the report names the two, and where the document came later, their written reply saying so,
+  taken in by [`/brd-reconcile`](brd-reconcile.md), takes the earlier word back. The test
   is the same for a
   `[VD#n]` and a `[CD#n]`, a finding the re-grounding did not supersede stands as cited, and a
   decision that confirms raises nothing. A superseded finding that

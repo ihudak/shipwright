@@ -488,7 +488,7 @@ Phase 4).
 whose `interview/round-<N>.md` does not exist or does not name it — what a
 [`/brd-interview`](brd-interview.md) run left when it stopped before writing that record — counts
 for nothing. An
-answer citing a torn entry or a torn `[AS#n]` is carried `unmatched` and never frozen, a torn record
+answer citing a torn entry, a torn `[AS#n]` or a torn `[VD#n]` is carried `unmatched` and never frozen, a torn record
 is neither superseded, reopened nor swept, and the final report names each torn write found. This
 command removes none of them; the next `/brd-interview` run does.
 
