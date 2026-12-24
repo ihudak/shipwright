@@ -60,9 +60,11 @@ clone the scan read in place rather than by ref, its uncommitted changes too. Wh
 checkout stands on another commit or carries uncommitted changes, or a checkout moved since the scan
 — the tree is not what was scanned, so read at the commit with git commands that write nothing:
 
-- read — `git -C "<path>" show <commit>:<file>`
-- search — `git -C "<path>" grep -n <pattern> <commit> -- <pathspec>`
-- list — `git -C "<path>" ls-tree -r --name-only <commit>`
+- read — `git -C '<path>' show '<commit>:<file>'`
+- search — `git -C '<path>' grep -n -e '<pattern>' <commit> -- '<pathspec>'`
+- list — `git -C '<path>' ls-tree -r --name-only <commit>`
+
+Each value stands in single quotes, each `'` it holds written `'\''`: a `$` in a file's name expands without them.
 
 `<commit>` in each is the line's commit id alone, never the `with uncommitted changes` mark after it.
 

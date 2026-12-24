@@ -7,11 +7,24 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.62.0] — 2026-12-24
 
-Install with `workflows-core` 1.136.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
+Install with `workflows-core` 1.137.0. Beside an older one the documentation branch is pushed and its pull request opened as before, but the branch is not recorded, and the command the last line names is not there.
 
 ### Added
 
 - **After the push, `/document`, `/docs-init`, `/docs-brand`, `/docs-profile`, `/docs-write`, `/docs-verify` and `/docs-capture` record the branch on your machine and print `After you merge, run /workflows-core:after-merge.`**, on every host. That command checks that the pull request merged, brings the documentation checkout back to an up-to-date default branch, deletes the merged branch and names the next step.
+
+### Changed
+
+- The getting-started page gives the skill listing's size, "about 5,900" characters, with the skill that `workflows-core` adds.
+
+## [1.61.2] — 2026-12-24
+
+Pages only; no run changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- The pages of `/document` and `/release-notes` say in which form a conformance record has to give its date, `YYYY-MM-DD`, to be read (review of the shared files).
+- The getting-started page gives the skill listing's size, "about 5,500" characters (Q1-68).
 
 ## [1.61.1] — 2026-12-24
 

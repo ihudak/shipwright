@@ -5,9 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.35] — 2026-12-24
+
+No command changes (`workflows-core` 1.137.0). The pages say where `/workflows-core:after-merge` fits: once an Epic's pull request has merged, it brings the code checkout back to its default branch and says where no scan ran on the merged work.
+
 ## [0.13.34] — 2026-12-24
 
-No command changes (`workflows-core` 1.136.0). The pages say where `/workflows-core:after-merge` fits: once an Epic's pull request has merged, it brings the code checkout back to its default branch and says where no scan ran on the merged work.
+With `workflows-core` 1.136.0; nothing breaks where one side lags. The review's findings in this plugin come with a later release.
+
+### Security
+
+- **SECURITY: no document can end the shell text in which a run saves an answer.** The end mark was a fixed word that a line of a scanned source or of a report could hold; it is now random for each session (HEREDOC).
 
 ## [0.13.33] — 2026-12-24
 

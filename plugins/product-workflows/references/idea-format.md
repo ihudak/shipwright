@@ -16,7 +16,7 @@ slug: <candidate-kebab-slug>
 sources:
   - provenance: prd | markdown | community-post | prompt
     ref: <path>                                        # the source file's path as the run was given it; absent on a prompt entry
-    vendored: <PRD-folder-relative path of the copy>   # present IFF this source was vendored
+    vendored: <PRD-folder-relative path of the copy>   # present IFF this source was copied, or a copy with its bytes re-used
 created: <YYYY-MM-DD>
 status: draft | refined        # refined IFF zero open [NEEDS CLARIFICATION] remain
 ---
@@ -44,9 +44,9 @@ the entry as it stands.
 
 **`ref` is never rewritten; `vendored` is what a later reader follows.** `ref` answers how the idea
 arrived, and a path that resolves on nobody else's machine is still the true answer to that question.
-`vendored` — written only where **Vendored sources** below actually copied that source — answers where
-it can be read now. Carrying both is what lets one entry answer both questions without either of them
-lying; see that section for the copy set and the rewriting rule.
+`vendored` — written only where **Vendored sources** below copied that source, or re-used a copy that
+already held its bytes — answers where it can be read now. Carrying both is what lets one entry answer
+both questions without either of them lying; see that section for the copy set and the rewriting rule.
 
 ## Section 1 — Problem
 
@@ -105,7 +105,7 @@ belong in **Feasibility grounding** (Section 7).
 
 `## Prior art` — an existing PRD the operator supplied that this idea covers, continues, parallels, or
 rewrites. **Write it when the source is a `prd` the user supplied; omit it entirely
-otherwise.** One bullet per entry, in the one shape below.
+otherwise, save one an earlier run wrote.** One bullet per entry, in the one shape below.
 
 **There is one shape, because there is one producer.** Nothing discovers prior art: the operator
 hands over a PRD as the source, `idea-reader` tags it `provenance: prd` off its own `kind: prd`
@@ -133,7 +133,7 @@ the idea arrived, `## Prior art` answers what it must stay consistent with.
 
 `## Feasibility grounding` — what the code says today about whether this idea is needed and how large it
 is. **Write it when code grounding ran *and* returned at least one finding; omit it entirely
-otherwise** — a grounded run that found nothing writes no empty section and no "nothing found" line.
+otherwise, save one an earlier run wrote** — a grounded run that found nothing writes no empty section and no "nothing found" line.
 **This is `code-scanner`'s scoping sweep, never a `[CG#n]` finding and never verified** — the verified
 pass over this same PRD's `[AC#n]`/`[FR#n]`/`[US#n]` rows is `/prd-ground`, run later and separately,
 and the two are not to be confused: a scan answers *what capability exists for this theme?*, grounding
@@ -141,7 +141,7 @@ answers *is this claim true of this commit?* (`workflows-core:grounding-format` 
 
 The section opens with what its claims were true of: a single line naming every grounded repo as
 `<repo>@<scanned_ref> (<commit>)`, the name from `code-scanner`'s `prep.scanned_ref` and the short commit it
-resolved to when the scan returned, with `, with uncommitted changes` after it where the working tree read
+resolved to when the scan returned, or `not recorded` where it resolved to none, with `, with uncommitted changes` after it where the working tree read
 carried any (`workflows-core:read-only-repos` §7). Code moves, and so does a branch name: a finding with no
 commit is unfalsifiable a month later.
 
@@ -305,27 +305,44 @@ is free, and rules 2–4 settle a name that is already taken:
    basename, never a name that already carries one, so the third collision is `notes_03.md` and never
    `notes_01_01.md`. Derive the number from the directory; never derive it from the last name minted.
 
-4. **An edited source refreshes the copy it wrote before; it does not mint a version.** Where the
-   candidate name is taken, the content differs, **and `idea.md` currently carries a link whose target
-   is that destination-relative path**, the copy is *overwritten* and no suffix is minted. That third
-   condition is the whole test: the only thing that writes such a link is an earlier `/idea` run
-   vendoring this same source into this same folder, so what is at that name is this source's own
-   stale mirror. A vendored copy mirrors a source; it is not a version history, and git already holds
-   the previous bytes. Without this, editing a linked page and re-running leaves `attachments/note_01.md`
-   committed and unreferenced while `idea.md` still points at the stale `attachments/note.md` — an
-   orphan and a lie, repeated on every subsequent run. Report every refresh, like every substitution.
+4. **An edited file refreshes its own older copy.** Where the candidate name is taken and the content
+   differs, the older copy is *overwritten* and no suffix is minted in two cases. **A copy belongs to
+   one file**, so both are settled last, after every file that rule 1 or a free name settles, each file
+   tested once more just before its own copy, since every copy changes what the next test finds; and
+   neither holds where the copy is another file's too: a `sources:` entry with another `ref` names it,
+   or this run re-used it for another file (rule 1).
+   - **The source itself**, where a `sources:` entry whose `ref` is this source's carries a
+     `vendored:` naming a file that stands in this destination: that file is its copy, whatever suffix
+     it carries, the last such entry's where there are several.
+   - **A page or image the walk reached**, where `idea.md` carries a link whose target, less any
+     anchor, is the destination-relative path of the candidate name; every `sources:` entry that
+     carries a `ref` carries this run's; no other file of this run's copy set has that basename; no
+     `_NN` twin of it stands in the destination — the program below then gives `_01`; and the older
+     copy of the file it is linked `from` still holds the same `target`. That older copy is the
+     source's `vendored:`, or, for a page, the copy at its basename where this run re-used it for that
+     page or refreshes it for that page by this rule; the target is one of its links, whole and as
+     written. Read it with the Read tool, before the first refresh. The copy at the candidate name is then this file's.
 
-   Where the name is taken by something `idea.md` does **not** link, rule 2 applies unchanged: that is
-   a genuine second file that happens to share a basename.
+   A vendored copy mirrors a source; it is not a version history, and git holds the previous bytes
+   once a run committed them. **Report every refresh with the full path of the file the copy now
+   holds**, and say that whatever linked the copy before opens that text now: a relative path given
+   from another folder, or a wikilink that now finds another file, cannot be told from an edit.
+
+   **Everywhere else rule 2 applies unchanged.** Two sources, or two pages one source links, may each
+   be a `notes.md`, and nothing records which page a copy was made from: overwriting the wrong one
+   loses it, and leaves `idea.md` opening another file under its link. Where rule 2 then lands a file
+   while `idea.md` still links an older copy at that basename or a `_NN` twin of it, report that copy
+   as possibly stale, save one this run wrote or re-used for a file of that basename: it may be this
+   same file before an edit.
 
 The same rule, with the same counter semantics, applies in **both** destinations.
 
 **How names and bytes are compared — in every rule above, and wherever rules 1–3 are cited alone.**
 A name is compared **byte for byte: case-sensitive, and never Unicode-normalised**, as
 `workflows-core:addressing` compares keys and folder names — `Notes.md` and `notes.md` are two names,
-and so are a name and its NFC or NFD twin. Rule 4's link test compares `idea.md`'s link target with
-the destination-relative path the same way. **A name is free only where the destination directory
-holds no entry at it, as the filesystem resolves the name**, never where a listing of the directory
+and so are a name and its NFC or NFD twin. Rule 4 compares a `ref` the same way, and `idea.md`'s link
+target with the destination-relative path as *Link rewriting* encodes it. **A name is free only where
+the destination directory holds no entry at it, as the filesystem resolves the name**, never where a listing of the directory
 merely lacks it: a filesystem that folds case or Unicode normalisation — macOS's, by default — opens
 `notes.md` for `Notes.md`, so there that name is taken, and no rule writes over a file a byte
 comparison called different. The same test makes rule 2's integer free. **Bytes are compared whole**
@@ -396,9 +413,9 @@ sys.stdout.buffer.write(b"taken\t" + stem + b"_%02d" % k + ext + b"\n")' '<sourc
 It prints one line: `reuse<TAB><name>` — rule 1, a file already holding exactly these bytes, which
 the link then points at; `free<TAB><basename>` — the basename is free and the file lands there; or
 `taken<TAB><name>` — the basename is taken and no file there holds these bytes, and `<name>` is the lowest free
-`_NN` name rules 2 and 3 give, where the file lands unless rule 4 refreshes the copy at the
-basename instead. Exit 3 is the copy program's exit 3, below: the source is read as that program
-reads it, following no symbolic link. Any other exit is a copy that failed, reported with the rest.
+`_NN` name rules 2 and 3 give, where the file lands unless rule 4 refreshes an older copy
+instead. Exit 3 is the copy program's exit 3, below: the source is read as that program reads it,
+following no symbolic link. Any other exit is a copy that failed, reported with the rest.
 
 **The source root** is the directory of the document the walk started from
 (`${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §4) — the customer's BRD for `/brd-intake`,
@@ -586,10 +603,12 @@ source that already sat inside the PRD folder was not copied, so it has no row a
 written, like every link to a file this rule did not copy.
 
 **An anchor is not part of the key.** Split a trailing `#…` off a link's target before matching, and
-re-append it verbatim to the rewritten target: `[[notes#Rollout]]` becomes
-`[notes#Rollout](attachments/notes.md#Rollout)`. The anchor addresses a place *inside* the file, so it
-survives the repointing untouched; folding it into the key would match nothing and leave the link on the
-operator's disk, and dropping it would silently lose the only part of the link that said where to look.
+re-append it to the rewritten target: `[[notes#Rollout]]` becomes
+`[notes#Rollout](attachments/notes.md#Rollout)`. **Match the whole target against the resolved `path`s
+and the source's `ref` first**: a `#` in one of those is part of the file's name and starts no anchor.
+The anchor addresses a place *inside* the file, so it survives the repointing; folding it into the key
+would match nothing and leave the link on the operator's disk, and dropping it would silently lose the
+only part of the link that said where to look.
 
 **Nothing here re-resolves a link.** This rule opens no path of its own; the map is the whole of what it
 knows, so a form that matches no key is a link nothing copied. **Match each link in `idea.md` on its
@@ -638,10 +657,12 @@ image embed carrying a width — `![[toggle-01.png|300]]` — takes the same alt
 a size, not display text, so it is dropped and never rendered as `![300](…)`. Derive
 it from what the author wrote, never from the name the collision rule minted, so a `_NN` suffix never
 surfaces as alt text. A new target is written relative to the PRD folder — `idea.md` sits at its root —
-and the three characters that break a markdown target are percent-encoded in it — a space as `%20`,
-`(` as `%28`, `)` as `%29`. A space is the common one; the parentheses are the silent one, because
-`![Screenshot (1)](design/idea-sources/Screenshot%20(1).png)` terminates at the first `)` and resolves
-to nothing, in a rewrite whose entire purpose is a link that resolves.
+and six characters are percent-encoded in the copy's path: `%` as `%25`, before the others, then a
+space as `%20`, `(` as `%28`, `)` as `%29`, `#` as `%23` and `?` as `%3F`. An anchor is appended after
+that, only its spaces and parentheses encoded. A space is the common one; the others are silent:
+`![Screenshot (1)](design/idea-sources/Screenshot%20(1).png)` terminates at the first `)`, an
+unencoded `#` or `?` ends the path where it stands, and a `%` starts an escape, so each can resolve to
+nothing, in a rewrite whose entire purpose is a link that resolves.
 
 **`![[note]]` on a markdown file becomes a plain link, and that is a deliberate semantic change.**
 Obsidian transcludes the page's content inline; standard markdown has no equivalent, and `![…](…)`

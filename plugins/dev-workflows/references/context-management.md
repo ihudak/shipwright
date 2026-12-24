@@ -79,7 +79,7 @@ across an automatic compaction — see `workflows-core:session-hygiene` §3.
 
 ## The review-diff capture
 
-The one way a diff of the run's uncommitted work is captured for an agent to read: `code-review`'s and `test-writer`'s **Diff**, `code-writer`'s `diff_so_far`, and the lists `/implement` takes from the same read. From anywhere inside the repository:
+The one way a diff of the run's uncommitted work is captured for an agent to read: `code-review`'s and `test-writer`'s **Diff**, `code-writer`'s `diff_so_far`, `risk-planner`'s `Work so far`, and the lists `/implement` takes from the same read. From anywhere inside the repository:
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/review-diff.py" [--no-renames] [--name-only -z | --numstat -z] [-- '<pathspec>' …]
@@ -89,7 +89,7 @@ It takes those arguments and no others, and its standard output is the capture, 
 
 **What it cannot show, it names**, on lines ahead of the first `diff --git`, each opening `# ` and the path as a JSON string: a submodule holding uncommitted changes, which a plain diff marks `-dirty`, whether or not the diff shows the submodule at another commit as well; and a file a filter covers, git-lfs's among them, which is new or was written since git last looked at it — shown as it stands on disk, not in the form git stores, so as `Binary files … differ`, or whole, though perhaps nothing in it changed. The agent that reads the diff reads those files in the working tree instead. A line whose path is empty, `# "": `, says that some of these could not be found out, and why: the diff still shows every changed file outside the submodules, and each `Binary files … differ` in it, and each submodule of the repository, whether the diff shows it or not, is read in the working tree. Under `--name-only` and `--numstat` the lines go to standard error, and the submodule's path joins the list.
 
-**Exit `0` alone is a capture.** With any other, whatever the file it was sent to holds is none: it is empty, which is never *no change*, or holds part of a diff where the write was cut short. A message on standard error says why, git's own, or one opening `git-read:` or `review-diff:`. Dispatch nothing on that file, and act as on that agent's `Diff: unreadable at <path>`, with the error as the reason — save for `code-writer`'s `diff_so_far`, a context input (below), which is then left out of the dispatch and named as left out.
+**Exit `0` alone is a capture.** With any other, whatever the file it was sent to holds is none: it is empty, which is never *no change*, or holds part of a diff where the write was cut short. A message on standard error says why, git's own, or one opening `git-read:` or `review-diff:`. Dispatch nothing on that file, and act as on that agent's `Diff: unreadable at <path>`, with the error as the reason — save for `code-writer`'s `diff_so_far` and the diff in `risk-planner`'s `Work so far`, both context inputs (below), either of which is then left out of the dispatch and named as left out.
 
 ## The read-failure contract
 

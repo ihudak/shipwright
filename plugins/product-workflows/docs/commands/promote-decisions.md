@@ -30,7 +30,7 @@ flowchart TD
 ```
 
 1. **Reconcile.** Every ADR whose Context opens with `Origin: team decisions …` updates the records it names: `proposed`, then `accepted` or `rejected` as the ADR's status says.
-2. **Signals.** A bundled script reads the knowledge base and the specs tree on the default branch, all but `security/`: the findings registers and the scan reports copied beside them are text a scanner wrote, so no line there counts. It finds how often each decision is cited from other PRDs, where it was departed from, and which ADRs designs and ARDs keep departing from. An ADR you asked to have superseded, in an [`/apply-decisions`](apply-decisions.md) run, is offered as well, however few depart from it, with the whole text of the review or decision that needs it.
+2. **Signals.** A bundled script reads the knowledge base and the specs tree on the default branch, all but `security/`: the findings registers and the scan reports copied beside them are text a scanner wrote, so no line there counts. It finds how often each decision is cited from other PRDs, where it was departed from, and which ADRs designs and ARDs keep departing from. An entry an ARD has ticked under its open questions is settled and does not count, and neither does a link to something the architecture repository does not hold. An ADR is known by its id, its file's name or its number; a link that fits two is shown to you and counted for neither. A decision that its ARD comments out or no longer holds has a live record still: the run names it and goes on offering it, until the ARD gives it **Withdrawn:** and you harvest again. An ADR you asked to have superseded, in an [`/apply-decisions`](apply-decisions.md) run, is offered as well, however few depart from it, with the whole text of the review or decision that needs it.
    - **Weakness classes recurring across registers.** Where the specs repository keeps security findings registers — one per code repository, written by `/security-workflows:scan` — the run also reads, on the same default branch, each weakness class (a CWE) that two or more registers hold findings of that were judged real: a fix decided or under way, a finding reopened, a risk accepted, or a fix made in the last 180 days. A read-only script in `workflows-core` reads the registers and hands over checked fields only, never a finding's text, and neither the command nor its agents open a register.
    - **When they cannot be read.** A read that fails, or a default branch whose name holds a character the read does not pass, costs only those classes: the report says `weakness classes: not read` and why, and the run goes on as it would without them. A register that cannot be read is named in the report, so a run never reports no class because it saw nothing.
 3. **Comparison.** `workflows-core:promotion-scout` (Opus, read-only) marks each candidate `covered`, `conflicts` or `new` against the architecture repository, and groups the records of different teams that decide the same thing. For each weakness class, it says whether an ADR or standard already covers it.
@@ -46,11 +46,11 @@ flowchart TD
 
 ## What it needs
 
-- **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Its checkout must be clean, on its default branch and not ahead of origin. A completed run returns it to that branch.
-- **`$SPECS_PATH`**, with `architecture/index.yaml` on its default branch, no uncommitted change under `architecture/`, and no unmerged `kb/` branch.
+- **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Where both are architecture repositories, and different ones, the run asks which. Its checkout must be clean, on its default branch and not ahead of origin; where it is behind, the run asks whether to go on or to stop so that you can pull, since two ADRs may otherwise get one number. A completed run returns it to that branch.
+- **`$SPECS_PATH`**, on its default branch, with `architecture/index.yaml` there, no uncommitted change under `architecture/`, and no unmerged `kb/` branch.
 - **`python3`** — the signals are product-workflows' bundled script `scripts/promotion-signals.py`, run with `--layout prd`. `uv` is optional: it runs the repository's decision tests from prebuilt wheels, which needs the network; without it the run says the tests did not run.
 - **A full clone** of both repositories. The bundled script fetches nothing and runs no program the repository's own git configuration names, so in a partial clone, made with `--filter`, it stops where a file or folder it needs was never fetched, and the run stops with it, save where it was only to list the ADRs a review asked to replace, which the run then goes on without. The run's other git calls are plain ones.
-- **`gh`** (optional): it opens both pull requests, and checks whether a pending promotion's pull request was closed. On GitLab it is not needed: the push opens the merge request.
+- **`gh`** (optional): it opens both pull requests, and checks whether a pending promotion's pull request was closed. On GitLab it is not needed: the push opens the merge request. Where the architecture repository has no remote, the drafts stay on a local branch, for you to merge.
 - **`glab`** (optional, for an architecture repository on GitLab): where GitLab's own client is installed and logged in to that host, the run reads from it which pending merge requests were merged or closed, and which open ones propose to supersede an ADR. Without it the run asks you which pending ones are still open, and says that it did not look for superseding proposals.
 - **Security findings registers** (optional): the registers `/security-workflows:scan` keeps under `$SPECS_PATH/security/`, read on the default branch for the weakness classes that recur across them. None is required, and none ever stops the run.
 
@@ -62,7 +62,8 @@ flowchart TD
 ## Gates
 
 Each of these stops the run before anything is written:
-- the architecture repository is read-only, dirty, off its default branch, or ahead of origin;
+- there is no architecture repository (`PROMOTE_NEEDS_ARCHITECTURE_REPO`), which [`/init-architecture`](init-architecture.md) sets up, or it is a folder of a larger repository, read-only, dirty, off its default branch, or ahead of origin;
+- `$SPECS_PATH` is unset, or its checkout is off its default branch;
 - the knowledge base is missing;
 - an earlier `kb/` branch is unmerged, or records under `architecture/` are uncommitted;
 - a session not on Opus, Fable or Mythos, unless you override.
@@ -81,7 +82,7 @@ Every stop still ends with the run's terminal commit of the specs repository, wh
 
 It asks no next-step question. The report ends with the steps that apply, also when there was nothing to promote:
 
-1. Decide the ADRs in their pull request, setting each one's status to accepted or rejected before it merges.
+1. Decide the ADRs in their pull request, setting each one's status to accepted or rejected before it merges: in its file, in its catalog entry and in its row of the ADR table, whichever of these the repository keeps. Accepting one that supersedes another also sets that one to superseded in the same places, with `superseded_by:` naming the new one in its file. An ADR that merged while it still said proposed binds nobody: each later run names it until its status is set.
 2. Merge the specs repository's pull request, which holds the marks on the team's decisions.
 3. Run `/promote-decisions` once more: it records on the team's decisions what became of their ADRs.
 4. Run [`/apply-decisions`](apply-decisions.md): it carries what is decided into the chapters.

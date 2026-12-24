@@ -67,7 +67,7 @@ stays beside it (§1). So the log's counts describe the run that wrote them rath
 directory's contents.
 
 **Every link in a captured file whose target the copy did not capture is named in
-`brd/brd-link-log.md`**, never dropped in silence: a URL, a file that could not be read, a wikilink
+`brd/brd-link-log.md`**, never dropped in silence: a URL, a file that could not be read or copied, a wikilink
 matching more than one file in the vault — and, where the operator chose to capture only the
 document's own folder, a link to a file outside it (the walk record's `inside: false`,
 `references/linked-sources.md` §5), with the reason `commands/brd-intake.md` Phase 2's table gives
@@ -85,8 +85,8 @@ own**: a row names the captured file a link sits in by its path relative to `brd
 (`references/linked-sources.md` §3) — never by an absolute path, which would write the operator's
 directory layout, home directory included, into the specs repository, the reason
 `brd/source-external/` below keeps basenames only. A target is quoted as written — the text between
-the link's own delimiters, less whatever follows a wikilink's `|`, as `references/linked-sources.md`
-§5 defines it — because that is the customer's own text. **The three counts do not add up, and that
+the link's own delimiters, less whatever follows a wikilink's `|`, a `data:` target in its short
+form, as `references/linked-sources.md` §5 defines it — because that is the customer's own text. **The three counts do not add up, and that
 is arithmetic rather than a slip**: two documents linking the same file are two links found and one
 file copied, so the first count is of links and the second of files. **`files copied` leaves the
 document itself out**, as `commands/brd-intake.md` Phase 1's `<n>` does: it counts the files this
@@ -274,7 +274,7 @@ none
   captured* marker below — and splits them three ways: `read`, the images this run dispatched to
   `figure-reader` and got a transcription back for; `reused from an earlier run`, the sections whose
   transcription it kept by content hash (below) without dispatching the image; and `not read`, the
-  images it dispatched that came back `read: false`. So the three add up to `captured`. **A re-used
+  images it dispatched that came back `read: false`, or for which no entry came back. So the three add up to `captured`. **A re-used
   section counts under `reused` whatever its *Read* line says** — that line still records whether a
   transcription exists — so `read 0 · reused 3` beside three `Read: yes` sections is a run that read
   nothing again, not a contradiction.
@@ -311,11 +311,13 @@ none
   this list, whose order is `figure-reader`'s rather than the diagram's, recovering nothing the
   notation did not keep.
 - **Read** is `yes`, or `no — <reason>` with `figure-reader`'s reason (`missing`, `not_an_image`,
-  `unreadable`); an image not read carries no transcription sections, only its header lines.
+  `unreadable`), or `no — unreadable, reading it failed` where no entry came back for the image
+  (`commands/brd-intake.md` Phase 2.5); an image not read carries no transcription sections, only its
+  header lines.
 - **Content hash** is the SHA-256 of the image's bytes. A later intake run keeps the section's
   **transcription** — Read, Content hash, Appearance, Depicts, and the Text/Annotations/Flow/Illegible
   subsections — verbatim wherever the hash still matches the file, and does not read that image
-  again; a hash that no longer matches is re-read and its transcription replaced. *Linked from* is
+  again, save one whose reading failed; a hash that no longer matches is re-read and its transcription replaced. *Linked from* is
   recomputed by the run every time, including for an image the current run did not capture
   (below), and so is *Rows*, save after an `EMPTY` read over an earlier intake's inventory, which
   keeps it (the *Rows* bullet).
@@ -458,12 +460,16 @@ nothing else writes it: an entry for every item that run accounted for, asked or
 entry already on file for an item in a file that run did not capture, kept as it stands; an item
 that now holds or illustrates a row has no entry. **A later run carries an item's account, and does
 not ask again, only where its Phase 2 recorded the item's file unchanged** — the file a section sits
-in, or the image itself — and the item still holds or illustrates no row; a section of the document
+in, or the image itself — and the item still holds or illustrates no row — save an image that run
+read for the first time, its section having recorded a failed read: its entry is dropped, and it is
+asked about afresh; a section of the document
 is judged by the document's own state, against `document:` as above. **Every write of the map drops
-the entry of every item in a file Phase 2 recorded replaced**, save one that run asked afresh — the
+the entry of every item in a file Phase 2 recorded replaced, and of every image that run read for the
+first time**, save one that run asked afresh — the
 write after the coverage step, and the one relation 1's stop makes before anything is asked
 (`commands/brd-intake.md` Phase 3) — so an account the operator gave about a file's earlier bytes
-never stands beside a `captured:` entry recording its new ones. An image's *Rows* line shows its
+never stands beside a `captured:` entry recording its new ones, nor one given for a picture nobody had
+read beside its transcription. An image's *Rows* line shows its
 account (§1.2) and is never where one is read from. A slice's inventory carries no `accounts:`
 either, for the reason above.
 

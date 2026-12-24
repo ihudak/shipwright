@@ -28,12 +28,12 @@ sources:                     # PROPAGATED from idea.md's recorded provenance —
   - provenance: prd | community-post | prompt | markdown
     ref: <as idea.md recorded it; absent on a prompt entry; on the BRD route, the slice inventory's source: value>
     vendored: <as idea.md recorded it; present only where idea.md's entry carries one and that idea.md is the one in this PRD's folder — the path is relative to it; never on the BRD route>
-derived_from: <path to the idea.md this PRD was built from>
+derived_from: <path of the idea.md this PRD was built from, relative to $SPECS_PATH where it lies under it>
 seeded_from_prd: <PRD key or path when this PRD was seeded from another PRD via `/create-prd --from-prd`; omit otherwise>
 brd_key: <the BRD key this PRD was authored from via `/create-prd` on the BRD route; omit otherwise>
 brd_parent: <that slice's parent BRD key, from its brd-link.md; always present on the BRD route, since /brd-split writes a parent: into every slice's brd-link.md and /create-prd stops on a slice whose brd-link.md names none; omit outside the BRD route>
 depends_on: [ ... ]           # prerequisite BRD keys, from that brd-link.md's depends-on; omit when empty or outside the BRD route
-revision_of: <path to the archived prior PRD snapshot; written by `/update-prd` on refresh; omit otherwise>
+revision_of: <path of the archived prior PRD snapshot, relative to $SPECS_PATH; written by `/update-prd` on refresh; omit otherwise>
 built_from_date: <YYYY-MM-DD of the resolved folder the `/update-prd` refresh was built from; omit otherwise>
 upstreams:                    # the lineage record — written only by `lineage.py` (workflows-core:document-lineage §1), by /create-prd and /update-prd: the idea on the idea route, the slice's decision register (and the `prd-seed.md` it read) on the BRD route; `upstreams: []` where the run read none
   - path: <the idea.md read, relative to $SPECS_PATH>

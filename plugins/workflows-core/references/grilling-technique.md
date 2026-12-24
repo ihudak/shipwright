@@ -1,6 +1,6 @@
 # Grilling technique (embedded — shared reference)
 
-The interview technique the authoring commands (`/idea`, `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/design`), `/brd-split`, `/prompt-grill-me`, and `/prd-proposal` and `/brd-proposal` (for their proposal profile) use to
+The interview technique the authoring commands (`/idea`, `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec`, `/design`), `/brd-split`, `/prompt-grill-me`, and `/prd-proposal` and `/brd-proposal` (for their proposal profile) use to
 refine an artifact one decision at a time. Embedded here so callers have **no runtime dependency**;
 technique adapted from mattpocock grill-me/grilling. Each caller cites this file and states its own
 **depth** and **stage list**; this reference owns only the mechanics.
@@ -62,7 +62,7 @@ reader who notices it there should read this section before proposing the swap.
 
 **The three rows below the first are why this file exists**, and they are not improvements on the
 technique — they are **caller management** upstream has no reason to carry. This plugin invokes the
-same technique from ten commands (`grep -l grilling-technique plugins/*/commands/*.md`), at two depths
+same technique from the commands *Depth* lists, at two depths
 and under differing caps, and a run of any of them may find no human turn available at all. A single-context skill has nothing to say about a `≤5` cap, about what to write
 when nobody is there to answer, or about the difference between a product-altitude quality
 expectation and an engineering NFR.
@@ -78,7 +78,7 @@ because a cadence that differs by caller is worse than one that is merely debata
 `references/dependencies.md` is the authority on which relationships are allowed and draws the line
 in one place: a hard, host-resolved `dependencies` entry is for another plugin *of this family*
 (`dev-workflows` on `workflows-core`), while everything outside it is an optional companion resolved
-at runtime, where a miss must degrade one feature and never break a run. Grilling is **mid-run in ten commands**, which is a different risk from
+at runtime, where a miss must degrade one feature and never break a run. Grilling is **mid-run in every command *Depth* lists**, which is a different risk from
 `/prompt-brainstorm`'s single terminal hand-off to `superpowers:brainstorming`.
 
 **Read upstream for ideas, not for parity — and four have already been taken.** Its *frontier*

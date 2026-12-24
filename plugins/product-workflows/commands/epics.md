@@ -883,7 +883,6 @@ Invoke `prose-style-checker` on the run's written Epics (Phase 6 step 3). Unlike
   >
   > files:    [absolute paths of the run's written Epics (Phase 6 step 3)]
   > doc_type: epic
-  > emphasis: terminology and customer-facing captions, labels, messages, and text
   > fixed_headings: [the text of every heading `workflows-core:pre-lint`'s Epic block requires per Epic file, verbatim, plus `## Contract` where an Epic carries one]
   > repo_root: [$SPECS_PATH, resolved — the repository the Epics belong to]
   > dialect_files: [absolute paths of the run's written Epics, plus the PRD folder's `prd.md` and the `epic.md` of every Epic in `existing_epics`]"
