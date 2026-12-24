@@ -542,7 +542,8 @@ holds two forms of line, and no other:
   rather than a `[DEF#n]` — one line per row the candidate names, `[BR#m]` the row it was raised
   on. A `duplicate` the operator logs as a `[DEF#n]` is a defect, and gets no note.
 
-**A note is no row and no defect.** It adds no `[BR#n]`, lists no `[DEF#n]` and changes no row's
+**A note is no row and no defect**, and one gained or lost puts no grounding out of date
+(`workflows-core:document-lineage` §4). It adds no `[BR#n]`, lists no `[DEF#n]` and changes no row's
 cells: it records where a row came from, or what it repeats, so a reader of the inventory sees which
 rows belong together. **A reader of the inventory's rows reads the table**, and a note is not one
 of them: a `[BR#n]` a note names is a row of the table above it, and a lookup of a row by its id

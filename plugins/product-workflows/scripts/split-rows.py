@@ -1893,6 +1893,10 @@ def case_reconcile_takes_a_note_the_parent_gained_or_lost_and_nothing_else(tmp):
     assert reconcile(p, c, "K-1-01", "K-1")["written"] is False
     _put(pinv, _get(pinv).split("\n## Inventory notes")[0])  # lost, every one of them
     assert reconcile(p, c, "K-1-01", "K-1")["renoted"] and "Inventory notes" not in _get(cinv) and bare.startswith(_get(cinv))
+    _put(pinv, _get(pinv) + "\n## Inventory notes\n\n" + NOTES[1] + "\n")  # the first one, where the slice held none
+    assert reconcile(p, c, "K-1-01", "K-1")["renoted"] and _get(cinv) == bare
+    _put(pinv, _get(pinv).split("\n## Inventory notes")[0])
+    assert reconcile(p, c, "K-1-01", "K-1")["renoted"] and "Inventory notes" not in _get(cinv)
     # a line somebody wrote there is left, whatever the parent's notes say
     for own in ("\nA hand note.\n", "\n## Inventory notes\n\n- [BR#3] — ask Ana about the date\n"):
         _put(cinv, bare.split("\n## Inventory notes")[0] + own)
