@@ -210,7 +210,8 @@ nor one that settles nothing — that sibling has the surface. So whichever verd
 the absence — `NOT-PROVABLE`, or an absence finding's `AMENDED` or `REWRITTEN` — the lacking
 repository raises no question of either kind for a row a sibling with the surface settles. Where every finding
 that settles the row is an absence finding, the row raises one premise-moved question carrying them
-all, never one per repository. A finding showing the surface present and behaving otherwise than the requirement
+all, never one per repository. No finding raises a question on a requirement the ledger rejects or
+replaces. A finding showing the surface present and behaving otherwise than the requirement
 says is a genuine amendment and is asked as before.
 
 All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_COSTS`) skips Phase 12's session-cost entry, still advancing the checkpoint and dropping any deferred cost record a [ceded](../reference/session-cost.md#ceded-runs) `/prompt-brainstorm` or `/prompt-grill-me` run left pending in this session — see [Session cost](../reference/session-cost.md). `--skip-feedback` (or `WORKFLOWS_SKIP_FEEDBACK`) narrows Phase 12's maintenance step to bugs-only, dispatching `defect-reporter` in place of `impl-maintenance` — see [Session feedback](../reference/session-feedback.md). `--enforce-model=<model>` (or `WORKFLOWS_ENFORCE_MODEL`) pins every agent this run dispatches — `workflows-core:question-planner` and `workflows-core:answer-applier`, and `workflows-core:impl-maintenance` or, under `--skip-feedback`, `defect-reporter` — to one model; the round's reading, tagging and interactive walk still run on the session's own model, since enforcement pins subagent dispatches and never the orchestrator's own inline work — see [Model routing](../reference/model-routing.md).
@@ -606,7 +607,7 @@ option is picked.
   finding still owed**: where all that is missing is successors on reworded requirements, in
   repositories the re-grounding left out, the decision stands and waits, and the report names it
   with the `/prd-ground <KEY> --repos <repository>[,<repository>…]` run that brings them. **A customer's
-  word that corrects or drops a requirement their document has since reworded** rests on no finding and is
+  word that corrects, drops or puts off a requirement their document has since reworded** rests on no finding and is
   not reopened: the report names the two, and where the document came later, their written reply saying so,
   taken in by [`/brd-reconcile`](brd-reconcile.md), takes the earlier word back. The test
   is the same for a
@@ -624,14 +625,16 @@ option is picked.
   for its reason, are never taken, and nor is a decision whose question is already put and still
   unanswered.
 - **Phase 3 — a decision reopened elsewhere is put again.** A decision can read `reopened` with no
-  question putting it: [`/brd-reconcile`](brd-reconcile.md) reopens one when a customer answer
-  contradicts or constrains it without replacing it, or moves the decision it was applied from, its
+  question putting it: [`/brd-reconcile`](brd-reconcile.md) reopens one when what the customer
+  decided rejects, contradicts or constrains it without replacing it, or moves the decision it was applied from, its
   propagation sweep reopens one in a BRD that depends on the BRD it reconciled — in a sibling slice
   too, where the decision there was applied from that BRD's — and an interrupted run of this command can leave a reopen
   whose question it never recorded. Every such decision whose question no round still holds
   unanswered — no question naming it on a `- **Re-puts:**` line still *deferred* or *held for the
   customer* — has its question put again in the round this run opens, under its own tag, against
-  the current findings, quoting each `Reopened` paragraph as context. The answer re-decides it in
+  the current findings, quoting each `Reopened` paragraph as context. Where the customer rejected a
+  decision of yours, the question shows their words, and their next package shows them your answer and its
+  reason. The answer re-decides it in
   place: here for a `[V]`, by `/brd-reconcile` from the customer's answer for a `[C]`. One reopened
   while a round is still open waits for the next round, and the run says so. A decision moved to
   `superseded` or `withdrawn` raises nothing of its own — but every decision applied from it, which

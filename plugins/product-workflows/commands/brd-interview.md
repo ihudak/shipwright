@@ -974,7 +974,8 @@ the round record*), and where the two disagree the dispositions win.
     package must assert without evidence, and, where a register is already on file, no record
     *A decision reopened elsewhere* puts again.
     **The test is the generation's own output, never a gloss on the verdicts**: `SUPERSEDED` raises
-    no question and is neither `CONFIRMED` nor a reason to ask one, a `CONFIRMED` finding whose
+    no question and is neither `CONFIRMED` nor a reason to ask one, no finding on a row the ledger reads
+    `rejected` or `superseded-by` raises one, a `CONFIRMED` finding whose
     verifier outcome is `unprovable` raises one where no repository settles its row, a
     `NOT-PROVABLE` finding raises none where another repository does, and an `AMENDED` or `REWRITTEN`
     absence finding raises none where another repository's finding on its row is neither an absence
@@ -1578,10 +1579,10 @@ takes, and none while it is in flight. **One whose `evidence` names no finding**
 `evidence: []`, or any `[AS#n]`, whose `evidence` holds the statement of why no evidence exists
 rather than finding ids (`decision-register-format.md` §7): it rests on no finding, so no finding of
 its list can read `SUPERSEDED` (`decision-register-format.md` §6). **Where such a record is a `decided`
-`[CD#n]` that corrects or drops a requirement** — its `statement` names the `[BR#n]`, or its `settles` a
+`[CD#n]` that corrects, drops or puts off a requirement** — its `statement` names the `[BR#n]`, or its `settles` a
 defect raised on it — **and a superseded finding on that requirement carries the note
 `the requirement was reworded`, the final report names the two**: the customer's document words the
-requirement anew, and their earlier word still corrects or drops it. This run settles nothing and raises no
+requirement anew, and their earlier word on it still stands. This run settles nothing and raises no
 question, since no file says which came later. Where the document did, the customer's written reply saying
 so, taken in by `/product-workflows:brd-reconcile <BRD-KEY> @<their reply> --free-text`, takes the earlier
 word back.
@@ -1827,9 +1828,10 @@ included, so the decision a question put again carries is never asked about twic
 
 **A decision reopened elsewhere is put again.** A `[VD#n]` or `[CD#n]` can read `reopened` with no
 question putting it. Three runs write `reopened`, and each can leave one:
-- `/product-workflows:brd-reconcile`'s *Freeze the customer decisions* step 3, where a customer's
-  answer contradicts or constrains a `decided` record of this BRD without replacing it, or moves
-  the record a `decided` one is applied from;
+- `/product-workflows:brd-reconcile`'s *Freeze the customer decisions* step 3, where what the customer
+  decided — an answer, or their own word on a requirement or a position — rejects, contradicts or
+  constrains a `decided` record of this BRD without replacing it, or moves the record a `decided` one
+  is applied from;
 - the propagation sweep of another BRD's `/product-workflows:brd-reconcile`, which reopens a record
   of this BRD's register when a decision of that BRD it rests on moves — by its `conditional_on`,
   or by its `applied_from`, a sibling slice's sweep included (`decision-register-format.md` §4, §5);
@@ -2703,7 +2705,10 @@ phase carries more than one. The prompt carries, in this order:
    why a question once held for the customer is theirs. A deferred `[V]` put again names each held
    `[C]` its `- **Blocked-on:**` line names, and, where *Resolve the round* found it unblocked, each
    `[CD#n]` that answered them, with its `chosen`; and each question that line names that a record
-   or this run has re-tagged `[V]` since, with the state it reached. **Every claim the prompt makes about a row, a
+   or this run has re-tagged `[V]` since, with the state it reached. A question that puts a record again shows what
+   that record chose, each `Reopened` paragraph and the customer's words the question quotes; and, where
+   the customer rejected the record, it says that their next package shows them this answer and its
+   reason. **Every claim the prompt makes about a row, a
    finding or the code is checked against its source before the question is written** (§4).
 3. **The options**, listed in prose above the array (below), each with what it does in one short
    line, which is also its description in the array: an option — "Recorded as a delivery-team
@@ -3962,6 +3967,7 @@ settles that holds a finding reading `NOT-PROVABLE`, or one carrying an `unprova
 asserted without evidence — and, where a register was on file before the round, that *A decision
 reopened elsewhere* found no record to put again. Naming the verdicts instead would put a false sentence in the record on
 any corpus holding a `SUPERSEDED` finding, which raises no question and is not `CONFIRMED` either,
+a finding on a row the ledger reads `rejected` or `superseded-by`, which raises none whatever it reads,
 a `CONFIRMED` finding whose outcome is `unprovable`, which raises one where no repository settles its
 row, a `NOT-PROVABLE` finding on a row another repository settles, which raises none, or an
 `AMENDED` or `REWRITTEN` absence finding on a row where another repository's finding is neither an
@@ -4957,7 +4963,8 @@ it — or, where another run had left that record `withdrawn` or `superseded`, i
 had meanwhile left `withdrawn` or `superseded`, its status and the new `[VD#n]` beside it, both as
 still needing a human; and each
 such record that waits on an open round instead, with that round; every reopened record *A decision
-reopened elsewhere* put again, with what reopened it and the question that puts it, and every one
+reopened elsewhere* put again, with what reopened it and the question that puts it — and, for a `[VD#n]`
+the customer rejected and this run decided again, that the next package puts it back to them — and every one
 that waits on an open round instead, with that round; every re-put `[V]` a resumed round recorded
 *decided* from a re-decision a stopped run left standing, naming the record; every reopened record a
 propagation sweep reverted while its re-put `[V]` waited, answered here, with the new `[VD#n]` that
