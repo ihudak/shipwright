@@ -331,14 +331,15 @@ def _by_hand(entry):
     """How the user finishes where another worktree has the default branch: the commands, where the line above them says all
     that they take, or, for a worktree with submodules, what was found in these, and the rest in words."""
     where, finish, held = short(entry["repo_path"]), entry["finish"], entry["submodules"]
+    branches = _and(line.rpartition(" ")[2] for line in finish[1:])  # one can get a commit in any other worktree
     if held is None:
-        return ["  To finish by hand, if nothing has changed since in %s. This also deletes every file git ignores there, "
-                "repositories among them:" % where] + ["    " + line for line in finish]
+        return ["  To finish by hand, if you have committed nothing to %s since, and nothing has changed in %s. This also deletes "
+                "every file git ignores there, repositories among them:" % (branches, where)] + ["    " + line for line in finish]
     return ["  In %s/%s there is what may stand nowhere else: %s" % (
         where, name, "; ".join(what[:5]) + " and %d more" % (len(what) - 5) * bool(what[5:])) for name, what in held] + [
             "  To finish by hand, first push or save what you need in the submodules of %s, their stashes, branches and worktrees "
-            "included. Then, in %s: %s, which takes %s with all that is in it and asks nothing%s" % (
-                where, short(entry["default_at"]), finish[0], where, "".join("; and " + x for x in finish[1:]))]
+            "included, and what you have committed to %s since. Then, in %s: %s, which takes %s with all that is in it and asks "
+            "nothing%s" % (where, branches, short(entry["default_at"]), finish[0], where, "".join("; and " + x for x in finish[1:]))]
 
 
 # ---- what is left to do, and what was left alone ----

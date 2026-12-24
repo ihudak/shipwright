@@ -7082,8 +7082,8 @@ def group_settle_unpushed(tmp):
         _same((entry["submodules"], lines[:lines.index("")]), (want, [
             "  In %s/%s there is what may stand nowhere else: %s" % (at, x, "; ".join(what)) for x, what in want] + [
             "  To finish by hand, first push or save what you need in the submodules of %s, their stashes, branches and worktrees "
-            "included. Then, in %s: git worktree remove --force, which takes %s with all that is in it and asks nothing; and git "
-            "branch -D %s" % (at, at[:-2], at, FEAT)]), name + ": what goes with the worktree and may stand nowhere else is named, "
+            "included, and what you have committed to %s since. Then, in %s: git worktree remove --force, which takes %s with all "
+            "that is in it and asks nothing; and git branch -D %s" % (at, FEAT, at[:-2], at, FEAT)]), name + ": what goes with the worktree and may stand nowhere else is named, "
             "and no command is printed")
         _git(tmp, tree[:-2], "worktree", "remove", "--force", tree)
         _git(tmp, tree[:-2], "branch", "-D", FEAT)
@@ -8428,8 +8428,9 @@ def group_report_items(tmp):
                       stopped=True, pulled=None)
         check(line == "  #97  merged", "and the item says no more: " + why)
     header("nothing cleaned up: main is checked out in another worktree, ~/api-main",
-           "main in another worktree: the two commands", ["  To finish by hand, if nothing has changed since in ~/api. This also "
-                                                          "deletes every file git ignores there, repositories among them:",
+           "main in another worktree: the two commands", ["  To finish by hand, if you have committed nothing to feat/x since, "
+                                                          "and nothing has changed in ~/api. This also deletes every file git "
+                                                          "ignores there, repositories among them:",
                                                           "    git -C ~/a worktree remove ~/api",
                                                           "    git -C ~/a branch -D feat/x"],
            stayed="main is checked out in another worktree, %s/api-main" % home, stopped=True,
@@ -8437,7 +8438,7 @@ def group_report_items(tmp):
     header("nothing cleaned up: x", "with submodules, what was found in them, and the rest in words", [
         "  In ~/api/lib there is what may stand nowhere else: a; b; c; d; e and 1 more",
         "  To finish by hand, first push or save what you need in the submodules of ~/api, their stashes, branches and worktrees "
-        "included. Then, in ~/a: git worktree remove --force, which takes ~/api with all that is in it and asks nothing; and git "
+        "included, and what you have committed to feat/x and feat/y since. Then, in ~/a: git worktree remove --force, which takes ~/api with all that is in it and asks nothing; and git "
         "branch -D feat/x; and git branch -D feat/y"], stayed="x", stopped=True, default_at=home + "/a", finish=[
             "git worktree remove --force", "git branch -D feat/x", "git branch -D feat/y"], submodules=[["lib", list("abcdef")]])
     header("on main, up to date", "a note stands under its repository", ["  the local main was created all the same"],
