@@ -5,13 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.62.1] — 2026-12-24
+## [1.62.2] — 2026-12-24
 
 With `workflows-core` 1.143.0; nothing breaks where one side lags.
 
 ### Changed
 
 - The page on session cost says that a run that ends while another command of the session is still open on the same branch pushes nothing there, whichever of the two you typed first. Its commit waits for that branch's next push.
+
+## [1.62.1] — 2026-12-24
+
+### Fixed
+
+- **`backlog-lines.py --selftest` passes on macOS again.** Two of its cases named their folders `null`, `Null` and `NULL`, which a Mac's file system takes for one. No command changes, and nothing that a command does.
 
 ## [1.62.0] — 2026-12-24
 

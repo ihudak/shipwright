@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.143.0] — 2026-12-24
 
-Known defects, batch K7. With `dev-workflows` 4.78.5, `docs-workflows` 1.62.1 and `product-workflows` 3.110.5, which change one documentation page each or two; nothing breaks where one side lags. None of it has been run live.
+Known defects, batch K7. With `dev-workflows` 4.78.5, `docs-workflows` 1.62.2 and `product-workflows` 3.110.5, which change one documentation page each or two; nothing breaks where one side lags. None of it has been run live.
 
 ### Changed
 
