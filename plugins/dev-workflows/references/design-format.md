@@ -370,7 +370,8 @@ Where grounding was OFF and no `known-weakness` challenge was raised, nothing in
 review` section plus new `- [ ]` open questions on the spec. When the spec is `Published: yes`,
 annotate only — never mutate existing `[Uxx]` / `[ACxx]` / `[TCxx]` IDs (those route through the specs
 repo's human change-management). This design doc's **Requirements coverage** cross-references those
-spec edits.
+spec edits. Each edit that adds or ticks a `- [ ]` also sets the specification header's
+`- **Open questions**:` to the number of `- [ ]` items the file then holds.
 
 **A specification open question the design answers.** Where the answer changes no requirement text,
 tick the `- [ ]` and record the answer under it. Where it adds or changes requirement text — an
