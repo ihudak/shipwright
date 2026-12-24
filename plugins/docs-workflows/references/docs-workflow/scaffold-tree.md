@@ -507,6 +507,9 @@ validation:
   nav:
     omitted_files: warn
     absolute_links: warn
+  links:
+    anchors: warn
+    unrecognized_links: warn
 extra_css:
   - stylesheets/extra.css
 nav:
@@ -514,7 +517,7 @@ nav:
   # Add a page where that sort places it; never reorder by hand.
 ```
 
-`strict: true` plus the `validation.nav.*` settings are gate 1 (`visibility.md` §4): a public page linking into `internal/` becomes a build failure rather than a broken link a reader finds. Dropping either one retires that gate while the CI step still appears to run.
+`strict: true` plus the `validation` settings are gate 1 (`visibility.md` §4, which says what it catches and that a link into `internal/` is gate 2's): a page missing from the nav, a dead link and a relative link that names no file each fail the build. Dropping either one retires that gate while the CI step still appears to run.
 
 **No `logo:` or `favicon:` key, deliberately.** The scaffold writes no image, so a key naming `assets/logo.svg` would reference a file nothing wrote — a broken image on every page of both builds, which `--strict` does not catch because Material does not check that a theme asset exists. `/docs-brand` adds both keys in the same run that copies the files into `docs/assets/`, and only when it applies a logo; under `--no-brand`, or where `/docs-init`'s branding phase applied nothing, Material's own default mark stands and the config stays valid without them.
 
