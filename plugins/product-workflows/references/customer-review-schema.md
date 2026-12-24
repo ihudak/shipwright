@@ -171,7 +171,7 @@ the review's; the table below is the review's spine.)
 | 1 | Review identity and evidence limitations | The `Package reviewed:` line the prompt gives, copied exactly as its own line; who reviewed, in what role, on what date; the documents and repositories actually available; the tier statement the evidence-limitations rule obliges; anything that could not be opened |
 | 2 | Executive verdict | One of `approved`, `approved-with-required-changes`, `not-approved`, and one paragraph saying why |
 | 3 | Approved and deferred scope | What is approved to proceed now, what is deferred, and what a deferral is waiting for |
-| 4 | Requirement traceability | Per requirement in scope, exactly one of four values and no other: `confirmed` — the package's reading matches the customer's intent, including a requirement the package says will not be built where the customer agrees it should not be; `corrected` — it does not, and the row says what the customer meant; `missing` — a requirement the package left out entirely, stated as its own row; `withdrawn` — the customer drops the requirement, saying why in this row; where the package put a question about that requirement, the answer to that question goes in section 7 as every question's answer does, and a withdrawal the package asked about nowhere is stated here alone. Where the package includes its transcription of the customer's images, that transcription — for each image bearing on a requirement in scope — is part of its reading, and the reviewer confirms or corrects it as they do a requirement. A correction the transcription itself must carry is also entered in section 12, as a required change naming the document that holds the transcriptions by its filename and the image by its heading there. *The pre-fill rule* says how the reviewer's agent proposes `confirmed` and puts those rows as one table |
+| 4 | Requirement traceability | Per requirement the package puts for review, exactly one of four values and no other: `confirmed` — the package's reading matches the customer's intent, including a requirement the package says will not be built where the customer agrees it should not be; `corrected` — it does not, and the row says what the customer meant; `missing` — a requirement the package left out entirely, stated as its own row; `withdrawn` — the customer drops the requirement, saying why in this row; where the package put a question about that requirement, the answer to that question goes in section 7 as every question's answer does, and a withdrawal the package asked about nowhere is stated here alone. A requirement the package lists as already settled takes no row; where the customer wants one of them after all, it gets a row marked `corrected` that says so. Where the package includes its transcription of the customer's images, that transcription — for each image bearing on a requirement in scope — is part of its reading, and the reviewer confirms or corrects it as they do a requirement. A correction the transcription itself must carry is also entered in section 12, as a required change naming the document that holds the transcriptions by its filename and the image by its heading there. *The pre-fill rule* says how the reviewer's agent proposes `confirmed` and puts those rows as one table |
 | 5 | Code-grounding confirmations and challenges | Both: which code claims the reviewer confirms and how, and which they challenge and on what evidence |
 | 6 | Design review | The design positions the package takes, confirmed or challenged, including anything that contradicts the customer's own environment |
 | 7 | The decision log | One row per question the package put, and per finding of the package's own it put to the reviewer: the answer, and the reason for it; a question the reviewer was not asked because an earlier answer decided it still gets its row, carrying `applied from <round>/<position>` (*the applied-answer rule*); an assumption is answered in section 8, not here |
@@ -212,13 +212,15 @@ package understood what the customer asked for. Requirements the package missed 
 highest-value rows here and are stated as their own rows rather than folded into a correction. The
 review does not set the delivery team's coverage bookkeeping.
 
-**Section 4 — the pre-fill rule.** For each requirement in scope, the reviewer's agent compares the
-package's reading with the customer's own source text. Where the two match, it proposes
-`confirmed`, and puts every such row to the reviewer as one table — accept them all, or name the
-ones to look at; each row where it sees a mismatch, and each row the reviewer names, it asks about
-on its own. A row the reviewer accepts from that table is `confirmed`, their own answer; a
-`confirmed` the agent proposed and the reviewer never saw is no answer, and that row is still to be
-asked.
+**Section 4 — the pre-fill rule.** For each requirement the package puts for review, the reviewer's
+agent compares the package's reading with the customer's own source text, or, where the package says
+the customer corrected it in an earlier review, with that correction. Where the two match, it
+proposes `confirmed`, and puts every such row to the reviewer as one table — accept them all, or name
+the ones to look at; each row where it sees a mismatch, and each row the reviewer names, it asks about
+on its own. A requirement the package says will not be built is never proposed: the agent asks about
+it on its own, saying that the package will not build it. A row the reviewer accepts from that table
+is `confirmed`, their own answer; a `confirmed` the agent proposed and the reviewer never saw is no
+answer, and that row is still to be asked.
 
 **Section 5 — confirmations without challenges are not a review.** A section holding only
 confirmations has either been rubber-stamped or has hit a limit the reviewer has not admitted, and

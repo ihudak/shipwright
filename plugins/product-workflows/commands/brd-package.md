@@ -84,7 +84,7 @@ them is.
 
 2. **The prompt is assembled, never hand-written.** Every one of its eleven parts is filled from a
    named artifact — the register, the findings, the ledger, the `[C]` question set, the round
-   records, the self-review, `baselines.md`, `brd-link.md`. A part with no source is an empty part that says so, not a part
+   records, the reconciliation records, the self-review, `baselines.md`, `brd-link.md`. A part with no source is an empty part that says so, not a part
    somebody writes from memory. Prose written fresh into a customer prompt is prose nothing
    verified, and it is where an in-house reference gets explained rather than removed.
 
@@ -776,8 +776,15 @@ cannot review, and they will not tell you that — they will review it anyway, b
     `disposition`, `statement`, `intent` and `blocked_on`, **read where the file is present** — it
     is absent on a package whose decisions turn on no code defect, and its absence is never a gate;
     `brd-link.md`; `interview/customer-questions.md`; every `interview/round-<N>.md`, read as *The
-    round records* below says; and, when this is a re-package, every earlier-dated
+    round records* below says; every reconciliation record of this slice, read as *What the customer
+    has settled* below says; and, when this is a re-package, every earlier-dated
     `self-review-<YYYYMMDD>.md`.
+
+    **What the customer has settled** (*Part 6 — Review scope*) needs every one of this slice's own
+    `reconciliation-<YYYYMMDD>.md` files. Read them as they are in the folder, with no
+    `require-on-main`, as step 7a reads them, a `- **Frozen:**` entry that a later pass names as not
+    written left out. One that exists and cannot be read stops the run:
+    `BRD_PACKAGE_RECONCILIATION_UNREADABLE: what the customer has settled on <BRD-KEY> cannot be decided — <path> exists and cannot be read. Repair or restore it, then re-run.`
 
     **The round records — each round step 7 gated as that gate passed it, and every other as
     `<default-ref>` holds it.** A round no record of the register and no held `[C]` entry names is
@@ -802,8 +809,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
     wrote, save step 11's same-dated scratch.
 
     **Resolve `brd/source/<basename>`, `brd/brd-defect-log.md` and — where it exists —
-    `brd/brd-figures.md` here too**, even though no phase before *Assemble the bundle* reads their
-    *content*: all three go into the bundle (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md`
+    `brd/brd-figures.md` here too**, even though, what the customer has settled (*The adversarial
+    self-review*) aside, no phase before *Assemble the bundle* reads their *content*: all three go into the bundle (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md`
     §1.1) — where that phase reads the figures file's sections to choose which images ship, and runs
     its scans over every copy (rules 7–8) — and on a **slice** none is in this folder at all — each
     resolves one hop up, through the `parent:` this step just read
@@ -821,10 +828,11 @@ cannot review, and they will not tell you that — they will review it anyway, b
     On a git tree, make its landed copy in step 8a's directory, at `brd/brd-defect-log.md` there — a
     slice holds no log of its own, so the name is free — by step 8a's `ls-tree` and `show`,
     `<path>` the log's path relative to `$SPECS_PATH`, printing step 8a's two `Landed copy:` lines
-    for it as that step prints them; every later read of the log — *Assemble the bundle*'s copy and
-    its scans — is of that copy, and a log `<default-ref>` does not hold is reported absent here and
-    ships nowhere. Only its presence is read before that phase, so nothing this step reports needs
-    the working copy. On a specs tree that is no git repository it is read and shipped where it
+    for it as that step prints them; every later read of the log — the one for what the customer has
+    settled (*The adversarial self-review*), *Assemble the bundle*'s copy and its scans — is of that
+    copy, and a log `<default-ref>` does not hold is reported absent here and ships nowhere. Before
+    *The adversarial self-review* only its presence is read, so nothing this step reports needs the
+    working copy. On a specs tree that is no git repository it is read and shipped where it
     stands. The customer's document, the files `/brd-intake` captured beside it and the figures file
     are advisory deliverables, which no command gates on any ref, and ship as the parent's folder
     holds them.
@@ -1001,6 +1009,11 @@ mechanically by the field rather than by reading — which is the whole point of
 
 ## Phase 3 — The adversarial self-review
 
+**Work out what the customer has settled first**, by *Part 6 — Review scope*'s rules (*Render the
+customer prompt*), from what Phase 0 step 10 read: each requirement that part will list as settled,
+put as corrected or put again. The dispatch passes the first two as `settled`, and Part 6 renders this
+result and works out no second one.
+
 Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus chain
 (`review_model`, frontmatter-pinned, no override unless §10 enforces a model):
 
@@ -1015,7 +1028,8 @@ Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus
   >   ledger:         [path to Phase 0 step 8a's landed copy of coverage-ledger.md, or omit where it has none]
   >   defects:        [path to code-defect-log.md, or omit when the folder holds none]
   >   questions:      [path to interview/customer-questions.md, or omit when the folder holds none]
-  >   prior_reviews:  [paths to every self-review-<YYYYMMDD>.md dated before this run's, or omit when none]"
+  >   prior_reviews:  [paths to every self-review-<YYYYMMDD>.md dated before this run's, or omit when none]
+  > settled:    [each [BR#n] Part 6 will list as settled or put as corrected, as "[BR#n] — dropped | agreed | corrected — [CD#n]", the record left out where none is on file; or none]"
 
 Supply the package **exactly as the agent's own Inputs contract declares it**, and supply all of it:
 that agent refuses to run without `brd_dir`, `package.decisions` and `package.grounding`, returning
@@ -1407,7 +1421,7 @@ so does each part's own text below.
 | 3 | Documents to review | the manifest, by its bundled filename, then every other document `bundle-packaging.md` §1.1 admits **except the rendered prompt itself** — §1.1's first row, which is the document the reviewer is reading and not one it sends them to — each by the bundled filename *Assemble the bundle* rule 1 gives it. The manifest still lists the prompt, because it maps what the bundle carries, and does not list itself; the two therefore differ by exactly those two entries, by design. **No check reaches that difference** — `bundle-packaging.md` §7's relation 1 is scoped to parts restated from identified records and relation 2 compares the manifest with the bundle, so neither compares this part with the manifest — which is why the rule is written here rather than left for a gate to catch |
 | 4 | Code baselines and the verification procedure | `grounding/baselines.md`, with the three commands written out |
 | 5 | The single most important claim to verify first | the register, the findings and the held `[C]` entries, by the rule below |
-| 6 | Review scope | `coverage-ledger.md` dispositions, `brd/brd-inventory.md`, and every `in-scope` `[CDF#n]` |
+| 6 | Review scope | `coverage-ledger.md` dispositions, `brd/brd-inventory.md`, every `in-scope` `[CDF#n]`, and, for what the customer has settled, this slice's reconciliation records with `decisions.md`, the question set and the parent's defect log |
 | 7 | The decisions the customer must make | `workflows-core:question-budget` §13's customer block, `interview/customer-questions.md` with each held `[C]`'s proposal from its round record, every open `[AS#n]`, and every `escalated-to-customer` `[SR#n]` |
 | 8 | What could still move | the prerequisites resolved above, every live `conditional_on` position, a `[VD#n]` or a `[CD#n]`, and open `conditional_on` assumption (D20), every live position applied from another BRD's decision (`applied_from`), and every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
@@ -1451,14 +1465,16 @@ as an empty part does. **Whatever a part carries after one of these lists goes u
 sub-heading of its own** — part 9's accepted-risk findings among them — because a list runs to the
 next heading of its level or higher, and a record rendered as a `####` heading must not end it.
 
-**Four more sub-headings are fixed, and rule 9 compares none of them**: part 7's three question
+**Five more sub-headings are fixed, and rule 9 compares none of them**: part 6's `Requirements you
+have already settled` (*Part 6 — Review scope*), part 7's three question
 sub-headings, which come before its `Open assumptions` list (*Part 7 — the decisions the customer
 must make*, below), and part 8's `Positions that follow another BRD's decision`, which comes after
 its `Positions and assumptions that could still move` list (*Part 8 — what could still move*). A
 question carries no minted identifier, so there is no record set to compare its list with, and the
-applied positions' list is outside the closed scope relation 1 opens with
-(`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §7.2). Each keeps its sub-heading where it
-has nothing to list, and says `None` and why, as the six above do.
+settled requirements' list and the applied positions' are outside the closed scope relation 1 opens
+with (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §7.2). Each keeps its sub-heading where it
+has nothing to list, and says `None` and why, as the six above do, save part 6's, which is left out:
+a first package has settled nothing.
 
 **Part 1 — Setup.** States, in this order: the one-line capability set the prompt assumes — *this
 prompt assumes an agent that can read files in a folder and search for a file by name; the pin check
@@ -1476,8 +1492,8 @@ session: **read the bundle, write exactly one new file, and modify nothing in th
 
 **Part 6 — Review scope.** State what this BRD is answerable for and what it is not, from the
 `disposition` column of `coverage-ledger.md`'s landed copy: the rows reading `covered-here`, `deferred-to`,
-`rejected` or `superseded-by` are this package's scope, and a row reading `covered-by: <OTHER-KEY>`
-is **out of it**, as is every **orphan row** whatever it reads — a row for a `[BR#n]` this slice's
+`rejected` or `superseded-by` are this package's scope, less the rows the customer has settled
+(below), and a row reading `covered-by: <OTHER-KEY>` is **out of it**, as is every **orphan row** whatever it reads — a row for a `[BR#n]` this slice's
 `claims:` no longer names, which carries the fate its parent's walk settled —
 `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.1, which says why the orphan test
 alone reads `claims:`. Name those requirements and the BRD that holds each, in one line apiece, and
@@ -1505,6 +1521,70 @@ only reading that is both complete and true.
 one line saying plainly that repairing it is inside this package's scope and that the requirements
 above depend on it. A defect the delivery team has undertaken to fix is scope, and a scope section
 that omits it understates what the customer is agreeing to.
+
+**What the customer has settled is listed, one line in each package, and asked no more.** Under a
+sub-heading of its own, `### 6.<n> Requirements you have already settled`, left out where there is
+none, each line opens with the id and never cites the record. Each names a row this slice still
+claims, never an orphan row:
+
+- **Dropped by them** — a row reading `rejected: <SLICE-KEY>/[CD#n]`, or `rejected: [DEF#n]` where the
+  parent's defect log resolves that entry `withdrawn`
+  (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3), or a `superseded-by` row a
+  `- **Supersession:**` line of this slice ties to a record:
+  `[BR#10] — you dropped this on 12 October 2026: "<their words>"`, or
+  `[BR#7] — you chose [BR#6] in its place on …`, the successor qualified as `<PARENT-KEY> [BR#n]` where
+  this slice does not claim it (above).
+- **Agreed not to be built** — any other `rejected` row, once they have accepted it:
+  `[BR#6] — not built, as you agreed on 12 October 2026`. They have where a `decided` `[CD#n]` accepts
+  it — the one that answered the entry with its `- **Rejected row:** [BR#n]` line, or that the
+  `[DEF#n]` the row cites is `resolved-by` — or where a pass of this slice names it on an
+  `- **Agreed:**` line. Until then each package puts it to them, as one it will not build. Where their
+  latest word on it is a record asking for it to be built after all, it is put again, saying that they
+  asked for it and that nobody has answered them.
+
+**A drop is listed only while it stands.** Where a `- **Frozen:**` line later than the drop names
+against that requirement a `decided` record whose `chosen` is `as the package states`, it is not listed
+but put again, saying that they asked for it back, with that record's date and words, and that nobody
+has answered them. Where records of the drop are on file and none reads `decided`, it is put as any
+requirement in scope.
+
+**A requirement they corrected stays in scope and is put as corrected**: a row no drop names, where a
+`- **Frozen:**` line names against it a `decided` record whose `chosen` is `not as the package states`,
+or names a `decided` record that `amends` a `[DEF#n]` raised on it. It is stated in that record's
+`statement`, each of them where there are several, with "as you corrected it on <date>" and, for the
+first kind, their words.
+
+**Where each stands.** The sub-heading is the part's last, after `Code defects we will repair`, and
+holds the list and one fixed line, nothing else: *your earlier answers settle these, so they need no
+row in your section 4; where you want one of these requirements after all, give it a row marked*
+`corrected` *that says so.* A requirement put again and one put as corrected stand in the scope
+statement, before both sub-headings, each on a line of its own that opens with its id.
+
+**The record, its date and its words.** The record is the first that reads `decided` of the one the row
+cites, those the `by` of this slice's latest `- **Withdrawal:**` or `- **Supersession:**` line for the
+requirement names, and the `[CD#n]` whose `settles` names that `[DEF#n]`. The date is the review's, off
+the heading of the pass that froze the record, or, for a pass with no heading or no `- **Frozen:**`
+line, off the review its *The review* line names, the record found under its *What changed*; where
+neither says, the line gives no date. It is written in words, never as a file's name, which the
+citation check reports. Their words are the record's `argumentation` down to its first plugin paragraph
+(`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §6.3), on the one line, each line break a
+space. A record taken `contract` gives neither a review's date nor a quotation: in place of
+`on <date>` its line reads `in your <document>[, <its version or date>]`, the first two members of its
+`contract_source`, the second left out where it is `""`. Where no record of a drop is on file, the line
+says that they dropped it and no more. One that only an `- **Agreed:**` line names has no record: its
+date is off the heading of the latest pass that names it, it quotes nothing, and, while the question
+about it is still held, its line reads
+`[BR#n] — not built; you confirmed this on <date>, and the question about it below is still open`.
+
+**Check their words before they are rendered.** Write what this part quotes of theirs, their words and a
+contract document's title and version, each under a `## BR#<n>` heading, to a file in a directory of its
+own (`command mktemp -d -t brd-package-words-XXXXXX`), run *The adversarial self-review*'s
+`bundle-scan.py findings` call over it with the same arguments, and remove the directory. Where a hit is
+one the citation check would report, its `why` being no class of
+`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1.2, that line is rendered without the
+quotation, and the Final report names it: in this prompt that check reads an id or a file name inside
+the quotation as naming nothing, and stops the run on the file name (*Assemble the bundle* rule 8), in a
+part this run generates, which no operator edit can repair.
 
 **Part 4 — Code baselines and the verification procedure.** One row per repository: the repository,
 the commit it is pinned to, and how that pin was verified. Then the three `baseline-integrity`
@@ -2939,7 +3019,9 @@ the strategic ones and those put with a proposal, open
 withdrawn, by its question's `<round>/<position>`, with the decision it follows and why — the
 status that decision reads, the `Reopened` paragraph another BRD's decision carries, why it could
 not be read, or the withdrawal line — and, on a strategic
-question, that its planned answer stood in — plugin-internal; where Phase 0 step 7a's *Ship anyway*
+question, that its planned answer stood in — plugin-internal; every requirement part 6 rendered
+without the customer's quotation, by its `[BR#n]`, with the token that kept it out — plugin-internal
+too; where Phase 0 step 7a's *Ship anyway*
 was taken, `Flagged code defects shipped: [CDF#n] (<record> › <what was found>), …`, naming every
 flag it shipped — plugin-internal, and in no customer artifact; every `[V]` Phase 0 step 7 admitted
 as deferred only on questions held for the customer, by its round and position, with each question
