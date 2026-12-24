@@ -6941,27 +6941,46 @@ def group_settle_gone(tmp):
     follow(way.replace("move away what is left there, and ", ""), tree, False)
     check(_out(tmp, repo, "worktree", "list").count("\n") == 0, "and then the command does it")
 
-    # The main worktree that git lists by its git directory, since that stands elsewhere, as a submodule's does.
-    for name, named in (("a submodule's checkout", True), ("a git directory of its own", False)):
-        repo, head = _merged(tmp, "apart%d" % named)
-        folder, tree = repo + ".git", repo + "-3"
-        _git(tmp, repo, "checkout", "-q", "main")
-        _git(tmp, repo, "worktree", "add", "-q", tree, FEAT)
-        _git(tmp, repo, "init", "-q", "--separate-git-dir", folder)
-        if named:
-            _git(tmp, repo, "config", "core.worktree", repo)
-        _git(tmp, repo, "worktree", "repair", tree)
-        got = [_call(tmp, "m._worktrees(sg, %r)[0]" % at) for at in (repo, tree)]
-        _same([(x["path"], x["gone"]) for x in got], [(repo, False), (repo if named else folder, False)], name + " is here, "
-              "wherever git asks from")
-        said = []
-        entry = _settle(tmp, _planning(tree, head, slug="acme/apart%d" % named, loose=False), said=said)["repos"][0]
-        check("not here" not in "\n".join(said) and len(entry["finish"]) == 2, name + ": and the worktree beside it is told how it "
-              "goes: %s" % entry)
-        for command in entry["finish"]:
-            subprocess.run(["sh", "-ec", command], check=True, capture_output=True, env=_env(tmp))
-        _same((os.path.exists(tree), _out(tmp, repo, "branch", "--list", FEAT), _read(repo, "README")), (False, "", _read(
-            repo, "README")), name + ": which works as printed")
+    # The main worktree that git lists by its git directory, since that stands elsewhere: a submodule's, and a clone's that was
+    # made so. It is here, and a linked worktree beside it is told how it goes.
+    def in_another(name, origin, at):
+        outer = _repo(tmp, name + "-outer")
+        _git(tmp, outer, "-c", "protocol.file.allow=always", "submodule", "add", "-q", origin, "deps/" + name)
+        return os.path.join(outer, "deps", name)
+
+    def set_apart(name, origin, at):
+        _git(tmp, tmp, "clone", "-q", "--separate-git-dir", at + ".git", origin, at)
+        return at
+
+    for made, name in ((in_another, "inside"), (set_apart, "apart")):
+        for after in (0, 1):  # a branch that goes, and one with a commit of no work, whose delete is the user's
+            slug = "%s%d" % (name, after)
+            repo = made(slug, _out(tmp, _clone(tmp, slug), "remote", "get-url", "origin"), os.path.join(tmp, slug + "-work"))
+            _git(tmp, repo, "checkout", "-qb", FEAT)
+            _commit(tmp, repo, "a.txt")
+            head = _out(tmp, repo, "rev-parse", "HEAD")
+            _git(tmp, repo, "push", "-q", "origin", FEAT, "HEAD:refs/pull/7/head", "HEAD:main")
+            for _ in range(after):
+                _git(tmp, repo, "commit", "-q", "--allow-empty", "-m", "nothing")
+            check(not os.path.exists(os.path.join(_out(tmp, repo, "worktree", "list", "--porcelain").split("\n")[0].partition(" ")[2],
+                                                  ".git")), "%s: git lists no checkout for it" % slug)
+            said = []
+            if after:  # the checkout itself, on the branch
+                _settle(tmp, _planning(repo, head, slug="acme/" + slug, loose=False), said=said)
+                line = next(x for x in said if "#7" in x)
+                check("not here" not in "\n".join(said) and line.endswith("branch -D " + FEAT), slug + ": the checkout one stands in "
+                      "is here, and the delete is printed: " + line)
+                continue
+            _git(tmp, repo, "checkout", "-q", "main")
+            tree = os.path.join(tmp, slug + "-3")
+            _git(tmp, repo, "worktree", "add", "-q", tree, FEAT)
+            entry = _settle(tmp, _planning(tree, head, slug="acme/" + slug, loose=False), said=said)["repos"][0]
+            check("not here" not in "\n".join(said) and len(entry["finish"]) == 2, slug + ": the worktree beside it is told how it "
+                  "goes: %s" % entry)
+            for command in entry["finish"]:
+                subprocess.run(["sh", "-ec", command], check=True, capture_output=True, env=_env(tmp))
+            _same((os.path.exists(tree), _out(tmp, repo, "branch", "--list", FEAT), os.path.exists(os.path.join(repo, "README"))), (
+                False, "", True), slug + ": which works as printed")
 
 
 def group_settle_unpushed(tmp):
@@ -7037,8 +7056,13 @@ def group_settle_unpushed(tmp):
             _write(os.path.join(at, file), "mine\n")
 
     def stash(at):
-        _write(os.path.join(at, "l.txt"), "mine\n")
+        """One with a version that is staged alone, which plain git stash show and git stash pop leave out."""
+        _write(os.path.join(at, "l.txt"), "staged alone\n")
+        _git(tmp, at, "add", "l.txt")
+        _write(os.path.join(at, "l.txt"), "one\n")
         _git(tmp, at, "stash", "push", "-q")
+        if _out(tmp, at, "show", "stash^2:l.txt") != "staged alone":
+            raise AssertionError("no such stash")
 
     def apart(at):
         shutil.rmtree(os.path.join(at, "in"))
@@ -7070,6 +7094,7 @@ def group_settle_unpushed(tmp):
             ("one cloned in place", (in_place,), [["lib", ["branch own"]]]),
             ("one no longer checked out", (stash, lambda at: aside(at, "-b", "own"), let_go), [
                 ["lib, no longer checked out", ["a stash", "branch own"]]]),
+            ("a stash", (stash,), [["lib", ["a stash"]]]),
             ("files", (worked,), [["lib", ["the files l.txt, new.txt, bin"]]]),
             ("a folder of one within it that is not checked out", (apart,), [["lib", ["the files in/"]]]),
             ("a commit beside the one named", (elsewhere,), None)):
