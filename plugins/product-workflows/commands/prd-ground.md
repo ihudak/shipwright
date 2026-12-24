@@ -3941,18 +3941,24 @@ choices: ["Revise the PRD first — /product-workflows:update-prd <KEY> (PM) (Re
 
 **On `route: brd`, this run always stands on a slice** — step 5a refused a root, and *The
 no-`parent:` stop* every `route: brd` folder whose `brd-link.md` names no `parent:`, whatever step
-6's gates returned — so there is no level branch to take here. **Which of the eight arrays below is presented** is settled by the two
+6's gates returned — so there is no level branch to take here. **Which of the ten arrays below is presented** is settled by the three
 tests that follow.
 
-**That offer carries two qualifying tests, and this run holds the answer to both.** **The
-frame-set test picks the next step.** `/brd-split`'s
+**That offer carries three qualifying tests, and this run holds the answer to each.** **The allocation
+test picks which command comes next.** Read the `disposition` of every row of `coverage-ledger.md` as
+Phase 8 left it, the copy this run's handoff lands. Where one reads `unallocated`, it is `/brd-split`.
+Where none does — a `--rebaseline`, or a re-run a disputed finding asked for, on a slice allocated
+before — `/brd-split` has nothing to walk here and is a no-op (its Phase 0 step 10), so it is
+`/brd-interview`: present the ninth or tenth array in place of the first or second. **The
+frame-set test comes before it.** `/brd-split`'s
 Phase 0 step 7, test b stops on any `design/` subdirectory this run recorded `skipped: no index`,
 `skipped: stale index` or `refused: name`, on any it could not cover, and on a `design/` it cannot
 list. So where Phase 8's `## Frame sets covered` section carries such a row, or says that `design/`
-could not be listed, present one of the **last six** arrays below in place of the first
-two: `/brd-split` would refuse the key just ground, so an array recommending it is not the array to
-show. They offer the repair that stop itself names, and name `/brd-split` nowhere in their options,
-since no half of that repair has run yet; the prose above the arrays still says where it sits in
+could not be listed, present one of the **third to eighth** arrays below, whatever the allocation test
+says: `/brd-split` would refuse the key just ground, and `/brd-interview`, which would take it, asks
+nothing about a set that has no `[DG#n]`, so an array recommending either is not the array to
+show. They offer the repair that stop itself names, and name neither command in their options for this slice,
+since no half of that repair has run yet; the prose above the arrays still says where the next one sits in
 the route, which is what the *universal minimum* of `Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, the *PM — the BRD-to-PRD route* lane, asks of a route the array
 does not carry. **Which repair turns on the row.** A set recorded `skipped: no index`, or on disk
 and missing from the census, takes the third or fourth array: `/workflows-core:frames <BRD-KEY>`
@@ -3994,15 +4000,17 @@ authority, and this phase's `route: idea` branch above already selects between t
 way. **No array's marker names a precondition of `/brd-split`'s own gate.** That command applies
 four tests at step 7, and a marker naming one of them — an earlier wording of this offer read
 "once every finding carries a verifier outcome" — promises a pass the offer cannot deliver; each
-marker below states what the run it recommends will *do* instead.
+marker below states what the run it recommends will *do* instead, or, in the ninth and tenth arrays, the
+fact that picked them.
 
 `/product-workflows:brd-split <BRD-KEY>` allocates this slice's own ledger, and it is the last step
 that has to run before this BRD's requirements all carry a recorded fate — **it is not the end
 of the route**. `/product-workflows:brd-interview <BRD-KEY>` follows it, and `/brd-split`'s own Phase 7
-is what offers it, so it is not offered here on this slice: putting it in this list would name a step out of
-order, since it refuses a ledger that still holds an unallocated row. The one `/brd-interview` these
-arrays name is a prerequisite's, on another slice (the prerequisite test above). `/brd-split` will not start
-until this phase's findings are on the specs repo's default branch — its own Phase 0 gates
+is what offers it, so it is not offered here while a row is unallocated: putting it in this list would name a step out of
+order, since it refuses a ledger that still holds one. Once every row is allocated it is this slice's next
+step, and the ninth and tenth arrays offer it. The one `/brd-interview` the other
+arrays name is a prerequisite's, on another slice (the prerequisite test above). Neither command will start
+until this phase's findings are on the specs repo's default branch — each one's own Phase 0 gates
 `grounding/code-grounding.md` on `origin/<default>`; **which words state that wait, in each array that
 offers it, are `<merge-clause>`'s**, resolved from this run's own `Phase handoff:` outcome line per
 `Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, the *PM — the BRD-to-PRD route* lane, since a declined handoff opened no pull
@@ -4011,7 +4019,7 @@ cost-attribution row (`docs/roles-and-phases.md`). Guidance only, per
 `Skill(skill: "workflows-core:reference", args: "next-phase-offer brd")`, the *PM — the BRD-to-PRD route* lane — names only that `/brd-split` exists and
 where it sits in the route, never its behaviour, which `commands/brd-split.md` owns.
 
-**Each array that offers it says which of `/brd-split`'s two modes will run**, so nobody
+**Each array that offers `/brd-split` says which of its two modes will run**, so nobody
 expects a fan-out that cannot happen: on a slice it runs `allocate-only`
 (`commands/brd-split.md` Phase 0 step 5) — it creates no child, because nesting is
 capped at one level (`workflows-core:addressing` §6), and walks this
@@ -4021,12 +4029,12 @@ makes this slice PRD-eligible
 (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5), so it is a real next step, not a
 formality.
 
-No frame set left unreconciled — every one on disk recorded `ground` or `skipped: --no-design`, or `design/` holds none, and the census does not say `design/` could not be listed — and no undecided prerequisite (Phase 4):
+A row `unallocated`, no frame set left unreconciled — every one on disk recorded `ground` or `skipped: --no-design`, or `design/` holds none, and the census does not say `design/` could not be listed — and no undecided prerequisite (Phase 4):
 ```
 choices: ["Allocate this slice's ledger — /product-workflows:brd-split <BRD-KEY> (Recommended — allocate-only, so no child is created) <merge-clause>", "Stop here"]
 ```
 
-No frame set left unreconciled, and at least one undecided prerequisite:
+A row `unallocated`, no frame set left unreconciled, and at least one undecided prerequisite:
 ```
 choices: ["Allocate this slice's ledger — /product-workflows:brd-split <BRD-KEY> (Recommended — allocate-only, so no child is created) <merge-clause>", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
@@ -4061,6 +4069,16 @@ At least one frame set recorded `refused: name`, or a census saying `design/` co
 choices: ["Repair the frame sets nothing can read — prints each, with its repair (Recommended — /workflows-core:frames and this command read no set named outside the folder-name class, nor any set in a design/ that cannot be listed; once each is repaired, index it and re-ground it here with --no-code)", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
 
+No row `unallocated`, no frame set left unreconciled, and no undecided prerequisite:
+```
+choices: ["Decide this slice's open questions — /product-workflows:brd-interview <BRD-KEY> (Recommended — every row is allocated) <merge-clause>", "Stop here"]
+```
+
+No row `unallocated`, no frame set left unreconciled, and at least one undecided prerequisite:
+```
+choices: ["Decide this slice's open questions — /product-workflows:brd-interview <BRD-KEY> (Recommended — every row is allocated) <merge-clause>", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
+```
+
 **On *Repair the frame sets nothing can read* the run prints, and runs nothing**: one line per set
 recorded `refused: name`, by its position, with `workflows-core:addressing` §2's remedy — or, for a
 `design/` that could not be listed, `<BRD-dir>/design/ could not be listed — make it readable` —
@@ -4073,8 +4091,8 @@ run. Neither command runs here, as *Decide a prerequisite first* runs none.
 The resume pointer is written in the terminal cost phase (Phase 11), per
 `workflows-core:session-hygiene` §1. Per the role-aware suggestion of
 `workflows-core:session-hygiene` §2: grounding another repository in the same BRD?
-→ run **`/compact`**. Continuing as PM into `/brd-split` on this slice? → run **`/compact`**
-(`route: brd`) — the same role, and its walk allocates against the findings this run just wrote;
+→ run **`/compact`**. Continuing as PM into `/brd-split`, or `/brd-interview`, on this slice? → run **`/compact`**
+(`route: brd`) — the same role, and either works from the findings this run just wrote;
 handing it to the PM you ran this for, as a PA or PE? → run **`/clear`**: they pick it up in their own
 session. Grounding another repository for the same PRD? → run
 **`/compact`**. Handing off to `/create-ard` or `/specify`, even yourself? → run **`/clear`**

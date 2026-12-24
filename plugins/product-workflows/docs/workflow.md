@@ -117,7 +117,7 @@ flowchart TD
     specify -.->|"stopped on the slice's ledger tests — a claimed row still unallocated"| brdsplitslice
     createard -.->|"stopped on the slice's ledger tests — a slice claiming no row: keep or remove it"| brdsplitroot
     specify -.->|"stopped on the slice's ledger tests — a slice claiming no row: keep or remove it"| brdsplitroot
-    groundbrd -.->|"decide a prerequisite slice first"| brdinterview
+    groundbrd -.->|"every row allocated already, or decide a prerequisite slice first"| brdinterview
     groundprd -.->|"verified [CG#n]/[DG#n]"| createard
     groundprd -.->|"verified [CG#n]/[DG#n]"| specify
     brdpackage -->|bundle sent| brdreview

@@ -52,6 +52,7 @@ flowchart TD
     reconcile -.->|questions still held for the customer| package
     reconcile -.->|"the review challenged a code or design finding — --rebaseline, or a question needing grounding before its round resumes"| ground
     interview -.->|"a question no finding bears on yet, or a --rebaseline"| ground
+    ground -.->|"every row allocated already"| interview
     reconcile -->|"slice key + the BRD route — nothing left to re-enter for, fully allocated, one row covered-here, no prd.md"| createprd
     reconcile -->|"slice key + the BRD route — nothing left to re-enter for, fully allocated, one row covered-here, any prd.md landed"| createard
     reconcile -->|"slice key + the BRD route — nothing left to re-enter for, fully allocated, one row covered-here, any prd.md landed"| specify
@@ -127,7 +128,8 @@ slice, deferring it, rejecting it against a logged defect, or marking it superse
 slice re-enters at `/prd-ground`, and the second `/brd-split` run — on that same slice, in
 **allocate-only** mode — walks its own ledger to a recorded fate with the findings already in hand,
 offering a different four: `covered-here` in place of `covered-by`, since nothing can exist below a
-slice but its Epics. That second run is what hands on to `/brd-interview`; the root's own key takes
+slice but its Epics. That second run is what hands on to `/brd-interview` — `/prd-ground` does so itself on a slice ground
+again once every row is allocated; the root's own key takes
 no further step **forward**. It still takes other runs — `/brd-split` again (to carve a further
 slice from requirements the first run deferred, to resolve a child left standing empty, or for the re-cut of what a slice put off, below), [`/brd-intake`](commands/brd-intake.md) again
 on a revised document, `/frames` over its `design/`, and
@@ -151,8 +153,8 @@ Where the round another `/brd-interview` run would resume holds a question that 
 `/brd-reconcile` also names a plain `/prd-ground` run before it, drawn on the same edge as the
 `--rebaseline` pass. `/brd-interview` likewise offers another round, or a `/prd-ground` run — for a question no finding
 bears on yet, or a `--rebaseline` pass — and `/brd-reconcile` offers `/brd-interview` on a dependent slice its sweep reached, and names `/brd-reconcile` on a sibling slice whose withdrawal, or a dependent slice whose withdrawal or recorded supersession, its answers or its sweep moved.
-`/prd-ground` offers `/brd-interview` on a prerequisite slice whose frozen decisions this slice
-waits on, and `/brd-reconcile` names `/prd-proposal` wherever its run froze a customer decision —
+`/prd-ground` offers `/brd-interview` on the slice itself where every row is allocated already, and
+on a prerequisite slice whose frozen decisions this slice waits on, and `/brd-reconcile` names `/prd-proposal` wherever its run froze a customer decision —
 as pricing the slice once its `prd.md` is on the default branch, after `/create-prd` where the
 slice holds none yet, which is the ordinary state there — save on a slice holding no `prd.md` that
 fails its ledger tests or whose ledger cannot be read, where it names no proposal, since
