@@ -31,6 +31,7 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `A reported code defect's fix is routed` → `dev`
 - `` `/epics` precondition `` → `epics-precondition`
 - `overflow rule` → `overflow`
+- `After the merge` → `after-merge`
 - `Not pipeline nodes` → `not-pipeline`
 - `rule 1` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`
 - `Guidance-only` → `contract`, `pm`, `brd`, `proposals`, `pa`, `pe`, `dev` or `not-pipeline`

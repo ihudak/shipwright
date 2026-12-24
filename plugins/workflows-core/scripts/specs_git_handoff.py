@@ -18,8 +18,8 @@ the run stops first, to specs-git.py end; and handoff_act, §2's handoff-to-main
 onto it, asking first where another run of the session is open on HEAD's branch (§2.2's *The move asks first*), and
 the branch recorded in the run's record; then §2.3's stage (an ignored declared path staged with add -f [M7]), §2.4's
 commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
-next where §2.6 runs; and handoff_pr, §2.6's pull request for the branch act left -- B78's probe, the open, and §4.1's
-line of the row it reaches. specs-git.py loads it only for require-on-main, branch-check, open-runs, ask-origin, ignored, locate and handoff,
+next where §2.6 runs; and handoff_pr, §2.6's pull request for the branch act left -- B78's probe, the open, §4.1's
+line of the row it reaches, and the record of the branch it leaves to merge. specs-git.py loads it only for require-on-main, branch-check, open-runs, ask-origin, ignored, locate and handoff,
 and where a start that is not its run's first, or a start's replay of HEAD's branch, reaches a move
 (_moving_question), as specs_git_tail.py is loaded only by tail and end --profile, so a copy of that script without
 this module still runs its primitives and every first start. Its functions take as host the namespace specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
@@ -4349,8 +4349,14 @@ def handoff_pr(host, root, command, started, branch, mode, title, body_file, lab
     gated's not-opened form on PR not opened); on new, the paths act's commit carried beneath it; PR not opened in its
     no-default form where the consent step noted no-default, then §4.2's text (hand.nogh.*, the same form). Every line
     it prints takes §4.1's prefix of a producer that offers more than one handoff where <label> is set (_ha_labelled).
-    It moves and commits nothing and writes nothing in the record; its one write is gh pr create's. Returns _hr_out's
-    fields."""
+    Where the row leaves a pull request to merge or to open -- every one but a closed or merged one left as it is, and
+    none under misrooted; on a GitLab origin (§2.6.2) with the number and address of a merge request whose state nothing
+    says too, and with neither where the request was merged or closed and the row names the page that opens another -- the branch is recorded for /workflows-core:after-merge (host.record_opened), a record that
+    could not be written being one line, hand.pr.not-recorded, and never a change to the row; in reused, which pushed
+    nothing, a probe that cannot answer keeps the number a record of the same commit already held. The record's head is the
+    commit act's entry names, on new, else the one refs/remotes/origin/<branch> does. And hand.pr.after-merge is
+    the last line printed. It moves and commits nothing and writes nothing in the run's record; its writes are gh pr
+    create's and that record. Returns _hr_out's fields."""
     return _ha_labelled(host.lines, _hr_pr(host, root, command, started, branch, mode, title, body_file, label,
                                            misrooted_notice), label)
 
@@ -4406,6 +4412,23 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
                  downstream(True)]
         return _hr_out(row="pr-not-opened", print=notes + [line] + _ha_beneath(lines, paths) + text)
 
+    def head():  # the commit left to merge: act's, or, where it pushed nothing, an earlier push's, as origin's ref has it
+        try:
+            with _no_lazy_fetch():
+                return entry.get("sha") if mode == "new" else sb.rev(root, "refs/remotes/origin/" + branch)
+        except (host.not_run, OSError):
+            return None
+
+    def left(out, keep=False, held=None):  # §2.6's *Record the branch*: <out> leaves a pull request to merge or to
+        # open, or <held>, a merge request git shows and not the state of (§2.6.2)
+        of = held or out
+        why = host.record_opened(root, forge, command, rec, label, keep, branch=branch, pr=of.get("number", of.get("pr")),
+                                 url=of["url"], head=head())
+        if why is not None:
+            out["print"].append(lines.fill("hand.pr.not-recorded", {"<reason>": _hr_printable(lines, why)}))
+        out["print"].append(lines.PH_T["hand.pr.after-merge"])
+        return out
+
     def cannot(reason):  # the probe cannot answer
         if mode != "reused":
             return not_opened(reason)
@@ -4417,15 +4440,19 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         notes = list(misrooted)
         first = next((x.strip() for x in misrooted if x.strip()), "specs_git: misrooted")
         return cannot(lines.fill("hand.pr.misrooted", {"<that notice's first line>": first}))
+    try:
+        forge = host.owner_repo_of(root)
+    except host.not_run:
+        forge = {}
     asked = entry.get("asked") if mode == "new" and isinstance(entry.get("asked"), dict) else {}
     if consent.get("forge") == "gitlab" and (asked.get("forge") == "gitlab" or not asked and _forge_sure(host, root)):  # §2.6.2
         got = asked.get("request")
         if isinstance(got, dict) and got.get("open"):
             url = _hr_printable(lines, str(got["url"]))
-            return _hr_out(row="pr-existed" if got["existed"] else "pr-opened", pr=got["number"], url=str(url),
-                           print=[row("hand.pr.existed" if got["existed"] else "hand.pr.opened", {"<n>": got["number"], "<url>": url})]
-                           + _ha_beneath(lines, paths)
-                           + ([lines.fill("hand.mr.note", {"<note>": _hr_printable(lines, asked["note"])})] if asked.get("note") else []))
+            return left(_hr_out(row="pr-existed" if got["existed"] else "pr-opened", pr=got["number"], url=str(url),
+                                print=[row("hand.pr.existed" if got["existed"] else "hand.pr.opened", {"<n>": got["number"], "<url>": url})]
+                                + _ha_beneath(lines, paths)
+                                + ([lines.fill("hand.mr.note", {"<note>": _hr_printable(lines, asked["note"])})] if asked.get("note") else [])))
         mod = host.forge()
         try:
             held = got if isinstance(got, dict) else mod.find(root, branch)
@@ -4435,39 +4462,38 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         now = held["state"] if "state" in held else {True: "open", False: "ended"}.get(held.get("open"))
         url = _hr_printable(lines, str(held.get("url")))
         if held.get("number") and now == "open":  # as glab says it, or GitLab's own merge commit: the lines gh's answer gives
-            return _hr_out(row="nothing", pr=held["number"], url=str(url), print=[recorded]) if mode == "reused" else _hr_out(
-                row="pr-existed", pr=held["number"], url=str(url), print=[row("hand.pr.existed", {"<n>": held["number"], "<url>": url})] + _ha_beneath(lines, paths))
+            return left(_hr_out(row="nothing", pr=held["number"], url=str(url), print=[recorded]) if mode == "reused" else _hr_out(
+                row="pr-existed", pr=held["number"], url=str(url), print=[row("hand.pr.existed", {"<n>": held["number"], "<url>": url})] + _ha_beneath(lines, paths)))
         if held.get("number") and now in ("merged", "closed"):
             which = lambda tid, start: {lines.placeholder(tid, start): 0 if now == "merged" else 1}
             if mode != "new":
                 clause = lines.fill("hand.pr.closed", dict(v, **{"<n>": held["number"]}, **which("hand.pr.closed", "<merged")))
                 return _hr_out(row="nothing", pr=held["number"], url=str(url), print=[_ha_with(recorded, [clause])])
             ended = lines.fill("hand.mr.ended", {"<n>": held["number"], "<url>": url, **which("hand.mr.ended", "<merged")})
-            return cannot(lines.fill("hand.mr.none", {"<reason>": lines.AsIs(ended), "<url>": _hr_printable(lines, new)}))
+            return left(cannot(lines.fill("hand.mr.none", {"<reason>": lines.AsIs(ended), "<url>": _hr_printable(lines, new)})))
         if held.get("number") and now != "ended":
-            return cannot(lines.fill("hand.mr.held", {"<n>": held["number"], "<url>": url}))
+            return left(cannot(lines.fill("hand.mr.held", {"<n>": held["number"], "<url>": url})),
+                        held={"number": held["number"], "url": str(url)})
         why = _hr_printable(lines, asked["note"]) if asked.get("note") else lines.PH_T["hand.mr.not-asked"]
-        return cannot(lines.fill("hand.mr.none", {"<reason>": why, "<url>": _hr_printable(lines, new)}) if new else why)
-    try:
-        forge = host.owner_repo_of(root)
-    except host.not_run:
-        forge = {}
+        # an earlier record of the commit keeps its number where origin's requests could not be read
+        return left(cannot(lines.fill("hand.mr.none", {"<reason>": why, "<url>": _hr_printable(lines, new)}) if new else why),
+                    mode == "reused" and not held)
     if not forge.get("owner_repo"):
-        return cannot(lines.PH_T["hand.pr.no-target"])
+        return left(cannot(lines.PH_T["hand.pr.no-target"]), mode == "reused")
     tip = entry.get("sha")  # the commit act pushed, or, below, the one origin holds
     if mode != "new":
         with _no_lazy_fetch():
             tip = sb.rev(root, "refs/remotes/origin/" + branch)
     listed, why = _hr_probe(ctx, forge["owner_repo"], branch, tip)
     if listed is None:
-        return cannot(why)
+        return left(cannot(why), mode == "reused")
     opened = [p for p in listed if p["state"] == "OPEN"]
     if opened:
         n, url = opened[0]["number"], _hr_printable(lines, opened[0]["url"])
         if mode == "reused":
-            return _hr_out(row="nothing", pr=n, url=str(url), print=[recorded])
-        return _hr_out(row="pr-existed", pr=n, url=str(url),
-                       print=[row("hand.pr.existed", {"<n>": n, "<url>": url})] + _ha_beneath(lines, paths))
+            return left(_hr_out(row="nothing", pr=n, url=str(url), print=[recorded]))
+        return left(_hr_out(row="pr-existed", pr=n, url=str(url),
+                            print=[row("hand.pr.existed", {"<n>": n, "<url>": url})] + _ha_beneath(lines, paths)))
     more = []
     if mode != "new":
         same = [p for p in listed if tip and p["headRefOid"] == tip]
@@ -4481,7 +4507,7 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
                            print=[_ha_with(recorded, [clause] + more)])
     n, url, why = _hr_create(ctx, forge, branch, tip)
     if n is None:
-        return not_opened(why, more)
+        return left(not_opened(why, more))
     url = _hr_printable(lines, url)
-    return _hr_out(row="pr-opened", pr=n, url=str(url),
-                   print=[row("hand.pr.opened", {"<n>": n, "<url>": url}, more)] + _ha_beneath(lines, paths))
+    return left(_hr_out(row="pr-opened", pr=n, url=str(url),
+                        print=[row("hand.pr.opened", {"<n>": n, "<url>": url}, more)] + _ha_beneath(lines, paths)))

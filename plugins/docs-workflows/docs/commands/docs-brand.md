@@ -86,7 +86,7 @@ On a standalone run every stop below, and a Cancel at one of the extraction, con
 /docs-workflows:docs-brand ~/repos/example-docs --from ~/repos/example-webapp
 ```
 
-Resolves the docs repo and the named code repo, walks the colour and logo precedence, confirms what it found, checks contrast, creates a branch, applies the theme to the MkDocs config the other one inherits from, dispatches the scaffold review, and finishes with a drafted pull request and one question that pushes the branch and, on a GitHub- or GitLab-hosted repository, opens the pull request — never merged.
+Resolves the docs repo and the named code repo, walks the colour and logo precedence, confirms what it found, checks contrast, creates a branch, applies the theme to the MkDocs config the other one inherits from, dispatches the scaffold review, and finishes with a drafted pull request and one question that pushes the branch and, on a GitHub- or GitLab-hosted repository, opens the pull request — never merged. After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has pushed: it checks the merge, brings the documentation checkout back to its default branch and deletes the merged branch.
 
 ```
 /docs-workflows:docs-init

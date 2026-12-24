@@ -2819,7 +2819,7 @@ def selftest(groups=None):
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
                                           "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
                                           "record.refused", "pr.unrecorded", "pr.outcome-unrecorded", "mr.note", "mr.held",
-                                          "mr.ended", "mr.none", "mr.not-asked")]
+                                          "mr.ended", "mr.none", "mr.not-asked", "pr.after-merge", "pr.not-recorded")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
         built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
@@ -26828,7 +26828,7 @@ exec '%s' "$@"
         the could-not-be-checked clause and no §4.2 text (reused), PR not opened and §4.2's text (earlier); no gh target,
         gh missing, a gh that fails, a GitHub Enterprise origin; the <downstream-clause> by the consent step's class;
         act's next, run as it stands, and its line; PASTE-QUOTING on the copy clause act recorded; the usage errors, R-C
-        and misrooted. Every expected line is read out of phase-handoff.md, never rendered by the code under test."""
+        and misrooted; the record of the branch left to merge, and the hint after it. Every expected line is read out of phase-handoff.md, never rendered by the code under test."""
         state, lines = _flow()
         D = "specifications/PRD-ACME-1-x"
         OWN = "prd/ACME-1-x"
@@ -26919,6 +26919,8 @@ exec '%s' "$@"
                 "unread": span("Nothing downstream reads it, so no command waits on this.")}
         NO_GH = block42()
         CLASS_OF = {"gated-stopping": "gated", "gated-fallback": "gated", "advisory": "advisory", "unread": "unread"}
+        HINT = span("After you merge, run /workflows-core:after-merge.")
+        NOT_RECORDED = span("⚠ the pull request was not recorded for /workflows-core:after-merge")
         MORE = "…and <n> more" if "`…and <n> more`" in ph else "<no …and <n> more in PH>"
 
         def nothing_line(branch, cut, place):
@@ -27171,6 +27173,20 @@ exit 3
                 cli("--specs", env["SPECS_PATH"], "handoff", "answer", "--command", "/create-prd", "--started", s, "--option", "1", "--path=" + DECL, "--path=" + NEW, env=env)
                 return r, env, s, got
 
+            def once(env, out, r, **kw):
+                """Whether <out> ends on the hint, which it holds once, and the branch has one record, of <kw>'s fields."""
+                folder = os.path.join(env["HOME"], ".claude", "dev-workflows", "opened-prs")
+                kept = []
+                for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+                    with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                        kept.append(json.load(fh))
+                # origin's address stands for a path here, as git gives it, and so in every script that reads it
+                want = dict({"branch": OWN, "host": "", "slug": re.sub(r"\.git$", "", r.bare), "key": "ACME-1",
+                             "head": r.git("rev-parse", "refs/remotes/origin/" + OWN)}, **kw)
+                printed = out.get("print") or [""]
+                return (printed[-1] == HINT and printed.count(HINT) == 1 and len(kept) == 1
+                        and {k: kept[0].get(k) for k in want} == want)
+
             def gl_act(env, s, *more):
                 return cli("--specs", env["SPECS_PATH"], "handoff", "act", "--command", "/create-prd", "--started", s, "--prefix", "prd", "--folder=" + D,
                            "--path=" + DECL, "--path=" + NEW, "--message-file=" + MSG, *more, env=env)
@@ -27181,7 +27197,28 @@ exit 3
             out = run_next(got, env)
             say("hgl_opened: act pushes with the merge request asked for, pr prints PR opened from its record, no gh called",
                 (got.get("row") == "pushed" and out.get("row") == "pr-opened" and out.get("pr") == 1 and out.get("url") == MR + "1"
-                 and out.get("print") == [sub(OPENED, {"<branch>": OWN, "<n>": 1, "<url>": MR + "1", "<downstream-clause>": DOWN["gated"]})] + beneath([NEW]) and logged(env) == [], repr((got.get("row"), out, logged(env)))))
+                 and out.get("print") == [sub(OPENED, {"<branch>": OWN, "<n>": 1, "<url>": MR + "1", "<downstream-clause>": DOWN["gated"]})] + beneath([NEW]) + [HINT] and logged(env) == [], repr((got.get("row"), out, logged(env)))))
+            say("hgl_opened: one record, of the request and the commit that was pushed", (once(env, out, r, pr=1, url=MR + "1"), repr(out)))
+            # every other answer act can have recorded, off the same push: the row main gave it, one record, one hint
+            with in_env(env):
+                p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
+            asked = rec["handoff_branches"][0]["asked"]
+            for what, answer, row_, pr_ in (
+                    ("one there already", dict(asked, request=dict(asked["request"], existed=True), note="a note"), "pr-existed", 1),
+                    ("one whose state git cannot tell", dict(asked, request=dict(asked["request"], existed=True, open=None)),
+                     "pr-not-opened", 1),
+                    ("none, with the page that opens one", dict(asked, request=None, new=MR + "new?x"), "pr-not-opened", None),
+                    ("none, for a call that was ended", dict(asked, request=None, note="ended"), "pr-not-opened", None)):
+                shutil.rmtree(os.path.join(env["HOME"], ".claude", "dev-workflows", "opened-prs"), ignore_errors=True)
+                rec["handoff_branches"][0]["asked"] = answer
+                if answer["request"] is None:  # nor does origin hold one for the commit
+                    subprocess.run(["git", "-C", r.bare, "update-ref", "-d", "refs/merge-requests/1/head"], check=True)
+                with in_env(env):
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
+                out = run_next(got, env)
+                say("hgl_answers: %s: row %s, one record, the hint last" % (what, row_), (
+                    out.get("row") == row_ and once(env, out, r, pr=pr_, url=MR + "1" if pr_ else None)
+                    and (row_ != "pr-existed" or out["print"][-2] == "Merge request: a note.") and logged(env) == [], repr(out)))
             held = open(os.path.join(r.bare, "requests", "1"), encoding="utf-8").read().split("\n", 3)
             say("hgl_opened: into <default>, the message's first line its title, the body file its text",
                 (held[1:3] == ["main", "ACME-1 Update the PRD"] and held[3] == open(BODY, encoding="utf-8").read().rstrip("\n").replace("\\n", "\\\u2060n"), repr(held)))
@@ -27215,12 +27252,14 @@ exit 3
                 state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
             got = pr(env, s, "reused")
             text = "\n".join(got.get("print") or [])  # the URL stands for a local path here, which gh cannot be asked about
-            say("hgl_sign: an https host that only holds such refs: the reused branch goes gh's way", (got.get("_rc") == 0 and "no gh target for origin" in text and "merge" not in text.replace("unmerged", ""), repr(got)))
+            say("hgl_sign: an https host that only holds such refs: the reused branch goes gh's way", (got.get("_rc") == 0 and "no gh target for origin" in text and "merge request" not in text, repr(got)))
+            say("hgl_sign: and it is recorded once", (once(env, got, r), repr(got)))
             r, env, s, _ = gl_world("gl-plain")
             got = gl_act(env, s)
             out = run_next(got, env)
             say("hgl_no_body: act given no body file pushes plainly, and pr says how to open one, with the page that does",
-                (out.get("row") == "pr-not-opened" and "new?merge_request" in "\n".join(out.get("print") or []) and logged(env) == [], repr(out)))
+                (out.get("row") == "pr-not-opened" and "new?merge_request" in "\n".join(out.get("print") or [])
+                 and once(env, out, r, pr=None, url=None) and logged(env) == [], repr(out)))
             # origin already holds the branch at the commit (a hook pushed it): no option is sent, and the answer is read
             for name, made, request in (("gl-held", "", None), ("gl-held-mr", "git -C '%s' update-ref "
                                         "refs/merge-requests/3/head refs/heads/" + OWN + "\n", 3)):
@@ -27247,6 +27286,8 @@ exit 3
                 say("hgl_plain_%s: glab says it of the branch's request, no gh called" % said,
                     ((out.get("row") == "pr-existed" and out.get("pr") == 7 if said == "opened" else out.get("row") == "pr-not-opened" and "merge request !7 is %s, %s7" % (said, MR) in text and "new?merge_request" in text)
                      and "git cannot tell" not in text and logged(env) == [], repr(out)))
+                say("hgl_plain_%s: recorded once, with the number and address of an open request alone" % said,
+                    (once(env, out, r, pr=7, url=MR + "7") if said == "opened" else once(env, out, r, pr=None, url=None), repr(out)))
                 glab(rc=1)
             r, env, s, _ = gl_world("gl-ended")
             got = gl_act(env, s, "--body-file=" + BODY)
@@ -27258,7 +27299,8 @@ exit 3
                 state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
             out = run_next(got, env)
             say("hgl_ended: a request act found closed: not opened, why, and the page that opens another",
-                (out.get("row") == "pr-not-opened" and "!1 is closed; " + MR + "new?" in "\n".join(out.get("print") or []) and logged(env) == [], repr(out)))
+                (out.get("row") == "pr-not-opened" and "!1 is closed; " + MR + "new?" in "\n".join(out.get("print") or [])
+                 and once(env, out, r, pr=None, url=None) and logged(env) == [], repr(out)))
             r, env, s, asked = gl_world("gl-github", GH_URL, "pushInsteadOf")
             say("hgl_github: a github.com origin is github, with no probe over ssh", (asked.get("forge") == "github", repr(asked)))
             for mode in ("reused", "earlier"):
@@ -27271,20 +27313,28 @@ exit 3
                     rec["handoff_consent"][""]["forge"] = "gitlab"
                     state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
                 none = pr(env, s, mode)
+                first = once(env, none, r, pr=None, url=None)
                 subprocess.run(["git", "-C", r.bare, "update-ref", "refs/merge-requests/7/head", at], check=True)
                 one = pr(env, s, mode)
+                say("hgl_%s: each recorded once, the second with the request's number and address" % mode,
+                    (first and once(env, one, r, pr=7, url=MR + "7"), repr((none, one))))
                 a, b = "\n".join(none.get("print") or []), "\n".join(one.get("print") or [])
                 say("hgl_%s: nothing pushed: no merge request for the commit, and one, whose state git cannot tell; no gh called" % mode,
                     ("new?merge_request" in a and MR + "7" in b and "!7" in b and logged(env) == [] and none.get("_rc") == one.get("_rc") == 0, repr((none, one))))
                 # glab says which it is: the line gh's answer would give
+                kept = os.path.join(env["HOME"], ".claude", "dev-workflows", "opened-prs")
                 for said, row_, words in (("opened", "nothing" if mode == "reused" else "pr-existed", None), ("merged", "nothing", "; its pull request #7 is merged"),
                                           ("closed", "nothing", "; its pull request #7 is closed — no re-run opens another for this commit")):
                     glab(one={"iid": 7, "state": said, "draft": False})
+                    shutil.rmtree(kept, ignore_errors=True)
                     got = pr(env, s, mode)
                     text = "\n".join(got.get("print") or [])
                     say("hgl_%s_%s: glab says it, no gh called" % (mode, said),
                         (got.get("row") == row_ and got.get("pr") == 7 and got.get("url") == MR + "7" and "could not be checked" not in text and "git cannot tell" not in text
                          and (words is None or words in text) and logged(env) == [], repr(got)))
+                    say("hgl_%s_%s: %s" % (mode, said, "recorded once" if said == "opened" else "left as it is, so neither a record nor the hint"),
+                        (once(env, got, r, pr=7, url=MR + "7") if said == "opened"
+                         else HINT not in got["print"] and not os.path.isdir(kept), repr(got)))
                 glab(rc=1)
 
         case("hgl", on_gitlab)
@@ -27301,7 +27351,7 @@ exit 3
                 "committed path beneath it; next's line null",
                 (got.get("row") == "pushed" and (got.get("next") or {}).get("line", "absent") is None and shape(out)
                  and out.get("row") == "pr-opened" and out.get("pr") == 12 and out.get("url") == GH_URL + "/pull/12"
-                 and out.get("print") == [opened(12)] + beneath([NEW])
+                 and out.get("print") == [opened(12)] + beneath([NEW]) + [HINT]
                  and logged(env2) == [probe_line(), "1 auth status", create_line()], repr((got.get("next"), out,
                                                                                           logged(env2)))))
 
@@ -27315,7 +27365,7 @@ exit 3
             say("hpr_open_exists: --mode new, one open: PR already existed naming it, the path beneath; neither gh auth "
                 "status nor gh pr create called",
                 (shape(got) and got.get("row") == "pr-existed" and got.get("pr") == 7
-                 and got.get("print") == [existed(7)] + beneath([NEW]) and logged(env2) == [probe_line()], repr(got)))
+                 and got.get("print") == [existed(7)] + beneath([NEW]) + [HINT] and logged(env2) == [probe_line()], repr(got)))
 
         case("hpr_open_exists", open_exists)
 
@@ -27366,7 +27416,7 @@ exit 3
             say("hpr_nopr_reused: act's --mode reused, its next's line the Nothing to commit line; none for origin's "
                 "tip: gh auth status and gh pr create, PR opened, no path beneath it (Review Focus 1)",
                 (got.get("row") == "nothing" and got.get("print") == [] and (got.get("next") or {}).get("line") == line
-                 and shape(out) and out.get("row") == "pr-opened" and out.get("print") == [opened(12)]
+                 and shape(out) and out.get("row") == "pr-opened" and out.get("print") == [opened(12), HINT]
                  and logged(env2) == [probe_line(), "1 auth status", create_line()], repr((got, out, logged(env2)))))
 
         case("hpr_nopr_reused", nopr_reused)
@@ -27382,7 +27432,7 @@ exit 3
             say("hpr_nopr_open_reused: --mode reused, #6 open: act's Nothing to commit line unchanged, the clause act "
                 "recorded inside it, row nothing naming #6; neither gh auth status nor gh pr create called",
                 (cl.startswith("; ") and shape(got) and got.get("row") == "nothing" and got.get("pr") == 6
-                 and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [cl])]
+                 and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [cl]), HINT]
                  and logged(env2) == [probe_line()], repr(got)))
 
         case("hpr_nopr_open_reused", open_reused)
@@ -27412,7 +27462,7 @@ exit 3
             got = pr(env2, s, "reused")
             say("hpr_nopr_other_head_named: none open, #3 merged for another commit: never taken as this push's -- one "
                 "opened, #3 named on the line after act's clauses",
-                (shape(got) and got.get("row") == "pr-opened" and got.get("print") == [opened(12, clauses=[other(3, 1)])]
+                (shape(got) and got.get("row") == "pr-opened" and got.get("print") == [opened(12, clauses=[other(3, 1)]), HINT]
                  and logged(env2) == [probe_line(), "1 auth status", create_line()], repr(got)))
 
         case("hpr_nopr_other_head_named", other_head)
@@ -27426,7 +27476,7 @@ exit 3
             say("hpr_nopr_probe_fails: --mode reused, gh pr list fails: act's Nothing to commit line with the "
                 "could-not-be-checked clause naming gh's first error line, one line and no §4.2 text, no create",
                 (shape(got) and got.get("row") == "nothing" and got.get("pr") is None
-                 and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [unchecked(reason)])]
+                 and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [unchecked(reason)]), HINT]
                  and logged(env2) == [probe_line()], repr(got)))
 
         case("hpr_nopr_probe_fails", probe_fails)
@@ -27437,7 +27487,7 @@ exit 3
             env2 = dict(env, **gh(listed=[pull(8, "OPEN", at)]))
             got = pr(env2, s, "earlier")
             say("hpr_earlier_session_push: --mode earlier, one open: PR already existed, no path beneath, no create",
-                (shape(got) and got.get("row") == "pr-existed" and got.get("print") == [existed(8)]
+                (shape(got) and got.get("row") == "pr-existed" and got.get("print") == [existed(8), HINT]
                  and logged(env2) == [probe_line()], repr(got)))
             r, env, s, at = pr_world("earlier-same", "earlier")
             env2 = dict(env, **gh(listed=[pull(4, "CLOSED", at), pull(2, "MERGED", "1" * 40)]))
@@ -27451,7 +27501,7 @@ exit 3
             env2 = dict(env, **gh(listed=[]))
             got = pr(env2, s, "earlier")
             say("hpr_earlier_session_push: --mode earlier, none: one opened, PR opened, no path beneath",
-                (shape(got) and got.get("row") == "pr-opened" and got.get("print") == [opened(12)]
+                (shape(got) and got.get("row") == "pr-opened" and got.get("print") == [opened(12), HINT]
                  and logged(env2) == [probe_line(), "1 auth status", create_line()], repr(got)))
             r, env, s, at = pr_world("earlier-fails", "earlier")
             reason = "error connecting to api.github.com"
@@ -27460,7 +27510,7 @@ exit 3
             say("hpr_earlier_probe_fails: --mode earlier, the probe fails: PR not opened, its reason gh's first error "
                 "line, then §4.2's text; no create, no path beneath",
                 (shape(got) and got.get("row") == "pr-not-opened"
-                 and got.get("print") == [not_opened(reason, r.path)] + nogh(reason, r.path)
+                 and got.get("print") == [not_opened(reason, r.path)] + nogh(reason, r.path) + [HINT]
                  and logged(env2) == [probe_line()], repr(got)))
 
         case("hpr_earlier", earlier)
@@ -27474,14 +27524,14 @@ exit 3
             say("hpr_no_slug: --mode new, origin a local path, no gh target: PR not opened, its reason PH's, the path "
                 "beneath, §4.2's text; no gh call",
                 (shape(got) and got.get("row") == "pr-not-opened" and got.get("print") == [
-                    not_opened(NO_TARGET, r.path)] + beneath([NEW]) + nogh(NO_TARGET, r.path) and logged(env2) == [],
+                    not_opened(NO_TARGET, r.path)] + beneath([NEW]) + nogh(NO_TARGET, r.path) + [HINT] and logged(env2) == [],
                  repr(got)))
             r, env, s, at = pr_world("no-slug-reused", "reused", url="https://git.example.com/scm/proj/specs.git")
             env2 = dict(env, **gh())
             got = pr(env2, s, "reused")
             say("hpr_no_slug: --mode reused, a slug that is not OWNER/REPO: act's line with the could-not-be-checked "
                 "clause, no §4.2 text; no gh call",
-                (shape(got) and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [unchecked(NO_TARGET)])]
+                (shape(got) and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [unchecked(NO_TARGET)]), HINT]
                  and logged(env2) == [], repr(got)))
 
         case("hpr_no_slug", no_slug)
@@ -27500,7 +27550,7 @@ exit 3
             say("hpr_gh_missing: no gh installed: PR not opened, its reason the call's first error line, bounded.py's, "
                 "and §4.2's text",
                 (shape(got) and got.get("row") == "pr-not-opened" and got.get("print") == [
-                    not_opened(reason, r.path)] + beneath([NEW]) + nogh(reason, r.path), repr(got)))
+                    not_opened(reason, r.path)] + beneath([NEW]) + nogh(reason, r.path) + [HINT], repr(got)))
 
         case("hpr_gh_missing", gh_missing)
 
@@ -27512,7 +27562,7 @@ exit 3
             got = pr(env2, s, "new")
             say("hpr_gh_fails: gh auth status fails: PR not opened naming its first line, §4.2's text, no create",
                 (shape(got) and got.get("print") == [not_opened(reason, r.path)] + beneath([NEW]) + nogh(reason, r.path)
-                 and logged(env2) == [probe_line(), "1 auth status"], repr(got)))
+                 + [HINT] and logged(env2) == [probe_line(), "1 auth status"], repr(got)))
             r, env, s, at = pr_world("create-fails", "new")
             reason = "pull request create failed: GraphQL: No commits between main and prd/ACME-1-x (createPullRequest)"
             env2 = dict(env, **gh(create_rc=1, create_err=reason))
@@ -27521,7 +27571,7 @@ exit 3
                 "§4.2's text",
                 (shape(got) and got.get("row") == "pr-not-opened" and got.get("pr") is None
                  and got.get("print") == [not_opened(reason, r.path)] + beneath([NEW]) + nogh(reason, r.path)
-                 and logged(env2) == [probe_line(), "1 auth status", create_line()], repr(got)))
+                 + [HINT] and logged(env2) == [probe_line(), "1 auth status", create_line()], repr(got)))
 
         case("hpr_gh_fails", gh_fails)
 
@@ -27544,7 +27594,7 @@ exit 3
             say("hpr_no_default: origin held no <default> at the consent step: PR not opened in its no-<default> form, "
                 "§4.2's text with its no-<default> line, each push a shell's words",
                 (shape(got) and p == [not_opened(reason, r.path, nd=True)] + beneath([NEW]) + nogh(reason, r.path, True)
-                 and words(p[0], "Where it still holds none, run ", " — and, where") == want
+                 + [HINT] and words(p[0], "Where it still holds none, run ", " — and, where") == want
                  and words(p[3], "where it still holds none, run ", " first.") == want, repr(got)))
 
         case("hpr_no_default", no_default)
@@ -27559,7 +27609,7 @@ exit 3
             say("hpr_not_github: a GitHub Enterprise origin: -R ghe.example.com/acme/specs on every call; gh pr create's "
                 "URL on that host and repository: PR opened, #9",
                 (shape(got) and got.get("row") == "pr-opened" and got.get("pr") == 9
-                 and got.get("print") == [opened(9, url=ghe)] + beneath([NEW])
+                 and got.get("print") == [opened(9, url=ghe)] + beneath([NEW]) + [HINT]
                  and logged(env2) == [probe_line("ghe.example.com/acme/specs"), "1 auth status",
                                       create_line("ghe.example.com/acme/specs")], repr(got)))
             r, env, s, at = pr_world("ghe-other", "new", url=ghe)
@@ -27569,7 +27619,7 @@ exit 3
             say("hpr_not_github: gh pr create prints a URL on github.com for a GitHub Enterprise origin, and that host "
                 "knows no such pull request: not this call's -- PR not opened, PH's reason, §4.2's text",
                 (shape(got) and got.get("row") == "pr-not-opened" and got.get("print") == [
-                    not_opened(why, r.path)] + beneath([NEW]) + nogh(why, r.path), repr(got)))
+                    not_opened(why, r.path)] + beneath([NEW]) + nogh(why, r.path) + [HINT], repr(got)))
 
         case("hpr_not_github", not_github)
 
@@ -27609,7 +27659,7 @@ exit 3
                 got = pr(env2, s, "new")
                 say("hpr_renamed: gh pr view gives %s: PR not opened, nothing it printed shown" % name,
                     (shape(got) and got.get("row") == "pr-not-opened" and got.get("pr") is None and got.get("print") == [
-                        not_opened(why, r.path)] + beneath([NEW]) + nogh(why, r.path)
+                        not_opened(why, r.path)] + beneath([NEW]) + nogh(why, r.path) + [HINT]
                      and "s3cretV" not in repr(got), repr(got)))
             env2 = dict(env, **gh(view=dict(good, headRefOid="1" * 40)))
             got = pr(env2, s, "new")
@@ -27643,13 +27693,13 @@ exit 3
                 r, env, s, at = pr_world("down-" + cls, "new", cls=cls)
                 env2 = dict(env, **gh())
                 got = pr(env2, s, "new")
-                ok = shape(got) and got.get("print") == [opened(12, CLASS_OF[cls])] + beneath([NEW])
+                ok = shape(got) and got.get("print") == [opened(12, CLASS_OF[cls])] + beneath([NEW]) + [HINT]
                 r, env, s, at = pr_world("down-not-" + cls, "new", cls=cls)
                 reason = "HTTP 401: Bad credentials"
                 env2 = dict(env, **gh(create_rc=1, create_err=reason))
                 got2 = pr(env2, s, "new")
                 ok = ok and got2.get("print") == [not_opened(reason, r.path, cls=CLASS_OF[cls])] + beneath([NEW]) + nogh(
-                    reason, r.path, cls=CLASS_OF[cls])
+                    reason, r.path, cls=CLASS_OF[cls]) + [HINT]
                 say("hpr_downstream_clause_%s: the consent step's class %s gives PR opened, and PR not opened with "
                     "§4.2's text, §4.1's clause for it" % (cls.replace("-", "_"), cls), (ok, repr((got, got2))))
 
@@ -27663,7 +27713,7 @@ exit 3
             got = pr(dict(env, **gh()), s, "new", label="the PRD")
             want = opened(12)
             say("hpr_labelled: --label set: PR opened, its line naming the handoff in PH §4.1's prefix, the path beneath",
-                (shape(got) and got.get("print") == [lead + want[len("Phase handoff: "):]] + beneath([NEW]), repr(got)))
+                (shape(got) and got.get("print") == [lead + want[len("Phase handoff: "):]] + beneath([NEW]) + [HINT], repr(got)))
 
         case("hpr_labelled", pr_labelled)
 
@@ -27701,7 +27751,7 @@ exit 3
                 "copy's rm one word as a shell splits it (B78's form), the path beneath, then §4.2's text, nothing run",
                 (got.get("clauses") == [stacked, copy] and shape(out) and out.get("row") == "pr-not-opened"
                  and p == [not_opened(reason, r.path, nd=True, clauses=[stacked, copy])] + beneath([NEW])
-                 + nogh(reason, r.path, True) and rm == ["rm", "--", r.path + "/" + hostile]
+                 + nogh(reason, r.path, True) + [HINT] and rm == ["rm", "--", r.path + "/" + hostile]
                  and ran_nothing(r.path, os.getcwd(), tmp) == [], repr((got.get("clauses"), out, rm))))
 
         case("hpr_paste_quoting", paste_quoting)
@@ -27769,10 +27819,181 @@ exit 3
                 "beneath, §4.2's text; no create",
                 (shape(got) and got.get("row") == "pr-not-opened"
                  and got.get("print") == [not_opened(reason, r.path)] + beneath([NEW]) + nogh(reason, r.path)
-                 and logged(env2) == [probe_line()], repr(got)))
+                 + [HINT] and logged(env2) == [probe_line()], repr(got)))
 
         case("hpr_misrooted_reused", misrooted_reused)
         case("hpr_probe_not_json", probe_not_json)
+
+        # hpr_record, hpr_record_none, hpr_record_key, hpr_record_head, hpr_record_refused: the record of the branch each outcome leaves
+        # to merge or to open (opened_prs.py), the hint PH §4.1 gives after it, and neither where nothing is left
+        def records(env):
+            folder = os.path.join(env["HOME"], ".claude", "dev-workflows", "opened-prs")
+            out = []
+            for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+                with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                    out.append(json.load(fh))
+            return out
+
+        def recorded(env, r, **kw):
+            """Whether the one record under <env>'s HOME is this run's, <kw> its fields that differ."""
+            got = records(env)
+            want = {"repo_path": os.path.realpath(r.path), "host": "github.com", "slug": "acme/specs",
+                    "branch": OWN, "pr": None, "url": None, "kind": "specs",
+                    "command": "/product-workflows:create-prd", "key": "ACME-1", "specs": "github.com/acme/specs",
+                    "head": r.git("rev-parse", "refs/remotes/origin/" + OWN)}
+            return (len(got) == 1 and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", got[0].pop("at", "")) is not None
+                    and got[0] == dict(want, **kw))
+
+        def record_left():
+            for mode, listed, kw, row_, pr_, url_ in (
+                    ("new", "", {}, "pr-opened", 12, GH_URL + "/pull/12"),
+                    ("new", "OPEN", {}, "pr-existed", 7, GH_URL + "/pull/7"),
+                    ("new", "", dict(create_rc=1, create_err="no"), "pr-not-opened", None, None),
+                    ("new", "", dict(list_rc=1, list_err="no"), "pr-not-opened", None, None),
+                    ("earlier", "OPEN", {}, "pr-existed", 7, GH_URL + "/pull/7"),
+                    ("earlier", "", dict(list_rc=1, list_err="no"), "pr-not-opened", None, None),
+                    ("reused", "OPEN", {}, "nothing", 7, GH_URL + "/pull/7"),
+                    ("reused", "", {}, "pr-opened", 12, GH_URL + "/pull/12"),
+                    ("reused", "", dict(list_rc=1, list_err="no"), "nothing", None, None)):
+                r, env, s, at = pr_world("rec-%d" % counter[0], mode)
+                got = pr(dict(env, **gh(listed=[pull(7, listed, at)] if listed else [], **kw)), s, mode)
+                p = got.get("print") or [""]
+                say("hpr_record: --mode %s, row %s, pull request %s: one record, the hint its print's last line" % (
+                    mode, row_, pr_), (shape(got) and got.get("row") == row_ and recorded(env, r, pr=pr_, url=url_)
+                                       and p[-1] == HINT and p.count(HINT) == 1, repr((got, records(env)))))
+            r, env, s, at = pr_world("rec-no-target", "new", url="https://git.example.com/scm/proj/specs.git")
+            pr(dict(env, **gh()), s, "new")
+            say("hpr_record: an origin gh cannot address is recorded by its host and slug",
+                (recorded(env, r, host="git.example.com", slug="scm/proj/specs",
+                          specs="git.example.com/scm/proj/specs"), repr(records(env))))
+
+        def record_none():
+            for mode, st in (("earlier", "CLOSED"), ("reused", "CLOSED"), ("reused", "MERGED")):
+                r, env, s, at = pr_world("rec-none-%d" % counter[0], mode)
+                got = pr(dict(env, **gh(listed=[pull(5, st, at)])), s, mode)
+                say("hpr_record_none: --mode %s, #5 %s for origin's tip: no record, no hint" % (mode, st.lower()),
+                    (shape(got) and got.get("pr") == 5 and records(env) == [] and HINT not in got.get("print"),
+                     repr((got, records(env)))))
+            for mode in ("new", "reused"):
+                r, env, s, at = pr_world("rec-misrooted-" + mode, mode)
+                got = pr(dict(env, **gh()), s, mode, "--misrooted-stdin", stdin=b"SPECS_PATH is misplaced\n")
+                say("hpr_record_none: --mode %s under misrooted: no record, no hint" % mode,
+                    (shape(got) and records(env) == [] and HINT not in got.get("print"), repr((got, records(env)))))
+
+        def record_key():
+            for what, label, fields, want in (
+                    ("the branch's own key of the run key set, not the longer one's", "",
+                     dict(keys=["ACME-1", "ACME-1-2"], commit_key="ACME-1-2"), "ACME-1"),
+                    ("a label that is the unit's key", "ACME-1", dict(keys=["ACME"]), "ACME-1"),
+                    ("else the run's commit key", "the PRD", dict(keys=[], commit_key="B-2"), "B-2"),
+                    ("null on a keyless run", "", dict(keys=[]), None),
+                    ("a damaged key set: null, the record and the pull request's line standing", "", dict(keys=7), None),
+                    ("a damaged key in the set is passed over", "", dict(keys=[5, None, "ACME-1"]), "ACME-1"),
+                    ("a damaged commit key: null", "", dict(keys=[], commit_key=["x"]), None)):
+                r, env, s, at = pr_world("rec-key-%d" % counter[0], "new", label=label)
+                with in_env(env):
+                    p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
+                    rec.update(fields)
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
+                got = pr(dict(env, **gh()), s, "new", label=label or None)
+                say("hpr_record_key: %s" % what, (shape(got) and got.get("row") == "pr-opened" and got["print"][-1] == HINT
+                                                  and recorded(env, r, pr=12, url=GH_URL + "/pull/12", key=want),
+                                                  repr((got, records(env)))))
+
+        def record_kept():
+            fails, old = dict(list_rc=1, list_err="no"), dict(pr=5, url=GH_URL + "/pull/5")
+            other, unknown = dict(old, head="d" * 40), dict(old, head=None)
+            slug = "https://git.example.com/scm/proj/specs.git"
+            for what, mode, url, said, held, want in (
+                    ("--mode reused, the probe failing, keeps the number and url held", "reused", GH_URL, fails, old, old),
+                    ("--mode reused, no gh target, keeps them too", "reused", slug, {}, old, old),
+                    ("--mode reused, one open, records that one", "reused", GH_URL, "OPEN", old,
+                     dict(pr=7, url=GH_URL + "/pull/7")),
+                    ("--mode reused, none open and none created, keeps none: the probe answered", "reused", GH_URL,
+                     dict(create_rc=1, create_err="no"), old, {}),
+                    ("--mode new keeps none, since it can be a merged one's", "new", GH_URL, fails, old, {}),
+                    ("nor does --mode earlier", "earlier", GH_URL, fails, old, {}),
+                    ("an old record of another commit gives none: its number can be a merged one's", "reused", GH_URL, fails,
+                     other, {}),
+                    ("nor does one that names no commit", "reused", GH_URL, fails, unknown, {}),
+                    ("an old record of another branch gives none", "reused", GH_URL, fails, dict(old, branch="prd/B-2-y"), {}),
+                    ("an old record that cannot be read is no failure", "reused", GH_URL, fails, None, {})):
+                r, env, s, at = pr_world("rec-kept-%d" % counter[0], mode, url=url)
+                there = (dict(host="git.example.com", slug="scm/proj/specs", specs="git.example.com/scm/proj/specs")
+                         if url == slug else {})
+                whole = dict({"repo_path": r.path, "host": "github.com", "slug": "acme/specs", "branch": OWN,
+                              "kind": "specs", "command": "/a:x", "key": None, "specs": None, "head": at,
+                              "at": "2026-12-01T10:00:00Z"}, **there)
+                with in_env(env):
+                    at_path = _load_module("opened_prs").write(dict(whole, **dict(old, branch=OWN)))
+                    with open(at_path, "w", encoding="utf-8") as fh:
+                        fh.write("{" if held is None else json.dumps(dict(whole, **held)))
+                listed = [pull(7, said, at)] if isinstance(said, str) else []
+                got = pr(dict(env, **gh(listed=listed, **(said if isinstance(said, dict) else {}))), s, mode)
+                say("hpr_record_kept: %s" % what,
+                    (shape(got) and got["print"][-1] == HINT and not [x for x in got["print"] if x.startswith("\u26a0")]
+                     and recorded(env, r, **dict(there, **want)), repr((got, records(env)))))
+
+        def record_head():
+            fails = dict(list_rc=1, list_err="no")
+            for what, mode, alone, sha, want in (
+                    ("--mode new, a commit made there since: the one act pushed", "new", False, "at", "at"),
+                    ("--mode new, origin's ref not moved here, as in a clone of one branch: act's too", "new", True, "at", "at"),
+                    ("--mode new, no commit recorded: null, and the record stands", "new", False, None, None),
+                    ("--mode new, a damaged one: null too", "new", False, "at7", None),
+                    ("--mode earlier, a commit here alone: origin's", "earlier", False, None, "at"),
+                    ("--mode reused, a commit here alone: origin's", "reused", False, None, "at")):
+                r, env, s, at = pr_world("rec-head-%d" % counter[0], mode, session_commit=True)
+                with in_env(env):
+                    p, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", s)
+                    rec["handoff_branches"][0]["sha"] = {"at": at, "at7": at[:7]}.get(sha)
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], "/create-prd", rec, at=p)
+                if alone:
+                    r.git("update-ref", "-d", "refs/remotes/origin/" + OWN)
+                got = pr(dict(env, **gh(**fails)), s, mode)
+                kept = records(env)
+                say("hpr_record_head: %s" % what,
+                    (shape(got) and got["print"][-1] == HINT and not [x for x in got["print"] if x.startswith("\u26a0")]
+                     and [x["head"] for x in kept] == [{"at": at}.get(want)], repr((got, kept))))
+
+        def record_refused():
+            r, env, s, at = pr_world("rec-refused", "new")
+            folder = os.path.join(env["HOME"], ".claude", "dev-workflows", "opened-prs")
+            os.makedirs(os.path.dirname(folder), exist_ok=True)
+            with open(folder, "w", encoding="utf-8") as fh:
+                fh.write("no folder\n")
+            got = pr(dict(env, **gh()), s, "new")
+            p = got.get("print") or [""]
+            start = NOT_RECORDED.partition("<reason>")[0]
+            say("hpr_record_refused: the records folder cannot be written: the row, its line and the path as ever, then "
+                "one warning line, then the hint",
+                (shape(got) and got.get("row") == "pr-opened" and got.get("pr") == 12 and len(p) == 4
+                 and p[:2] == [opened(12)] + beneath([NEW]) and p[2].startswith(start) and p[2].endswith(")")
+                 and len(p[2]) > len(start) + 1 and p[3] == HINT, repr(got)))
+            r, env, s, at = pr_world("rec-raises", "new")
+            host = _handoff_host()
+
+            def fails(*a, **k):
+                raise RuntimeError("two\nlines https://user:TOKEN@github.com/x")
+            real = globals()["_load_module"]
+            opened_prs = types.SimpleNamespace(specs_name=lambda origin: None, is_commit=lambda head: True, write=fails)
+            globals()["_load_module"] = lambda name: opened_prs if name == "opened_prs" else real(name)
+            try:
+                with in_env(dict(env, **gh())):
+                    got = real("specs_git_handoff").handoff_pr(host, r.path, "/create-prd", s, OWN, "new", TITLE, BODY)
+            finally:
+                globals()["_load_module"] = real
+            p = got.get("print") or [""]
+            say("hpr_record_refused: whatever the write raises is one warning line, no credential in it",
+                (got.get("row") == "pr-opened" and len(p) == 4 and p[2].startswith(start) and "\n" not in p[2]
+                 and "TOKEN" not in p[2] and p[3] == HINT, repr(got)))
+
+        case("hpr_record", record_left)
+        case("hpr_record_none", record_none)
+        case("hpr_record_key", record_key)
+        case("hpr_record_kept", record_kept)
+        case("hpr_record_head", record_head)
+        case("hpr_record_refused", record_refused)
 
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
@@ -34136,7 +34357,14 @@ exit 3
                           ("new.md", "two\n"), ("x.txt", "another session's\n"), ("other.md", "another session's\n")):
             r.write(rel, body)
         os.unlink(os.path.join(r.path, "gone.md"))
-        got = sb._move_ended(r.path, MOVE, before, FAILED)
+        one_by_one, sb_blob = [], sb._link_aware_blob  # each of its calls is several of git's, and a move can write thousands
+        sb._link_aware_blob = lambda root, rel: one_by_one.append(rel) or sb_blob(root, rel)
+        try:
+            got = sb._move_ended(r.path, MOVE, before, FAILED)
+        finally:
+            sb._link_aware_blob = sb_blob
+        check(one_by_one and not {"a.md", "new.md"} & set(one_by_one), "i_undo_at_once: git is asked file by file about what "
+              "it wrote (%r)" % one_by_one)
         check([worktree(r, rel) for rel in ("a.md", "gone.md")] == ["one\n"] * 2 and not os.path.lexists(os.path.join(r.path, "new.md")),
               "i_undo_made: what git wrote is not put back (%r)" % r.git("status", "--porcelain"))
         check(all("another session's" in worktree(r, rel) for rel in ("b.md", "c.png", "x.txt", "other.md"))
@@ -35321,6 +35549,382 @@ exit 3
             check(cost in c.git("ls-tree", "-r", "--name-only", "session/aa").split("\n"),
                   "i_place_%s: a file never written is committed as deleted" % how)
 
+    def scenarios_undo(tmp):
+        # session-branch.py puts back what git left of a pull, a merge or a switch it broke off (_took_back), and writes or
+        # removes a path only where there still stands, there and on the way to it, what it looked at and took for git's. In
+        # each world here a filter breaks git off at zz.bin, last, and somebody writes meanwhile.
+        base = os.path.join(tmp, "undo")
+        os.makedirs(base)
+        MINE = "somebody's\n"
+        WAYS = {"merge": ("merge", "--ff-only", "--no-overwrite-ignore", "refs/remotes/origin/main"),
+                "switch": ("switch", "--no-guess", "next"),
+                "pull": ("pull", "--ff-only", "--no-rebase", "origin", "refs/heads/main")}
+        LOCKED = "touch .git/HEAD.lock; cat"
+        made, why = [0], {}  # why: of the last broken_off, {path left: the words on it}
+
+        def world(one, two, meanwhile="", stop="exit 1"):
+            """A checkout of a commit that holds <one>, {path: text}, beside a branch and an origin whose commit has <two>
+            besides, None for a path it drops; the filter runs the shell lines <meanwhile> in the checkout, once, and then
+            <stop>: it fails, or, by LOCKED, git writes every file and its index and then cannot move HEAD."""
+            made[0] += 1
+            r = new_repo(base, "w%d" % made[0])
+            for n, files in enumerate((dict(one, **{".gitattributes": "*.bin filter=turn\n", "zz.bin": "one\n"}), dict(two, **{"zz.bin": "two\n"}))):
+                for rel, body in files.items():
+                    full = os.path.join(r.path, rel)
+                    if os.path.isdir(full):
+                        shutil.rmtree(full)
+                    elif body is None:
+                        os.unlink(full)
+                    if body is not None:
+                        r.write(rel, body)
+                r.commit_all(str(n))
+            r.git("branch", "next")
+            subprocess.run(["git", "clone", "-q", "--bare", r.path, r.path + ".git"], check=True)
+            r.git("remote", "add", "origin", r.path + ".git")
+            r.git("fetch", "-q", "origin")
+            r.git("reset", "-q", "--hard", "HEAD~1")
+            script = os.path.join(base, "filter%d.sh" % made[0])
+            with open(script, "w", encoding="utf-8") as fh:
+                fh.write("cd %s\nif ! test -e .git/once; then : > .git/once; %s\nfi\n%s\n" % (shlex.quote(r.path), meanwhile, stop))
+            for k, v in (("clean", "cat"), ("smudge", "sh " + shlex.quote(script)), ("required", "true")):
+                r.git("config", "filter.turn." + k, v)
+            return r
+
+        def broken_off(r, how="merge"):
+            got = sb.git_bounded(r.path, 60, *WAYS[how]) if how == "pull" else sb.git(r.path, *WAYS[how], check=False)
+            if got.returncode == 0:
+                raise AssertionError("not broken off: %s" % how)
+            why.clear()
+            why.update(getattr(got, "left", ()))
+            return got.stderr.decode("utf-8", "replace").split("\n")[0]
+
+        def holds(r, rel):
+            """What stands at <rel>: its text, "-> " and where a link leads, "a folder", or None."""
+            full = os.path.join(r.path, rel)
+            if os.path.islink(full):
+                return "-> " + os.readlink(full)
+            if os.path.isdir(full):
+                return "a folder"
+            if not os.path.lexists(full):
+                return None
+            with open(full, encoding="utf-8", newline="") as fh:
+                return fh.read()
+
+        def left(r):
+            return sorted(x[3:] for x in sb.nul_list(sb.git(r.path, "status", "--porcelain", "-z", "--untracked-files=all")))
+
+        def after(name, step, before=False, on=sb):
+            """Until the call it returns: <step>() is run once, when session-branch.py's <name> has returned, or <before> it
+            is called; <on> holds it."""
+            real, done = getattr(on, name), []
+
+            def fn(*a, **k):
+                if before and not done:
+                    done.append(step())
+                got = real(*a, **k)
+                if not done:
+                    done.append(step())
+                return got
+            setattr(on, name, fn)
+            return lambda: setattr(on, name, real)
+
+        # L1: git restore removes what stands where the folder of a file it writes was
+        for how in WAYS:
+            for state, two, meanwhile, at, mine in (
+                    ("a file in place of a folder main made a file of", {"s/x.txt": None, "s/y.txt": None, "s": "two\n"},
+                     "printf \"somebody's\\n\" > s", "s", MINE),
+                    ("a file in place of a folder main dropped", {"s/x.txt": None, "s/y.txt": None},
+                     "rm -rf s; printf \"somebody's\\n\" > s", "s", MINE),
+                    ("a link in place of a folder main dropped", {"s/x.txt": None, "s/y.txt": None}, "rm -rf s; ln -s a.txt s", "s", "-> a.txt")):
+                r = world({"s/x.txt": "one\n", "s/y.txt": "one\n", "a.txt": "one\n"}, dict(two, **{"a.txt": "two\n"}), meanwhile)
+                said = broken_off(r, how)
+                check((holds(r, at), holds(r, "a.txt")) == (mine, "one\n") and "part-way" in said,
+                      "undo_way_%s: %s, written meanwhile, is taken away (%r, %r)" % (how, state, holds(r, at), said))
+            r = world({"s/x.txt": "one\n", "a.txt": "one\n"}, {"s/x.txt": None, "s": "two\n", "a.txt": "two\n"})
+            said = broken_off(r, how)
+            check(left(r) == ["zz.bin"] and holds(r, "s/x.txt") == "one\n",
+                  "undo_way_back_%s: where nobody wrote, git's own file is not taken for somebody's (%r, %r)" % (how, left(r), said))
+        r = world({"s/x.txt": "one\n"}, {"s/x.txt": None}, "rm -rf s; printf \"somebody's\\n\" > s")
+        broken_off(r)
+        got = sb._move_ended(r.path, WAYS["merge"], (r.git("rev-parse", "HEAD"), "refs/heads/main", set(), {}),
+                             subprocess.CompletedProcess([], 1, b"", b"error: stopped\n")).stderr.decode()
+        check("s/x.txt: something stands where its folder was" in got,
+              "undo_way_named: what is not put back for it is not named (%r)" % got)
+
+        # L2: git takes a line of --stdin-paths that opens with a quote for a quoted name, and drops a carriage return
+        for name, other in (('"f"', "f"), ("Icon\r", "Icon")):
+            for new in (False, True):
+                one = {"a.txt": "one\n", other: "one\n"}
+                r = world(one if new else dict(one, **{name: "one\n"}), {"a.txt": "two\n", other: "two\n", name: "two\n"},
+                          "printf \"somebody's\\n\" > %s" % shlex.quote(name))
+                said = broken_off(r)
+                check(holds(r, name) == MINE and holds(r, other) == "one\n",
+                      "undo_name: %r, %s, is taken for %r (%r, %r)" % (name, "new" if new else "changed", other, holds(r, name), said))
+
+        # L3: saved after the look, while the others are put back
+        one = {"%s.txt" % x: "one\n" for x in "abc"}
+        for label, rel, step in (("write", "c.txt", "_written_as"), ("write", "gone.txt", "_put_back"),
+                                 ("removal", "new/c.txt", "_written_as"), ("removal", "d.txt", "_written_as")):
+            r = world(dict(one, **{"gone.txt": "one\n"}),
+                      dict({x: "two\n" for x in one}, **{"gone.txt": None, "new/a.txt": "two\n", "new/c.txt": "two\n", "d.txt": "two\n"}))
+            undo = after(step, lambda: r.write(rel, MINE))
+            try:
+                said = broken_off(r)
+            finally:
+                undo()
+            check(holds(r, rel) == MINE and left(r) == sorted([rel, "zz.bin"]) and rel in said,
+                  "undo_look_%s: %s, saved after it was looked at, is lost, or not named (%r, %r, %r)" % (label, rel, holds(r, rel), left(r), said))
+
+        # L5: each file by itself only where it has to be
+        r = world(dict(one, **{'"q': "one\n"}), dict({x: "two\n" for x in one}, **{'"q': "two\n"}))
+
+        def asked_alone(r):
+            """broken_off's line, and the files git was asked of one by one."""
+            asked, real = [], sb._link_aware_blob
+            sb._link_aware_blob = lambda root, rel: asked.append(rel) or real(root, rel)
+            try:
+                return broken_off(r), asked
+            finally:
+                sb._link_aware_blob = real
+
+        said, asked = asked_alone(r)
+        check(asked == ['"q'] and left(r) == ["zz.bin"], "undo_slow_name: more is asked file by file than the one name (%r, %r)" % (asked, left(r)))
+        r = world(one, {x: "two\n" for x in one}, "chmod 000 b.txt")
+        said, asked = asked_alone(r)
+        os.chmod(os.path.join(r.path, "b.txt"), 0o644)
+        check((holds(r, "a.txt"), holds(r, "b.txt"), holds(r, "c.txt")) == ("one\n", "two\n", "one\n") and "b.txt" in said,
+              "undo_unread: one file no read can open keeps the others from being put back, or is not named (%r, %r)" % (left(r), said))
+        check(asked == ["b.txt"], "undo_unread_alone: more is asked file by file than the one no read can open (%r)" % asked)
+
+        def calls(r):
+            n, real = [], sb._command
+            sb._command = lambda *a, **k: n.append(1) or real(*a, **k)
+            try:
+                broken_off(r)
+            finally:
+                sb._command = real
+            check(left(r) == ["zz.bin"], "undo_calls: not all is put back (%r)" % left(r))
+            return len(n)
+
+        few, many = (calls(world({"a.txt": "one\n"}, dict({"a.txt": "two\n"}, **{"new/%d/x.txt" % i: "two\n" for i in range(n)}))) for n in (2, 9))
+        check(few == many, "undo_new_at_once: git is asked again for each new file (%d calls for 2 files, %d for 9)" % (few, many))
+
+        # one that cannot be written keeps no other from being put back, and none of those is named
+        r = world({"k/x.txt": "one\n", "k/keep": "one\n", "a.txt": "one\n", "z.txt": "one\n"}, {"k/x.txt": None, "a.txt": "two\n", "z.txt": "two\n"},
+                  "chmod 555 k")
+        said = broken_off(r)
+        os.chmod(os.path.join(r.path, "k"), 0o755)
+        check(left(r) == ["k/x.txt", "zz.bin"] and "; and 1 more" in said and "k/x.txt could not be put back" in said,
+              "undo_one_fails: the others are not put back, or are named (%r, %r)" % (left(r), said))
+        r = world(one, {x: "two\n" for x in one})
+        real, tries = sb._written_back, []
+
+        def full_disk(root, until, *how):
+            tries.append(how)
+            if len(tries) > 1:
+                return real(root, until, *how)
+            os.unlink(os.path.join(root, "a.txt"))  # as git, which removes a file before it writes it
+            real(root, until, "--worktree", "--", "b.txt")
+            return "no space left", True
+        sb._written_back = full_disk
+        try:
+            said = broken_off(r)
+        finally:
+            sb._written_back = real
+        check(left(r) == ["zz.bin"] and said.count(".txt") == 0,
+              "undo_own_step: what the first try itself took away or put back is taken for somebody's (%r, %r)" % (left(r), said))
+
+        def staging(r, rel):
+            """Somebody writes <rel>, stages it and writes on, where nothing but a folder or a file stood."""
+            def step():
+                full = os.path.join(r.path, rel)
+                if os.path.isdir(full):
+                    shutil.rmtree(full)
+                r.write(rel, "staged\n")
+                r.git("add", "-f", "--", rel)
+                r.write(rel, MINE)
+            return step
+
+        # X1: git keeps no entry beside one in its folder's place, so what somebody stages takes others out of the index
+        for stop in ("exit 1", LOCKED):
+            for rel, one, two in (("s", {"s/x.txt": "one\n"}, {"s/x.txt": None}), ("s", {"s/x.txt": "one\n"}, {"s/x.txt": None, "s": "two\n"}),
+                                  ("p/in.txt", {"p": "one\n"}, {"p": None})):
+                for how in ("merge", "switch"):
+                    r = world(dict(one, **{"a.txt": "one\n"}), dict(two, **{"a.txt": "two\n"}), stop=stop)
+                    undo = after("_took_back", staging(r, rel), before=True)
+                    try:
+                        said = broken_off(r, how)
+                    finally:
+                        undo()
+                    lost = next(iter(one))
+                    check(r.git("show", ":" + rel, check=False) == "staged" and holds(r, rel) == MINE and holds(r, "a.txt") == "one\n"
+                          and why.get(lost) == lost + " is staged as deleted",
+                          "undo_index: the staged version of %s is lost (%s, %s: %r, %r)" % (rel, how, stop[:5], r.git("status", "--porcelain"), said))
+            r = world({"p": "one\n", "s/x.txt": "one\n"}, {"p": None, "p/in.txt": "two\n", "s/x.txt": None, "s": "two\n"}, stop=stop)
+            broken_off(r)
+            check(left(r) == ([] if stop == LOCKED else ["zz.bin"]), "undo_index_back: git's own entry in a folder's place is taken "
+                  "for somebody's (%r)" % left(r))
+        # X3: the executable bit alone, set before the look
+        for mode, stays in (("true", True), ("false", False)):
+            r = world({"a.txt": "one\n", "b.txt": "one\n"}, {"a.txt": "two\n", "b.txt": "two\n", "new.txt": "two\n"}, "chmod +x a.txt new.txt")
+            r.git("config", "core.fileMode", mode)
+            said = broken_off(r)
+            check([holds(r, x) for x in ("a.txt", "new.txt", "b.txt")] == (["two\n", "two\n", "one\n"] if stays else ["one\n", None, "one\n"]),
+                  "undo_mode: an executable bit somebody set is taken for git's, or core.fileMode is not asked (%s: %r)" % (mode, said))
+        # X5: each path that is left, and why; the message has the first alone
+        r = world({"a.txt": "one\n", "b.txt": "one\n", "p": "one\n"}, {"a.txt": "two\n", "b.txt": "two\n", "p": None, "p/q/in.bin": "two\n"},
+                  "printf 'x\\n' > a.txt; printf 'x\\n' > b.txt; mkdir -p p/q")
+        said = broken_off(r)
+        check(why == {"a.txt": "a.txt stands changed", "b.txt": "b.txt stands changed", "p": "a folder stands in the place of p, with no "
+                      "file in it"} and said == "error: it can have stopped part-way: a.txt stands changed; and 2 more",
+              "undo_left: the result does not say each path it left, and why (%r, %r)" % (why, said))
+        r = world({"p": "one\n"}, {"p": None, "p/q/in.bin": "two\n"}, "mkdir -p p/q; echo x > p/q/mine")
+        broken_off(r)
+        check(why.get("p") == "a folder stands in the place of p", "undo_left: a folder that holds a file is said to hold none (%r)" % why)
+
+        # The replay's own putting back, after a read-tree that stopped part-way (_undo_partial), by the same rule. What
+        # read-tree wrote is laid down by hand; <late> is saved before the undo looks, <save> once it has.
+        def undone(one, two, late=None, save=None, mark=None):
+            """(the checkout, what _undo_partial raised or "", what _would_overwrite then names)."""
+            r = world(one, two)
+            old, tip = r.git("rev-parse", "HEAD"), r.git("rev-parse", "next")
+            for k in ("smudge", "clean"):
+                r.git("config", "filter.turn." + k, "cat")
+            r.git("status")
+            if mark:
+                r.git("update-index", "--assume-unchanged", mark)
+
+            def lay(files):
+                for rel, body in files.items():
+                    full = os.path.join(r.path, rel)
+                    if os.path.isdir(full):
+                        shutil.rmtree(full)
+                    elif os.path.lexists(full):
+                        os.unlink(full)
+                    if body is not None:
+                        r.write(rel, body)
+                    elif "/" in rel and not os.listdir(os.path.dirname(full)):
+                        os.rmdir(os.path.dirname(full))
+            lay({**two, "zz.bin": "two\n"})
+            lay(late or {})
+            undo = after("barred", lambda: lay(save or {}), before=True, on=sb._Look)
+            try:
+                sb._undo_partial(r.path, old, tip)
+                said = ""
+            except NotRun as e:
+                said = str(e)
+            finally:
+                undo()
+            return r, said, sb._would_overwrite(r.path, old, tip)
+
+        files = {"a.md": "one\n", "z.md": "one\n", "gone.md": "one\n", "p.bin": "one\n", "gone.bin": "one\n"}
+        other = {"a.md": "two\n", "z.md": "two\n", "gone.md": None, "p.bin": "two\n", "gone.bin": None, "new.md": "two\n", "new.bin": "two\n"}
+        r, said, way = undone(files, other)
+        check(left(r) == [] and (said, way) == ("", []), "undo_replay_back: not all that read-tree wrote is put back (%r, %r)" % (left(r), said))
+        for rel in ("z.md", "gone.md", "new.md", "p.bin", "gone.bin", "new.bin"):
+            r, said, way = undone(files, other, save={rel: MINE})
+            check(holds(r, rel) == MINE and left(r) == way == [rel] and said == "",
+                  "undo_replay_look: %s, saved after the look, is lost, or not named (%r, %r, %r)" % (rel, holds(r, rel), way, said))
+        for rel in ("z.md", "p.bin", "gone.bin", "new.bin"):
+            r, said, way = undone(files, other, late={rel: MINE})
+            check(holds(r, rel) == MINE and left(r) == way == [rel] and said == "",
+                  "undo_replay_unread: %s, saved before the look, is taken for read-tree's, or not named (%r, %r, %r)" % (rel, holds(r, rel), way, said))
+        for kind, when in (("md", "late"), ("md", "save"), ("bin", "late"), ("bin", "save")):
+            inner = "s/x." + kind
+            r, said, way = undone({inner: "one\n", "a.md": "one\n"}, {inner: None, "a.md": "two\n"}, **{when: {"s": MINE}})
+            check(holds(r, "s") == MINE and holds(r, "a.md") == "one\n" and "%s could not be put back (" % inner in said and way == ["s", inner],
+                  "undo_replay_way: a file made where the folder of %s was (%s) is lost, or not named (%r, %r)" % (inner, when, holds(r, "s"), said))
+        for rel in ("f.bin", "f.md"):
+            r, said, way = undone({rel: "one\n"}, {rel: None, rel + "/in.md": "two\n"})
+            check(left(r) == [] and said == "", "undo_replay_folder: %s, which read-tree made a folder of, is not put back (%r, %r)" % (rel, left(r), said))
+        r, said, way = undone({"f.bin": "one\n"}, {"f.bin": None, "f.bin/in.md": "two\n"}, save={"f.bin/mine.md": MINE})
+        check(holds(r, "f.bin/mine.md") == MINE and "a folder stands in the place of f.bin" in said,
+              "undo_replay_folder: a folder is taken away with somebody's file in it, or not named (%r, %r)" % (left(r), said))
+        r, said, way = undone(files, other, save={"z.md": MINE}, mark="z.md")
+        check(holds(r, "z.md") == MINE and "z.md could not be put back (z.md was changed meanwhile)" in said,
+              "undo_replay_hidden: a file that a mark hides is lost, or not named (%r, %r)" % (holds(r, "z.md"), said))
+        # Reading what is to be written takes git calls of its own, so the second look comes after them.
+        real = sb.git
+
+        def reading(root, *args, **k):
+            got = real(root, *args, **k)
+            if args[:2] == ("cat-file", "--filters") and args[2].endswith(":z.md"):
+                with open(os.path.join(root, "z.md"), "w", encoding="utf-8") as fh:
+                    fh.write(MINE)
+            return got
+        sb.git = reading
+        try:
+            r, said, way = undone(files, other)
+        finally:
+            sb.git = real
+        check(holds(r, "z.md") == MINE and left(r) == way == ["z.md"], "undo_replay_late: z.md, saved while its version was read, "
+              "is lost, or not named (%r, %r)" % (holds(r, "z.md"), way))
+        r = world({"a.md": "one\n", "b.md": "one\n"}, {"a.md": "two\n", "b.md": "two\n", "new.md": "two\n"})
+        for rel in ("a.md", "b.md", "new.md"):
+            r.write(rel, "two\n")
+        for rel in ("a.md", "new.md"):
+            os.chmod(os.path.join(r.path, rel), 0o755)
+        sb._undo_partial(r.path, r.git("rev-parse", "HEAD"), r.git("rev-parse", "next"))
+        check([holds(r, x) for x in ("a.md", "new.md", "b.md")] == ["two\n", "two\n", "one\n"], "undo_replay_mode: an executable bit "
+              "somebody set is taken for read-tree's (%r)" % left(r))
+        # A clean filter that fails tells nothing: the file stays, and is named.
+        r = world(files, other)
+        old, tip = r.git("rev-parse", "HEAD"), r.git("rev-parse", "next")
+        r.git("status")
+        r.git("config", "filter.turn.clean", "exit 3")
+        r.write("p.bin", MINE)
+        try:
+            sb._undo_partial(r.path, old, tip)
+            said = ""
+        except NotRun as e:
+            said = str(e)
+        check(holds(r, "p.bin") == MINE and "p.bin could not be put back (" in said,
+              "undo_replay_told: what no filter tells is taken for read-tree's (%r, %r)" % (holds(r, "p.bin"), said))
+        if os.name == "posix" and os.geteuid() != 0:  # the move itself, stopped by a folder no one can write
+            r = world(dict(files, **{"ro/y.txt": "one\n"}), dict(other, **{"ro/y.txt": "two\n"}))
+            for k in ("smudge", "clean"):
+                r.git("config", "filter.turn." + k, "cat")
+            r.git("status")
+            os.chmod(os.path.join(r.path, "ro"), 0o555)
+            def moved(r, undo):
+                """What move_branch says, or raises, of a move that a folder no one can write stops."""
+                for k in ("smudge", "clean"):
+                    r.git("config", "filter.turn." + k, "cat")
+                r.git("status")
+                os.chmod(os.path.join(r.path, "ro"), 0o555)
+                try:
+                    return sb.move_branch(r.path, "main", r.git("rev-parse", "HEAD"), r.git("rev-parse", "next"), True), ""
+                except NotRun as e:
+                    return None, str(e)
+                finally:
+                    undo()
+                    os.chmod(os.path.join(r.path, "ro"), 0o755)
+
+            undo = after("barred", lambda: r.write("a.md", MINE), before=True, on=sb._Look)
+            try:
+                got = sb.move_branch(r.path, "main", r.git("rev-parse", "HEAD"), r.git("rev-parse", "next"), True)
+            finally:
+                undo()
+                os.chmod(os.path.join(r.path, "ro"), 0o755)
+            check(holds(r, "a.md") == MINE and left(r) == ["a.md"] and got == {"reason": "would-overwrite", "path": "a.md", "paths": ["a.md"]},
+                  "undo_replay_move: a move of the branch that stopped loses a file saved meanwhile, or does not name it (%r, %r)" % (got, left(r)))
+            # what somebody staged meanwhile is not read-tree's index, so the rest is put back, and it is named
+            for rel, one, two in (("s", {"s/x.md": "one\n"}, {"s/x.md": None}), ("p/in.md", {"p": "one\n"}, {"p": None}),
+                                  ("a.md", {}, {}), ("n.md", {}, {"n.md": "two\n"})):
+                r = world(dict(one, **{"a.md": "one\n", "b.md": "one\n", "ro/y.txt": "one\n"}), dict(two, **{"a.md": "two\n", "b.md": "two\n", "ro/y.txt": "two\n"}))
+                real, done = sb.git, []
+
+                def staged_then(root, *args, **k):
+                    got = real(root, *args, **k)
+                    if args[:3] == ("read-tree", "-m", "-u") and not done:
+                        done.append(staging(r, rel)())
+                    return got
+                sb.git = staged_then
+                got, said = moved(r, lambda: setattr(sb, "git", real))
+                check(r.git("show", ":" + rel, check=False) == "staged" and holds(r, rel) == MINE and holds(r, "b.md") == "one\n"
+                      and "index and files moved" not in said and (rel in (got or {}).get("paths", []) or next(iter(one), "?") in said),
+                      "undo_replay_index: %s, staged meanwhile, is taken for read-tree's index (%r, %r, %r)" % (rel, got, said, r.git("status", "--porcelain")))
+
     def scenarios_leak(tmp, table=False):
         # What of a git call's output is shown: git's own words, and a hook's; never those of another program the
         # configuration names, nor its command line, since either can hold a password. Two tables, each growing by a row:
@@ -36052,7 +36656,8 @@ exit 3
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),
-              ("inert", scenarios_inert), ("leak", scenarios_leak), ("leak_table", lambda tmp: scenarios_leak(tmp, True)), ("selftest", scenarios_selftest))
+              ("inert", scenarios_inert), ("undo", scenarios_undo), ("leak", scenarios_leak),
+              ("leak_table", lambda tmp: scenarios_leak(tmp, True)), ("selftest", scenarios_selftest))
     names = [name for name, _ in GROUPS]
     if groups is not None and any(g not in names for g in groups):
         print("specs-git: not run (usage: --group takes one of: %s)" % ", ".join(names), file=sys.stderr)

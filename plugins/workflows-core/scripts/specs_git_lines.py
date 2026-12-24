@@ -885,6 +885,10 @@ PH_T = {
     "hand.mr.none": "<reason>; <url> opens one, its title filled in",
     "hand.mr.not-asked": "GitLab opens a merge request with a push, and this run pushed nothing that asked for one",
     "hand.pr.misrooted": "specs_git: misrooted (<that notice's first line>)",
+    # §2.6's *Record the branch*: a line of its own after the outcome line and what stands under it, and the one before
+    # it where the record could not be written.
+    "hand.pr.after-merge": "After you merge, run /workflows-core:after-merge.",
+    "hand.pr.not-recorded": "⚠ the pull request was not recorded for /workflows-core:after-merge (<reason>)",
     "hand.downstream.gated": "The next phase runs once it is merged.",
     "hand.downstream.gated.not-opened": "The next phase will stop until it is merged.",
     "hand.downstream.advisory": "No command waits on this; what reads it reads it as advice.",
