@@ -125,6 +125,13 @@ it. Where the run needs a dependency directory git does not track — `node_modu
 from the working tree inside the same call
 (`ln -s "<top level>/<dir>/node_modules" "$d/tree/<dir>/node_modules"`) rather than installing one.
 
+**No run here goes through a package runner to a tool the project has not installed**, a repro on the
+working tree included: `npx` and `npm exec` fetch it, or run a copy left in npm's cache, and
+`pnpm dlx`, `yarn dlx`, `bunx`, `uvx` and `pipx run` fetch one too. Use the first two only where
+`test -e` finds `node_modules/.bin/<the tool>` in the directory the run starts from or in one above
+it, in the scratch checkout for a run made there, and the others never. Where it finds none, the tool
+is not installed: the run is not made, and what reports it says so.
+
 ## Steps
 
 1. **Repro first.** Construct a **red-capable, deterministic, fast, agent-runnable** reproduction
