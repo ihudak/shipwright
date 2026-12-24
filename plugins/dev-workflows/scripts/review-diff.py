@@ -161,16 +161,19 @@ def capture(args, folder, repo=".", env=None, stderr=None):
     if given:
         # The add above leaves out what git ignores. A path that tree holds and the index lacks, though it stands on disk, is
         # one a rule written since ignores, not one the run deleted: the copy takes that tree's own entry for it, and git
-        # compares the file. One that HEAD holds the run did take out of the index, and it stays a deletion.
-        gone = [name for name in items("diff", "--no-relative", "--name-only", "--no-renames", "--diff-filter=D", "-z", base)
-                if os.path.lexists(under(name)) and here(name)]
-        if gone:
-            head = line("rev-parse", "-q", "--verify", "HEAD", none=(1,))
-            gone = set(gone).difference(modes(":/"), items("ls-tree", "-r", "-z", "--name-only", "--full-tree", head) if head else ())
-            entries = [entry for entry in items("ls-tree", "-r", "-z", "--full-tree", base) if (name := entry.partition("\t")[2]) in gone
-                       and entry.startswith("160000") == (os.path.isdir(under(name)) and not os.path.islink(under(name)))]
-            if entries:
-                git("update-index", "-z", "--index-info", input=b"".join(os.fsencode(entry) + b"\0" for entry in entries))
+        # compares the file. One that HEAD holds the run did take out of the index, and it stays a deletion. A nested
+        # repository takes that entry too, since git lists one the add has marked even where nothing in it changed.
+        held = modes(":/")
+        old = {name for name, mode in held.items() if mode == "160000" and name not in tracked}
+        gone = {name for name in items("diff", "--no-relative", "--name-only", "--no-renames", "--diff-filter=D", "-z", base)
+                if name not in held and os.path.lexists(under(name))
+                and not any(name[:at] in held for at, c in enumerate(name) if c == "/")}  # in what is a repository now
+        head = gone and line("rev-parse", "-q", "--verify", "HEAD", none=(1,))
+        old |= gone.difference(items("ls-tree", "-r", "-z", "--name-only", "--full-tree", head) if head else ())
+        entries = [entry for entry in items("ls-tree", "-r", "-z", "--full-tree", base) if (name := entry.partition("\t")[2]) in old
+                   and entry.startswith("160000") == (os.path.isdir(under(name)) and not os.path.islink(under(name)))] if old else []
+        if entries:
+            git("update-index", "-z", "--index-info", input=b"".join(os.fsencode(entry) + b"\0" for entry in entries))
     asked = ("diff", "--no-relative", "--name-only", "--no-renames", "-z", base, "--", *paths)
     names, notes, covered, ignore = items(*asked), [], set(), {}
 
@@ -775,6 +778,19 @@ def case_base_ignored(t):
     os.remove(os.path.join(repo, "swap"))
     t.put(repo, "swap", "in.txt")
     yield "a folder in a file's place", (0, b"swap\0swap/in.txt\0", b""), t.mine(repo, "--base", before, "--no-renames", "--name-only", "-z")
+    t.put(repo, "lib", "l.txt")
+    before = t.tree(repo)
+    t.git(os.path.join(repo, "lib"), "init", "-q", "-b", "main")
+    t.commit(os.path.join(repo, "lib"))
+    yield "a folder that is a repository now", (0, b"lib\0lib/l.txt\0", b""), t.mine(repo, "--base", before, "--no-renames", "--name-only", "-z")
+    shutil.rmtree(os.path.join(repo, "sub dir"))
+    t.put(repo, "sub dir", data=b"the user's file, where a commit holds a folder\n")
+    before = t.tree(repo)
+    t.put(repo, ".gitignore", data=b"sub dir\n", mode="ab")
+    yield "a file in a folder's place", (0, b".gitignore\0", b""), t.mine(repo, "--base", before, "--name-only", "-z")
+    t.put(repo, "lib", "l.txt", data=b"moved\n")
+    t.commit(os.path.join(repo, "lib"))
+    yield "a commit in a nested repository", True, b"\n+Subproject commit " in t.mine(repo, "--base", before)[1]
     yield "nothing staged for the user", b"", t.git(repo, "diff", "--cached", "--name-only", "--", "left", "nest", "*.env").stdout
 
 
