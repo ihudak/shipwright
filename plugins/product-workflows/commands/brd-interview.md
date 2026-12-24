@@ -159,8 +159,8 @@ them is.
    than by the command itself, and none can carry a question from the set** — because none of those
    entry points is ever handed one: `specs-preflight`'s question about another run of this session
    still open on HEAD's branch (`workflows-core:specs-repo-git` §3.5), `branch-check`'s, which asks
-   whether to switch to the open branch this run's handoff would reuse
-   (`workflows-core:phase-handoff` §6.2), `upstream-check`'s, which asks whether to stop over grounding
+   whether to switch to the open branch this run's handoff would reuse,
+   `upstream-check`'s, which asks whether to stop over grounding
    that is behind its inventory or go on (`workflows-core:document-lineage` §6), `require-on-main`'s
    row-C repair offer,
    which asks whether to switch the specs repo to its default branch, `emit-cost`'s pending-file
