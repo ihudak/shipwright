@@ -31118,6 +31118,37 @@ exit 3
         said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
         check(said is not None and "would store that otherwise" in said and worktree(r, costs[0]) == "one\n",
               "i_put_back_silent: what git stores is written as the file (%r)" % said)
+        # the same where the index holds that version: git has just recorded the file as unchanged, so nothing but the
+        # filter, run on the bytes, can tell; by the write-through of a commit, and by the lift, which goes to HEAD's
+        r = handed("write-silent", "cat", clean="sed s/^/x/")
+        os.unlink(os.path.join(r.path, costs[0]))
+        said = raised(lambda: sb.write_through(r.path, "main", costs[0]))
+        check(said is not None and "would store that otherwise" in said and not os.path.lexists(os.path.join(r.path, costs[0])),
+              "i_write_silent: what git stores is taken for the file the index holds (%r)" % said)
+        r = handed("lift-silent", "cat", clean="sed s/^/x/")
+        r.write(costs[0], "two\n")
+        sb.store_blob(r.path, costs[0])
+        said = raised(lambda: sb.lift(r.path, "session/aa"))
+        check(said is not None and "would store that otherwise" in said and worktree(r, costs[0]) == "two\n",
+              "i_lift_silent: what git stores is taken for HEAD's file (%r)" % said)
+        r = handed("stores-anew", "cat", clean="sed s/^/x/")
+        for _ in range(40):  # until git itself takes the file it wrote for unchanged
+            r.git("restore", "--source=main", "--staged", "--worktree", "--", costs[0])
+            time.sleep(0.05)
+            if r.git("diff-files", "--name-only") == "":
+                break
+        check(sb.store_blob(r.path, costs[0]) == r.git("rev-parse", "main:" + costs[0]) != sb._filter_stores(r.path, costs[0]),
+              "i_filter_stores: the filter is not run on a file git takes for unchanged")
+        r = handed("crlf-kept", "cat", clean="cat")  # stored with its \r\n before text=auto, which git then keeps
+        r.write(costs[0], "one\r\n")
+        r.commit_all("crlf")
+        r.write(".gitattributes", "%s filter=up text=auto\n" % costs[0])
+        r.commit_all("auto")
+        os.unlink(os.path.join(r.path, costs[0]))
+        said = raised(lambda: sb.write_through(r.path, "main", costs[0]))
+        with open(os.path.join(r.path, costs[0]), "rb") as fh:
+            got = fh.read()
+        check(said is None and got == b"one\r\n", "i_write_crlf: a file whose line endings git keeps is refused (%r, %r)" % (said, got))
         r = handed("smudge-cat", "sed s/x/y/", clean="cat")  # as a keyword filter does in a file with no keyword
         said = raised(lambda: sb.put_back(r.path, "session/aa", "main"))
         check(said is None and worktree(r, costs[0]) == "two\n", "i_put_back_cat: a filter that finds nothing to change is refused (%r)" % said)

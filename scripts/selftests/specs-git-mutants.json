@@ -3763,9 +3763,41 @@
     "id": "i_put_back_silent",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            if store_blob(root, path) != blob(root, *strict.split(\":\", 1)):",
+    "old": "            if _filter_stores(root, path) != blob(root, *strict.split(\":\", 1)):  # store_blob's answer can be the index's",
     "new": "            if False:",
     "fails": "i_put_back_silent:"
+  },
+  {
+    "id": "i_write_crlf",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    input=(\"%s %s\\t%s\\0\" % (mode, sha, path)).encode(\"utf-8\", \"surrogateescape\"), stdout=subprocess.DEVNULL,",
+    "new": "                    input=(\"0 %s\\t%s\\0\" % (ZERO, path)).encode(\"utf-8\", \"surrogateescape\"), stdout=subprocess.DEVNULL,",
+    "fails": "i_write_crlf:"
+  },
+  {
+    "id": "i_filter_stores",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if stage == \"0\" and subprocess.run(",
+    "new": "            if False and subprocess.run(",
+    "fails": "i_filter_stores:"
+  },
+  {
+    "id": "i_lift_silent",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        _restore(root, p, \"--source=HEAD\", \"--staged\", \"--worktree\", strict=\"HEAD:\" + p if p in filtered else None, until=until)",
+    "new": "        _restore(root, p, \"--source=HEAD\", \"--staged\", \"--worktree\")",
+    "fails": "i_lift_silent:"
+  },
+  {
+    "id": "i_write_silent",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if _filter_stores(root, path) != blob(root, *strict.split(\":\", 1)):  # store_blob's answer can be the index's",
+    "new": "            if store_blob(root, path) != blob(root, *strict.split(\":\", 1)):",
+    "fails": "i_write_silent:"
   },
   {
     "id": "i_undo_unseen",

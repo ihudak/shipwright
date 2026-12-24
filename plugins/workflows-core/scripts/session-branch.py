@@ -1310,20 +1310,28 @@ def refuse_pointer(path, data):
 
 def store_blob(root, path):
     """The blob of <path>'s working copy, stored for a commit or a landing: worktree_blob's, or, where a filter driver
-    applies to a copy no record tells, the one `git add -- <path>` stores, that driver run, since storing a file for a
-    commit is a write. It is that add, into a copy of the index, so git's own rules
-    decide, end-of-line conversion included; every other program the configuration names stays off. It is stricter than a
-    git add by hand in one thing: each driver with a clean or a process is taken as required, since git stores the file
-    as it stands where one that is not required fails or is missing, and this copy is then committed and pushed with
-    nobody looking. What it stored is recorded (_stored_file), so that a later read knows the copy without the filter.
-    NotRun where git add fails, the filter among the causes, where the copy is git-lfs's pointer with text after it
-    (refuse_pointer), or where the file changed meanwhile: nothing but objects is
-    then written, no record either."""
+    applies to a copy no record tells, the one that driver makes of it (_filter_stores), since storing a file for a commit
+    is a write."""
     try:
         return worktree_blob(root, path, write=True)
     except Filtered:
         if os.path.islink(os.path.join(root, path)):
             raise
+    return _filter_stores(root, path)
+
+
+def _filter_stores(root, path):
+    """The blob `git add -- <path>` stores for the working copy, the filter driver that applies to it run on its bytes,
+    whatever the index or an earlier record says of them. It is that add, into a copy of the index in which the path's
+    entry has no recorded time or size, or git would take a file it has just written for unchanged and run nothing; the
+    entry itself stays, since git keeps the \\r\\n of a file whose indexed version has them. So git's own rules
+    decide, end-of-line conversion included; every other program the configuration names stays off. It is stricter than a
+    git add by hand in one thing: each driver with a clean or a process is taken as required, since git stores the file
+    as it stands where one that is not required fails or is missing, and this copy is then committed and pushed with
+    nobody looking. What it stored is recorded (_known), so that a later read knows the copy without the filter.
+    NotRun where git add fails, the filter among the causes, where the copy is git-lfs's pointer with text after it
+    (refuse_pointer), or where the file changed meanwhile: nothing but objects is
+    then written, no record either."""
     data, spec, read = _bytes_of(root, path), ":(literal)" + path, _inert(root)
     refuse_pointer(path, data)
     env = _unstopped(read.env)
@@ -1348,6 +1356,13 @@ def store_blob(root, path):
         scratch = os.path.join(td, "index")
         if os.path.exists(index):
             shutil.copy2(index, scratch)
+        for entry in nul_list(git(root, "ls-files", "-s", "-z", "--", spec)):
+            mode, sha, stage = entry.split("\t", 1)[0].split()
+            if stage == "0" and subprocess.run(
+                    git_read.argv(read, "update-index", "-z", "--index-info", settings=_WHOLE_INDEX),
+                    input=("%s %s\t%s\0" % (mode, sha, path)).encode("utf-8", "surrogateescape"), stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, env=dict(env, GIT_INDEX_FILE=scratch)).returncode != 0:
+                raise NotRun("%s: git update-index could not prepare the index it is stored through" % path)
         r = subprocess.run(git_read.argv(read, "add", "-f", "--", spec, settings=("-c", "core.quotePath=false", *_WHOLE_INDEX)),
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            env=dict(env, GIT_INDEX_FILE=scratch))
@@ -1719,7 +1734,7 @@ def _restore(root, path, *how, strict=None, until=None):
         if got and got == git(root, "cat-file", "--filters", strict).stdout:  # inert: every conversion but the filter's
             if said:
                 raise NotRun("the filter that applies to it failed, and git left what it stores in place of the file")
-            if store_blob(root, path) != blob(root, *strict.split(":", 1)):
+            if _filter_stores(root, path) != blob(root, *strict.split(":", 1)):  # store_blob's answer can be the index's
                 raise NotRun("the filter that applies to it gave back what git stores, and would store that otherwise")
     except NotRun:
         if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):
