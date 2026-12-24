@@ -501,6 +501,8 @@ def selftest(groups=None):
                           ("https://github.com/acme/docs.git?private_token=FAKE0000", "acme/docs"),
                           ("https://gitlab.example.com/a/b/docs#FAKE0000", "gitlab.example.com/a/b/docs"),
                           ("https://github.com/acme/docs.git?token=a@FAKE0000", None),
+                          ("https://usr7:FAKE#0000@git.example.com/acme/docs.git", None),
+                          ("https://usr7:FAKE?0000@git.example.com/acme/docs.git", None),
                           ("/srv/git/what?.git", "//srv/git/what?"),
                           ("https://github.com/", None)]:
             got = owner_repo(url, resolve_alias=False)
@@ -1046,6 +1048,11 @@ def selftest(groups=None):
             texts.append(text)
             check(redact_text(text) == text, "redact-text: %r holds no credential and is kept (%r)"
                   % (text, redact_text(text)))
+        # linear in the text's length, whatever a query repeats
+        started = time.monotonic()
+        redact_text("https://git.example.com/n?" + "merge_request[a]=" * 3000 + "&x")
+        check(time.monotonic() - started < 5, "redact-text: a query that repeats a parameter's name takes %.1f s"
+              % (time.monotonic() - started))
         # one the rules' first pass leaves something to strip in: they are applied again until nothing changes
         texts.append("://\nq/r b:@x:y@h:z a@('SSH://b@")
         for text in texts + [url for url, _want in corpus]:

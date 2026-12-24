@@ -4379,8 +4379,8 @@
     "id": "owner_repo_query",
     "group": "owner_repo",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        rest = re.split(r\"[?#]\", rest, maxsplit=1)[0]",
-    "new": "        pass",
+    "old": "        rest, query = re.fullmatch(r\"([^?#]*)(.*)\", rest, re.DOTALL).groups()",
+    "new": "        query = \"\"",
     "fails": "owner-repo: https://github.com/acme/docs.git?private_token=FAKE0000's"
   },
   {
@@ -4398,5 +4398,13 @@
     "old": "        if \"@\" in asked:",
     "new": "        if False:",
     "fails": "redact-text: \"fatal: 'https://git.example.com/s.git?token=tok/en@FAKE0000&x=1' not found\" gives"
+  },
+  {
+    "id": "owner_repo_query_at",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if \"@\" in query:  # what stands before it can be a password's own text",
+    "new": "        if False:",
+    "fails": "owner-repo: https://usr7:FAKE#0000@git.example.com/acme/docs.git's"
   }
 ]

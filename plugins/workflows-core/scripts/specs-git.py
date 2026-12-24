@@ -669,7 +669,9 @@ def owner_repo(url, resolve_alias=True, ssh_config=None):
     if not local and "@" in rest.partition("/")[2]:
         return nulls
     if not local and _SCHEME.match(url):  # a query, which can hold a token, is no part of the repository's name
-        rest = re.split(r"[?#]", rest, maxsplit=1)[0]
+        rest, query = re.fullmatch(r"([^?#]*)(.*)", rest, re.DOTALL).groups()
+        if "@" in query:  # what stands before it can be a password's own text
+            return nulls
     host = re.sub(r"[:/].*$", "", _USER.sub("", rest, count=1), count=1)
     slug = _USER.sub("", rest, count=1)
     slug = re.sub(r"^[^/:]+(:[0-9]+)?[/:]", "", slug, count=1)
