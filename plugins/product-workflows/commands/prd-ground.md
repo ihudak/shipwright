@@ -69,7 +69,7 @@ behaviour, not the behaviour.
 
    **An `@<path>` address.** A token beginning `@` that is not a flag's value and whose path — absolute, or relative to the working directory — names an existing directory under `$SPECS_PATH/specifications/` is the address, wherever it stands, and takes the place of the key token above: it is never read with `read-key`, which reads no path. Read the key its carrier asserts now, as `workflows-core:addressing` §3's *An `@<path>` a caller reads before it resolves* says — its path held first to that section's *The path's class*, before any command names it, the test for an existing directory above among them, a path outside the class stopping the run with its `ADDRESS_FOLDER_NAME` message and nothing of the folder read — that key is the run's from here on, in every later step and stop, the specs-repo preflight's run key set included (`workflows-core:specs-repo-git` §3.2) — and resolve the address by handing `resolve-address` the token as typed, through its `@<path>` branch (`workflows-core:addressing` §3 step 1), never the key. **Where an `@<path>` address was found, the paragraph above reads no token as the key.** A bare token beside it — one that is neither a flag nor a flag's value — is read with `read-key`: where it reads as the key the carrier asserts, it is the same address typed twice and is dropped; any other stops the run, naming both — `PRD_GROUND_TWO_ADDRESSES: <first> and <second> each name an address, and one run takes one — re-run with one of them.` A folder with no carrier asserts no key, and this run needs one: stop as §3 step 1 says, naming the folder and its two ways on. A directory the preflight has since switched away stops the run as §1 says of a whole name that then resolves `absent`. This form is the way through `resolve-address`'s `ambiguous` stop, which names `@<path>`. Any other `@` token is no address and is read as before. With `$SPECS_PATH` unset an `@` token naming a directory cannot be placed yet: take step 3's `$SPECS_PATH` stop first, as on `needs-tree`, and read the tokens again from the top of this step.
 
-2. **Flags.** `--depends-on <BRD-KEY>` — repeatable, each consuming the next token; read each with `read-key`, carry the key each reads and never the token typed, and drop (warn, do not stop the run) any that fail shape — a `needs-tree` value is read again once step 3 has settled `$SPECS_PATH`, and dropped with a warning if it still fails. **Refused outright on
+2. **Flags.** `--depends-on <BRD-KEY>` — repeatable, each consuming the next token; read each with `read-key`, carry the key each reads and never the token typed, and drop (warn, do not stop the run) this run's own key, since a folder is never its own prerequisite, and any that fail shape — a `needs-tree` value is read again once step 3 has settled `$SPECS_PATH`, and dropped with a warning if it still fails. **Refused outright on
    `route: idea`** — deferred to immediately after step 5a resolves the route, for the same reason
    the fourth `--no-code` refusal below waits for the resolved folder: the route is not known until
    then. Phase 6 only ever sets `horizon: will-change` from a declared prerequisite's **frozen**
@@ -194,7 +194,11 @@ behaviour, not the behaviour.
     delete them; they record work done, and nothing in this run reads them.
 
     Stop, on a root:
-    `PRD_GROUND_ROOT_LEVEL: <BRD-KEY> is a root BRD, and grounding happens at the slice. Carve one with '/product-workflows:brd-split <BRD-KEY> "<how to cut it>"', then run '/product-workflows:prd-ground <SLICE-KEY>'.<where root-level grounding exists, append:> This BRD carries root-level grounding at <paths> from the earlier two-level model; it is left in place, and this command never reads it.`
+    `PRD_GROUND_ROOT_LEVEL: <BRD-KEY> is a root BRD, and grounding happens at the slice. <remedy><where root-level grounding exists, append:> This BRD carries root-level grounding at <paths> from the earlier two-level model; it is left in place, and this command never reads it.`
+    `<remedy>` is `It is carved into <SLICE-KEY>[, <SLICE-KEY> …]: run '/product-workflows:prd-ground <SLICE-KEY>' with the one to ground.`
+    where the positive `brd-link.md` parent test (`commands/brd-split.md` Phase 0 step 9) finds a slice
+    under this folder, a subdirectory whose name fails that test's class left out and each key read
+    from the slice's `brd-link.md`, and otherwise `Carve one with '/product-workflows:brd-split <BRD-KEY> "<how to cut it>"', then run '/product-workflows:prd-ground <SLICE-KEY>'.`
 
     Stop, on an Epic folder:
     `PRD_GROUND_EPIC_LEVEL: <KEY> resolves to an Epic folder, and grounding is PRD-altitude on both routes. Run '/product-workflows:prd-ground <PRD-KEY>' against the PRD folder this Epic sits in.`
@@ -1224,7 +1228,7 @@ written**:
 
 ```bash
 git -C "<repo>" rev-parse HEAD
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --ignore-cr-at-eol --stat HEAD
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --ignore-cr-at-eol --stat HEAD --
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' changes
 ```
 
@@ -1235,7 +1239,7 @@ written since git last looked at it, and then ends its line `(in doubt: …)`.
 
 1. Record `rev-parse HEAD` as the repo's pinned commit — held by this run, and written to
    `grounding/baselines.md` only in Phase 8 (below).
-2. `diff --ignore-cr-at-eol --stat HEAD` must exit 0 and name no file that `changes` lists too. **A file the `diff` names and `changes` does not is unchanged, and stops nothing**: match the two by file and not by spelling, since `--stat` shortens a long path with `...`. A file both name → **non-empty content diff, stop**:
+2. `diff --ignore-cr-at-eol --stat HEAD --` must exit 0 and name no file that `changes` lists too. **A file the `diff` names and `changes` does not is unchanged, and stops nothing**: match the two by file and not by spelling, since `--stat` shortens a long path with `...`. A file both name → **non-empty content diff, stop**:
    `PRD_GROUND_DIRTY_TREE: <repo> has content changes at <sha> — grounding it would cite an unidentifiable snapshot. Settle that repository's working tree and re-run '/product-workflows:prd-ground <KEY>': commit the changes, stash them, or check out a clean copy — the plugin will not do it for you, because these are your files in a code repository this route never writes to. If the changes are what you want grounded, commit them first and re-run with --rebaseline so the new commit becomes the recorded pin.`
 
    **Where `changes` marks every file both name in doubt**, the stop reads instead: `PRD_GROUND_DIRTY_TREE: <repo> may hold content changes at <sha>: git-lfs or another filter covers <paths>, they were written since git last looked at them, and this run runs no filter, so it cannot tell. Run 'git -C "<repo>" status' yourself, where that clone can be written, since git then records what it saw: where it lists none of them, nothing changed, and re-running '/product-workflows:prd-ground <KEY>' goes on; settle each it does list — commit it, stash it, or check out a clean copy.`
@@ -1398,7 +1402,7 @@ finding — it stopped the run instead); `evidence` — the three command output
 with no `path`, in this order and in exactly these words, so that a later session builds the same
 finding from the same tree (Phase 5, *Saved dispatches*):
 `- note: git -C "<repo>" rev-parse HEAD printed <the pinned commit>`,
-`- note: git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD printed nothing`, and
+`- note: nothing was printed by git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD --`, and
 `- note: git -C "<repo>" status --porcelain printed nothing` — or, where it listed entries,
 `- note: git -C "<repo>" status --porcelain listed <the paths step 3 read, in the order `changes` lists them, separated by ", ">, each absent at the pinned commit or holding as many lines as it holds there`
 — `"<repo>"` written so, and each note naming the plain git command its check stands for, as the
@@ -1447,7 +1451,8 @@ Persist any Phase 0 `--depends-on` keys into `<BRD-dir>/brd-link.md` under a `de
 field but `depends-on:`. The file may also be edited by hand between runs; this phase reads it
 fresh, adds, and writes back.
 
-For every declared prerequisite (this run's plus any already on file):
+For every declared prerequisite (this run's plus any already on file, save this slice's own key: where
+the list holds it, say so and leave it for the operator to remove by hand):
 
 1. `resolve-address <PREREQ-KEY>`. Absent → report `<PREREQ-KEY> — BRD not found`.
 2. Found → read its folder's `decisions.md` **as landed**: as `<default-ref>` holds it,
@@ -3298,8 +3303,8 @@ but the same agents write both:
    nothing of it. Where one of those values lies inside another — a repository's path inside the
    scratchpad — a hit is the longest of them it holds, and that one's rule applies. Record each such
    replacement as a rewrite, and never
-   report it as a hit `/product-workflows:brd-package` will stop on, since that command has no row
-   for a local path and one left standing would ship. **A hit inside the customer's own naming that a block records
+   report it as a hit `/product-workflows:brd-package` will stop on, since that command looks for the
+   specs checkout's path alone, and any other left standing would ship. **A hit inside the customer's own naming that a block records
    is theirs, not the plugin's** — a path and line in the code repository or the frame set, wherever
    the block records it (an evidence entry's `path` and `lines`, one named inside a note,
    `control`'s trailing `path:line`), a command run against the repository, a documentation page's

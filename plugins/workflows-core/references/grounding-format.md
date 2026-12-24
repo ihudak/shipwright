@@ -389,8 +389,9 @@ section — never a bare `§ <n>`, which reads as one of the plugin's (`product-
 §6.3 rule 1). What stays may still match a class there — a `references/` directory of the customer's,
 a `§` inside the requirement a `claim` quotes, a model id their configuration sets — and it stays all
 the same, since rewording it would break the record. The package's scan stops on such a token, save
-two it puts to the operator to rule on as the customer's own (`product-workflows:bundle-packaging`
-§6.3): a model id quoted where the record shows whose it is, and a route or a path through a
+three it puts to the operator to rule on as the customer's own (`product-workflows:bundle-packaging`
+§6.3): a model id quoted where the record shows whose it is, a model's name and version in words,
+`Claude Opus 4.6`, and a route or a path through a
 `references/` directory that its scanner cannot tell from the plugin's own; so the run that writes
 such a token reports it rather than leaving it to be found at packaging.
 
@@ -537,9 +538,9 @@ content, not merely in `git status`**.
 Run once per repository, before the first finding against it:
 
 ```bash
-git -C "<repo>" rev-parse HEAD                        # record in baselines.md
-git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD   # must be empty
-git -C "<repo>" status --porcelain                    # any entry -> line-count comparison
+git -C "<repo>" rev-parse HEAD                           # record in baselines.md
+git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD --   # must be empty
+git -C "<repo>" status --porcelain                       # any entry -> line-count comparison
 ```
 
 1. **`rev-parse HEAD`** pins the commit every `file:line` in the package will cite. Record it in
@@ -579,9 +580,9 @@ git -C "<repo>" status --porcelain                    # any entry -> line-count 
    is the baseline `[CG#n]` minted for this pin (§4.1). Keys in this order, one space after each
    colon, as §2.1 fixes for a finding. An entry written before this layout existed is read by these
    fields wherever it carries them, and reported where it lacks one, never rewritten.
-2. **`diff --ignore-cr-at-eol --stat HEAD`** must produce no output. Neither `HEAD` nor
-   `--ignore-cr-at-eol` is optional: without the first, a change already staged does not show;
-   without the second, a checkout can report hundreds of modified files that differ only in line
+2. **`diff --ignore-cr-at-eol --stat HEAD --`** must produce no output. No part of it is optional:
+   without `HEAD`, a change already staged does not show; without the last `--`, git refuses the
+   command where the repository holds a file or folder named `HEAD`; without `--ignore-cr-at-eol`, a checkout can report hundreds of modified files that differ only in line
    endings, and a gate that fires on every line-ending checkout trains its own operators to ignore
    it.
 3. **`status --porcelain`** — any entry it reports still needs a line-count comparison against the

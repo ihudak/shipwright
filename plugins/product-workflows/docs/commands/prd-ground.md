@@ -72,7 +72,8 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   level it bounds (three), because a root or an Epic has to resolve before it can be refused by
   name; format-validated only, never checked against a tracker. **Only a slice or an idea-route PRD
   folder is ground**: a resolved `BRD-` root stops with `PRD_GROUND_ROOT_LEVEL`, naming
-  [`/brd-split`](brd-split.md) as the way to carve one; a resolved `EPIC-` folder stops with
+  the slices it is carved into, or [`/brd-split`](brd-split.md) as the way to carve one where it has
+  none; a resolved `EPIC-` folder stops with
   `PRD_GROUND_EPIC_LEVEL`, naming the PRD folder it sits in — or, where that folder is a slice whose
   `brd-link.md` names no `parent:`, stops with `PRD_GROUND_BRD_LINK_NO_PARENT` on that slice instead.
 - **`@<path>` in place of the key** — an `@` token naming an existing directory under `$SPECS_PATH/specifications/` is the address: it resolves that folder and nothing else, the run taking the key the folder asserts, and it is how you get past an `ambiguous` stop naming two folders that assert one key. A bare key beside it — never a flag or a flag's value — naming the same folder is dropped as the same address typed twice; any other such bare token stops with `PRD_GROUND_TWO_ADDRESSES`.
@@ -98,7 +99,7 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   given, typed by hand included, it must name the slice's own parent, and on the idea route, which
   has no parent, it always stops — both with `PRD_GROUND_NOT_FROM_SPLIT`. It changes nothing else.
 - **`--depends-on <BRD-KEY>`** (optional, repeatable, **BRD route only**) — declares a prerequisite
-  BRD. Persisted to `brd-link.md` additively across runs; the file may also be edited by hand. A
+  BRD; the slice's own key is dropped with a warning. Persisted to `brd-link.md` additively across runs; the file may also be edited by hand. A
   prerequisite contributes a `will-change` horizon only through its **frozen** decisions, and frozen
   is a field test rather than a judgement — `status: decided` in that BRD's own register, never a record
   that merely reads as settled. The register, and the round records that tell a torn write, are read
@@ -216,7 +217,7 @@ per repository — or, where a repository has more than 30 claims to answer, one
   `scripts/ledger-evidence.py`, which writes the coverage ledger's `evidence` column in Phase 8.
   Without it the run stops at its start, having written nothing, before any of the four runs.
 - **A clean working tree per resolved repository.** The Phase 3 baseline-integrity gate runs
-  `rev-parse HEAD`, a `diff --ignore-cr-at-eol --stat HEAD`, and a line-count check on any
+  `rev-parse HEAD`, a `diff --ignore-cr-at-eol --stat HEAD --`, and a line-count check on any
   tracked file `status --porcelain` reports, **before any finding is written**, each read in a way that runs no
   program the clone's own git configuration names ([Environment](../reference/environment.md)). Any
   non-empty content diff, staged or not, stops the run with `PRD_GROUND_DIRTY_TREE` — grounding a dirty tree would
