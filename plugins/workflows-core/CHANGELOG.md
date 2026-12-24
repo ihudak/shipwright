@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.147.0] — 2026-12-24
+## [1.148.0] — 2026-12-24
 
 Needs nothing from the other plugins' releases. The new message was seen in a live session, on Claude Code 2.1.358.
 
@@ -16,6 +16,21 @@ Needs nothing from the other plugins' releases. The new message was seen in a li
 ### Changed
 
 - **Getting started opens with that setting**, in a box, where it was the last item of a long list. **The value is `0.1` now, no longer `0.025`**, which gave too little room on a 200K window: Claude Code counts less room per token than it did in October. The box also says what to do in a container, where `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set and the setting does nothing. If you set `0.025`, raise it.
+
+## [1.147.0] — 2026-12-24
+
+Known defects, batch K8. Install with `product-workflows` 3.112.2, whose two commands ask for the new call; `dev-workflows` 4.80.2, `docs-workflows` 1.63.3 and `security-workflows` 0.15.2 stand alone. None of it has been run live.
+
+### Added
+
+- **A scan for an open branch asks `origin` first.** The `specs-git` skill has a new call, `ask-origin`: it asks `origin` once which branches it has, brings the ones a command is about to look for, in a clone narrowed to some branches too, and names the ones `origin` has no longer, which that command then leaves out. It deletes no reference. Where `origin` does not answer, one line says so. What it learned serves the rest of the run, so a later gate asks no more. `/update-spec`, `/harvest-decisions` and `/promote-decisions` use it.
+
+### Fixed
+
+- **In session-branch mode, a run's end pushes the session files a branch move committed on the way, and says so.** Where a session file was written between the start and a move of the checkout (a branch check, a gate's repair or a handoff), its commit stayed on your clone until the next start, and the end said that there was nothing to commit.
+- **A pull a run makes brings no submodule along any more**, though you set `submodule.recurse`. The call that did it, since 1.141.0, writes over an ignored file inside the submodule, and git gives it no option that keeps one. Each submodule the pull leaves behind, or that is new, is named in one line, with the command that brings it up and what to save first. A gate's repair and the branch check print the same line, and so does each later start, for one you have checked out, until you run that command. A run's fetches leave submodules alone too, so one whose remote cannot be reached no longer fails a pull or makes the start count as offline.
+- **The notice on uncommitted files no longer tells you to stage a submodule.** Where a pull had left one behind, staging it took it back to the commit before. For a submodule the notice names `git status`, and the line above names the right command after it.
+- **A further change inside a submodule that already had one is seen**: by the comparison of the tree before and after a check run (`tree-snapshot.py`), and by a run folder's record of what a writer left or wrote (`run-folder.py`). A run stopped before this update names such a submodule once more than it has to when it resumes.
 
 ## [1.146.0] — 2026-12-24
 

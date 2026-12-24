@@ -5,13 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.80.2] — 2026-12-24
+## [4.80.3] — 2026-12-24
 
 Documentation only. Needs nothing from the other plugins' releases.
 
 ### Changed
 
 - **Getting started opens with the one setting to make first**, in a box: room for Claude Code to list your skills. It was the last item of a long list. **The value is `0.1` now, no longer `0.025`**, which gave too little room on a 200K window. If you set `0.025`, raise it. The box also says what to do in a container, where `SLASH_COMMAND_TOOL_CHAR_BUDGET` is set and the setting does nothing.
+
+## [4.80.2] — 2026-12-24
+
+With `workflows-core` 1.147.0; nothing breaks where one side lags. None of it has been run live.
+
+### Fixed
+
+- **`/implement` asks about a submodule a check run changed further**, where that submodule had uncommitted changes before the run. Nothing showed it until now. `/ready` and `/conformance` name such a submodule among what changed while their agents ran.
+- A resumed `/upgrade` or `/vuln` names such a submodule among what the agent of the stopped run left in the tree.
 
 ## [4.80.1] — 2026-12-24
 
