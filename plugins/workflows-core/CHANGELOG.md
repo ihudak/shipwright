@@ -13,9 +13,10 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - **The commands themselves are the same**, with two exceptions:
   - where you have set no initials, the notice gives a whole command to set them, which you complete;
-  - where a second folder of the repository has the refused branch checked out, `git reset --keep` is a command to copy too.
+  - where a second folder of the repository has the refused branch checked out, the `git reset --keep` for that folder is a command to copy too, in which you put the folder.
 - Behind the command that deletes a merged branch, the one that removes the record of a refused push has a sentence now that says what it is for.
-- In a notice and in a stop, `Fix:` stands alone on its line, and the first command beneath it.
+- In a notice and in a stop, a `Fix:` that opens with a command stands alone on its line, and the command beneath it.
+- **Where you have to look at something before the next command, the line says to run the first on its own**: a new key for a host, what a prune would drop, a file that a pull would write over. The commands stand in one block now, and one copy takes them all.
 - **Where a pull can write over a file that git ignores, the line says so before it names the pull**, no longer behind it, so that you can run the commands from top to bottom.
 - Where a branch was deleted on the server and yours holds more, the line has you look at the difference first.
 - After a push that failed, `In that commit:` stands above the files the commit holds, so that no file name reads as a part of the command above it.

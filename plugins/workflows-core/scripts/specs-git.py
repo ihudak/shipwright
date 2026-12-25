@@ -2278,6 +2278,7 @@ def _refused_remedy(lines, row, f):
         return lines.fill(t, dict(v, **{"<identity>": f.get("identity")}))
     elsewhere = _refused_elsewhere(f.get("specs"), f.get("branch"))
     v["<path>"] = lines.shell_path(elsewhere) if elsewhere is not None else None
+    v["<that worktree>"] = "<that worktree>"  # the person's to put in: as it stands, the command finds no such folder
     v["<YYYY-MM-DD>"] = _free_day(f.get("specs"), "session-files-")  # the lowest free name, read before it prints
     return lines.fill("remedy.refused" if elsewhere is None else "remedy.refused.elsewhere", v)
 
@@ -2646,6 +2647,8 @@ def _end_view(lines, rec, view, default, specs, stay, committed):
     block's Fix switch to <default> is judged again (_make_default_fix)."""
     rec = rec or {}
     top = rec.get("specs") or specs
+    if view.get("guard_block"):
+        view = dict(view, guard_block=_fix_alone(lines, view["guard_block"]))
     if view.get("guard_block") and rec.get("guard") == "G2" and rec.get("midrun"):
         return dict(view, guard_block=_g2_midrun(lines, view["guard_block"], rec["midrun"]))
     if view.get("guard_block") and rec.get("guard") == "G2":
@@ -4423,6 +4426,12 @@ def _g2_midrun(lines, block, midrun):
     block = _block_part(block, "Fix:", "")
     return _block_part(block, "If ignored:", lines.fill("g2.midrun.if_ignored", {
         "<command>": midrun.get("command"), "<keys>": open_run_keys(midrun), "<branch>": midrun.get("branch")}))
+
+
+def _fix_alone(lines, block):
+    """<block>, from a run's record, its Fix: alone on its line: a run that started before the plugin was updated to 1.176.0
+    keeps one whose first command stands behind the label, where _make_default_fix would not find it."""
+    return re.sub(r"(?m)^Fix: +(?=\S)(?=(.*))", lambda m: "Fix:\n" + lines.INDENT if lines.COMMAND.match(m.group(1)) else m.group(), block)
 
 
 def _make_default_fix(lines, specs, default, ref, block):

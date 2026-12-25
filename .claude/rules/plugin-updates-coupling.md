@@ -13,7 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
-- **`workflows-core` 1.176.0 stands alone**: nothing breaks beside an older plugin of the family. A line the scripts print holds line breaks now, its commands beneath its sentences; no command of another plugin quotes one or tests its words, and the skill that says how to print one is the core's. A run started before the update prints its notice again at its end in the older form. The scripts were run.
+- **`workflows-core` 1.176.0 stands alone**: nothing breaks beside an older plugin of the family. A line the scripts print holds line breaks now, its commands beneath its sentences; no command of another plugin depends on the form of one, and the skill that says how to print one is the core's. A run started before the update prints its notice again at its end, its commands laid out as now, its words as they were. The scripts were run.
 - **`workflows-core` 1.175.2 stands alone**: nothing breaks beside an older plugin of the family. The script was run.
 - **`workflows-core` 1.175.1 stands alone**: nothing breaks beside an older plugin of the family. On a Mac, an older one overlooks what waits on a branch where a folder's name holds an accented letter that is two characters on disk. The scripts were run.
 - **`workflows-core` 1.175.0 stands alone**: nothing breaks beside an older plugin of the family. The scripts were run, not on a Mac.

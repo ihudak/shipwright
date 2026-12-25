@@ -186,7 +186,7 @@ def selftest(groups=None):
                     "the reset, a change in the working tree being in its way, the commits are on session-files-%s already, so never "
                     "run the whole line again: clear the way and run what follows the push on its own; where that stops without a "
                     "word, %s has a commit since that session-files-%s lacks, and the next line a run prints here names a branch for "
-                    "it; once origin takes pushes to %s again, run the second command beneath, which removes the record of its refusal\n"
+                    "it; once origin takes pushes to %s again, and not before, run the second command beneath, which removes the record of its refusal\n"
                     "git -C \"%s\" branch --no-track session-files-%s refs/heads/%s && git -C \"%s\" push -u origin "
                     "session-files-%s && git -C \"%s\" merge-base --is-ancestor refs/heads/%s refs/heads/session-files-%s && "
                     "git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep origin/%s\n%s"
@@ -2870,8 +2870,8 @@ def selftest(groups=None):
         got = end_of(env)
         want = ("Specs repo: committed %s (1 file) on main — pushed straight to main, and no pull request was opened: this "
                 "plugin lands its session files there without review; to land them through a pull request of your own "
-                "instead, turn on session-branch mode (§8) with the command beneath, run on the host where a container mounts this "
-                "repository's .git/config read-only; "
+                "instead, turn on session-branch mode (§8) with the command beneath; where a container mounts this "
+                "repository's .git/config read-only, run it on the host; "
                 "session-branch mode is on for this clone, but this git's merge-tree cannot merge without a checkout (it "
                 "needs --write-tree and -X), so these files stay on main until git is upgraded\n"
                 "git -C \"%s\" config workflows.sessionBranch true" % (head(r)[:7], r.path))
@@ -3973,7 +3973,7 @@ def selftest(groups=None):
               "l_ph_pins: row A's rm double-quoted again fails rom.untracked (%r)" % got)
         # l_pins_break: a break before a command is compared as a break: a reference that writes a blank in its place, or a
         # break where the template has none, does not hold the template, in a table's cell and beside it
-        cut = 'read-only⏎git -C "<SPECS_PATH>" config workflows.sessionBranch true'
+        cut = 'read-only, run it on the host⏎git -C "<SPECS_PATH>" config workflows.sessionBranch true'
         got = [lines.pins(srg.replace(cut, cut.replace("⏎", " ")), addressing, hygiene), lines.pins(srg.replace(cut, cut.replace("⏎", " ⏎ ")), addressing, hygiene)]
         check(srg.count(cut) == 1 and [f.split(":", 1)[0] for f in got[0]] == ["row.pushed-default"] and got[1] == [],
               "l_pins_break: specs-repo-git, a blank for a break (%r)" % got)
@@ -4196,12 +4196,20 @@ def selftest(groups=None):
         check(not held, "l_layout: a template whose command stands inside a sentence, has words behind it, or is not named (%r)" % held)
         check(all(misplaced(T[tid].split("\n")) == [] for tid in lines.BLOCKS), "l_layout: the three blocks (%r)" % [
             misplaced(T[tid].split("\n")) for tid in lines.BLOCKS])
+        # a command that only shows what the person has to judge before the next one says so, since one copy takes them all
+        look = re.compile(r"\n(?:git -C \S+ (?:status --short --ignored|worktree prune --dry-run|show <sha7>)|mkdir -p .* && ssh-keyscan|<the look>)")
+        shows = {tid: text for D in (T, lines.PH_T) for tid, text in D.items()
+                 if look.search(text) and tid != "loc.branch.gone.apart"}  # whose one command is the last thing to do
+        check(len(shows) == 13 and all("on its own" in text for text in shows.values()),
+              "l_layout: a command to look at before the next one, not told to be run on its own (%r)" % [
+                  tid for tid in shows if "on its own" not in shows[tid]])
         S = 'git -C "<SPECS_PATH>" '
         for broken in ("run " + S + "status, then go on", "look first (" + S + "status)", "see '" + S + "status'", "open one with gh pr create --head x --base y",
                        "run the command beneath\n" + S + "status, then go on", "run the command beneath\n" + S + "status shows them",
                        "run the command beneath\n" + S + "status.", "run it\n" + S + "status", "run the command beneath",
                        "run the second command beneath, after the first command beneath\n" + S + "status\n" + S + "push",
                        "run the first command beneath\n" + S + "status\n" + S + "push", "switch (<the switch>), then re-run",
+                       "run the command beneath in it\ngit reset --keep origin/<branch>",
                        "run the two commands beneath, or the third command beneath\n" + S + "status\n" + S + "push"):
             check(unnamed(broken) != [], "l_layout: the test passes %r" % broken)
         for right in ("run the command beneath, then go on\n" + S + "status", "run the two commands beneath\n" + S + "status\n<the switch>",
@@ -5639,8 +5647,8 @@ def selftest(groups=None):
         def pushed_default(sha7, specs, n=1):
             return Line("Specs repo: committed %s (%s) on main — pushed straight to main, and no pull request was opened: this "
                         "plugin lands its session files there without review; to land them through a pull request of your own "
-                        "instead, turn on session-branch mode (§8) with the command beneath, run on the host where a container "
-                        "mounts this repository's .git/config read-only\ngit -C \"%s\" config workflows.sessionBranch true"
+                        "instead, turn on session-branch mode (§8) with the command beneath; where a container "
+                        "mounts this repository's .git/config read-only, run it on the host\ngit -C \"%s\" config workflows.sessionBranch true"
                         % (sha7, files(n), specs))
 
         def appended(paths_text):
@@ -5715,6 +5723,12 @@ def selftest(groups=None):
                 "merge it" % h[:7])
         check(got.get("row") == "not-ours" and got.get("print") == [want, block] and on_origin(r, "feature/x") is None,
               "e_not_ours: the row, then G2's block verbatim (%r)" % got)
+        # a run that started before 1.176.0 kept the block with its Fix's first command behind the label
+        older = block.replace("Fix:\n          git -C", "Fix:      git -C")
+        seed(env, "/specify", guard="G2", guard_block=older, branch="feature/x")
+        got = run_end(env, "/specify")
+        check(older != block and (got.get("print") or [])[1:] == [block],
+              "e_not_ours: an older run's record, its Fix's command behind the label: the block as it is laid out now (%r)" % got)
 
         # e_no_remote
         r, env = world(tmp, "e-no-remote")
@@ -6013,6 +6027,12 @@ def selftest(groups=None):
               and r.git("rev-parse", name.group(1)) == tip,
               "e_refused_elsewhere_moved: the worktree it names on another branch now, the line stops at its test, "
               "that branch unmoved and the commits safe (%r, %r)" % (got, out.get("_err")))
+        third, at = (commands(got) + [""] * 3)[2], head(r)
+        rc = shell(third, env)["_rc"]
+        check(third == "git -C '<that worktree>' reset --keep origin/%s" % PLUGIN and rc != 0 and head(r) == at
+              and w.git("rev-parse", "notes") == x and r.git("rev-parse", PLUGIN) == tip,
+              "e_refused_elsewhere_moved: the reset for a worktree the person looks up names a folder to put in, and moves "
+              "nothing as it is pasted (%r, rc %r)" % (third, rc))
 
         # e_scope
         r, env = world(tmp, "e-scope")
@@ -7281,7 +7301,7 @@ def selftest(groups=None):
         got = _row_line(lines, "push-refused", dict(base, reason="r", record_kind="config",
                                                     record="branch.main.workflowsPushRefused"))
         check(commands(got)[1:] == ['git -C "/s" config --unset branch.main.workflowsPushRefused']
-              and "once origin takes pushes to main again, run the second command beneath, which removes the record of its refusal" in got
+              and "once origin takes pushes to main again, and not before, run the second command beneath, which removes the record of its refusal" in got
               and "so this is recorded" in got,
               "e_canned: push refused, recorded in the configuration key (%r)" % got)
         got = _row_line(lines, "push-refused", dict(base, reason="r", record_kind=None, record_error="e"))
@@ -12289,8 +12309,8 @@ exec '%s' "$@"
         def pushed_default(sha7, specs):
             return Line("Specs repo: committed %s (1 file) on main — pushed straight to main, and no pull request was opened: "
                         "this plugin lands its session files there without review; to land them through a pull request of your "
-                        "own instead, turn on session-branch mode (§8) with the command beneath, run on the host where a "
-                        "container mounts this repository's .git/config read-only\n"
+                        "own instead, turn on session-branch mode (§8) with the command beneath; where a "
+                        "container mounts this repository's .git/config read-only, run it on the host\n"
                         "git -C \"%s\" config workflows.sessionBranch true" % (sha7, specs))
 
         # The landing's pieces (specs-repo-git §4 step 1, §6): the row a landing's commit on main takes once pushed with
@@ -26265,7 +26285,7 @@ sys.stdout.buffer.write("".join(out).encode("utf-8", "surrogateescape"))
             r.write(".git/info/exclude", "prd.md\n")
             both(r, DOC)
             got = find()
-            check(got.get("where") == "default" and any(x.startswith("An ignore rule (.git/info/exclude:1:prd.md) hides a copy of %s here, in the way of the move named next: " % DOC) for x in got.get("print") or []),
+            check(got.get("where") == "default" and any(x.startswith("An ignore rule (.git/info/exclude:1:prd.md) hides a copy of %s here, in the way of the switch, pull or merge named below: " % DOC) for x in got.get("print") or []),
                   "names_locate: a copy of it that an ignore rule hides here is the document's own (%r)" % got)
 
         for name, fn in (("names_handoff", handoff), ("names_kept", kept), ("names_gate", gate), ("names_branch", branch),
