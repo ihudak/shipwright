@@ -4547,7 +4547,7 @@
     "id": "i_put_back_known",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        _known(root, path, want, _bytes_of(root, path), made)",
+    "old": "        _known(root, path, want, wrote, made)  # what was judged, not what stands by now",
     "new": "        pass",
     "fails": "i_put_back_known:"
   },
@@ -4555,24 +4555,24 @@
     "id": "i_put_back_stood",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):",
-    "new": "        if False:",
+    "old": "                _write_file(root, path, stood, runs)",
+    "new": "                pass",
     "fails": "i_put_back_stood: required true"
   },
   {
     "id": "i_restore_empty",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):",
-    "new": "        if stood is not None and not os.path.lexists(full):",
+    "old": "    if not data:",
+    "new": "    if False:",
     "fails": "i_restore_empty:"
   },
   {
     "id": "i_restore_none",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        elif stood is None and os.path.isfile(full) and not os.path.islink(full):",
-    "new": "        elif False:",
+    "old": "                _remove_file(root, path)",
+    "new": "                pass",
     "fails": "i_restore_none:"
   },
   {
@@ -4843,8 +4843,8 @@
     "id": "i_put_back_sparse",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    _restore(root, path, *([] if same else [\"--source=\" + commit]), \"--worktree\", \"--ignore-skip-worktree-bits\",",
-    "new": "    _restore(root, path, *([] if same else [\"--source=\" + commit]), \"--worktree\",",
+    "old": "    wrote = _restore(root, path, *([] if same else [\"--source=\" + commit]), \"--worktree\", \"--ignore-skip-worktree-bits\",",
+    "new": "    wrote = _restore(root, path, *([] if same else [\"--source=\" + commit]), \"--worktree\",",
     "fails": "i_put_back_sparse:"
   },
   {
@@ -5115,8 +5115,8 @@
     "id": "undo_replay_late",
     "group": "undo",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if free is None or free():",
-    "new": "    if True:",
+    "old": "    if not (free is None or free()):",
+    "new": "    if False:",
     "fails": "undo_replay_late:"
   },
   {
@@ -5158,6 +5158,38 @@
     "old": "        done.gits, done.hidden, done.left = r, hidden, left",
     "new": "        done.gits, done.hidden, done.left = r, hidden, left[:1]",
     "fails": "undo_left:"
+  },
+  {
+    "id": "mw_restore",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        gits = look.missing(path) or now is not None and (now == got or _left_by_git(root, commit, path, now, stopped))",
+    "new": "        gits = True",
+    "fails": "mw_restore:"
+  },
+  {
+    "id": "mw_restore_hook",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return bool(not stopped and filtered_paths(root, [path]) and _filter_stores(root, path) == blob(root, commit, path))",
+    "new": "        return False",
+    "fails": "mw_restore_hook: x.bin"
+  },
+  {
+    "id": "mw_restore_part",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if git(root, \"cat-file\", \"--filters\", \"%s:%s\" % (commit, path)).stdout.startswith(data):",
+    "new": "        if False:",
+    "fails": "mw_restore_part:"
+  },
+  {
+    "id": "mw_recorded",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        _known(root, path, want, wrote, made)  # what was judged, not what stands by now",
+    "new": "        _known(root, path, want, _bytes_of(root, path), made)",
+    "fails": "mw_recorded:"
   },
   {
     "id": "start_t_merged_ignored",

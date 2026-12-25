@@ -990,10 +990,15 @@ def _move_ended(root, args, before, r):
 
 
 class _Look:
-    """What stood at each path when it was looked at, and the one test ahead of each write and each removal by which what git
-    left of a move is put back (_took_back, _undo_partial): **a path is written or removed only where, right before that,
-    there stands what the look found there and took for git's, and on the way to it nothing but folders**. Somebody can save
-    a file while the others are looked at and put back; what they saved is left, and named by the caller."""
+    """What stood at each path when it was looked at, and the one test ahead of each write and each removal by which a file is
+    taken from a commit or put back to one: what git left of a move (_took_back, _undo_partial) or of a restore (_restore),
+    and the session files' overlay (lift, align, put_back; specs-git.py's _lift). **A path is written or removed only where,
+    right before that, there stands what the look found there and took for git's, or for a version git holds, and on the way
+    to it nothing but folders**. Somebody can save a file while the others are looked at and written; what they saved is
+    left, and named by the caller. A file that is read, changed and written again goes by _rewritten instead.
+    What is left, for both: a save between the last comparison and the write, or the moment the git call that writes comes to
+    the file, is lost; and a save within one tick of the disk's clock after another write, at the same size, is not told by
+    a look, which goes by kind, size and time."""
 
     def __init__(self, root):
         self.root, self.found = root, {}  # path -> _stands' at the look, None where something on the way is no folder
@@ -1043,6 +1048,10 @@ class _Look:
         elif now is not None:
             return "%s was changed meanwhile" % path, True
         return None
+
+    def free(self, path, had=True):
+        """Whether barred lets <path> be written, or, where <had> is false, removed."""
+        return self.barred(path, had) is None
 
 
 def _sides(root, a, b):
@@ -2303,33 +2312,42 @@ def write_from(root, commit, path, executable=None, free=None):
     """Write <path> as <commit> holds it, its end-of-line and ident conversions applied, or remove it where the commit
     lacks it, never through a symbolic link (_write_file, _remove_file). <executable>: _write_file's. Where a filter
     driver applies to a file to write, NotRun with nothing written or removed: no filter is run. <free>, where given, is
-    asked right before the write, after the calls that read what to write, and one that says no leaves the path alone."""
-    if blob(root, commit, path) is None:
+    asked right before the write or the removal, after the calls that read what to write, and one that says no leaves the
+    path alone: False, else True."""
+    data = None
+    if blob(root, commit, path) is not None:
+        _refuse_filtered(root, path)  # before anything is written
+        data = git(root, "cat-file", "--filters", "%s:%s" % (commit, path)).stdout
+    if not (free is None or free()):
+        return False
+    if data is None:
         _remove_file(root, path)
-        return
-    _refuse_filtered(root, path)  # before anything is written
-    data = git(root, "cat-file", "--filters", "%s:%s" % (commit, path)).stdout
-    if free is None or free():
+    else:
         _write_file(root, path, data, executable)
+    return True
 
 
 def _restore(root, path, *how, strict=None, until=None):
     """`git restore <how> -- <path>`: a checkout of that file, a write, so a filter driver that applies to it runs. Where
     git fails, the regular file that stood at <path> is written back before NotRun is raised: git removes it before a
     required filter fails, and leaves an empty one where it cannot read the content, and either can read as a run's own
-    change. <strict>, "<commit>:<path>", is for a file a run then reads and appends to: the call has until <until>
+    change. That is done only over what git left (_left_by_git), since a filter can take WRITE_BACK seconds to fail: a file
+    somebody saved meanwhile stays, and the message says so.
+    <strict>, "<commit>:<path>", is for a file a run then reads and appends to: the call has until <until>
     (_written_back), and one that left something else than the file counts as failed: git-lfs's pointer, which it hands
     back, exit 0, where it is told to download nothing; and what git stores, end-of-line conversion aside, where git or the
     filter said something, as it does where a filter that is not required fails, or where the filter would store that
     otherwise than the commit holds it, as one does that gives back in silence what it could not decrypt: recorded as the
-    commit's version, such a copy with an entry after it would replace that version."""
+    commit's version, such a copy with an entry after it would replace that version. Returns what was judged to be the file,
+    where <strict>, else None."""
     full = os.path.join(root, path)
     stood = _bytes_of(root, path) if os.path.isfile(full) and not os.path.islink(full) else None
     runs = stood is not None and os.stat(full).st_mode & 0o100 != 0
+    got = r = None
     try:
         if strict is None:
             git(root, "restore", *how, "--", ":(literal)" + path)
-            return
+            return None
         why, said, r = _written_back(root, until or time.monotonic() + WRITE_BACK, *how, "--", ":(literal)" + path)
         if why:
             raise _refused(r, "git restore: ", said=why) if r else NotRun("git restore: " + why)
@@ -2341,36 +2359,66 @@ def _restore(root, path, *how, strict=None, until=None):
                 raise NotRun("the filter that applies to it failed, and git left what it stores in place of the file")
             if _filter_stores(root, path) != blob(root, *strict.split(":", 1)):  # store_blob's answer can be the index's
                 raise NotRun("the filter that applies to it gave back what git stores, and would store that otherwise")
+        return got
+    except NotRun as e:
+        look = _Look(root)
+        look.note([path])
+        now = _bytes_of(root, path) if os.path.isfile(full) and not os.path.islink(full) else None
+        if now == stood:
+            raise
+        commit = next((x[len("--source="):] for x in how if x.startswith("--source=")), "")
+        stopped = strict is not None and (r is None or r.returncode == 124)
+        gits = look.missing(path) or now is not None and (now == got or _left_by_git(root, commit, path, now, stopped))
+        if gits and look.free(path, stood is not None):
+            if stood is None:
+                _remove_file(root, path)
+            else:
+                _write_file(root, path, stood, runs)
+            raise
+        raise _within("", e, "; %s was changed meanwhile, and is left as it stands" % path) from None
+
+
+def _left_by_git(root, commit, path, data, stopped):
+    """Whether <data>, what stands at <path> after a git restore of <commit>'s version, the index's where that is empty, that
+    did not go through, is git's: nothing at all, or that version up to where git stopped, or, where a filter driver applies
+    to it, a file that filter stores as that version, as a post-checkout hook that fails leaves one. The filter is not asked
+    where the call was <stopped>, since it can be what never ended; the part of a file that such a call, or a full disk,
+    leaves is then taken for somebody's."""
+    if not data:
+        return True
+    try:
+        if git(root, "cat-file", "--filters", "%s:%s" % (commit, path)).stdout.startswith(data):
+            return True
+        return bool(not stopped and filtered_paths(root, [path]) and _filter_stores(root, path) == blob(root, commit, path))
     except NotRun:
-        if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):
-            _write_file(root, path, stood, runs)
-        elif stood is None and os.path.isfile(full) and not os.path.islink(full):
-            _remove_file(root, path)
-        raise
+        return False
 
 
-def write_through(root, commit, path, strict=True, until=None):
+def write_through(root, commit, path, strict=True, until=None, free=None):
     """Write <path> as <commit>, or a tree, holds it where a filter driver applies to it, that driver run (_restore), and
     record what was written, so that a later read knows the copy without the filter. From the index where that holds the
     same version: git then records the file as looked at, which a restore from a commit does not. NotRun, the regular file
     that stood there still there, where the filter fails, where a partial clone lacks the content, which nothing here
     fetches, and where a folder on <path> is a symbolic link. <strict>: _restore's, save for a landing's lift, which takes
-    what git writes, as before a run a checkout did, and records nothing."""
+    what git writes, as before a run a checkout did, and records nothing. <free>: write_from's, and so is what this returns."""
     _refuse_folder_link(root, path)
     want, full = blob(root, commit, path), os.path.join(root, path)
     git(root, "cat-file", "-s", want)
     held = nul_list(git(root, "ls-files", "-s", "-z", "--", ":(literal)" + path))
     same = [entry.split()[1:3] for entry in held] == [[want, "0"]]
     made = _made_with(root, path)
+    if free is not None and not free():
+        return False
     if same and os.path.isfile(full):
         # A git that compares times by whole seconds leaves alone a copy that passes for the index's by them: two seconds
         # back, it is written (_undo_partial's restore meets the same).
         st = os.lstat(full)
         os.utime(full, ns=(st.st_atime_ns, st.st_mtime_ns - 2 * 10 ** 9), follow_symlinks=False)
-    _restore(root, path, *([] if same else ["--source=" + commit]), "--worktree", "--ignore-skip-worktree-bits",
-             strict="%s:%s" % (commit, path) if strict else None, until=until)
+    wrote = _restore(root, path, *([] if same else ["--source=" + commit]), "--worktree", "--ignore-skip-worktree-bits",
+                     strict="%s:%s" % (commit, path) if strict else None, until=until)
     if strict and not same:
-        _known(root, path, want, _bytes_of(root, path), made)
+        _known(root, path, want, wrote, made)  # what was judged, not what stands by now
+    return True
 
 
 SETTLED = ("block", "lines")  # the classes settle() merges; any other is one side's version whole

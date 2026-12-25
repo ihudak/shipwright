@@ -37408,6 +37408,157 @@ exit 3
                       and "index and files moved" not in said and (rel in (got or {}).get("paths", []) or next(iter(one), "?") in said),
                       "undo_replay_index: %s, staged meanwhile, is taken for read-tree's index (%r, %r, %r)" % (rel, got, said, r.git("status", "--porcelain")))
 
+    def scenarios_meanwhile(tmp):
+        # What somebody saves between a script's look at a file and its write or removal of it. A file taken from a commit
+        # or put back to one is left as they saved it, and named (sb._Look); one that is read, changed and written again
+        # holds what they put in as well (sb._rewritten, the tail's TRIES). Each save here is made by a call in between, at
+        # a time of its own, so that no tick of a disk's clock hides it; and each place does as ever where nobody writes.
+        base = os.path.join(tmp, "meanwhile")
+        os.makedirs(base)
+        MINE, S, DIR = "somebody's\n", "session/ab", "specifications/PRD-ACME-1-x/"
+        IMPL, FU, COST = DIR + "implementation.md", DIR + "follow-ups.md", "dev-workflows-cost/c.md"
+        TITLE, ONE, TWO, THREE, FOUR = "# Implementation\n", *("\n## 2026-12-0%d — /implement\n\n%s\n" % (n, w) for n, w in (
+            (1, "one"), (2, "two"), (3, "three"), (4, "four")))
+        made, ticks = [0], [0]
+
+        def repo(files):
+            """A repository whose main holds <files>, {path: text}."""
+            made[0] += 1
+            r = new_repo(base, "r%d" % made[0])
+            for rel, text in files.items():
+                r.write(rel, text)
+            r.git("add", "-A", "-f")
+            r.git("commit", "-q", "-m", "files")
+            return r
+
+        def filtered(r, smudge, clean="cat"):
+            """Each *.bin of <r>, and <COST>, under a filter that is required: the shell lines <smudge> and <clean>."""
+            r.write(".git/info/attributes", "*.bin filter=turn\n%s filter=turn\n" % COST)
+            for k, v in (("smudge", smudge), ("clean", clean)):
+                script = os.path.join(base, "f%d.%s.sh" % (made[0], k))
+                with open(script, "w", encoding="utf-8") as fh:
+                    fh.write("cd %s\n%s\n" % (shlex.quote(r.path), v))
+                r.git("config", "filter.turn." + k, "sh " + shlex.quote(script))
+            r.git("config", "filter.turn.required", "true")
+
+        def save(r, rel, text=MINE):
+            r.write(rel, text)
+            ticks[0] += 1
+            os.utime(os.path.join(r.path, rel), (1900000000 + ticks[0],) * 2)
+
+        def holds(r, rel):
+            """What stands at <rel>: its text, "a folder", or None."""
+            full = os.path.join(r.path, rel)
+            if not os.path.isfile(full):
+                return "a folder" if os.path.isdir(full) else None
+            with open(full, encoding="utf-8", newline="") as fh:
+                return fh.read()
+
+        def adding(r, rel, *texts):
+            """A step that saves <rel> with the next of <texts> at its end."""
+            left = list(texts)
+            return lambda: save(r, rel, (holds(r, rel) or "") + left.pop(0))
+
+        @contextlib.contextmanager
+        def between(on, name, step, when=lambda a, k: True, before=False, times=1):
+            """<step>() is run right after, or <before>, each of the first <times> calls of <on>'s <name> that <when> takes."""
+            names, count, busy = on if isinstance(on, dict) else vars(on), [0], []
+            real = names[name]
+
+            def fn(*a, **k):
+                hit = not busy and count[0] < times and when(a, k)
+                busy.append(1)  # a call the step makes, or the real one, is no hit
+                try:
+                    count[0] += bool(hit)
+                    if hit and before:
+                        step()
+                    got = real(*a, **k)
+                    if hit and not before:
+                        step()
+                    return got
+                finally:
+                    busy.pop()
+            names[name] = fn
+            try:
+                yield
+            finally:
+                names[name] = real
+            if count[0] < times:
+                raise AssertionError("%s was called %d times, not %d" % (name, count[0], times))
+
+        def asked(call):
+            """(<call>()'s result, ""), or (None, what it raised)."""
+            try:
+                return call(), ""
+            except NotRun as e:
+                return None, str(e)
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def restore():
+            """git takes the file away before it runs the filter, which can take half a minute to fail."""
+            for strict in (None, "HEAD:x.bin"):
+                for stood in ("old\n", None):
+                    for saved in (True, False):
+                        r = repo({"x.bin": "one\n"})
+                        filtered(r, "printf \"somebody's\\n\" > x.bin; exit 1" if saved else "exit 1")
+                        if stood is None:
+                            os.unlink(os.path.join(r.path, "x.bin"))
+                        else:
+                            r.write("x.bin", stood)
+                        _, said = asked(lambda: sb._restore(r.path, "x.bin", "--source=HEAD", "--worktree", strict=strict))
+                        check(holds(r, "x.bin") == (MINE if saved else stood) and said.startswith("git restore")
+                              and said.endswith("; x.bin was changed meanwhile, and is left as it stands") == saved,
+                              "mw_restore: a file saved while its filter fails is lost, or not named; or nobody saved one, and the old one "
+                              "is not back (%r, %r, %s: %r, %r)" % (strict, stood, saved, holds(r, "x.bin"), said))
+            # what git wrote before it failed is git's, whole or in part, and the old file comes back
+            for rel in ("x.bin", "x.txt"):
+                r = repo({rel: "one\n" * 9})
+                filtered(r, "tr o 0", "tr 0 o")
+                hook(os.path.join(r.path, ".git", "hooks", "post-checkout"), "exit 1\n")
+                r.write(rel, "old\n")
+                _, said = asked(lambda: sb._restore(r.path, rel, "--source=HEAD", "--worktree"))
+                check(holds(r, rel) == "old\n" and said and "meanwhile" not in said,
+                      "mw_restore_hook: %s, which git wrote before a hook failed, is taken for somebody's (%r, %r)" % (rel, holds(r, rel), said))
+            r, real = repo({"x.txt": "one\n" * 9}), sb.git
+            r.write("x.txt", "old\n")
+
+            def cut(root, *args, **k):
+                if args[0] != "restore":
+                    return real(root, *args, **k)
+                r.write("x.txt", "one\non")
+                raise NotRun("git restore: No space left on device")
+            sb.git = cut
+            try:
+                _, said = asked(lambda: sb._restore(r.path, "x.txt", "--source=HEAD", "--worktree"))
+            finally:
+                sb.git = real
+            check(holds(r, "x.txt") == "old\n" and "meanwhile" not in said,
+                  "mw_restore_part: what git wrote before the disk was full is taken for somebody's (%r, %r)" % (holds(r, "x.txt"), said))
+        case("mw_restore", restore)
+
+        def recorded():
+            """What is recorded of a file written through its filter is what was judged, not what somebody saved since."""
+            r = repo({"x.bin": "one\n"})
+            old = head(r)
+            r.write("x.bin", "two\n")
+            r.commit_all("two")
+            filtered(r, "cat")
+            with between(sb, "_filter_stores", lambda: save(r, "x.bin")):
+                sb.write_through(r.path, old, "x.bin")
+            got, said = asked(lambda: sb.worktree_blob(r.path, "x.bin"))
+            check(holds(r, "x.bin") == MINE and got is None and "a filter driver applies" in said,
+                  "mw_recorded: a file saved while its filter is asked is recorded as the commit's (%r, %r)" % (got, said))
+            r.write("x.bin", "two\n")
+            sb.write_through(r.path, old, "x.bin")
+            check(holds(r, "x.bin") == "one\n" and sb.worktree_blob(r.path, "x.bin") == sb.blob(r.path, old, "x.bin"),
+                  "mw_recorded: where nobody saves one, it is not known by its record")
+        case("mw_recorded", recorded)
+
     def scenarios_leak(tmp, table=False):
         # What of a git call's output is shown: git's own words, and a hook's; never those of another program the
         # configuration names, nor its command line, since either can hold a password. Two tables, each growing by a row:
@@ -38285,7 +38436,8 @@ exit 3
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),
-              ("inert", scenarios_inert), ("undo", scenarios_undo), ("leak", scenarios_leak),
+              ("inert", scenarios_inert), ("undo", scenarios_undo), ("meanwhile", scenarios_meanwhile),
+              ("leak", scenarios_leak),
               ("leak_table", lambda tmp: scenarios_leak(tmp, True)), ("selftest", scenarios_selftest))
     names = [name for name, _ in GROUPS]
     if groups is not None and any(g not in names for g in groups):
