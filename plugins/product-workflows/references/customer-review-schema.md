@@ -216,7 +216,7 @@ review does not set the delivery team's coverage bookkeeping.
 
 **Section 4 — the pre-fill rule.** For each requirement the package puts for review, the reviewer's
 agent compares the package's reading with the customer's own source text, or, where the package says
-the customer corrected it in an earlier review, with that correction. Where the two match, it
+the customer corrected or added it in an earlier review, with what they said there. Where the two match, it
 proposes `confirmed`, and puts every such row to the reviewer as one table — accept them all, or name
 the ones to look at; each row where it sees a mismatch, and each row the reviewer names, it asks about
 on its own. A requirement the package says will not be built is never proposed: the agent asks about
@@ -293,7 +293,7 @@ section 3 states which of its approvals are contingent on that prerequisite, sec
 assumptions it accepts are contingent on it, and section 10 does **not** list
 the prerequisite as a blocker — it is not blocking, it is unsettled, and the two get very different
 treatment on the delivery side. A decision of the customer's own the prompt names among what could still
-move, a `[CD#n]`, takes no row and no mark: it is named so the reviewer knows it could move, and a
+move, a `[CD#n]`, takes no row and no mark for that: it is named so the reviewer knows it could move, and a
 contingent mark qualifies an approval or an acceptance this review gives.
 
 A reviewer who was told nothing could move marks nothing contingent, and the absence of such a mark

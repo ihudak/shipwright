@@ -971,7 +971,8 @@ only in a report.
   `--sent` review of a slice never interviewed can.
 - **It never writes into another BRD's ledger, and it never mints a `[BR#n]`.** A requirement the
   customer calls missing is taken in as a `[CD#n]`, which reaches the PRD at once but is never checked
-  against the code and is counted by nothing that counts rows; or it is recorded as needing a human,
+  against the code and is counted by nothing that counts rows, and which each later package shows them for
+  their word; or it is recorded as needing a human,
   naming the one route that gives it a row — a revised source document from the customer, intaken over
   the root BRD with [`/brd-intake`](brd-intake.md), which returns every row of the root's ledger to
   `unallocated`.
