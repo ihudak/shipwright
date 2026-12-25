@@ -142,7 +142,8 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   is present. Frame sets live in the resolved folder's reserved **design/** subdirectory, one
   subdirectory per set — images plus an index file naming what each frame depicts, which
   `design-grounder` refuses to run without, since a filename is not a reliable statement of what a
-  frame shows. No **design/**
+  frame shows. A symbolic link in a set is neither: no agent opens it, and the report names it, so put
+  the file itself in its place. No **design/**
   folder means the pass is skipped and the run says so. A design finding on a requirement whose
   wording has changed since stands as it was on such a run, and the report names it, with the run
   that grounds its set again. A set's folder name must be in the

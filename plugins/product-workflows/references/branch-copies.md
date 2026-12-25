@@ -17,7 +17,7 @@
 
    with `--areas` behind it for an Epic's ARD. It says of each copy whether it is finished, and it finds two that `locate` cannot: one on a branch cut before the folder was renamed, by the key the copy itself carries, and an Epic's ARD split by area. On exit 2 print its line on stderr, and on any other exit but 0 `branch-copies: did not finish`, with `: whether a branch holds an unfinished <file>, or one in a folder of another name, is not known here.` behind it, and take `copies` as empty.
 3. Take the first of these that holds:
-   - **`where` is `head` or `default`, or `locate`'s `unread` is not empty** → print every line of `locate`'s `print`, and stop, §2's first form.
+   - **`where` is `head`, `default` or `link`, or `locate`'s `unread` is not empty** → print every line of `locate`'s `print`, and stop, §2's first form.
    - **`where` is `none`, and `copies` holds an entry or `unnamed` is not null; or an entry for a branch `locate`'s lines name — the one it found, or the second one it names behind it — is not `finished`** → print none of `locate`'s lines, and stop, §2's second form.
    - **`where` is `branch`** → print every line of `locate`'s `print`, and stop, §2's first form. Where `copies` holds no entry for a branch those lines name, print behind them: `Whether the one on <that branch> is finished could not be read here. Look before you merge it: a finished one has upstreams: in its frontmatter.`
    - **None of them** → go on, under `locate`'s line where it printed one, and the `line` of each entry of the script's `unread` — five, and `and <n> more` past them.
@@ -31,6 +31,8 @@
 ```
 <NAME>: <KEY>'s folder at <folder> holds no <file>, and the line above says where one is, or what could not be read to tell. This run wrote no <file> for <KEY>: a second one would conflict with the first where both are merged. Do what that line says, then <the re-run>. Where the branch it names holds nothing you want, delete that branch, here and at origin, and re-run.
 ```
+
+Where `locate`'s `where` is `link`, its line names no branch, and the stop ends at `<the re-run>.`: its last sentence is left out.
 
 Where the script's entries say it:
 

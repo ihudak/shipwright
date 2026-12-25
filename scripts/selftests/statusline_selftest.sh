@@ -111,6 +111,8 @@ check() { # check <name> <command over $OUT and $ERR>
     [ -n "$ERR" ] && echo "     stderr: $(printf '%s' "$ERR" | head -c 300)"
   fi
 }
+# has <ERE>: what the line draws, with its sign, label or unit: the line of render_raw holds this machine's name and system too,
+# and a name such as cw711-71c292f1 or pipelines-2 holds bare digits and words.
 has() { printf '%s' "$OUT" | grep -qE "$1"; }
 count() { printf '%s' "$OUT" | grep -oE "$1" | wc -l | tr -d ' '; }
 
@@ -479,7 +481,7 @@ h=$(mktemp -d "$work/home.XXXXXX")
 OUT=$(printf '%s' "$FULLIN" | env -u CLAUDE_CONFIG_DIR PATH="$work/logbin:$work/bin:$PATH" HOME="$h" bash "$SCRIPT" 2>"$h/stderr" \
       | sed "s/${esc}\[[0-9;]*m//g"); ERR=$(cat "$h/stderr"); rm -rf "$h"
 check "the status-line input is parsed by one jq process" '[ "$(grep -c "^stdin$" "$work/jq-calls")" = 1 ] && ! grep -q "^file$" "$work/jq-calls"'
-check "and every field is still read from it"             'has "Opus" && has "high" && has "[$]1 / [$]9 monthly"'
+check "and every field is still read from it"             'has "🤖 Opus" && has "effort:high" && has "[$]1 / [$]9 monthly"'
 
 # No value is read for escapes, and none carries a control byte to the terminal: lines 1 to 4
 # draw the input's values with their C0 and C1 controls taken out and print with printf '%s',
@@ -514,7 +516,7 @@ else
   echo "note this git takes no such branch name: its case is not run"
 fi
 render_id none AI_MACHINE_NAME="$(printf 'm\302\302\205\205n')"
-check "esc: the identity line takes out a C1 control a single pass would leave"  '! printf "%s" "$RAW" | LC_ALL=C grep -qa "$(printf "\\302\\205")" && has "mn"'
+check "esc: the identity line takes out a C1 control a single pass would leave"  '! printf "%s" "$RAW" | LC_ALL=C grep -qa "$(printf "\\302\\205")" && has "🖥️ mn \(host\)"'
 
 # The working folder's own .git/config runs nothing: its core.fsmonitor and its filter
 # driver's clean command each name a program that leaves a mark, and the velocity is still
@@ -681,7 +683,7 @@ render_raw "$ARIN"
 check "arith: a reset time is never evaluated"                              '! ls "$work"/ran-* >/dev/null 2>&1'
 # The line counts are drawn as digits only: jq passes a string through.
 render_raw '{"cost":{"total_lines_added":"\u001b]0;pwn\u0007","total_lines_removed":"4\u001b[2J"}}'
-check "esc: line counts that are no number are not drawn"                   '! osc && [ -z "$ERR" ] && ! has "lines|pwn|2J"'
+check "esc: line counts that are no number are not drawn"                   '! osc && [ -z "$ERR" ] && ! has " lines|\]0;pwn|\[2J"'
 
 # The lines added and removed come from the input, and the segment is left out where the input has none.
 render_raw '{"cost":{"total_lines_added":120,"total_lines_removed":30}}'
@@ -689,9 +691,9 @@ check "in: the lines Claude added and removed are drawn from the input"     'has
 render_raw '{"cost":{"total_lines_added":0,"total_lines_removed":2}}'
 check "in: lines removed alone are drawn"                                   'has "\+0 -2 lines"'
 render_raw '{"cost":{"total_lines_added":0,"total_lines_removed":0}}'
-check "in: no lines changed draws no such segment"                          '! has "lines" && [ -z "$ERR" ]'
+check "in: no lines changed draws no such segment"                          '! has " lines" && [ -z "$ERR" ]'
 render_raw '{"cost":{"total_cost_usd":1.5}}'
-check "in: an input with no line counts draws no such segment"              'has "[$]1[.]5000" && ! has "lines" && [ -z "$ERR" ]'
+check "in: an input with no line counts draws no such segment"              'has "[$]1[.]5000" && ! has " lines" && [ -z "$ERR" ]'
 
 # A transcript grows to hundreds of megabytes and the line renders all the time, so no render reads
 # it whole: nothing that stands past its first 256 KB reaches the line, and the one program given
@@ -711,7 +713,7 @@ done
 rm -f "$work/reads.log"
 PATH="$work/reads:$PATH" render_raw "$TIN"
 check "tr: the session's start is read from the transcript's first lines"   'has "⏱️  2h5m" && [ -z "$ERR" ]'
-check "tr: nothing past its first 256 KB is drawn, no cost and no lines"    '! has "7[.]25|71|72"'
+check "tr: nothing past its first 256 KB is drawn, no cost and no lines"    '! has "[$]7[.]25| lines"'
 check "tr: its first 256 KB are read, once, and nothing else of it"         '[ "$(cat "$work/reads.log")" = "head -c 262144" ]'
 { printf '{"type":"mode"}\n'; long_tail; } > "$tfile"
 render_raw "$TIN"

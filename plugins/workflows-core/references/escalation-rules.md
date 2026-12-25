@@ -257,7 +257,13 @@ the run is missing, never a generic placeholder. *Set <VAR>* is followed at once
 question for the path (§0, *A selection carries no text*); the answer — for `REPOS_PATH` one
 directory or a colon-separated list — is carried as `$<VAR>` for the rest of the run once it names
 an existing directory (for a list, once one of its entries does), and the question is asked again
-where it does not. *Cancel* ends the run there, the stop standing as it would with no list, save
+where it does not, saying which path is no directory. **It is carried, and tested, as what this
+prints for it**, for a list each entry by itself, so that a leading `~/` and a relative path hold in
+every later call: `python3 -I -X utf8 -c 'import os, sys; print(os.path.abspath(os.path.expanduser(sys.argv[1])))' '<path>'`,
+each `'` in the path written `'\''`. **No variable outlives a Bash call**: every later call that names
+`$<VAR>` or runs a script opens with `export <VAR>='<the value>';`, quoted the same way, since
+`git -C ""` reads the repository the session stands in and a resolution handed `""` finds no folder;
+and a dispatch is handed the value itself. *Cancel* ends the run there, the stop standing as it would with no list, save
 where a citer below says otherwise.
 
 `/brd-intake` (Phase 0 step 5), `/prd-ground` (Phase 0 step 3 for `SPECS_PATH` and Phase 0 step 7
@@ -307,8 +313,9 @@ without code.
 
 In every *Repo unresolved (zero matches)* variant, and in *Repo missing (after resolution)*,
 *Specify a different absolute path for this repo* is followed by one plain-text question for the
-path, which the citing command takes as that repo's clone the way its own text after the array says;
-a path that is not a directory is asked for again.
+path, which the citing command takes as that repo's clone the way its own text after the array says,
+a leading `~/` read as the home folder and a relative path made absolute first; a path that is not a
+directory is asked for again.
 
 **The path is that repository's clone on the person's word.** Its `origin` can bear another name, as after a rename or on a fork, or be missing, which is often why no clone matched. So every dispatch that takes such a path leaves `repo_url_slug` out, and the agent trusts `repo_path` as given; handed the slug, it would return `REPO_MISSING` for that path every time. Say once which clone was taken: `<repo>: read from <path>, as you named it — its origin is <slug>`, `<slug>` read as `workflows-core:components` §1 reads one, or `— it has no origin`.
 

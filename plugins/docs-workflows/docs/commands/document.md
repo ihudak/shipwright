@@ -80,6 +80,8 @@ A PRD folder can be there without its `prd.md` while the PRD stands somewhere el
 | On another branch, in your clone or on `origin`, whoever made it | The branch, with its open pull request where `gh` finds one: merge it first; where your clone alone holds it, the command that pushes it too. Of several, it names the PRD's own. |
 | Nowhere | `/product-workflows:create-prd`, or what a BRD-route slice needs first (*Synopsis*, above). |
 
+**A `prd.md` that is a symbolic link stops the run first**, in a specs tree that is a git repository, whether or not anything stands behind it, here or on the default branch: git keeps a link and never what it points to, so the run reads nothing through it, and no command above is given, since each would only bring the link back. Put the PRD itself there as a file, commit it and merge it.
+
 **Where the default branch once held the PRD**, and it is now nowhere, the stop first names the commit that removed or moved it. Look at that commit before you write anything: where the folder only moved, bring your checkout up to date and write no PRD; where the removal was a mistake, revert it.
 
 **An old copy does not count.** A branch that has been merged is passed over, and so is one that only carries the copy it was cut with after the default branch removed it. Where `origin` had a branch and has it no longer, the stop says that your clone holds the last copy it knows of, and gives the commands to push that branch again or to delete it. Where a commit of yours removed the PRD from your copy of a branch and `origin`'s copy still holds it, the stop also says that a push of yours would take it off there too, and gives the commands that bring the file back.

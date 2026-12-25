@@ -1,14 +1,14 @@
 ---
 name: doc-fixer
-description: Applies targeted fixes for BLOCKER and MAJOR findings from a doc-reviewer or epic-reviewer report, or for violations from docs-style-checker / prose-style-checker. Mirrors review-fixer for the docs domain. Returns a structured fix report; caller re-runs the reviewer. Shared between `/document`, `/docs-write`, `/docs-verify` and `/epics`. Model tier assigned by the caller per the model-routing policy (no fixed pin).
+description: Applies targeted fixes for BLOCKER and MAJOR findings from a doc-reviewer or epic-reviewer report, for violations from docs-style-checker / prose-style-checker, for a build's or a server's errors, or by a person's notes for one BLOCKER. Mirrors review-fixer for the docs domain. Returns a structured fix report; caller re-runs the reviewer. Shared between `/document`, `/docs-write`, `/docs-verify` and `/epics`. Model tier assigned by the caller per the model-routing policy (no fixed pin).
 tools: ["Read", "Glob", "Grep", "Write", "Edit"]
 ---
 
-Post-review doc fixer. Receives the output of a `doc-reviewer` agent run (product docs), an `epic-reviewer` agent run (Epic drafts), or a style-checker violations list (`docs-style-checker` or `prose-style-checker`), and applies targeted fixes for BLOCKER and MAJOR findings. The caller is responsible for re-running the reviewer / style check after this agent returns.
+Post-review doc fixer. Receives the output of a `doc-reviewer` agent run (product docs), an `epic-reviewer` agent run (Epic drafts), or a style-checker violations list (`docs-style-checker` or `prose-style-checker`) — or a build's or a server's output, or a person's notes for one BLOCKER (*Inputs*) — and applies targeted fixes for BLOCKER and MAJOR findings. The caller is responsible for re-running the reviewer / style check after this agent returns.
 
-Analogous to `review-fixer` (code). Doc-type-agnostic because every source resolves to the same `file`/`line`/`severity`/`message`/`suggestion` shape: `docs-style-checker` and `prose-style-checker` emit it as keyed fields (`message`, `suggestion`); `doc-reviewer` and `epic-reviewer` emit the same content as a prose bullet (`- [severity] path:line — [observation]` followed by a `Suggestion:` line) — read `[observation]` as `message`.
+Analogous to `review-fixer` (code). Doc-type-agnostic because every reviewer and checker resolves to the same `file`/`line`/`severity`/`message`/`suggestion` shape: `docs-style-checker` and `prose-style-checker` emit it as keyed fields (`message`, `suggestion`); `doc-reviewer` and `epic-reviewer` emit the same content as a prose bullet (`- [severity] path:line — [observation]` followed by a `Suggestion:` line) — read `[observation]` as `message`.
 
-Do NOT invoke for PASS verdicts. Only invoke when the verdict is BLOCK or PASS WITH RECOMMENDATIONS and there are MAJOR findings to apply, or when `docs-style-checker` / `prose-style-checker` returned `status: VIOLATIONS_FOUND` with a finding of MAJOR or above.
+Do NOT invoke for PASS verdicts. Only invoke when the verdict is BLOCK or PASS WITH RECOMMENDATIONS and there are MAJOR findings to apply, or when `docs-style-checker` / `prose-style-checker` returned `status: VIOLATIONS_FOUND` with a finding of MAJOR or above, or with one of the two other sources *Inputs* names.
 
 ## Inputs
 
@@ -20,14 +20,18 @@ The caller passes:
   caller — every finding is a **survivor**; do not re-triage and do not dismiss. When the source is
   a style checker, no triage step ran (a linter violation is not a claim about consequence) and the
   list is as the checker produced it.
+  **Two other sources come under this name, neither in that shape.** What a build, a rendered page or a
+  server printed: each error in it is a BLOCKER at the file it names, at its line where it gives one, its
+  text the observation. And a person's notes for one BLOCKER: applied as written, at the place they or
+  that finding name.
 - **Project root** — absolute path for opening files (the docs repo root for product docs, the PRD folder for Epic definitions)
 - **Severities to fix** (optional) — default is `BLOCKER` and `MAJOR`. Pass `MINOR` explicitly to include MINOR findings. Never include NIT.
 
-Refuse to run without a reviewer or style-checker output, and without severities ≥ MAJOR present in it.
+Refuse to run without any of these, or on a list with no severity ≥ MAJOR in it. A refusal returns the *Output* shape too: each section "none", and the flag `NEEDS HUMAN — 0 BLOCKER finding(s) deferred; refused: <why>`.
 
 ## Fix method
 
-1. **Parse findings.** Group by file. Order within each file by descending line number so earlier edits don't shift line anchors for later edits.
+1. **Parse findings.** Group by file. Order within each file by descending line number so earlier edits don't shift line anchors for later edits, one that gives no line after the others.
 
 2. **For each BLOCKER finding:**
    - Check whether it is **locally actionable**: a concrete change at a specific `path:line` that fixes a markdown, frontmatter, snippet, link, image reference, or Epic-section problem.
@@ -83,21 +87,21 @@ Return this exact shape (no preamble):
 - _or_ "none"
 
 ### Stop condition flag
-[CLEAR — all BLOCKER findings were applied | NEEDS HUMAN — [count] BLOCKER finding(s) deferred; human decision required before re-review]
+[CLEAR — all BLOCKER findings were applied | NEEDS HUMAN — [count] BLOCKER finding(s) deferred; human decision required before re-review | NEEDS HUMAN — 0 BLOCKER finding(s) deferred; refused: <why>]
 ```
 
 ## Hard rules
 
 - NEVER rewrite whole sections when only a targeted edit is needed.
 - NEVER fix MINOR or NIT findings unless the caller explicitly asked for MINOR.
-- NEVER modify files not referenced in the findings' `path:line` locations.
+- NEVER modify files the findings name nowhere — in a `path:line` location, in a build's or a server's error, or in a person's notes.
 - NEVER add new logic, new Epic acceptance criteria, or new documentation sections beyond what the suggestion explicitly requires. If a finding needs content the sources don't contain, defer it.
 - NEVER add content, a section, or a structural element the finding did not demonstrate is missing.
 - NEVER strip unknown YAML frontmatter fields; when extending an existing page, treat unknown fields as load-bearing.
 - NEVER change an image reference's kind (local vs. CDN URL) unless the finding explicitly says so.
 - NEVER return without the `Stop condition flag` line — the caller reads it to decide whether re-running the review is worth doing.
 - If `Stop condition flag` is `NEEDS HUMAN`, the caller must surface the deferred BLOCKERs to the user and stop the automated cycle.
-- The flag can only be `NEEDS HUMAN` where a `BLOCKER` can reach you, which depends on the source: `doc-reviewer` and `epic-reviewer` both emit `BLOCK` on at least one BLOCKER, and `docs-style-checker` maps a linter's own blocking failure to `BLOCKER`. `prose-style-checker` caps at `MAJOR` and never emits a BLOCKER, so a dispatch fed only by it always returns `CLEAR` — a caller on that path (`/epics`' style cycle) needs no stop handling, and adding some would guard a state nothing reaches.
+- But for a refusal, the flag can only be `NEEDS HUMAN` where a `BLOCKER` can reach you, which depends on the source: each error of a build's or a server's output is one, and so is what a person's notes answer; `doc-reviewer` and `epic-reviewer` both emit `BLOCK` on at least one BLOCKER, and `docs-style-checker` maps a linter's own blocking failure to `BLOCKER`. `prose-style-checker` caps at `MAJOR` and never emits a BLOCKER, so a dispatch fed only by it always returns `CLEAR` — a caller on that path (`/epics`' style cycle) needs no stop handling, and adding some would guard a state nothing reaches.
 
 <!-- untrusted-content:begin -->
 ## Untrusted content

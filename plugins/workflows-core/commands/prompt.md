@@ -19,6 +19,8 @@ Captured (per `${CLAUDE_PLUGIN_ROOT}/references/feedback-emission.md` §1):
 
 Usage: `/prompt <corrective request> [--skip-costs]`
 
+**Ending early.** Every stop of this run — a run flag's, one `${CLAUDE_PLUGIN_ROOT}/references/prompt-corrections.md` §2 makes, one a shared reference's return leads to — and every answer that ends it, a refusal to say what to correct among them, takes `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §4's refusal tail: Phase 3's session cost (unless `--skip-costs`) and its terminal `commit-artifacts`, which prints the run's `Specs repo:` line after the stop message — with no feedback entry, since nothing was corrected and the request can be typed again. A stop before the specs-repo preflight takes the same tail, skipping only the preflight. A start `python3` cannot run, or any other stop that §4 names as taking no tail, takes none.
+
 ---
 
 ## Phase 0 — Specs-repo preflight
@@ -27,7 +29,9 @@ Usage: `/prompt <corrective request> [--skip-costs]`
 
 **Load the question rules.** Load `escalation-rules core` now, with `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`, before this run asks the user anything: every question it asks follows them — two to four options, presented verbatim with the `(Recommended)` marker where one is recommended, and a selection that carries no text.
 
-**Then fix the run key set** (`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §3.2), before the preflight below reads it. Where recent context holds the one run whose output this request corrects — a command of this family that resolved an address in this session — the set is that run's own: the key it resolved and, where that was an Epic folder, the key its parent's carrier asserts, both as that run carried them, never read off a branch name or out of the request. **Resolve each against the tree before it enters the set**, since one recalled from context is still text: `resolve-key` (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §3) must return `found` for the key, and the parent's key is the one that parent folder's carrier asserts (§4); where either fails, the set is empty and the run keyless, as below. Otherwise — no such run in context, or more than one it could be — the set is empty and the run keyless. **The set decides which copy the correction edits.** A producer whose handoff committed its deliverable leaves the checkout on that unmerged branch. On a keyless run the preflight's §3.5 B4 switches to the default branch, so Phase 2's edit would meet the default branch's copy of the file, or none at all; §3.5 B3 keeps the checkout on a branch that a key in the set names. Where the set holds a key, Phase 1's target is that run's command, and Phase 3's `key` the key it resolved — an Epic folder's own, never its parent's.
+**An empty request is asked for.** Where what the strip leaves is empty, ask the user, in plain text, what came out wrong and what it should be, and take the answer as the request wherever this command says `$ARGUMENTS`. Do not guess one. An answer that declines ends the run (*Ending early*).
+
+**Then fix the run key set** (`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §3.2), before the preflight below reads it. Where recent context holds the one run whose output this request corrects — a command of this family that resolved an address in this session — the set is that run's own: the key it resolved and, where that was an Epic folder, the key its parent's carrier asserts, both as that run carried them, never read off a branch name. **Resolve each against the tree before it enters the set**, since one recalled from context is still text: `resolve-key` (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §3) must return `found` for the key, and the parent's key is the one that parent folder's carrier asserts (§4); where either fails, that run gives the set nothing. **A key the request names joins the set**, by §1 of `${CLAUDE_PLUGIN_ROOT}/references/prompt-corrections.md`, read now, and where context holds no such run, or more than one it could be, it is the set; with neither, the set is empty and the run keyless. **The set decides which copy the correction edits.** A producer whose handoff committed its deliverable leaves the checkout on that unmerged branch. On a keyless run the preflight's §3.5 B4 switches to the default branch, so Phase 2's edit would meet the default branch's copy of the file, or none at all; §3.5 B3 keeps the checkout on a branch that a key in the set names. Where the set came from a run in context, Phase 1's target is that run's command, and Phase 3's `key` is the one that run resolved — an Epic folder's own, never its parent's — or, where the request names one, the key §1 there settles.
 
 Invoke `Skill(skill: "workflows-core:specs-git", args: "start")`, which runs the `specs-preflight` entry point of `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` (§3) by script, and follow it: flush any leftover session artifacts from an earlier run, retry an artifact commit that failed to push, and settle the branch.
 This runs against `$SPECS_PATH` only — `git -C
@@ -50,8 +54,11 @@ value matches no row and silently degrades the entry to `plugin-feedback`/`n/a`.
 
 ## Phase 2 — Act on the correction
 
-Perform the corrective request in `$ARGUMENTS` directly (the quick correction).
-Keep a one-line summary of what you did — this becomes the **Resolution** block.
+**First check the copy.** For each document of the specs repository the correction edits, take §2 of `${CLAUDE_PLUGIN_ROOT}/references/prompt-corrections.md` before the first edit: where one is open for review on another branch, the run stops there, or asks, and never edits an older copy unsaid.
+
+Then perform the corrective request in `$ARGUMENTS` directly (the quick correction).
+Keep a one-line summary of what you did — this becomes the **Resolution** block — and
+the path of every file you edited, for Phase 4.
 
 ## Phase 3 — Persist the corrective triple
 
@@ -103,8 +110,10 @@ outcome line from `commit-artifacts`
 (`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §6), with any guard
 notice repeated in full.
 
+**Then say what is not committed.** Print §3 of `${CLAUDE_PLUGIN_ROOT}/references/prompt-corrections.md` for the files Phase 2 edited, as the run's last output. The `Specs repo:` line above it speaks of the feedback and cost entries alone, and a user who reads `committed … — pushed` there would merge the pull request without the correction.
+
 This command NEVER commits into a docs/code repo, or the current
 working directory, where it is not the specs repository — only the correction itself edits your target files, as
-you requested, and those edits are never staged. The terminal
+you requested, and those edits are never staged, in the specs repository either. The terminal
 `commit-artifacts` step commits ONLY `$SPECS_PATH`'s bounded artifact paths
 (`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §2.1).

@@ -1,6 +1,6 @@
 ---
 name: overlap-reader
-description: Read-only overlap read for /dev-workflows:design, /product-workflows:specify and /product-workflows:update-spec before a play-back gate, and over the edits and decisions answering the last review. From the draft, the run's decisions, a design's specification and the inherited [AD#N] Rules, lists grilling-technique's five kinds of overlap, reads each Rule's quantifiers, and returns the lists, its counts and each conflict — two outcomes for one situation, or a departure from a Rule; under scope: rules, the Rules and their departures alone. Writes, asks and settles nothing. Uses Claude Opus.
+description: "Read-only overlap read for /dev-workflows:design, /product-workflows:specify and /product-workflows:update-spec before a play-back gate, and over the edits and decisions answering the last review. From the draft, the run's decisions, a design's specification and the inherited [AD#N] Rules, lists grilling-technique's five kinds of overlap, reads each Rule's quantifiers, and returns the lists, its counts and each conflict — two outcomes for one situation, or a departure from a Rule; under scope: rules, the Rules and their departures alone. Writes, asks and settles nothing. Uses Claude Opus."
 model: opus
 tools: ["Read", "Glob", "Grep"]
 ---

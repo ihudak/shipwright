@@ -21,17 +21,21 @@ Write the flag before or after the request, never inside it: a leading run of fl
 ## What it needs
 
 - **The request itself, verbatim** — the correction to explore, and the corrective-triple's User prompt block, verbatim save the redactions above.
-- **Recent session context**, to infer the target `command`. Where that context holds the one run this request corrects, its key keeps the specs checkout on that run's own unmerged branch, so the correction meets the copy that run wrote rather than the default branch's.
-- **`$SPECS_PATH`** — for the specs-preflight/commit-artifacts bookkeeping only.
+- **Recent session context**, to infer the target `command`. Where that context holds the one run this request corrects, its key keeps the specs checkout on that run's own unmerged branch, so the correction meets the copy that run wrote rather than the default branch's. **In a new session, or after `/clear`, write the key in the request** (`"ACME-1-01's specification: …"`): a key that names a folder of your specs repository, typed as the key or as the folder's whole name, does the same there. Without either, the run starts by moving the checkout to the default branch.
+- **`$SPECS_PATH`** — for the specs-preflight/commit-artifacts bookkeeping, and for the document you correct where it is one of your specifications repository.
 - **The `superpowers` plugin's `brainstorming` skill**, invoked directly in Phase 3 with no declared install-time dependency. Without it the command still logs the correction, says the skill is not installed, and points you to `/prompt-grill-me` or `/prompt` instead.
 
 ## What it produces
 
 An `origin: prompt` entry (Friction, User prompt verbatim with sensitive values redacted, Resolution `Handed off to superpowers:brainstorming to redesign the correction.`, or, where the skill is not installed, a Resolution saying the correction was not explored), appended via the ladder [Session feedback](../reference/session-feedback.md) describes. **A deferred session-cost record too** — written in Phase 2 alongside the feedback entry, carrying the labels the cost entry will take. It is local and never committed; the next cost-emitting run in the session turns it into a real entry, attributed to the phase whose output you were correcting — unless `--skip-costs` applies, to this run (the record is marked `"skip": true` and no entry is written for it) or to that next run (which drops the record unreplayed). See [Session cost](../reference/session-cost.md#spend-a-command-cannot-measure-itself). **The terminal `commit-artifacts` step runs inside Phase 2, before the Phase 3 hand-off** — not after, the way `/feedback` and `/prompt` commit at the very end — because the brainstorming skill takes over the session there, and a commit placed after it would never execute. Session then hands off to `superpowers:brainstorming` to explore and redesign the correction with you — or, where that skill is not installed, the run ends after naming `/prompt-grill-me` and `/prompt`.
 
+**The command commits nothing the brainstorm changes**, and says so before it hands over. A document of your specifications repository that is under review is missing the change from its pull request until you commit and push it on that branch.
+
+**A document under review on another branch is not corrected here unsaid.** Where the document you name is absent from the checkout, or `origin` holds a newer copy of the branch you stand on, the run stops before anything is written and gives the lines that bring the right copy here, with the request to type again and the key or folder name that keeps the next run on that branch. Where the document stands here and a branch that is not merged changed it, the run asks: *Stop* and correct it on that branch, or correct the copy here, which leaves that branch without the correction. Where the branch you stand on changed the document too, it is corrected here with no question, and the run's end names the other branch. A branch that merged, by a squash or a rebase too, does not count. A document that stands under another folder's name on a branch, renamed there or here, is found all the same. The run asks `origin` which branches it has first, and says so where it could not. A branch that removed the document is named, and one whose name could mislead you or run something in a shell is counted and never shown.
+
 ## Gates
 
-No reviewer of its own — the brainstorming skill's own interactive exploration is what stands in for a review here, not a scored gate this command runs.
+No reviewer of its own — the brainstorming skill's own interactive exploration is what stands in for a review here, not a scored gate this command runs. An empty request is asked for, and an answer that ends the run logs no entry.
 
 ## Example
 

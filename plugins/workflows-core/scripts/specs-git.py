@@ -924,9 +924,15 @@ def _redact_file(path, kind):
     """redact-url --session-file and --profile-file: <path> with every recorded origin written over redacted
     (_redact_lines) -- in place, its mode kept -- and CREDENTIAL_LINE for <path> printed once, where a value changed
     or a line naming the key still holds a user part; nothing printed where the file held none. The value it held is
-    never printed. NotRun where the file cannot be read or written, and, after the rewrite and the credential line,
+    never printed. NotRun where the file cannot be read or written, one that is a symbolic link or a docs profile whose
+    folder is one among them (read-only-repos section 10), and, after the rewrite and the credential line,
     where a line naming the key still holds text redact_text strips -- "could not be redacted", failing closed."""
     what = "session file" if kind == "session" else "docs profile"
+    folder, name = os.path.split(path)
+    root, own = os.path.split(folder) if kind == "profile" else (folder, "")
+    if sb.link_on(root, posixpath.join(own, name)) is not None:
+        raise NotRun("the %s could not be read: %s: a symbolic link stands there, and nothing is read or written through one: "
+                     "put the file or the folder itself in its place" % (what, path))
     target = os.path.realpath(path)
     try:
         with open(target, "rb") as fh:
@@ -962,8 +968,10 @@ def _redact_file(path, kind):
 def _undo_session_file(path):
     """redact-url --session-file <path> --undo: where <path> is in a git work tree, HEAD holds it, and its bytes are
     exactly what --session-file makes of HEAD's -- the redaction its only change -- write HEAD's bytes back, its mode
-    kept, so a run that stops leaves no modified file for specs-repo-git §3.3's G1; otherwise -- a file the run removed
-    included -- change nothing. Prints nothing; NotRun where the file is there and cannot be read or written."""
+    kept, so a run that stops leaves no modified file for specs-repo-git §3.3's G1; otherwise -- a file the run removed and
+    a symbolic link included -- change nothing. Prints nothing; NotRun where the file is there and cannot be read or written."""
+    if sb.linked(*os.path.split(path)):  # before it is resolved: the file behind it is no session file of this run's
+        return 0
     target = os.path.realpath(path)
     if not os.path.lexists(target):
         return 0

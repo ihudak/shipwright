@@ -6,10 +6,11 @@
   run-shipped.py --selftest
 
 .github/workflows/macos.yml runs it on macOS; .github/workflows/validate-catalog.yml keeps its own step per script on
-Linux and does not use it. The scripts are found, never listed: each plugins/*/scripts/*.py whose text holds
-"--selftest", one of each set of byte-identical copies, and the shell self-tests beside this file that SHELL names. So
-a new script's self-test runs on macOS with no edit here. A name is a file's base name; one matching no script is a
-usage error, as is a selection that leaves none, so a renamed script cannot drop out of a selection unseen.
+Linux and does not use it. The scripts are found, never listed: each .py file in a plugin's scripts/ folder, or at any
+depth of its references/ folder, whose text holds "--selftest" in quotes, one of each set of byte-identical copies, and
+the shell self-tests beside this file that SHELL names. So a new script's self-test runs on macOS with no edit here. A
+name is a file's base name; one matching no script is a usage error, as is a selection that leaves none, so a renamed
+script cannot drop out of a selection unseen.
 
 --check runs no test. It fails where a self-test, a shipped script's, one in a file beside that script, or one beside
 this file, makes a commit and nowhere switches git's automatic maintenance off. A recent git (2.56.1 was measured)
@@ -41,14 +42,15 @@ RUNNING = []  # the tests under way
 SHELL = ("statusline_selftest.sh", "statusline_refresh_selftest.sh", "preload_context_selftest.sh")
 
 
-def shipped():
-    """{base name: command} of every self-test, a script's copies counted once."""
+def shipped(root=ROOT):
+    """{base name: command} of every self-test under <root>, a script's copies counted once."""
     found, seen = {}, {}
-    for path in sorted(glob.glob(os.path.join(ROOT, "plugins", "*", "scripts", "*.py"))):
+    for path in sorted(glob.glob(os.path.join(root, "plugins", "*", "scripts", "*.py"))
+                       + glob.glob(os.path.join(root, "plugins", "*", "references", "**", "*.py"), recursive=True)):
         with open(path, "rb") as fh:
             data = fh.read()
         name, digest = os.path.basename(path), hashlib.sha256(data).hexdigest()
-        if b'"--selftest"' not in data or digest in seen:
+        if not re.search(rb"""(["'])--selftest\1""", data) or digest in seen:
             continue
         if name in found:
             sys.exit("run-shipped: two different scripts are named %s: %s and %s" % (name, found[name][1], path))
@@ -132,6 +134,13 @@ def selftest():
                 fh.write(text)
         got = [os.path.basename(p) for p in leaves_it_on(sorted(os.path.join(tmp, name) for name in texts))]
         check(got == ["on.py", "on.sh", "true.py", "wrapped.py"], "which of them leave the maintenance on: %r" % got)
+        for rel, text in (("a/scripts/one.py", "'--selftest'"), ("a/references/deep/two.py", '"--selftest"'), ("a/references/three.py", "# --selftest"),
+                          ("a/tests/four.py", '"--selftest"'), ("b/scripts/one.py", "'--selftest'")):
+            os.makedirs(os.path.dirname(os.path.join(tmp, "plugins", rel)), exist_ok=True)
+            with open(os.path.join(tmp, "plugins", rel), "w") as fh:
+                fh.write(text)
+        got = {name: os.path.relpath(c[1], os.path.join(tmp, "plugins")) for name, c in shipped(tmp).items() if name not in SHELL}
+        check(got == {"one.py": os.path.join("a", "scripts", "one.py"), "two.py": os.path.join("a", "references", "deep", "two.py")}, "which scripts are found: %r" % got)
         beat = os.path.join(tmp, "beat")
         child = "import time\nwhile True:\n    open(%r, 'a').write('x'); time.sleep(0.05)" % beat
         slow = "import subprocess, sys, time\nprint('begun', flush=True)\nsubprocess.Popen([sys.executable, '-c', %r])\ntime.sleep(60)" % child

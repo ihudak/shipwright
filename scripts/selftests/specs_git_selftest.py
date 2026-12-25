@@ -887,6 +887,27 @@ def selftest(groups=None):
         with open(accented, "rb") as fh:
             check(got["_rc"] == 0 and b"FAKE0000" in fh.read() and r.git("status", "--porcelain") == "", "redact-url: --undo under an accented name (%r)" % got)
         cli("redact-url", "--session-file", held)
+        # a link in one repository to such a file of another: the file is left as it is
+        linked = os.path.join(tmp, "redact-session", "_session.md")
+        os.symlink(held, linked)
+        with open(held, "rb") as fh:
+            red = fh.read()
+        got = cli("redact-url", "--session-file", linked, "--undo")
+        with open(held, "rb") as fh:
+            kept = fh.read()
+        check(got["_rc"] == 0 and got["_raw"] == b"" and got["_err"] == "" and kept == red != head_bytes and os.path.islink(linked),
+              "redact-url: --undo passes over a session file that is a symbolic link (%r)" % got)
+        os.unlink(linked)
+        # and one that stands where HEAD holds the file itself is not replaced by HEAD's bytes
+        aside = os.path.join(tmp, "redact-session", "aside.md")
+        os.rename(held, aside)
+        os.symlink(aside, held)
+        got = cli("redact-url", "--session-file", held, "--undo")
+        with open(aside, "rb") as fh:
+            check(got["_rc"] == 0 and got["_raw"] == b"" and os.path.islink(held) and fh.read() == red,
+                  "redact-url: --undo passes over a session file that is a symbolic link, HEAD holding the file itself (%r)" % got)
+        os.unlink(held)
+        os.rename(aside, held)
         with open(held, "a", encoding="utf-8") as fh:
             fh.write("- stage: settled\n")
         with open(held, "rb") as fh:
@@ -946,6 +967,37 @@ def selftest(groups=None):
         check(one_not_run_line(got) and "could not be redacted" in got["_err"]
               and "FAKE" not in got["_raw"].decode() + got["_err"],
               "redact-url: --profile-file fails closed on a line naming origin it does not rewrite (%r)" % got)
+        # neither form reads or writes through a symbolic link: at the file, or, for a profile, at its folder; a link above
+        # the repository is the user's own
+        away = os.path.join(tmp, "redact-link", "away")
+        os.makedirs(os.path.join(tmp, "redact-link", "repo", ".dev-workflows"))
+        os.makedirs(away)
+        kept = "specs_origin: https://usr7:FAKE0000@h.example/x\norigin: https://usr7:FAKE0000@h.example/x\n"
+        for name in ("docs-profile.yml", "_session.md"):
+            with open(os.path.join(away, name), "w", encoding="utf-8") as fh:
+                fh.write(kept)
+        repo = os.path.join(tmp, "redact-link", "repo")
+        os.symlink(os.path.join(away, "docs-profile.yml"), os.path.join(repo, ".dev-workflows", "docs-profile.yml"))
+        os.symlink(os.path.join(away, "_session.md"), os.path.join(repo, "_session.md"))
+        os.symlink(away, os.path.join(repo, "linked"))
+        got = cli("redact-url", "--session-file", os.path.join(repo, "linked", "_session.md"))
+        with open(os.path.join(away, "_session.md"), encoding="utf-8") as fh:
+            check(got["_rc"] == 0 and "specs_origin: https://h.example/x\n" in fh.read(), "redact-url: a session file below a linked folder is read, its folder being the address's to test (%r)" % got)
+        with open(os.path.join(away, "_session.md"), "w", encoding="utf-8") as fh:
+            fh.write(kept)
+        for args in (("--profile-file", os.path.join(repo, ".dev-workflows", "docs-profile.yml")),
+                     ("--profile-file", os.path.join(repo, "linked", "docs-profile.yml")),
+                     ("--session-file", os.path.join(repo, "_session.md"))):
+            got = cli("redact-url", *args)
+            texts = [open(os.path.join(away, name), encoding="utf-8").read() for name in ("docs-profile.yml", "_session.md")]
+            check(one_not_run_line(got) and "could not be read" in got["_err"] and "symbolic link" in got["_err"] and texts == [kept] * 2
+                  and "FAKE" not in got["_raw"].decode() + got["_err"], "redact-url: nothing is read or written through a symbolic link (%r)" % got)
+        os.symlink(repo, os.path.join(tmp, "redact-link", "own"))
+        os.unlink(os.path.join(repo, ".dev-workflows", "docs-profile.yml"))
+        with open(os.path.join(repo, ".dev-workflows", "docs-profile.yml"), "w", encoding="utf-8") as fh:
+            fh.write("source_repos:\n  - origin: https://usr7:FAKE0000@h.example/x\n")
+        got = cli("redact-url", "--profile-file", os.path.join(tmp, "redact-link", "own", ".dev-workflows", "docs-profile.yml"))
+        check(got["_rc"] == 0 and got["_raw"] != b"", "redact-url: a repository reached through a link of the user's own is read (%r)" % got)
         # git's own lines, and a notice, quote a URL inside text: redact_text, and _first_line, which every line that
         # quotes git's first error line reads
         quoted = "fatal: unable to access 'https://x-access-token:FAKE0000@git.example.com/org/r.git/': 403"
@@ -2896,6 +2948,36 @@ def selftest(groups=None):
             "apart.capped", "apart.dirty", "apart.cause", "apart.unread", "parted", "gone", "shallow")]
         missing = [i for i in bc_ids if i not in ph_t]
         check(not missing, "l_bc_ids: every line branch-check prints is a PH_T template (missing %r)" % missing)
+        # l_address_link: addressing.md's resolution program, taken out of the text and run on a tree of links: a search
+        # that finds no folder names the link that stands in its place, never one of a longer key's, a real folder wins,
+        # and a search reached through a link of the user's own answers as before
+        at = addressing.index("def linked(")
+        program = addressing[addressing.rindex("<<'EOF'\n", 0, at) + 8:addressing.index("\nEOF\n", at)]
+        top = os.path.join(tmp, "address-link")
+        tree = os.path.join(top, "specs", "specifications")
+        os.makedirs(os.path.join(tree, "PRD-K-2-real"))
+        os.makedirs(os.path.join(top, "away"))
+        for folder, key in ((os.path.join(tree, "PRD-K-2-real"), "K-2"), (os.path.join(top, "away"), "K-1")):
+            with open(os.path.join(folder, "prd.md"), "w", encoding="utf-8") as fh:
+                fh.write("---\nkind: prd\nkey: %s\n---\n" % key)
+        for name in ("PRD-K-1-shop", "PRD-K-2-other", "PRD-K-3-01-child", "K-4-2_old", "K-5_old", "PRD-K-6-a b"):
+            os.symlink(os.path.join(top, "away"), os.path.join(tree, name))
+        os.symlink(os.path.join(top, "nowhere"), os.path.join(tree, "PRD-K-7-gone"))
+        os.symlink(os.path.join(top, "specs"), os.path.join(top, "own"))
+        for mode, arg, specs, want in (
+                ("key", "K-1", "specs", "link: specifications/PRD-K-1-shop"), ("key", "K-2", "specs", "status: found"),
+                ("key", "K-3", "specs", "status: absent"), ("key", "K-3-01", "specs", "link: specifications/PRD-K-3-01-child"),
+                ("key", "K-4", "specs", "status: absent"), ("key", "K-4-2", "specs", "link: specifications/K-4-2_old"),
+                ("key", "K-5", "specs", "link: specifications/K-5_old"),
+                ("key", "K-6", "specs", "link: specifications/<a name outside the class>"),
+                ("key", "K-7", "specs", "link: specifications/PRD-K-7-gone"), ("key", "K-8", "specs", "status: absent"),
+                ("name", "PRD-K-1-shop", "specs", "link: specifications/PRD-K-1-shop"), ("name", "PRD-K-9-x", "specs", "status: absent"),
+                ("key", "K-2", "own", "status: found"), ("key", "K-8", "own", "status: absent")):
+            r = subprocess.run([sys.executable, "-I", "-X", "utf8", "-", os.path.join(top, specs), mode, arg] + [""] * (mode == "key"),
+                               input=program.encode("utf-8"), capture_output=True, cwd=top)
+            said = r.stdout.decode("utf-8", "replace").splitlines()
+            check(r.returncode == 0 and want in said and ("reason: link" in said) == want.startswith("link:"),
+                  "l_address_link: the search for %s from %s (%r, %r)" % (arg, specs, said, r.stderr[-200:]))
         # l_submodules: the one line on a submodule left behind stands in both references, word for word
         check(lines.T["pre.submodules"] in ph and lines.T["pre.submodules"] in srg,
               "l_submodules: phase-handoff §6.2 and specs-repo-git §3.4 hold the one line on a submodule left behind")

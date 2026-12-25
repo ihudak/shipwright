@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.9] — 2026-12-25
+
+**Goes with a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about; this plugin holds no part of it. Not run live.
+
+### Fixed
+
+- **The scan says how many team decisions it could not read**, and names them, under its triage table and in its report. One of them may prevent a weakness that the table shows as open.
+- A folder name that two folders bear stops the run and names both. It was called no key.
+- A run can be resumed in a tree that holds a file name in an old encoding.
+
 ## [0.15.8] — 2026-12-25
 
 With `workflows-core` 1.156.0; nothing breaks where one side lags. Not run live.

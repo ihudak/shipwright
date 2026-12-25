@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.66.6] — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about, and the second line here needs it. Not run live.
+
+### Security
+
+- **`/document` offers a pull request's text only from the draft itself, never through a symbolic link** (since 1.39.6 in this form). Nothing to do, unless you ran the printed `gh pr create` line and the pull request's text was not yours.
+- **A docs profile that is a symbolic link, or lies in a linked `.dev-workflows/`, is neither read nor rewritten.** The run stops and names it. The rewriting came with `workflows-core` 1.108.0. It was read through a link in every release. Nothing to do, unless `ls -ld .dev-workflows .dev-workflows/docs-profile.yml` in a documentation repository shows a line that opens with `l` for a link you did not make.
+- `/docs-init` stops with `DOCS_INIT_WRITE_LINK` before it cuts its branch where a path of its scaffold is a link (since 1.2.0).
+
+### Fixed
+
+- `/document` and `/release-notes` stop on a `prd.md` that is a symbolic link, in a specs folder that is a git repository, and say what to do. They said that the file had been removed, and gave a command that brought the link back (since 1.56.9).
+- The searches that check a page's claims find a label that holds brackets, such as `Save (beta)`. It read as missing from the code that holds it.
+- `/docs-audit`, `/docs-write`, `/docs-verify` and `/docs-capture` bring no tags in from a repository they only read.
+- Where the fixer refuses its input, `/document` puts each open finding to you, with the reason. It had no step for that.
+- The checks around a run are faster in a tree with many new files.
+- `claim-reader`'s description is quoted: a strict YAML reader refused the file.
+
 ## [1.66.5] — 2026-12-25
 
 With `workflows-core` 1.157.0; nothing breaks where one side lags. Not run live.

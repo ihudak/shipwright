@@ -31,15 +31,16 @@ prose that writes a lower-case python and then a lone dash is taken for one: rew
 
 A script is run by its path with neither flag, from over nine hundred places, and Python before 3.15 decodes its arguments
 by the locale's codec: under one that is not UTF-8, a name that is not ASCII never equals the same name read from a file or
-from git. So each script in a plugin's scripts/ folder that opens with a #! line or has an `if __name__ == "__main__":` holds START, character for
-character, once, after its docstring and its imports and before anything else: under such a codec it starts itself again
+from git. So each script in a plugin's scripts/ or references/ folder that opens with a #! line or has an
+`if __name__ == "__main__":` holds START, character for character, once, after its docstring and its imports and before
+anything else: under such a codec it starts itself again
 under -X utf8, with the bytes its arguments came in. Decoding sys.argv again would not do: open() encodes a path by the
 same codec. Nor would sys.orig_argv, which some codecs (GBK, Big5, EUC-JP, EUC-KR) cannot turn back into the bytes;
 /proc/self/cmdline holds them. Where there is no /proc, as on macOS, the codec is UTF-8 whatever the locale. An explicit -X utf8=0 is kept.
 
 One program stands in many texts: the path test of workflows-core's read-only-repos section 10, which each command carries at
-its own call. So each quoted program that prints `stopped at %r` is the one that section holds, character for character. A
-copy that prints something else is not seen as one.
+its own call. So each quoted program that prints `stopped at %r`, or resolves its first argument by that program's own
+`o.realpath(sys.argv[1])`, is the one that section holds, character for character. A copy that does neither is not seen as one.
 
 A path or a search word in a command is somebody's own, and a shell runs what a name holds where it stands between double quotes. An
 agent that runs a line puts the value in for its <placeholder>, so a command shows such a one in single quotes: '<path>',
@@ -68,7 +69,7 @@ FOUND = r'\$\((?:command -v|which|type -P) +%s *\)"?' % NAME
 PYTHON = re.compile(r"""(?:%s|%s|\b%s)(?=(?:%s|["'],\s*["'])+["']?[-<>\d&]|["']?[<>]|%s*(?:$|[;)`&|"']))"""
                     % (FOUND, VARIABLE, NAME, BLANK, BLANK), re.MULTILINE)
 LED = re.compile(r"python3 -I -X utf8(?=[ `\"')]|$)")
-PATH_TEST = re.compile(r"'(import [^'\n]*stopped at %r[^'\n]*)'")
+PATH_TEST = re.compile(r"'(import [^'\n]*(?:stopped at %r|\bo\.realpath\(sys\.argv\[1\]\))[^'\n]*)'")
 SECTION = os.path.join("plugins", "workflows-core", "references", "read-only-repos.md")  # the text that owns the path test
 WINDOW = 400  # characters read after a python for its flags; no lead is near that long
 # What stands before a python that a pipe feeds: |, |&, and an env with its settings.
@@ -158,11 +159,11 @@ def texts(root):
 
 
 def scripts(root):
-    """(path, what is wrong with its START or None) for each script a plugin's scripts/ folder holds that is run by its path."""
+    """(path, what is wrong with its START or None) for each script a plugin's scripts/ or references/ folder holds that is
+    run by its path."""
     plugins = os.path.join(root, "plugins")
     for plugin in sorted(os.listdir(plugins)) if os.path.isdir(plugins) else ():
-        folder = os.path.join(plugins, plugin, "scripts")
-        for at, names, files in os.walk(folder):
+        for at, names, files in (step for folder in ("scripts", "references") for step in os.walk(os.path.join(plugins, plugin, folder))):
             names.sort()
             for name in sorted(files):
                 path = os.path.join(at, name)
@@ -208,7 +209,7 @@ def check(root):
             print("%s: %s" % (path, wrong))
     unready = sum(1 for _, wrong in shipped if wrong)
     if not shipped:
-        print("check-inline-python: no script found in any plugin's scripts folder, so none was checked")
+        print("check-inline-python: no script found in any plugin's scripts or references folder, so none was checked")
     else:
         print("check-inline-python: %d scripts, %d without the start in UTF-8 mode" % (len(shipped), unready))
     owned = {program for path, _, program in tests if path == SECTION}
@@ -384,7 +385,7 @@ def selftest():
         led = "check-inline-python: 1 inline programs, 0 without `%s`" % LEAD
         none = "check-inline-python: 0 paths or search words in a command between double quotes"
         expect("a tree whose one program is led, with no script", said(),
-               (1, [led, "check-inline-python: no script found in any plugin's scripts folder, so none was checked", none]))
+               (1, [led, "check-inline-python: no script found in any plugin's scripts or references folder, so none was checked", none]))
         put("plugins/a/scripts/x.py", ('"""class A"""\nimport os\nimport sys\n\n%s\nif __name__ == "__main__":\n'
                                        '    print("python3 -c 1")\n' % START).encode())
         put("plugins/a/scripts/module.py", b"def f():\n    pass\n")
@@ -392,6 +393,9 @@ def selftest():
             put("plugins/a/scripts/%s.py" % name, text)
             expect("a script known by its %s" % name, said()[1][1:-2], ["plugins/a/scripts/%s.py: holds the start in UTF-8 mode nowhere" % name])
             os.remove(os.path.join(tmp, "plugins", "a", "scripts", name + ".py"))
+        put("plugins/a/references/deep/x.py", b"#!/usr/bin/env python3\nprint(1)\n")
+        expect("a script in a references folder", said()[1][1:-2], ["plugins/a/references/deep/x.py: holds the start in UTF-8 mode nowhere"])
+        os.remove(os.path.join(tmp, "plugins", "a", "references", "deep", "x.py"))
         expect("one led program and one script that starts in UTF-8 mode", said(),
                (0, [led, "check-inline-python: 1 scripts, 0 without the start in UTF-8 mode", none]))
         copy = b"`python3 -I -X utf8 -c 'import os; print(\"stopped at %r\" % 1)' x`\n"
@@ -403,6 +407,10 @@ def selftest():
         expect("a path test like the section's", (said()[0], said()[1][2:]), (0, [count % (2, 0), none]))
         put("plugins/a/commands/ok.md", copy.replace(b"% 1", b"%  1"))
         expect("a path test unlike it", (said()[0], said()[1][2:]), (1, [unlike, count % (2, 1), none]))
+        put("plugins/a/commands/ok.md", b"`python3 -I -X utf8 -c 'import os, sys; o = os.path; print(o.realpath(sys.argv[1]))' x`\n")
+        expect("one that prints another word", (said()[0], said()[1][2:]), (1, [unlike, count % (2, 1), none]))
+        put("plugins/a/commands/ok.md", b"`python3 -I -X utf8 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' x`\n")
+        expect("a program that is no path test", (said()[0], said()[1][2:]), (0, [count % (1, 0), none]))
         os.remove(os.path.join(tmp, SECTION))
         put("plugins/a/commands/ok.md", b"python3 -I -X utf8 -c 'import json'\n")
         where = ["plugins/a/%s" % n for n in ("README.md", "agents/a.md", "commands/deep/c.md", "docs/d.md", "hooks/h.sh",

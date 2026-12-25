@@ -23,6 +23,7 @@ You do, by typing it, whenever your style guide changes; it is typed-only. The t
 ## What it needs
 
 - **A source.** With no `--source` or `--from` and no `source.yml`, it asks where your rules come from — it never guesses a URL — and offers to save your answer as `source.yml`, so the next refresh needs no arguments.
+- **The overlay in place, or a link that is yours.** Where `.prose-style/` in the repository, or `rules/` in it, is a symbolic link, the run says where it leads before it reads or writes anything there, and asks whether the link is yours; under `--dry-run` it ends there.
 - **An overlay directory to write**, the first that resolves of `--rules <path>`, `<repo-root>/.prose-style/rules/` and `$PROSE_STYLE_PATH`. Where none exists yet, it names the directory it would create — by default `.prose-style/rules/` at the repository's top level — and asks before creating it.
 
 ## The `source.yml` file

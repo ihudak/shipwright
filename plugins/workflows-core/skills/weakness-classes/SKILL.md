@@ -65,7 +65,7 @@ fi
 
 The skill's result is one line — the one line the call printed, or the argument rule's refusal — and you print it, verbatim, as your last line.
 
-- **A path**, where the script exited 0 and its file holds a JSON object: the file's absolute path, holding §7.4's object for `classes` or §7.5's for `across`. Hand it on, or read its fields. The file is never edited and never removed.
+- **A path**, where the script exited 0 and its file holds a JSON object: the file's absolute path, holding §7.4's object for `classes` or §7.5's for `across`. Hand it on, or read its fields; one longer than a single Read returns is read in parts, and a part is never taken for a file that holds no JSON object. The file is never edited and never removed.
 - **A line beginning `weakness-classes: not run (`**, on every other outcome, the argument rule's refusals included, and you print no path. The call's `EXIT` trap removes the file it made wherever its subshell ends, a SIGTERM, SIGINT or SIGHUP to the call included; a SIGKILL can leave the file, and no path is printed either way. This line is the skill's error that a caller's report line quotes. The script's stderr is printed only where it is, whole, one of the script's own lines — the closed list in the block's `case`; anything else the script wrote — a traceback, a warning, a second line — is never printed. An exit other than 0 is a failure whatever its stdout held, and so is an exit 0 whose file is empty or holds no JSON object.
 
 Where the call prints nothing — the harness stopped it at its timeout — print `weakness-classes: not run (the call did not finish)`, and no path.

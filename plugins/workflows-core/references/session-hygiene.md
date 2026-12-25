@@ -83,7 +83,7 @@ command rather than writing one.
    `printenv CLAUDE_CODE_SESSION_ID | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9' | cut -c1-8` prints,
    or, where that prints fewer than eight characters, what
    `python3 -I -X utf8 -c 'import secrets;print(secrets.token_hex(4))'` prints. The file is **created, never
-   overwritten**: test the name with `test ! -e '<path>'` immediately before the write, or write it
+   overwritten**: test the name with `test ! -e '<path>' && test ! -L '<path>'` immediately before the write, or write it
    through a shell redirect under `set -o noclobber`; a name that already stands is a failed write,
    which writes nothing and removes nothing, and is reported with a line of its own, never tier 3's,
    whose remedy does not apply to it:

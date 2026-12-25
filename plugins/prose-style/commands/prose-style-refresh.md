@@ -48,6 +48,14 @@ If none exists yet, tell the user which path you would create — default
 `<repo-root>/.prose-style/rules/` — and ask for confirmation before creating it. Do not
 create a directory tree unasked. Under `--dry-run`, name the path and go on, asking nothing.
 
+**Where the second is taken and `.prose-style`, or `rules` in it, is a symbolic link** — `test -L` succeeds
+on `'<repo-root>/.prose-style'` or on `'<repo-root>/.prose-style/rules'`, whether or not anything stands
+behind it — say where it leads, as
+`python3 -I -X utf8 -c 'import os, sys; print(ascii(os.path.realpath(sys.argv[1])))' '<repo-root>/.prose-style/rules'`
+prints, before anything there is read or written, since whoever can commit to the repository chose that
+place. Then ask, `choices: ["Stop (Recommended)", "Go on — the link is mine"]`. *Stop* ends the run with
+nothing read there and nothing written. Under `--dry-run`, say where it leads and end the run, asking nothing.
+
 **The shipped baseline at `<baseline>` is never a write target.**
 It is the vendor-neutral fallback, it is reinstalled with the plugin, and anything
 written there is lost on the next update. Refuse a `--rules` path that resolves inside

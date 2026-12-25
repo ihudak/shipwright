@@ -30,11 +30,13 @@ documentation does not inform that decision.
 3. **Validity gate — ON only when all hold** (else `OFF` with a one-line reason):
    - `docs_root` is non-empty,
    - it is an existing, readable directory (`test -d "$docs_root" && test -r "$docs_root"`),
-   - it contains at least one markdown file
-     (`find "$docs_root" -type f -name '*.md' -print -quit` is non-empty).
+   - it contains at least one markdown page, a `.md`, `.mdx` or `.markdown` file outside any
+     `node_modules/`
+     (`find -H "$docs_root" -name node_modules -prune -o -type f \( -name '*.md' -o -name '*.mdx' -o -name '*.markdown' \) -print -quit`
+     is non-empty; `-H`, since `find` does not enter a root that is itself a symbolic link without it).
    On a host where `/workspace/docs` is absent, the gate fails → `OFF` → the run
    behaves exactly as it does without docs grounding.
-3.5. **Index state — qmd only.** Skip entirely when `command -v qmd` fails: `retrieval: fallback`, silent, exactly as it does without this step. Otherwise probe with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 10 qmd status` and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 10 qmd collection list` (`workflows-core:bounded-run`). **If either probe fails or times out, treat that exactly as `qmd` absent** — `retrieval: fallback`, silent, no prompt — which mirrors `docs-grounder`'s rung 3 so the command and the agent degrade identically instead of disagreeing about the same broken install. Apply **Shadow detection** below before selecting a coverage branch: a shadowing project-local index means `retrieval: fallback`, no build or refresh, with the shadow clause in the plan-approval line. Otherwise take one branch according to whether a collection covers `docs_root`.
+3.5. **Index state — qmd only.** Skip entirely when `command -v qmd` fails: `retrieval: fallback`, silent, exactly as it does without this step. Otherwise probe with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 10 qmd status` and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 10 qmd collection list` (`workflows-core:bounded-run`). **A collection covers `docs_root`** where the `Path:` that `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 10 qmd collection show '<name>'` prints for it is `docs_root` or a folder above it, the symbolic links in both resolved; `collection list` prints each collection's name and no folder, so ask for each name it lists. **If any of these probes fails or times out, treat that exactly as `qmd` absent** — `retrieval: fallback`, silent, no prompt — which mirrors `docs-grounder`'s rung 3 so the command and the agent degrade identically instead of disagreeing about the same broken install. Apply **Shadow detection** below before selecting a coverage branch: a shadowing project-local index means `retrieval: fallback`, no build or refresh, with the shadow clause in the plan-approval line. Otherwise take one branch according to whether a collection covers `docs_root`.
 
    **Global vector counts do not prove coverage of this root.** A positive `Vectors:` count from `qmd status` can belong entirely to unrelated collections. Successful probes that find no collection covering `docs_root` therefore take the no-collection branch even when the global count is positive. These probes alone establish neither orphaned documents nor a corrupt registry: do not diagnose either, recommend registry repair, or suppress the build choice on that evidence. No direct SQLite inspection or repair belongs to this procedure.
 
@@ -56,7 +58,9 @@ documentation does not inform that decision.
              "Turn docs grounding off for this run"]
    ```
 
-   **No collection covers `docs_root`** → prompt once, at plan approval, before any of the run's real work. `<N>` is `find "$docs_root" -type f -name '*.md' | wc -l`:
+   On "Finish", run `qmd update` as a background task of the Bash tool, as the build below. **An update that fails otherwise than by its cap, there or here, asks nothing**: go on with the index as it is, with the plan-approval line's *index refresh failed* clause.
+
+   **No collection covers `docs_root`** → prompt once, at plan approval, before any of the run's real work. `<N>` is what step 3's `find` counts, `-print | wc -l` in place of `-print -quit`:
 
    ```
    choices: ["Build the docs index now — one-time, <N> markdown files, downloads a ~1.3 GB model on first use (Recommended — every later run is faster and better grounded)",
@@ -64,7 +68,7 @@ documentation does not inform that decision.
              "Turn docs grounding off for this run"]
    ```
 
-   On "Build": `qmd collection add '<docs_root>' --name docs` then `qmd embed`, **uncapped** — killing a consented build wastes the work it has already done — reporting elapsed time on completion. The prompt disappears permanently once the index exists.
+   On "Build": `qmd collection add '<docs_root>' --name docs --mask '**/*.{md,mdx,markdown}'` then `qmd embed`, **uncapped** — killing a consented build wastes the work it has already done — reporting elapsed time on completion. The mask names every kind of page step 3 counts, since `qmd` takes `**/*.md` alone without one. **Run each as a background task of the Bash tool** (`run_in_background`), which has no time limit: a call in the foreground is ended after two minutes, or after ten at the most it can be given. Start `qmd embed` once the first is reported ended, and go on once the second is. **Where either exits other than 0**, ask nothing again: probe afresh, take the rung the index now supports, and print the plan-approval form for what was found — no collection, no embeddings, or part of the corpus embedded — with the call that failed. The prompt disappears permanently once the index exists.
 
    **Index building NEVER happens inside `docs-grounder`.** An agent cannot ask, so an agent told to self-heal has only two options: burn many minutes silently, or abort on its own judgment. This step exists because the orchestrator can ask.
    **Embedding coverage is a proportion, not a boolean.** `qmd status` reports both a document count and a vector count, so the `qmd-vector` rung is selected on *partial* coverage exactly as on full — and a collection that is, say, two-thirds embedded returns low-relevance noise from `qmd vsearch` for most queries while the digest in fact comes from lexical `qmd search`. Reporting full semantic retrieval while delivering little of it is the defect, not the degradation itself. When the index has embeddings but fewer than the document count, keep `retrieval: qmd-vector` — vector search does work for the embedded slice — and append the partial-coverage clause to the plan-approval line, naming both numbers.
@@ -83,10 +87,11 @@ When `resolve-docs-grounding` returns, surface one line in the command's plan/ap
 docs grounding: ON <root> (retrieval: qmd-vector)
 docs grounding: ON <root> (retrieval: qmd-lexical — index has no embeddings)
 docs grounding: ON <root> (retrieval: qmd-vector; index refresh exceeded 60s — some pages may be stale)
+docs grounding: ON <root> (retrieval: qmd-vector; index refresh failed — some pages may be stale)
 docs grounding: ON <root> (retrieval: qmd-vector; docs checkout <N> days old — refresh on the host)
 docs grounding: ON <root> (retrieval: fallback — qmd absent)
 docs grounding: ON <root> (retrieval: fallback — probe failed: <which call, exit or timeout>)
-docs grounding: ON <root> (retrieval: fallback — no collection covers this docs root; build once: qmd collection add '<root>' --name docs && qmd embed)
+docs grounding: ON <root> (retrieval: fallback — no collection covers this docs root; build once: qmd collection add '<root>' --name docs --mask '**/*.{md,mdx,markdown}' && qmd embed)
 docs grounding: ON <root> (retrieval: fallback — the index holds <D> documents but no collections; a rebuild may duplicate them — check `qmd status` first)
 docs grounding: ON <root> (retrieval: qmd-vector; index <M> of <N> documents embedded — vector search covers only part of the corpus)
 docs grounding: ON <root> (retrieval: fallback — a project-local .qmd index in <cwd> is shadowing the user-scope one; run from another directory or remove it)
@@ -97,7 +102,7 @@ Choose the fallback form by the observed cause: a failed probe establishes no co
 
 **Docs-checkout staleness.** A fresh index over a stale checkout still grounds on stale docs, and a read-only docs mount cannot be pulled from inside the container. One pure read — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$docs_root" log -1 --format=%cI 2>/dev/null` (`workflows-core:read-only-repos` §9), skipped silently where it exits other than 0, as when the root is not a git checkout — appends the clause when the newest commit is more than **14 days** old. That threshold is shared with `${CLAUDE_PLUGIN_ROOT}/references/read-only-repos.md` §5, so the two move together.
 
-**Shadow detection.** `qmd status` prints `Index: <path>` as its first line, which step 3.5 already parses. When that path is not the user-scope `~/.cache/qmd/index.sqlite`, a project-local `.qmd` index in the current directory is shadowing it — name that cause rather than reporting a generic miss. A `qmd init` run by hand in a working repo silently disables docs grounding, and the failure is otherwise indistinguishable from never having built an index.
+**Shadow detection.** `qmd status` prints a line `Index: <path>`, which step 3.5 already parses. When that path is not the user-scope `~/.cache/qmd/index.sqlite`, a project-local `.qmd` index in the current directory is shadowing it — name that cause rather than reporting a generic miss. A `qmd init` run by hand in a working repo silently disables docs grounding, and the failure is otherwise indistinguishable from never having built an index.
 
 ## Dispatch — `dispatch-docs-grounder`
 
@@ -132,8 +137,8 @@ by version with `--attach scratch/<prefix>-docs-grounder/docs-version.txt`, writ
 `dispatch` call:
 - a line `commit <sha>`, `<sha>` being what `git -C '<docs_root>' rev-parse HEAD` prints, where it
   prints one and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<docs_root>' changes -- .` prints nothing and
-  exits 0; otherwise a line `files`, then the blob of each markdown file under the root, from
-  `(builtin cd '<docs_root>' && find . -type f -name '*.md' -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done)`;
+  exits 0; otherwise a line `files`, then the blob of each markdown page under the root, from
+  `(builtin cd '<docs_root>' && find . -name node_modules -prune -o -type f \( -name '*.md' -o -name '*.mdx' -o -name '*.markdown' \) -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done)`;
 - then a line `index <retrieval> <documents> <vectors>`: the `retrieval` step 4 returned, and the
   document and vector counts step 3.5's `qmd status` printed, `none` for each it did not print.
 

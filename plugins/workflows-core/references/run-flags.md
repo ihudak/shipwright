@@ -163,6 +163,26 @@ be anyone's who can commit to it, and points at any file of the user's it likes.
 one whose file could not be written, name the link by its own path, and say that the file itself has to
 stand in its place (`references/read-only-repos.md` §10, which this rule does not need loaded).
 
+**Nor does a run read or write a file through a symbolic link in the specs repository, a documentation
+repository or an architecture repository.** Before it first reads a file there for what it writes, shows
+or sends, or names a file or a folder there to an agent, and before it, or an agent at a path the run
+knows, first writes one, it makes this test, save on the repository's top itself, which needs none, several paths
+to one Bash call where there are several:
+
+```bash
+python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' '<top>' '<path>'
+```
+
+`<top>` is `"$SPECS_PATH"`, or the other repository's top level; a link at or above it is the user's own
+and passes. Left out are a tree that is no git repository, a file read at a commit, one a script of the
+plugin reads or writes, and one for which the command's own text has a test of links. Exit 0: go on. Otherwise it prints
+`stopped at '<name>'`, the first link: where a file or a folder stands at the path, the exception above
+decides, on the one `python3 -I -X utf8 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' '<path>'`
+prints; for a file to write where nothing stands, not a link either (`test -L` fails on it), it decides on
+the file's folder, or, where that does not stand yet, on the nearest folder above it that does, and the
+file is written, staged and named at that folder's own path; where it does not let the run go on, a file to write is not written, as above, and a file to read counts as one that could
+not be read, never as one that is absent, and is named so.
+
 **A file that a process outliving the session goes on writing is not this run's temporary file**,
 and keeps the system's temporary directory: the scratchpad is the session's own, and the file must
 still be there for the run that ends that process. A server's log is the case — the call that

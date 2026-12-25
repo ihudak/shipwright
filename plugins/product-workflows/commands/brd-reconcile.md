@@ -229,7 +229,7 @@ Anything else in that difference — an edit by hand, another session's write, w
    **Load the question rules.** Load `escalation-rules core` now, with `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`, before this run asks the user anything: every question it asks follows them — two to four options, presented verbatim with the `(Recommended)` marker where one is recommended, and a selection that carries no text.
 
    Parse the first token that is neither a flag, nor a flag's value, nor an `@` token (an `@<path>` address, below, or step 2's review file) — `--sent` consumes the token after it (step 2), `--free-text` and `--contract` consume none, and a value skipped as "non-flag" would be read as the key; read it with `read-key`
-   (`workflows-core:addressing` §1), which also takes the key behind a typed folder prefix or a folder's whole name, and carries the bare key from then on. On `needs-tree` (`$SPECS_PATH` unset), take step 3's `$SPECS_PATH` stop now — answered with a path, read the token again from the top of this step. On `misnamed` — a token naming a folder whose path holds a name outside `workflows-core:addressing` §2's class — take that reference's §3 `ADDRESS_FOLDER_NAME` stop now, as its §1 says, never the key stop below. If absent — with no `@<path>` address (below) either — or invalid, stop:
+   (`workflows-core:addressing` §1), which also takes the key behind a typed folder prefix or a folder's whole name, and carries the bare key from then on. On `needs-tree` (`$SPECS_PATH` unset), take step 3's `$SPECS_PATH` stop now — answered with a path, read the token again from the top of this step. On `misnamed` — a token naming a folder whose path holds a name outside `workflows-core:addressing` §2's class — take that reference's §3 `ADDRESS_FOLDER_NAME` stop now, as its §1 says, never the key stop below. On `ambiguous` — two folders bear the whole name typed — take that reference's §3 stop of that name, naming every match. If absent — with no `@<path>` address (below) either — or invalid, stop:
    `BRD_RECONCILE_NEEDS_KEY: /brd-reconcile needs a BRD key (shape ^[A-Z][A-Z0-9_]*(-\d+)+$) — re-run '/product-workflows:brd-reconcile <KEY>', adding @<review-file> where the review came back as a file.`
    Where that token stands behind an `@` token, add `'<token>' was read as the key: a path that holds a space goes in quotes, @"<path>".`
    Given `--contract` (step 2), the re-run it names is `'/product-workflows:brd-reconcile <KEY> --contract'` in place of that sentence's, adding `@<contract-answer record>` where a stopped contract-mode run left one to finish.
@@ -286,6 +286,13 @@ Anything else in that difference — an edit by hand, another session's write, w
    `[SR#n]` on file a candidate there can answer only such an `[AS#n]`, a requirement this slice
    claims or a requirement the package left out — any other comes back `unmatched` and goes to a
    human rather than being frozen (*Confirm every candidate*).
+
+   **A `--sent` path, or a review that lies outside `$SPECS_PATH`, that leads through a linked folder is shown, never stopped on**: a
+   `Downloads` that lies on another disk is one, and so can a folder be that somebody sent. For each such
+   path this run was given, before anything is read, this prints where it really lies, or nothing where that is the path itself:
+   `python3 -I -X utf8 -c 'import os, sys; p = os.path.abspath(sys.argv[1]); r = os.path.realpath(p); print(ascii(r)) if r != p else None' '<the path>'`.
+   Where it prints a path, print, there and once more right before the question of the *Canonicalise the returned review*
+   phase's handoff: `<the path as given> leads through a symbolic link: what this run reads and copies lies at <the path it printed>. Where that is not what the customer sent, or you sent them, end the run here.`
 
    **`--contract` (optional, boolean).** Contract mode (*Contract mode*, below): the run records answers the customer already gave in a contract document, and reads no returned review, so neither step 6a's search for a committed review nor this step's `BRD_RECONCILE_NEEDS_REVIEW` applies. It takes no `--sent` and no `--free-text`, each of which is about a returned review; given with either, stop before anything is read:
    `BRD_RECONCILE_CONTRACT_FLAGS: --contract records answers from a contract document and reads no returned review, so it takes no --sent and no --free-text — re-run '/product-workflows:brd-reconcile <KEY> --contract', or reconcile the returned review without --contract.`
@@ -385,7 +392,7 @@ Anything else in that difference — an edit by hand, another session's write, w
     where its `brd-link.md` names no `parent:`, stop with `BRD_RECONCILE_BRD_LINK_NO_PARENT`, its
     condition, message and remedy read in `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md`
     §5.3, never from memory, `<re-run>` being `/product-workflows:brd-reconcile <BRD-KEY>` with the other arguments this run was given.
-**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: brd`, the prefix of its first handoff; a stop it makes ends the run here. A dependent BRD under another root folder is checked by the cross-BRD write guard, before anything is written into it.
+**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: brd`, the prefix of its first handoff; a stop it makes ends the run here. **Where it asks its question, print first, on a line of its own:** `This run reads a customer package, a grounding file, an interview record, a register or a ledger that <branch> holds for the first time only once it is on <default>. Where <branch> holds one, answer Stop and merge its pull request first: after the switch this run would stop at its gate.`, `<branch>` the branch the question names. A dependent BRD under another root folder is checked by the cross-BRD write guard, before anything is written into it.
 
 6. **Gate the sent package on main — unless `--sent` supplied one.**
 
@@ -4377,7 +4384,7 @@ reports, then **`status: done` last**:
   listing of <Q>'s folders` (§2, *A folder refused by its name*);
 - `link <n> <Q>` — a symbolic link, which it follows nowhere: `entry <n> of the checkout's listing of
   <Q>'s symbolic links`, `<n>` its place among the lines
-  `(cd "$SPECS_PATH" && find './<Q>' -mindepth 1 -maxdepth 1 -type l -print0) 2>/dev/null | LC_ALL=C sort -z | tr '\n\0' '?\n'` prints, counted as §2 counts the other two;
+  `(builtin cd "$SPECS_PATH" >/dev/null && find './<Q>' -mindepth 1 -maxdepth 1 -type l -print0) 2>/dev/null | LC_ALL=C sort -z | tr '\n\0' '?\n'` prints, counted as §2 counts the other two;
 - `unreadable <Q>` — a folder it could not list.
 
 `<Q>` is each time a folder's path relative to `$SPECS_PATH`: in the class whole, or, under a

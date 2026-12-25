@@ -168,7 +168,8 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   request, would have the run read and commit whatever file of yours it points to, and your customer can read that repository. So
   the run stops with `BRD_RECONCILE_REVIEW_NOT_A_FILE` before it reads anything: ask the customer for the file itself, or, where
   you made the link, give the path it points to. The same holds for `--sent` material: a link among it, at any depth, stops the run with
-  `BRD_RECONCILE_SENT_HOLDS_LINK`, naming each one. Where a folder the copies go into is a link, the run stops with
+  `BRD_RECONCILE_SENT_HOLDS_LINK`, naming each one. A folder on the way to either may be a link, a `Downloads` on another disk, say: the run
+  goes on, and prints where the file really lies before it reads it and again before it asks to commit it. Where a folder the copies go into is a link, the run stops with
   `BRD_RECONCILE_WRITE_LINK` and copies nothing.
 - **What else a committed review's pull request changed.** Where the review came in by the
   customer's pull request, the run lists anything else that pull request changed in the slice's

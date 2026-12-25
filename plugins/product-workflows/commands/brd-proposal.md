@@ -89,7 +89,7 @@ not work: a flag is a token, so `--redo` would arrive as the address.
 
 2. **Resolve the address.** Resolve the single positional `<ADDRESS>` — a `<KEY>`, or an `@<path>`
    naming a folder — with `resolve-address` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3).
-   A token `read-key` finds `misnamed` takes `workflows-core:addressing` §3's `ADDRESS_FOLDER_NAME` stop, as its §1 says, never the stop below. A token `read-key` (§1) finds `invalid` stops with
+   A token `read-key` finds `misnamed` or `ambiguous` takes `workflows-core:addressing` §3's stop of that name, as its §1 says, never the stop below. A token `read-key` (§1) finds `invalid` stops with
    `BRD_PROPOSAL_NEEDS_KEY: /brd-proposal needs an address (^[A-Z][A-Z0-9_]*(-\d+)+$, e.g. ACME-1234) — re-run '/product-workflows:brd-proposal <ADDRESS>'.`
    A key is validated for shape only and checked against nothing (§1) — it names a folder in `$SPECS_PATH`; a whole folder name is matched against that tree's folder names.
    `status: absent` → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <KEY>`, the key `read-key` read, and no `--started`, since this stop comes before the run's start — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `BRD_PROPOSAL_NOT_FOUND: <KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <KEY> meanwhile.` Where it found none, or on an `@<path>` address, stop with
@@ -327,7 +327,7 @@ Any other failure — any non-zero exit — stops the run with `BRD_PROPOSAL_REC
 Phase 5's `land` and `record` settle the walk's two sets again, at the commit they read, for a
 default branch that moved while the run asked.
 
-**First, a symbolic link where this run writes.** Where `test -L` succeeds on `proposal.md`, `proposal-brief.md` or `revisions` in the resolved folder, or, where no profile stands (`test -e` fails on it), on `$SPECS_PATH/.dev-workflows` or `$SPECS_PATH/.dev-workflows/proposal-profile.yml`, stop here, before anything more is asked, with `BRD_PROPOSAL_RECORD_FAILED`, below, its cause `<that path, below SPECS_PATH> is a symbolic link, and git keeps a link and never what it points to: put the file or the folder itself in its place`. Nothing is removed, and nothing is written through it.
+**First, a symbolic link where this run writes or where the profile stands.** Where `test -L` succeeds on `proposal.md`, `proposal-brief.md` or `revisions` in the resolved folder, or on `$SPECS_PATH/.dev-workflows` or `$SPECS_PATH/.dev-workflows/proposal-profile.yml`, whether or not anything stands behind it, stop here, before anything more is asked, with `BRD_PROPOSAL_RECORD_FAILED`, below, its cause `<that path, below SPECS_PATH> is a symbolic link, and git keeps a link and never what it points to: put the file or the folder itself in its place`. Nothing is removed, and nothing is read or written through it.
 
 **Bring in the proposal profile, where this checkout holds none.** The runs that priced the slices wrote
 it, and a second grill would write a second file that conflicts with it; and each `check` below reads the

@@ -110,8 +110,8 @@ elsewhere names it, by specs, that repository's host/slug, or its path where it 
 repository's; a repository renamed on its host is another by its new name. --key takes the records of that unit and of
 every unit under it, and the open ones above it. skipped holds {"path", "reason"} for each record that cannot be read,
 whose checkout is not here (gone is true then), or whose default branch neither the checkout's origin/HEAD nor origin
-itself names (fix is the command that sets it). A fork's pull request is never taken for the branch's own. The specs
-repository is fetched whether or not a record is of it: specs_offline is true where that failed, and null where there is
+itself names, or only, in the specs repository, by a name that cannot be it (_default_name); fix is what to do about it. A
+fork's pull request is never taken for the branch's own. The specs repository is fetched whether or not a record is of it: specs_offline is true where that failed, and null where there is
 none, or none with an origin. session_pr is its session branch's open pull request where session-branch mode is on.
 
 Where no record of the run's own can be checked, the items are the merged branches of three known sets instead, in the
@@ -396,7 +396,11 @@ _OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _PR_URL = re.compile(r"https?://([A-Za-z0-9.-]+)(?::[0-9]+)?/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/([0-9]+)\Z")
 _BLOCK = re.compile(r"## ([0-9]{4}-[0-9]{2}-[0-9]{2}) \u2014 (/implement|/fix)\b")  # implementation-format §1
 _FIELD = re.compile(r"(- |\s+)([a-z]+):\s*(.*?)(?:\s+#.*)?\s*$")
-NO_DEFAULT = "run git -C %s remote set-head origin -a"
+# What sets origin/HEAD, and works in a clone of one branch too, where set-head alone finds no such ref. The fetch opens as FETCH
+# does, so that it moves no local branch and drops no ref whatever the user configured.
+NO_DEFAULT = "run git -C {0} fetch --refmap= --no-prune origin '+refs/heads/*:refs/remotes/origin/*' && git -C {0} remote " \
+    "set-head origin -a, or, where origin names none, end that with the branch's own name in place of -a"
+HANDED = "give origin another default branch where it is hosted, such as main, pushed first where origin has none"
 DOCS_PROFILE = os.path.join(".dev-workflows", "docs-profile.yml")
 
 
@@ -405,7 +409,11 @@ class Gone(ValueError):
 
 
 class NoDefault(ValueError):
-    """The default branch of a record's repository cannot be told."""
+    """The default branch of a record's repository cannot be told: why, and fix, what to do about it."""
+
+    def __init__(self, why, fix):
+        super().__init__(why)
+        self.fix = fix
 
 
 def _valid_pr(sg, got, host):
@@ -547,16 +555,41 @@ def _as_default(sg, root, name):
     return {"default": name, "default_ref": "origin/" + name}
 
 
-def _default(sg, root):
-    """_as_default of the branch origin/HEAD names here, or else of the one origin itself names; None where neither gives
-    one. Never resolve_default's further guesses: a main left beside the real default, or the branch HEAD stands on,
-    would show a pull request as merged that is not. A repository with no origin has no pull request, so there they do:
-    only a specs repository is asked for its default then, to be read."""
+def _default_name(sg, root, said, heads, specs):
+    """The name of <root>'s default branch: the one origin/HEAD gives here, where origin has it by <heads> (_heads) or did not
+    answer, or else <said>, the one origin itself gives; None where neither does. In the specs repository (<specs>) it is
+    specs-git.py's word whether such a name can be the default one (_may_be_default): a host makes the first branch pushed into
+    an empty repository that, a handoff's too, and what merges into it has not landed. Where a name was given that cannot be,
+    main stands in for it, or else master, where origin has it, as in resolve_default, so that both work from one branch. With
+    no name given nothing does: a main left beside the real default would show a pull request as merged that is not."""
+    here = sg._origin_head(root)
+    given = [name for name in (here if heads is None or here in heads else None, said) if name]
+    if not specs:
+        return next(iter(given), None)
+    there = lambda name: name in heads if heads is not None else sg.sb.rev(root, "refs/remotes/origin/" + name)
+    return next(filter(sg._may_be_default, given), None) or next(filter(there, ("main", "master") if given else ()), None)
+
+
+def _untold(sg, root, said, specs):
+    """The NoDefault of <root>, whose origin names the branch <said>, or None where it did not say."""
+    if specs and sg.safe_branch(said) and not sg._may_be_default(said):
+        return NoDefault("origin's default branch is %s, a name that only a handoff's branch should have, so nothing on it counts "
+                         "as merged" % said, HANDED)
+    return NoDefault("its default branch cannot be told", NO_DEFAULT.format(shlex.quote(root)))
+
+
+def _default(sg, root, specs=True):
+    """_as_default of the branch _default_name gives, origin being asked where origin/HEAD gives none that can be it; None where there
+    is none. Never resolve_default's further guesses, which its docstring has. A repository with no origin has no pull request,
+    so there they do: only a specs repository is asked for its default then, to be read."""
     if sg.sb.git(root, "remote", "get-url", "origin", check=False).returncode != 0:
         own = sg.resolve_default(root, False)
         return {field: own[field] for field in ("default", "default_ref")} \
             if own["remote"] == "none" and sg.safe_branch(own["default"]) and sg.sb.rev(root, own["default_ref"]) else None
-    return _as_default(sg, root, sg._origin_head(root) or _heads(sg, root)[0])
+    here = sg._origin_head(root)
+    if here and (not specs or sg._may_be_default(here)):
+        return _as_default(sg, root, here)
+    return _as_default(sg, root, _default_name(sg, root, *_heads(sg, root)[:2], specs))
 
 
 def _reached(sg, root, item):
@@ -595,12 +628,10 @@ def _replaced(sg, root, head, merged):
 
 
 def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
-    """<rec> as an item of check's; ValueError where there is none. <at> is the repository's _default, <heads> origin's
+    """<rec> as an item of check's; ValueError where there is none. <at> is the repository's _as_default, <heads> origin's
     branches, None where it did not say, and <ask>(branch, number, passed) its _pull_request. On a GitLab, <requests> are
     its merge requests, {number: commit}, and <link>(number) one's address."""
     root, branch = rec["repo_path"], rec["branch"]
-    if at is None:
-        raise NoDefault("its default branch cannot be told")
     if branch == at["default"]:
         raise ValueError("it is the default branch")
     if rec["kind"] == "specs" and branch.startswith("session/"):
@@ -750,7 +781,7 @@ def _check_all(sg, recs, silent, specs=None):
     def skipped(rec, e):
         return dict({"path": rec["path"], "reason": "%s in %s: %s" % (rec["branch"], rec["repo_path"], _reason(e))},
                     **({"gone": True, "branch": rec["branch"], "repo_path": rec["repo_path"]} if isinstance(e, Gone) else
-                       {"fix": NO_DEFAULT % shlex.quote(rec["repo_path"])} if isinstance(e, NoDefault) else {}))
+                       {"fix": e.fix} if isinstance(e, NoDefault) else {}))
 
     for n, rec in enumerate(recs):
         try:
@@ -784,9 +815,9 @@ def _check_all(sg, recs, silent, specs=None):
         silent.update({name: "gitlab"} if gitlab and gitlab["sure"] else {})
         said, heads, requests = _heads(sg, root, gitlab is not None)
         offline[name], there[name] = heads is None, heads
+        specs_too = name == ours or any(rec["kind"] == "specs" for _, rec in members)
         try:
-            default = sg._origin_head(root)
-            default = said if default is None or heads is not None and default not in heads else default
+            default = _default_name(sg, root, said, heads, specs_too)
             if heads:
                 offline[name] = not _refresh(sg, root, heads, default, [rec["branch"] for _, rec in members],
                                              name == ours)
@@ -795,6 +826,8 @@ def _check_all(sg, recs, silent, specs=None):
             pass
         for n, rec in members:
             try:
+                if at is None:
+                    raise _untold(sg, rec["repo_path"], said, specs_too)
                 out[n] = _item(sg, rec, at, offline[name], heads, ask, requests, lambda n: _fo()._page(gitlab, n))
                 if out[n]["state"] in ("none", "merged-elsewhere"):
                     out[n]["lacks"] = _lacks(sg, out[n])
@@ -996,7 +1029,7 @@ def _candidates(sg, specs, cwd, key):
         if where and where[0] != specs_top:
             branch = _head(sg, where[0])
             # A default that cannot be told is _item's to report, after the fetch, which can bring its ref here.
-            if branch and branch != (_default(sg, where[0]) or {"default": None})["default"]:
+            if branch and branch != (_default(sg, where[0], False) or {"default": None})["default"]:
                 add(where, branch, kind)
     return list(found.values()), unread, here
 
@@ -1030,7 +1063,7 @@ def _specs_top(sg, path):
 # What one run knows, kept in a file of its own between its calls, which after_merge_report.py puts in words. items,
 # skipped and elsewhere are check's; looked is _looked's; settled and cleanup are settle's.
 EMPTY = {"key": None, "fallback": False, "here": None, "recorded": False, "items": [], "skipped": [], "elsewhere": [],
-         "specs": {"path": None, "why": "$SPECS_PATH is not set", "default": None, "ref": None}, "specs_offline": None,
+         "specs": {"path": None, "why": "$SPECS_PATH is not set", "fix": None, "default": None, "ref": None}, "specs_offline": None,
          "session_pr": None, "looked": {"checks": {}, "failed": {}, "repos": {}, "folders": {}}, "settled": None,
          "cleanup": None}
 
@@ -1101,10 +1134,14 @@ def cmd_check(args):
         keys = {i["key"] for i in items if i["key"] and _whose(i)} | ({key} if key else set())
         folders, nowhere = _unit_folders(sg, specs, keys) if specs else {}, {"folder": None, "unit_folder": None}
         items = [dict(i, **(folders if _whose(i) else {}).get(i["key"], nowhere)) for i in items]
-        at = _default(sg, specs) if specs else None
+        at, untold = _default(sg, specs) if specs else None, None
+        if specs and not at and sg.sb.git(specs, "remote", "get-url", "origin", check=False).returncode == 0:
+            untold = _untold(sg, specs, _heads(sg, specs)[0], True)
+            why = "the specs repository: " + str(untold)
         plan = dict(EMPTY, key=key, fallback=fallback, here=here, recorded=bool(recs or skipped), items=items, skipped=skipped + more,
                     elsewhere=list(elsewhere.values()), specs_offline=offline,
-                    specs={"path": specs, "why": why, "default": at and at["default"], "ref": at and at["default_ref"]},
+                    specs={"path": specs, "why": why, "fix": untold and untold.fix, "default": at and at["default"],
+                           "ref": at and at["default_ref"]},
                     session_pr=_session_pr(sg, specs, silent) if specs else None)
         if specs:
             plan["looked"] = _looked(sg, specs, at, heads, items, key, folders.get(key), known)
@@ -2125,7 +2162,8 @@ def _settled(sg, op, plan):
             plan["items"].append(item)
             name = "%s in %s: " % (item["branch"], item["repo_path"])
             common = _checkout_of(sg, item)[1]
-            if sg._origin_head(item["repo_path"]) not in (None, item["default"]):
+            now = sg._origin_head(item["repo_path"])
+            if now not in (None, item["default"]) and (sg._may_be_default(now) or common != specs and item["kind"] != "specs"):
                 raise ValueError("its default branch is another one now")
             _still_recorded(op, item)
             groups.setdefault((os.path.realpath(item["repo_path"]), item["default"]), (common, []))[1].append(item)
@@ -2183,7 +2221,8 @@ def _specs_of(sg, specs, folders):
     origin = sg.owner_repo_of(top)
     at = _default(sg, top)
     if at is None:
-        raise ValueError("its default branch cannot be told: " + NO_DEFAULT % shlex.quote(top))
+        untold = _untold(sg, top, _heads(sg, top)[0], True)
+        raise ValueError("%s: %s" % (untold, untold.fix))
     return top, origin, at, list(dict.fromkeys(folders))
 
 
@@ -3542,7 +3581,7 @@ m._sg()._run_capped = lambda seconds, argv, env: real(seconds, ["false"] if "ls-
     check(of("feat/b") == [("merged-elsewhere", "develop")], "HEAD's branch is never taken for the default")
     for name, say in (("gh's", {}), ("git's", {"fail": True})):
         got = [of(base, deaf, **say) for base in ("main", "develop", "feat/b")]
-        check(all(x == ["run git -C %s remote set-head origin -a" % dev] for x in got),
+        check(all(x == [NO_DEFAULT.format(dev)] for x in got),
               "where origin does not say, the record is skipped, on %s word" % name)
     _git(tmp, dev, "remote", "set-head", "origin", "-a")
     check(of("main", deaf) == [("merged-elsewhere", "develop")],
@@ -3602,6 +3641,124 @@ sb._INERT, sb._PARTIAL = Emptied(), Emptied()
     except AssertionError as e:
         got = str(e)
     _same(got, 3, "what another repository's thread drops in between is no trouble")
+
+
+def group_check_default(tmp):
+    """after-merge.py check: which branch is the default one, where origin/HEAD does not say it or says what cannot be."""
+    _tools(tmp)
+    op, specs, api = _op(), _clone(tmp, "specs"), _clone(tmp, "api")
+    bare, prd, design = os.path.join(tmp, "remote", "acme", "specs.git"), "prd/PRD-12-x", "design/PRD-12-3-y"
+    for branch in (prd, design):
+        _branch(tmp, specs, branch)
+    sets = "%s fetch --refmap= --no-prune origin '+refs/heads/*:refs/remotes/origin/*' && %s remote set-head origin -a"
+    deaf = """
+real = m._sg()._run_capped
+m._sg()._run_capped = lambda seconds, argv, env: real(seconds, ["false"] if "ls-remote" in argv else argv, env)
+"""
+
+    def clone(name, *how):
+        path = os.path.join(tmp, name)
+        _git(tmp, tmp, "clone", "-q", *how, "git@github.com:acme/specs.git", path)
+        _no_records()
+        op.write(_rec(repo_path=path, slug="acme/specs", branch=design, kind="specs", key="PRD-12-3", pr=None))
+        return path
+
+    def of(path, base, patch=None):
+        """(the state, the default) of the design's item, its pull request merged into <base>, else why there is none and what to
+        do; and what Next: says."""
+        _gh_says(tmp, _pr(4, design, base=base, repo="specs"))
+        got = _check(tmp, "--specs", path, patch=patch) if patch else _check(tmp, SPECS_PATH=path)
+        return [(i["state"], i["default"]) for i in got["items"]] or list(dict.fromkeys(
+            (x["reason"].partition(": ")[2], x.get("fix")) for x in got["skipped"])), _ar().report(got)[-1]
+
+    # A clone of one branch holds neither origin/HEAD nor the default branch.
+    one = ("--depth", "1", "--branch", prd)
+    _same(of(clone("one", *one), "main")[0], [("merged", "main")], "a clone of a handoff's branch alone is told by origin which "
+          "its default is, and does not take that branch")
+    path = clone("mute", *one)
+    git = "git -C " + path
+    said, after = of(path, "main", deaf)
+    fix = "run " + sets % (git, git) + ", or, where origin names none, end that with the branch's own name in place of -a"
+    _same(said, [("its default branch cannot be told", fix)], "where origin does not answer, the command that sets it")
+    _same(after, "Next: %s, then run /workflows-core:after-merge again" % fix, "which is the next step")
+    line = (said[0][1] or "").partition("run ")[2].partition(", or,")[0]
+    r = subprocess.run(["sh", "-c", line], env=_env(tmp), capture_output=True, text=True)
+    _same((r.returncode, _out(tmp, path, "symbolic-ref", "-q", "refs/remotes/origin/HEAD")), (0, "refs/remotes/origin/main"), "and "
+          "which works in that clone: " + r.stderr)
+    _same(of(path, "main", deaf)[0], [("merged", "main")], "after which nobody has to be asked")
+
+    # A host makes the first branch that is pushed into an empty repository the default one, a handoff's too. Where main stands
+    # beside it, the run works from main, as specs-git.py's does.
+    _git(tmp, bare, "symbolic-ref", "HEAD", "refs/heads/" + prd)
+    path = clone("beside")
+    _same(of(path, "main")[0], [("merged", "main")], "main stands in for a default branch of a handoff's name")
+    _same(of(path, prd), ([("merged-elsewhere", "main")], "Next: bring %s into main, then run /workflows-core:after-merge again" % prd),
+          "and what merges into that one has not landed")
+    _same(of(path, "main", deaf)[0], [("merged", "main")], "also where origin does not answer")
+    _same([(i["state"], i["default"]) for i in _check(tmp)["items"]], [("merged", "main")],
+          "and where its record alone says that this is the specs repository")
+    _git(tmp, path, "checkout", "-q", design)
+
+    def settle(base):
+        """What the report says of the repository and of the design, and where the checkout stands after."""
+        _gh_says(tmp, _pr(4, design, base=base, repo="specs", headRefOid=_out(tmp, path, "rev-parse", "origin/" + design)))
+        plan = _json(tmp, "check", SPECS_PATH=path)["plan"]
+        got = _json(tmp, "settle", "--plan", plan, SPECS_PATH=path)["report"]
+        os.unlink(plan)
+        return got[2], got[3].partition(" \u2014 ")[0], _out(tmp, path, "branch", "--show-current"), bool(
+            _out(tmp, path, "for-each-ref", "refs/heads/" + design))
+
+    _same(settle(prd), ("specs  ~/beside", "  #4  merged into %s, but its work is not on main yet" % prd, design, True), "so nothing is "
+          "moved or deleted for it")
+    done = lambda name: ("specs  ~/%s \u2014 on main, up to date" % name, "  #4  merged", "main", False)
+    _same(settle("main"), done("beside"), "and what merged into main is cleaned up")
+
+    # With neither main nor master there.
+    main = _out(tmp, bare, "rev-parse", "main")
+    _git(tmp, bare, "update-ref", "-d", "refs/heads/main")
+    path = clone("first")
+    why, way = "origin's default branch is %s, a name that only a handoff's branch should have, so nothing on it counts as merged" % prd, \
+        "give origin another default branch where it is hosted, such as main, pushed first where origin has none"
+    _same(of(path, prd), ([(why, way)], "Next: %s, then run /workflows-core:after-merge again" % way), "without one no default branch "
+          "is known, whatever origin says")
+    _same(of(path, prd, deaf)[0], [("its default branch cannot be told", fix.replace("mute", "first"))], "nor is what origin/HEAD "
+          "said once, where origin does not answer")
+    _same(_call(tmp, "[m._default_name(sg, %r, said, dict.fromkeys(heads), True) for said, heads in ((%r, [%r, 'master', 'main']), (%r, "
+                "['master']), (%r, ['x']), (None, ['main', 'master']))]" % (path, prd, prd, prd, prd)), ["main", "master", None, None],
+          "main stands in, or else master, and neither where no name was given")
+    _no_records()
+    _branch(tmp, api, FEAT)
+    op.write(_rec(repo_path=api, branch=FEAT, pr=None, key="PRD-12-3"))
+    _gh_says(tmp, _pr(3, FEAT))
+    asked = _check(tmp, SPECS_PATH=path)["asks"]
+    _same([(a["ask"], a["text"].split(" \u2014 ")[-1], a["stop"][-1]) for a in asked], [("unseen", "the specs repository: " + why, "Next: "
+          "%s, then run /workflows-core:after-merge again \u2014 nothing was changed" % way)], "and of code that merged, its checks are "
+          "not looked for there")
+    got = _check(tmp, SPECS_PATH=_repo(tmp, "alone"))["specs"]
+    _same((got["default"], got["why"], got["fix"]), (None, None, None), "one with no origin and no commit is asked for none")
+
+    # Put right on the host: the clone goes on naming the old one, which stands on origin still.
+    _git(tmp, bare, "update-ref", "refs/heads/main", main)
+    _git(tmp, bare, "symbolic-ref", "HEAD", "refs/heads/main")
+    _no_records()
+    op.write(_rec(repo_path=path, slug="acme/specs", branch=design, kind="specs", key="PRD-12-3", pr=None))
+    _git(tmp, path, "checkout", "-q", design)
+    _same(settle("main"), done("first"), "once the host is put right, the clean-up goes by origin's word")
+
+    # In a code repository such a name is anybody's.
+    _git(tmp, api, "push", "-q", "origin", "main:refs/heads/design/v2")
+    _git(tmp, os.path.join(tmp, "remote", "acme", "api.git"), "symbolic-ref", "HEAD", "refs/heads/design/v2")
+    _git(tmp, api, "fetch", "-q", "origin")
+    _git(tmp, api, "remote", "set-head", "origin", "design/v2")
+    _no_records()
+    op.write(_rec(repo_path=api, branch=FEAT, pr=None, key=None))
+    _gh_says(tmp, _pr(3, FEAT, base="design/v2"))
+    _same([(i["state"], i["default"]) for i in _check(tmp)["items"]], [("merged", "design/v2")], "a code repository's default branch "
+          "may have any name")
+    _no_records()
+    _git(tmp, api, "checkout", "-qb", "design/v2", "origin/design/v2")
+    got = _check(tmp, "--cwd", tmp, DOCS_PATH=api)
+    _same((got["items"], got["skipped"]), ([], []), "and so may a documentation repository's, which is no candidate then")
 
 
 def group_check_partial(tmp):
@@ -4931,7 +5088,7 @@ def group_check_fallback(tmp):
     _git(tmp, os.path.join(tmp, "remote", "acme", "dev.git"), "symbolic-ref", "HEAD", "refs/heads/nowhere")
     _gh_says(tmp, _pr(30, "docs/page", base="develop", repo="dev"))
     items, got = found("--cwd", tmp, DOCS_PATH=dev)
-    check(items == {} and [x["fix"] for x in got["skipped"]] == ["run git -C %s remote set-head origin -a" % dev],
+    check(items == {} and [x["fix"] for x in got["skipped"]] == [NO_DEFAULT.format(dev)],
           "a checkout whose default cannot be told is named")
 
     landed = os.path.join(tmp, "landed")
@@ -9912,7 +10069,7 @@ m._child = lambda name: [sys.executable, "-c", "import sys; print(sys.argv[1]); 
 
 # Each group_ of this file, the longest first: they run side by side.
 GROUPS = (group_settle_folders, group_settle, group_settle_random, group_report_items, group_report_rest,
-          group_report_next, group_records, group_record, group_skill, group_check, group_check_trouble,
+          group_report_next, group_records, group_record, group_skill, group_check, group_check_trouble, group_check_default,
           group_check_partial, group_check_records, group_check_folders, group_check_specs, group_check_unhosted,
           group_check_reached, group_check_no_pull_request, group_check_reused_name, group_check_replaced, group_gitlab,
           group_check_fallback, group_settle_unread, group_secrets, group_settle_held, group_settle_gone,

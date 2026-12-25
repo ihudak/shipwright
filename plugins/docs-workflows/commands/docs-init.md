@@ -125,6 +125,20 @@ Phase 7.5 dispatches `docs-scaffold-reviewer`, which is already pinned to Opus b
 
    **A scaffold nobody has merged yet stops the run too.** Where a branch of an earlier run is here — step 1's name before any suffix, or one cut beside it — and adds work to `<base>` by `${CLAUDE_PLUGIN_ROOT}/references/docs-workflow/repo-resolution.md` §8's test, a second scaffold would be written beside the first. Stop: `DOCS_INIT_SCAFFOLD_PENDING: <root> has the branch <branch> from an earlier run, and <base> does not hold its work. Merge it, or, where you do not want that scaffold, delete it with git -C '<root>' branch -D '<branch>'; then run /docs-workflows:docs-init again only in the second case.` It takes the stop route, with the way back and any stash named as above. No such test is made where no `<base>` exists.
 
+   **A symbolic link where the scaffold goes stops the run too**, tested on every run, last before the cut: git keeps a link and never what it points to, so nothing written through one would be in the scaffold's commit (`workflows-core:read-only-repos` §10, which this run need not load). `<MAJOR>` is Phase 2 step 2's. Of the pages, only a link with nothing behind it counts, since Phase 3 keeps a page that stands:
+
+   ```bash
+   p='import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)'
+   { for f in mkdocs.yml mkdocs.internal.yml .gitignore .vale.ini requirements-docs.txt site site-internal styles/config/vocabularies/Project/accept.txt .dev-workflows/docs-profile.yml .github/workflows/docs.yml docs/discover docs/get-started docs/guides docs/reference/api docs/integrations docs/administration docs/troubleshooting docs/whats-new/'v<MAJOR>' docs/internal/architecture docs/internal/decisions docs/internal/runbooks docs/_snippets docs/assets docs/stylesheets/extra.css; do
+     python3 -I -X utf8 -c "$p" '<root>' '<root>'/"$f" 2>&1
+   done
+   for f in docs/index.md docs/support.md docs/whats-new/index.md docs/whats-new/deprecations.md; do
+     if [ -L '<root>'/"$f" ] && [ ! -e '<root>'/"$f" ]; then printf "stopped at '%s'\n" "$f"; fi
+   done; } | sort -u
+   ```
+
+   Where it prints nothing, go on. Otherwise each line, `stopped at '<name>'`, names a link: stop with `DOCS_INIT_WRITE_LINK: in <root>, <each name printed> is a symbolic link where the scaffold is written, and nothing is written through one. Put the folder or the file itself in its place, commit that on <base>, then run /docs-workflows:docs-init again.` It takes the stop route, with the way back and any stash named as above. A line that is no `stopped at` is `python3` failing: stop the same way, saying that the scaffold's paths could not be tested, with that line.
+
 **Cancel here ends the run with no file of the scaffold written and no branch of its own cut**: skip Phases 3 through 8 entirely and go straight to Phase 8.5's report, which states plainly that Phase 2.5 was cancelled. What the run did before the Cancel stays: the report's *Target* line says whether this run created and `git init`ed the repository, and whether it made its first, empty commit on `main`; and, after a Cancel at a failed-pull list, the report names a stash this step made, with its restore commands, and a switch onto `<base>` from another `<start>`, with the way back. The emitter tail (Phases 9–11) still runs, so this run's cost and any feedback are still recorded.
 
 ---

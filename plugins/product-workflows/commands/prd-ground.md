@@ -64,7 +64,7 @@ behaviour, not the behaviour.
    **Load the question rules.** Load `escalation-rules core` now, with `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`, before this run asks the user anything: every question it asks follows them — two to four options, presented verbatim with the `(Recommended)` marker where one is recommended, and a selection that carries no text.
 
    Parse the first token that is neither a flag, nor a flag's value, nor an `@<path>` address (below) — `--depends-on`, `--docs`, `--repos`, `--repos-path` and `--from-split` each consume the token after them (step 2), and a value skipped as "non-flag" would be read as the key; read it with `read-key`
-   (`workflows-core:addressing` §1), which also takes the key behind a typed folder prefix or a folder's whole name, and carries the bare key from then on. On `needs-tree` (`$SPECS_PATH` unset), take step 3's `$SPECS_PATH` stop now — answered with a path, read the token again from the top of this step. On `misnamed` — a token naming a folder whose path holds a name outside `workflows-core:addressing` §2's class — take that reference's §3 `ADDRESS_FOLDER_NAME` stop now, as its §1 says, never the key stop below. If absent — with no `@<path>` address (below) either — or invalid, stop:
+   (`workflows-core:addressing` §1), which also takes the key behind a typed folder prefix or a folder's whole name, and carries the bare key from then on. On `needs-tree` (`$SPECS_PATH` unset), take step 3's `$SPECS_PATH` stop now — answered with a path, read the token again from the top of this step. On `misnamed` — a token naming a folder whose path holds a name outside `workflows-core:addressing` §2's class — take that reference's §3 `ADDRESS_FOLDER_NAME` stop now, as its §1 says, never the key stop below. On `ambiguous` — two folders bear the whole name typed — take that reference's §3 stop of that name, naming every match. If absent — with no `@<path>` address (below) either — or invalid, stop:
    `PRD_GROUND_NEEDS_KEY: /prd-ground needs a key (shape ^[A-Z][A-Z0-9_]*(-\d+)+$) — re-run '/product-workflows:prd-ground <KEY>'.`
 
    **An `@<path>` address.** A token beginning `@` that is not a flag's value and whose path — absolute, or relative to the working directory — names an existing directory under `$SPECS_PATH/specifications/` is the address, wherever it stands, and takes the place of the key token above: it is never read with `read-key`, which reads no path. Read the key its carrier asserts now, as `workflows-core:addressing` §3's *An `@<path>` a caller reads before it resolves* says — its path held first to that section's *The path's class*, before any command names it, the test for an existing directory above among them, a path outside the class stopping the run with its `ADDRESS_FOLDER_NAME` message and nothing of the folder read — that key is the run's from here on, in every later step and stop, the specs-repo preflight's run key set included (`workflows-core:specs-repo-git` §3.2) — and resolve the address by handing `resolve-address` the token as typed, through its `@<path>` branch (`workflows-core:addressing` §3 step 1), never the key. **Where an `@<path>` address was found, the paragraph above reads no token as the key.** A bare token beside it — one that is neither a flag nor a flag's value — is read with `read-key`: where it reads as the key the carrier asserts, it is the same address typed twice and is dropped; any other stops the run, naming both — `PRD_GROUND_TWO_ADDRESSES: <first> and <second> each name an address, and one run takes one — re-run with one of them.` A folder with no carrier asserts no key, and this run needs one: stop as §3 step 1 says, naming the folder and its two ways on. A directory the preflight has since switched away stops the run as §1 says of a whole name that then resolves `absent`. This form is the way through `resolve-address`'s `ambiguous` stop, which names `@<path>`. Any other `@` token is no address and is read as before. With `$SPECS_PATH` unset an `@` token naming a directory cannot be placed yet: take step 3's `$SPECS_PATH` stop first, as on `needs-tree`, and read the tokens again from the top of this step.
@@ -2338,7 +2338,7 @@ subdirectories and tests each name itself, so no command is built from a name it
 
 ```bash
 python3 -I -X utf8 - '<BRD-dir>' sets <<'EOF'
-import hashlib, os, stat, sys, unicodedata
+import hashlib, json, os, stat, sys, unicodedata
 FRAME = (b".png", b".jpg", b".jpeg", b".gif", b".svg", b".webp")  # workflows-core:grounding-format §6.2 step 1's frame extensions
 def ok(name):  # workflows-core:addressing §2's class, on a name's bytes read as UTF-8
     try:
@@ -2375,6 +2375,19 @@ def regular(top):  # every regular file at or below the directory top, as (its p
             except OSError:
                 pass
     return found
+def linked(top):  # every symbolic link at or below the directory top, by its path relative to top, none followed
+    found, stack = [], [top]
+    while stack:
+        try:
+            entries = sorted(os.scandir(stack.pop()), key=lambda e: e.name)
+        except OSError:
+            continue
+        for e in entries:
+            if e.is_symlink():
+                found.append(os.path.relpath(e.path, top))
+            elif e.is_dir(follow_symlinks=False):
+                stack.append(e.path)
+    return found
 def digest(path):  # the SHA-256 of a regular file, opened without waiting on a FIFO; None where it cannot be read
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
@@ -2402,6 +2415,8 @@ if mode == "sets":
     for n, name in enumerate(names or [], 1):
         if ok(name):
             out(b"set", name)  # in the class, so printable
+            for rel in linked(os.path.join(design, name)):
+                out(b"link", name, json.dumps(os.fsdecode(rel)))  # in ASCII, every other character escaped
         else:
             out("refused", str(n))
 elif mode == "held":  # each frame under the parent's brd/source/ and brd/source-external/, held where a file of a set in the class has its SHA-256
@@ -2428,8 +2443,11 @@ EOF
 `status: none` where `design/` is not a directory — a symbolic link is none — or
 `status: unreadable` where it cannot be listed. **`sets`** prints, before it, one line per
 subdirectory in the order §2's listing of `design/`'s folders prints them: `set <name>` for a name
-in the class, a frame set this run may read, and `refused <n>` for one outside it, `<n>` its place
-in that listing. **The program has read `design/` only where it exits 0 and its last line is one
+in the class, a frame set this run may read, followed by a line `link <name> <Q>` for each
+symbolic link in that set, `<Q>` its path in the set as a JSON string, and `refused <n>` for one outside it, `<n>` its place
+in that listing. **A symbolic link is no frame and no index** (`workflows-core:grounding-format` §6.2
+step 1): only the design pass reads the `link` lines, to name each to the agent it dispatches, and the
+Final report, which says how each is read after all: put the file itself in its place. **The program has read `design/` only where it exits 0 and its last line is one
 of those three**: any other outcome — no output, a non-zero exit, or a
 last line that is no `status:` line — is read as `status: unreadable`, and nothing it printed is
 taken for the whole. **A refused set is read by no step of this
@@ -2488,6 +2506,9 @@ this step. Dispatch each pass:
 
 → Agent (subagent_type: "product-workflows:design-grounder", model: `<review_model — §2 Opus chain, equal to design-grounder's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
   > "frame_set_dir: [absolute path to this frame set]
+  > links:
+  >   - [the path a link line of `sets` gives for this set, in its quotes; where it gave none, omit this line, the field's line above it and the line below]
+  >   [… every link line of this set]
   > classes: [1 on a class-1 pass, 2-4 on a chunk pass; omit this line on a frame set's one pass]
   > claim_ids:
   >   - [a requirement id of this chunk pass's claims, as its claim-list file holds it; on a frame set's one pass and on a class-1 pass, omit this line, the field's line above it and the line below]
@@ -4409,7 +4430,8 @@ never by an identifier of its own, because it has none); whether the derivation 
 of a settling `[CG#n]`; every `notes` entry a `code-grounder` return carried — a claim that touched a
 false-friend name, a claim whose search budget ran out (Phase 5) — by the repository it grounded, as
 Phase 8's lists hold it; every frame set *The frame sets on disk* (Phase 5) refused, by its position,
-with `workflows-core:addressing` §2's remedy, and a `design/` it could not list, or an explicit
+with `workflows-core:addressing` §2's remedy, a `design/` it could not list, and every symbolic link its
+`link` lines name, by its set and path, as a file no agent opened, or an explicit
 "none"; on `route: brd`, every customer image Phase 8 found no frame set holds, with the `[BR#n]` citing it and its route, or an explicit "none"; **on `route: idea`, the claim-exclusion count and prefixes step 8i
 reported** — "11 of 21 requirement rows ground; 10 excluded — 3 `[UC#n]`, 5 `[SM#n]`/`[SMC#n]`, 2
 superseded or withdrawn" or the like, carried here verbatim so a reader of the write-up alone, without the transcript, still

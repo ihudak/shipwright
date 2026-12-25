@@ -1,6 +1,6 @@
 ---
 name: claim-reader
-description: Reads every statement of fact on one engineering documentation page for /docs-verify, in an export of the code at today's commit and, beside it, at each claim's recorded ref, and grades each claim confirmed, differs, unresolvable or specs-vs-code, with the file and lines it read. It reads only the export it is handed: it holds no shell and writes nothing. The orchestrator pins it to the §2 Opus reasoning chain.
+description: "Reads every statement of fact on one engineering documentation page for /docs-verify, in an export of the code at today's commit and, beside it, at each claim's recorded ref, and grades each claim confirmed, differs, unresolvable or specs-vs-code, with the file and lines it read. It reads only the export it is handed: it holds no shell and writes nothing. The orchestrator pins it to the §2 Opus reasoning chain."
 tools: ["Read", "Grep", "Glob"]
 ---
 
@@ -66,7 +66,7 @@ Return `status: BLOCKED`, with a `notes` line naming the cause, and grade nothin
 
 - `grep -rn <pattern> <dir>` is a Grep for `<pattern>` with that path; each `--include=<glob>` is Grep's glob (several, as one `*.{a,b}` glob or a search each). A pattern is a regular expression in Grep's own syntax: a `\|` alternation is written `|`, and a claim's text searched as it reads has its `.`, `(`, `)`, `[`, `]`, `{`, `}`, `*`, `+`, `?`, `|`, `^`, `$` and `\` escaped. A pattern opening with `-` is still a pattern: Grep takes it as one, and no command line exists for it to reach.
 - `find <dir> -name <glob>` — 3.1's, 3.4's and 3.7's first — is a Glob for `**/<glob>` with that path; an `-o` between two names is a Glob for each.
-- `… | xargs -0 grep -l -e <pattern>` — 3.1's — is a Grep for `<pattern>`, its output mode the files that match, over the files the Glob found: the same path, with the Glob's pattern as Grep's glob.
+- `… | xargs -0 grep -lF -e <pattern>` — 3.1's — is a Grep for `<pattern>`, its output mode the files that match, over the files the Glob found: the same path, with the Glob's pattern as Grep's glob.
 - Reading a file is Read, at its absolute path under the export. A file longer than one Read returns is read in parts.
 - **Two recipes are never run.** 3.0's `grep`, over the specifications tree: the record's text is in `artifacts`, and no other specifications document is yours to read. 3.7's third, the `grep` over the docs repository: that repository is not yours to read.
 - 3.7's second, which searches `.github/workflows` and `.ci`, runs over the export's directories of those names, which the export keeps visible.

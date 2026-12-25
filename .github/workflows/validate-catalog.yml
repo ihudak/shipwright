@@ -35,7 +35,7 @@ name: Validate plugin catalog
 # gate that has stopped being able to fail must turn the build red, not green.
 #
 # It also runs scripts/mermaid/check-mermaid.mjs, which finds every ```mermaid block in
-# every tracked markdown file with a real CommonMark lexer and parses it with mermaid's
+# every markdown file of the repository with a real CommonMark lexer and parses it with mermaid's
 # own parser. GitHub draws those fences as diagrams and shows "Unable to render rich
 # display" where one does not parse, and nothing else here parsed mermaid (check-docs.sh
 # check 15 reads diagrams only for which commands they name) -- so
@@ -327,6 +327,20 @@ jobs:
         # the design. Its failure modes are silent: ACME-1-020 taken for ACME-1-02, a file both
         # designs change that neither run shows, or a branch's stale copy read as news.
         run: python3 plugins/workflows-core/scripts/sibling-epics.py --selftest
+
+      - name: Self-test the pictures of a frame set
+        # It says which pictures of an indexed frame set the default branch lacks, for the handoff,
+        # and which were exported again since their descriptions were written. Its failure modes are
+        # silent: a picture nobody else gets, an ignored or an oversized one committed, or an old
+        # description kept under a new picture. Fixtures are built at run time.
+        run: python3 plugins/workflows-core/scripts/frame-pictures.py --selftest
+
+      - name: Self-test the open copies of a document
+        # The /prompt commands ask it, before an edit, whether the copy that stands here is the one whose
+        # pull request is open. Its failure modes are silent: a correction made on an older copy, a branch
+        # that merged by a squash read as open, or a stop whose commands lead back to the same stop.
+        # Repositories are built at run time, and the commands it prints are run in them.
+        run: python3 plugins/workflows-core/scripts/open-copies.py --selftest
 
       - name: Self-test the word on missing skill descriptions
         # It reads, at the end of a turn, the list of skills Claude Code gave the model, and tells the

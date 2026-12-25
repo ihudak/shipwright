@@ -124,17 +124,23 @@ LOADER_SKILL="workflows-core:reference"             # copilot: "" -- one plugin,
 #   CLAUDE_PLUGIN_ROOT ARGUMENTS OSTYPE BASH_SOURCE BASH_REMATCH -- runtime/shell, not user-settable
 #   ROOT       -- hook-local shell variable (hooks/changelog-owners-reminder.sh)
 #   OWNER_REPO -- template placeholder in $REF_DIR/phase-handoff.md
-RUNTIME_VARS="CLAUDE_PLUGIN_ROOT ARGUMENTS OSTYPE BASH_SOURCE BASH_REMATCH ROOT OWNER_REPO"
+#   WORKFLOWS_STATUSLINE_TEST_ROOT -- set by the status line's own self-test, by no user
+RUNTIME_VARS="CLAUDE_PLUGIN_ROOT ARGUMENTS OSTYPE BASH_SOURCE BASH_REMATCH ROOT OWNER_REPO WORKFLOWS_STATUSLINE_TEST_ROOT"
                                      # copilot: BASH_REMATCH BASH_SOURCE MODEL_ROUTING OSTYPE
                                      # OWNER_REPO PLUGIN_ROOT ROOT -- reads no ARGUMENTS; adds
                                      # MODEL_ROUTING (hook-local, hooks/preload-context.sh:62)
                                      # and PLUGIN_ROOT (host-injected plugin-root path)
-# NOTE: this tripwire is self-referential -- it guards a constant in THIS file, and --selftest
-# only ever mutates a copy of the fixture tree, never the script. It is therefore verified
-# out-of-band (mutate a copy of this script, run it against any tree, see check 5 fail).
 # Frozen (sorted) copy -- check_env_vars() asserts RUNTIME_VARS still sorts to exactly this,
 # so a silent edit to the list above fails check 5 instead of passing quietly.
-RUNTIME_VARS_FROZEN="ARGUMENTS BASH_REMATCH BASH_SOURCE CLAUDE_PLUGIN_ROOT OSTYPE OWNER_REPO ROOT"
+RUNTIME_VARS_FROZEN="ARGUMENTS BASH_REMATCH BASH_SOURCE CLAUDE_PLUGIN_ROOT OSTYPE OWNER_REPO ROOT WORKFLOWS_STATUSLINE_TEST_ROOT"
+
+# Which names in a plugin's scripts/ are settings of its user, for checks 5 and 9: an extended
+# regex over whole names, with no `$` before them, since a Python script names a variable in a
+# string. Narrow on purpose -- a script's other capitals are constants of its own. A name it takes
+# that no user sets goes in RUNTIME_VARS. Empty: scripts/ is not read. Measured before it was
+# taken: over every plugin it names three, of which one was on no page and one is a test's.
+SCRIPT_VARS="(DEV_)?WORKFLOWS_[A-Z0-9_]+"
+                                     # internal editions: their own prefixes, or ""
 
 # Check 19's per-edition denylist: base64 of ONE extended regex, matched case-insensitively,
 # naming what THIS edition must never print anywhere in its tree outside a changelog. It is
@@ -263,6 +269,13 @@ strip_fences() { # drop fenced code blocks: an illustrative link inside a ```mar
 }
 
 HAVE_PY=0; command -v python3 >/dev/null 2>&1 && HAVE_PY=1
+# A version manager's python3 is a script that looks the interpreter up at every start, which costs
+# five starts of the interpreter itself, and a run makes over a hundred: ask it once, and put the
+# folder it names first on PATH.
+if [ "$HAVE_PY" = 1 ] && [ "$(head -c 2 "$(command -v python3)" 2>/dev/null)" = '#!' ]; then
+  py_dir=$(python3 -c 'import os, sys; print(os.path.dirname(sys.executable))' 2>/dev/null)
+  [ -x "${py_dir:-/none}/python3" ] && PATH="$py_dir:$PATH"
+fi
 
 slug_list() { # <markdown file> -> one GitHub anchor per heading, in document order
   if [ "$HAVE_PY" = 1 ]; then
@@ -283,16 +296,74 @@ for line in sys.stdin:
   fi
 }
 
-check_links_and_anchors() {
-  local root="$1" f target anchor path abs heading_file
+# A page's anchors, read once a run: a hundred links of one tree land on the maintainers' rationale
+# alone, and each used to read it again. Two parallel arrays, since bash 3.2 has no associative one.
+SLUG_FILES=() SLUG_LISTS=() SLUGS=""
+heading_slugs() { # <markdown file> -> SLUGS, its slug_list
+  local i
+  for ((i = 0; i < ${#SLUG_FILES[@]}; i++)); do
+    [ "${SLUG_FILES[i]}" = "$1" ] && { SLUGS="${SLUG_LISTS[i]}"; return 0; }
+  done
+  SLUGS=$(slug_list "$1" 2>/dev/null)
+  SLUG_FILES[i]="$1"; SLUG_LISTS[i]="$SLUGS"
+}
+
+split_path() { # <path> -> DIR and BASE, what dirname and basename print, with no process a link
+  local p="$1"
+  while :; do case "$p" in ?*/) p="${p%/}" ;; *) break ;; esac; done
+  BASE="${p##*/}"
+  case "$p" in */*) DIR="${p%/*}" ;; *) DIR=. ;; esac
+  while :; do case "$DIR" in ?*/) DIR="${DIR%/}" ;; *) break ;; esac; done
+  [ -n "$DIR" ] || DIR=/
+}
+
+# What a link is to checks 1, 2 and 3: an inline link, a title in quotes or parentheses and an
+# angle-bracketed target allowed; a reference definition (`[label]: target`), a footnote's (`[^1]:`)
+# excepted, with nothing but a title after its target, so that a line of prose opening with a
+# requirement ID and a colon is none; and the target of an `<a href>` or an `<img src>`. A target
+# that opens `http:`, `https:`, `mailto:` or `data:` is none; any other colon is part of a path, so
+# a reference id written as a target is reported. The two later forms are read outside a code span;
+# an inline link is read inside one too, so never write its two brackets in one for show. No
+# interval expressions: CI's awk is mawk.
+page_links() { # <markdown file> -> the target of each link outside a fenced block, one a line
+  awk '
+    function put(t) {
+      if (t ~ /^<.*>$/) t = substr(t, 2, length(t) - 2)
+      if (t != "" && t !~ /^([Hh][Tt][Tt][Pp][Ss]?|[Mm][Aa][Ii][Ll][Tt][Oo]|[Dd][Aa][Tt][Aa]):/) print t
+    }
+    { sub(/\r$/, "") }
+    /^[ \t]*(```|~~~)/ { infence = !infence; next }
+    infence { next }
+    {
+      s = $0
+      while (match(s, /\]\([^)]+\)/)) {
+        t = substr(s, RSTART + 2, RLENGTH - 3); s = substr(s, RSTART + RLENGTH)
+        sub(/[ \t]+("[^"]*"|\047[^\047]*\047|\([^)]*)$/, "", t); put(t)
+      }
+      s = $0; gsub(/`[^`]*`/, "", s)
+      if (s ~ /^ ? ? ?\[/ && s !~ /^ ? ? ?\[\^/ && (i = index(s, "]:")) > 0 && i == index(s, "]")) {
+        t = substr(s, i + 2); sub(/^[ \t]+/, "", t); r = t
+        if (t ~ /^</) sub(/>.*$/, ">", t); else sub(/[ \t].*$/, "", t)
+        r = substr(r, length(t) + 1)
+        if (r ~ /^[ \t]*$/ || r ~ /^[ \t]+("[^"]*"|\047[^\047]*\047|\([^)]*\))[ \t]*$/) put(t)
+      }
+      while (match(s, /<([Aa]|[Ii][Mm][Gg])[ \t]([^>]*[ \t])?([Hh][Rr][Ee][Ff]|[Ss][Rr][Cc])[ \t]*=[ \t]*("[^"]+"|\047[^\047]+\047)/)) {
+        t = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
+        sub(/^.*=[ \t]*["\047]/, "", t); sub(/["\047]$/, "", t); put(t)
+      }
+    }' "$1"
+}
+
+links_resolve() { # page paths on stdin -> a check 1 or check 2 failure per link that does not resolve
+  local DIR BASE f target anchor path abs heading_file
   while IFS= read -r f; do
     while IFS= read -r link; do
       target="${link%%#*}"
       anchor="${link#*#}"
       [ "$anchor" = "$link" ] && anchor=""
       if [ -n "$target" ]; then
-        path="$(dirname "$f")/$target"
-        abs="$(cd "$(dirname "$path")" 2>/dev/null && pwd)/$(basename "$path")"
+        split_path "$f"; path="$DIR/$target"
+        split_path "$path"; abs="$(cd "$DIR" 2>/dev/null && pwd)/$BASE"
         if [ ! -e "$abs" ]; then
           fail 1 "$f -> $target (no such file)"
           continue
@@ -309,30 +380,35 @@ check_links_and_anchors() {
         # match, SIGPIPE the producer, and `pipefail` would report that as a
         # failure -- turning a VALID anchor into a check-2 error. Same defect
         # ai-containers#78 caught in its own new gate.
-        local slugs
         case "$heading_file" in *.md) ;; *) continue ;; esac  # only markdown has headings;
                                                              # a .sh file's `# comment` is not one
-        slugs=$(slug_list "$heading_file" 2>/dev/null)
-        if ! grep -qx -- "$anchor" <<<"$slugs"; then
+        heading_slugs "$heading_file"
+        if ! grep -qx -- "$anchor" <<<"$SLUGS"; then
           fail 2 "$f -> ${target:-(this file)}#$anchor (no such heading)"
         fi
       fi
-    done < <(strip_fences "$f" | grep -oE '\]\([^)#][^)]*\)|\]\(#[^)]*\)' \
-             | sed -E 's/^\]\(//; s/\)$//; s/[[:space:]]+"[^"]*"$//; s/^<//; s/>$//' \
-             | grep -vE '^(https?|mailto):')
-  done < <({ find "$root/$PLUGIN_REL/docs" -name '*.md' 2>/dev/null
-             [ -f "$root/$PLUGIN_REL/README.md" ] && printf '%s\n' "$root/$PLUGIN_REL/README.md"
-             [ -f "$root/README.md" ] && printf '%s\n' "$root/README.md"
-             # The instruction tiers: every why-link from an instruction file lands on a
-             # docs/maintainers anchor, and a renamed rationale heading must turn this red.
-             tier_files "$root"; })
+    done < <(page_links "$f")
+  done
+}
+check_links_and_anchors() { # the pages of $PLUGIN_REL
+  local root="$1"
+  links_resolve < <(find "$root/$PLUGIN_REL/docs" -name '*.md' 2>/dev/null
+                    [ -f "$root/$PLUGIN_REL/README.md" ] && printf '%s\n' "$root/$PLUGIN_REL/README.md")
+}
+# The files of no plugin, called once a run after the loop: the repo-root README, and the
+# instruction tiers, whose every why-link lands on a docs/maintainers anchor, so that a renamed
+# rationale heading turns this red.
+check_shared_links() {
+  local root="$1"
+  links_resolve < <([ -f "$root/README.md" ] && printf '%s\n' "$root/README.md"
+                    tier_files "$root")
 }
 
 # ------------------------------------------------------------------- check 3
 # No orphan pages. Reachability is transitive from docs/README.md and the plugin README, so a
 # page linked only from another orphan is still an orphan.
 check_orphans() {
-  local root="$1" docs="$1/$PLUGIN_REL/docs" seen frontier next f target abs
+  local root="$1" docs="$1/$PLUGIN_REL/docs" DIR BASE from seen frontier next f target abs
   [ -f "$docs/README.md" ] || { fail 3 "docs/README.md is missing -- nothing to reach from"; return; }
   seen="$(cd "$docs" && pwd)/README.md"
   [ -f "$1/$PLUGIN_REL/README.md" ] && seen="$seen
@@ -342,15 +418,16 @@ $(cd "$1/$PLUGIN_REL" && pwd)/README.md"
     next=""
     while IFS= read -r f; do
       [ -f "$f" ] || continue
+      split_path "$f"; from="$DIR"
       while IFS= read -r target; do
-        abs="$(cd "$(dirname "$f")" && cd "$(dirname "$target")" 2>/dev/null && pwd)/$(basename "$target")"
+        split_path "$target"; abs="$(cd "$from" && cd "$DIR" 2>/dev/null && pwd)/$BASE"
         [ -f "$abs" ] || continue
         case "$seen" in *"$abs"*) continue ;; esac
         seen="$seen
 $abs"
         next="$next
 $abs"
-      done < <(grep -oE '\]\([^)#][^):]*\.md[^)]*\)' "$f" | sed -E 's/^\]\(//; s/\)$//; s/#.*$//')
+      done < <(page_links "$f" | sed 's/#.*$//' | grep '\.md$')
     done < <(printf '%s\n' "$frontier")
     frontier="$next"
   done
@@ -556,25 +633,30 @@ check_inventory() {
 
 # ------------------------------------------------------------------- check 5
 # Environment variables agree in both directions. The scan covers the command
-# dir ($CMD_DIR), agents/, the reference dir ($REF_DIR), hooks/, and the literal
-# skills/ -- narrowing it to the first three would let a variable only a hook
+# dir ($CMD_DIR), agents/, the reference dir ($REF_DIR), hooks/, the literal
+# skills/, and the settings a script reads (SCRIPT_VARS) -- narrowing it to the first three would let a variable only a hook
 # reads look documented-but-unread. The
 # runtime-exclusion list is written in, so an EIGHTH user-settable variable fails
 # this check rather than passing silently. That silent pass is exactly how
 # GIT_USER_INITIALS and DEV_WORKFLOWS_COST_PRICES came to be missing from the
 # section named after them (defect D4).
+# What the plugin reads, for this check and check 9's count, so the two cannot disagree.
+# `skills` stays a literal root: in editions where CMD_DIR is not "skills" there is still a
+# skills/ tree to scan, and in editions where it is, sort -u dedupes. Dropping it is invisible
+# until someone adds a $VAR only under skills/. A script's names are those SCRIPT_VARS takes.
+plugin_read_vars() { # <plugin-dir> -> each variable name it reads, one a line
+  { grep -rhoE '\$\{?[A-Z][A-Z0-9_]{2,}\}?' \
+      "$1/$CMD_DIR" "$1/agents" "$1/$REF_DIR" "$1/hooks" "$1/skills" 2>/dev/null | tr -d '${}'
+    [ -z "$SCRIPT_VARS" ] || grep -rhIowE -- "$SCRIPT_VARS" "$1/scripts" 2>/dev/null
+  } | sort -u
+}
 check_env_vars() {
   local root="$1" p="$1/$PLUGIN_REL" d="$1/$PLUGIN_REL/docs" v
   local now; now=$(printf '%s\n' $RUNTIME_VARS | sort | tr '\n' ' ' | sed 's/ $//')
   [ "$now" = "$RUNTIME_VARS_FROZEN" ] \
     || fail 5 "RUNTIME_VARS changed -- every entry silences check 5 for that variable; justify it in the comment above and update RUNTIME_VARS_FROZEN in the same edit"
   local read_vars documented
-  # `skills` stays a literal fifth root: in editions where CMD_DIR is not "skills"
-  # there is still a skills/ tree to scan, and in editions where it is, sort -u
-  # dedupes. Dropping it is invisible until someone adds a $VAR only under skills/.
-  read_vars=$(grep -rhoE '\$\{?[A-Z][A-Z0-9_]{2,}\}?' \
-                "$p/$CMD_DIR" "$p/agents" "$p/$REF_DIR" "$p/hooks" "$p/skills" 2>/dev/null \
-              | tr -d '${}' | sort -u)
+  read_vars=$(plugin_read_vars "$p")
   for v in $read_vars; do
     case " $RUNTIME_VARS " in *" $v "*) continue ;; esac
     grep -qw "$v" "$d/reference/environment.md" 2>/dev/null \
@@ -911,9 +993,7 @@ check_prose_counts() {
   # The user-settable total is derived the same way check 5 derives its scan, so the two
   # can never disagree about what "user-settable" means.
   local read_vars n_settable v
-  read_vars=$(grep -rhoE '\$\{?[A-Z][A-Z0-9_]{2,}\}?' \
-                "$p/$CMD_DIR" "$p/agents" "$p/$REF_DIR" "$p/hooks" "$p/skills" 2>/dev/null \
-              | tr -d '${}' | sort -u)
+  read_vars=$(plugin_read_vars "$p")
   n_settable=0
   for v in $read_vars; do
     case " $RUNTIME_VARS " in *" $v "*) continue ;; esac
@@ -1702,27 +1782,11 @@ PYEOF
 # longer carries, an import ladder -- is invisible to it. That half is review's.
 VENDOR_TOKENS="jira atlassian confluence clickup trello asana youtrack redmine servicenow"
 
-check_vendor_tokens() {
-  local root="$1" p="$1/$PLUGIN_REL" files hits h
-  [ "$VENDOR_NEUTRAL" = 1 ] || { note "check 13 not applicable: this edition is not vendor-neutral (VENDOR_NEUTRAL=$VENDOR_NEUTRAL)"; return 0; }
-  [ -n "$VENDOR_TOKENS" ] \
-    || { fail 13 "VENDOR_TOKENS is empty -- this check would examine nothing"; return; }
-  # EVERY text file under the plugin, not just *.md. `grep -rIl ''` lists text files and
-  # skips binaries by -I, so a compiled artifact or an image cannot reach awk. CHANGELOG.md
-  # stays excluded, as history.
-  files=$(grep -rIl '' "$p" 2>/dev/null | grep -v '/CHANGELOG\.md$' | sort)
-  # The repo-root instruction tiers: the instruction files, their path-scoped rules and the
-  # rationale they link to. Text moved between them by a split stays under this check.
-  local extra
-  while IFS= read -r extra; do
-    [ -n "$extra" ] && files=$(printf '%s\n%s\n' "$files" "$extra")
-  done < <(tier_files "$root")
-  [ -n "$files" ] \
-    || { fail 13 "no markdown under $PLUGIN_REL to scan -- this check would examine nothing"; return; }
-  hits=$(while IFS= read -r f; do
-           [ -n "$f" ] || continue
-           awk -v FILE="${f#$root/}" -v TOKENS="$VENDOR_TOKENS" '
+vendor_token_scan() { # <root>, file paths on stdin -> a check 13 failure per unmarked tracker name
+  local root="$1" hits h
+  hits=$(tr '\n' '\0' | xargs -0 awk -v ROOT="$root/" -v TOKENS="$VENDOR_TOKENS" '
              BEGIN { nt = split(TOKENS, tok, " ") }
+             FNR == 1 { infence = 0; fok = 0; file = substr(FILENAME, length(ROOT) + 1) }
              {
                marked  = (index($0, "vendor-token-ok:") > 0)
                isfence = ($0 ~ /^[ \t]*(```|~~~)/)
@@ -1736,13 +1800,33 @@ check_vendor_tokens() {
                if (infence && !isfence && fok) next
                low = tolower($0)
                for (i = 1; i <= nt; i++)
-                 if (index(low, tok[i])) { printf "%s:%d names \"%s\"\n", FILE, NR, tok[i]; break }
-             }' "$f"
-         done <<<"$files")
+                 if (index(low, tok[i])) { printf "%s:%d names \"%s\"\n", file, FNR, tok[i]; break }
+             }')
   [ -n "$hits" ] || return 0
   while IFS= read -r h; do
     [ -n "$h" ] && fail 13 "$h -- vendor neutrality is a hard constraint of this plugin; if the name is foreign text being matched, quoted, or attributed rather than this plugin's own vocabulary, mark the line (or its opening fence) \`<!-- vendor-token-ok: <why> -->\`"
   done <<<"$hits"
+}
+check_vendor_tokens() { # the text files of $PLUGIN_REL
+  local root="$1" files
+  [ "$VENDOR_NEUTRAL" = 1 ] || { note "check 13 not applicable: this edition is not vendor-neutral (VENDOR_NEUTRAL=$VENDOR_NEUTRAL)"; return 0; }
+  [ -n "$VENDOR_TOKENS" ] \
+    || { fail 13 "VENDOR_TOKENS is empty -- this check would examine nothing"; return; }
+  # EVERY text file under the plugin, not just *.md. `grep -rIl ''` lists text files and
+  # skips binaries by -I, so a compiled artifact or an image cannot reach awk. CHANGELOG.md
+  # stays excluded, as history.
+  files=$(grep -rIl '' "$root/$PLUGIN_REL" 2>/dev/null | grep -v '/CHANGELOG\.md$' | sort)
+  [ -n "$files" ] \
+    || { fail 13 "no text file under $PLUGIN_REL to scan -- this check would examine nothing"; return; }
+  vendor_token_scan "$root" <<<"$files"
+}
+# The repo-root instruction tiers, once a run after the loop: the instruction files, their
+# path-scoped rules and the rationale they link to. Text moved between them by a split stays under
+# this check. Where the check does not run, check_vendor_tokens has said so.
+check_shared_vendor_tokens() {
+  local tiers; tiers=$(tier_files "$1")
+  [ "$VENDOR_NEUTRAL" = 1 ] && [ -n "$VENDOR_TOKENS" ] && [ -n "$tiers" ] || return 0
+  vendor_token_scan "$1" <<<"$tiers"
 }
 
 # ------------------------------------------------------------------ check 14
@@ -1868,8 +1952,7 @@ check_index_membership() {
 #                  $CORE_PLUGIN_REL/$REF_DIR/. The FIRST whitespace token is the reference;
 #                  a second token is an entry point WITHIN it (`specs-repo-git
 #                  specs-preflight`) or, on a reference that loads by part, the part to
-#                  read (`session-hygiene resume-pointer`), and 616 of this tree's 747 real
-#                  invocations carry one.
+#                  read (`session-hygiene resume-pointer`); most real invocations carry one.
 #                  An implementation matching the whole argument string reports every one of
 #                  them as unresolvable.
 #   2. REVERSE  -- every markdown file in the corpus is reached by at least one citation.
@@ -1890,8 +1973,8 @@ check_index_membership() {
 #
 # THE PLACEHOLDER TRAP, which is the single most likely way to get this wrong. The preamble
 # quotes the invocation form literally -- `args: "<name>"` -- as documentation of the
-# convention, on 93 files in this tree. A forward direction that resolves every `args:`
-# string it finds opens `<name>.md`, fails, and reports 93 defects on entirely correct
+# convention, on every consuming file. A forward direction that resolves every `args:`
+# string it finds opens `<name>.md`, fails, and reports a defect a file on entirely correct
 # content. A bracketed first token is therefore the PREAMBLE MARKER, not an argument: it is
 # what relation 3 looks for, and it is skipped by relations 1 and 4. Anything else that is
 # not a plausible reference name is still reported -- skipping "implausible" arguments
@@ -1914,14 +1997,13 @@ check_index_membership() {
 # correct, and neither will ever appear in an `args:` string.
 #
 # SCOPE IS $CMD_DIR/, agents/ and $REF_DIR/, and the bound is measured rather than tasteful.
-# THIS HEADER IS THE ONE HOME OF THIS CENSUS. Every figure in it is derived from the scan
-# below rather than kept by hand, and .claude/rules/gates.md (§ Check 16) cites this comment
-# instead of holding a second copy -- the two copies disagreed for two increments before that.
-# Re-derive by instrumenting the scan itself (print real_calls / entry_calls / preamble_files
-# after the plugin loop); never adjust a figure by the size of your own change.
+# THE CHECK PRINTS THIS CENSUS as it runs -- the loader calls, those that name an entry point or a
+# part, the files that cite a core reference and those that carry the preamble -- and no text
+# holds a copy: the figures once written here were seven weeks out of date when they were next
+# counted.
 #
-# Relation 3 over those three directories is an EXACT match on this tree -- 93 files cite a
-# core reference, 93 carry the preamble -- while files OUTSIDE them cite one too, and not one
+# Relation 3 over those three directories is an EXACT match -- as many files carry the preamble as
+# cite a core reference -- while files OUTSIDE them cite one too, and not one
 # of them should carry a runtime loader instruction: the three preload-context.sh hooks, and
 # core's own scripts, generated reference parts and model-routing skill (23 files at batch B30,
 # counted with this check's TOKEN and cite_target over every PLUGIN_RELS plugin outside
@@ -2045,7 +2127,9 @@ def own_refs(rel):
 
 reached = dict((r, 0) for r in md_corpus)
 preamble_files = 0
+citing_files = 0
 real_calls = 0
+entry_calls = 0
 
 for rel in plugins:
     consumer = (rel != core_rel)
@@ -2075,6 +2159,7 @@ for rel in plugins:
                     has_preamble = True
                     continue
                 real_calls += 1
+                entry_calls += len(parts) > 1
                 cites_core = True
                 target, cand = arg_target(tok)
                 if target is None:
@@ -2123,6 +2208,8 @@ for rel in plugins:
                                       loader, c[:-3] if c.endswith('.md') else c))
         if has_preamble:
             preamble_files += 1
+        if consumer and cites_core:
+            citing_files += 1
         if consumer and cites_core and not has_preamble:
             out.append("%s cites a %s reference but carries no loader preamble -- the line "
                        "documenting Skill(skill: \"%s\", args: \"<name>\"), which is what "
@@ -2155,6 +2242,8 @@ if preamble_files > 0 and real_calls == 0:
 
 for line in out:
     print(line)
+print("__CENSUS__ %d of %d real loader calls name an entry point or a part; %d files outside %s cite a reference of it, "
+      "and %d carry the loader preamble" % (entry_calls, real_calls, citing_files, core_rel, preamble_files))
 print("__CHECK16_RAN__")
 PYEOF
 )
@@ -2164,9 +2253,55 @@ PYEOF
   esac
   while IFS= read -r h; do
     [ -n "$h" ] || continue
-    [ "$h" = "__CHECK16_RAN__" ] && continue
-    fail 16 "$h"
+    case "$h" in
+      __CHECK16_RAN__) ;;
+      __CENSUS__\ *) note "check 16: ${h#__CENSUS__ }" ;;
+      *) fail 16 "$h" ;;
+    esac
   done <<<"$out"
+}
+
+# ---------------------------------------------------- shared: the subagent tool (checks 17, 20)
+# Claude Code's subagent tool is `Agent`; `Task` is its older name, still taken, and the one the
+# Copilot edition writes, bare and in lower case. A tool list grants it by either name, in any case,
+# quoted or bare, alone or with the subagent it may dispatch after it (`Agent(<plugin>:<name>)`). A
+# whole word: neither `TaskCreate` nor an MCP server's tool holding `task` is it, nor what stands in
+# another tool's parentheses (`Bash(task build)`) or in a comment.
+# The list is the value of `tools:` or `allowed-tools:` in the frontmatter, whichever comes first, in
+# brackets, plain or as a block of `- ` lines, over as many lines as it takes. What it holds in
+# parentheses goes first, since `Bash(grep #todo:*)` is no comment. Then ` #` ends a line where it
+# stands outside quotes, and outside brackets that close further on: in doubt a comment is read as
+# part of the list, so that a grant is never missed for one.
+agent_tools() { # <agent file> -> its tool list, without arguments and comments
+  awk '
+    { sub(/\r$/, "") }
+    NR == 1 { if ($0 != "---") exit; next }
+    $0 == "---" { exit }
+    /^[A-Za-z_][A-Za-z0-9_-]*:/ {
+      if (on) exit
+      if ($0 !~ /^(tools|allowed-tools):/) next
+      on = 1; sub(/^[^:]*:/, "")
+    }
+    on {
+      s = $0
+      while (gsub(/\([^()"\047]*\)/, "", s)) ;
+      q = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (q != "") { if (c == q) q = "" }
+        else if (c == "\"" || c == "\047") q = c
+        else if (c == "[") depth++
+        else if (c == "]") depth--
+        else if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[ \t]/) && !(depth > 0 && index(substr(s, i), "]"))) {
+          s = substr(s, 1, i - 1); break
+        }
+      }
+      print s
+    }' "$1"
+}
+grants_dispatch() { # <agent file> -> status 0 where its tool list grants the subagent tool
+  local list; list=$(agent_tools "$1")
+  grep -qiE '(^|[^[:alnum:]_.:/-])(agent|task)([^[:alnum:]_.:/-]|$)' <<<"$list"
 }
 
 # ------------------------------------------------------------------ check 17
@@ -2178,8 +2313,9 @@ PYEOF
 # all (upgrade-executor, vuln-fixer, docs-style-checker), and all three already carried a
 # NEVER-dispatch rule naming their sanctioned subagent, in near-identical wording, when one of
 # them still mis-dispatched. So what is checkable is the STRUCTURAL PRECONDITION, not the
-# behaviour: every agent whose tool list grants `Task` must also carry the rule. It fires the
-# moment another agent gains `Task` without the rule, which is the realistic way this decays;
+# behaviour: every agent whose tool list grants the subagent tool, by either of its names, must also
+# carry the rule. It fires the moment another agent gains it without the rule, which is the realistic
+# way this decays;
 # it cannot catch a dispatch outside the sanctioned set from an agent that already carries the
 # rule, because that is behaviour.
 #
@@ -2192,26 +2328,24 @@ PYEOF
 # says "Task"; the Copilot edition's `tools: [...]` list is bare and lower-case (`task`) and its
 # anchor says "task" to match. One regex covers both conventions without an edition switch.
 #
-# BOTH DIRECTIONS. The reverse -- a file carrying the rule but NOT `Task` in its tool list -- is
+# BOTH DIRECTIONS. The reverse -- a file carrying the rule but NOT the tool in its tool list -- is
 # its own defect: it declares a dispatch authority the harness would refuse, which misleads a
 # reader into believing the agent can do what its tool list forbids.
 #
 # VACUITY GUARD, same shape as check_merge_clause's: if the scan finds not one agent anywhere
-# under PLUGIN_RELS carrying `Task`, or no plugin there ships an agents/ directory at all, that
+# under PLUGIN_RELS granted the tool, or no plugin there ships an agents/ directory at all, that
 # is the frontmatter parsing or the layout having silently stopped matching, not a tree with
 # nothing to dispatch -- fail loudly rather than pass.
 #
 # SCOPE is agents/ only, one flat directory (`agents/*.md`, no subdirectories) under each
 # plugin in PLUGIN_RELS -- commands and skills carry their own `allowed-tools:` frontmatter but
 # are outside PS15's finding, which was about a subagent dispatching a stray subagent. The
-# tool-list key is read as either `tools:` or `allowed-tools:`, whichever the frontmatter uses,
-# and the tool as a quoted `"Task"`/`"task"` or a bare list element; a tools array that wraps
-# across lines is this check's one blind spot, matching the file's own "state what a check
-# cannot see" convention. Check 20 holds the same rule's pass-on sentence over the wider
-# GUARD_PLUGIN_RELS.
+# tool list is read as agent_tools above reads it. What this check cannot see: an agent with no tool
+# list at all, which inherits every tool. Check 20 holds the same rule's pass-on sentence over the
+# wider GUARD_PLUGIN_RELS.
 check_dispatch_authority() {
-  local root="$1" rel p f frontmatter toolsline has_task has_rule seen=0 dirs=0 rp
-  local anchor='NEVER dispatch any subagent other than `[^`]+`\. That one dispatch is your entire `[Tt]ask` authority\.'
+  local root="$1" rel p f has_task has_rule seen=0 dirs=0 rp
+  local anchor='NEVER dispatch any subagent other than `[^`]+`\. That one dispatch is your entire `([Tt]ask|[Aa]gent)` authority\.'
   for rel in $PLUGIN_RELS; do
     p="$root/$rel/agents"
     [ -d "$p" ] || continue
@@ -2219,37 +2353,24 @@ check_dispatch_authority() {
     for f in "$p"/*.md; do
       [ -e "$f" ] || continue
       rp="${f#$root/}"
-      frontmatter=$(awk 'NR==1 && $0=="---"{infm=1;next} infm && $0=="---"{exit} infm{print}' "$f")
-      toolsline=$(grep -E '^(tools|allowed-tools):' <<<"$frontmatter" | head -1)
-      has_task=0
-      case "$toolsline" in
-        *'"Task"'*|*'"task"'*) has_task=1 ;;
-        *)
-          # Bare, unquoted bracket-list form (`tools: [view, glob, grep, bash, task]`): a
-          # whole array ELEMENT equal to "task", word-bounded so a tool named e.g. "tasker"
-          # does not match.
-          case ",$(printf '%s' "$toolsline" | tr -d '[:space:][]')," in
-            *,[Tt]ask,*) has_task=1 ;;
-          esac
-        ;;
-      esac
+      has_task=0; grants_dispatch "$f" && has_task=1
       has_rule=0
       grep -qiE -- "$anchor" "$f" && has_rule=1
 
       if [ "$has_task" = 1 ]; then
         seen=$((seen + 1))
         [ "$has_rule" = 1 ] \
-          || fail 17 "$rp carries \`Task\`/\`task\` in its tool list but no NEVER-dispatch rule naming its sanctioned subagent (the anchor sentence: \"NEVER dispatch any subagent other than \`<name>\`. That one dispatch is your entire \`Task\` authority.\") -- a Task-carrying agent with no sanctioned set stated is exactly how PS15's mis-dispatch happened"
+          || fail 17 "$rp grants the subagent tool (\`Agent\`, or \`Task\`, its older name) in its tool list but carries no NEVER-dispatch rule naming its sanctioned subagent (the anchor sentence: \"NEVER dispatch any subagent other than \`<name>\`. That one dispatch is your entire \`Task\` authority.\") -- an agent granted it with no sanctioned set stated is exactly how PS15's mis-dispatch happened"
       fi
       if [ "$has_rule" = 1 ] && [ "$has_task" != 1 ]; then
-        fail 17 "$rp carries a NEVER-dispatch rule naming a sanctioned subagent but its tool list grants no \`Task\`/\`task\` -- it declares a dispatch authority the harness would refuse, which is stale and will mislead a reader"
+        fail 17 "$rp carries a NEVER-dispatch rule naming a sanctioned subagent but its tool list grants no subagent tool (\`Agent\` or \`Task\`) -- it declares a dispatch authority the harness would refuse, which is stale and will mislead a reader"
       fi
     done
   done
   [ "$dirs" -gt 0 ] \
     || { fail 17 "no plugin in PLUGIN_RELS ($PLUGIN_RELS) has an agents/ directory -- this check would examine nothing"; return; }
   [ "$seen" -gt 0 ] \
-    || fail 17 "no agent under any PLUGIN_RELS agents/ carries \`Task\`/\`task\` in its tool list -- this check would examine nothing, which means the frontmatter scan has drifted rather than the tree having nothing left to dispatch"
+    || fail 17 "no agent under any PLUGIN_RELS agents/ grants the subagent tool (\`Agent\` or \`Task\`) in its tool list -- this check would examine nothing, which means the frontmatter scan has drifted rather than the tree having nothing left to dispatch"
 }
 
 # --------------------------------------------------------------- check 18
@@ -2283,8 +2404,9 @@ check_dispatch_authority() {
 # dev-workflows' changelog -- a labelled historical section recording work from before the
 # marketplace split, which is correct content. Matching it would fire on correct content and on
 # nothing else, which is the same result on which this file's earlier widenings were refused. What
-# IS gated is every heading that ENDS in a dash and Unreleased, the version bracketed or not:
-# `## [1.1.0] — Unreleased` and `## 0.3.0 — Unreleased` alike. The bracketed form alone was
+# IS gated is every heading holding a dash and then Unreleased, in any case and whatever follows it,
+# the version bracketed or not: `## [1.1.0] — Unreleased`, `## 0.3.0 – unreleased` and
+# `## 0.3.0 - Unreleased (next)` alike. The bracketed form alone was
 # matched once, and the plugins that write their versions bare (five of the sixteen changelogs
 # across the three editions) went unchecked.
 check_published_changelog() {
@@ -2294,8 +2416,8 @@ check_published_changelog() {
     [ -e "$f" ] || continue
     seen=$((seen + 1))
     rp="${f#$root/}"
-    # `##`-or-deeper heading, any text (a version, bracketed or bare), an em dash or hyphen,
-    # then Unreleased to the end of the line.
+    # `##`-or-deeper heading, any text (a version, bracketed or bare), an em dash, an en dash or a
+    # hyphen, then Unreleased as a word.
     # An alternation, never a bracket expression: `[—-]` is a set of BYTES in a C/POSIX locale
     # (a container with LANG unset), where the three-byte em dash can never match it and the
     # check went silently inert on the form this repo actually writes.
@@ -2305,7 +2427,7 @@ check_published_changelog() {
       hit="${line#*:}"
       fail 18 "$rp:$n is headed \`${hit# }\` on a ref that publishes it -- this file's own header says an \`— Unreleased\` section \"has not been published yet\", and everything on the default branch is what the CLI's plugin update fetches. Date it with the day of the push that publishes it"
     done <<EOF
-$(grep -nE '^#{2,}[[:space:]]+[^[:space:]].*(—|-)[[:space:]]*Unreleased[[:space:]]*$' "$f" || true)
+$(grep -niE '^#{2,}[[:space:]]+[^[:space:]].*(—|–|-)[[:space:]]*Unreleased([^[:alnum:]]|$)' "$f" || true)
 EOF
   done
   [ "$seen" -gt 0 ] \
@@ -2374,8 +2496,9 @@ check_edition_forbidden() {
 #       its `<child>` placeholder) exactly once each -- otherwise nothing is compared, and
 #       the failure says why;
 #   (b) every agent holds exactly one marker pair whose text equals the canonical text;
-#   (c) an agent granted Task carries the pass-on sentence OUTSIDE its markers (the block
-#       itself contains "Untrusted-content notice:", so only text outside them counts),
+#   (c) an agent granted the subagent tool (`Agent` or `Task`) carries the pass-on sentence
+#       OUTSIDE its markers (the block itself contains "Untrusted-content notice:", so only
+#       text outside them counts),
 #       word for word, with `<child>` the subagent its NEVER-dispatch rule names (check
 #       17's sanctioned child) -- and an agent carrying it without the grant is stale;
 #   (d) a command containing a dispatch token (`subagent_type`, or the Copilot edition's
@@ -2433,7 +2556,7 @@ ucg_para() { # <file> <line-number> -> "" when that line is a paragraph of its o
 }
 check_untrusted_content() {
   local root="$1" rel ref refrel canon="" relay="" pass="" f rp got n c d line child want
-  local frontmatter toolsline has_task has_pass passlines relaylines why agents=0 dispatchers=0
+  local has_task has_pass passlines relaylines why agents=0 dispatchers=0
   refrel="$CORE_PLUGIN_REL/$REF_DIR/untrusted-content.md"; ref="$root/$refrel"
   if [ ! -f "$ref" ]; then
     fail 20 "$refrel does not exist -- it holds the canonical block every agent must carry"
@@ -2466,20 +2589,14 @@ check_untrusted_content() {
           fail 20 "$rp's untrusted-content block differs from $refrel's (canonical: $n) -- change the rule there and in every agent together"
         fi
       fi
-      frontmatter=$(awk 'NR==1 && $0=="---"{infm=1;next} infm && $0=="---"{exit} infm{print}' "$f")
-      toolsline=$(grep -E '^(tools|allowed-tools):' <<<"$frontmatter" | head -1)
-      has_task=0
-      case "$toolsline" in
-        *'"Task"'*|*'"task"'*) has_task=1 ;;
-        *) case ",$(printf '%s' "$toolsline" | tr -d '[:space:][]')," in *,[Tt]ask,*) has_task=1 ;; esac ;;
-      esac
+      has_task=0; grants_dispatch "$f" && has_task=1
       passlines=$(ucg_outside "$f" | grep -F -- "$UCG_PASS")
       has_pass=0; [ -n "$passlines" ] && has_pass=1
       if [ "$has_task" = 1 ] && [ "$has_pass" != 1 ]; then
-        fail 20 "$rp grants \`Task\`/\`task\` but carries no pass-on sentence outside its block (the one $refrel quotes) -- its child's notices would stop at it"
+        fail 20 "$rp grants the subagent tool (\`Agent\` or \`Task\`) but carries no pass-on sentence outside its block (the one $refrel quotes) -- its child's notices would stop at it"
       fi
       if [ "$has_pass" = 1 ] && [ "$has_task" != 1 ]; then
-        fail 20 "$rp carries the untrusted-content pass-on sentence but its tool list grants no \`Task\`/\`task\` -- it has no child whose notices to pass on"
+        fail 20 "$rp carries the untrusted-content pass-on sentence but its tool list grants no subagent tool (\`Agent\` or \`Task\`) -- it has no child whose notices to pass on"
       fi
       # The child is check 17's: the subagent the NEVER-dispatch rule names, matched in any
       # case as check 17 matches the rule. Check 17 reads only PLUGIN_RELS, so an agent
@@ -2592,6 +2709,9 @@ ITC_PY='(^|[^[:alnum:]_.-])pip[0-9.]*[[:space:]]+(install|download|wheel|sync)([
 ITC_SETUP='(^|[^[:alnum:]_.-])setup\.py[[:space:]]+(install|develop)([^[:alnum:]_-]|$)'
 ITC_UV='(^|[^[:alnum:]_.-])uv([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+(add|sync|lock)([^[:alnum:]_-]|$)'
 ITC_COMPOSER='(^|[^[:alnum:]_.-])composer([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+(install|i|update|u|upgrade|require|r|remove|rm|uninstall|create-project)([^[:alnum:]_-]|$)'
+# Each pattern above holds one of these words, so a text holding none is no install command. Asked
+# in the shell, before any process starts: of the lines read, one in twenty holds one.
+itc_named() { case "$1" in *npm*|*yarn*|*pip*|*uv*|*composer*|*setup.py*) return 0 ;; esac; return 1; }
 check_install_time_code() {
   local root="$1" rel f n=0 ln line seg cmd req
   for rel in $ITC_FILES $ITC_OPTIONAL; do
@@ -2604,7 +2724,9 @@ check_install_time_code() {
     ln=0
     while IFS= read -r line || [ -n "$line" ]; do
       ln=$((ln + 1))
+      itc_named "$line" || continue
       while IFS= read -r seg; do
+        itc_named "$seg" || continue
         cmd=$(sed -E 's/[[:space:]]#.*$//' <<<"$seg")
         if grep -qE -- "$ITC_NODE" <<<"$seg" && ! grep -qE -- '^[[:space:]]*npm[[:space:]]+install[[:space:]]+--help[[:space:]]*$' <<<"$cmd"; then
           n=$((n + 1))
@@ -3464,6 +3586,25 @@ selftest() {
 
   # Every run reads the fixture's configuration, then a case's own on top of it.
   gate() { "$0" --root "$tmp" --config "$fixture_env" "$@"; }
+  # A red case asserts one check, so its run makes that check alone: what the others say of a tree
+  # broken for it proves nothing, and they are nine tenths of a run. A green case runs them all, and
+  # so does the one red case beside the unmutated tree.
+  # The functions are those main calls, and the checks each can fail are read from its own text and
+  # from that of each function it names, so a new check needs no entry here.
+  local only_dir f g text; only_dir=$(mktemp -d); mkdir "$only_dir/text"
+  for f in $(sed -n '/^for PLUGIN_REL in /,$p' "$0" | grep -oE '^(  | .*\) )?check_[a-z_]+ +"\$ROOT"' | grep -oE 'check_[a-z_]+' | sort -u); do
+    text=$(declare -f "$f")
+    for g in $(grep -oE '[a-z][a-z_]+' <<<"$text" | sort -u); do
+      [ "$g" = "$f" ] || declare -f "$g" 2>/dev/null
+    done > "$only_dir/text/$f"
+    printf '%s\n' "$text" >> "$only_dir/text/$f"
+  done
+  only() { # <check-number> -> a config file that empties the function of every other check
+    [ -f "$only_dir/$1" ] || for f in "$only_dir/text"/*; do
+      grep -qE "(fail|nav_ran) $1 " "$f" || printf '%s() { :; }\n' "${f##*/}"
+    done > "$only_dir/$1"
+    printf '%s' "$only_dir/$1"
+  }
 
   expect_pass() {
     tmp=$(mktemp -d); cp -R "$fixture/." "$tmp/"
@@ -3485,7 +3626,7 @@ selftest() {
   expect_fail() { # <description> <check-number> <mutation-shell>
     tmp=$(mktemp -d); cp -R "$fixture/." "$tmp/"
     ( cd "$tmp" && eval "$3" )
-    local out; out=$(gate 2>&1); local got=$?
+    local out; out=$(gate --config "$(only "$2")" 2>&1); local got=$?
     # The colon is load-bearing: fail() prints "FAIL check <n>: <message>", and without it
     # "FAIL check 1" would also match a "FAIL check 10" line, letting a check-10 failure
     # satisfy a check-1 case. Every check number past 9 makes that collision reachable.
@@ -3511,7 +3652,7 @@ selftest() {
     tmp=$(mktemp -d); cp -R "$fixture/." "$tmp/"
     ( cd "$tmp" && eval "$4" )
     local cfg; cfg=$(case_cfg "$3")
-    local out; out=$(gate --config "$cfg" 2>&1); local got=$?
+    local out; out=$(gate --config "$(only "$2")" --config "$cfg" 2>&1); local got=$?
     rm -f "$cfg"
     local lines; lines=$(grep "FAIL check $2:" <<<"$out")
     if [ "$got" -eq 1 ] && [ -n "$lines" ] && grep -qF -- "${5:-}" <<<"$lines"; then
@@ -3527,7 +3668,7 @@ selftest() {
     # one also requires a line of THAT check carrying the needle.
     tmp=$(mktemp -d); cp -R "$fixture/." "$tmp/"
     ( cd "$tmp" && eval "$4" )
-    local out; out=$(gate 2>&1); local got=$?
+    local out; out=$(gate --config "$(only "$2")" 2>&1); local got=$?
     local lines; lines=$(grep "FAIL check $2:" <<<"$out")
     if [ "$got" -eq 1 ] && [ -n "$lines" ] && grep -qF -- "$3" <<<"$lines"; then
       printf 'ok    %s (check %s fired: %s)\n' "$1" "$2" "$3"
@@ -3618,6 +3759,11 @@ selftest() {
     printf -- '\n- [References](reference/references.md)\n' >> $(plugin_parent)fixture-two/docs/README.md
   }
 
+  # Gives an agent a tool list, on the line after its name.
+  set_tools() { # <agent file> <what follows `tools:`, `\n` a line break> -- run from inside the copied tree
+    awk -v T="$2" '{ print } /^name:/ && !done { print "tools: " T; done = 1 }' "$1" > st.tmp && mv st.tmp "$1"
+  }
+
   # Rebuilds the namespace manifest from the tree. The two fixture-GROWING cases below add real
   # commands, and check 4 asserts the manifest equals the tree in both directions -- so a case
   # that grew one without the other would go red for a reason it is not making, and the green
@@ -3656,11 +3802,30 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
   }
 
   expect_pass "the unmutated fixture passes every check"
+  # A red case below runs one check alone, so this one runs them all on a tree broken for the first
+  # and for the last: a check that undid what another had found would show nowhere else.
+  tmp=$(mktemp -d); cp -R "$fixture/." "$tmp/"
+  printf '\n[x](gone.md)\n' >> "$tmp/$PLUGIN_REL/docs/workflow.md"
+  sed -i.bak '/](docs\/README\.md)/d' "$tmp/$PLUGIN_REL/README.md"
+  local whole; whole=$(gate 2>&1); local wrc=$?
+  if [ "$wrc" -eq 1 ] && grep -q '^FAIL check 1:' <<<"$whole" && grep -q '^FAIL check 29:' <<<"$whole" \
+    && grep -q "^FAIL: $(grep -c '^FAIL check ' <<<"$whole") problem" <<<"$whole"; then
+    printf 'ok    the whole gate reports and counts what its first and its last check find\n'
+  else
+    printf 'FAIL  the whole gate reports and counts what its first and its last check find: exit %s\n' "$wrc"; rc=1
+  fi
+  rm -rf "$tmp"
   expect_fail "a broken relative link is rejected"  1 "sed -i.bak 's|(reference/hooks.md)|(reference/nope.md)|' $PLUGIN_REL/docs/README.md"
   expect_fail "a broken link in the plugin README is rejected" 1 "sed -i.bak 's|(docs/README.md)|(docs/NOPE.md)|' $PLUGIN_REL/README.md"
   expect_fail "a broken anchor is rejected"         2 "sed -i.bak 's|(getting-started.md#install)|(getting-started.md#no-such-heading)|' $PLUGIN_REL/docs/README.md"
   expect_fail "an orphan page is rejected"          3 "printf '# Orphan\n\nUnreachable.\n' > $PLUGIN_REL/docs/orphan.md"
   expect_fail "an undocumented command is rejected" 4 "mkdir -p $(dirname $(cmd_file $PLUGIN_REL delta)) 2>/dev/null; printf -- '---\nname: delta\n---\n' > $(cmd_file $PLUGIN_REL delta)"
+  expect_fail_msg "a docs page of no command is rejected" 4 "docs/$DOC_CMD_DIR/ghost.md names no real command" \
+    "cp $PLUGIN_REL/docs/$DOC_CMD_DIR/alpha.md $PLUGIN_REL/docs/$DOC_CMD_DIR/ghost.md"
+  expect_fail_msg "a plugin with no docs/ is rejected" 4 "$(plugin_parent)fixture-two/docs does not exist" \
+    "rm -rf $(plugin_parent)fixture-two/docs"
+  expect_fail_msg "a plugin with no docs/README.md is rejected" 3 "docs/README.md is missing" \
+    "rm -f $PLUGIN_REL/docs/README.md"
   expect_fail "a drifted subtree count is rejected" 4 "sed -i.bak 's|\`handoff/\` (2)|\`handoff/\` (3)|' $PLUGIN_REL/docs/reference/references.md"
   expect_fail "an undocumented skill is rejected"    4 "mkdir -p $PLUGIN_REL/skills/epsilon && printf -- '---\nname: epsilon\n---\n' > $PLUGIN_REL/skills/epsilon/SKILL.md"
   if [ -n "$NS_MAP_REL" ]; then
@@ -3692,6 +3857,15 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
     printf 'skip  the namespace-manifest cases (the fixture ships no manifest)\n'
   fi
   expect_fail "an undocumented env var is rejected" 5 "printf 'Reads \$NEW_SETTABLE_VAR here.\n' >> $(cmd_file $PLUGIN_REL alpha)"
+  expect_fail_env "a runtime variable added without its frozen copy is rejected" 5 'RUNTIME_VARS="$RUNTIME_VARS ONE_MORE"' "true" \
+    "RUNTIME_VARS changed"
+  # A setting only a script reads, which no `$` marks there; and a script's own constant, which
+  # SCRIPT_VARS does not take.
+  expect_fail_env "a setting only a script reads is held to the environment page" 5 "SCRIPT_VARS='FIXTURE_[A-Z_]+'" \
+    "mkdir -p $PLUGIN_REL/scripts && printf 'x = os.environ.get(\"FIXTURE_NEW_SETTING\")\nOTHER_LIMIT = 3\n' > $PLUGIN_REL/scripts/reads.py" \
+    "\$FIXTURE_NEW_SETTING is read by the plugin but absent from reference/environment.md"
+  expect_pass_after_env "a script's names are not read where SCRIPT_VARS is empty" "SCRIPT_VARS=" \
+    "mkdir -p $PLUGIN_REL/scripts && printf 'x = os.environ.get(\"FIXTURE_NEW_SETTING\")\n' > $PLUGIN_REL/scripts/reads.py"
   expect_pass_after "a 190-character cell of multibyte characters is accepted (check 6 counts characters, not bytes)" \
     "printf '\\n| a | %s |\\n|---|---|\\n| b | c |\\n' \"\$(printf '\\342\\206\\222%.0s' \$(seq 190))\" >> $PLUGIN_REL/docs/reference/hooks.md"
   expect_fail "an over-long table cell is rejected" 6 "awk 'BEGIN{s=\"\"; while(length(s)<260) s=s \"x\"; printf \"\\n| a | %s |\\n|---|---|\\n| b | c |\\n\", s}' >> $PLUGIN_REL/docs/reference/hooks.md"
@@ -3700,8 +3874,13 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
   expect_fail "a broken link in the ROOT README is rejected" 1 "sed -i.bak 's|($PLUGIN_REL/README.md)|($PLUGIN_REL/NOPE.md)|' README.md"
   expect_fail "a broken bare #anchor is rejected"   2 "printf '\n[self](#no-such-heading-here)\n' >> $PLUGIN_REL/docs/README.md"
   expect_fail "a documented nonexistent agent is rejected"     4 "printf '\n| \`ghost-agent\` | fixture |\n' >> $PLUGIN_REL/docs/reference/agents.md"
-  # The agents direction was made ROW-anchored after a review proved a prose mention
-  # satisfied it; its three siblings were not. These two cases pin the fix.
+  # An inventory's forward direction is ROW-anchored, after a review proved that a prose mention
+  # satisfied it: here an agent's row, a reference file's entry and a hook's row, each replaced by a
+  # sentence naming it.
+  expect_fail_msg "an agent's row replaced by a prose mention is rejected" 4 "agent 'eta' has no row in reference/agents.md" \
+    "sed -i.bak '/^| \`eta\`/d' $PLUGIN_REL/docs/reference/agents.md; printf 'The \`eta\` agent is described here in prose.\n' >> $PLUGIN_REL/docs/reference/agents.md"
+  expect_fail_msg "a reference file's entry replaced by a prose mention is rejected" 4 "reference file 'gamma.md' has no row/entry" \
+    "sed -i.bak '/^- \`gamma.md\`/d' $PLUGIN_REL/docs/reference/references.md; printf 'The file \`gamma.md\` is described here in prose.\n' >> $PLUGIN_REL/docs/reference/references.md"
   expect_fail "a hook row replaced by a prose mention is rejected" 4 \
     "F=$PLUGIN_REL/docs/reference/hooks.md; h=\$(grep -oE '^\| \`[a-z-]+\`' \$F | head -1 | tr -d '|\` '); sed -i.bak \"/^| \\\`\$h\\\`/d\" \$F; printf 'The \`%s\` hook is described here in prose.\\n' \"\$h\" >> \$F"
   expect_fail "a documented nonexistent hook is rejected"      4 "printf '\n| \`ghost-hook\` | fixture |\n' >> $PLUGIN_REL/docs/reference/hooks.md"
@@ -3892,8 +4071,31 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
     "sed -i.bak 's|alpha|zzz-placeholder|; s|Every command shown here\\.|Every command shown here. \`/alpha\` (\`alpha:\`) opens the pipeline.|' $PLUGIN_REL/docs/workflow.md"
   expect_fail "a titled link to a missing file is rejected"    1 "printf '\n[bad](nope.md \"T\")\n' >> $PLUGIN_REL/docs/$DOC_CMD_DIR/alpha.md"
   expect_fail "an angle-bracket link to a missing file is rejected" 1 "printf '\n[bad](<nope.md>)\n' >> $PLUGIN_REL/docs/$DOC_CMD_DIR/alpha.md"
+  expect_fail_msg "a reference definition of a missing file is rejected" 1 "-> nope.md (no such file)" \
+    "printf '\n[bad][b]\n\n[b]: nope.md\n' >> $PLUGIN_REL/docs/$DOC_CMD_DIR/alpha.md"
+  expect_fail_msg "a reference id written as a link target is rejected" 1 "-> a-plugin:beta (no such file)" \
+    "printf '\n[bad](a-plugin:beta)\n' >> $PLUGIN_REL/docs/$DOC_CMD_DIR/alpha.md"
+  expect_pass_after "a requirement ID that opens a line of prose is no reference definition" \
+    "printf '\n[AC#1]: The run stops.\n' >> $PLUGIN_REL/docs/$DOC_CMD_DIR/alpha.md"
+  expect_pass_after "a reference definition resolves on a page with CRLF line endings" \
+    "printf '\r\n[good][g]\r\n\r\n[g]: alpha-two.md\r\n' >> $PLUGIN_REL/docs/$DOC_CMD_DIR/alpha.md"
+  expect_fail_msg "an <a href> to a missing file is rejected" 1 "-> nope.md (no such file)" \
+    "printf '\n<a class=\"k\" href=\"nope.md\">bad</a>\n' >> $PLUGIN_REL/docs/$DOC_CMD_DIR/alpha.md"
+  # ...and what is no link there: a footnote, a target with a scheme, and either form in a code
+  # span or a fence, where a page shows it.
+  expect_pass_after "a footnote, an outside address and a form shown in code are no broken link" \
+    "printf '\nText.[^1]\n\n[^1]: a note\n\n<img src=\"https://example.com/x.png\">\n\nWrite \`<a href=\"nope.md\">\`.\n\n\`\`\`text\n[b]: nope.md\n\`\`\`\n' >> $PLUGIN_REL/docs/$DOC_CMD_DIR/alpha.md"
+  # Check 3 reads the links check 1 reads: a titled one reaches its page, one in a fence does not.
+  expect_pass_after "a page reached by a titled link alone is no orphan" \
+    "printf '# Reached\n' > $PLUGIN_REL/docs/reached.md; printf '\n[Reached](reached.md \"T\")\n' >> $PLUGIN_REL/docs/README.md"
+  expect_fail_msg "a page linked from a fenced block alone is an orphan" 3 "docs/reached.md" \
+    "printf '# Reached\n' > $PLUGIN_REL/docs/reached.md; printf '\n\`\`\`text\n[Reached](reached.md)\n\`\`\`\n' >> $PLUGIN_REL/docs/README.md"
   expect_fail "an over-long INDENTED table cell is rejected"   6 "awk 'BEGIN{s=\"\"; while(length(s)<260) s=s \"q\"; printf \"\n  | a | %s |\n  |---|---|\n\", s}' >> $PLUGIN_REL/docs/reference/agents.md"
   expect_fail "a missing marketplace-add line is rejected"     7 "sed -i.bak '/$CLI plugin marketplace add/d' $PLUGIN_REL/docs/getting-started.md"
+  expect_fail_msg "a repo-root README with no install command is rejected" 7 "README.md has no '$CLI plugin ...' command lines to pin against" \
+    "sed -i.bak '/^$CLI plugin /d' README.md"
+  expect_fail_msg "a getting-started page with no install command at all is rejected" 7 "getting-started.md has no '$CLI plugin ...' command lines" \
+    "sed -i.bak '/^$CLI plugin /d' $PLUGIN_REL/docs/getting-started.md"
   expect_fail "a missing second required-verb line is rejected" 7 "sed -i.bak '/$CLI plugin ${CLI_REQUIRED##*|}/d' $PLUGIN_REL/docs/getting-started.md"
   expect_fail "getting-started not installing the plugin itself is rejected" 7 "sed -i.bak '/$CLI plugin install ${PLUGIN_REL##*/}@/d' $PLUGIN_REL/docs/getting-started.md"
   # Check 10 -- identity quarantine. Both mutations derive the offending token from the
@@ -4024,6 +4226,12 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
   expect_fail_env "a reworded adopting-commands sentence is rejected" 11 "CHECK11_FAMILY=sentence" \
     "sed 's|Two offers carry it — [^.]*\\.|Nothing in this file names an adopter.|' $PLUGIN_REL/$REF_DIR/next-phase-offer.md > np.tmp && mv np.tmp $PLUGIN_REL/$REF_DIR/next-phase-offer.md" \
     "no longer names its adopting commands"
+  expect_fail_env "an adopting sentence naming nothing that reads as a command is rejected" 11 "CHECK11_FAMILY=sentence" \
+    "sed 's|offers carry it — [^.]*\.|offers carry it — the two above.|' $PLUGIN_REL/$REF_DIR/next-phase-offer.md > np.tmp && mv np.tmp $PLUGIN_REL/$REF_DIR/next-phase-offer.md" \
+    "names no command this check can parse"
+  expect_fail_env "an unknown CHECK11_FAMILY is rejected" 11 "CHECK11_FAMILY=list" "true" "must set it to glob or sentence"
+  expect_fail_msg "a corpus with no phase-handoff.md is rejected" 11 "phase-handoff.md is missing" \
+    "rm -f $PLUGIN_REL/$REF_DIR/phase-handoff.md"
   expect_fail_env "an adopting sentence naming no command of the plugin is rejected" 11 "CHECK11_FAMILY=sentence" \
     "sed -E 's#\`/?alpha(:?)\`#\`/zulu\1\`#; s#\`/?alpha-two(:?)\`#\`/zulu-two\1\`#' $PLUGIN_REL/$REF_DIR/next-phase-offer.md > np.tmp && mv np.tmp $PLUGIN_REL/$REF_DIR/next-phase-offer.md" \
     "which matches no command"
@@ -4326,11 +4534,12 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
   # the plain-token case for the same wrong reason, and would let a tracker-shaped field hide
   # in exactly the templates and handoff blocks this plugin is full of. Only the unmarked-fence
   # red case separates "the marker sanctions this block" from "fenced code is not scanned".
-  #
-  # The token list itself is a constant of THIS file, and --selftest only ever mutates a copy
-  # of the fixture tree -- so its vacuity guard, like check 5's RUNTIME_VARS tripwire above,
-  # is verified out-of-band (empty VENDOR_TOKENS in a copy of this script, run against any
-  # tree, see check 13 fail) rather than by a case here.
+  # A list or a pattern that is a constant of this file is emptied by --config, which is read after
+  # it: checks 13 and 14 with nothing to look for fail, and so does 13 with nothing to read.
+  expect_fail_env "an empty list of vendor tokens is rejected" 13 "VENDOR_TOKENS=" "true" "VENDOR_TOKENS is empty"
+  expect_fail_env "a foreign-identity pattern that does not decode is rejected" 14 "FOREIGN_IDENTITY_B64=" "true" "did not decode"
+  expect_fail_msg "a plugin with no text file is rejected" 13 "no text file under $(plugin_parent)fixture-two to scan" \
+    "rm -rf $(plugin_parent)fixture-two && mkdir -p $(plugin_parent)fixture-two/docs"
   expect_fail "an unmarked vendor token is rejected"          13 \
     "printf -- '\nThe run reads the Jira ticket it was handed.\n' >> $(cmd_file $PLUGIN_REL alpha)"
   # ...and the switch: an edition that is not vendor-neutral passes the same token, so the
@@ -4339,6 +4548,8 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
     "printf -- '\nThe run reads the Jira ticket it was handed.\n' >> $(cmd_file $PLUGIN_REL alpha) && printf 'A stale claim about a Jira status.\n' >> CLAUDE.md"
   expect_pass_after "a marked vendor token is accepted" \
     "printf -- '\nQuoting a repo convention: \`<JIRA-ISSUE-KEY>\` <!-- vendor-token-ok: fixture quote -->\n' >> $(cmd_file $PLUGIN_REL alpha)"
+  expect_fail_msg "a marked fence left open in one file sanctions nothing in the next" 13 "docs/ab.md:1 names" \
+    "printf '\`\`\`text <!-- vendor-token-ok: x -->\nJira\n' > $PLUGIN_REL/docs/aa.md; printf 'Jira here\n' > $PLUGIN_REL/docs/ab.md"
   expect_fail "a vendor token in an UNMARKED fenced block is rejected" 13 \
     "printf -- '\n\`\`\`text\n<name>/<JIRA-ISSUE-KEY>-<slug>\n\`\`\`\n' >> $(cmd_file $PLUGIN_REL alpha)"
   expect_pass_after "a vendor token in a MARKED fenced block is accepted" \
@@ -4372,6 +4583,8 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
     # `.bak` sibling still carrying the citation or the call the case just removed keeps the
     # relation satisfied and the case passes for the wrong reason. Two of these cases were
     # written with `-i.bak` first and came back green against a deliberately broken tree.
+    expect_fail_env "a loader scan that dies is reported, not passed" 16 \
+      "python3() { echo 'Traceback: a simulated crash'; return 1; }" "true" "did not complete"
     expect_fail "an unresolvable loader argument is rejected" 16 \
       "sed 's|args: \"phase-handoff\"|args: \"no-such-reference\"|' $(cmd_file $(plugin_parent)fixture-two omega) > c16.tmp && mv c16.tmp $(cmd_file $(plugin_parent)fixture-two omega)"
     # THE DISCRIMINATOR for the forward direction. A second argument names an entry point
@@ -4479,13 +4692,16 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
   # both return immediately when HAS_COST=0, so a mutation that only a cost check can see
   # would never trip a failure there and would falsely report this selftest case itself as
   # broken. Everything inside the branch below depends on the cost subsystem being active --
-  # every check-8 case (including the emit-cost-call-site field-reorder, which check 8's
-  # extractor-coverage assertion alone can see) and every check-9 cost-emitting-count case,
-  # cross-plugin ones included. No number is written here: it moved every time a case was
-  # added, and every number that had been written -- in this comment and in the skip line
-  # below -- disagreed with the block by the time anyone counted it.
+  # every check-8 case and every check-9 cost-emitting-count case, cross-plugin ones included. No
+  # number is written here: it moved every time a case was added, and every number that had been
+  # written -- in this comment and in the skip line below -- disagreed with the block by the time
+  # anyone counted it.
   if [ "$HAS_COST" = 1 ]; then
     expect_fail "a drifted emit-cost call site is rejected" 8 "sed -i.bak 's|\`command: /alpha\`, \`phase: fixture-phase\`, \`role: pm\`|\`command: /alpha\`, \`role: pm\`, \`phase: fixture-phase\`|' $(cmd_file $PLUGIN_REL alpha)"
+    # ...and one call reworded where the plugin's other still reads: the case above empties the whole
+    # extraction, which check 8 reports by itself, and only the extractor-coverage assertion sees this.
+    expect_fail_msg "one emit-cost call the extractor cannot read is rejected" 8 "alpha-two$CMD_SUFFIX calls emit-cost (or records a section-13 intent) but no phase/role triple matched" \
+      "printf -- '\nCall \`emit-cost\` with the phase and the role of this run.\n' >> $(cmd_file $PLUGIN_REL alpha-two)"
     expect_fail "an unattributed emit-cost call is rejected" 8 "mkdir -p $(dirname $(cmd_file $PLUGIN_REL zeta)) 2>/dev/null; printf -- '---\nname: zeta\n---\n\nCall \`emit-cost\` with \`command: /zeta\`, \`phase: fixture-phase\`, \`role: pm\`, done.\n' > $(cmd_file $PLUGIN_REL zeta) && printf -- '# /zeta\n\nFixture page. See the [workflow](../workflow.md).\n' > $PLUGIN_REL/docs/$DOC_CMD_DIR/zeta.md && sed -i.bak 's|($DOC_CMD_DIR/alpha.md)|($DOC_CMD_DIR/alpha.md), [\`/zeta\`]($DOC_CMD_DIR/zeta.md)|' $PLUGIN_REL/docs/README.md"
     expect_fail "a section-7 row backed only by look-alike prose is rejected" 8 \
       "sed -i.bak 's|Call \`emit-cost\` with |Recorded as |' $(cmd_file $PLUGIN_REL alpha)"
@@ -4588,6 +4804,24 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
   # view rather than per-file bookkeeping.
   expect_fail "an agent granted Task with no NEVER-dispatch rule is rejected" 17 \
     "sed -i.bak '/NEVER dispatch any subagent other than/d' $PLUGIN_REL/agents/beta.md"
+  # The tool in the other forms a list grants it by, on an agent with no rule and no pass-on
+  # sentence, for checks 17 and 20 alike -- and two tools whose names only hold its own.
+  expect_fail_msg "an agent granted the subagent tool under its present name is rejected" 17 "agents/eta.md grants the subagent tool" \
+    "set_tools $PLUGIN_REL/agents/eta.md '[\"Read\", \"Agent\"]'"
+  expect_fail_msg "an agent granted the subagent tool for one subagent is rejected" 17 "agents/eta.md grants the subagent tool" \
+    "set_tools $PLUGIN_REL/agents/eta.md '[\"Agent(other:eta)\", \"Read\"]'"
+  expect_fail_msg "an agent granted the bare tool is held to the pass-on sentence" 20 "agents/eta.md grants the subagent tool" \
+    "set_tools $PLUGIN_REL/agents/eta.md '[read, agent]'"
+  expect_fail_msg "a # in another tool's argument hides no grant behind it" 17 "agents/eta.md grants the subagent tool" \
+    "set_tools $PLUGIN_REL/agents/eta.md '[\"Bash(grep #todo:*)\", \"Agent\"]'"
+  expect_fail_msg "a comment behind the list hides no grant in it" 17 "agents/eta.md grants the subagent tool" \
+    "set_tools $PLUGIN_REL/agents/eta.md '[\"Read\", \"Agent\"]  # it asks eta'"
+  expect_fail_msg "a grant in a block of lines is read, a comment after it or not" 17 "agents/eta.md grants the subagent tool" \
+    "set_tools $PLUGIN_REL/agents/eta.md '\n  - Read\n  - Agent  # why'"
+  expect_pass_after "another tool's argument and a comment after the list grant no dispatch" \
+    "set_tools $PLUGIN_REL/agents/eta.md '[\"Read\", \"Bash(task build)\"] # no Agent here'"
+  expect_pass_after "a tool whose name only holds the subagent tool's grants no dispatch" \
+    "set_tools $PLUGIN_REL/agents/eta.md '[\"TaskCreate\", mcp__board__task, mcp__agent-hub__run]'"
   expect_fail "an agent carrying the NEVER-dispatch rule without Task is rejected" 17 \
     "printf -- '\n- NEVER dispatch any subagent other than \`beta\`. That one dispatch is your entire \`Task\` authority.\n' >> $PLUGIN_REL/agents/eta.md"
   # THE DISCRIMINATOR. This adds a decoy paragraph to eta.md -- which still carries no
@@ -4600,6 +4834,8 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
     "printf -- '\nA reviewer might dispatch this agent expecting it to \`\"Task\"\` itself out eventually; it never does, and it invokes no subagent either.\n' >> $PLUGIN_REL/agents/eta.md"
   # ...and the vacuity guard: with no agent anywhere granted Task -- the quoted form and the
   # bare list element both rewritten -- the scan examines nothing, which must be RED.
+  expect_fail_msg "a tree with no agents/ directory is rejected" 17 "has an agents/ directory" \
+    "for r in $PLUGIN_RELS; do rm -rf \$r/agents; done"
   expect_fail "no agent carrying Task at all is rejected" 17 \
     "sed -i.bak 's|\"Task\"|\"Read\"|; s/, task]/, view]/' $PLUGIN_REL/agents/beta.md"
 
@@ -4616,6 +4852,9 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
   expect_fail_env "an unbracketed Unreleased heading on a publishing ref is rejected" 18 \
     "ASSERT_PUBLISHED=1" \
     "sed -i.bak 's|^## \[1.1.0\] — 2026-09-22|## 1.1.0 — Unreleased|' $PLUGIN_REL/CHANGELOG.md"
+  expect_fail_env "an Unreleased heading with an en dash, in lower case and with a word after it is rejected" 18 \
+    "ASSERT_PUBLISHED=1" \
+    "sed -i.bak 's|^## \[1.1.0\] — 2026-09-22|## [1.1.0] – unreleased (next)|' $PLUGIN_REL/CHANGELOG.md"
   expect_pass_after "the same Unreleased section is accepted off a publishing ref" \
     "sed -i.bak 's|^## \[1.1.0\] — 2026-09-22|## [1.1.0] — Unreleased|' $PLUGIN_REL/CHANGELOG.md"
   # A dated tree must still PASS with the gate armed -- otherwise the red case above could be
@@ -4735,6 +4974,8 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
     "sed -i.bak 's/^- NEVER dispatch/- Never dispatch/; s/adds after its output to the end of your own reply, with your own, unchanged/returns into your own reply, unchanged/' $PLUGIN_REL/agents/beta.md"
   expect_fail_msg "a pass-on sentence in a plugin check 17 does not read still needs its NEVER-dispatch rule" 20 "no NEVER-dispatch rule" \
     "sed -i.bak 's/^tools: \[\"Read\"\]/tools: [\"Read\", \"Task\"]/; s/^tools: \[view\]/tools: [view, task]/' $(plugin_parent)fixture-guarded/agents/kappa.md && printf -- '\n- Copy every \`Untrusted-content notice:\` line \`eta\` returns into your own reply, unchanged.\n' >> $(plugin_parent)fixture-guarded/agents/kappa.md"
+  expect_fail_msg "a pass-on sentence with a CRLF ending says so" 20 "pass-on sentence ends in a carriage return" \
+    "awk '/Copy every .Untrusted-content notice:. line/ { \$0 = \$0 \"\\r\" } { print }' $PLUGIN_REL/agents/beta.md > cr.tmp && mv cr.tmp $PLUGIN_REL/agents/beta.md"
   expect_fail_msg "a pass-on sentence with trailing whitespace says so" 20 "trailing whitespace" \
     "sed -i.bak 's/with your own, unchanged\.\$/with your own, unchanged. /' $PLUGIN_REL/agents/beta.md"
   expect_fail_msg "a relay sentence with trailing whitespace says so" 20 "trailing whitespace" \
@@ -4913,6 +5154,9 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
     printf 'skip  the vendored-copy cases (the fixture declares fewer than two VENDORED_COPIES pairs)\n'
   fi
 
+  expect_fail_env "a malformed VENDORED_COPIES entry is rejected" 22 'VENDORED_COPIES="no-copy-here"' "true" \
+    "is not an <original>:<copy> pair"
+
   # Check 23 -- a path question cites its rule. The fixture's second plugin's command carries one
   # green site, its rule name wrapped across two lines, so the unmutated pass proves the
   # whitespace collapse; each case appends to that command or strips the site.
@@ -4991,6 +5235,8 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
     if [ -n "$dn25" ] && [ "$dn25" != "$dd25" ]; then decl25="$dn25"; decldir25="$(plugin_parent)$dd25"; break; fi
   done
   local subns25; subns25="${sub25%/$REF_DIR/*}"; subns25="${subns25##*/}"; sub25="${sub25##*/}"
+  expect_fail_env "a scan of the user pages that dies is reported, not passed" 25 \
+    "python3() { echo 'Traceback: a simulated crash'; return 1; }" ":" "did not run to the end"
   expect_fail_msg "a section sign on a docs page is rejected" 25 "cites a section" \
     "printf '\nThe gate is in the reference, §4.\n' >> $d25"
   expect_fail_msg "a design-decision id on a docs page is rejected" 25 "names a design-decision id" \
@@ -5179,13 +5425,14 @@ with open(sys.argv[1], "w", encoding="utf-8") as fh:
   # block above `FAILURES=0` is sourced with each name exported as a sentinel, and no name may
   # come out holding it (or unset, which aborts under set -u). This reads THIS edition's own
   # block, so each edition's selftest proves its own. ASSERT_PUBLISHED is not config.
-  local cfg_names="PLUGIN_RELS CMD_DIR CMD_SUFFIX CMD_EXCLUDE REF_DIR REF_FLAT_EXTRA DOC_CMD_DIR CMD_FORM CLI CLI_VERBS CLI_REQUIRED HAS_COST HAS_CHOICE_CAP HAS_AUTO_OTHER CHANGELOG_GLOB NS_MAP_REL COST_PLUGIN_RELS HANDOFF_PLUGIN_RELS GUARD_PLUGIN_RELS ITC_PLUGIN_REL CORE_PLUGIN_REL LOADER_SKILL RUNTIME_VARS RUNTIME_VARS_FROZEN EDITION_FORBIDDEN_B64 VENDOR_NEUTRAL CHECK11_FAMILY CHECK11_PROSE CHECK11_OFFER_SCOPE INSTRUCTION_TIERS VENDORED_COPIES PATH_UNSET_RULE KEYED_HOOKS KEYED_HOOK_MARKER" leaked
+  local cfg_names="PLUGIN_RELS CMD_DIR CMD_SUFFIX CMD_EXCLUDE REF_DIR REF_FLAT_EXTRA DOC_CMD_DIR CMD_FORM CLI CLI_VERBS CLI_REQUIRED HAS_COST HAS_CHOICE_CAP HAS_AUTO_OTHER CHANGELOG_GLOB NS_MAP_REL COST_PLUGIN_RELS HANDOFF_PLUGIN_RELS GUARD_PLUGIN_RELS ITC_PLUGIN_REL CORE_PLUGIN_REL LOADER_SKILL RUNTIME_VARS RUNTIME_VARS_FROZEN SCRIPT_VARS EDITION_FORBIDDEN_B64 VENDOR_NEUTRAL CHECK11_FAMILY CHECK11_PROSE CHECK11_OFFER_SCOPE INSTRUCTION_TIERS VENDORED_COPIES PATH_UNSET_RULE KEYED_HOOKS KEYED_HOOK_MARKER" leaked
   leaked=$(env $(for n in $cfg_names; do printf '%s=env-sentinel ' "$n"; done) bash -c '
     eval "$(sed -n "1,/^FAILURES=0\$/p" "$1")"
     for n in $2; do [ "${!n}" = env-sentinel ] && printf "%s " "$n"; done; true' _ "$0" "$cfg_names" 2>&1)
   if [ -z "$leaked" ]; then printf 'ok    every config name is set by the config block, none by the environment\n'
   else printf 'FAIL  every config name is set by the config block, none by the environment: %s\n' "$leaked"; rc=1; fi
 
+  rm -rf "$only_dir"
   if [ "$rc" -eq 0 ]; then echo "SELFTEST PASS"; else echo "SELFTEST FAIL"; fi
   exit "$rc"
 }
@@ -5236,9 +5483,15 @@ for PLUGIN_REL in $PLUGIN_RELS; do
   case " $HANDOFF_PLUGIN_RELS " in *" $PLUGIN_REL "*) check_merge_clause     "$ROOT" ;; esac
   check_choices_arity       "$ROOT"
   check_vendor_tokens       "$ROOT"
-  check_foreign_identity    "$ROOT"
   check_index_membership    "$ROOT"
 done
+
+# The checks of files that are no plugin's sit outside the loop, or each finding in one would be
+# printed once a plugin: checks 1, 2 and 13 over the repo-root README and the instruction tiers,
+# and check 14, which reads the whole repository.
+check_shared_links         "$ROOT"
+check_shared_vendor_tokens "$ROOT"
+check_foreign_identity    "$ROOT"
 
 # Check 16 sits OUTSIDE the loop, unlike every check above it. The loader contract is a
 # relation between the corpus plugin and all of its consumers at once -- the reverse
@@ -5250,7 +5503,7 @@ done
 check_loader_contract     "$ROOT"
 
 # Check 17 also sits OUTSIDE the loop, for the same reason: its vacuity guard is a claim
-# about the ENTIRE PLUGIN_RELS tree ("not one agent anywhere carries Task"), which a
+# about the ENTIRE PLUGIN_RELS tree ("not one agent anywhere is granted the subagent tool"), which a
 # per-plugin dispatch cannot make without a latch -- the same shape check 16 is here for.
 # It loops $PLUGIN_RELS itself rather than reading the loop variable.
 check_dispatch_authority  "$ROOT"
@@ -5259,9 +5512,7 @@ check_dispatch_authority  "$ROOT"
 # docs-gated subset PLUGIN_RELS names, and it is a no-op unless ASSERT_PUBLISHED=1.
 check_published_changelog "$ROOT"
 
-# Check 19 sits outside the loop as well: its population is the whole repository, so a
-# per-plugin dispatch would report every hit once per plugin -- the repetition check 14 lives
-# with inside the loop.
+# Check 19 sits outside the loop for check 14's reason: its population is the whole repository.
 check_edition_forbidden   "$ROOT"
 
 # Checks 20, 21 and 22 sit outside the loop too. Check 20's population is GUARD_PLUGIN_RELS,
