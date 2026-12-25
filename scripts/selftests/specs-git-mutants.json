@@ -931,8 +931,8 @@
     "id": "redact_undo_write",
     "group": "owner_repo",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                fh.write(head.stdout)",
-    "new": "                fh.write(now)",
+    "old": "        _put_in(target, head.stdout, lambda: sb._bytes_of(\"\", target) == now)",
+    "new": "        _put_in(target, now, lambda: sb._bytes_of(\"\", target) == now)",
     "fails": "redact-url: --undo writes back the file HEAD holds"
   },
   {
@@ -5326,6 +5326,22 @@
     "old": "            wrote = _write_version(root, chain[at], p, source, want, lambda had: look.free(p, had is not None))",
     "new": "            wrote = _write_version(root, chain[at], p, source, want)",
     "fails": "mw_landing_written:"
+  },
+  {
+    "id": "mw_redact",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if not unchanged():",
+    "new": "        if False:",
+    "fails": "mw_redact:"
+  },
+  {
+    "id": "mw_redact_undo",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        _put_in(target, head.stdout, lambda: sb._bytes_of(\"\", target) == now)",
+    "new": "        _put_in(target, head.stdout, lambda: True)",
+    "fails": "mw_redact_undo:"
   },
   {
     "id": "start_t_merged_ignored",

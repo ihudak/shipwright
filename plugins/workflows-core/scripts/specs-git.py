@@ -920,9 +920,29 @@ def _redact_lines(data, kind):
     return b"\n".join(lines), changed, left
 
 
+def _put_in(target, data, unchanged):
+    """<data> in the place of the file <target>, its mode kept, through a temporary file beside it, where <unchanged>()
+    says, right before, that the file still holds what was read of it (sb._rewritten's rule); else nothing written, False."""
+    mode = os.stat(target).st_mode & 0o7777
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".redact-")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        os.chmod(tmp, mode)
+        if not unchanged():
+            return False
+        os.replace(tmp, target)
+        sb.forget()  # a configuration can include a session file
+        return True
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
 def _redact_file(path, kind):
     """redact-url --session-file and --profile-file: <path> with every recorded origin written over redacted
-    (_redact_lines) -- in place, its mode kept -- and CREDENTIAL_LINE for <path> printed once, where a value changed
+    (_redact_lines) -- in place, its mode kept, and what somebody adds meanwhile too (sb._rewritten) -- and
+    CREDENTIAL_LINE for <path> printed once, where a value changed
     or a line naming the key still holds a user part; nothing printed where the file held none. The value it held is
     never printed. NotRun where the file cannot be read or written, one that is a symbolic link or a docs profile whose
     folder is one among them (read-only-repos section 10), and, after the rewrite and the credential line,
@@ -933,29 +953,22 @@ def _redact_file(path, kind):
     if sb.link_on(root, posixpath.join(own, name)) is not None:
         raise NotRun("the %s could not be read: %s: a symbolic link stands there, and nothing is read or written through one: "
                      "put the file or the folder itself in its place" % (what, path))
-    target = os.path.realpath(path)
-    try:
-        with open(target, "rb") as fh:
-            data = fh.read()
-    except OSError as e:
-        raise NotRun("the %s could not be read: %s: %s" % (what, path, e.strerror or e))
-    new, changed, left = _redact_lines(data, kind)
-    if changed:
+    target, found = os.path.realpath(path), []
+
+    def read():
         try:
-            mode = os.stat(target).st_mode & 0o7777
-            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".redact-")
-            try:
-                with os.fdopen(fd, "wb") as fh:
-                    fh.write(new)
-                os.chmod(tmp, mode)
-                os.replace(tmp, target)
-                sb.forget()  # a configuration can include a session file
-            except BaseException:
-                if os.path.exists(tmp):
-                    os.unlink(tmp)
-                raise
+            return sb._bytes_of("", target)
         except OSError as e:
-            raise NotRun("the %s could not be written: %s: %s" % (what, path, e.strerror or e))
+            raise NotRun("the %s could not be read: %s: %s" % (what, path, e.strerror or e))
+
+    def make(data):
+        found[:] = _redact_lines(data, kind)
+        return found[0]
+    try:
+        sb._rewritten(path, read, make, lambda new, unchanged: _put_in(target, new, unchanged))
+    except (OSError, sb.KeptOn) as e:
+        raise NotRun("the %s could not be written: %s: %s" % (what, path, getattr(e, "strerror", None) or e))
+    _new, changed, left = found
     if changed or left:
         sys.stdout.write(CREDENTIAL_LINE.replace("<file>", path) + "\n")
         sys.stdout.flush()
@@ -968,8 +981,9 @@ def _redact_file(path, kind):
 def _undo_session_file(path):
     """redact-url --session-file <path> --undo: where <path> is in a git work tree, HEAD holds it, and its bytes are
     exactly what --session-file makes of HEAD's -- the redaction its only change -- write HEAD's bytes back, its mode
-    kept, so a run that stops leaves no modified file for specs-repo-git §3.3's G1; otherwise -- a file the run removed and
-    a symbolic link included -- change nothing. Prints nothing; NotRun where the file is there and cannot be read or written."""
+    kept, so a run that stops leaves no modified file for specs-repo-git §3.3's G1; otherwise -- a file the run removed, a
+    symbolic link, and one that somebody saves or removes meanwhile included -- change nothing. Prints nothing; NotRun where
+    the file is there and cannot be read or written."""
     if sb.linked(*os.path.split(path)):  # before it is resolved: the file behind it is no session file of this run's
         return 0
     target = os.path.realpath(path)
@@ -984,25 +998,15 @@ def _undo_session_file(path):
     if head.returncode != 0:
         return 0
     try:
-        with open(target, "rb") as fh:
-            now = fh.read()
+        now = sb._bytes_of("", target)
     except OSError as e:
         raise NotRun("the session file could not be read: %s: %s" % (path, e.strerror or e))
     if now == head.stdout or now != _redact_lines(head.stdout, "session")[0]:
         return 0
     try:
-        mode = os.stat(target).st_mode & 0o7777
-        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".redact-")
-        try:
-            with os.fdopen(fd, "wb") as fh:
-                fh.write(head.stdout)
-            os.chmod(tmp, mode)
-            os.replace(tmp, target)
-            sb.forget()
-        except BaseException:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
-            raise
+        _put_in(target, head.stdout, lambda: sb._bytes_of("", target) == now)
+    except FileNotFoundError:
+        return 0
     except OSError as e:
         raise NotRun("the session file could not be written: %s: %s" % (path, e.strerror or e))
     return 0

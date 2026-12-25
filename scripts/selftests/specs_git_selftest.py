@@ -13,6 +13,7 @@ if "_run_selftest" not in globals():
 import concurrent.futures
 import contextlib
 import errno
+import io
 import tempfile
 
 SPECS_REPO_GIT = os.path.join(HERE, "..", "references", "specs-repo-git.md")
@@ -37835,6 +37836,37 @@ exit 3
                           "mw_landing_%s: a file saved after it was looked at is lost, or said to be lifted; or nobody saved one, and it is "
                           "not lifted (%s: %r, %r)" % (what, saved, holds(r, rel), got))
         case("mw_landing", landing)
+
+        OLD, NEW = ("specs_origin: https://%sgit.example.com/r.git\n" % user for user in ("u:t0ken@", ""))
+
+        def redact():
+            """A recorded origin written over in a session file."""
+            here = globals()
+            for texts in ((), ("note\n",), ("note\n", "x\n", "y\n")):
+                r = repo({"a.txt": "a\n"})
+                r.write("s.md", OLD)
+                out = io.StringIO()
+                with between(here, "_redact_lines", adding(r, "s.md", *texts), times=len(texts)), contextlib.redirect_stdout(out):
+                    got, said = asked(lambda: _redact_file(os.path.join(r.path, "s.md"), "session"))
+                check(holds(r, "s.md") == (NEW + "".join(texts) if len(texts) < 3 else OLD + "note\nx\ny\n")
+                      and (got == 0 and out.getvalue().count("Credential warning") == 1 if len(texts) < 3 else
+                           said.startswith("the session file could not be written: ") and "each of the 3 times" in said and "t0ken" not in said)
+                      and not [x for x in os.listdir(r.path) if x.startswith(".redact")],
+                      "mw_redact: a line added while the file is redacted is lost, or it is not redacted (%d: %r, %r)" % (len(texts), holds(r, "s.md"), said))
+        case("mw_redact", redact)
+
+        def redact_undo():
+            """And written back as HEAD has it."""
+            here = globals()
+            for step, want in ((None, OLD), ("note\n", NEW + "note\n"), ("gone", None)):
+                r = repo({"s.md": OLD})
+                r.write("s.md", NEW)
+                act = {None: lambda: None, "gone": lambda: os.unlink(os.path.join(r.path, "s.md"))}.get(step, adding(r, "s.md", step))
+                with between(here, "_redact_lines", act):
+                    got, said = asked(lambda: _undo_session_file(os.path.join(r.path, "s.md")))
+                check((holds(r, "s.md"), got, said) == (want, 0, ""), "mw_redact_undo: a file saved, or removed, while its change is taken back is "
+                      "lost, or back; or nobody saved it, and it is not as HEAD has it (%r: %r, %r)" % (step, holds(r, "s.md"), said))
+        case("mw_redact_undo", redact_undo)
 
     def scenarios_leak(tmp, table=False):
         # What of a git call's output is shown: git's own words, and a hook's; never those of another program the
