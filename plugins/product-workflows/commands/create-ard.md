@@ -240,7 +240,7 @@ this stage). Zero external calls.
    `no folder at <path> (given as a path)` — because "every level addressing.md §3 bounds" would
    describe a search a verbatim path never performs.
 
-**A newer version of a document this run builds on, waiting on a branch.** Read `${CLAUDE_PLUGIN_ROOT}/references/waiting-versions.md` and follow its line for this command: its step 1 right before the branch check below, and its steps 2 and 3 once the look for an ARD on another branch has passed too, before *The slice's ledger tests* and every gate — which pass on the version the default branch holds and do not say that another one waits.
+**A newer version of a document this run builds on, waiting on a branch.** Read `${CLAUDE_PLUGIN_ROOT}/references/waiting-versions.md` and follow its line for this command: its step 1 right before the branch check below, and its steps 2 and 3 once the look for an ARD on another branch has passed too, before *The slice's ledger tests* and every gate — which pass on the version the default branch holds and do not say that another one waits. What the answer *Go on without it* leaves out is named in this run's final report and in its handoff's `body_facts`.
 
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: ard`; a stop it makes ends the run here.
 
@@ -1145,7 +1145,7 @@ no `brd-link.md` and so has no gate set, and Phase 0 stopped every idea-route ru
 holds no `prd.md`, so the PRD-level bullet below puts nothing in `/epics`' place.
 
 Where the option is dropped on a slice and nothing replaces it — a `prd.md` asserting no `kind: prd`, or Epics already there — the
-array still holds `/product-workflows:specify <SLICE-KEY>` and `"Stop here"`, so it never falls
+array still holds `/product-workflows:specify <SLICE-KEY>`, or `/product-workflows:update-spec <SLICE-KEY>` in its place (below), and `"Stop here"`, so it never falls
 below the two options `AskUserQuestion` requires.
 
 - **A PRD that has Epics already (PRD-level, either route)** — an `EPIC-` folder directly under the PRD folder: `/product-workflows:epics <PRD>` changes none of them, so it is no option. Print instead, above the array, one line per Epic a changed decision reaches: search each such folder's `epic.md`, in the working tree and on `<default-ref>`, for every `[AD#N]` this run superseded or withdrew, and write `[<EPIC-KEY>] cites [AD#N], <superseded by [AD#M] | withdrawn> — refine it: /product-workflows:epics <EPIC-KEY> (PE) <merge-clause>`. Where no Epic targets a component this run added that has work to land — the ARD builds or changes something in it, where one that only produces an interface that `exists` has none — or the producer of a `new` or `changed` interface row it recorded, add `<component id> has no Epic — /product-workflows:epics <PRD> (PE) <merge-clause> drafts one`. With neither, print nothing.
@@ -1218,8 +1218,8 @@ The resume pointer is written in the terminal cost phase (Phase 8), per
 `workflows-core:session-hygiene` §1. The next step hands off from PA
 to PE/Dev, so:
 
-- **Handing to PE (`/product-workflows:epics <PRD>` / `/product-workflows:specify <EPIC>`) or Dev (`/dev-workflows:design <EPIC>`), even yourself?** → run **`/clear`** for a clean slate; the ARD is on disk.
-- **On a slice-level BRD-route run, the handoff is `/product-workflows:specify <SLICE-KEY>`** (Phase 7; on an Epic-level run under a slice, `/product-workflows:specify <EPIC>`, as above) — same answer, **`/clear`**; the ARD is on disk and that run reads it from the specs repo, not from this session.
+- **Handing to PE (`/product-workflows:epics <PRD>` / `/product-workflows:specify <EPIC>`, or `/product-workflows:update-spec <EPIC>` where the offer names it) or Dev (`/dev-workflows:design <EPIC>`), even yourself?** → run **`/clear`** for a clean slate; the ARD is on disk.
+- **On a slice-level BRD-route run, the handoff is `/product-workflows:specify <SLICE-KEY>`, or the `/product-workflows:update-spec` run Phase 7 named in its place** (on an Epic-level run under a slice, `<EPIC>`, as above) — same answer, **`/clear`**; the ARD is on disk and that run reads it from the specs repo, not from this session.
 - Continuing to draft more ARD areas yourself right now? → **`/compact`** is fine.
 - Consider **`/rename <PRD-ID>-<slug>-pa`** so you can find this session later.
 
