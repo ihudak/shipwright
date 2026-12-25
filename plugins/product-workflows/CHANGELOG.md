@@ -5,6 +5,41 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.119.0] — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about, and holds most of the rest. Not run live.
+
+### Security
+
+- **`/prd-proposal` and `/brd-proposal` take the proposal profile only as the file itself.** A `.dev-workflows/proposal-profile.yml` that was a symbolic link was read as the file it pointed to, and what it held could go into a proposal your customer gets. **Exposed:** whoever ran either command in a specs repository somebody else can commit to, since 3.4.0 (8 September 2026). **What to do:** `ls -ld "$SPECS_PATH/.dev-workflows" "$SPECS_PATH/.dev-workflows/proposal-profile.yml"`; a line that opens with `l` is a link. `git -C "$SPECS_PATH" log --all --raw --format= -- .dev-workflows | grep ' 120000 '` shows whether one was ever committed there. If you did not make it, look at the file it points to and at the proposals written since. If you did, put the file in its place.
+- `/prd-ground` opens no symbolic link in a frame set and names each in its report (since 1.0.0). Nothing to do, unless a finding describes a picture you do not know.
+- `/brd-reconcile` prints where a review or `--sent` material really lies when a folder on the way is a link.
+- `split-rows.py` and `ledger-evidence.py` write through no link (since 3.95.0 and 3.36.0). Nothing to do.
+
+### Added
+
+- **`/create-ard` names the known weaknesses it did not ask about**, in one line before the interview and again in its report: how many, which ones recur and are prevented by no team decision, and where they stand. It asks about three at most, those of your components first.
+
+### Changed
+
+- **The refresh answer *fetch only*** in `/create-ard`, `/specify`, `/update-spec` and `/epics` now fetches and moves no checkout. It fetched nothing and switched your clones.
+- **On an Epic with a target, `/specify` and `/create-ard` ask about the weaknesses of that target first.**
+
+### Fixed
+
+- A threat without its Category or CWE line, or with a line given twice, is raised and corrected. Before, a later command could not read that threat. Where two lines differ, the choice is yours.
+- Where a decision's record could not be read, the question on a weakness says so, and `/promote-decisions` counts and names those records.
+- A folder name that two folders bear stops the commands that take an address, and names both.
+- Where a symbolic link stands in the place of the document they would write first, `/create-prd`, `/create-ard` and `/specify` stop. Beside `workflows-core` 1.157.0 and 1.158.0 they named the link and went on.
+- `/specify` on an Epic also asks where a newer PRD-level specification waits on a branch, since it builds on that one. `/update-spec` did so already.
+- `/brd-reconcile`, `/brd-package`, `/brd-interview` and, on a slice, `/brd-split` say, before they ask whether to switch to an open branch, when the switch would only end at their own stop: where that branch holds, for the first time, a file they read from the default branch alone. Merge it first there.
+- On a slice, `/specify` and `/create-ard` no longer say that its files have not landed where no default branch is known. The stop that names the cure comes instead.
+- `/prd-ground`'s design check reads an `.svg` frame as text, and rests no finding on one it cannot read. *Getting started* says that `/frames` hands off your images.
+- `/prd-ground`'s evidence check reads a clone that git trusts only through its environment.
+- `/harvest-decisions` refuses six more signs in a name that nobody can see.
+- Where the fixer refuses its input, `/epics` puts each open finding to you, with the reason. It had no step for that.
+- The checks around a run are faster in a tree with many new files, and a run can be resumed in a tree that holds a file name in an old encoding.
+
 ## [3.118.1] — 2026-12-25
 
 Update it with `workflows-core` 1.157.0, a security release. Not run live.

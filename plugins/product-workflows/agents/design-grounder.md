@@ -34,6 +34,8 @@ is not the authority on that question — `code-grounder` is. See "Class 4" belo
 
 ```yaml
 frame_set_dir: <absolute path to the exported frame set — image files plus one index file>
+links:                       # optional — each symbolic link in the set, by its path in it, a JSON string; absent means none
+  - "<path relative to frame_set_dir>"
 classes: <1 | 2-4 — optional; absent means all four>
 claim_ids:                   # optional — the requirement ids whose rows classes 2–4 reconcile; absent means every row
   - <requirement id, as the claim-list files hold it>
@@ -69,6 +71,12 @@ the requirement's id as the claim-list files hold it, each bracket escaped (`\[B
 term from its text — and read only
 the lines a match leads you to, with `Read`'s offset and limit. Read no other file in a directory
 that holds a part, but the claim-list files `inventory_paths` names, nor list it.
+
+**`links` names what in the set is a symbolic link, and you open none of them**, nor anything whose path
+leads through one: a link is no frame and no index (`workflows-core:grounding-format` §6.2 step 1), and it
+can point at any file of the machine you run on. You have no tool that tells a link from a file, so take
+your caller's word. An index `links` names counts as no index file, and a frame it names, or one below a folder
+it names, as a frame that is absent (Process, step 2a).
 
 **`classes` and `claim_ids` say what this dispatch reconciles.** `classes: 1` asks for class 1
 alone, every frame against the whole claim list; `classes: 2-4` asks for classes 2, 3 and 4
@@ -125,7 +133,7 @@ guess, not a citation.
    moved out, step 6 forbids writing and step 5 cannot drop rows, so the index is left standing with
    every row a promise that resolves to nothing.
 
-   Skip any row whose frame is absent and name it. **If NO row resolves to a frame that is present,
+   Skip any row whose frame is absent, one `links` names among them, and name it. **If NO row resolves to a frame that is present,
    return `status: STALE_INDEX`** with the index path and the row count, and produce no finding —
    the same discipline as `NO_INDEX`, for the same reason: a `[DG#n]` must rest on something a human
    can open. A partially stale index still grounds, on the rows that resolve, with the skipped ones
@@ -134,7 +142,10 @@ guess, not a citation.
 3. **Read the index** to build the frame inventory: for each frame, what screen/report/state it
    depicts, and which fields or columns it shows. Read each frame image the index names before
    citing it — a frame is evidence only once actually looked at, the same discipline `code-grounder`
-   applies to a `file:line`.
+   applies to a `file:line`. An `.svg` arrives as text: its `<text>` elements are the labels it shows,
+   and its drawing is the screen. Where its text is drawn as paths you cannot tell what it says: rest
+   nothing on it, neither a field it shows nor one it lacks, and name it in `notes`, to be exported as
+   `.png`.
 
 4. **Reconcile every requirement row against the frame inventory**, and every frame against
    the requirements, using the four classes in `workflows-core:grounding-format` §6 — those

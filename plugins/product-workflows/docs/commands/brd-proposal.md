@@ -66,7 +66,7 @@ For each of the programme's own packages graded Low, the run also asks whether t
 
 The run opens no code repository at any point, and it re-prices no slice. A slice's hours were computed by `/prd-proposal` on that slice; the hours of the programme's own packages are this run's estimate.
 
-**No symbolic link where the run writes.** Where `proposal.md`, `proposal-brief.md` or `revisions/` in the folder is a link, or, with no profile there, `.dev-workflows/` or its `proposal-profile.yml` is one, the run stops before it asks anything more, with `BRD_PROPOSAL_RECORD_FAILED` naming the link: git keeps a link and never what it points to, and one somebody committed can point anywhere on your machine. It removes nothing; put the file or the folder itself there and run it again.
+**No symbolic link where the run writes or where the profile stands.** Where `proposal.md`, `proposal-brief.md` or `revisions/` in the folder is a link, or `.dev-workflows/` or its `proposal-profile.yml` is one, the run stops before it asks anything more, with `BRD_PROPOSAL_RECORD_FAILED` naming the link: git keeps a link and never what it points to, and one somebody committed can point anywhere on your machine. It removes nothing; put the file or the folder itself there and run it again.
 
 ## What it produces
 

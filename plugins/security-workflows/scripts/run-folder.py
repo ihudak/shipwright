@@ -146,8 +146,14 @@ class TakenOver(Exception):
     pass
 
 
+def json_bytes(obj):
+    """<obj> as this script writes JSON everywhere: UTF-8, a byte of a file's name or an argument that is none as the
+    \\udcXX escape that reads back to it."""
+    return (json.dumps(obj, ensure_ascii=False, indent=1) + "\n").encode("utf-8", "backslashreplace")
+
+
 def emit(obj):
-    sys.stdout.write(json.dumps(obj, ensure_ascii=False, indent=1) + "\n")
+    sys.stdout.write(json_bytes(obj).decode("utf-8"))
     sys.stdout.flush()
 
 
@@ -172,9 +178,8 @@ def write_json_atomic(path, obj):
     directory = os.path.dirname(path)
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=".tmp-", suffix=".json")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(obj, fh, ensure_ascii=False, indent=1)
-            fh.write("\n")
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(json_bytes(obj))
             fh.flush()
             os.fsync(fh.fileno())
         os.chmod(tmp, 0o600)
@@ -210,7 +215,7 @@ def create_json_exclusive(path, obj):
     The content is written whole to a temporary file and linked into place, so a concurrent reader never sees
     a half-written run.json (and so never takes it for an unparseable one); where hard links are not
     available it falls back to an O_EXCL create."""
-    data = (json.dumps(obj, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+    data = json_bytes(obj)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-", suffix=".json")
     try:
         with os.fdopen(fd, "wb") as fh:
@@ -316,7 +321,7 @@ def make_identity(specs, workdir, args, keyless):
 
 
 def sha256_hex(text):
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()
 
 
 def make_run_key(command, key, identity):
@@ -435,7 +440,7 @@ def check_owner(run):
 
 def append_progress(folder, text):
     line = "%s %s %s\n" % (now_iso(), session_id() or "-", text.replace("\n", " "))
-    with open(os.path.join(folder_path(folder), "progress.md"), "a", encoding="utf-8") as fh:
+    with open(os.path.join(folder_path(folder), "progress.md"), "a", encoding="utf-8", errors="backslashreplace") as fh:
         fh.write(line)
 
 
@@ -894,7 +899,7 @@ def hash_path(top, rel):
 
 
 def scope_args(real, top, scope):
-    """Pathspecs relative to the work tree's top level, for --scope values given relative to the tree."""
+    """Paths relative to the work tree's top level, for --scope values given relative to the tree."""
     out = []
     for sc in scope or []:
         full = os.path.normpath(os.path.join(real, sc))
@@ -930,12 +935,12 @@ def submodule_id(top, rel):
 
 
 def snapshot_scope(top, scope):
-    """({path: hash}, {path: note}) of the paths git lists under scope (the whole tree for none), a submodule changed
-    inside among them; a path not listed is clean. Both paths of a rename or copy count. A note says why its path can be
-    listed though its content did not change."""
+    """({path: hash}, {path: note}) of the paths git lists under scope, each a path and no pattern (the whole tree for
+    none), a submodule changed inside among them; a path not listed is clean. Both paths of a rename or copy count. A note
+    says why its path can be listed though its content did not change."""
     gr, cap = load_git_read(), GIT_TIMEOUT * 6
     try:
-        records, doubt = gr.changes(gr.inert(top, timeout=cap), *scope, untracked="all", timeout=cap)
+        records, doubt = gr.changes(gr.inert(top, timeout=cap), *(":(literal)" + sc for sc in scope), untracked="all", timeout=cap)
     except gr.NotRun as e:
         raise CannotRun("cannot read %s: %s" % (top, e))
     paths = sorted({p for _, listed in records for p in listed})
@@ -2570,6 +2575,46 @@ def selftest():
             wdone(home, f, "w1", tree, af, inp, scope=("f", "g"), edits=(("f", "z\n"),))
             rc, o, err = wr(home, f, "w1", tree, af, inp, scope=("g", "f", "f"))
             expect(o["action"] == "intact", (rc, o, err))
+
+        @case("writer-scope-is-a-path")
+        def _():
+            # A scope names a path and no pattern: a file whose name it would match as one is outside it.
+            home, tree = newdir("home"), gitrepo()
+            f, inp, af = nr(home), mkfile("brief"), mkfile("agent")
+            for name in ("[id]", "i"):
+                os.makedirs(os.path.join(tree, "app", name))
+            both = (("app/[id]/page.tsx", "a\n"), ("app/i/page.tsx", "b\n"))
+            wdone(home, f, "w1", tree, af, inp, scope=("app/[id]/page.tsx",), edits=both)
+            expect(list(run_json(f)["writers"]["w1"]["wrote"]) == ["app/[id]/page.tsx"], run_json(f)["writers"]["w1"])
+            rc, n, err = cli(["tree-note", f, "--tree", os.path.join(tree, "app"), "--scope", "[id]/page.tsx"], home)
+            expect(rc == 0 and n == {"noted": 1}, (rc, n, err))
+            wdone(home, f, "w2", tree, af, mkfile("brief two"), scope=(".",), edits=(("f", "two\n"), ("app/i/page.tsx", "c\n")))
+            expect(sorted(run_json(f)["writers"]["w2"]["wrote"]) == ["app/i/page.tsx", "f"], run_json(f)["writers"]["w2"])
+
+        @case("a-name-that-is-no-utf-8")
+        def _():
+            # A tree that holds such a name, and a fact, an answer, a log line and a run's arguments that hold such a
+            # byte, are kept and read back as they were. The name stands in the index alone, which every file system lets it.
+            home, tree, odd, said = newdir("home"), gitrepo(), "b\udce9.txt", "caf\u00e9 \udce9"
+            f, inp, af = nr(home), mkfile("brief"), mkfile("agent")
+            blob = subprocess.run(["git", "-C", tree, "rev-parse", "HEAD:f"], stdout=subprocess.PIPE, check=True).stdout.strip()
+            subprocess.run(["git", "-C", tree, "update-index", "--index-info"], input=b"100644 " + blob + b"\tb\xe9.txt\n", check=True)
+            wdone(home, f, "w1", tree, af, inp, edits=(("f", "two\n"),))
+            rec = run_json(f)["writers"]["w1"]
+            expect(rec["before"] == {odd: "-"} and list(rec["wrote"]) == ["f"], rec)
+            rc, o, err = wr(home, f, "w2", tree, af, mkfile("brief two"))
+            git(tree, "rm", "-q", "--cached", "--", os.fsencode(odd))
+            rc, o, err = wr(home, f, "w2", tree, af, mkfile("brief two"))
+            expect(rc == 0 and [x["path"] for x in o["left"]] == [odd], (rc, o, err))
+            rc, o, err = cli(["fact", f, "where", "--set", said], home)
+            expect(rc == 0 and o["value"] == said == run_json(f)["facts"]["where"], (rc, o, err))
+            shown = mkfile("which?")
+            rc, o, err = cli(["gate-record", f, "g1", "--shown", shown, "--answer", said], home)
+            expect(rc == 0 and cli(["gate", f, "g1", "--shown", shown], home)[1] == {"answer": said}, (rc, o, err))
+            rc, o, err = cli(["log", f, said], home)
+            expect(rc == 0 and "caf\u00e9 \\udce9\n" in read(os.path.join(f, "progress.md")), (rc, o, err))
+            rc, o, err = cli(["open", "--command", CMD, "--specs", repo(), "--args", said], home)
+            expect(rc == 0 and o["state"] == "new" and run_json(o["folder"])["args"] == said, (rc, o, err))
 
         @case("writer-and-dispatch-id-clash")
         def _():

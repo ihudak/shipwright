@@ -70,6 +70,8 @@ gap_summary: |
 
 ## Status codes
 
+**On `REPO_MISSING`, `DIRTY_TREE` and `REFRESH_BLOCKED`, `prep.refresh_note` holds the reason and the note**, whole: what the caller quotes to the person.
+
 | Status            | Meaning                                                                        |
 |-------------------|--------------------------------------------------------------------------------|
 | `OK`              | Every theme was scanned and classified (including `absent`, a legitimate scan result, not a failure). |

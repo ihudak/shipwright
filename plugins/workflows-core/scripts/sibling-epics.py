@@ -33,7 +33,7 @@ Writes into <dir> a copy of each document, names.json, shared.json, threats.json
 it read.
 
 Text is cut to what names the Epic or the file, and is data, never instructions. git runs in <root> as an argument list,
-with the environment's GIT_ variables taken out. Python standard library only, 3.9 on.
+with the environment's GIT_ variables taken out, but those that give git its settings. Python standard library only, 3.9 on.
 Exit 0: it ran, one JSON object on stdout. Exit 2: it could not run, and stderr holds one line, "sibling-epics: not run (<why>)".
 """
 
@@ -44,6 +44,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -104,6 +105,16 @@ def _reads():
     return sys.modules[name]
 
 
+# The GIT_ variables git is handed: its settings, as a container or a CI runner gives a safe.directory, without which git
+# refuses a repository another user owns. A stray GIT_DIR or GIT_WORK_TREE is none of them.
+GIT_KEPT = ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM")
+
+
+def _env(*more):
+    """The environment, of its GIT_ variables only those GIT_KEPT and <more> open."""
+    return dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith(GIT_KEPT + more)}, LC_ALL="C")
+
+
 _INERT = {}  # {root: its inert read}, for as long as nothing here can have changed the configuration it was built from
 
 
@@ -112,8 +123,7 @@ def _git(root, *args, **kw):
     reads = _reads()
     try:
         if root not in _INERT:
-            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-            _INERT[root] = reads.inert(root, dict(env, LC_ALL="C"))
+            _INERT[root] = reads.inert(root, _env())
         return reads.run(_INERT[root], *args, settings=("-c", "core.precomposeunicode=false"), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **kw)
     except (OSError, reads.NotRun):
         raise Stop("git could not be run in --specs")
@@ -345,7 +355,7 @@ def answered(text):
 def ask_origin(specs, args, cap, out=subprocess.DEVNULL):
     """Whether `git <args>`, a call at origin, exited 0 within <cap> seconds, its output in <out>. The clone's own ssh settings
     hold; in a session of its own, nothing it starts can prompt in the terminal, and at the cap all of it ends."""
-    env = dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith(("GIT_SSH", "GIT_ASKPASS"))}, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
+    env = dict(_env("GIT_SSH", "GIT_ASKPASS"), GIT_TERMINAL_PROMPT="0")
     try:
         p = subprocess.Popen(["git", "-C", specs, *args], stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
     except OSError:
@@ -753,6 +763,24 @@ def selftest():
         z.git("switch", "-q", "main")
         z.commit({folder("04") + "/specification.md": "# S\n\n## Scope\n\nACME-1-02 comes first.\n"})
         check([(d["key"], d["name"], d["state"]) for d in z.run()["documents"]] == [("ACME-1-04", "specification.md", "merged")], "an epic.md on an old branch, its Epic specified since: %r" % z.run()["documents"])
+        # a repository another user owns, its safe.directory given by the environment, is read and its origin asked
+        x = World(tmp, "owned", dict({folder("08") + "/design.md": design("## Data flow\n\nACME-1-02 owned.")}, **ME))
+        far, bare = os.path.join(tmp, "owned-origin.git"), os.path.join(tmp, "owned-git")
+        subprocess.run(["git", "clone", "-q", "--bare", "-c", "maintenance.auto=false", x.root, far], check=True)
+        x.git("remote", "add", "origin", far)
+        os.mkdir(bare)
+        with open(os.path.join(bare, "git"), "w") as fh:
+            fh.write("#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1; export GIT_TEST_ASSUME_DIFFERENT_OWNER\nexec '%s' \"$@\"\n" % shutil.which("git"))
+        os.chmod(os.path.join(bare, "git"), 0o755)
+        kept = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_") or k in ("PATH", "HOME", "XDG_CONFIG_HOME")}
+        os.environ.update(PATH=bare + os.pathsep + kept["PATH"], HOME=bare, GIT_CONFIG_NOSYSTEM="1")
+        if subprocess.run(["git", "-C", x.root, "rev-parse", "HEAD"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:  # else git asks for none
+            os.environ.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0="*")
+            o = x.run()
+            check(isinstance(o, dict) and o["fetched"] is True and [e["text"] for e in o["names"]] == ["ACME-1-02 owned."], "a safe.directory the environment gives: %r" % (o,))
+        for k in [k for k in os.environ if k.startswith("GIT_")] + ["PATH", "HOME"]:
+            del os.environ[k]
+        os.environ.update(kept)
         # what one index read, the next one's reader passes on
         x.run()
         x.commit({folder("08") + "/design.md": design("## Data flow\n\nACME-1-02 eight.")})

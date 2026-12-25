@@ -73,7 +73,9 @@ if [ "${1:-}" = "--selftest" ]; then
   mkdir -p "$wtroot/green/.worktrees/copy/scripts/fixtures" "$wtroot/red/nested/worktrees/copy"
   printf '# a worktree copy of this gate own negative fixtures\n\n[AC-1] and [SM-1]\n' \
     > "$wtroot/green/.worktrees/copy/scripts/fixtures/prd-bad.md"
-  printf '# compliant\n\n[AC#1] and [SM#1]\n' > "$wtroot/green/kept.md"
+  mkdir -p "$wtroot/green-cc/.claude/worktrees" # Claude Code's own folder for them
+  cp -R "$wtroot/green/.worktrees/copy" "$wtroot/green-cc/.claude/worktrees/copy"
+  printf '# compliant\n\n[AC#1] and [SM#1]\n' | tee "$wtroot/green/kept.md" > "$wtroot/green-cc/kept.md"
   printf '# not a root-level worktree\n\n[AC-1] and [SM-1]\n' \
     > "$wtroot/red/nested/worktrees/copy/prd-bad.md"
   # docs/: only docs/superpowers/ (design and verification records quoting the old form) is
@@ -85,6 +87,7 @@ if [ "${1:-}" = "--selftest" ]; then
     > "$wtroot/green/docs/superpowers/verification/record.md"
   printf '# live rationale\n\n[FR-1]\n' > "$wtroot/maint/docs/maintainers/rationale.md"
   expect "a worktree copy at the scan root is not walked"  0 "$wtroot/green"
+  expect "a worktree copy in Claude Code's own folder is not walked" 0 "$wtroot/green-cc"
   expect "a \`worktrees\` directory below the scan root is still walked" 1 "$wtroot/red" \
          "[AC-1]" "[SM-1]"
   expect "docs/maintainers is scanned although docs/superpowers is not" 1 "$wtroot/maint" "[FR-1]"
@@ -240,20 +243,22 @@ PATTERN="\[(US|AC|SM|SMC|UC|FR|AD|SEC|TH|DT)-${NUM}+\]|\[SM-C${NUM}+\]|(^|[^[:al
 #                       CLAUDE.md, and nothing about moving a rule exempts it from the grammar.
 #   .remember/       -- session history, untracked
 #   .superpowers/    -- SDD workspace, untracked
-#   .worktrees/      -- git worktrees: a SECOND FULL COPY of the tree, git-ignored,
-#     worktrees/        never what this gate was asked about. Walking into one reaches
+#   .worktrees/, worktrees/, .claude/worktrees/
+#                    -- git worktrees: a SECOND FULL COPY of the tree, git-ignored,
+#                       never what this gate was asked about. Walking into one reaches
 #                       the copy's own scripts/fixtures/, whose deliberate dash-form
 #                       negative controls are then reported as live violations -- the
 #                       gate goes red on the main checkout for a reason that has nothing
 #                       to do with the tree being checked, and it does so during the
-#                       merged-result run, the last check before a branch lands. Both
-#                       names are excluded because both are what the worktree tooling
-#                       creates; only `.worktrees` is in this repo's .gitignore today.
+#                       merged-result run, the last check before a branch lands. Each
+#                       name is one a worktree tool creates: `.claude/worktrees/` is
+#                       Claude Code's own, for `claude --worktree` and for an agent
+#                       dispatched into a worktree.
 #   scripts/fixtures -- this gate's own negative-control fixtures
 #   scripts/mermaid/node_modules -- the mermaid gate's installed parser (`npm ci`),
 #                       git-ignored: third-party package docs, nothing this
 #                       repository wrote or ships
-EXCLUDED_SUBTREES='^\./(docs/superpowers|\.remember|\.superpowers|\.worktrees|worktrees|scripts/fixtures|scripts/mermaid/node_modules)/'
+EXCLUDED_SUBTREES='^\./(docs/superpowers|\.remember|\.superpowers|\.worktrees|worktrees|\.claude/worktrees|scripts/fixtures|scripts/mermaid/node_modules)/'
 
 # CHANGELOG.md is history and keeps the dash form (spec Global Constraints).
 # A line carrying the marker `id-grammar-ok:` is documenting the legacy form on

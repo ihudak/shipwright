@@ -188,8 +188,9 @@ This rule binds every command in the family — this plugin's own and those of e
 
 In every *Repo unresolved (zero matches)* variant, and in *Repo missing (after resolution)*,
 *Specify a different absolute path for this repo* is followed by one plain-text question for the
-path, which the citing command takes as that repo's clone the way its own text after the array says;
-a path that is not a directory is asked for again.
+path, which the citing command takes as that repo's clone the way its own text after the array says,
+a leading `~/` read as the home folder and a relative path made absolute first; a path that is not a
+directory is asked for again.
 
 **The path is that repository's clone on the person's word.** Its `origin` can bear another name, as after a rename or on a fork, or be missing, which is often why no clone matched. So every dispatch that takes such a path leaves `repo_url_slug` out, and the agent trusts `repo_path` as given; handed the slug, it would return `REPO_MISSING` for that path every time. Say once which clone was taken: `<repo>: read from <path>, as you named it — its origin is <slug>`, `<slug>` read as `workflows-core:components` §1 reads one, or `— it has no origin`.
 

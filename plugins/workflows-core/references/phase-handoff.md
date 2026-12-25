@@ -648,7 +648,7 @@ make.
 **A producer whose text names a reason to make no offer at its consent step prints the *Not
 offered* row**, `<reason>` the words its text names, and no other line for that handoff: nobody was
 asked, so the *Declined by the user* row would assert a decision nobody made, and silence would leave
-the operator to guess why the run asked nothing. `/frames`' text names one: where every index it wrote is already on `<default>` as written, it makes no offer and prints
+the operator to guess why the run asked nothing. `/frames`' text names two, the first of them: where every index it wrote is already on `<default>` as written, and `<default>` holds every picture those indexes list that it could hand off, it makes no offer and prints
 `Phase handoff: not offered — every index this run wrote is already on <default> as written`, through
 §4.3's `--not-offered` call. A skip whose producer names no reason at its consent step stays silent,
 as the paragraph above says.

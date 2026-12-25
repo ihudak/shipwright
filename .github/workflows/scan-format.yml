@@ -8,9 +8,9 @@ name: Claude Security report format
 # Weekly, this downloads the latest release and runs scripts/check-scan-format.py against it: the
 # release's own scripts write the report of a finding made for the check, with no model and no scan,
 # and register.py reads it. Any failure -- a report read otherwise than it should be, a check that
-# cannot run, or a download whose layout changed -- opens an issue titled ISSUE_TITLE, or comments on
-# the one already open, with the version and the check's output. validate-catalog.yml runs the
-# script's --selftest on every push.
+# cannot run or does not end, or a download whose layout changed -- opens an issue titled ISSUE_TITLE,
+# or comments on the one already open, with the version and the check's output. validate-catalog.yml
+# runs the script's --selftest on every push.
 #
 # The scripts are a third party's, downloaded unpinned (pinning them would defeat the check) and run
 # here, so, as in acli-drift.yml and for the reasons given there, they run in a job that can only read
@@ -47,6 +47,7 @@ jobs:
           python-version: "3.11"
 
       - name: Download the latest Claude Security
+        timeout-minutes: 5
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
@@ -59,9 +60,10 @@ jobs:
             | tee "$RUNNER_TEMP/out/version.txt"
 
       - name: Read a report it writes
+        timeout-minutes: 12  # a step stopped at its limit fails, and the next one keeps what it wrote
         run: |
           set -o pipefail
-          python3 scripts/check-scan-format.py --plugin "$RUNNER_TEMP/market/plugins/claude-security" \
+          python3 -u scripts/check-scan-format.py --plugin "$RUNNER_TEMP/market/plugins/claude-security" \
             2>&1 | tee "$RUNNER_TEMP/out/scan-format.txt"
 
       - name: Keep the output for the report job
@@ -75,7 +77,8 @@ jobs:
 
   report:
     needs: format
-    if: always() && needs.format.result == 'failure'
+    # Not == 'failure': a job stopped at its own time limit ends as cancelled.
+    if: always() && needs.format.result != 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -92,6 +95,7 @@ jobs:
       - name: Open or update the issue
         env:
           GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.format.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -111,7 +115,7 @@ jobs:
           if [ -s "$out/scan-format.txt" ]; then
             head -c 60000 "$out/scan-format.txt" | tr -d '\000' > "$excerpt"
           else
-            echo "(the check did not run: the download or unpack step failed)" > "$excerpt"
+            echo "(no output: the check did not run, or was stopped before it wrote any)" > "$excerpt"
           fi
           longest=$({ LC_ALL=C grep -a -o '`\+' "$excerpt" || true; } | LC_ALL=C awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')
           fence=$(printf '%*s' $(( longest < 4 ? 4 : longest + 1 )) '' | tr ' ' '`')
@@ -120,6 +124,7 @@ jobs:
             echo "The weekly check of Claude Security's report format failed: $RUN_URL"
             echo
             echo "- Claude Security: \`$version\`"
+            echo "- job: \`$RESULT\` (\`cancelled\`: the job was stopped; \`failure\` with an output that ends early: a step ran into its time limit, and the run says which)"
             echo "- check: \`scripts/check-scan-format.py\` (exit 1: register.py reads the report otherwise than it should; exit 2: the check could not run)"
             echo
             echo "${fence}text"

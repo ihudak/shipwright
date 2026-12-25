@@ -212,7 +212,13 @@ the run is missing, never a generic placeholder. *Set <VAR>* is followed at once
 question for the path (§0, *A selection carries no text*); the answer — for `REPOS_PATH` one
 directory or a colon-separated list — is carried as `$<VAR>` for the rest of the run once it names
 an existing directory (for a list, once one of its entries does), and the question is asked again
-where it does not. *Cancel* ends the run there, the stop standing as it would with no list, save
+where it does not, saying which path is no directory. **It is carried, and tested, as what this
+prints for it**, for a list each entry by itself, so that a leading `~/` and a relative path hold in
+every later call: `python3 -I -X utf8 -c 'import os, sys; print(os.path.abspath(os.path.expanduser(sys.argv[1])))' '<path>'`,
+each `'` in the path written `'\''`. **No variable outlives a Bash call**: every later call that names
+`$<VAR>` or runs a script opens with `export <VAR>='<the value>';`, quoted the same way, since
+`git -C ""` reads the repository the session stands in and a resolution handed `""` finds no folder;
+and a dispatch is handed the value itself. *Cancel* ends the run there, the stop standing as it would with no list, save
 where a citer below says otherwise.
 
 `/brd-intake` (Phase 0 step 5), `/prd-ground` (Phase 0 step 3 for `SPECS_PATH` and Phase 0 step 7

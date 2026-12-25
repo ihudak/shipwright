@@ -65,14 +65,15 @@ in this order, the first that holds winning:
    `<KIND>-<key>-` (§4.1, `<KIND>` one of §2's three, `<key>` the key the carrier asserts) or, a legacy name (§5), `<key>-`: `key:` that
    key and `prefix:` that kind, or `none` for a legacy name. A name that begins with neither is §4's
    hard stop on a key that disagrees with its folder name; a folder with no carrier yields nothing
-   here, and its key or an `@<path>` still reaches it (§5).
+   here, and its key or an `@<path>` still reaches it (§5). Where the program finds more than one
+   directory of that name, `read-key` returns **`ambiguous`**, with every match it prints.
 3. **A key behind its folder's kind prefix.** Where `<TOKEN>` is one of §2's three folder kinds and a
    hyphen — `BRD-`, `PRD-` or `EPIC-` — followed by a rest `key-valid` finds valid: `key: <the rest>`,
    `prefix: <that kind>`.
 
 Where `$SPECS_PATH` is unset the second reading cannot be tried, and a token neither of the others takes returns **`needs-tree`** rather than `invalid`: a caller whose address is required takes its own `$SPECS_PATH` stop on it, wherever in its order that check stands, rather than a key-grammar stop the token may never have been meant to meet, and — that stop answered with a path — reads the token again with `read-key`, from the top of the step that first read it, its own `invalid` stop applying to the result; a caller with a direct mode reads it as no address, since with no tree to look in a whole name cannot be told from prose. Anything else is `invalid` — a `$SPECS_PATH` holding no `specifications/` included, where no name can match.
 
-**`misnamed` is `resolve-address`'s stop of that name (§3), wherever the token is read**: `resolve-address` returns `status: misnamed` on it, and a caller that reads its address with `read-key` before resolving takes that stop at the step that read it, never its own `invalid` stop, and a mode test (`workflows-core:run-flags` §3) reads the token as an address — the token named a folder, and the folder's name, or one above it, is what the stop is about.
+**`misnamed` and `ambiguous` are `resolve-address`'s stops of those names (§3), wherever the token is read**: `resolve-address` returns that status on it, and a caller that reads its address with `read-key` before resolving takes that stop at the step that read it, never its own `invalid` stop, and a mode test (`workflows-core:run-flags` §3) reads the token as an address — the token named a folder, and what the stop is about is the folder's name, or one above it, or that two folders bear it.
 
 **The line.** A reading other than the first prints one line —
 `Read '<TOKEN>' as the key <key> — <prefix>- is a folder kind prefix, not part of a key.` for the
@@ -150,9 +151,9 @@ def frontmatter(path):  # a file that is no regular file, a FIFO say, reads as n
             for line in fh:
                 if line.strip() == "---":
                     return fields
-                name, sep, value = line.partition(":")
-                if sep and name.strip() in ("key", "kind"):
-                    fields[name.strip()] = value.strip().strip("\"'")
+                field = re.fullmatch(r"(key|kind)\s*:\s*(.*?)(\s#.*)?", line.rstrip())  # §4: a field, as the resolution program reads it
+                if field:
+                    fields[field[1]] = field[2].strip().strip("\"'")
     except OSError:
         pass
     return {}
@@ -333,7 +334,7 @@ is not tested here.
 **A folder refused by its name, among the folders a caller lists under a folder `<P>`** — `<P>`
 the folder's path relative to `$SPECS_PATH`, as the caller holds it. The caller names it by its
 position: `entry <n> of the checkout's listing of <P>'s folders`, `<n>` its place, counting from 1,
-among the lines `(cd "$SPECS_PATH" && find './<P>' -mindepth 1 -maxdepth 1 -type d -print0) 2>/dev/null | LC_ALL=C sort -z | tr '\n\0' '?\n'`
+among the lines `(builtin cd "$SPECS_PATH" >/dev/null && find './<P>' -mindepth 1 -maxdepth 1 -type d -print0) 2>/dev/null | LC_ALL=C sort -z | tr '\n\0' '?\n'`
 prints — one line per folder, in byte-wise order: `find` ends each path with a NUL, which no name
 holds, `sort -z` orders them, and `tr` prints a line feed inside a name as `?` before each NUL
 becomes a line's end, so a name holding a line feed is still one line and moves no other folder's
@@ -344,7 +345,7 @@ workflows-core:addressing §2's class — letters, digits and combining marks of
 . _ @ + -, first a letter, a digit or _, no .. — or move it out of <P>`. **Whether it may be an
 Epic folder** — one holding an `epic.md` — is read off a listing of `<P>`'s files, compared as text,
 its name entering no command: in the checkout, a line of
-`(cd "$SPECS_PATH" && find './<P>' -mindepth 2 -maxdepth 2 -type f -name epic.md -print0) 2>/dev/null | tr '\n\0' '?\n'`
+`(builtin cd "$SPECS_PATH" >/dev/null && find './<P>' -mindepth 2 -maxdepth 2 -type f -name epic.md -print0) 2>/dev/null | tr '\n\0' '?\n'`
 that is, whole, `./<P>/<its name>/epic.md`, `<its name>` as the listing of `<P>`'s folders printed
 it; on `<default-ref>`, a line of
 `git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -r --name-only "<default-ref>" -- './<P>/' 2>/dev/null`
@@ -361,7 +362,7 @@ each by its own position. Either folder is outside the class for its name, whate
 neither is read.
 **A file refused by its name**, among the files a caller lists in a folder `<P>`, is named the same
 way: `entry <n> of the checkout's listing of <P>'s files`, `<n>` its place, counting from 1, among
-the lines `(cd "$SPECS_PATH" && find './<P>' -mindepth 1 -maxdepth 1 -type f -print0) 2>/dev/null | LC_ALL=C sort -z | tr '\n\0' '?\n'`
+the lines `(builtin cd "$SPECS_PATH" >/dev/null && find './<P>' -mindepth 1 -maxdepth 1 -type f -print0) 2>/dev/null | LC_ALL=C sort -z | tr '\n\0' '?\n'`
 prints, one line per file, as the listing of its folders prints one per folder. **A folder that
 cannot be listed is never an empty one.** The checkout's listings discard `find`'s errors, so a
 caller that must tell a `<P>` it cannot read from one holding nothing runs the listing as
@@ -397,15 +398,19 @@ them itself, and no command names them (§3, `resolve-key`). The callers that ci
 search and refuses a mismatch; a caller that does not yet know the kind must not have to guess, because
 the kind is frequently what decides the run's mode.
 
-0. **Where `$SPECS_PATH` is set, run `specs-root-check` (below) first, whichever form `<ARG>` takes.**
+0. **Where `$SPECS_PATH` is set, `specs-root-check` (below) comes first, whichever form `<ARG>` takes.**
+   Where this run's `start` (the `specs-git` skill) has printed its lines, `$SPECS_PATH` the same since,
+   it has made this check: a line of them holding `SPECS_PATH_INSIDE_TREE:` is the stop, and none is a
+   pass, whatever its `specs_git` reads. Run the check by hand only where no such `start` ran.
    Its `misrooted` is a hard stop; otherwise take the branch `<ARG>` selects.
 1. **`<ARG>` begins with `@` → the path branch.** Strip the `@`, and hand what is left to the
    resolution program's `path` mode (below) **before any command names it** — written as one
    single-quoted word, each `'` in it written `'\''`, the one form in which no text the operator typed
-   can act. The program holds the path to *The path's class* (below) in both its forms and returns
-   `status: misnamed` where it is outside; otherwise it takes a directory as itself and a file as its
-   parent directory, reads that folder's `kind:` and `key:` off §4's carrier itself, and the record is
-   `form: path`. The program's `path:` is the folder's lexical path, the one later commands name it by.
+   can act. The program reads a leading `~/` as the home folder, since no shell expands one there,
+   holds the path to *The path's class* (below) in both its forms and returns `status: misnamed` where
+   it is outside; otherwise it takes a directory as itself and a file as its parent directory, reads
+   that folder's `kind:` and `key:` off §4's carrier itself, and the record is `form: path`. The
+   program's `path:` is the folder's lexical path, the one later commands name it by.
 
    **No glob, no tree walk, no ambiguity, and no §5 fallback** — the operator has already answered the
    question resolution exists to ask, and re-deriving an answer they supplied would only introduce a way
@@ -419,10 +424,10 @@ the kind is frequently what decides the run's mode.
    positive evidence as it would any unprefixed folder, and a caller that needs the key — for an
    artifact's `key:`, a branch, a commit subject or a stop's text — stops, naming the folder and the
    two ways on: give it a carrier (§5), or, where its name is still unprefixed, address it by its
-   `<KEY>` instead, which §5's fallback resolves with that key — a prefixed name with no carrier is
-   found by no key at all (§5).
+   `<KEY>` instead, which §5's fallback resolves with that key — save a name that reads as a longer
+   key's too, which it cannot place, and a prefixed name with no carrier, which no key finds (§5).
 
-2. **Anything else → the key branch.** `read-key <ARG>` (§1); on `invalid` or `needs-tree`, return `status: invalid`, and on `misnamed`, `status: misnamed`.
+2. **Anything else → the key branch.** `read-key <ARG>` (§1); on `invalid` or `needs-tree`, return `status: invalid`, and on `misnamed` or `ambiguous`, that status.
    Otherwise `resolve-key <key> [<KIND>]`, `<key>` being the key it read, and return `form: key` with
    its `prefix`. A caller that read its address with `read-key` before resolving passes the key it read, so the token is read, and its line printed, once.
 
@@ -516,15 +521,16 @@ it — so an unreadable tree is never taken as `absent`, and a caller that creat
 not find never makes a second beside one it could not read. **And it covers a path the program will
 not print** (`reason: control`, *The resolution program*). **And it covers a folder reached through a
 symbolic link** (`reason: link`): the folder an `@<path>` below `$SPECS_PATH` names, where it, or a
-folder above it there, is one, and `specifications/` itself on every search. A search passes over
-every link below that, so the folder below `$SPECS_PATH` a run works in is reached through none,
-whichever form named it. **A reader whose resolution
+folder above it there, is one, `specifications/` itself on every search, and, on a search that finds
+no folder, a link whose name is one the folder would bear, so that a run told to create the folder
+makes no second one beside it. A search reads nothing through a link, so the folder below
+`$SPECS_PATH` a run works in is reached through none, whichever form named it. **A reader whose resolution
 never stops its run takes `misnamed` as it takes `ambiguous`, never as `found`**, and names it in its
 own mapping: an emitter's tier, as no match (`workflows-core:feedback-emission`,
 `workflows-core:cost-emission`); `workflows-core:pre-lint`, as a hit reported and not fixed;
 `/dev-workflows:design`'s *Another design under this PRD answers it*, which asks again; the run key
 set of `/workflows-core:prompt`, `/workflows-core:prompt-brainstorm` and `/workflows-core:prompt-grill-me`,
-which a key resolving to anything but `found` leaves empty; and `product-workflows:coverage-ledger-format`
+to which a key resolving to anything but `found` adds nothing; and `product-workflows:coverage-ledger-format`
 §6.2's delegated rows, `unresolved`. The stop names the folder by its position and never by its name,
 and prints no command built from its path:
 
@@ -534,7 +540,7 @@ and prints no command built from its path:
 
 **On `reason: control`**, which the program prints with no `parent:`, the message is `ADDRESS_FOLDER_NAME: <subject> — its path holds a line feed, another control character or a bidirectional control, or is not UTF-8, so this run prints none of it and stops before reading anything under it. Rename each directory on that path whose name holds such a character or is not UTF-8 — setting SPECS_PATH anew where one is in it — then re-run.`
 
-**On `reason: link`**, which the program prints with a `link:` line and no `parent:`, the message is `ADDRESS_FOLDER_NAME: <subject> is reached through a symbolic link: <link>, below SPECS_PATH (<SPECS_PATH>), is one. Git keeps a link and never what it points to, and one somebody committed can point anywhere on this machine, so this run reads and writes nothing through it. Put the folder itself in its place, then re-run — or, where the link is your own, <remedy>.`, `<remedy>` being `give this run the path of the folder it points to`, and, where `<link>` is `specifications`, `set SPECS_PATH to the folder that holds the specifications/ it points to — or, where that folder has another name, rename it to specifications first`. On a search `<subject>` is `The tree the search for <what was searched for> reads`.
+**On `reason: link`**, which the program prints with a `link:` line and no `parent:`, the message is `ADDRESS_FOLDER_NAME: <subject> is reached through a symbolic link: <link>, below SPECS_PATH (<SPECS_PATH>), is one. Git keeps a link and never what it points to, and one somebody committed can point anywhere on this machine, so this run reads and writes nothing through it. Put the folder itself in its place, then re-run — or, where the link is your own, <remedy>.`, `<remedy>` being `give this run the path of the folder it points to` — on a search followed by `, or, where it is not that key's folder any more, give the link another name` — and, where `<link>` is `specifications`, `set SPECS_PATH to the folder that holds the specifications/ it points to — or, where that folder has another name, rename it to specifications first`. On a search `<subject>` is `The tree the search for <what was searched for> reads`, where `<link>` is `specifications`, and otherwise `A folder the search for <what was searched for> matched`, or `The folder whose whole name was typed`. A link whose name is outside §2's class is printed by the folder that holds it and `<a name outside the class>`.
 
 `<subject>` is the program's `subject:` line. It names the folder the branch looked for — `The
 folder the address names` on the path branch, `The folder whose whole name was typed` from
@@ -632,11 +638,11 @@ that holds `specifications/` (`<repo>/specs`) prints another prefix and is not s
 It is the first of the two unsupported layouts below, which `specs-repo-git` §3.1 reports in a
 notice, and this check does not try to tell it apart.
 
-**The value to set.** Walk up from `$(cd -P -- "$SPECS_PATH" && pwd)`, starting with that directory
+**The value to set.** Walk up from `$(builtin cd -P -- "$SPECS_PATH" >/dev/null && pwd)`, starting with that directory
 itself and going at most three levels above it (§3's bound). Take the first directory `D` for which
 `[ "$D/../specifications" -ef "$D" ]` holds **and** `git -C "$D" rev-parse --show-toplevel` succeeds
 and prints the same path as `git -C "$D/.." rev-parse --show-toplevel`. **The value the walk found**
-is `$(cd -P -- "$D/.." && pwd)`. Below and in the stop it is always written
+is `$(builtin cd -P -- "$D/.." >/dev/null && pwd)`. Below and in the stop it is always written
 `<the value the walk found>`, and `<value>` always means `$SPECS_PATH` as set: the two are different
 paths in every case this check stops. **Both halves of the test are required.**
 - **`-P`**: a `$SPECS_PATH` reached through a symlink (`H/specs → R/specifications`) resolves `..`
@@ -795,7 +801,8 @@ every candidate in-process, and prints the record. No command is built from a ca
 3. **Exactly one surviving candidate** → `status: found`.
 4. **No surviving candidate** → apply §5's legacy fallback. Still nothing → `status: absent` — save
    where the program could not read a candidate, or could not list a directory that may hide one,
-   which is `misnamed` with `reason: unreadable` (§3), never `absent`. The
+   which is `misnamed` with `reason: unreadable` (§3), and where a symbolic link bears a name the
+   folder would bear, which is `misnamed` with `reason: link`, never `absent`. The
    caller decides whether that is a stop or a folder to create; this resolver never creates one.
    **A folder that matched the glob but asserts a different key is not a match**, so a legacy parent
    holding a prefixed child no longer returns the child: before the filter, `ACME-90-billing/` with
@@ -804,6 +811,12 @@ every candidate in-process, and prints the record. No command is built from a ca
 5. **More than one surviving candidate** → `status: ambiguous`, a **hard stop naming every match**. Two
    folders *asserting* one key is a defect in the tree, and choosing between them would pick silently —
    the one failure mode a resolver must never have. Name `@<path>` in the stop as the way through it.
+   **With `carrier: none`, each match is §5's**: a legacy folder with no carrier, whose name reads as
+   `<KEY>`'s and as a longer key's. The stop says so, and that the way through is a carrier (§5, *No
+   migration command ships*): in the frontmatter of the document §4 reads as one, `key: <KEY>` and the
+   folder's kind, `kind: prd`, `kind: epic` or `kind: brd`, where the folder is `<KEY>`'s, and its own
+   key and kind where it is not, a folder named by that key alone taking a slug too, since no key finds
+   one without. It names no `@<path>`, which reads no key there.
 
 ### The resolution program
 
@@ -858,9 +871,9 @@ def frontmatter(path):  # raises OSError where the file is there and cannot be r
     for line in lines[1:]:
         if line.strip() == "---":
             return fields
-        k, sep, v = line.partition(":")
-        if sep and k.strip() in ("key", "kind"):
-            fields[k.strip()] = v.strip().strip("\"'")
+        field = re.fullmatch(r"(key|kind)\s*:\s*(.*?)(\s#.*)?", line.rstrip())  # §4: a field of the top level, its quotes and the comment behind it taken off
+        if field:
+            fields[field[1]] = field[2].strip().strip("\"'")
     return {}
 def carrier(folder):  # §4: its first top-level file named in §2's class, byte-wise, asserting a folder kind and a key §1's grammar holds, else brd/brd-inventory.md; raises OSError where the folder cannot be listed, or a file tried before the carrier cannot be read
     files = sorted(e.name for e in os.scandir(folder) if e.is_file(follow_symlinks=False) and ok(e.name))
@@ -897,10 +910,11 @@ def linked(base, rel, subjects):  # status: misnamed, reason: link: the first na
     hop = next((h for h in (b"/".join(comps[:i + 1]) for i in range(len(comps))) if os.path.islink(os.path.join(base, h))), None)
     if hop is None:
         return False
-    if outside(hop):
+    above, name = hop.split(b"/")[:-1], hop.split(b"/")[-1]
+    if not all(ok(c) for c in above):
         stop(base, hop, subjects, "name")
     else:
-        for field in (b"status: misnamed", b"reason: link", b"subject: " + subjects[0], b"link: " + hop):
+        for field in (b"status: misnamed", b"reason: link", b"subject: " + subjects[0], b"link: " + b"/".join(above + [name if ok(name) else b"<a name outside the class>"])):
             out(field)
     return True
 specs, mode, arg = os.fsencode(sys.argv[1]).rstrip(b"/"), sys.argv[2], os.fsencode(sys.argv[3])
@@ -908,10 +922,11 @@ kind = sys.argv[4] if len(sys.argv) > 4 else ""
 if mode == "key" and not (KEY.fullmatch(arg.decode("utf-8", "replace")) and kind in ("", "brd", "prd", "epic")) or mode == "name" and not ok(arg):
     out("status: invalid")  # a value the mode does not take: nothing is read
     done()
-walk, blind = [], []  # (rel path below $SPECS_PATH, its name, its depth); the directories it could not list
+walk, blind, links = [], [], []  # (rel path below $SPECS_PATH, its name, its depth); the directories it could not list; (rel path, name) of each symbolic link beside them
 def descend(rel, depth):
     try:
         names = dirs(os.path.join(specs, rel))
+        links.extend((rel + b"/" + e.name, e.name) for e in sorted(os.scandir(os.path.join(specs, rel)), key=lambda e: e.name) if e.is_symlink())
     except OSError:
         blind.append(rel)
         return
@@ -938,25 +953,35 @@ if mode == "key":  # resolve-key: steps 1 to 5, §5's fallback, step 1a on the s
     for rel, name, depth in walk:
         if b"-" + arg + b"-" in name:
             keep(rel, False)
+    unsure = []  # §5: no carrier, and a name that reads as a longer key's as well
     if not found and not unread:  # §5: the unprefixed form, the top level first, one level inside only where it kept none
         for level in (1, 2):
             for rel, name, depth in walk:
                 if depth == level and re.match(re.escape(arg) + rb"[-_]+.", name):
                     keep(rel, True)
+            unsure += [(rel, c) for rel, c in found if c is None and re.match(re.escape(arg) + rb"-[0-9]+([-_]|$)", os.path.basename(rel))]
+            found = [f for f in found if f not in unsure]
             if found or unread:
                 legacy = True
                 break
     matched = (b"A folder the search for " + arg + b" matched", b"A folder above one the search for " + arg + b" matched")
     subject = matched[0]
-    bad = [rel for rel, c in found if outside(rel)]
+    bad = [rel for rel, c in found or unsure if outside(rel)]
     if bad:
         stop(specs, bad[0], matched, "name")
     elif unread:
         stop(specs, unread[0], matched, "unreadable")
+    elif not found and unsure:
+        out("status: ambiguous")
+        out("carrier: none")
+        for rel, c in unsure:
+            out("match: ", specs, b"/", rel)
     elif not found and blind:
         stop(specs, blind[0], (b"A folder the search for " + arg + b" had to look inside", b"A folder above one the search for " + arg + b" had to look inside"), "unreadable")
-    elif not found:
-        out("status: absent")
+    elif not found:  # a link in the folder's place, by its name alone: a longer key's, PRD-<KEY>-01-x, is another folder's
+        hop = next((rel for rel, name in links if re.match(rb"(?:(?:BRD|PRD|EPIC)-)?" + re.escape(arg) + rb"(?!-[0-9]+(?:[-_]|$))(?:[-_]|$)", name)), None)
+        if hop is None or not linked(specs, hop, matched):
+            out("status: absent")
     elif len(found) > 1:
         out("status: ambiguous")
         for rel, c in found:
@@ -972,14 +997,19 @@ elif mode == "name":  # §1's whole-name reading, the token held to §2's class
     hits = [rel for rel, name, depth in walk if name == arg]
     typed = (b"The folder whose whole name was typed", b"A folder above the one whose whole name was typed")
     subject = typed[0]
-    if len(hits) > 1:
+    bad = [rel for rel in hits if outside(rel)]
+    if len(hits) > 1 and not bad:
         out("status: ambiguous")
+        for rel in hits:
+            out("match: ", specs, b"/", rel)
     elif not hits and blind:
         stop(specs, blind[0], (b"A folder the search for the name " + arg + b" had to look inside", b"A folder above one the search for the name " + arg + b" had to look inside"), "unreadable")
     elif not hits:
-        out("status: absent")
-    elif outside(hits[0]):
-        stop(specs, hits[0], typed, "name")
+        hop = next((rel for rel, name in links if name == arg), None)
+        if hop is None or not linked(specs, hop, typed):
+            out("status: absent")
+    elif bad:
+        stop(specs, bad[0], typed, "name")
     else:
         try:
             c = carrier(os.path.join(specs, hits[0]))
@@ -997,7 +1027,7 @@ elif mode == "path":  # §3 step 1: the path an @<path> names, lexical and physi
     except OSError:
         here = os.getcwd()
     here = os.fsencode(here)
-    target = os.path.normpath(os.path.join(here, arg))
+    target = os.path.normpath(os.path.join(here, os.path.expanduser(arg) if arg[:2] in (b"~", b"~/") else arg))
     forms = []
     if specs:
         forms.append((os.path.normpath(os.path.join(here, specs)), target))
@@ -1033,13 +1063,14 @@ EOF
 
 - **`key '<KEY>' '<KIND>'`** — `resolve-key`, steps 1 to 5 and §5's fallback. It prints `status:`
   `found`, with `path:`, `kind:`, `key:` and `legacy:`; `ambiguous`, with one `match:` line for each
-  survivor; `absent`; `misnamed`, with `reason:` (`name`, `unreadable`, `control` or `link`), `subject:`
+  survivor, or, after `carrier: none`, for each folder §5 cannot place; `absent`; `misnamed`, with `reason:` (`name`, `unreadable`, `control` or `link`), `subject:`
   and, but on `control` and `link`, `parent:` (`<P>`), `entry:` (`<n>`, empty where it could not be read) and
   `depth:` (`<d>`) for `ADDRESS_FOLDER_NAME`, `link` printing `link:`, the link's path below `$SPECS_PATH`, instead; or `invalid`, reading nothing, where `<KEY>` is not a
   key §1's grammar holds or `<KIND>` is not `brd`, `prd`, `epic` or empty.
 - **`name '<TOKEN>'`** — §1's whole-name reading: `status: found`, with `path:`, `kind:` and `key:`,
-  both empty where the folder has no carrier; `misnamed`, as above; `absent` where no folder has that
-  name and none it could not list may hide one; `ambiguous` where more than one has; `invalid`,
+  both empty where the folder has no carrier; `misnamed`, as above; `absent` where no folder and no link has that
+  name and no folder it could not list may hide one; `ambiguous` where more than one has, with a `match:`
+  line for each; `invalid`,
   reading nothing, where `<TOKEN>` is outside §2's class.
 - **`path '<the path>'`** — §3 step 1, and *An `@<path>` a caller reads before it resolves*: both
   forms of the path tested, then `status: found`, with `path:` (the folder's lexical path),
@@ -1077,7 +1108,7 @@ key:     <the folder's asserted key>              # found only; read, never pars
 form:    key | path                               # which form the caller supplied
 prefix:  none | BRD | PRD | EPIC                  # form: key only — the kind prefix read-key (§1) read off the token
 legacy:  true | false                             # true when §5's fallback resolved it
-matches: [ <absolute path>, … ]                   # ambiguous only
+matches: [ <absolute path>, … ]                   # ambiguous only; beside `carrier: none`, the folders §5 cannot place
 ```
 
 **A caller whose Phase 0 stops on what this returns, before it has a deliverable, a branch or a handoff, has refused, and still runs its emitter tail** as `workflows-core:specs-repo-git` §4's *A run that refuses before it has written anything* settles it: the cost entry and the terminal commit, and no feedback, follow-ups or resume pointer. A
@@ -1162,6 +1193,11 @@ written down as one there. The rule is:
 > 2. **Else `brd/brd-inventory.md`.** Where no top-level file qualifies, the carrier is the
 >    inventory inside the reserved `brd/` subdirectory — the one file below the top level that is
 >    ever read for this.
+
+**A field is one of the frontmatter's top level, at the start of its line, its quotes and a comment
+behind it (` # …`) taken off.** An indented `key:` belongs to the field above it, such as a user's own `tracker:`
+(`${CLAUDE_PLUGIN_ROOT}/references/prd-format.md`, *Unknown frontmatter keys are preserved*), and is
+never the folder's; of a field written twice, the last counts.
 
 **A carrier's `key:` is a key, and its file's name is in the class, for every reader.** A file whose
 `key:` §1's grammar does not hold is no carrier, as `key-summary` (§1) has always read one, so no
@@ -1330,6 +1366,12 @@ it a carrier asserting `key: <KEY>` (and, where `<KIND>` was supplied, that kind
 finds it no carrier at all**; one whose carrier
 asserts another key is dropped, exactly as §3 step 2 drops it. Filtering out a folder that asserts
 nothing would make unaddressable every folder this section exists to reach.
+
+**A name that goes on after the key with a number, alone or before a `-` or `_`, is not taken on
+trust.** `ACME-7-01-child/` matches the search for `ACME-7`, and may as well be `ACME-7-01`'s. With no
+carrier to say, it is left out wherever a candidate free of that doubt stands, and where none does it is
+`status: ambiguous` (§3 step 5): a command that took it would write `key: ACME-7` into another key's
+folder.
 
 **What the record carries for a folder with no carrier.** `key` is the `<KEY>` the caller searched
 for — a key the run already holds, which the name match tested the folder against, never one parsed

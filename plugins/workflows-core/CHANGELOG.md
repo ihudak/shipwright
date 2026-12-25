@@ -5,6 +5,72 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.159.0] — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, with `product-workflows` 3.119.0, `dev-workflows` 4.84.3, `docs-workflows` 1.66.6, `security-workflows` 0.15.9 and `prose-style` 0.10.5, then restart Claude Code. None of this has been run live: the scripts and the git commands were run on scratch repositories, and what a run then asks and prints was read.
+
+**What the security part is about.** Git keeps symbolic links. Somebody who can commit to a repository you work in can put one where a command expects a file or a folder, and it can point anywhere on your machine. 1.154.0, 1.157.0 and 1.158.0 closed the first such places; this release goes on from there.
+
+### Security
+
+- **A run now tests each file it names itself in a specs, documentation or architecture repository before it reads, writes or passes it on, and does not follow a symbolic link that leads out of the repository.** It names the link and goes on as with a file it could not read. This is an instruction to the run. A link to a file or folder that git tracks in the same repository is followed by this rule; the places the other lines and changelogs name take only the file or the folder itself. **Exposed:** every release, whoever ran a command on such a repository that somebody else can commit to. **What to do:** `find <repository> -type l -not -path '*/.git/*'` lists the links in a checkout, and `git log --all --raw --format= | grep ' 120000 '` those ever committed. Look at each one you did not make.
+- A docs profile or a session file that is a link is not rewritten (since 1.108.0).
+- A search for a key stops with `ADDRESS_FOLDER_NAME` where a link stands in the place of the key's folder. It answered that there was none, so a command could make a second folder (since 1.100.6). Where the link is not that key's folder any more, give it another name.
+
+### Added
+
+- **`/frames` hands off the pictures with their index.** Until now its pull request held `index.md` alone, so nobody else could open a frame. Before the question it says how many pictures there are and how large they are together, since git keeps them for good. It leaves out, and names with a remedy, a picture git ignores, a symbolic link, a file that is no image, and one above 10 MiB.
+- **`/prompt` says what it left uncommitted.** Its last lines, under `NOT COMMITTED:`, name each file it corrected, its repository and branch, and the git commands. `/prompt-grill-me` does so at its end, and `/prompt-brainstorm` says before it hands over that it commits nothing. Before, a correction could be missing from the pull request that was then merged.
+- **The three `/prompt` commands look at your other branches before they correct a document** of the specifications repository. They stop where `origin` holds a newer copy of your branch, and ask where the document is open on another one. The commands to get there are printed.
+
+### Changed
+
+- **The refresh answer *fetch only* now fetches, and moves no checkout.** `/design`, `/specify`, `/update-spec`, `/create-ard` and `/epics` then read each repository at its default branch as `origin` holds it. Before, that answer fetched nothing and switched your clones, one with uncommitted changes too. Each clone now asks `origin` once, or twice where it does not know its default branch, so a password helper of yours may be asked. A run saved with the old question asks it once more.
+- **An Epic with a target asks about the known weaknesses of the code it changes first.** A weakness that recurs elsewhere came before them, and only three are asked about.
+- An old folder that holds no `key:`, and whose name can be read as a longer key's too, such as `ACME-7-2024-plan`, is no longer taken for `ACME-7`. The stop says what to write into it.
+- `/prompt`, `/prompt-brainstorm` and `/prompt-grill-me` ask for the request where you typed none. A key in the request is enough in a new session to stay on that key's branch.
+
+### Fixed
+
+**Finding a folder**
+
+- A PRD whose frontmatter kept the template's comments, or that holds a `key:` inside a field of your own, is found by its key. Before, `/create-prd <KEY>` could make a second folder for it. The search on other branches does so since 1.158.0.
+- An address or a path you type may open with `~/`. A path typed because `SPECS_PATH` was not set holds for the whole run.
+- A folder name that two folders bear stops the run and names both. It was called no key.
+- A `cd` of yours that prints what it enters no longer hides an ARD or an Epic folder.
+
+**Scans and grounding**
+
+- A scan of a branch finds files whose names hold letters outside ASCII. A file git cannot read costs its own theme, and no longer the whole scan. It fetches no tags any more, and no longer deletes tags of your own where `fetch.pruneTags` is set.
+- Where a repository could not be refreshed, the question gives the reason.
+- Documentation grounding takes from your `qmd` index the pages of your documentation folder alone. It took other products' pages and your own notes as well. It works where that folder is a symbolic link and where pages are `.mdx` or `.markdown`, and building the index no longer ends after some minutes.
+
+**Weakness classes and components**
+
+- **A team decision is found wherever its ARD stands.** One whose folder or area was named in another language, with a capital letter or with a `_`, was passed over, and the run said that no team decision prevents the weakness.
+- Where a decision's record cannot be read, the run says how many could not and names them. It no longer says that nothing prevents the weakness. A `README.md` or an `index.md` beside the records is not taken for one.
+- A CWE named in a later paragraph of a decision's *Prevents* counts.
+- A component that groups several folders counts all of them, and so does a file whose name holds brackets, such as `app/orders/[id]/route.ts`.
+- The weakness classes and the check of sibling Epics work in a container that names its trusted folders through git's environment variables.
+- A stop that only says what to build next no longer stops on an ARD that has not landed, nor asks about one.
+
+**`/frames`**
+
+- It describes a picture again when you export it again under the same name, and shows you the words it replaced, so that you can put a correction of yours back.
+- It tells you about pictures in a folder inside a set, about a set whose pictures are all gone, and about a folder whose frames no command reads.
+- An `.svg` is read as text. One whose text is drawn as shapes is named, to be exported as `.png`.
+- A row you corrected in `index.md` is no longer overridden by a manifest beside it, and a `|` in a description no longer breaks the table.
+
+**The rest**
+
+- `/after-merge` no longer takes a branch with the name of a handoff's, such as `prd/…`, for the specs repository's default branch, as a host does where that was the first one pushed into an empty repository: it works from `main` or `master` beside it, as the other commands do, and with neither it moves nothing and says what to do. The command it prints where no default branch is known works in a clone of one branch too.
+- Branch names keep a key's capitals, a CVE id and a version's dots. In a code or documentation branch, initials you set are used as you wrote them, and a prefix you did not set is guessed from all of your branches, no longer from the first 200 names. The session branch of the specifications repository is named as before.
+- The checks around a run are faster in a tree with many new files: 1 second for 1,500 of them, where it took 24. A run can be resumed in a tree that holds a file name in an old encoding.
+- The check that a document holds a section compares whole headings: `### Scope` no longer passes for `## Scope`.
+- `doc-fixer` knows the form of a build's errors and of your notes on one finding, and gives its reason where it refuses its input.
+- *Getting started* and the environment page have a section on `WORKFLOWS_STATUSLINE_PLAN_USAGE`.
+- `overlap-reader`'s description is quoted: a strict YAML reader refused the file.
+
 ## [1.158.0] — 2026-12-25
 
 **A run in session-branch mode could tell you that a session file is safe when it was not, and give you the command that drops its only copy.** Update the plugin, then restart Claude Code. With `dev-workflows` 4.84.2; nothing breaks where one side lags. None of it has been run live.

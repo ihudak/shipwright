@@ -91,7 +91,10 @@ _replace = os.replace
 
 
 def _write_text(path, text):
-    """Writes the whole ledger to a temporary file in its own directory, then renames it over the ledger."""
+    """Writes the whole ledger to a temporary file in its own directory, then renames it over the ledger. A ledger that is a
+    symbolic link is refused: the write would land in the file it points to, which whoever committed the link chose."""
+    if os.path.islink(path):
+        raise Refused("the ledger is a symbolic link, so nothing is written through it: put the file itself in its place")
     target = os.path.realpath(path)
     tmp = None
     try:
@@ -585,6 +588,21 @@ def case_a_failed_write_leaves_the_ledger_untouched(tmp):
     assert write(path, {"[BR#1]": ["[CG#1]"]})["written"] is True
     assert os.stat(path).st_mode & 0o777 == 0o640, oct(os.stat(path).st_mode)
     assert sorted(os.listdir(tmp)) == names
+
+
+def case_a_ledger_that_is_a_link_is_not_written_through(tmp):
+    held = _ledger(tmp, ["| [BR#1] | One. | unallocated | | |\n"])
+    before, folder, own = _get(held), os.path.join(tmp, "unit"), os.path.join(tmp, "own")
+    os.mkdir(folder)
+    path = os.path.join(folder, "coverage-ledger.md")
+    os.symlink(held, path)
+    code, out, err = _main_with(["write", "--ledger", path], '{"[BR#1]": ["[CG#1]"]}')
+    assert code == 2 and "symbolic link" in err and not out, (code, out, err)
+    assert os.path.islink(path) and _get(held) == before and os.listdir(folder) == ["coverage-ledger.md"]
+    os.unlink(path)
+    os.replace(held, path)
+    os.symlink(folder, own)  # a link above the file is the user's own
+    assert write(os.path.join(own, "coverage-ledger.md"), {"[BR#1]": ["[CG#1]"]})["written"] is True
 
 
 def case_map_parts_are_read_as_one_map(tmp):

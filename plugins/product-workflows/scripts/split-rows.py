@@ -466,7 +466,11 @@ def _write_body(fh, text):
 def _write_text(path, text, what, raw=False, was=None):
     """Writes a whole file to a temporary file in its own directory, then renames it over the target;
     raw writes bytes as they are, which is how a file is put back. was is the text the caller read
-    there: where the file holds another by now, another run wrote it, and it is left as it stands."""
+    there: where the file holds another by now, another run wrote it, and it is left as it stands. A file that is a symbolic
+    link, or lies in a brd/ that is one, is refused: the write would land where whoever committed the link chose."""
+    folder = os.path.dirname(path)
+    if os.path.islink(path) or os.path.basename(folder) == "brd" and os.path.islink(folder):
+        raise Refused("cannot write %s: it is reached through a symbolic link; put the file or the folder itself in its place" % what)
     target = os.path.realpath(path)
     existed = os.path.exists(target)
     tmp = None
@@ -2089,6 +2093,32 @@ def case_check_names_each_row_the_ledger_words_as_an_earlier_inventory_did(tmp):
     _reword(pinv, "| 5. Summary |", "| 6. Summary |")
     got = check(p, "K-1")
     assert got["unrenewed"] == ["[BR#5]"] and got["in_step"] is True, got  # an earlier release's ledger may shorten a text
+
+
+def case_nothing_is_written_through_a_link(tmp):
+    p = _parent(tmp, ROWS)
+    away, path = os.path.join(tmp, "away"), os.path.join(p, "coverage-ledger.md")
+    os.mkdir(away)
+    # a slice folder whose brd/ is a link: seeding writes nothing beyond it, and leaves the folder as it was
+    c = os.path.join(p, "PRD-K-1-01-a")
+    os.mkdir(c)
+    os.symlink(away, os.path.join(c, "brd"))
+    code, out, err = _main_with(["seed", "--parent", p, "--child", c, "--key", "K-1-01", "--parent-key", "K-1"], '["[BR#1]"]')
+    assert code == 2 and "symbolic link" in err and tmp not in err and not out, (code, out, err)
+    assert os.listdir(away) == [] and os.listdir(c) == ["brd"], os.listdir(c)
+    os.unlink(os.path.join(c, "brd"))
+    seed(p, c, "K-1-01", "K-1", ["[BR#1]"])
+    # a ledger that is a link keeps its target; the same ledger as a file, reached through a folder link of the user's own, is written
+    held = os.path.join(away, "held.md")
+    os.replace(path, held)
+    os.symlink(held, path)
+    before = _get(held)
+    code, out, err = _main_with(["disposition", "--ledger", path], '{"[BR#2]": "deferred-to: K-1"}')
+    assert code == 2 and "symbolic link" in err and not out and _get(held) == before and os.path.islink(path), (code, out, err)
+    os.unlink(path)
+    os.replace(held, path)
+    os.symlink(p, os.path.join(tmp, "own"))
+    assert _main_with(["disposition", "--ledger", os.path.join(tmp, "own", "coverage-ledger.md")], '{"[BR#2]": "deferred-to: K-1"}')[0] == 0
 
 
 def case_a_file_that_changed_under_a_write_is_left_as_it_stands(tmp):

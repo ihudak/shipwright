@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.5 — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about. Not run live.
+
+### Security
+
+- **`/prose-style-refresh` says where a linked `.prose-style/` leads, and asks before it reads or writes there** (since 0.3.0). In a repository somebody else can commit to, that place is theirs to choose. Under `--dry-run` it says so and ends. Nothing to do, unless you find rules there that you did not write.
+
 ## 0.10.4 — 2026-12-25
 
 **Part of a security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what it is about. Not run live.

@@ -115,6 +115,9 @@ FILE_MODES = (b"100644", b"100755", b"100664")
 LINK_MODE, GITLINK_MODE = b"120000", b"160000"
 LFS_POINTER = b"version https://git-lfs.github.com/spec/"
 BIDI = set("؜‎‏‪‫‬‭‮⁦⁧⁨⁩")
+# The GIT_ variables git is handed: its settings, as a container or a CI runner gives a safe.directory, without which git
+# refuses a clone another user owns.
+GIT_KEPT = ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM")
 GIT_TIMEOUT = 30
 RUN_BUDGET = 480
 GIT_USAGE = 129
@@ -288,10 +291,10 @@ def _limit():
 
 def _open(clone):
     """The inert read of the clone, under the environment the script was given less every GIT_ variable -- so a stray
-    GIT_DIR or GIT_WORK_TREE never points git away from the clone -- with git's messages held to one locale; Unchecked
-    where none can be made. The module makes four calls at most, of a quarter of one call's time each."""
+    GIT_DIR or GIT_WORK_TREE never points git away from the clone -- but those of GIT_KEPT, with git's messages held to
+    one locale; Unchecked where none can be made. The module makes four calls at most, of a quarter of one call's time each."""
     limit, budget = _limit()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith(GIT_KEPT)}
     try:
         return GR.inert(clone, dict(env, LC_ALL="C"), timeout=limit / 4)
     except GR.NotRun as e:
@@ -1100,6 +1103,16 @@ def case_a_clone_git_refuses_is_told_apart_from_one_missing_the_commit(tmp):
     with refusing:
         got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/a.py", [1]))]))
     assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_DUBIOUS, got
+    # and one the environment tells git to trust is read
+    given = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONFIG_VALUE_0": "*"}
+    with _fake_git(tmp, "trusting", 'GIT_TEST_ASSUME_DIFFERENT_OWNER=1 exec "$GIT" "$@"\n'):
+        os.environ.update(given)
+        try:
+            got = check(_manifest(repos=[(path, sha)], findings=[_cg("[CG#1]", sha, _e("src/a.py", [1]))]))
+        finally:
+            for k in given:
+                del os.environ[k]
+    assert got["checked"] == 1 and got["misses"] == got["unchecked"] == [], got
     got = check(_manifest(repos=[(path, "e" * 40)], findings=[_cg("[CG#1]", "e" * 40, _e("src/a.py", [1]))]))
     assert _unchecked(got)[("[CG#1]", 1)]["why"] == WHY_NO_COMMIT, got
     not_a_repo = os.path.join(tmp, "not-a-repo")

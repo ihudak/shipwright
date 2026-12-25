@@ -904,6 +904,22 @@
     "fails": "redact-url: --profile-file writes every recorded origin over redacted"
   },
   {
+    "id": "redact_link_followed",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if sb.link_on(root, posixpath.join(own, name)) is not None:",
+    "new": "    if False:",
+    "fails": "redact-url: nothing is read or written through a symbolic link"
+  },
+  {
+    "id": "redact_undo_link",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if sb.linked(*os.path.split(path)):  # before it is resolved: the file behind it is no session file of this run's",
+    "new": "    if False:",
+    "fails": "redact-url: --undo passes over a session file that is a symbolic link"
+  },
+  {
     "id": "redact_undo_condition",
     "group": "owner_repo",
     "file": "plugins/workflows-core/scripts/specs-git.py",

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// check-mermaid.mjs -- every ```mermaid block in every tracked markdown file must parse.
+// check-mermaid.mjs -- every ```mermaid block in every markdown file of the repository must parse.
 //
 // WHY THIS GATE EXISTS. GitHub draws a ```mermaid fence as a diagram, and where the
 // diagram does not parse it shows "Unable to render rich display" and a parse error in
@@ -53,9 +53,11 @@
 // either is an edit to package.json plus a regenerated lockfile, taken deliberately -- and
 // the selftest's line cases are what will say if a new mermaid changes the context it prints.
 //
-// SCOPE. Tracked markdown only (`git ls-files`), because a tracked file is what GitHub
-// renders -- which also leaves out every git worktree copy under the ignored .worktrees/.
-// The one subtree excluded is this gate's own fixture tree, scripts/fixtures/mermaid/ --
+// SCOPE. The markdown git tracks or would add (`git ls-files -co --exclude-standard`): what
+// GitHub renders, and the page not yet added, since the gates run before the commit and a
+// tracked-only list passed a new page's broken diagram, which went red on the push. A file
+// gone from disk and not yet staged is left out, and so is what git ignores, every worktree
+// copy among it. The one subtree excluded is this gate's own fixture tree, scripts/fixtures/mermaid/ --
 // its green cases as well as its red ones, which are broken on purpose.
 //
 // Usage: node scripts/mermaid/check-mermaid.mjs [--root <dir>]   (default --root .)
@@ -213,27 +215,29 @@ function walkMarkdown(dir) {
   return out.sort();
 }
 
-function trackedMarkdown(root) {
+function repositoryMarkdown(root) {
   try {
     execFileSync('git', ['-C', root, 'rev-parse', '--is-inside-work-tree'], { stdio: 'ignore' });
   } catch {
-    console.error(`check-mermaid: ${root} is not a git work tree -- the gate checks tracked files, which is what GitHub renders`);
+    console.error(`check-mermaid: ${root} is not a git work tree -- the gate asks git which files are the repository's`);
     process.exit(2);
   }
   const top = execFileSync('git', ['-C', root, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-  const listed = execFileSync('git', ['-C', top, 'ls-files', '-z', '--', '*.md'], { encoding: 'utf8' });
-  const files = listed.split('\0').filter(Boolean)
+  const listed = execFileSync('git', ['-C', top, 'ls-files', '-z', '-co', '--exclude-standard', '--', '*.md'],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const files = [...new Set(listed.split('\0').filter(Boolean))]   // an unmerged file is listed once a stage
     .filter((f) => !f.startsWith(EXCLUDED_PREFIX))
-    .map((f) => path.join(top, f));
+    .map((f) => path.join(top, f))
+    .filter((f) => fs.existsSync(f));
   return { top, files };
 }
 
 async function runRoot(root) {
-  const { top, files } = trackedMarkdown(root);
+  const { top, files } = repositoryMarkdown(root);
   const { blocks, failures } = await checkFiles(files, top);
   const v = verdict({ blocks, failures });
   if (v.reason === 'vacuous') {
-    console.error('FAIL: found no ```mermaid blocks in any tracked markdown file -- the extractor has stopped matching; this tree carries diagrams');
+    console.error('FAIL: found no ```mermaid blocks in any markdown file -- the extractor has stopped matching; this tree carries diagrams');
     return 1;
   }
   if (v.reason === 'failures') {
@@ -241,7 +245,7 @@ async function runRoot(root) {
     console.error(`FAIL: ${failures.length} of ${blocks} mermaid blocks do not parse (mermaid ${MERMAID_VERSION}). Quote any label containing [ ] ( ) { } | or #, e.g. -->|"text [ID#n]"|`);
     return 1;
   }
-  console.log(`PASS: all ${blocks} mermaid blocks in ${files.length} tracked markdown files parse (mermaid ${MERMAID_VERSION}, marked ${version('marked')})`);
+  console.log(`PASS: all ${blocks} mermaid blocks in ${files.length} markdown files parse (mermaid ${MERMAID_VERSION}, marked ${version('marked')})`);
   return 0;
 }
 
@@ -356,6 +360,19 @@ async function selftest() {
     '    a["x"]', '    a -->|see [AC#n]| b', '```', ''].join('\r\n'));
   await expect('a diagram in a CRLF file is found, at its source line',
     [crlf], { exit: 1, blocks: 1, report: 'page.md:6:' });
+
+  // Which files are read, in a repository made here: nothing in it is committed, as before a commit.
+  const repo = path.join(tmp, 'repo');
+  const git = (...a) => execFileSync('git', ['-C', repo, ...a], { stdio: 'ignore' });
+  fs.mkdirSync(repo);
+  git('init', '-q');
+  for (const f of ['tracked.md', 'gone.md']) fs.writeFileSync(path.join(repo, f), 'x\n');
+  fs.writeFileSync(path.join(repo, '.gitignore'), 'ignored.md\n');
+  git('add', '.');
+  fs.rmSync(path.join(repo, 'gone.md'));
+  for (const f of ['new.md', 'ignored.md', 'new.txt']) fs.writeFileSync(path.join(repo, f), 'x\n');
+  unit('a page not yet added is read, one gone from disk or ignored is not',
+    repositoryMarkdown(repo).files.map((f) => path.basename(f)).sort(), ['new.md', 'tracked.md']);
   fs.rmSync(tmp, { recursive: true, force: true });
 
   console.log(bad ? `SELFTEST FAIL (${bad} case(s))` : 'SELFTEST PASS');

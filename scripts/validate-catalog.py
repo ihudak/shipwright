@@ -55,6 +55,19 @@ than once:
      ships a skill of its name, and nothing flagged is run that way
      (docs/maintainers/rationale.md, "typed-only-commands").
 
+  7. A catalog entry whose ``source`` is not the folder of the manifest that carries
+     its name, and a manifest's ``dependencies`` entry Claude Code cannot install.
+     It installs what ``source`` points at, so an entry copied from another plugin's
+     and never repointed ships the wrong plugin, or none; and an unsatisfied
+     dependency disables the plugin that names it, for every user. A dependency is a
+     plugin a catalog here advertises, or ``<name>@<marketplace>`` with that
+     marketplace in the catalog's ``allowCrossMarketplaceDependenciesOn``.
+
+  8. An agent, command or skill whose frontmatter a YAML parser refuses, or that
+     carries no ``description``, or an agent with no ``name``, or with one that is
+     not its file's. Two agents' unquoted descriptions held a ``: ``: Claude Code
+     recovered, and any other reader saw an agent with no name.
+
 Note on what is deliberately NOT checked: the ``description`` in a catalog
 entry and in the matching ``plugin.json`` are not required to be identical.
 They are independently authored in practice -- Copilot's ``prose-style``
@@ -64,8 +77,8 @@ marketplace trimmed to 964 while its plugin.json stayed at 2091) is already
 caught by applying the length check to both files.
 
 It also enforces the repo-root instruction budget: ``CLAUDE.md`` fails above 40,000
-characters and warns above 36,000, and each ``.claude/rules/*.md`` warns above 20,000.
-And it checks that every ``.claude/rules/*.md`` declares a non-empty ``paths:`` frontmatter
+characters and warns above 36,000, and each rules file under ``.claude/rules/`` warns above 20,000.
+And it checks that every one of them declares a non-empty ``paths:`` frontmatter
 list whose every glob matches at least one file outside ``.claude/rules/`` itself, so a rule
 that would load into every session, a glob left dead by a rename, or a glob that matches only
 its own rules file fails the build instead of surviving unnoticed.
@@ -147,23 +160,30 @@ SKIP_DIRS = {".git", "node_modules", ".superpowers", ".idea"}
 # directory named `fixtures` anywhere in the tree, including a real plugin's own test
 # corpus, from BOTH directions of the advertisement check. Anchored here instead, it
 # excludes exactly the one directory it was written for.
-# A git worktree at `.worktrees/<name>/` (or `worktrees/<name>/`) is a SECOND FULL COPY
-# of the tree, so every plugin name in it appears twice and the uniqueness assertion
+# A git worktree at `.worktrees/<name>/` (or `worktrees/<name>/`, or `.claude/worktrees/<name>/`)
+# is a SECOND FULL COPY of the tree, so every plugin name in it appears twice and the uniqueness assertion
 # below reports one ERROR per plugin -- measured at 10 errors and 3 warnings on a tree
-# with one worktree present. The copy is git-ignored (`/.worktrees/` in .gitignore) and
-# is never what this gate is asked about. It matters beyond the annoyance: the
+# with one worktree present. The copy is git-ignored (.gitignore names the first and the
+# third) and is never what this gate is asked about. It matters beyond the annoyance: the
 # merged-result gate run is the last check before a branch lands, it runs from the main
 # checkout while the worktree is still on disk, and it fails there for a reason that has
 # nothing to do with the merge -- at the precise moment someone is deciding whether the
-# merge was sound. Both names are excluded because both are what the worktree tooling
-# creates; only `.worktrees` is in this repo's .gitignore today.
+# merge was sound. Each name is one a worktree tool creates: `.claude/worktrees/` is Claude
+# Code's own, for `claude --worktree` and for an agent dispatched into a worktree.
 #
 # Root-anchored for exactly the reason the `fixtures` exclusion above is: `worktrees` is
 # an ordinary word, and a bare name-match at any depth would hide a real manifest nested
 # under any directory that happened to be called that. The selftest pins the anchoring
 # with a pair -- a copy under the root's own `.worktrees/` passes, an identical one under
 # a `worktrees` directory further down is still rejected.
-SKIP_PREFIXES = (("scripts", "fixtures"), (".worktrees",), ("worktrees",))
+SKIP_PREFIXES = (("scripts", "fixtures"), (".worktrees",), ("worktrees",), (".claude", "worktrees"))
+
+
+def skipped(path: Path, root: Path) -> bool:
+    """Whether a file lies where this gate does not look, by its path below <root> alone: a checkout may
+    itself stand in a folder of such a name, as a copy under .superpowers/ does."""
+    parts = path.relative_to(root).parts
+    return any(part in SKIP_DIRS for part in parts) or any(parts[: len(prefix)] == prefix for prefix in SKIP_PREFIXES)
 
 
 def find_files(root: Path, name: str) -> list[Path]:
@@ -174,23 +194,16 @@ def find_files(root: Path, name: str) -> list[Path]:
     ``.claude-plugin/marketplace.json`` (depth 2). A depth-limited search
     reported "Copilot has no catalog" once and shipped a stale one as a result.
     """
-    return sorted(
-        p
-        for p in root.rglob(name)
-        if not any(part in SKIP_DIRS for part in p.parts)
-        and not any(
-            p.relative_to(root).parts[: len(prefix)] == prefix
-            for prefix in SKIP_PREFIXES
-        )
-    )
+    return sorted(p for p in root.rglob(name) if not skipped(p, root))
 
 
-def load(path: Path) -> dict | None:
+def load(path: Path, report: bool = True) -> dict | None:
     try:
         with path.open(encoding="utf-8") as handle:
             return json.load(handle)
     except (OSError, json.JSONDecodeError) as exc:
-        print(f"  ERROR {path}: cannot parse -- {exc}")
+        if report:
+            print(f"  ERROR {path}: cannot parse -- {exc}")
         return None
 
 
@@ -214,6 +227,11 @@ def check_description(label: str, description: str) -> tuple[int, int]:
     return 0, 0
 
 
+def rules_files(root: Path) -> list[Path]:
+    """Every rules file, those of a subfolder too: Claude Code loads the folder with its subfolders."""
+    return sorted((root / ".claude" / "rules").rglob("*.md"))
+
+
 def check_instruction_sizes(root: Path) -> tuple[int, int]:
     """Return (errors, warnings) for the repo-root instruction tiers' size budget."""
     errors = warnings = 0
@@ -233,7 +251,7 @@ def check_instruction_sizes(root: Path) -> tuple[int, int]:
                 f"limit -- move evidence to docs/maintainers/rationale.md now"
             )
             warnings += 1
-    for rules_file in sorted((root / ".claude" / "rules").glob("*.md")):
+    for rules_file in rules_files(root):
         size = len(rules_file.read_text(encoding="utf-8"))
         if size > RULES_FILE_WARN:
             rel = rules_file.relative_to(root)
@@ -248,7 +266,7 @@ def check_instruction_sizes(root: Path) -> tuple[int, int]:
 
 
 def check_rules_paths(root: Path) -> tuple[int, int]:
-    """Return (errors, warnings): every .claude/rules/*.md must declare a non-empty `paths:`
+    """Return (errors, warnings): every rules file under .claude/rules/ must declare a non-empty `paths:`
     list, and every glob in it must match at least one file under root, outside
     .claude/rules/ itself.
 
@@ -261,9 +279,6 @@ def check_rules_paths(root: Path) -> tuple[int, int]:
     not counted, so a glob whose every match is a rules file is reported -- including one
     written on purpose to load a rule while rules files are edited; none exists today."""
     errors = warnings = 0
-    rules_dir = root / ".claude" / "rules"
-    if not rules_dir.is_dir():
-        return errors, warnings
     rules_parts = (".claude", "rules")
 
     no_paths = (
@@ -271,7 +286,7 @@ def check_rules_paths(root: Path) -> tuple[int, int]:
         "which defeats the split"
     )
 
-    for rules_file in sorted(rules_dir.glob("*.md")):
+    for rules_file in rules_files(root):
         rel = rules_file.relative_to(root)
         lines = rules_file.read_text(encoding="utf-8").splitlines()
 
@@ -326,8 +341,7 @@ def check_rules_paths(root: Path) -> tuple[int, int]:
             continue
 
         for glob in globs:
-            # Mirror find_files' SKIP_DIRS/SKIP_PREFIXES exclusion, anchored at root: a
-            # glob whose only matches sit under .git, a worktree copy, node_modules or
+            # Mirror find_files' exclusion (`skipped`): a glob whose only matches sit under .git, a worktree copy, node_modules or
             # .superpowers is dead for this gate's purposes even though Path.glob finds
             # bytes there.
             # Files only: `<dir>/**` yields <dir> itself, so an empty directory would
@@ -339,15 +353,7 @@ def check_rules_paths(root: Path) -> tuple[int, int]:
             candidates = set(root.glob(glob))
             if glob == "**" or glob.endswith("/**"):
                 candidates.update(root.glob(glob + "/*"))
-            matches = [
-                p for p in candidates
-                if p.is_file()
-                and not any(part in SKIP_DIRS for part in p.parts)
-                and not any(
-                    p.relative_to(root).parts[: len(prefix)] == prefix
-                    for prefix in SKIP_PREFIXES
-                )
-            ]
+            matches = [p for p in candidates if p.is_file() and not skipped(p, root)]
             # A match under .claude/rules/ does not count either. A rules file is a real
             # file, so a glob naming its own path -- or two rules naming only each other --
             # passed as live, yet such a rule loads only when a rules file is itself opened,
@@ -370,6 +376,29 @@ def check_rules_paths(root: Path) -> tuple[int, int]:
     return errors, warnings
 
 
+def frontmatter_fields(text: str) -> dict[str, list[str]] | None:
+    """{key: the lines of its value, stripped} for each top-level key of a file's YAML frontmatter, or None
+    where the file opens with none or never closes it."""
+    lines = text.split("\n")
+    if lines[0].strip() != "---":
+        return None
+    end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+    if end is None:
+        return None
+    fields: dict[str, list[str]] = {}
+    value: list[str] = []
+    for line in lines[1:end]:
+        key = re.match(r"([A-Za-z][\w-]*):", line)
+        if key:
+            value = [line[key.end():].strip()]
+            fields.setdefault(key[1], value)
+        elif line and not line[0].isspace():
+            value = []  # no line of the last key's value
+        else:
+            value.append(line.strip())
+    return fields
+
+
 def frontmatter_description(text: str) -> str | None:
     """The `description` a file's YAML frontmatter holds, as YAML reads it, or None.
 
@@ -377,45 +406,90 @@ def frontmatter_description(text: str) -> str | None:
     key's line, a plain scalar continued on indented lines, and a `>`/`|` block scalar
     (folded lines joined by a space, literal ones by a newline). Nothing else is parsed.
     """
-    lines = text.split("\n")
-    if not lines or lines[0].strip() != "---":
+    fields = frontmatter_fields(text)
+    if fields is None or "description" not in fields:
         return None
-    end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
-    if end is None:
+    head, *more = fields["description"]
+    while more and not more[-1]:
+        more.pop()
+    if head[:1] in (">", "|"):
+        return ("\n" if head[0] == "|" else " ").join(more)
+    value = " ".join([head] + [m for m in more if m])
+    if len(value) >= 2 and value[0] == value[-1] == '"':
+        try:  # YAML's double-quoted escapes include JSON's
+            return json.loads(value)
+        except json.JSONDecodeError:
+            return value[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+    if len(value) >= 2 and value[0] == value[-1] == "'":
+        return value[1:-1].replace("''", "'")
+    return value
+
+
+def yaml_fault(key: str, value: list[str]) -> str | None:
+    """Why a YAML parser refuses this value, or reads another than the one written, and what to do about it, or
+    None. A plain value and a quoted one are judged, and a list for what follows it (`[<KEY>] [--flag]`, the way a
+    hint is written); a block says where it ends, and what a list or a map holds is not read."""
+    text = " ".join(v for v in value if v)
+    if re.match(r"""\[(?:[^\[\]"']|"[^"]*"|'[^']*')*\]\s*[^\s#]""", text):
+        return "goes on after its closing bracket -- quote the value"
+    if text[:1] in ("", ">", "|", "[", "{") or value[0] == "":
         return None
-    body = lines[1:end]
-    for i, line in enumerate(body):
-        if not line.startswith("description:"):
-            continue
-        head = line[len("description:"):].strip()
-        more = []
-        for nxt in body[i + 1:]:
-            if nxt and not nxt[0].isspace():
-                break
-            more.append(nxt.strip())
-        while more and not more[-1]:
-            more.pop()
-        if head[:1] in (">", "|"):
-            return ("\n" if head[0] == "|" else " ").join(more)
-        value = " ".join([head] + [m for m in more if m])
-        if len(value) >= 2 and value[0] == value[-1] == '"':
-            try:  # YAML's double-quoted escapes include JSON's
-                return json.loads(value)
-            except json.JSONDecodeError:
-                return value[1:-1].replace('\\"', '"').replace("\\\\", "\\")
-        if len(value) >= 2 and value[0] == value[-1] == "'":
-            return value[1:-1].replace("''", "'")
-        return value
+    if text[0] in "\"'":
+        whole = r'''"(?:[^"\\]|\\.)*"(?:\s+#.*)?|'(?:[^']|'')*'(?:\s+#.*)?'''
+        return None if re.fullmatch(whole, text) else (
+            "holds a quote that ends it early -- escape the quote inside, or quote the whole value")
+    if key not in ("name", "description"):
+        text = re.split(r"\s#", text, maxsplit=1)[0]  # a comment, there on purpose
+    if re.search(r":(\s|$)", text):
+        return "holds a `: `, which YAML reads as a key of its own and refuses -- quote the value"
+    if text[0] in "*&!%@`":
+        return f"opens with `{text[0]}`, which no plain YAML value may -- quote the value"
+    if re.search(r"\s#", text):
+        return "holds a ` #`, and YAML reads what follows it as a comment -- quote the value"
     return None
+
+
+def check_entry_frontmatter(root: Path) -> tuple[int, int]:
+    """Every command, agent and skill has a frontmatter a YAML parser reads, holding a `description`, and an
+    agent's the `name` it is dispatched by, its file's. Claude Code reads some that a parser refuses; what
+    another reader of the file, or a stricter release, then sees is an entry with no name."""
+    errors = 0
+    plugins = root / "plugins"
+    for path in entry_files(root):
+        rel = path.relative_to(root)
+        agent = path.relative_to(plugins).parts[1] == "agents"
+        fields = frontmatter_fields(path.read_text(encoding="utf-8"))
+        if fields is None:
+            print(f"  ERROR {rel}: no frontmatter, or one whose closing '---' is missing")
+            errors += 1
+            continue
+        for key in ("name", "description") if agent else ("description",):
+            if not any(fields.get(key, [])):
+                print(f"  ERROR {rel}: no `{key}` in its frontmatter")
+                errors += 1
+        name = " ".join(fields.get("name", [])).strip("\"'")
+        if agent and name and name != path.stem:
+            print(f"  ERROR {rel}: its `name` is {name!r}, not its file's -- a dispatch by either misses the other")
+            errors += 1
+        for key, value in fields.items():
+            fault = yaml_fault(key, value)
+            if fault:
+                print(f"  ERROR {rel}: `{key}` {fault}")
+                errors += 1
+    return errors, 0
+
+
+def entry_files(root: Path) -> list[Path]:
+    """Every command, agent and skill file of every plugin."""
+    plugins = root / "plugins"
+    return sorted(plugins.glob("*/commands/*.md")) + sorted(plugins.glob("*/agents/*.md")) \
+        + sorted(plugins.glob("*/skills/*/SKILL.md"))
 
 
 def check_entry_descriptions(root: Path) -> tuple[int, int]:
     """Fail a command's, agent's or skill's description above ENTRY_DESC_MAX, warn above ENTRY_DESC_WARN."""
     errors = warnings = 0
-    plugins = root / "plugins"
-    found = sorted(plugins.glob("*/commands/*.md")) + sorted(plugins.glob("*/agents/*.md")) \
-        + sorted(plugins.glob("*/skills/*/SKILL.md"))
-    for path in found:
+    for path in entry_files(root):
         description = frontmatter_description(path.read_text(encoding="utf-8"))
         if description is None:
             continue
@@ -483,7 +557,7 @@ def check_typed_only(root: Path) -> tuple[int, int]:
     plugins = root / "plugins"
     names = {}
     for manifest in plugins.glob("*/.claude-plugin/plugin.json"):
-        data = load(manifest) or {}
+        data = load(manifest, report=False) or {}  # validate_repo reports one that does not parse
         names[manifest.parent.parent.name] = data.get("name") or manifest.parent.parent.name
     called: dict[tuple[str, str], Path] = {}
     for pattern in ("*/commands/*.md", "*/agents/*.md", "*/skills/**/*.md", "*/references/**/*.md"):
@@ -543,6 +617,20 @@ def check_coding_dispatch_models(root: Path) -> tuple[int, int]:
     return errors, 0
 
 
+def dependency_fault(dependency: object, advertised: set[str], own: set[str], allowed: set[str]) -> str | None:
+    """What keeps Claude Code from installing one of a manifest's `dependencies`, or None. It is `<name>`,
+    `<name>@<marketplace>`, or an object of a `name` and, as it may be, a `marketplace`; `own` is the names of the
+    catalogs here."""
+    if isinstance(dependency, dict):
+        name, market = dependency.get("name"), dependency.get("marketplace")
+    else:
+        name, _, market = str(dependency).partition("@")
+    if market and market not in own:
+        return None if market in allowed else (
+            f"marketplace {market!r} is not in the catalog's allowCrossMarketplaceDependenciesOn")
+    return None if name in advertised else "no catalog here advertises it"
+
+
 def validate_repo(root: Path) -> tuple[int, int]:
     print(f"\n=== {root}")
     errors = 0
@@ -585,6 +673,8 @@ def validate_repo(root: Path) -> tuple[int, int]:
     # a plugin advertised by ANY catalog counts. Populated below as entries are
     # walked, then checked against `manifests` once every catalog has been read.
     advertised: set[str] = set()
+    own: set[str] = set()  # the catalogs' own names
+    allowed: set[str] = set()  # the marketplaces they let a dependency name
 
     for catalog_path in catalogs:
         data = load(catalog_path)
@@ -592,6 +682,8 @@ def validate_repo(root: Path) -> tuple[int, int]:
             errors += 1
             continue
         rel = catalog_path.relative_to(root)
+        own.add(data.get("name"))
+        allowed.update(data.get("allowCrossMarketplaceDependenciesOn") or [])
         entries = data.get("plugins", [])
         if not entries:
             print(f"  ERROR {rel}: catalog lists no plugins")
@@ -618,6 +710,20 @@ def validate_repo(root: Path) -> tuple[int, int]:
             manifest_path, manifest = manifests[name]
             manifest_rel = manifest_path.relative_to(root)
 
+            # A string is a path from the marketplace's root, the repository's here; an object names a
+            # plugin fetched from elsewhere.
+            source = entry.get("source")
+            folder = manifest_path.parent
+            if folder.name == ".claude-plugin":
+                folder = folder.parent
+            if not isinstance(source, dict) and (not source or (root / source).resolve() != folder.resolve()):
+                print(
+                    f"  ERROR {label}: source {source!r} is not the folder that "
+                    f"holds {manifest_rel} -- Claude Code installs what source "
+                    f"points at"
+                )
+                errors += 1
+
             catalog_version = entry.get("version")
             manifest_version = manifest.get("version")
             if catalog_version != manifest_version:
@@ -641,8 +747,20 @@ def validate_repo(root: Path) -> tuple[int, int]:
                 f"in this repository"
             )
             errors += 1
+        for dependency in manifest_data.get("dependencies") or []:
+            fault = dependency_fault(dependency, advertised, own, allowed)
+            if fault:
+                print(
+                    f"  ERROR {manifest_path.relative_to(root)}: dependency {dependency!r} cannot be "
+                    f"installed: {fault} -- an unsatisfied dependency disables the plugin that names it"
+                )
+                errors += 1
 
     e, w = check_entry_descriptions(root)
+    errors += e
+    warnings += w
+
+    e, w = check_entry_frontmatter(root)
     errors += e
     warnings += w
 
@@ -677,12 +795,15 @@ def _selftest() -> int:
               duplicate_at: str | None = None,
               claude_md: str | None = None, rules: dict[str, str] | None = None,
               empty_dirs: tuple[str, ...] = (), entries: dict[str, str] | None = None,
-              files: dict[str, str] | None = None) -> None:
+              files: dict[str, str] | None = None, source: object = "./plugins/fixture",
+              dependencies: tuple = (), allow: tuple[str, ...] = (),
+              without: tuple[str, ...] = ()) -> None:
         plugin = root / "plugins" / "fixture" / ".claude-plugin"
         plugin.mkdir(parents=True)
         (plugin / "plugin.json").write_text(json.dumps(
-            {"name": "fixture", "version": version, "description": description}), encoding="utf-8")
-        catalog_entries = [{"name": "fixture", "source": "./plugins/fixture",
+            {"name": "fixture", "version": version, "description": description,
+             "dependencies": list(dependencies)}), encoding="utf-8")
+        catalog_entries = [{"name": "fixture", "source": source,
                             "version": catalog_version or version,
                             "description": description}]
         if second_plugin_name is not None:
@@ -705,6 +826,7 @@ def _selftest() -> int:
         market.mkdir(parents=True)
         (market / "marketplace.json").write_text(json.dumps({
             "name": "fixture-plugins",
+            "allowCrossMarketplaceDependenciesOn": list(allow),
             "plugins": catalog_entries,
         }), encoding="utf-8")
         if ghost_manifest:
@@ -742,14 +864,16 @@ def _selftest() -> int:
             path = root / ".claude" / "rules" / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
+        for rel in without:
+            (root / rel).unlink()
 
     rc = 0
     TYPED = "disable-model-invocation: true\n"
 
-    def case(desc: str, want_ok: bool, needle: str, **kw) -> None:
+    def case(desc: str, want_ok: bool, needle: str, under: str = "", **kw) -> None:
         nonlocal rc
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp) / under
             build(root, **kw)
             import io as _io
             import contextlib
@@ -766,10 +890,24 @@ def _selftest() -> int:
                 print(f"FAIL  {desc}: the right outcome, but the report never said "
                       f"{needle!r} -- a different rule may have fired")
                 rc = 1
+            elif errors != out.count("  ERROR "):
+                # Many a case trips a second rule too, which hides a rule that reports and counts nothing.
+                print(f"FAIL  {desc}: {out.count('  ERROR ')} errors reported, {errors} counted")
+                rc = 1
             else:
                 print(f"ok    {desc}")
 
     case("a consistent catalog passes", True, "OK")
+    # A file that holds nothing to check, or is not there, is an error and never a pass.
+    MARKET, MANIFEST = ".claude-plugin/marketplace.json", "plugins/fixture/.claude-plugin/plugin.json"
+    case("a manifest that is no JSON is rejected", False, "plugin.json: cannot parse", files={MANIFEST: "{"})
+    case("a manifest with no name is rejected", False, "plugin.json: no 'name' field",
+         files={MANIFEST: '{"version": "1.0.0"}'})
+    case("a catalog that is no JSON is rejected", False, "marketplace.json: cannot parse", files={MARKET: "{"})
+    case("a repository with no catalog is rejected", False, "no marketplace.json found", without=(MARKET,))
+    case("a catalog of no plugin is rejected", False, "catalog lists no plugins", files={MARKET: '{"plugins": []}'})
+    case("an entry whose plugin has no manifest is rejected", False,
+         "(fixture): catalog advertises a plugin with no plugin.json", without=(MANIFEST,))
     case("version drift between catalog and manifest is rejected", False,
          "but plugins/fixture/.claude-plugin/plugin.json says", catalog_version="9.9.9")
     case("an over-long description is rejected", False, "ERROR",
@@ -793,6 +931,43 @@ def _selftest() -> int:
     case("an escaped quote in a quoted description counts once", True, "OK",
          entries={"commands/q.md": "---\ndescription: \"" + "x" * (ENTRY_DESC_WARN - 3)
                                    + "\\\"y\\\"\"\n" + TYPED + "---\n"})
+
+    # Frontmatter a YAML parser reads, holding what Claude Code lists an entry by.
+    def agent(head: str) -> dict:
+        return {"entries": {"agents/a.md": f"---\n{head}\n---\nBody.\n"}}
+    case("an agent with its name and description passes", True, "OK", **agent("name: a\ndescription: d"))
+    case("an agent with no name is rejected", False, "agents/a.md: no `name`", **agent("description: d"))
+    case("an agent with no description is rejected", False, "agents/a.md: no `description`",
+         **agent("name: a\ndescription:"))
+    case("an agent named otherwise than its file is rejected", False, "its `name` is 'b', not its file's",
+         **agent("name: b\ndescription: d"))
+    case("a frontmatter that is never closed is rejected", False, "one whose closing '---' is missing",
+         entries={"commands/c.md": "---\ndescription: d\n" + TYPED + "Body.\n"})
+    case("a command with no description is rejected", False, "commands/c.md: no `description`",
+         entries={"commands/c.md": "---\n" + TYPED + "---\n"})
+    case("a skill with no description is rejected", False, "skills/s/SKILL.md: no `description`",
+         entries={"skills/s/SKILL.md": "---\nname: s\n---\n"})
+    # A colon and a hash end a plain value for YAML; in a quoted one, a block or a word they are text.
+    case("a plain value holding `: ` is rejected", False, "`description` holds a `: `",
+         **agent("name: a\ndescription: reads what it is handed: no more"))
+    case("a `: ` on a plain value's second line is rejected", False, "`description` holds a `: `",
+         **agent("name: a\ndescription: reads what it\n  is handed: no more"))
+    case("a plain description holding ` #` is rejected", False, "`description` holds a ` #`",
+         **agent("name: a\ndescription: reads issue #1"))
+    case("a plain value opening with a reserved sign is rejected", False, "`description` opens with `@`",
+         **agent("name: a\ndescription: @mentions are read"))
+    case("a quoted value with a quote of its own inside is rejected", False, "`description` holds a quote",
+         **agent("name: a\ndescription: \"reads \"this\" alone\""))
+    case("two bracketed hints in a row are rejected", False, "`argument-hint` goes on after its closing bracket",
+         entries={"commands/c.md": "---\ndescription: d\nargument-hint: [<KEY>] [--flag]\n" + TYPED + "---\n"})
+    case("one bracketed hint, a list and a comment after it pass", True, "OK",
+         entries={"commands/c.md": "---\ndescription: d\nargument-hint: [<KEY>] # one\nallowed-tools: [\"a]b\", 'c']\n"
+                                   + TYPED + "---\n"})
+    case("a comment after a flag may hold what it likes", True, "OK",
+         entries={"commands/c.md": "---\ndescription: d\ndisable-model-invocation: true # typed: always\n---\n"})
+    case("the same signs where they are text pass", True, "OK",
+         **agent("name: a\ndescription: \"it reads: issue #1\"\ntools: [\"Read\"]\nnote: >\n  so: #1\n"
+                 "link: https://a.b/c#d e:f"))
 
     # Coding dispatches name their model (IMP-G4).
     case("a coding dispatch naming its model passes", True, "OK",
@@ -888,6 +1063,25 @@ def _selftest() -> int:
          "is already declared by", second_plugin_name="fixture")
     case("two plugin.json files with distinct names both pass", True, "OK",
          second_plugin_name="fixture-second")
+    # What an entry's `source` points at, and what a manifest depends on.
+    case("an entry whose source is another plugin's folder is rejected", False,
+         "source './plugins/fixture-second' is not the folder that holds plugins/fixture/",
+         second_plugin_name="other", source="./plugins/fixture-second")
+    case("an entry whose source is no folder is rejected", False, "source './plugins/no-such' is not",
+         source="./plugins/no-such")
+    case("an entry with no source is rejected", False, "source None is not the folder", source=None)
+    case("an entry whose source is an object is not held to a folder here", True, "OK",
+         source={"source": "github", "repo": "owner/fixture"})
+    case("dependencies a catalog advertises pass, by name, by marketplace and as an object", True, "OK",
+         second_plugin_name="other", dependencies=("other", "other@fixture-plugins", {"name": "other"}))
+    case("a dependency no catalog advertises is rejected", False,
+         "dependency 'othre' cannot be installed: no catalog here advertises it",
+         second_plugin_name="other", dependencies=("othre",))
+    case("a dependency from an allowed marketplace passes", True, "OK",
+         dependencies=("elsewhere@market", {"name": "elsewhere", "marketplace": "market"}), allow=("market",))
+    case("a dependency from a marketplace the catalog does not allow is rejected", False,
+         "marketplace 'market' is not in the catalog's allowCrossMarketplaceDependenciesOn",
+         dependencies=("elsewhere@market",), allow=("another",))
     # SKIP_PREFIXES' worktree exclusion, as a PAIR. Only the pair discriminates: an
     # unanchored exclusion -- a bare `worktrees` name-match at any depth, the shape the
     # SKIP_PREFIXES comment exists to keep out -- passes the green case and fails the red
@@ -895,8 +1089,17 @@ def _selftest() -> int:
     # and fails red too.
     case("a worktree copy at the repo root is not walked", True, "OK",
          duplicate_at=".worktrees/wt")
+    case("a copy in Claude Code's own worktree folder is not walked", True, "OK",
+         duplicate_at=".claude/worktrees/wt")
     case("a duplicate under a `worktrees` directory below the root is still rejected",
          False, "is already declared by", duplicate_at="nested/worktrees/wt")
+
+    # SKIP_DIRS names folders of the checkout, never the ones it stands in.
+    case("a checkout standing in a folder of a skipped name is read whole", True, "OK",
+         under=".superpowers/repo",
+         rules={"good.md": '---\npaths:\n  - "plugins/fixture/**/*.json"\n---\n\nA rule.\n'})
+    case("a copy in the checkout's own .superpowers folder is not walked", True, "OK",
+         duplicate_at=".superpowers/scratch")
 
     # The instruction-file budget. Characters, not bytes: every `→` and `—` is three bytes,
     # so a byte count would fail a file that is under the budget -- the multi-byte case
@@ -920,6 +1123,8 @@ def _selftest() -> int:
          claude_md="x" * (CLAUDE_MD_WARN + 1))
     case("a rules file past its threshold is reported", True, "WARN  .claude/rules/area.md",
          rules={"area.md": '---\npaths:\n  - "plugins/**"\n---\n\n' + "x" * (RULES_FILE_WARN + 1)})
+    case("a rules file in a subfolder past its threshold is reported", True, "WARN  .claude/rules/sub/area.md",
+         rules={"sub/area.md": '---\npaths:\n  - "plugins/**"\n---\n\n' + "x" * (RULES_FILE_WARN + 1)})
     case("a repository with no CLAUDE.md passes", True, "OK")
 
     # check_rules_paths: paths: frontmatter and live globs. "plugins/fixture/.claude-plugin/
@@ -932,6 +1137,12 @@ def _selftest() -> int:
          rules={"bad.md": '---\npaths:\n  - "plugins/does-not-exist/**"\n---\n\nA rule.\n'})
     case("a rules file with no frontmatter is rejected", False, "no paths:",
          rules={"noheader.md": "A rule with no frontmatter at all.\n"})
+    case("a rules file in a subfolder is read too", False, ".claude/rules/area/noheader.md: no paths:",
+         rules={"area/noheader.md": "A rule with no frontmatter at all.\n"})
+    case("a rules file whose frontmatter is never closed is rejected", False,
+         "(frontmatter '---' is never closed)", rules={"open.md": '---\npaths:\n  - "plugins/**"\n\nA rule.\n'})
+    case("a rules file whose frontmatter has no paths: key is rejected", False,
+         "(frontmatter has no top-level 'paths:' key", rules={"other.md": "---\ndescription: x\n---\n\nA rule.\n"})
     # The three ERROR branches inside a present paths: key. Each needle is the branch's own
     # message text, so a case passes only when that branch -- not the no-frontmatter one,
     # which shares the "no paths:" prefix -- fired.

@@ -15,8 +15,8 @@ for-whom, **not** how — no implementation detail. A mandatory **spine** (alway
 
 ```yaml
 ---
-kind: prd                    # what this document is
-key: <KEY>                   # this folder's key — must match the folder name
+kind: prd
+key: <KEY>
 title: <human-readable PRD title>
 summary: <one-line>
 status: <e.g. draft>

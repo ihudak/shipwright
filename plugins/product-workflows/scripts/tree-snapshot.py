@@ -102,6 +102,44 @@ def fingerprint(git, directory, path):
     return text(r.stdout).strip() if r.returncode == 0 and r.stdout.strip() else "-"
 
 
+def fingerprints(git, directory, paths):
+    """{path: its fingerprint}, the regular files' by one hash-object for them all, however many there are."""
+    out, files = dict.fromkeys(paths), []
+    for p in paths:
+        full = os.path.join(directory, p)
+        # A name is a line there, its carriage return taken for the line's end, so one that is no such line goes alone.
+        if os.path.isfile(full) and not os.path.islink(full) and "\n" not in full and not full.endswith("\r"):
+            files.append(p)
+        else:
+            out[p] = fingerprint(git, directory, p)
+    while files:
+        # Whole, since git takes such a name from the work tree's top level, whatever folder it is started in.
+        names = b"".join(os.fsencode(os.path.join(directory, p)) + b"\n" for p in files)
+        ids = text(git("hash-object", "--no-filters", "--stdin-paths", input=names).stdout).split("\n")[:-1]
+        out.update(zip(files, ids))
+        files = files[len(ids):]
+        if files:  # git stops at a file it cannot read, one gone since say: that one goes alone, and the rest are asked again
+            p = files.pop(0)
+            out[p] = fingerprint(git, directory, p)
+    return out
+
+
+def held_by_head(git, paths):
+    """Those of the paths, spelled from the work tree's top level, that HEAD holds; none where it names no commit yet."""
+    # Not cat-file -e, which wants the object itself: a partial clone may not have fetched a file's content, and a
+    # submodule's commit is not in this repository.
+    held = set()
+    if git("rev-parse", "--verify", "-q", "HEAD").returncode != 0:
+        return held
+    for at in range(0, len(paths), 200):  # as many as an argument list takes anywhere, the longest names among them
+        # -t, since ls-tree leaves out a folder it is asked about where it is also asked about a file in it.
+        r = git("ls-tree", "-t", "-z", "--name-only", "--full-tree", "HEAD", "--", *(":(literal)" + p for p in paths[at:at + 200]))
+        if r.returncode != 0:
+            raise CannotRun("git ls-tree exited %d: what HEAD holds cannot be read" % r.returncode)
+        held.update(os.fsdecode(name) for name in r.stdout.split(b"\0"))
+    return held.intersection(paths)
+
+
 def snapshot(directory, path=None):
     gr = load_git_read()
     directory = os.path.abspath(directory)
@@ -128,15 +166,10 @@ def read_tree(gr, read, directory, path):
         return posixpath.relpath("/" + text(os.fsencode(p)), "/" + base)
     changes, doubt = gr.changes(read, spec, untracked="all")
     records = [{"xy": xy, "paths": [relative(p) for p in paths]} for xy, paths in changes]
-    fps, in_head = {}, {}
-    for rec in records:
-        for p in rec["paths"]:
-            if p in fps:
-                continue
-            fps[p] = fingerprint(git, directory, p)
-            # Not cat-file -e, which wants the object itself: a partial clone may not have fetched a file's content, and
-            # a submodule's commit is not in this repository. A tree HEAD lacks here has failed the status already.
-            in_head[p] = git("rev-parse", "--verify", "-q", "HEAD:./" + p).returncode == 0
+    whole = {relative(p): p.rstrip("/") for _, paths in changes for p in paths}
+    fps = fingerprints(git, directory, list(whole))
+    head = held_by_head(git, list(whole.values()))
+    in_head = {p: at in head for p, at in whole.items()}
     inside = {relative(p): v for p, v in gr.inside(read, [p for _, paths in changes for p in paths], "all").items()}
     return {"dir": directory, "top": text(top.stdout).rstrip("\n"), "prefix": prefix,
             "records": records, "fingerprints": fps, "inside": inside, "in_head": in_head, "notes": {relative(p): gr.FILTERED for p in sorted(doubt)}}
@@ -324,6 +357,47 @@ def selftest():
         def inert_git(*args, **kw):
             return gr.run(gr.inert(repo), *args, capture_output=True, **kw)
         check("vanished path fp", fingerprint(inert_git, repo, "never-was.txt") == "-")
+        # One that goes as git reads the list of them: it alone has none, and the others keep theirs.
+        for n in ("many/a", "many/b", "many/c", "many/d", "many/d\r", "many/e\nf"):
+            put(repo, n, os.fsencode(n))
+
+        def losing(*args, **kw):
+            if "--stdin-paths" in args and os.path.exists(os.path.join(repo, "many/b")):
+                os.remove(os.path.join(repo, "many/b"))
+            return inert_git(*args, **kw)
+        names = ["many/a", "many/b", "many/c", "many/d", "many/d\r", "many/e\nf", "many"]
+        got_fps = fingerprints(losing, repo, names)
+        check("a file gone as its list is read", got_fps == {**{n: sha(repo, n) for n in names if n not in ("many", "many/b")},
+                                                            "many": "-", "many/b": "-"}, got_fps)
+        shutil.rmtree(os.path.join(repo, "many"))
+        # A folder HEAD holds, a file of that name in its place now: HEAD holds the path, whatever else is asked of it.
+        shutil.rmtree(os.path.join(repo, "sub"))
+        put(repo, "sub", b"now a file\n")
+        got_head = snapshot(repo)["in_head"]
+        check("a file where HEAD has a folder", got_head == {"sub": True, "sub/in.txt": True, "sub/in2.txt": True}, got_head)
+        os.remove(os.path.join(repo, "sub"))
+        sh(repo, "checkout", "-q", "--", "sub")
+        # As many git processes for four hundred files as for one, but for what HEAD holds, asked by two hundred.
+        started = []
+
+        def counted(cmd, *a, **k):
+            started.append(cmd)
+            return real_run(cmd, *a, **k)
+        real_run, counts = subprocess.run, []
+        subprocess.run = counted
+        try:
+            for n in range(400):
+                put(repo, "sub/many/%d.txt" % n, b"%d" % n)
+                if n in (0, 399):
+                    started.clear()
+                    many = snapshot(os.path.join(repo, "sub"))
+                    counts.append(len(started))
+        finally:
+            subprocess.run = real_run
+        check("git is not started for each file", counts[1] == counts[0] + 1, counts)
+        check("each file's own fingerprint", len(many["fingerprints"]) == 400 and not any(many["in_head"].values())
+              and many["fingerprints"]["many/77.txt"] == sha(repo, "sub/many/77.txt"), len(many["fingerprints"]))
+        shutil.rmtree(os.path.join(repo, "sub/many"))
         # A symlink that vanishes between the islink test and the readlink.
         real_readlink = os.readlink
 

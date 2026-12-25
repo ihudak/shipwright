@@ -13,12 +13,13 @@ section is a change here, and to --selftest, in the same commit.
 
 classes reads <root>/security/<slug>/register.json for each --repo, and nothing else under security/: a slug is
 resolved only by an exact match against the listing of <root>/security, never by opening the path. It reads the
-frontmatter and the **Prevents:** paragraph of each <root>/architecture/decisions/*.md, line by line, never as
-YAML. It follows no symbolic link under <root>, reads only regular files, never waits on a FIFO, and reads none
+frontmatter and the **Prevents:** field of each <root>/architecture/decisions/*.md but a README.md or an index.md,
+line by line, never as YAML. It follows no symbolic link under <root>, reads only regular files, never waits on a FIFO, and reads none
 larger than 64 MiB; an integer literal longer than 20 characters is read as no number. A weakness class is a register plus a finding's primary CWE, CWE-<n> with n written without leading zeros.
-It prints one JSON object: {format, today, kb_skipped, registers, classes}, each class carrying its counts, whether it
+It prints one JSON object: {format, today, kb_skipped, kb_unread, registers, classes}, each class carrying its counts, whether it
 recurs, the team records that prevent it, at most five findings as evidence and, for a class a run decided on that
-recurs and nothing prevents, the PA's follow-up line (with --prd-key) or report sentence (without). --repo, --component
+recurs and nothing prevents, the PA's follow-up line (with --prd-key) or report sentence (without), which says how many
+team records could not be read where any could not. --repo, --component
 and --origin repeat, and a repeated value counts once. --specs, --prd-key, --ref and --today are each taken once: a
 second refuses the run, and so does any argument that opens with -- and holds =, since a value is always its own
 argument.
@@ -30,11 +31,11 @@ security/<slug>/register.json and architecture/decisions/*.md there, and each is
 records as a symbolic link, whose blob is the link's target and never the file, makes the register it stands for
 unreadable (at register.json or in place of the register's directory) and is a skipped record; a submodule or a
 directory at register.json makes it unreadable, and one named *.md is no record.
-It prints one JSON object: {format, today, ref, kb_skipped, registers, classes}, ref being the commit's full sha and
+It prints one JSON object: {format, today, ref, kb_skipped, kb_unread, registers, classes}, ref being the commit's full sha and
 each class a CWE judged real in two or more registers, with its counts, each register's counts and last run, and the
 team records that prevent it, whatever their components. git runs in <root> (-C) as an argument list, no shell, with a
-fresh environment: the script's own, less every variable whose name starts with GIT_, plus GIT_TERMINAL_PROMPT=0,
-GIT_OPTIONAL_LOCKS=0 and GIT_NO_LAZY_FETCH=1, so a partial clone never fetches a blob it lacks (a git that does not
+fresh environment: the script's own, less every variable whose name starts with GIT_ but those that give git a setting
+(GIT_KEPT), a safe.directory among them, plus GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0 and GIT_NO_LAZY_FETCH=1, so a partial clone never fetches a blob it lacks (a git that does not
 know that variable ignores it). Its stderr is never printed.
 
 --today defaults to today's UTC date. The script reads no environment variable itself, runs nothing named in a
@@ -67,6 +68,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
 # the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
@@ -89,25 +91,33 @@ INT_MAX = 2 ** 31 - 1  # the largest id, line or run accepted
 INT_LITERAL_MAX = 20  # characters: a longer JSON integer literal is read as no number, never parsed
 READ_CAP = 64 * 1024 * 1024  # bytes: a register.json or a team record larger than this is not read
 CWE_URL = "https://cwe.mitre.org/data/definitions/%d.html"
+NAME_MAX = 255  # characters: the longest name a file can have, and so a record's id
 # Every pattern that validates a whole value is anchored ^...\Z, never $, which would admit a trailing newline, and
-# is ASCII; digits are [0-9].
+# is ASCII, digits being [0-9]; a name out of a repository may also hold what _name takes.
 SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+\Z", re.ASCII)
 KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]*(-[0-9]+)+\Z", re.ASCII)
 CWE_RE = re.compile(r"^CWE-([0-9]{1,6})\Z", re.ASCII)
-SAFE_PATH_RE = re.compile(r"^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*\Z", re.ASCII)
+HIDDEN_RE = re.compile(  # the letters and marks nobody sees, architecture-harvest.py's
+    "[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2d7f\u3164\ufe00-\ufe0f\uffa0\U0001107f\U00013441\U00013442\U00016fe4\U0001bc9d\U000e0100-\U000e01ef]")
 DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\Z", re.ASCII)
 AT_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z", re.ASCII)
-RECORD_ID_RE = re.compile(r"^[A-Z][A-Z0-9_]*(-[0-9]+)+(-[a-z0-9]+)*-AD[0-9]+\Z", re.ASCII)
+RECORD_ID_RE = re.compile(r"^[A-Z][A-Z0-9_]*(-[0-9]+)+(-.+)?-AD[0-9]+\Z", re.ASCII)  # the area any text _name takes
 PROMOTED_TO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\Z", re.ASCII)  # promotion-signals.py's, anchored \Z
 FM_KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(.*)\Z", re.ASCII)
 COMMENT_RE = re.compile(r"\s+#.*\Z", re.ASCII)
 REF_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z", re.ASCII)  # a plain ref name: never an option, ^, ~, : or {
 OID_RE = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?\Z", re.ASCII)  # a full object id, SHA-1 or SHA-256
 PREVENTS = "**Prevents:**"
+# What ends a field of a record: a line that opens the next one, as the harvest writes it.
+LABEL_RE = re.compile(r"\*\*(Binds|Prevents|Rule|Alternatives|Supersedes|Superseded by|Withdrawn):\*\*")
+INDEX_STEMS = ("readme", "index")  # in any case: a page a team keeps in the records' folder by hand, and no record
 JUDGED_REAL = ("fix", "fixing", "reopened", "accepted-risk")  # and a recent fixed one
 FILE_MODES = (b"100644", b"100755")  # a regular file
 LINK_MODE = b"120000"  # a symbolic link, whose blob holds its target's name and never the file
-# What across adds to the environment, once every GIT_ variable is gone: no prompt, no optional lock, and no fetch
+# The GIT_ variables across keeps: they give git its settings, as a container or a CI runner gives a safe.directory,
+# without which git refuses a repository another user owns. None moves git off --specs unseen: _resolve asks where it is.
+GIT_KEPT = ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM")
+# What across adds to the environment, once every other GIT_ variable is gone: no prompt, no optional lock, and no fetch
 # of an object a partial clone lacks (a git that does not know the last ignores it: git knows it from 2.45.0 and from
 # the 2.39.4, 2.40.2, 2.41.1, 2.42.2, 2.43.4 and 2.44.1 maintenance releases; 2.44.0 and the earlier releases of each
 # line ignore it, save a build that backports it, as Ubuntu's 2.43.0 does from its 1:2.43.0-1ubuntu7.1 update).
@@ -180,10 +190,27 @@ def _slug(s):
     return isinstance(s, str) and bool(SLUG_RE.match(s)) and s not in (".", "..")
 
 
+def _name(s):
+    """Whether every character is a letter, a digit or a combining mark of any script, or one of . _ @ + -: the class
+    addressing section 2 gives a folder's name, which a document in any language names. So none is a control or a format
+    character, a bidirectional mark or a line break among them, a blank, a quote, or a sign that markup or a shell
+    reads; and none is one of HIDDEN_RE."""
+    return not HIDDEN_RE.search(s) and all(
+        c in "._@+-" or c.isalnum() or unicodedata.category(c).startswith("M") for c in s)
+
+
 def _path(p):
-    """A repository-relative path of plain characters, with no `..` segment, of at most 512 characters."""
-    return (isinstance(p, str) and len(p) <= PATH_MAX and bool(SAFE_PATH_RE.match(p))
-            and ".." not in p.split("/"))
+    """A repository-relative path of names (_name), none of them `..` or opening with a combining mark, which would
+    change the / before it, not opening with / or -, of at most 512 characters."""
+    return (isinstance(p, str) and 0 < len(p) <= PATH_MAX and p[0] not in "/-" and all(
+        s != ".." and _name(s) and not unicodedata.category(s[:1] or "/").startswith("M") for s in p.split("/")))
+
+
+def _record_id(stem):
+    """A record's id, <KEY>-AD<N> or <KEY>-<area>-AD<N>, the area as its ARD's file name holds it (architecture-kb
+    section 2)."""
+    return (isinstance(stem, str) and len(stem) <= NAME_MAX and _name(stem) and ".." not in stem
+            and bool(RECORD_ID_RE.match(stem)))
 
 
 def _cwe(v):
@@ -273,7 +300,8 @@ def _validated(g, today):
             return None
         recent = (today - _at(last["at"])).days <= RECENT_DAYS
     origin = g.get("origin")
-    return {"id": g["id"], "status": st, "severity": sev, "path": g.get("path") if _path(g.get("path")) else None,
+    path = g.get("path") if isinstance(g.get("path"), str) else None  # as the register holds it: compared, never printed
+    return {"id": g["id"], "status": st, "severity": sev, "path": path if _path(path) else None, "at": path,
             "line": g["line"], "review_by": review_by, "confirmed": confirmed, "cwe": _cwe(g.get("cwe")),
             "origin": origin if isinstance(origin, str) else None, "accepting": accepting, "recent": recent}
 
@@ -374,23 +402,21 @@ def _flow_list(raw):
     return v if isinstance(v, list) and all(isinstance(x, str) for x in v) else None
 
 
-def _prevents_paragraph(body):
-    """The paragraph whose first line starts `**Prevents:**`, to the next blank line, its lines joined by single
-    spaces; or None."""
-    for i, ln in enumerate(body):
-        if ln.startswith(PREVENTS):
-            para = []
-            for line in body[i:]:
-                if not line.strip():
-                    break
-                para.append(line.strip())
-            return " ".join(para)
-    return None
+def _prevents_field(body):
+    """The field whose first line starts `**Prevents:**`, whole, as the ARD holds it, to the line that opens the next field,
+    its paragraphs' lines joined by single spaces; or "" where the record has none, as the harvest writes a decision whose
+    ARD gives none. None where no field follows it, since the harvest writes a **Rule:** after every one and nothing then
+    says where it ends, or where its label stands only within a line."""
+    start = next((i for i, ln in enumerate(body) if ln.startswith(PREVENTS)), None)
+    if start is None:
+        return None if any(PREVENTS in ln for ln in body) else ""
+    end = next((k for k in range(start + 1, len(body)) if LABEL_RE.match(body[k])), None)
+    return None if end is None else " ".join(line.strip() for line in body[start:end] if line.strip())
 
 
 def read_record(stem: str, text: str) -> dict | None:
     """{id, status, source, promotion, promoted_to, components, prevents}, or None where the record is skipped."""
-    if not isinstance(stem, str) or not RECORD_ID_RE.match(stem):
+    if not _record_id(stem):
         return None
     fm = _frontmatter(text)
     if fm is None:
@@ -406,21 +432,21 @@ def read_record(stem: str, text: str) -> dict | None:
         return None
     if promoted_to is not None and not PROMOTED_TO_RE.match(promoted_to):
         return None
-    components, para = _flow_list(keys.get("components")), _prevents_paragraph(body)
-    if components is None or para is None:
+    components, field = _flow_list(keys.get("components")), _prevents_field(body)
+    if components is None or field is None:
         return None
     return {"id": stem, "status": status, "source": source, "promotion": promotion, "promoted_to": promoted_to,
-            "components": components, "prevents": para}
+            "components": components, "prevents": field}
 
 
 def _tally(texts):
-    """(the readable team records, the number skipped), from (stem, text) pairs whose text is None where the record's
-    file could not be read."""
-    recs, skipped = [], 0
+    """(the readable team records, the stems of the skipped ones), from (stem, text) pairs whose text is None where the
+    record's file could not be read."""
+    recs, skipped = [], []
     for stem, text in texts:
         r = read_record(stem, text) if text is not None else None
         if r is None:
-            skipped += 1
+            skipped.append(stem)
         else:
             recs.append(r)
     return recs, skipped
@@ -437,7 +463,7 @@ def _record_texts(specs):
     except OSError:  # no knowledge base: no record, none skipped
         return
     for name in names:
-        if not name.endswith(".md"):
+        if not name.endswith(".md") or name[:-3].lower() in INDEX_STEMS:
             continue
         p = os.path.join(d, name)
         try:
@@ -451,13 +477,19 @@ def _record_texts(specs):
         yield name[:-3], text
 
 
+def _unread(skipped):
+    """What an output says of the skipped records: how many there are, and the id of each whose stem is one. A stem that is
+    none is in the count alone, and is never printed."""
+    return {"kb_skipped": len(skipped), "kb_unread": sorted(s for s in skipped if _record_id(s))}
+
+
 def _records(specs):
-    """(the readable team records in the working tree, the number skipped)."""
+    """(the readable team records in the working tree, the stems of the skipped ones)."""
     return _tally(_record_texts(specs))
 
 
 def prevents(record: dict, cwe: str) -> bool:
-    """Whether the record, live, names the class CWE-<n> as a whole token in its Prevents paragraph: CWE-0*<n>, not
+    """Whether the record, live, names the class CWE-<n> as a whole token in its Prevents field: CWE-0*<n>, not
     preceded by [A-Za-z0-9_-] and not followed by [A-Za-z0-9_]. The token is the one the script holds; none is ever
     extracted from the text."""
     n = int(cwe[len("CWE-"):])
@@ -467,23 +499,27 @@ def prevents(record: dict, cwe: str) -> bool:
 
 # ---- classes ----
 
-def _facts(cls):
+def _facts(cls, skipped):
+    """What a run found of the class. Where a team record was skipped, no words say that no decision prevents it: the one
+    skipped may."""
     awaiting = (", %d awaiting security review" % cls["awaiting_review"]) if cls["awaiting_review"] >= 1 else ""
+    read = " that could be read" if skipped else ""
+    unread = " (%d record%s in architecture/decisions/ could not)" % (skipped, "" if skipped == 1 else "s") if skipped else ""
     return ("%d accepted risks of %s in the %s register (security/%s/register.md), accepted in %d runs%s, and no team"
-            " decision for %s prevents it" % (cls["accepted"], cls["cwe"], cls["repo"], cls["repo"],
-                                              cls["accepting_runs"], awaiting, cls["repo"]))
+            " decision for %s%s prevents it%s" % (cls["accepted"], cls["cwe"], cls["repo"], cls["repo"],
+                                                  cls["accepting_runs"], awaiting, cls["repo"], read, unread))
 
 
-def pa_line(cls: dict, prd_key: str) -> str:
+def pa_line(cls: dict, prd_key: str, skipped: int) -> str:
     """The PA's follow-up line, for the PRD folder's follow-ups.md."""
     return ("- [ ] Run `/product-workflows:create-ard %s` to record an [AD#N] whose Prevents names [%s](%s) — %s —"
-            " raised by /security-workflows:scan" % (prd_key, cls["cwe"], cls["cwe_url"], _facts(cls)))
+            " raised by /security-workflows:scan" % (prd_key, cls["cwe"], cls["cwe_url"], _facts(cls, skipped)))
 
 
-def pa_next_step(cls: dict) -> str:
+def pa_next_step(cls: dict, skipped: int) -> str:
     """The same follow-up as a report sentence, where the run has no PRD key; <PRD-KEY> stays for the user."""
     return ("Record an [AD#N] whose Prevents names [%s](%s), with `/product-workflows:create-ard <PRD-KEY>` for the PRD"
-            " whose work changes the %s repository — %s." % (cls["cwe"], cls["cwe_url"], cls["repo"], _facts(cls)))
+            " whose work changes the %s repository — %s." % (cls["cwe"], cls["cwe_url"], cls["repo"], _facts(cls, skipped)))
 
 
 def _holds(held, slug, path):
@@ -492,7 +528,7 @@ def _holds(held, slug, path):
     return s == slug and (p is None or (path is not None and (path == p or path.startswith(p + "/"))))
 
 
-def _class(slug, cwe, fs, records, held, origins, prd_key, today):
+def _class(slug, cwe, fs, records, skipped, held, origins, prd_key, today):
     live = [f for f in fs if f["status"] in LIVE]
     if not live:
         return None
@@ -506,7 +542,7 @@ def _class(slug, cwe, fs, records, held, origins, prd_key, today):
          "accepting_runs": len(runs), "awaiting_review": sum(1 for f in acc if f["confirmed"] is False),
          "review_due": sum(1 for f in acc if _date(f["review_by"]) < today), "fixed_recent": len(fixed),
          "top_severity": min(live, key=rank)["severity"],
-         "in_component": any(_holds(h, slug, f["path"]) for h in held for f in live), "recurs": len(runs) >= 2}
+         "in_component": any(_holds(h, slug, f["at"]) for h in held for f in live), "recurs": len(runs) >= 2}
     if origins is not None:
         ids = sorted({f["id"] for f in fs if f["origin"] in origins})
         c["decided"], c["decided_ids"] = bool(ids), ids
@@ -515,13 +551,15 @@ def _class(slug, cwe, fs, records, held, origins, prd_key, today):
     c["findings"] = [{k: f[k] for k in ("id", "status", "severity", "path", "line", "review_by", "confirmed")}
                      for f in (sorted(live, key=rank) + sorted(fixed, key=lambda f: f["id"]))[:EVIDENCE]]
     pa = c.get("decided") is True and c["recurs"] and not by
-    c["pa_line"] = pa_line(c, prd_key) if pa and prd_key else None
-    c["pa_next_step"] = pa_next_step(c) if pa and not prd_key else None
+    c["pa_line"] = pa_line(c, prd_key, skipped) if pa and prd_key else None
+    c["pa_next_step"] = pa_next_step(c, skipped) if pa and not prd_key else None
     return c
 
 
 def _rank(c):
-    return (not (c["recurs"] and not c["prevented_by"]), not c["in_component"], SEVERITIES.index(c["top_severity"]),
+    """The work's own classes first, those of its --components: a caller takes only the first few, and a class of code the
+    work does not touch never pushes out one of its own."""
+    return (not c["in_component"], not (c["recurs"] and not c["prevented_by"]), SEVERITIES.index(c["top_severity"]),
             -c["live"], c["repo"], int(c["cwe"][len("CWE-"):]))
 
 
@@ -529,7 +567,7 @@ def classes(specs: str, repos: list[str], components: list[str], origins: list[s
             today: datetime.date) -> dict:
     """The `classes` verb. Its arguments have passed main's checks: every repo is a slug, every component names one of
     them, and today is a date."""
-    records, kb_skipped = _records(specs)
+    records, skipped = _records(specs)
     held = []
     for comp in components:
         slug, _, path = comp.partition(":")
@@ -551,20 +589,20 @@ def classes(specs: str, repos: list[str], components: list[str], origins: list[s
             if f["cwe"] is not None:
                 by_cwe.setdefault(f["cwe"], []).append(f)
         for cwe, fs in by_cwe.items():
-            c = _class(slug, cwe, fs, records, held, wanted, prd_key, today)
+            c = _class(slug, cwe, fs, records, len(skipped), held, wanted, prd_key, today)
             if c is not None:
                 out.append(c)
     out.sort(key=_rank)
-    return {"format": FORMAT, "today": today.isoformat(), "kb_skipped": kb_skipped, "registers": registers,
-            "classes": out}
+    return {"format": FORMAT, "today": today.isoformat(), **_unread(skipped), "registers": registers, "classes": out}
 
 
 # ---- across: the registers and the team records at a git ref ----
 
 def _git_env():
     """A fresh environment for one git call: the one the script was given, less every variable whose name starts with
-    GIT_ -- so a stray GIT_DIR, GIT_WORK_TREE or GIT_INDEX_FILE never points git away from --specs -- plus GIT_SET."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    GIT_ -- so a stray GIT_DIR, GIT_WORK_TREE or GIT_INDEX_FILE never points git away from --specs -- but GIT_KEPT's,
+    plus GIT_SET."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith(GIT_KEPT)}
     env.update(GIT_SET)
     return env
 
@@ -603,8 +641,12 @@ def _resolve(specs, ref):
     """The full sha of the commit `ref` names in `specs`, once `specs` is shown to be a work tree's top level, so that
     every path below is the tree's own."""
     code, out = _git(specs, "rev-parse", "--show-toplevel")
-    top = out.rstrip(b"\n")
-    if code != 0 or not top or os.path.realpath(os.fsdecode(top)) != os.path.realpath(specs):
+    top = os.fsdecode(out.rstrip(b"\n"))
+    try:  # the same directory, however each spells it: in another case, on a file system that takes both for one
+        same = code == 0 and top != "" and os.path.samefile(top, specs)
+    except OSError:
+        same = False
+    if not same:
         raise NotRun(WHY_NOT_REPO)
     code, out = _git(specs, "rev-parse", "--verify", "--quiet", "--end-of-options", ref + "^{commit}")
     sha = out.decode("ascii", "replace").strip()
@@ -660,7 +702,7 @@ def _listing(specs, sha):
             elif len(parts) == 2 and link:  # the register's directory itself a link
                 registers.append((parts[1], None, None))
         elif len(parts) == 3 and parts[:2] == ["architecture", "decisions"] and parts[2].endswith(".md"):
-            if regular or link:
+            if (regular or link) and parts[2][:-3].lower() not in INDEX_STEMS:
                 records.append((parts[2][:-3], oid if regular else None, size()))
     return sorted(registers, key=lambda e: e[0]), sorted(records, key=lambda e: e[0])
 
@@ -688,7 +730,7 @@ def across(specs: str, ref: str, today: datetime.date) -> dict:
     Its arguments have passed main's checks: ref is a plain ref name, specs a directory and today a date."""
     sha = _resolve(specs, ref)
     reg_entries, rec_entries = _listing(specs, sha)
-    records, kb_skipped = _tally(_record_texts_at(specs, rec_entries))
+    records, skipped = _tally(_record_texts_at(specs, rec_entries))
     registers, held = [], {}
     for slug, oid, size in reg_entries:
         raw = _blob(specs, oid, size)
@@ -711,7 +753,7 @@ def across(specs: str, ref: str, today: datetime.date) -> dict:
                     "prevented_by": [{"id": r["id"], "promotion": r["promotion"], "promoted_to": r["promoted_to"]}
                                      for r in records if prevents(r, cwe)]})
     out.sort(key=lambda c: (-len(c["registers"]), -c["real"], int(c["cwe"][len("CWE-"):])))
-    return {"format": FORMAT, "today": today.isoformat(), "ref": sha, "kb_skipped": kb_skipped,
+    return {"format": FORMAT, "today": today.isoformat(), "ref": sha, **_unread(skipped),
             "registers": registers, "classes": out}
 
 
@@ -1235,13 +1277,60 @@ def case_record_checks(tmp):
     _record(specs, "ACME-17-AD3", promotion="accepted", promoted_to="../../e")
     _record(specs, "ACME-17-AD4", promotion="accepted", promoted_to='"-ADR"')
     _record(specs, "ACME-17-AD5", edit=lambda t: t.replace('components: ["api"]', "components: api"))
-    _record(specs, "ACME-17-AD6", prevents=None)
+    _record(specs, "ACME-17-AD6", prevents=None)  # a decision whose ARD gives no Prevents: read, and it prevents nothing
     _record(specs, "ACME-17-AD7")
     res, out = _run(specs, "--repo", "api")
-    assert res["kb_skipped"] == 7, res["kb_skipped"]
+    assert (res["kb_skipped"], res["kb_unread"]) == (6, ["ACME-17-AD%d" % n for n in (1, 2, 3, 4, 5)]), res
     assert _cls(res, "api", "CWE-89")["prevented_by"] == [
         {"id": "ACME-17-AD7", "source": SOURCE, "promotion": None, "promoted_to": None}], res
     assert "../x" not in out and "../../e" not in out and "-ADR" not in out, out
+
+
+def case_names_of_any_script(tmp):
+    """/product-workflows:brd-intake names a folder in the language of its document, and an area ARD's record keeps the
+    area as the file's name holds it: such a record is read like any other, and a finding's path in any script shown."""
+    specs = _specs(tmp)
+    held = ("ACME-1-AD1 specifications/PRD-ACME-1-замовлення/ard.md", "ACME-2-AD1 specifications/PRD-ACME-2-auslösung/ard.md",
+            "ACME-3-AD1 specifications/PRD-ACME-3-auslo\u0308sung/ard.md", "ACME-4-AD1 specifications/PRD-ACME-4-भुगतान/ard.md",
+            "ACME-5-AD1 specifications/PRD-ACME-5-הזמנות/ard.md", "ACME-6-AD1 specifications/PRD-ACME-6-注文/ard.md",
+            "ACME-7-Payments_API-AD1 specifications/PRD-ACME-7-x/ard-Payments_API.md",
+            "ACME-8-order.v2-AD12 specifications/PRD-ACME-8-x/ard-order.v2.md",
+            "ACME-9-01-платежі-AD1 specifications/PRD-ACME-9-x/EPIC-ACME-9-01-y/ard-платежі.md")
+    held = [h.split(" ") for h in held]
+    for stem, source in held:
+        _record(specs, stem, source=source)
+    _register(specs, "api", [_finding(1, path="src/замовлення/a.py"), _finding(2, path="src/orders/b.py", severity="LOW")])
+    res, _ = _run(specs, "--repo", "api")
+    c = _cls(res, "api", "CWE-89")
+    assert res["kb_skipped"] == 0 and [[r["id"], r["source"]] for r in c["prevented_by"]] == held, res
+    assert [e["path"] for e in c["findings"]] == ["src/замовлення/a.py", "src/orders/b.py"], c["findings"]
+    res, _ = _run(specs, "--repo", "api", "--component", "api:src/замовлення")
+    assert _cls(res, "api", "CWE-89")["in_component"] is True, res
+
+
+def case_names_never_let_through(tmp):
+    """What a name of any script still never holds: a control or format character, a bidirectional mark, a line break or
+    a blank of any script, a letter or mark nobody sees, a sign markup or a shell reads, half a character, or .. ."""
+    hostile = ("\n\r\t\0\x1b\x7f\x85\u2028\u2029" "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f\u061c"
+               "\u00ad\u200b\u200c\u200d\u2060\ufeff" " \u00a0\u2003\u3000" "\u034f\u115f\u1160\u17b4\u180b\u3164\ufe0f\uffa0\U000e0101"
+               "\u2d7f\U0001107f\U00013441\U00013442\U00016fe4\U0001bc9d"
+               "`*[]()<>|#!~\\\"'$;&{}=%^,:?" "\uff1c\uff40\uff04" "\udcff\ue000\U0001f600")
+    for c in hostile:
+        assert not _path("src/a%sb.py" % c) and not _path("src/a%s" % c), ascii(c)
+        assert not _record_id("ACME-1-a%sb-AD1" % c), ascii(c)
+    for p in ("", "..", "../a", "a/../b", "a/..", "/a", "-a", "src/\u0301a", "\u0301a", "a" * 513, None, 1):
+        assert not _path(p), p
+    for stem in ("", "ACME-1", "ACME-AD1", "ACME-1-ADx", "acme-1-AD1", "ACME-1-a..b-AD1", "ACME-1-a/b-AD1", "ACME-1-AD\u0661",
+                 "ACME-1-" + "a" * 250 + "-AD1", None):
+        assert not _record_id(stem), stem
+    assert _path("a" * 512) and _path(".github/-x/..a//b/") and _path("@a/+b") and _record_id("ACME-1-" + "a" * 244 + "-AD1")
+    specs = _specs(tmp)
+    _register(specs, "api", [_finding(1, path="src/\u202e\u2066a.py"), _finding(2, path="src/a.py")])
+    _record(specs, "ACME-1-AD1", source="specifications/PRD-ACME-1-\u202ex/ard.md")
+    res, out = _run(specs, "--repo", "api")
+    c = _cls(res, "api", "CWE-89")
+    assert res["kb_skipped"] == 1 and c["prevented_by"] == [] and [e["path"] for e in c["findings"]] == [None, "src/a.py"], res
+    assert not set(out) & set("\u202e\u2066"), ascii(out)
 
 
 def case_record_reading(tmp):
@@ -1369,8 +1458,8 @@ def case_ranking(tmp):
     _register(specs, "api", [
         _finding(1, cwe="CWE-601", severity="HIGH"),                              # C5: api, HIGH, live 1
         _finding(2, cwe="CWE-78", severity="CRITICAL", path="src/other.py"),      # C3: CRITICAL
-        _finding(3, cwe="CWE-22", severity="LOW", path="src/in/x.py"),            # C2: in_component
-        _finding(4, cwe="CWE-89", run=2, at=AT1, **ar), _finding(5, cwe="CWE-89", run=3, at=AT2, **ar),  # C1
+        _finding(3, cwe="CWE-22", severity="LOW", path="src/in/x.py"),            # C1: in_component
+        _finding(4, cwe="CWE-89", run=2, at=AT1, **ar), _finding(5, cwe="CWE-89", run=3, at=AT2, **ar),  # C2
         _finding(6, cwe="CWE-502", run=2, at=AT1, **ar), _finding(7, cwe="CWE-502", run=3, at=AT2, **ar)])  # C8
     _register(specs, "web", [
         _finding(1, cwe="CWE-100", severity="HIGH"),                              # C7: web, CWE-100
@@ -1380,8 +1469,37 @@ def case_ranking(tmp):
     _record(specs, "ACME-17-AD1", prevents="[CWE-502](https://cwe.mitre.org/data/definitions/502.html).")
     res, _ = _run(specs, "--repo", "web", "--repo", "api", "--component", "api:src/in")
     got = [(c["repo"], c["cwe"]) for c in res["classes"]]
-    assert got == [("api", "CWE-89"), ("api", "CWE-22"), ("api", "CWE-78"), ("web", "CWE-352"), ("api", "CWE-601"),
+    assert got == [("api", "CWE-22"), ("api", "CWE-89"), ("api", "CWE-78"), ("web", "CWE-352"), ("api", "CWE-601"),
                    ("web", "CWE-79"), ("web", "CWE-100"), ("api", "CWE-502")], got
+
+
+def case_own_classes_first(tmp):
+    """A design of one component beside a repository or a module with three recurring classes: its own class leads,
+    whether the others are in another register or in its own, and its own recurring one leads its own."""
+    specs = _specs(tmp)
+    ar = dict(status="accepted-risk", severity="CRITICAL")
+
+    def recurring(path, first=1):
+        return [_finding(first + 2 * i + j, cwe=cwe, path=path, run=2 + j, at=(AT1, AT2)[j], **ar)
+                for i, cwe in enumerate(("CWE-22", "CWE-89", "CWE-918")) for j in (0, 1)]
+    _register(specs, "server", recurring("src/a.py"))
+    _register(specs, "client", [_finding(1, cwe="CWE-79", severity="LOW"), _finding(2, cwe="CWE-352", severity="LOW", status="accepted-risk"),
+                                _finding(3, cwe="CWE-352", severity="LOW", status="accepted-risk", run=3, at=AT2)])
+    _register(specs, "shop", recurring("web/a.py") + [_finding(9, cwe="CWE-79", path="orders/a.py", severity="LOW")])
+
+    def order(*flags):
+        return [(c["repo"], c["cwe"]) for c in _run(specs, *flags)[0]["classes"]]
+    assert order("--repo", "server", "--repo", "client", "--component", "client")[:3] == [
+        ("client", "CWE-352"), ("client", "CWE-79"), ("server", "CWE-22")]
+    assert order("--repo", "shop", "--component", "shop:orders")[:2] == [("shop", "CWE-79"), ("shop", "CWE-22")]
+    # its own worst class, in files whose names no output shows: a component holds a finding by the name the register has
+    names = ("web/app/orders/[id]/route.ts", "web/app/(admin)/page.tsx")
+    _register(specs, "site", [_finding(1 + j, path=p, run=2 + j, at=(AT1, AT2)[j], **ar) for j, p in enumerate(names)] + [
+        _finding(3 + j, cwe=cwe, path="web/lib/a.ts", severity="LOW") for j, cwe in enumerate(("CWE-79", "CWE-352", "CWE-601"))])
+    res, out = _run(specs, "--repo", "site", "--component", "site:web")
+    c = res["classes"][0]
+    assert (c["cwe"], c["in_component"], [e["path"] for e in c["findings"]]) == ("CWE-89", True, [None, None]), res["classes"]
+    assert "[id]" not in out and "admin" not in out, out
 
 
 def case_in_component(tmp):
@@ -1469,6 +1587,23 @@ def case_pa_next_step(tmp):
     assert _cls(res, "api", "CWE-89")["pa_line"] == PA_LINE.replace(", 1 awaiting security review", ""), res
 
 
+def case_pa_says_a_skipped_record(tmp):
+    """Where a team record was skipped, neither the line nor the sentence says that no decision prevents the class: the
+    one skipped may. Each says how many could not be read."""
+    specs = _specs(tmp)
+    _pa_register(specs)
+    _record(specs, "notes")
+    flags = ["--repo", "api", "--origin", _origin(3)]
+    res, _ = _run(specs, *flags, "--prd-key", "ACME-17")
+    said = ("no team decision for api that could be read prevents it (1 record in architecture/decisions/ could not)")
+    assert res["kb_skipped"] == 1 and _cls(res, "api", "CWE-89")["pa_line"] == PA_LINE.replace(
+        "no team decision for api prevents it", said), res
+    _record(specs, "ACME-17-AD1", source="../x")
+    res, _ = _run(specs, *flags)
+    c = _cls(res, "api", "CWE-89")
+    assert c["pa_next_step"].endswith(", and " + said.replace("1 record", "2 records") + "."), c
+
+
 def case_pa_needs_decided_recurring_unprevented(tmp):
     specs = _specs(tmp)
     ar = dict(status="accepted-risk")
@@ -1529,10 +1664,52 @@ def case_prevents_wrapped_and_url_only(tmp):
     _register(specs, "api", [_finding(1, cwe="CWE-89"), _finding(2, cwe="CWE-79"), _finding(3, cwe="CWE-22")])
     _record(specs, "ACME-17-AD1", prevents="SQL injection in the orders\nqueries, [CWE-89](%s)." % URL89)
     _record(specs, "ACME-17-AD2", prevents="[Cross-site scripting](https://cwe.mitre.org/data/definitions/79.html).")
-    _record(specs, "ACME-17-AD3", prevents="Path traversal.\n\n[CWE-22](https://cwe.mitre.org/data/definitions/22.html)")
     res, _ = _run(specs, "--repo", "api")
     by = {c["cwe"]: [r["id"] for r in c["prevented_by"]] for c in res["classes"]}
     assert by == {"CWE-89": ["ACME-17-AD1"], "CWE-79": [], "CWE-22": []}, by
+
+
+def case_prevents_read_whole(tmp):
+    """The Prevents of a record is the ARD's, paragraphs, lists, a source's line and code blocks and all: it ends where a
+    line opens the next field, whichever that is, and nowhere else. One no field follows says nowhere where it ends, so
+    its record is skipped, and counted."""
+    specs = _specs(tmp)
+
+    def link(n):
+        return "[CWE-%d](https://cwe.mitre.org/data/definitions/%d.html)" % (n, n)
+    _register(specs, "api", [_finding(n, cwe="CWE-%d" % n) for n in (22, 77, 78, 79, 94, 601)])
+    _record(specs, "ACME-17-AD1", prevents="Path traversal:\n\n- %s\n- **Also:** %s\n\nSource: [a report](x.md)\n\n```\n## note\n  **Rule:** x\n```\n\nand %s." % (
+        link(22), link(78), link(601)), edit=lambda t: t.replace("Every query is parameterised.", link(77)))
+    _record(specs, "ACME-17-AD2", prevents="Script injection, %s." % link(79), edit=lambda t: re.sub(
+        r"\*\*Rule:.*\n\n\*\*Alternatives:.*\n\n", "", t).replace("## Applied in\n", "## Applied in\n\nCWE-94\n"))
+    res, _ = _run(specs, "--repo", "api")
+    by = {c["cwe"]: [r["id"] for r in c["prevented_by"]] for c in res["classes"]}
+    assert by == {"CWE-22": ["ACME-17-AD1"], "CWE-77": [], "CWE-78": ["ACME-17-AD1"], "CWE-79": [], "CWE-94": [],
+                  "CWE-601": ["ACME-17-AD1"]}, by
+    assert (res["kb_skipped"], res["kb_unread"]) == (1, ["ACME-17-AD2"]), res
+    for label in ("Binds", "Prevents", "Rule", "Alternatives", "Supersedes", "Superseded by", "Withdrawn"):
+        assert _prevents_field(["**Prevents:** a", "", "b", "**%s:** c" % label]) == "**Prevents:** a b", label
+
+
+def case_unread_records_named(tmp):
+    """An output names each skipped record whose stem is an id, and counts the others alone; a README.md or an index.md
+    beside the records, in any case, is none of them, in the working tree and at a ref."""
+    specs = _repo(tmp)
+    _register(specs, "api", [_finding(1, status="fix")])
+    _register(specs, "web", [_finding(1, status="fix")])
+    _record(specs, "ACME-9-AD1")
+    for stem in ("ACME-2-платежі-AD1", "ACME-10-AD1", "notes (old)"):
+        _record(specs, stem, source="../x")
+    for name in ("README.md", "Index.md"):
+        _wf(os.path.join(specs, "architecture", "decisions", name), "# Our decisions\n")
+    _commit(specs)
+    want = (3, ["ACME-10-AD1", "ACME-2-платежі-AD1"])
+    for res, out in (_run(specs, "--repo", "api"), _across(specs)):
+        assert (res["kb_skipped"], res["kb_unread"]) == want and "notes" not in out, res
+    for stem in ("ACME-2-платежі-AD1", "ACME-10-AD1", "notes (old)"):
+        os.remove(os.path.join(specs, "architecture", "decisions", stem + ".md"))
+    res, _ = _run(specs, "--repo", "api")
+    assert (res["kb_skipped"], res["kb_unread"]) == (0, []), res
 
 
 class _CaseBlindOs:
@@ -1578,6 +1755,8 @@ class _CaseBlindPath:
         real = getattr(_CaseBlindOs._os.path, name)
         if name in ("exists", "lexists", "isfile", "isdir", "islink", "getsize"):
             return lambda path, *a, **k: real(self._blind._resolve(path), *a, **k)
+        if name == "samefile":
+            return lambda a, b: real(self._blind._resolve(a), self._blind._resolve(b))
         return real
 
 
@@ -1760,7 +1939,7 @@ def case_envelope(tmp):
                             "--today", TODAY])
     assert code == 0 and err == "", (code, err)
     obj = json.loads(out)
-    assert list(obj) == ["format", "today", "kb_skipped", "registers", "classes"], list(obj)
+    assert list(obj) == ["format", "today", "kb_skipped", "kb_unread", "registers", "classes"], list(obj)
     assert obj["format"] == 1 and obj["today"] == TODAY and obj["kb_skipped"] == 0, obj
     assert [r["repo"] for r in obj["registers"]] == ["api", "web"], obj["registers"]
     assert list(obj["registers"][0]) == ["repo", "state", "last_at", "findings", "dropped", "unclassified"], obj
@@ -1831,19 +2010,24 @@ def _drop_object(specs, oid):
     os.remove(os.path.join(specs, ".git", "objects", oid[:2], oid[2:]))
 
 
+def _fake_git(tmp, first):
+    """A directory holding a `git` that runs `first`, lines of sh, and then the real git with the arguments it was given."""
+    real, d = shutil.which("git"), tempfile.mkdtemp(dir=tmp)
+    path = os.path.join(d, "git")
+    assert real and "'" not in real, real
+    with io.open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("#!/bin/sh\n%s\nexec '%s' \"$@\"\n" % (first, real))
+    os.chmod(path, 0o755)
+    return d
+
+
 def _git_without_sizes(tmp):
     """(A directory holding a `git` that fails `ls-tree -l` outright, exit 128, and hands every other call to the real
     git -- what a git does that cannot size one blob of the listing (_listing names one) -- and the file it writes
     each call's arguments to, a line a call.)"""
-    real = shutil.which("git")
-    d = tempfile.mkdtemp(dir=tmp)
-    path, log = os.path.join(d, "git"), os.path.join(d, "calls")
-    assert real and "'" not in real + log, (real, log)
-    with io.open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("#!/bin/sh\necho \" $* \" >>'%s'\ncase \" $* \" in *\" ls-tree \"*\" -l \"*) exit 128;; esac\n"
-                 "exec '%s' \"$@\"\n" % (log, real))
-    os.chmod(path, 0o755)
-    return d, log
+    log = os.path.join(tempfile.mkdtemp(dir=tmp), "calls")
+    assert "'" not in log, log
+    return _fake_git(tmp, "echo \" $* \" >>'%s'\ncase \" $* \" in *\" ls-tree \"*\" -l \"*) exit 128;; esac" % log), log
 
 
 @contextlib.contextmanager
@@ -2100,7 +2284,7 @@ def case_across_no_security(tmp):
     _record(specs, "ACME-17-AD1", source="../x")
     code, out, err = _call(["across", "--specs", specs, "--ref", "main", "--today", TODAY])
     assert (code, err) == (0, ""), (code, err)
-    assert json.loads(out) == {"format": 1, "today": TODAY, "ref": sha, "kb_skipped": 0, "registers": [],
+    assert json.loads(out) == {"format": 1, "today": TODAY, "ref": sha, "kb_skipped": 0, "kb_unread": [], "registers": [],
                                "classes": []}, out
 
 
@@ -2189,8 +2373,9 @@ def case_across_symlink_blob(tmp):
 
 
 def case_across_specs_spellings(tmp):
-    """--specs is matched to git's top level by realpath on both sides, so the same top level written another way --
-    with a trailing /, through a symbolic link to it, or relative -- runs, and reads the same."""
+    """--specs is matched to git's top level as one directory, so the same top level written another way -- with a
+    trailing /, through a symbolic link to it, relative, or, on a file system that takes both cases for one, in another
+    case than git gives it -- runs, and reads the same."""
     specs = _repo(tmp)
     _register(specs, "api", [_finding(1, status="fix")])
     _register(specs, "web", [_finding(1, status="fix")])
@@ -2200,12 +2385,56 @@ def case_across_specs_spellings(tmp):
     os.symlink(specs, link)
     for spelling in (specs + "/", link, link + "/", os.path.relpath(specs)):
         assert _across(spelling)[0] == want, spelling
+    other = os.path.join(os.path.dirname(specs), os.path.basename(specs).upper())
+    assert "'" not in other, other
+    g = globals()
+    g["os"] = _CaseBlindOs()
+    try:
+        with _path_first(_fake_git(tmp, "case \" $* \" in *\" --show-toplevel \"*) echo '%s'; exit;; esac" % other)):
+            assert _across(specs)[0] == want
+    finally:
+        g["os"] = _CaseBlindOs._os
+
+
+def case_across_settings_by_environment(tmp):
+    """A repository another user owns, which git reads only where safe.directory names it: a safe.directory given in the
+    environment, as a container or a CI runner gives it, reaches git; and one never given leaves git refusing."""
+    specs = _repo(tmp)
+    _register(specs, "api", [_finding(1, status="fix")])
+    _register(specs, "web", [_finding(1, status="fix")])
+    _commit(specs)
+    want, _ = _across(specs)
+    config = os.path.join(tmp, "global")
+    _wf(config, "[safe]\n\tdirectory = *\n")
+    argv = ["across", "--specs", specs, "--ref", "main", "--today", TODAY]
+    with _path_first(_fake_git(tmp, "GIT_TEST_ASSUME_DIFFERENT_OWNER=1; export GIT_TEST_ASSUME_DIFFERENT_OWNER")):
+        if _call(argv)[0] == 0:
+            print("     (this git reads a repository another user owns: safe.directory is not checked)")
+            return
+        for given in ({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONFIG_VALUE_0": "*"},
+                      {"GIT_CONFIG_GLOBAL": config}, {"GIT_CONFIG_SYSTEM": config}):
+            os.environ.update(given)
+            try:
+                got = _call(argv)
+            finally:
+                for k in given:
+                    del os.environ[k]
+            assert got[0] == 0 and json.loads(got[1]) == want, (given, got)
+    # a system configuration no git could read, which GIT_CONFIG_NOSYSTEM has it pass over
+    _wf(config, "[broken\n")
+    given = {"GIT_CONFIG_SYSTEM": config, "GIT_CONFIG_NOSYSTEM": "1"}
+    os.environ.update(given)
+    try:
+        assert _across(specs)[0] == want
+    finally:
+        for k in given:
+            del os.environ[k]
 
 
 def case_across_stray_git_env(tmp):
-    """Every git call gets a fresh environment with each GIT_ variable removed: a stray GIT_DIR pointing at another
-    repository -- or GIT_WORK_TREE, GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY or GIT_CONFIG_PARAMETERS -- never moves the
-    read off --specs, in this process or in a child that inherits them."""
+    """Every git call gets a fresh environment with each GIT_ variable removed but the settings GIT_KEPT names: a stray
+    GIT_DIR pointing at another repository -- or GIT_WORK_TREE, GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY or
+    GIT_CONFIG_PARAMETERS -- never moves the read off --specs, in this process or in a child that inherits them."""
     specs = _repo(tmp)
     _register(specs, "api", [_finding(1, status="fix")])
     _register(specs, "web", [_finding(1, status="fix")])
@@ -2219,7 +2448,8 @@ def case_across_stray_git_env(tmp):
     odir = os.path.join(other, ".git")
     for stray in ({"GIT_DIR": odir}, {"GIT_DIR": odir, "GIT_WORK_TREE": other},
                   {"GIT_OBJECT_DIRECTORY": os.path.join(odir, "objects"), "GIT_INDEX_FILE": os.path.join(odir, "index")},
-                  {"GIT_CONFIG_PARAMETERS": "'core.bare=true'"}):
+                  {"GIT_CONFIG_PARAMETERS": "'core.bare=true'"},
+                  {"GIT_CONFIG_PARAMETERS": "no setting at all"}):  # one git ends on, wherever it is handed it
         saved = {k: os.environ.get(k) for k in stray}
         os.environ.update(stray)
         try:
@@ -2421,7 +2651,7 @@ def case_across_envelope(tmp):
     code, out, err = _call(["across", "--specs", specs, "--ref", "main", "--today", TODAY])
     assert (code, err) == (0, ""), (code, err)
     obj = json.loads(out)
-    assert list(obj) == ["format", "today", "ref", "kb_skipped", "registers", "classes"], list(obj)
+    assert list(obj) == ["format", "today", "ref", "kb_skipped", "kb_unread", "registers", "classes"], list(obj)
     assert (obj["format"], obj["today"], obj["ref"], obj["kb_skipped"]) == (1, TODAY, sha, 0), obj
     assert list(obj["registers"][0]) == ["repo", "state", "last_at", "findings", "dropped", "unclassified"], obj
     c = obj["classes"][0]
@@ -2436,9 +2666,12 @@ def case_across_envelope(tmp):
 
 
 def selftest():
-    # The script's own git drops every GIT_ variable, so the user's global git config is kept from it by pointing HOME
-    # and XDG_CONFIG_HOME at each case's empty directory; the fixtures' git sets GIT_CONFIG_GLOBAL and _NOSYSTEM too.
-    saved = {k: os.environ.get(k) for k in ("HOME", "XDG_CONFIG_HOME")}
+    # The user's global git config is kept from the script's own git by pointing HOME and XDG_CONFIG_HOME at each case's
+    # empty directory, and the caller's GIT_ variables by taking them out; the fixtures' git sets GIT_CONFIG_GLOBAL and
+    # _NOSYSTEM too.
+    saved = {k: os.environ.get(k) for k in ["HOME", "XDG_CONFIG_HOME"] + [k for k in os.environ if k.startswith("GIT_")]}
+    for k in saved:
+        os.environ.pop(k, None)
     cases = sorted((name, fn) for name, fn in globals().items() if name.startswith("case_"))
     failed = 0
     try:

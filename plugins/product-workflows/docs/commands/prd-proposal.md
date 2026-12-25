@@ -64,7 +64,7 @@ Before it writes either document, the run shows you the hours by package and rol
 
 The run opens no code repository at any point. Every commit a grounding finding cites was already pinned by `/prd-ground`, and this command reads the finding rather than the repository.
 
-**No symbolic link where the run writes.** Where `proposal.md`, `proposal-brief.md` or `revisions/` in the folder is a link, or, with no profile there, `.dev-workflows/` or its `proposal-profile.yml` is one, the run stops before it asks anything more, with `PRD_PROPOSAL_RECORD_FAILED` naming the link: git keeps a link and never what it points to, and one somebody committed can point anywhere on your machine. It removes nothing; put the file or the folder itself there and run it again.
+**No symbolic link where the run writes or where the profile stands.** Where `proposal.md`, `proposal-brief.md` or `revisions/` in the folder is a link, or `.dev-workflows/` or its `proposal-profile.yml` is one, the run stops before it asks anything more, with `PRD_PROPOSAL_RECORD_FAILED` naming the link: git keeps a link and never what it points to, and one somebody committed can point anywhere on your machine. It removes nothing; put the file or the folder itself there and run it again.
 
 ## What it produces
 

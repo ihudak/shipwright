@@ -7,11 +7,11 @@ Session feedback is the family's channel for friction about **the plugin itself*
 Two different signals, from two different sources:
 
 - [`/feedback`](../commands/feedback.md) logs what you tell it — a note about the plugin, in your own words, for the maintainer to aggregate later.
-- [`/prompt`](../commands/prompt.md), [`/prompt-brainstorm`](../commands/prompt-brainstorm.md) and [`/prompt-grill-me`](../commands/prompt-grill-me.md) capture a **correction**: the bad result a command produced, what you told it instead, and the good result that came out of it. The three differ only in what happens after the log — `/prompt` applies the fix directly, `/prompt-brainstorm` hands off to `superpowers:brainstorming` to redesign it, `/prompt-grill-me` grills the fix inline.
+- [`/prompt`](../commands/prompt.md), [`/prompt-brainstorm`](../commands/prompt-brainstorm.md) and [`/prompt-grill-me`](../commands/prompt-grill-me.md) capture a **correction**: the bad result a command produced and what you told it instead. `/prompt` also logs what was done about it, in one line, since it makes the fix first and writes the entry after; the other two write the entry before the work starts, so theirs says only that the fix was grilled or handed to a brainstorm. Log what came of it with `/workflows-core:feedback`. The three differ in what happens to the fix — `/prompt` applies it directly, `/prompt-brainstorm` hands off to `superpowers:brainstorming` to redesign it, `/prompt-grill-me` grills the fix inline.
 
 ### Why `/prompt*` is the more valuable of the two
 
-A `/feedback` note is a report. A `/prompt*` entry is a worked example: it carries the exact input (with any sensitive value redacted, below), the exact wrong output, and the exact correction, which is what a later fix to a command's instructions can actually be tested against. Both are worth logging; only one of them can be replayed.
+A `/feedback` note is a report. A `/prompt*` entry is a worked example: it carries the exact input (with any sensitive value redacted, below), the exact wrong output, and, from `/prompt`, the correction that was made, which is what a later fix to a command's instructions can actually be tested against. Both are worth logging; only one of them can be replayed.
 
 Every long-running command in the family also emits session feedback automatically at the end of its run, so the channel is not fed by these four commands alone.
 

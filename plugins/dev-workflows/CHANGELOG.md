@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.84.3] — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about. Not run live.
+
+### Security
+
+- **`/implement`, `/vuln`, `/upgrade` and `/fix` install no dependency where git tracks a symbolic link that leads out of the repository in place of the folder the install fills**, `node_modules` say, a workspace member's too: npm empties the folder such a link points to. **Exposed:** whoever ran one of them on a repository somebody else can commit to, in every release; `/implement`'s own install came with 4.29.0 (19 October 2026). **What to do:** `git ls-files -s | grep '^120000 .*node_modules$'` in the repository prints such a link. One that git does not track, or that stays inside the repository, stops nothing.
+
+### Changed
+
+- **`/design` on an Epic with a target asks about the known weaknesses of that target first.**
+- **The refresh answer *fetch only* now fetches and moves no checkout.** It fetched nothing and switched your clones.
+
+### Fixed
+
+- A design resumed the next day keeps its architecture grounding. It was made again each day, though nothing had changed.
+- Where a team decision's record could not be read, the question on a weakness says so.
+- The checks around a run are faster in a tree with many new files, and `/vuln` and `/upgrade` can be resumed in a tree that holds a file name in an old encoding. `/implement` cannot yet (RUN-STATE-ENCODING in `to-fix.md`).
+
 ## [4.84.2] — 2026-12-25
 
 **With `workflows-core` 1.158.0**, which stops `/design` before it reads a session file that is a symbolic link; nothing breaks where one side lags. Not run live.

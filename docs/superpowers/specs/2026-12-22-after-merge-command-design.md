@@ -88,7 +88,7 @@ A field that nothing reads is no field: the pull request's target, the session a
 
 ### 1. Find the pull requests
 
-Read the records. Leave alone, and name, one of another specs repository. Skip, and name, one whose `repo_path` does not exist here or whose `origin` is not the recorded one: most often it belongs to another container. Skip, and name, a record that cannot be read, and one whose repository's default branch cannot be told. The clean-up skips and names a repository that git can no longer read, whose configuration may be a file of one it has just moved, and does the others.
+Read the records. Leave alone, and name, one of another specs repository. Skip, and name, one whose `repo_path` does not exist here or whose `origin` is not the recorded one: most often it belongs to another container. Skip, and name, a record that cannot be read, and one whose repository's default branch cannot be told. In the specs repository a branch with the name of a handoff's is never the default one, whether origin or the clone's `origin/HEAD` names it: a host makes the first branch pushed into an empty repository that, and what merges into it has not landed. `specs-git.py` judges the name, and `main` or `master` on origin stands in for it, as in `resolve_default`, so that every command works from one branch. The clean-up skips and names a repository that git can no longer read, whose configuration may be a file of one it has just moved, and does the others.
 
 **Fallback, where no recorded pull request can be checked.** Candidates come from known sets, never from a branch name's look:
 

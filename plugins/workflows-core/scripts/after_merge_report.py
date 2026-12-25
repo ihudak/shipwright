@@ -73,7 +73,8 @@ FORMS = [re.compile(form.replace("AT", "git -C " + _WORD).replace("WORD", _WORD)
     r"save what you need of it, the files git ignores there too(?:(?!\bgit -|\bgit [a-z-]+ -).)*?, then run AT submodule deinit -- "
     r"WORD",
     r"Put each back with AT reset -- <file>, which touches no file, only what is staged of that one",
-    r"AT remote set-head origin -a", r"AT config --remove-section branch\.WORD", r"gh auth status",
+    r"AT fetch --refmap= --no-prune origin '\+refs/heads/\*:refs/remotes/origin/\*' && AT remote set-head origin -a",
+    r"AT config --remove-section branch\.WORD", r"gh auth status",
     r"git [a-z][a-z-]*(?:(?!\bgit )[^;()])*?(?: exited \d+|, which runs the filter that applies to it, could not store it)?: "
     r"(?:fatal: |error: |git exited \d|the \d+ seconds for writing )")]
 # What a command writes behind the next step of its pointer: each value next-phase-offer's table gives <merge-clause>, word for
@@ -565,7 +566,7 @@ def _unlooked(plan):
         elif specs["why"]:
             why, later = specs["why"], True
             whose = item["specs"] or ""
-            way = "set $SPECS_PATH to " + (short(whose) if whose.startswith("/") else "the top level of " + (
+            way = specs.get("fix") or "set $SPECS_PATH to " + (short(whose) if whose.startswith("/") else "the top level of " + (
                 "your clone of " + whose if whose else "the specs repository that holds " + key))
         elif not item["folder"]:
             why, later = "no one folder on the specs repository's default branch carries " + key, True

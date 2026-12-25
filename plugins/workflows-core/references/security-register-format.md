@@ -182,7 +182,7 @@ Git compares what was judged: the place the finding had in the run that judged i
 
 ## 6. Readers
 
-The commands and agents that load this reference are what `grep -l 'args: "security-register-format' plugins/*/commands/*.md plugins/*/agents/*.md` lists — a scope this file is outside. Each reads `register.json`, and reads a finding's text as §3 says.
+The commands, agents and references that load this reference are what `grep -l 'args: "security-register-format' plugins/*/commands/*.md plugins/*/agents/*.md plugins/*/references/*.md` lists, this file itself left out. Each reads `register.json`, and reads a finding's text as §3 says.
 
 The commands that read the register through §7's script are what `grep -l 'skill: "workflows-core:weakness-classes"' plugins/*/commands/*.md` lists — and `/product-workflows:update-spec`, which makes `/specify`'s call (`workflows-core:architecture-grounding`, *Consumers*). The script reads `register.json` for them, by its format, and through the `workflows-core:weakness-classes` skill such a call gives the command the script's JSON and never the register: §7.4's and §7.5's fields, with no finding's text among them.
 
@@ -203,19 +203,21 @@ A **weakness class** is a register plus a finding's primary CWE. `workflows-core
   - `unknown-format`: a JSON object whose `format` is not the integer `1`;
   - `malformed`: not an object, a `findings` that is not a list, or a `last_at` that is present and neither `null` nor a real `YYYY-MM-DDTHH:MM:SSZ`;
   - `ok`: otherwise.
-- **A team record, in `classes`.** Each `*.md` entry of `<specs>/architecture/decisions/` that is no directory, read line by line, never as YAML. No symbolic link is followed here either: a symlinked `architecture/` or `architecture/decisions/` is read as holding no record, so nothing there prevents a class, and a record that is a symbolic link, is not a regular file (a FIFO, a device) or is larger than 64 MiB is skipped (§7.2). Within a record:
+- **A team record, in `classes`.** Each `*.md` entry of `<specs>/architecture/decisions/` that is no directory, read line by line, never as YAML. A `README.md` or an `index.md` there, in any case, is a page a team keeps by hand: no record, never read and not counted. No symbolic link is followed here either: a symlinked `architecture/` or `architecture/decisions/` is read as holding no record, so nothing there prevents a class, and a record that is a symbolic link, is not a regular file (a FIFO, a device) or is larger than 64 MiB is skipped (§7.2). Within a record:
   - its frontmatter lies between a first line `---` and the next `---` line. A key is a line opening `<key>:`, and a key written twice is read from its last line;
   - a scalar is the rest of its key's line, trimmed. It loses a trailing ` #` comment unless it opens with `"`. A value that then opens with `[`, `{`, `|` or `>` is no scalar; any other loses one pair of matching quotes, and is absent where it is then empty, `null` or `~`;
   - `components` is a flow list on its key's line, read with `json.loads`;
-  - its Prevents paragraph runs from the first body line that starts `**Prevents:**` to the next blank line, its lines trimmed and joined by single spaces.
+  - its Prevents field runs, whole, from the first body line that starts `**Prevents:**` to the next one that starts a field, `**Binds:**`, `**Prevents:**`, `**Rule:**`, `**Alternatives:**`, `**Supersedes:**`, `**Superseded by:**` or `**Withdrawn:**`, its lines trimmed and joined by single spaces, blank ones left out. The field is the ARD's own, which may hold paragraphs, a list, a line that starts `Source: [` or a code block with a `## ` in it, and none of these ends it. The harvest writes a `**Rule:**` after every Prevents, so a record with no field after it does not say where its Prevents ends, and is skipped (§7.2). A record with no Prevents at all is one the harvest writes too, for a decision whose ARD gives none: it is read, and prevents nothing. One that holds the label, and never at the start of a line, is skipped.
 - **At a ref, in `across`.** Both kinds of file are read from the commit `--ref` resolves to, never from the working tree, the index or a checkout, so a change not committed there counts for nothing. One `git ls-tree -r -t -l -z --full-tree <sha> -- security architecture/decisions` lists them, directories included, and each is read by its object id with `git cat-file blob`, never by a path and with no filter, up to 64 MiB and no further: a blob larger than that, or one whose size git cannot give, is never read. Where that listing itself fails — a git can fail all of it over one blob it cannot size, as Ubuntu's `1:2.43.0-1ubuntu7.4` does in a partial clone that lacks a blob — the script lists again without `-l`, which reads no blob, and asks `git cat-file -s` for the size of each register and record listed that is a regular file, one at a time; only a commit neither listing can list stops the run. Nothing else the listing names is read: never `register.md`, `runs/` or `scans/`. Only a regular file, mode `100644` or `100755`, is read, and links are handled as `classes` handles them: never followed, and never read. An entry git records as a symbolic link (mode `120000`) holds the link's target in its blob, never the file, so that text is never read as a register or a record.
   - A register is the entry `security/<slug>/register.json` whose `<slug>` passes the slug check (§7.2), or a symbolic link in place of `security/<slug>/` itself. A symbolic link at either place, a submodule or a directory named `register.json` makes the register `unreadable` — reported, never hidden — as a link or a `register.json` that is no regular file does in `classes`. Otherwise its state is the first of the *A register's state* list that applies, a blob larger than 64 MiB or one git cannot read being `unreadable`. No register at a ref is `absent`: an entry under `security/` that is neither of those is no register, and is silent — a team's own documents, a directory holding only `dev-workflows/` cost entries, a name the slug check refuses (one with a space, a `;` or a byte that is not ASCII), and a `register.json` file deeper or shallower than that. The path is matched exactly, so `Security/` holds no register, and a symbolic link in place of `security/` itself holds none either: nothing under it is listed.
-  - A team record is a file at exactly `architecture/decisions/<name>.md`, its id the stem `<name>`, read within as the *A team record* bullet reads one. As there, a symbolic link is skipped and counted, never read, and so are one larger than 64 MiB, one git cannot read and one that is not UTF-8 (§7.2). A directory or a submodule named `*.md` is no record, and is not counted, and a symbolic link in place of `architecture/` or `architecture/decisions/` is read as holding no record.
-  - `git` runs in `--specs` (`-C`) as an argument list, with no shell, and with a fresh environment for each call: the one the script was given, less every variable whose name starts with `GIT_` — so a stray `GIT_DIR`, `GIT_WORK_TREE` or `GIT_INDEX_FILE` never points it away from `--specs` — plus `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0` and `GIT_NO_LAZY_FETCH=1`. A partial clone therefore never fetches a blob it lacks over the network: a register whose blob is missing is `unreadable`, and such a record is skipped. A git that does not know `GIT_NO_LAZY_FETCH` ignores it, and fetches: upstream git knows it from 2.45.0, and from the maintenance releases 2.39.4, 2.40.2, 2.41.1, 2.42.2, 2.43.4 and 2.44.1 of the lines before it; an earlier release of any line ignores it, 2.44.0 among them, save a build that backports the variable, as Ubuntu's 2.43.0 does from its `1:2.43.0-1ubuntu7.1` security update. What git writes to stderr is discarded, never printed.
+  - A team record is a file at exactly `architecture/decisions/<name>.md`, its id the stem `<name>`, read within as the *A team record* bullet reads one. As there, a symbolic link is skipped and counted, never read, and so are one larger than 64 MiB, one git cannot read and one that is not UTF-8 (§7.2). A directory or a submodule named `*.md` is no record, and neither is a `README.md` or an `index.md`; none of them is counted, and a symbolic link in place of `architecture/` or `architecture/decisions/` is read as holding no record.
+  - `git` runs in `--specs` (`-C`) as an argument list, with no shell, and with a fresh environment for each call: the one the script was given, less every variable whose name starts with `GIT_` — so a stray `GIT_DIR`, `GIT_WORK_TREE` or `GIT_INDEX_FILE` never points it away from `--specs` — save those that give git its settings, `GIT_CONFIG_COUNT` with its `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_VALUE_<n>`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and `GIT_CONFIG_NOSYSTEM`, by which a container or a CI runner gives the `safe.directory` git asks for before it reads a repository another user owns, plus `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0` and `GIT_NO_LAZY_FETCH=1`. A partial clone therefore never fetches a blob it lacks over the network: a register whose blob is missing is `unreadable`, and such a record is skipped. A git that does not know `GIT_NO_LAZY_FETCH` ignores it, and fetches: upstream git knows it from 2.45.0, and from the maintenance releases 2.39.4, 2.40.2, 2.41.1, 2.42.2, 2.43.4 and 2.44.1 of the lines before it; an earlier release of any line ignores it, 2.44.0 among them, save a build that backports the variable, as Ubuntu's 2.43.0 does from its `1:2.43.0-1ubuntu7.1` security update. What git writes to stderr is discarded, never printed.
 
 ### 7.2 The checks
 
-Every pattern is anchored `^…\Z` and ASCII, and each check is at least as strict as `register.py`'s own.
+Every pattern is anchored `^…\Z` and, but for what a name holds (next paragraph), ASCII. Each check is at least as strict as `register.py`'s own, but for a path: that script writes one outside ASCII into no line it builds for a person or a run, and points to `register.md` instead (§3).
+
+**A name out of a repository may be in any language.** `/product-workflows:brd-intake` names a folder in the language of its document, so the checks of a `path`, a `source` and a record's id take, beside ASCII letters and digits, each letter, digit and combining mark of any script, and `. _ @ + -`: the class of a folder's name in `workflows-core:addressing` §2. They take nothing else: no control or format character, bidirectional marks and line breaks among them, no blank, no quote and no sign that markup or a shell reads. And they refuse the letters and marks of that class that nobody sees, such as a variation selector, a Hangul filler or a hieroglyphic blank.
 
 | Value | Check | On failure |
 |---|---|---|
@@ -227,20 +229,21 @@ Every pattern is anchored `^…\Z` and ASCII, and each check is at least as stri
 | `confirmed` | a boolean, `null` or absent | dropped |
 | each `history` entry the rule reads (below) | its `status` one of the statuses above; its `at` a real `YYYY-MM-DDTHH:MM:SSZ`; its `run` an integer, not a boolean, from 1 to 2147483647 | dropped |
 | `cwe` | `^CWE-[0-9]{1,6}\Z`, its digits not all `0` | counted in `unclassified`, in no class |
-| `path` | `^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*\Z`, no `..` segment, at most 512 characters | printed as `null` |
+| `path` | names of the class above, parted by `/`, none of them `..` or opening with a combining mark; opening with neither `/` nor `-`; at most 512 characters | printed as `null` |
 | a register's directory name, at a ref | the slug check: `^[A-Za-z0-9._-]+\Z`, not `.` or `..` | the directory is no register (§7.1) |
-| a team record's id | its file's stem, `^[A-Z][A-Z0-9_]*(-[0-9]+)+(-[a-z0-9]+)*-AD[0-9]+\Z` | the record is skipped, counted in `kb_skipped` |
+| a team record's id | its file's stem, `^[A-Z][A-Z0-9_]*(-[0-9]+)+(-.+)?-AD[0-9]+\Z`, whole in the class above, with no `..`, at most 255 characters | the record is skipped, counted in `kb_skipped` |
 | the record's file | a regular file reached through no symbolic link, of at most 64 MiB, readable, UTF-8, with a frontmatter (§7.1); at a ref, likewise a regular file, never a symbolic link, that git can read, of at most 64 MiB, UTF-8, with a frontmatter (§7.1) | skipped |
 | its `status` | a scalar, present | skipped |
 | its `source` | present, and the `path` check | skipped |
 | its `promotion` | absent, or `proposed`, `accepted`, `rejected`, `declined` or `covered` | skipped |
 | its `promoted_to` | absent, or `^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\Z` | skipped |
 | its `components` | a flow list `json.loads` reads as a list of strings | skipped |
-| its Prevents paragraph | present | skipped |
+| its Prevents field | absent, which prevents nothing, or at the start of a line with another field after it (§7.1) | skipped |
 
 - **The `history` entries the rule reads** are every entry of the unbroken run of `accepted-risk` entries that ends an `accepted-risk` finding's `history`, and the last entry of a `fixed` finding's. An `accepted-risk` finding whose `history` does not end in an `accepted-risk` entry is dropped too, as is a `fixed` one with no last entry: the rule cannot be applied to either, and `register.py` always writes that entry (§3).
 - **Integer literals.** `register.json` is parsed with every integer literal longer than 20 characters read as no number and never converted, so such a literal fails the check of the field that holds it, and never makes the register `unreadable` on a Python that refuses to convert it.
 - `dropped` counts the dropped findings. `unclassified` counts the others whose `cwe` fails its check.
+- **A skipped record may be the one that prevents a class.** So where `kb_skipped` is not 0, no run says that no team decision prevents one: each command that reads the JSON gives `<unread>`, how many records could not be read and which, for somebody to mend them — `kb_skipped`, then, where `kb_unread` names any, those ids in brackets, five at most, ending `, and <k> more` where the count is larger than what is named: `3 (ACME-17-AD1, ACME-18-AD2, and 1 more)`. And it says of a class with an empty `prevented_by` only that no decision that could be read prevents it, as the PA fields do (§7.4).
 - **Never printed:** `title`, `reason`, `evidence`, `by`, `owner`, `links`, `scope`, `units`, `origin`, `plugin_id`, `other_cwes`, `first_seen` and `last_seen`, nor any value that failed its check, not even in an error.
 
 ### 7.3 The rule
@@ -252,8 +255,8 @@ Every pattern is anchored `^…\Z` and ASCII, and each check is at least as stri
 - **Never counted:** `false-positive`.
 - **The accepting run** of an `accepted-risk` finding is the `(run, at)` of the earliest entry in the unbroken run of `accepted-risk` entries that ends its `history`. Two runs can share a `seq` (§2), hence the pair. A risk re-accepted at its review date, or confirmed by a `sec` run, keeps its first acceptance; accepted, then fixed, then accepted again is a new one.
 - **Recurs** (`classes`): the class's `accepting_runs`, the distinct accepting runs among its `accepted-risk` findings, is 2 or more. One run that accepts two findings of a class is one judgement, not a pattern. A `dev` run's unconfirmed acceptance counts, and so does a risk past its review date.
-- **Prevented.** A team record prevents a class where its `status` is `accepted` and its Prevents paragraph names the class as a whole token: `CWE-`, any run of `0`s and the class's number, not preceded by `[A-Za-z0-9_-]` and not followed by `[A-Za-z0-9_]`. So a link whose text is `CWE-89`, and `CWE-089`, name class `CWE-89`, while `CWE-890`, `XCWE-89` and a link naming the CWE only in its URL do not. In `classes`, one of its `components` must also have the register's slug (the id itself, or its part before the first `:`). In `across`, whose CWEs recur across registers, a record's `components` do not limit it: one naming the CWE prevents it in every register. A promoted record, `promotion` `accepted` or `covered`, still prevents.
-- **`in_component`:** some `--component` holds a live finding of the class. A bare `<slug>` holds every finding of its register, and `<slug>:<path>` holds a finding whose `path` equals `<path>` or starts with `<path>/`. A `<path>` that fails the `path` check, opens with `./` or ends with `/` holds none.
+- **Prevented.** A team record prevents a class where its `status` is `accepted` and its Prevents field names the class as a whole token: `CWE-`, any run of `0`s and the class's number, not preceded by `[A-Za-z0-9_-]` and not followed by `[A-Za-z0-9_]`. So a link whose text is `CWE-89`, and `CWE-089`, name class `CWE-89`, while `CWE-890`, `XCWE-89` and a link naming the CWE only in its URL do not. In `classes`, one of its `components` must also have the register's slug (the id itself, or its part before the first `:`). In `across`, whose CWEs recur across registers, a record's `components` do not limit it: one naming the CWE prevents it in every register. A promoted record, `promotion` `accepted` or `covered`, still prevents.
+- **`in_component`:** some `--component` holds a live finding of the class. A bare `<slug>` holds every finding of its register, and `<slug>:<path>` holds a finding whose `path` equals `<path>` or starts with `<path>/`, the `path` being read as the register holds it, one §7.2 prints as `null` among them. A `<path>` that fails the `path` check, opens with `./` or ends with `/` holds none.
 
 ### 7.4 `classes`
 
@@ -262,7 +265,7 @@ weakness-classes.py classes --specs '<root>' --repo <slug> [--repo <slug> …] [
 weakness-classes.py --selftest
 ```
 
-`--repo`, `--component` and `--origin` repeat, and a repeated value counts once. `--specs`, `--prd-key` and `--today` are each taken once, and a second refuses the run. A value is always its own argument: one that opens with `--` and holds `=` refuses the run too, while a value may hold `=`. `--today` defaults to today's UTC date, and the script reads no environment variable itself; only the `git` that `across` runs is handed the environment, less every `GIT_` variable (§7.1). An `--origin` is compared exactly with the `origin` values the register holds, and one that matches none is ignored.
+`--repo`, `--component` and `--origin` repeat, and a repeated value counts once. `--specs`, `--prd-key` and `--today` are each taken once, and a second refuses the run. A value is always its own argument: one that opens with `--` and holds `=` refuses the run too, while a value may hold `=`. `--today` defaults to today's UTC date, and the script reads no environment variable itself; only the `git` that `across` runs is handed the environment, less the `GIT_` variables §7.1 takes out. An `--origin` is compared exactly with the `origin` values the register holds, and one that matches none is ignored.
 
 **Exits.** `0`: it ran, and stdout holds exactly one JSON object — or the reader closed stdout before the object was written (a broken pipe), and then stderr holds nothing either, since nobody is left to read it. `2`: it could not run. Stdout is then empty, save where writing it failed, and stderr holds one line, `weakness-classes: not run (<why>)`, whose `<why>` is the first of these that applies — fixed text, never a value from the command line, a register or a record:
 
@@ -280,9 +283,9 @@ weakness-classes.py --selftest
 
 No register's state, no team record and no finding ever causes exit 2. `--selftest` exits 0 where every case passes and 1 otherwise.
 
-**Output.** `{format: 1, today, kb_skipped, registers, classes}`:
+**Output.** `{format: 1, today, kb_skipped, kb_unread, registers, classes}`:
 
-- `today` is the run's date, and `kb_skipped` the number of team records skipped (§7.2).
+- `today` is the run's date, `kb_skipped` the number of team records skipped, and `kb_unread` the id of each of them whose stem passes the id check, sorted; one whose stem does not is in the number alone (§7.2).
 - `registers` holds one `{repo, state, last_at, findings, dropped, unclassified}` per `--repo`, sorted by slug, an `absent` one included. `last_at` is `register.json`'s own, the last run's `at`, which shows when a register has gone quiet; `findings` is the length of its `findings` list.
 - `classes` holds every class with at least one live finding, in the ranking below. Each holds:
   - `repo`, `cwe`, and `cwe_url`, `https://cwe.mitre.org/data/definitions/<n>.html`;
@@ -295,21 +298,21 @@ No register's state, no team record and no finding ever causes exit 2. `--selfte
 
 **Ranking:**
 
-1. recurring with an empty `prevented_by`, first;
-2. `in_component` true, first;
+1. `in_component` true, first: the classes of the work's own code, which no class of other code pushes past what a caller takes;
+2. recurring with an empty `prevented_by`, first;
 3. the highest live severity;
 4. the larger `live`;
 5. the slug, ascending;
 6. the CWE number, ascending, compared as a number.
 
-**The PA fields.** Both are `null` unless the class is `decided`, `recurs` and has an empty `prevented_by`. Then, with `--prd-key`, `pa_line` holds the PA's follow-up line and `pa_next_step` is `null`; without it, `pa_line` is `null` and `pa_next_step` holds the same follow-up as a sentence for a run's report. Each `<…>` is the class's own field, save `<PRD-KEY>`: in the line it is `--prd-key`, and in the sentence it stays as written, for the user to fill. The clause in brackets appears only where `awaiting_review` is 1 or more:
+**The PA fields.** Both are `null` unless the class is `decided`, `recurs` and has an empty `prevented_by`. Then, with `--prd-key`, `pa_line` holds the PA's follow-up line and `pa_next_step` is `null`; without it, `pa_line` is `null` and `pa_next_step` holds the same follow-up as a sentence for a run's report. Each `<…>` is the class's own field, save `<kb_skipped>`, the output's, and `<PRD-KEY>`: in the line that is `--prd-key`, and in the sentence it stays as written, for the user to fill. The first clause in brackets appears only where `awaiting_review` is 1 or more, and the other two only where `kb_skipped` is, which reads `1 record` for 1:
 
 ```text
-- [ ] Run `/product-workflows:create-ard <PRD-KEY>` to record an [AD#N] whose Prevents names [<cwe>](<cwe_url>) — <accepted> accepted risks of <cwe> in the <repo> register (security/<repo>/register.md), accepted in <accepting_runs> runs[, <awaiting_review> awaiting security review], and no team decision for <repo> prevents it — raised by /security-workflows:scan
+- [ ] Run `/product-workflows:create-ard <PRD-KEY>` to record an [AD#N] whose Prevents names [<cwe>](<cwe_url>) — <accepted> accepted risks of <cwe> in the <repo> register (security/<repo>/register.md), accepted in <accepting_runs> runs[, <awaiting_review> awaiting security review], and no team decision for <repo>[ that could be read] prevents it[ (<kb_skipped> records in architecture/decisions/ could not)] — raised by /security-workflows:scan
 ```
 
 ```text
-Record an [AD#N] whose Prevents names [<cwe>](<cwe_url>), with `/product-workflows:create-ard <PRD-KEY>` for the PRD whose work changes the <repo> repository — <accepted> accepted risks of <cwe> in the <repo> register (security/<repo>/register.md), accepted in <accepting_runs> runs[, <awaiting_review> awaiting security review], and no team decision for <repo> prevents it.
+Record an [AD#N] whose Prevents names [<cwe>](<cwe_url>), with `/product-workflows:create-ard <PRD-KEY>` for the PRD whose work changes the <repo> repository — <accepted> accepted risks of <cwe> in the <repo> register (security/<repo>/register.md), accepted in <accepting_runs> runs[, <awaiting_review> awaiting security review], and no team decision for <repo>[ that could be read] prevents it[ (<kb_skipped> records in architecture/decisions/ could not)].
 ```
 
 Neither carries a `[SEC#n]`, so neither is ever a finding's line.
@@ -340,9 +343,9 @@ weakness-classes.py across --specs '<root>' --ref <ref> [--today <YYYY-MM-DD>]
 
 No register's state, no team record and no finding causes exit 2 here either.
 
-**Output.** `{format: 1, today, ref, kb_skipped, registers, classes}`:
+**Output.** `{format: 1, today, ref, kb_skipped, kb_unread, registers, classes}`:
 
-- `ref` is the full sha of the commit `--ref` resolved to, never the string given. `today` is the run's date, and `kb_skipped` the number of team records skipped at that commit (§7.2).
+- `ref` is the full sha of the commit `--ref` resolved to, never the string given. `today` is the run's date, and `kb_skipped` and `kb_unread` are as in `classes`, of the records at that commit.
 - `registers` holds one `{repo, state, last_at, findings, dropped, unclassified}` per register at that commit (§7.1), sorted by slug, each field as in `classes`; none is `absent`.
 - `classes` holds every CWE that recurs across registers, whether or not a record prevents it, in the order below. Each holds:
   - `cwe`, and `cwe_url`, `https://cwe.mitre.org/data/definitions/<n>.html`;
