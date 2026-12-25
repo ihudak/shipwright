@@ -97,7 +97,7 @@ Put to the maintainer on 2026-12-24, who answered yes to all 16 on the same day.
 - **E3-4** MINOR (first MAJOR) — An image folder reached through a link, or one git ignores, is found out only after the last question, on every run. *Fixed: `docs-workflows` 1.62.0.*
 - **E3-5** MAJOR — One screenshot that must not be published throws the whole capture away, at the last question. *Fixed: `docs-workflows` 1.62.0; question D8.*
 - **E3-6** MINOR (first MAJOR) — The check of `notes.md` reports the line of a too-large screenshot as one no screenshot bears out, though the line opens with its number. *Fixed: `docs-workflows` 1.62.0.*
-- **E3-7** MINOR (first MAJOR) — The command and what it must load may not fit a 200K-token session, and no page says so. *Fixed: `docs-workflows` 1.62.0, whose pages say so. The size itself is LB23 in `to-fix.md`.*
+- **E3-7** MINOR (first MAJOR) — The command and what it must load may not fit a 200K-token session, and no page says so. *Fixed: `docs-workflows` 1.62.0, whose pages say so. The size itself is LB23 in `to-test-on-real-project.md`.*
 - **E3-8** MINOR — `--next` asks about the same missing repository once for each unit that rests on it. *Fixed: `docs-workflows` 1.62.0.*
 - **E3-9** MINOR — A wrong answer in the walk cannot be taken back, and neither the question nor the page says so. *Fixed: `docs-workflows` 1.62.0.*
 - **E3-10** MINOR — The page leaves out what the run does to the code repositories, and three questions. *Fixed: `docs-workflows` 1.62.0.*

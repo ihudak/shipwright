@@ -181,7 +181,7 @@ print(json.dumps({"clones": [d for d in C if best[os.path.realpath(d)] == d], "u
 
 ## 8. A branch an earlier run cut
 
-`/docs-profile`, `/docs-brand` and `/docs-init` each cut their branch under one name of their own, `<name>`, so a later run can meet the branch of an earlier one. What it does there turns on one question: did the default branch, `<base>`, ever hold all of that branch's work? It is asked once `<base>` has been brought up to date.
+`/docs-profile`, `/docs-brand` and `/docs-init` each cut their branch under one name of their own, `<name>` — written with `-` for a `/` where a branch bears its first part (`workflows-core:branch-naming` §3, *A taken name*) — so a later run can meet the branch of an earlier one. What it does there turns on one question: did the default branch, `<base>`, ever hold all of that branch's work? It is asked once `<base>` has been brought up to date.
 
 **The branches it is asked of** are `<name>`, and each that a run cut beside it under `workflows-core:branch-naming` §3's suffix: `<name>-` and seven hexadecimal digits, with or without `-<n>` after them. `git -C '<top>' for-each-ref --sort=-committerdate --format='%(refname:lstrip=2)' 'refs/heads/<name>' 'refs/heads/<name>-*'` lists them, the newest first; a name of any other form it prints is none of them.
 

@@ -52,7 +52,8 @@ import unicodedata
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+            _words = _words.read().split(b"\0")  # Python 3.9 has no orig_argv: all but the first word are its own there
+        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words[-len(getattr(sys, "orig_argv", _words[1:])):-1])
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
@@ -209,7 +210,11 @@ def check_top(root):
         top = git(root, "rev-parse", "--show-toplevel").rstrip("\n")
     except Abort as e:
         raise Abort("%s is not a git repository this can read: %s" % (root, e))
-    if os.path.realpath(top) != os.path.realpath(root):
+    try:  # the same folder, however each spells it: in another case, on a file system that takes both for one
+        same = os.path.samefile(top, root)
+    except OSError:
+        same = False
+    if not same:
         raise Abort("%s is not its repository's top level (%s is)" % (root, top))
 
 
@@ -1468,6 +1473,24 @@ def selftest():
         p = harvest(tmp, "HEAD", "vi", write=True)
         check(p["no_ards"] and not p["files"] and not os.path.exists(os.path.join(tmp, KB)), "no ARD writes nothing")
         check(cli("--specs", tmp, "--ref", "nosuchref").returncode == 2, "an unknown ref exits 2")
+
+        # one folder under two names no realpath makes one, as a file system that ignores case takes it typed in another
+        with tempfile.TemporaryDirectory() as beside:
+            typed, real = os.path.join(beside, "typed"), os.path.realpath
+            os.symlink(tmp, typed)
+            os.path.realpath = lambda path, **kw: path if path.startswith(typed) else real(path, **kw)
+            said = []
+            try:
+                for root in (typed, os.path.join(typed, "specifications")):
+                    try:
+                        check_top(root)
+                        said.append("")
+                    except Abort as e:
+                        said.append(str(e))
+            finally:
+                os.path.realpath = real
+            check(said[0] == "" and "is not its repository's top level" in said[1],
+                  "a top level typed in another case is taken, and a folder below it is not (%r)" % said)
     with tempfile.TemporaryDirectory() as tmp:
         check(cli("--specs", tmp, "--ref", "HEAD").returncode == 2, "outside a git repository exits 2")
 

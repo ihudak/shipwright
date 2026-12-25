@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.174.0] — 2026-12-25
+
+**Small fixes; most people will see no difference.** One concerns everybody whose repository has a branch named `fix`, `docs` or the like. The scripts were run, a session was not.
+
+### Fixed
+
+- **Your customer's agent shows which requirements are planned for later** before the customer accepts the list. It asks by rules that each package carries, and those come from here. `product-workflows` 3.124.1 says it in the package.
+- **A branch name is no longer offered where git cannot make it**: `fix/x` beside a branch `fix`. The run writes `fix-x` and says why.
+- The message on a PRD under its old file name, one of `/prompt`'s, and the stop on a newer version that waits print each command on a line of its own, so that you copy no comma or bracket with it.
+- On Python 3.9 too, a path with a letter such as `é` is read rightly where the system's language setting is not UTF-8. `specs-git.py` does not do so yet.
+
+### Documentation
+
+- *Environment* says how to run two commands at the same time: each in a checkout of its own. In one checkout, the second pull request can carry the documents of the first.
+
 ## [1.173.0] — 2026-12-25
 
 **On a Mac, a specifications repository is recognised however you type its path.** Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, on a Linux file system that ignores case too; not on a Mac, and no whole command was run.

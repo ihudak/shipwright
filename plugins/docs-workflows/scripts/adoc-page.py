@@ -149,7 +149,8 @@ import urllib.parse
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+            _words = _words.read().split(b"\0")  # Python 3.9 has no orig_argv: all but the first word are its own there
+        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words[-len(getattr(sys, "orig_argv", _words[1:])):-1])
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
@@ -162,6 +163,9 @@ TEXT_CAP = 1000               # characters: a longer value is not read; and entr
 PAGE_CAP = 2 * 1024 * 1024    # bytes: a larger file is neither copied nor read as a page
 FOLDER_CAP = 100000           # folders walked at most, outside git
 GIT_TIMEOUT = 60              # seconds, a git call
+# The caller's GIT_ variables a git call keeps: git's settings, as a container or a CI runner gives a safe.directory, without
+# which git refuses a repository another user owns. A stray GIT_DIR or GIT_WORK_TREE is none of them.
+GIT_KEPT = ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM")
 TIME_LIMIT = 100              # seconds, the whole call, less than a shell call of a run has
 DEPTH = 20                    # collections inside one another in a YAML file; one that goes deeper is not read
 
@@ -230,14 +234,18 @@ def _git_read():
     return _LOADED["module"]
 
 
+def _git_env():
+    """The environment of a git call: of the caller's GIT_ variables GIT_KEPT's alone, so that none points git elsewhere;
+    git asks nobody anything, and speaks no other language."""
+    env = {name: value for name, value in os.environ.items() if (not name.startswith("GIT_") or name.startswith(GIT_KEPT)) and name != "LANGUAGE"}
+    return dict(env, GIT_ASKPASS="", SSH_ASKPASS_REQUIRE="never", LC_ALL="C")
+
+
 def _git(top, *args):
-    """What git's inert read prints in top, or None where it fails. No GIT_ variable of the caller's points it elsewhere,
-    and it asks nobody anything."""
+    """What git's inert read prints in top, or None where it fails."""
     reader = _git_read()
-    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_") and name != "LANGUAGE"}
-    env.update(GIT_ASKPASS="", SSH_ASKPASS_REQUIRE="never", LC_ALL="C")
     try:
-        done = reader.run(reader.inert(top, env, GIT_TIMEOUT), *args, capture_output=True, timeout=GIT_TIMEOUT)
+        done = reader.run(reader.inert(top, _git_env(), GIT_TIMEOUT), *args, capture_output=True, timeout=GIT_TIMEOUT)
     except (reader.NotRun, OSError, subprocess.SubprocessError):
         return None
     return done.stdout if done.returncode == 0 else None
@@ -3388,9 +3396,8 @@ class _Since:
     def _finds(self, ref, how, wanted):
         """Whether an .adoc file at ref holds wanted, or None where git cannot say."""
         reader = _git_read()
-        env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_") and name != "LANGUAGE"}
         try:
-            done = reader.run(reader.inert(self.tree.top, dict(env, LC_ALL="C"), GIT_TIMEOUT), "grep", "-q", how, "-e", wanted, ref, "--", "*.adoc", capture_output=True, timeout=GIT_TIMEOUT)
+            done = reader.run(reader.inert(self.tree.top, _git_env(), GIT_TIMEOUT), "grep", "-q", how, "-e", wanted, ref, "--", "*.adoc", capture_output=True, timeout=GIT_TIMEOUT)
         except (reader.NotRun, OSError, subprocess.SubprocessError):
             return None
         return {0: True, 1: False}.get(done.returncode)
@@ -5880,6 +5887,44 @@ def case_faults_nobody_can_tell():
         same(call([(INDEX, "x (url: https://user:word@example.com/x.git)")])["errors"][0]["said"], "x (url:")
         for odd in ("[]", '{"level": 5}', '{"level":"error"}', '{"level":"error","file":[],"stack":[[]],"msg":3}', '{"level":"error","msg":"%s"}' % GONE_LINK, "{" * 5000):
             same(call(error, raw=odd + "\n")["old"], False, odd[:60])
+
+
+@case
+def case_settings_by_environment():
+    """A repository another user owns, which git reads only where safe.directory names it: one given in the environment, as a
+    container or a CI runner gives it, reaches each git call, and a GIT_DIR, a GIT_WORK_TREE or a GIT_CONFIG_PARAMETERS beside
+    it reaches none."""
+    page = "docs/modules/ROOT/pages/then.adoc"
+    with old_shop({INDEX: None, page: "= Then\n\nSee xref:nowhere.adoc[x].\n", BY_NAME: None}) as (top, call), old_shop() as (other, _):
+        planted_git(top, "branch", "v1")
+        planted_git(top, "switch", "-q", "-c", "work")
+        lay(top, {NEW: "= New\n"})
+        planted_git(top, "add", "-A")
+        planted_git(top, "commit", "-q", "-m", "x")
+
+        def asked():
+            return called("components", "--repo", top), told(call([(page, GONE_LINK)], base="refs/heads/main", worktree=False, refname="v1"))
+        wanted, before = asked(), dict(os.environ)
+        same((wanted[0][0], wanted[1]), (0, (True, None, [None])))
+        folder = tempfile.mkdtemp(dir=os.path.dirname(top))
+        git, config = os.path.join(folder, "git"), os.path.join(folder, "settings")
+        lay(folder, {"git": "#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1 exec '%s' \"$@\"\n" % shutil.which("git"), "settings": "[safe]\n\tdirectory = *\n"})
+        os.chmod(git, 0o755)
+        count = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONFIG_VALUE_0": "*"}
+        stray = {"GIT_DIR": other + "/.git", "GIT_WORK_TREE": other, "GIT_CONFIG_PARAMETERS": "no setting at all"}
+        try:
+            os.environ["PATH"] = folder + os.pathsep + before["PATH"]
+            if called("components", "--repo", top)[0] == 0:
+                print("     (this git reads a repository another user owns: safe.directory is not checked)")
+                return
+            for given in (count, {"GIT_CONFIG_GLOBAL": config}, {"GIT_CONFIG_SYSTEM": config, "GIT_CONFIG_NOSYSTEM": "0"}, dict(count, **stray)):
+                os.environ.update(given)
+                same(asked(), wanted, "under %s" % sorted(given))
+                os.environ.clear()
+                os.environ.update(before, PATH=folder + os.pathsep + before["PATH"])
+        finally:
+            os.environ.clear()
+            os.environ.update(before)
 
 
 @case
