@@ -176,7 +176,7 @@ def _state(item, got=None):
         return "merged" if item["merged_into"] == default else "merged into %s, and its work is on %s%s" % (
             item["merged_into"], default, ", on refs as last fetched" if item["offline"] else "")
     if state == "open":
-        return "OPEN \u2014 " + url
+        return "OPEN%s \u2014 %s" % (", a draft" if item["draft"] else "", url)
     if state == "merged-elsewhere":
         return ("merged into %s; whether its work is on %s by now is not known, since origin did not answer \u2014 %s"
                 if item["offline"] else "merged into %s, but its work is not on %s yet \u2014 %s") % (
@@ -328,14 +328,14 @@ def _repositories(plan):
 def _needs(plan):
     """What the user has to do before a later run can finish, one imperative each, those of the unit's own first."""
     items = sorted((i for i in plan["items"] if i["state"] not in ("merged", "closed")), key=lambda i: i["above"])
-    opened = [_name(i) for i in items if i["state"] == "open"]
-    return ["merge " + _and(opened)] * bool(opened) + [_wants(i) for i in items if i["state"] != "open"]
+    opened = [_name(i) for i in items if i["state"] == "open" and not i["draft"]]
+    return ["merge " + _and(opened)] * bool(opened) + [_wants(i) for i in items if i["state"] != "open" or i["draft"]]
 
 
 def _wants(item):
     """What an unmerged <item> needs, as an imperative."""
     if item["state"] == "open":
-        return "merge " + _name(item)
+        return ("settle what holds %s back, mark it ready and merge it" if item["draft"] else "merge %s") % _name(item)
     if item["state"] == "merged-elsewhere":
         return "see that origin can be reached from " + short(item["repo_path"]) if item["offline"] \
             else "bring %s into %s" % (item["merged_into"], item["default"])

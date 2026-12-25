@@ -62,6 +62,8 @@ its own push alone, and settle keeps the branch for the commits that are on no d
                 branches of that name, forks' among them, and of those it listed none of this repository's is open or
                 merged: one can stand behind them) or unsafe-base (it did answer, but the pull request's base is a
                 branch name no command may hold)
+  draft         true on an open pull request that is a draft, which a command opens where something holds its work back; false
+                on any other, and on a GitLab, where git shows none
   merged_head   the head commit the hosting service merged; null in any other case
   merged_at     when it merged, by the hosting service; null in any other case
   later         on a branch with no pull request, how many commits it has, here or on origin, that the default branch
@@ -384,7 +386,7 @@ def cmd_record(args):
 GH_CAP = 30  # seconds
 AT_ONCE = 8  # repositories checked at the same time
 PR_READ = 100  # the pull requests read of one branch's name, the newest first
-PR_FIELDS = "number,state,url,headRefOid,baseRefName,isCrossRepository,mergeCommit,closedAt"
+PR_FIELDS = "number,state,url,headRefOid,baseRefName,isCrossRepository,isDraft,mergeCommit,closedAt"
 CLOCKS = datetime.timedelta(minutes=5)  # how far this machine's clock and the hosting service's may be apart
 _OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _PR_URL = re.compile(r"https?://([A-Za-z0-9.-]+)(?::[0-9]+)?/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/([0-9]+)\Z")
@@ -406,7 +408,7 @@ def _valid_pr(sg, got, host):
     """Whether <got> is one pull request on <host> as gh was asked for it. Its base is any text."""
     if not (isinstance(got, dict) and type(got.get("number")) is int and got["number"] > 0
             and got.get("state") in ("OPEN", "CLOSED", "MERGED") and isinstance(got.get("baseRefName"), str)
-            and type(got.get("isCrossRepository")) is bool
+            and type(got.get("isCrossRepository")) is bool and type(got.get("isDraft")) is bool
             and isinstance(got.get("headRefOid"), str) and _OID.match(got["headRefOid"])
             and isinstance(got.get("url"), str)):
         return False
@@ -609,13 +611,13 @@ def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
         pr = other or pr
     item = dict(rec, state="none", evidence="host" if said == "answered" else "git", host_answer=said,
                 merged_head=None, later=0, merged_into=None, default=at["default"], default_ref=at["default_ref"],
-                above=False, offline=offline, merge_commit=None,
+                above=False, offline=offline, merge_commit=None, draft=False,
                 on_origin=None if heads is None else branch in heads, merged_at=None, loose=False,
                 dropped=False, replaced=False, lacks=None)
     if again != "answered":
         return dict(item, state="none", host_answer=again, pr=pr["number"], url=pr["url"])
     if pr:
-        item.update(state=pr["state"].lower(), pr=pr["number"], url=pr["url"])
+        item.update(state=pr["state"].lower(), pr=pr["number"], url=pr["url"], draft=pr["state"] == "OPEN" and pr["isDraft"])
         if pr["state"] == "MERGED":
             item.update(merged_head=pr["headRefOid"], merged_into=pr["baseRefName"], merged_at=pr["closedAt"])
             if pr["baseRefName"] != at["default"]:
@@ -3258,7 +3260,7 @@ def _gh_says(tmp, *prs, **say):
 
 def _pr(n, branch, state="MERGED", base="main", repo="api", **fields):
     return dict({"number": n, "head": branch, "state": state, "baseRefName": base, "headRefOid": OID,
-                 "isCrossRepository": False, "url": URL % (repo, n),
+                 "isCrossRepository": False, "isDraft": False, "url": URL % (repo, n),
                  "closedAt": None if state == "OPEN" else "2026-12-22T12:00:00Z",  # after _rec's at
                  "mergeCommit": {"oid": "b" * 40} if state == "MERGED" else None}, **fields)
 
@@ -3381,7 +3383,7 @@ def group_check(tmp):
     check(item == dict(_rec(repo_path=api, pr=3, url=URL % ("api", 3)), path=path, state="merged", evidence="host",
                        merged_head=OID, later=0, merged_into="main", default="main", default_ref="origin/main",
                        above=False, offline=False, host_answer="answered", merge_commit="b" * 40, on_origin=True,
-                       merged_at="2026-12-22T12:00:00Z", loose=False, dropped=False, replaced=False, lacks=None,
+                       merged_at="2026-12-22T12:00:00Z", draft=False, loose=False, dropped=False, replaced=False, lacks=None,
                        folder=None, unit_folder=None),
           "an item holds the whole record, the pull request found and its state")
     check(state(_pr(3, branch, base="design/x")) == ("merged-elsewhere", "host")
@@ -3391,12 +3393,14 @@ def group_check(tmp):
           and _check(tmp)["items"][0]["merge_commit"] is None, "a merge commit the host does not name is null")
     check(state(_pr(3, branch, "OPEN")) == ("open", "host") and state(_pr(3, branch, "CLOSED")) == ("closed", "host")
           and _check(tmp)["items"][0]["merged_head"] is None, "open and closed")
+    _same([(state(_pr(3, branch, was, isDraft=True))[0], _check(tmp)["items"][0]["draft"]) for was in ("OPEN", "MERGED")],
+          [("open", True), ("merged", False)], "an open one that is a draft is told from one that is ready")
     check(state() == ("none", "host"), "no pull request found")
     check(state(_pr(9, branch), _pr(4, branch, "OPEN")) == ("open", "host"), "an open pull request comes first")
     check(state(_pr(4, branch, "CLOSED"), _pr(9, branch)) == ("merged", "host"), "else the highest number does")
     log = json.loads(_lines(tmp, "gh.log")[-1])
     check(log == [["pr", "list", "-R", "acme/api", "--head", branch, "--state", "all", "--limit", "100", "--json",
-                   "number,state,url,headRefOid,baseRefName,isCrossRepository,mergeCommit,closedAt"],
+                   "number,state,url,headRefOid,baseRefName,isCrossRepository,isDraft,mergeCommit,closedAt"],
                   "1", "github.com"],
           "gh is asked by head branch, without a prompt, on origin's host")
     check(state(fail=True) == ("none", "git"), "git not showing it merged claims nothing")
@@ -3404,6 +3408,7 @@ def group_check(tmp):
                      ("a number that is text", {"number": "3"}),
                      ("a base that is no text", {"baseRefName": None}),
                      ("a fork mark that is no boolean", {"isCrossRepository": "no"}),
+                     ("a draft mark that is none", {"isDraft": None}),
                      ("an unknown state", {"state": "DONE"}),
                      ("a merged one that never closed", {"closedAt": None}),
                      ("a closing time that is none", {"closedAt": "yesterday"}),
@@ -8713,7 +8718,7 @@ def _worded_item(state="merged", **kw):
     home = os.path.expanduser("~")
     item = dict(_rec(repo_path=home + "/api", branch="feat/x", pr=97, url=URL % ("api", 97), key="PRD-12-3"),
                 path=home + "/r/97.json", state=state, evidence="host", host_answer="answered", merged_head=None, later=0,
-                merged_into="main" if state == "merged" else None, merge_commit=None, merged_at=None, on_origin=True,
+                merged_into="main" if state == "merged" else None, merge_commit=None, merged_at=None, on_origin=True, draft=False,
                 default="main", default_ref="origin/main", above=False, offline=False, loose=False,
                 dropped=False, replaced=False, folder=PRD, unit_folder=UNIT)
     item.update(kw)
@@ -8809,6 +8814,7 @@ def group_report_items(tmp):
     one("#97  merged, as git shows it, on refs as last fetched \u2014 deleted feat/x", i(
         evidence="git", host_answer="no-answer", offline=True), "merged, on git's word and old refs")
     one("#97  OPEN \u2014 " + URL % ("api", 97), i("open"), "open")
+    one("#97  OPEN, a draft \u2014 " + URL % ("api", 97), i("open", draft=True), "open, and held back")
     shut = "#97  closed without merging \u2014 %s%%s. If its work is still wanted, reopen it or open a new one, and once that " \
         "has merged delete feat/x here yourself; if not, delete feat/x here and on origin" % (URL % ("api", 97))
     left = "feat/x  stands neither here nor on origin, and has no pull request: nothing is left to check"
@@ -8986,7 +8992,9 @@ def group_report_rest(tmp):
     got = blocks(p)
     check(again + "what stands above is settled." in got and any(b.startswith("Open resume") for b in got)
           and "put the unc" not in got[-1], "one of two cleaned up: checks, pointers and the next step stand")
-    for state, kw, want in (("open", {}, "merge #97"), ("none", {"pr": None}, "delete feat/x here and on origin"),
+    ready = "settle what holds #97 back, mark it ready and merge it"
+    for state, kw, want in (("open", {}, "merge #97"), ("open", {"draft": True}, ready),
+                            ("none", {"pr": None}, "delete feat/x here and on origin"),
                             ("none", {"pr": None, "later": 1}, "open a pull request for feat/x and merge it"),
                             ("none", {"host_answer": "capped"}, "look at #97"),
                             ("merged-elsewhere", {"merged_into": "develop"}, "bring develop into main")):
@@ -8994,6 +9002,9 @@ def group_report_rest(tmp):
         check((got[-1], any(b.startswith(again) for b in got)) == (
             "Next: %s, then run /workflows-core:after-merge PRD-12-3 again" % want, False), "with nothing merged that is Next: "
               + want)
+    _same(blocks(_worded_plan(i("open", kind="docs", draft=True), i("open", kind="specs", pr=5)))[-1], "Next: merge #5, then run "
+          "/workflows-core:after-merge PRD-12-3 again", "a draft is not among those to merge")
+    has(_worded_plan(i(), i("open", draft=True, **away), **done), again + "#97 has merged.", "but it is waited for")
     has(_worded_plan(i(host_answer="no-answer", evidence="git"), i("none", host_answer="no-answer"), **done),
         "The hosting service did not answer, so git alone was asked. Where gh serves it: gh auth status", "said once")
     has(_worded_plan(i(), i("none", host_answer="no-answer", lacks="origin/main...feat/x"), **done),
@@ -9157,6 +9168,9 @@ def group_report_next(tmp):
     _same(end(plan(i("open", kind="specs", pr=51), i(), pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")]))[-1],
           "Next: merge #51, then /dev-workflows:design PRD-12-3 \u2014 from the resume pointer of 2026-12-20\n"
           "Context: staying Dev \u2192 /compact", "a merge its key waits for is named first")
+    _same(end(plan(i("open", kind="specs", pr=51, draft=True), i(), pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")]))[
+        -1].split("\n")[0], "Next: settle what holds #51 back, mark it ready and merge it, then /dev-workflows:design PRD-12-3 "
+        "\u2014 from the resume pointer of 2026-12-20", "and what has to come before that one, where it is a draft")
     _same(end(plan(i("open", kind="specs", key="PRD-12", pr=50), i(), pointers=[pointer()]))[-1].split("\n")[0],
           "Next: %s \u2014 merge #50 first where it needs what that carries \u2014 from the resume pointer of 2026-12-20" % step,
           "one a key above it waits for, after it")
