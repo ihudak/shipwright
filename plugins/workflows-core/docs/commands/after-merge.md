@@ -88,7 +88,7 @@ Where the checkout stands on another branch, or on a merged one that stays, it s
 **Something can be in the way.** Nothing is deleted in that repository then, and the report says why and what to do about it:
 
 - **uncommitted changes** — put them aside, or commit them on another branch, since the one they stand on has merged;
-- **a file that git-lfs or another filter covers, written again since git last looked at it** — the run runs no filter, so it cannot tell whether the file changed, and it does not guess. It names the `git status` that tells, which also settles a file that did not change;
+- **a file that git-lfs or another filter covers, written again since git last looked at it, or in the same instant** — the run runs no filter, so it cannot tell whether the file changed, and it does not guess. It names the `git status` that tells, which also settles a file that did not change;
 - **something of the default branch's where a submodule stands**: a file, a link, or files of its own in that folder, as when the submodule's code was taken into the repository — git can remove what is yours there without asking. The report says what to save and how to take the submodule out of the way. A file or a link where you have a folder that is a repository of its own stops the run too;
 - **a merge, a rebase or a bisect half done** — finish it or abort it;
 - **another run of this session still open there**, in the specs repository — let it finish, or, where you stopped it, run this command in a new session;

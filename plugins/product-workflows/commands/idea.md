@@ -744,7 +744,9 @@ given one, since a key two folders assert would stop the next run too.
   the falling-back half. The **gated — stopping** array would promise a refusal `/create-prd` does
   not make: on `absent` it names the file without reading it and goes on down its idea ladder,
   which is what the falling-back array's parenthetical and the declined outcome line both warn of.
-  **Save on a run that refined an `idea.md` the default branch already carries** (Phase 0's *Refine
+  Beside a finished PRD, where `<next>` is `/update-prd`, the falling-back array is the true one on every run: `/update-prd`
+  puts no gate on the brief, never stops on it, and reads it as the default branch holds it.
+  **Save on a run that refined an `idea.md` the default branch already carries, where `<next>` is `/create-prd`** (Phase 0's *Refine
   the existing `idea.md`* path, tested by `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<its path>" 2>/dev/null`
   before the offer, an exit other than 0, which is a read git did not make, counting as one that prints it): a declined edit of a merged copy meets `/create-prd`'s gate at the C rows, a
   stop (`workflows-core:phase-handoff` §4.1, *Row F is the next phase's reading only where …*), so that run presents the

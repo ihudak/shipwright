@@ -248,6 +248,9 @@ T = {
     # <whose number> in app.register-move, by the move's side.
     "app.register-move.run": "the local number",
     "app.register-move.remote": "origin's number",
+    # On the rejected row, after its remedy: what the pull it names writes over (specs-git.py's _pull_meets).
+    "app.rejected.meets": "; before that pull: <the copies>",
+    "app.rejected.unread": "; that pull writes over a file an ignore rule hides without a word, and whether one stands in its way could not be read, so look first (git -C <path> status --short --ignored)",
     "app.upstream-error": "; its upstream could not be set (<upstream_error>)",
     # row.moved's <why>, by the first that holds.
     "app.why.later-refused": "a later attempt could not take origin's newer commits in: <reason clause>",
@@ -364,7 +367,9 @@ T = {
     "pre.host-key.unnamed": "Specs preflight: the fetch from origin failed host-key verification — ssh could not match its host's key to one this machine's known_hosts holds, so nothing can be fetched from origin or pushed to it here until it can, and this run tests merges against the ref it last fetched. That host is not named here, since origin's URL or ssh's configuration names it by no plain host name: run ssh-keyscan with that host into a file, print the fingerprint of each key it holds with ssh-keygen -lf, and check that each is one published for that host before you trust it; then, where known_hosts holds a key for it that changed, remove that key with ssh-keygen -R, and append the file to ~/.ssh/known_hosts, in a ~/.ssh of mode 700. Where ssh reads that host's keys from elsewhere — a HostKeyAlias or UserKnownHostsFile in its configuration, or an ssh command git runs from core.sshCommand or GIT_SSH_COMMAND — add the key where that setup reads it instead.",
     "pre.pull-failed": "Specs preflight: could not fast-forward <default> (<git's first error line>); the run goes on from it as it stands",
     # §3.4's, for row C's repair and branch-check too (submodules_line).
-    "pre.submodules": "Submodules: what stands at <path list> is not the commit this checkout names for it, since no pull or merge this plugin makes updates a submodule. git -C \"<SPECS_PATH>\" submodule update --init --recursive --checkout -- <path list> does; it writes over a file an ignore rule hides in one, without a word, and moves one off a commit no branch there holds, so save such a file or commit first.",
+    "pre.submodules": "Submodules: what stands at <path list> is not the commit this checkout names for it, since no switch, pull, merge or replay this plugin makes updates a submodule. git -C \"<SPECS_PATH>\" submodule update --init --recursive --checkout -- <path list> does; it writes over a file an ignore rule hides in one, without a word, and moves one off a commit no branch there holds, so save such a file or commit first.",
+    # After it, or alone: a submodule the new commit does not hold, whose folder git leaves (submodules_named_after).
+    "pre.submodules.gone": "Submodules: a submodule still stands at <path list>, where this checkout holds none any more, since no switch, pull, merge or replay this plugin makes removes one. git status lists its folder as untracked: move it away, or remove it once nothing in it is wanted.",
     "pre.leave-failed": "Specs preflight: could not switch from merged <branch> to <default> (<git's first error line>)",
     # In these three, <the first line of its stderr> is the line the entry point's CLI prints on stderr:
     # specs-git: not run (<why>).
@@ -604,6 +609,10 @@ PH_T = {
     # command of WARNS would meet a copy of <path> an ignore rule hides, and the two commands it quotes; <rule> the
     # rule check-ignore names; in another worktree's form, '<worktree>' in place of "<SPECS_PATH>".
     "rom.ignored": "An ignore rule (<rule>) hides the copy of <path> these commands meet: git stops at it in a switch or a fast-forward, and writes over it without a word in any other merge; commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>').",
+    # Of any other file an ignore rule hides in a move's way, which file being for another branch to decide: no command
+    # that puts what it holds into a git object, which the handoff's push would publish. One text for every place.
+    "rom.hidden": "<path> stands here, hidden by an ignore rule (<rule>), where git stops at it in a switch or a fast-forward and writes over it without a word in any other merge: commit it nowhere, since it can hold a secret, and move it out of the repository first (d=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\")",
+    "rom.hidden.move": "d=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\"",
     "rom.ignored.add": "git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>'",
     "rom.ignored.commit": "git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>'",
     # §4.4's Not done and If ignored, by row: pieces of the frame, put in its <not done> and <if ignored>.
@@ -614,7 +623,7 @@ PH_T = {
     "rom.stop.not-done.bprime": "<command> did not read <path> from <branch> and did not go on: the phase that reads it did not start, and nothing was merged.",
     "rom.stop.if-ignored.bprime": "the next run of <command> stops here again, until <branch> holds what <default> changed in <path>.",
     "rom.stop.not-done.cprime": "<command> did not read <path> and did not go on: the phase that reads it did not start, and no switch or pull was offered, since git would refuse it or carry these files unsettled.",
-    "rom.stop.if-ignored.cprime": "the next run of <command> stops here again, until these files are committed, set aside or discarded.",
+    "rom.stop.if-ignored.cprime": "the next run of <command> stops here again, until none of these files stands in the way.",
     "rom.stop.not-done.cdoubleprime": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was committed, pushed or discarded.",
     "rom.stop.if-ignored.cdoubleprime": "the next run of <command> stops here again, until <path> here is <default-ref>'s copy.",
     "rom.stop.not-done.c": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was switched or pulled.",
@@ -751,7 +760,6 @@ PH_T = {
     "bc.nobuild.read-only.switch": "switch the repository it shows to <default> where it can be written ('<the switch>').",
     # §6.1's *An ignored copy the merge or the switch would meet* (D15): one per copy, joined by "; ", then "; then "
     # before a form's words -- or, in §6.2's switch's stop (bc.switch.ignored), then "." and the re-run clause.
-    "bc.ignored": "an ignore rule (<rule>) hides the copy of <path> here, which git writes over without a word in a merge and stops at in a switch, so commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>')",
     # §6.1's *Another worktree that holds <default>*: before a form's words that name the switch onto <default>, after
     # the ignored copies' words, then "; then " -- bc.prunable quoting rom.stop.switch.prune-dry, then
     # rom.stop.switch.prune.
@@ -778,7 +786,7 @@ PH_T = {
     "bc.switch.move": "the switch to <branch>",
     "bc.already": "Branch check: <branch> is checked out already, so nothing was switched",
     "bc.switch.ignored": "the switch to <branch> would write over a copy an ignore rule hides here, so nothing was switched:",
-    "bc.refused": "git would not switch to <branch> (<git's first line>), and nothing was moved or removed<: commit or remove what git names yourself, then re-run | ; re-run once the cause is fixed>.",
+    "bc.refused": "git would not switch to <branch> (<git's first line>), and nothing was moved or removed<: clear what git names out of the way yourself, committing nothing an ignore rule hides, then re-run | ; re-run once the cause is fixed>.",
     "bc.own.move": "the fast-forward of <branch> to origin's",
     "bc.switch.skipped": "<the switch to <branch> | the fast-forward of <branch> to origin's> was skipped (<the lift's line>), and nothing was moved or removed; re-run once the cause is fixed.",
     "bc.session-not-run": "Branch check: session-branch.py could not run (<the first line of its stderr>)",
@@ -867,6 +875,7 @@ PH_T = {
     "hand.pr.no-target": "no gh target for origin",
     "hand.pr.capped": "gh did not finish within 30 s",
     "hand.pr.unread": "gh's answer could not be read",
+    "hand.pr.full": "gh gave as many pull requests as were asked for, so one of this repository's own can stand behind them",
     "hand.pr.no-url": "gh pr create printed no pull request URL",
     "hand.pr.unconfirmed": "gh pr create named #<n> under another name than origin's, and it could not be confirmed as this branch's, so look for one from this branch before you open another",
     # §2.6.2, a GitLab origin's <reason>s: a merge request git shows but not the state of, and none.
@@ -943,6 +952,8 @@ PH_T = {
     # Its first bracket holds no placeholder: the renderer keeps it where origin was not asked, or did not answer, so that
     # nothing here says what the branch holds now, and drops it where origin was (R-AH, narrowed), before fill().
     "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Merge it, then re-run; do not author <folder> again.",
+    # After either line of a branch, where a second branch that ranks with it holds the file too (_loc_rank).
+    "loc.branch.also": "<branch> holds <folder> too: which of the two to merge first is yours to say.",
     "loc.branch.mount": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Merge it, then bring <default> up to date in the repository this mount shows, since a run on the mount fetches nothing (<the switch>, then git -C \"<SPECS_PATH>\" fetch origin \"+refs/heads/<default>:refs/remotes/origin/<default>\" && git -C \"<SPECS_PATH>\" merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>), then re-run; do not author <folder> again.",
     # Where origin was asked and no longer has the branch: <the push> and <the delete> rom.stop.e.gone.push and the
     # rom.stop.e.gone.local and .tracking rendered; .unnamed for a name outside the safe class.
