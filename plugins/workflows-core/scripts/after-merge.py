@@ -5509,7 +5509,7 @@ def group_check_fallback(tmp):
                                              "merged_into", "default",
                                              "default_ref", "above", "offline", "host_answer", "merge_commit", "on_origin",
                                              "folder", "unit_folder", "merged_at", "draft", "loose", "dropped",
-                                             "replaced", "lacks"}
+                                             "replaced", "lacks", "gitlab"}
               and i["path"] is None
               for i in items.values()), "a fallback item has an item's shape and no path")
     check(sorted(found("--cwd", api, "--key", "PRD-12", **env)[0]) == ["design/PRD-12-x", "docs/PRD-12-page",
@@ -5782,7 +5782,8 @@ def group_settle(tmp):
     check(s == {"repo_path": repo, "kind": "code", "switched": True, "stayed": "", "stopped": False, "way": None,
                 "default_at": None, "pulled": True, "pull_error": "", "notes": [], "branches": [
                     {"branch": FEAT, "deleted": True, "kept": "", "ahead": 0, "look": None, "record": "removed",
-                     "session": False, "at": None, "replaced": False, "first": None, "held": None, "elsewhere": False}]},
+                     "session": False, "at": None, "replaced": False, "refused": False, "first": None, "held": None,
+                     "elsewhere": False}]},
           "a repo's entry has its shape")
     check(len(_lines(tmp, "ssh.log")) == calls + 1, "a repository is pulled once, and nothing else is asked of it")
     s, b, on, tip, rec = settle(repo, head)
