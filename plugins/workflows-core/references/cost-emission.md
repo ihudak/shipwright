@@ -56,6 +56,11 @@ No dedup or cross-reference between the three. This subsystem does NOT use the
 
 ## 1. Session-artifact resolution
 
+**Claude Code's own folder is `$CLAUDE_CONFIG_DIR` where that variable is set, and `~/.claude`
+otherwise.** Its `projects/`, the transcripts, stands there: read `~/.claude/projects/` as
+`${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/` wherever this section names it, in the line the
+cost phase prints too. The plugin family's own files, under `~/.claude/dev-workflows/`, never move with it.
+
 Derive from `cwd` and the current session (Claude Code's project-slug rule):
 
 - **`<cwd-slug>`** — the absolute `cwd` with every character outside `[A-Za-z0-9]`
