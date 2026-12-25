@@ -38,7 +38,9 @@ can read another repository, while the filters, merge drivers and hooks switched
 
 The command makes one of the reads in _READS and becomes git, so its output, exit code and signals are git's own, and so
 are git's messages: where the configuration holds a value git cannot read, one can quote it, a URL's credential
-included. A line that begins `git-read:` quotes none.
+included. A line that begins `git-read:` quotes none. A name is printed as the next call has to spell it, one outside
+ASCII as it stands, whatever core.quotePath says; without -z, one that holds a ", a \\ or a control character still comes
+in double quotes, escaped. The module leaves core.quotePath to its caller.
 
 It refuses an argument that would switch a program back on or write a file, wherever it stands: --help, --ext-diff,
 --textconv, --filters, --output, --submodule=diff, --ignore-submodules=<other than all or dirty>, --no-ignore-submodules,
@@ -643,7 +645,7 @@ def main(args: list[str]) -> int:
             # Python starts with these ignored, and git would inherit that.
             for name in (signal.SIGPIPE, signal.SIGXFSZ):
                 signal.signal(name, signal.SIG_DFL)
-            os.execvpe("git", argv(read, sub, *rest), read.env)
+            os.execvpe("git", argv(read, sub, *rest, settings=("-c", "core.quotePath=false")), read.env)
     except _Usage as e:
         reasons = ["usage: %s" % e]
     except NotRun as e:
@@ -1051,6 +1053,21 @@ def _other_cases(lab):
             if os.fsdecode(got.stdout) != value + "\n":
                 return _problem(False, key, got)
         return None
+
+    def cli_names():
+        """A name outside ASCII comes out as the next call has to spell it, whatever the configuration says: the listing's
+        own line, put back into `show`, reads the file."""
+        lab.git(lab.tmp, "init", "-q", "named")
+        blob = lab.git("named", "hash-object", "-w", "--stdin", input=b"word\n").stdout.strip()
+        # Into the index alone: a file system can store the name in another form.
+        lab.git("named", "update-index", "--index-info", input=b"100644 %s\td/\xc3\xa9.txt\n100644 %s\td/a\\b.txt\n" % (blob, blob))
+        lab.git("named", "commit", "-q", "-m", "all")
+        lab.git("named", "config", "core.quotePath", "true")
+        listed, hits = (lab.cli("-C", lab.path("named"), *asked).stdout for asked in (
+            ("ls-tree", "-r", "--name-only", "HEAD"), ("grep", "-e", "word", "HEAD")))
+        read = [lab.cli("-C", lab.path("named"), "show", os.fsdecode(b"HEAD:" + name)).stdout for name in listed.split(b"\n")[1:2]]
+        return _problem((listed, hits, read) == (b'"d/a\\\\b.txt"\nd/\xc3\xa9.txt\n', b'HEAD:"d/a\\\\b.txt":word\nHEAD:d/\xc3\xa9.txt:word\n',
+                                                 [b"word\n"]), listed, hits, read)
 
     big5 = {**lab.env, "LC_ALL": "zh_TW", "PYTHONUTF8": "0"}
     installed = "import locale; locale.setlocale(locale.LC_ALL, '')"
@@ -1512,7 +1529,7 @@ def _other_cases(lab):
         script = ("import importlib.util as u, sys; s = u.spec_from_file_location('git_read', sys.argv[1]);"
                   " m = u.module_from_spec(s); s.loader.exec_module(m);"
                   " m.run(m.inert(sys.argv[2]), 'cat-file', '--batch-check', check=True)")
-        got = lab.start([sys.executable, "-I", "-c", script, os.path.abspath(__file__), clean], input=b"HEAD\n")
+        got = lab.start([sys.executable, "-I", "-B", "-c", script, os.path.abspath(__file__), clean], input=b"HEAD\n")
         return _problem((got.returncode, got.stdout, got.stderr) == (0, b"", b""), got)
 
     def cli_hash_object():
@@ -1679,7 +1696,7 @@ def _other_cases(lab):
         old_git_refused, old_git_runs, repo_held_absolute, changes_in_submodules, inside_a_submodule,
         changes_with_the_work_tree_elsewhere, an_include_the_listing_misses, a_moved_work_tree_answers_as_plain_git,
         changes_under_a_filter, changes_of_a_mode,
-        rules_never_fetched, module_by_path, cli_hash_object, cli_refused, cli_accepted,
+        rules_never_fetched, module_by_path, cli_names, cli_hash_object, cli_refused, cli_accepted,
         cli_becomes_git, cli_changes, no_credential_in_a_reason)]
     return cases + [("filtered", "", filtered_paths),
                     ("two_codes_one_character", "no zh_TW locale here" if no_big5 else "", two_codes_one_character)]

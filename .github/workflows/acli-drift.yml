@@ -8,9 +8,9 @@ name: acli drift check
 # Weekly, this downloads the latest acli and runs scripts/check-acli-drift.py against the skill and
 # the plugin's README: every command path they use must exist and every flag must be in that
 # command's help. Its list of acli commands the skill never mentions is printed and never fails.
-# Any failure -- drift, a check that cannot run, or a download whose layout changed -- opens an
-# issue titled ISSUE_TITLE, or comments on the one already open, with the acli version and the
-# check's output. validate-catalog.yml runs the script's --selftest on every push.
+# Any failure -- drift, a check that cannot run or does not end, or a download whose layout
+# changed -- opens an issue titled ISSUE_TITLE, or comments on the one already open, with the acli
+# version and the check's output. validate-catalog.yml runs the script's --selftest on every push.
 #
 # The binary is a third party's, downloaded unpinned (pinning it would defeat the check) and run
 # here, so it never shares a job with a token that can write. A process in a job can change what
@@ -49,6 +49,7 @@ jobs:
           python-version: "3.11"
 
       - name: Download the latest acli
+        timeout-minutes: 5
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/acli"
@@ -69,11 +70,12 @@ jobs:
           HOME="$dir/home" "$dir/acli" --version | tee "$RUNNER_TEMP/out/acli-version.txt"
 
       - name: Check the skill against it
+        timeout-minutes: 12  # a step stopped at its limit fails, and the next one keeps what it wrote
         run: |
           set -o pipefail
           # acli writes its config, and the tools it fetches on first use, under HOME. It is named by
           # path: its directory is never put on PATH.
-          HOME="$RUNNER_TEMP/acli/home" python3 scripts/check-acli-drift.py \
+          HOME="$RUNNER_TEMP/acli/home" python3 -u scripts/check-acli-drift.py \
             --acli "$RUNNER_TEMP/acli/acli" 2>&1 | tee "$RUNNER_TEMP/out/acli-drift.txt"
 
       - name: Keep the output for the report job
@@ -87,7 +89,8 @@ jobs:
 
   report:
     needs: drift
-    if: always() && needs.drift.result == 'failure'
+    # Not == 'failure': a job stopped at its own time limit ends as cancelled.
+    if: always() && needs.drift.result != 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -104,6 +107,7 @@ jobs:
       - name: Open or update the drift issue
         env:
           GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.drift.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -123,7 +127,7 @@ jobs:
           if [ -s "$out/acli-drift.txt" ]; then
             head -c 60000 "$out/acli-drift.txt" | tr -d '\000' > "$excerpt"
           else
-            echo "(the check did not run: the download or unpack step failed)" > "$excerpt"
+            echo "(no output: the check did not run, or was stopped before it wrote any)" > "$excerpt"
           fi
           longest=$({ LC_ALL=C grep -a -o '`\+' "$excerpt" || true; } | LC_ALL=C awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')
           fence=$(printf '%*s' $(( longest < 4 ? 4 : longest + 1 )) '' | tr ' ' '`')
@@ -132,6 +136,7 @@ jobs:
             echo "The weekly acli drift check failed: $RUN_URL"
             echo
             echo "- acli: \`$version\`"
+            echo "- job: \`$RESULT\` (\`cancelled\`: the job was stopped; \`failure\` with an output that ends early: a step ran into its time limit, and the run says which)"
             echo "- check: \`scripts/check-acli-drift.py\` (exit 1 is drift, exit 2 a check that could not run)"
             echo
             echo "${fence}text"

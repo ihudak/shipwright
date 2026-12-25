@@ -789,6 +789,19 @@ Install all of them together. No item below has been run. Why it needs a live ru
 - **TEAMMATE-BRANCH — a branch pushed from another clone is asked about before the work.** Setup: two clones of one specs repository; in the second, `/product-workflows:create-ard <KEY>` handed off, its pull request open. In the first, which has not fetched since, run `/product-workflows:create-ard <KEY>`. Expect the question *Switch to ard/<KEY>-<slug> and continue there*, or *Stop*, before the first question on the ARD, and, on *Switch*, the second clone's `ard.md` in the checkout and a push at the end that `origin` takes. Say how long the run waited for `origin`.
 - **RENAMED-REPO — a pull request in a renamed repository.** Setup: a throwaway GitHub specs repository, cloned and then renamed on GitHub, the clone's `origin` left on the old name. Run any handoff and accept it. Expect *PR #<n> open* with the address under the new name, and one `gh pr view` call. Until now only a stand-in for `gh` has shown it.
 
+## What only an unpushed commit holds, and a session file that is a link — `workflows-core` 1.158.0, `dev-workflows` 4.84.2
+
+Not run. The selftest covers the scripts; what it cannot show is a session that prints these lines, and a person who runs one.
+
+- **LOCAL-COMMITS — the command that drops local commits.** Setup: a specs repository whose default branch takes no push, your session branch there already. Commit an entry of `follow-ups.md` on your local default branch by hand, leave some other file uncommitted, and run any command. Expect the entry in the checkout throughout, and an end that names the commit and `drop-ahead`. Before you run that line, commit another session file by hand: expect it to refuse, naming the file. End one more run, then run the line: expect the commits gone from the default branch, and both entries on `session/<identity>` and in the checkout.
+- **LINKED-SESSION — a session file that is a link.** Put a link in the place of a unit's `_design-session.md` and run `/dev-workflows:design <KEY>`: expect a stop that names the link, and, in the transcript, no read of the file it leads to. Put another into the unit's `dev-workflows/cost/` and run `/dev-workflows:ready <KEY>`: expect it under *Assumptions & limitations*, and no read of it by the reviewer.
+
+## A document that is a symbolic link — `workflows-core` 1.157.0, `dev-workflows` 4.84.1
+
+Not run. The selftest covers the script's side; what it cannot show is a session that meets the stop.
+
+- **LINKED-DOCUMENT — a document that is a link.** Setup: a throwaway specs repository whose `prd.md` on the default branch is a link to another file in it. Run `/product-workflows:create-ard <KEY>`: expect the stop *THIS RUN STOPPED BEFORE READING ITS INPUT*, naming the link and no command, and, in the transcript, no read of the file it leads to. Put the document itself there, land it, and run it again: expect it to start. Then make a `design.md` such a link and run `/dev-workflows:ready <KEY>`: expect *behind a symbolic link, so not read* beside it, and no read of the other file by the run or its reviewer.
+
 ## The known defects' batch K9 — `workflows-core` 1.155.0, `product-workflows` 3.117.1
 
 Not run. The selftest covers the script's side; what it cannot show is a session that follows the text.
@@ -1066,6 +1079,57 @@ Install the five together. No item below has been run by an agent: the commands 
 - **OLD-PREREQ — a prerequisite an older release packaged** (PREREQ-SCAN-LATE). Put `$SPECS_PATH` into a document of its landed package. `/product-workflows:brd-package` on the dependent: expect `BRD_PACKAGE_PREREQ_BUNDLE_TOKEN` before the self-review.
 - **ONE-CONSENT — one question, not two** (UPDATE-PRD-SCREENS). `/product-workflows:update-prd` on a slice with an `unallocated` row, *Go on*: expect the interview next, with no *Proceed*.
 - **What a miss looks like**: a marker's text in a commit, a bundle, a site or a report; a marker file changed; a stop that names what a link points to and not the link; an answer lost to such a stop; an ordinary folder or file taken for a link. A miss is a defect for `docs/superpowers/to-fix.md`.
+
+## Names somebody else chose, and a scan of a branch — `workflows-core` 1.155.2, `product-workflows` 3.117.2, `dev-workflows` 4.83.3, `docs-workflows` 1.66.3, `security-workflows` 0.15.7, `prose-style` 0.10.4, `guideline-reviewers` 1.3.3
+
+Install the seven together. No item below has been run by an agent: some 350 of the changed lines were run old and new, and how a run fills a line in was read. Make each on a throwaway copy, and where an item asks for a name that holds a command, let that command make an empty marker file of your own and nothing else.
+
+- **NAME-SCANNED — a file with such a name in a scanned repository.** `/product-workflows:create-ard` on a PRD whose component is that repository: expect the scan's report to give the name as it stands, and no marker.
+- **NAME-MEMBER — a package with a quote and a space in its name.** `/dev-workflows:implement` on a repository with workspaces: expect the baseline to run that member, by its name.
+- **NAME-PAGE — a page with a quote in its name.** `/docs-workflows:document` on it: expect the page changed, committed and named in the report.
+- **PASTE-STOP — the commands a stop prints.** Decline a handoff, then run the next command: paste what the stop prints, once in bash and once in zsh, and expect each line to run as it stands.
+- **WORD-SEARCHED — a term with a `$` or a hyphen at its start.** A PRD that names a flag `--dry-run` and a price in `$`: expect the documentation grounding and the check against the source to search for them, and no error in the report.
+- **REPO-SPACE — a repository in a folder with a space.** `/security-workflows:scan <that path>`: expect it to run to its end.
+- **REF-GLOB — a file at the top of a searched folder.** Stand on another branch than the default, with the capability in a file at the repository's top, and answer the refresh question with the read of the default branch: expect the scan to find it.
+- **What a miss looks like**: a marker file; a name cut off or changed in a report; a printed command that fails as pasted; a capability called absent that is there. A miss is a defect for `docs/superpowers/to-fix.md`.
+
+## The flow traces — `product-workflows` 3.118.0, `workflows-core` 1.156.0, `dev-workflows` 4.84.0, `docs-workflows` 1.66.4, `security-workflows` 0.15.8
+
+Install the five together and restart Claude Code. No item below has been run by an agent: the scripts and the git commands were run on scratch repositories, and what a run then asks and prints was read. Make each on a throwaway specs repository with an `origin`.
+
+- **WAITING-REVIEW — the customer's last review, not merged.** Leave the pull request of `/product-workflows:brd-reconcile` open. `/product-workflows:create-prd <SLICE>` from `main`, and again from the review's branch: expect the branch named and one question, before any *Switch to main*. *Stop*, merge, run it again: expect no question, and the review in the PRD. Once more with *Go on without it*: expect `Not read:` in the report and in the pull request.
+- **WAITING-UPDATE — going on from the review's own branch.** `/product-workflows:update-prd <SLICE>` from the `brd/` branch, *Go on without it*: expect the pull request to hold the PRD and its archive alone, and the report to say that the marks were left.
+- **FORGOTTEN-REQUIREMENT — a requirement the specification leaves out.** `/product-workflows:specify <EPIC>`, one covered requirement left out on purpose and one named out of scope with a reason: expect one finding, not two, as a question of its own.
+- **ARD-ELSEWHERE — a first ARD on a colleague's branch.** A finished one on a branch of any name, then an unfinished one, then both on two branches. `/product-workflows:create-ard <PRD>`: expect a stop each time that names the branch, and no word to merge an unfinished one. Go on there, as it says. The same once with `/product-workflows:specify`.
+- **FRESH-COPY — a fresh start over an unfinished ARD.** Expect the copy's name in the question, the copy in `revisions/`, and both in the pull request.
+- **DEPARTURE-LINE — a departure chosen in `/dev-workflows:implement`.** Expect the block *Not on file yet* once, in the next step. Give its line to the `/dev-workflows:design` run it names: expect no question on whether to keep the Rule. After the merge, `/dev-workflows:conformance`: expect the departure shown as chosen.
+- **NOTE-TAKEN-UP — the note of an *Amend the document* decision.** `/product-workflows:update-prd` on a slice where what shipped departs from the customer's words: expect *Keep* recommended. `/product-workflows:epics <EPIC>` on an Epic with a merged specification and an open note: expect the note in the plan, its tick, and `/product-workflows:update-spec` as the next step.
+- **WISH-SHOWN — requirements the customer added.** `/product-workflows:brd-package` after a review with one taken in and one recorded for a person: expect *Requirements you added*, and the other as waiting. Put the next review through `/product-workflows:brd-reconcile`, its section 7 `none: the package put no question`: expect it read by its sections.
+- **REJECTED-LINE — a suspected defect rejected.** `/product-workflows:prd-proposal` twice with one *Reject*: expect one neutral line under the packages, and no second question. `--redo`: expect the question again.
+- **MERGE-LAST — the checks before the merge.** `/workflows-core:after-merge` with an Epic's code open and no check run, then after conformance, then after a scan that queued a fix: expect each owed step in turn, and the merge only at the end. Once with a draft pull request.
+- **SECOND-DOCUMENT — `/docs-workflows:document` twice on one key**, the first pull request still open: expect it named in the plan, and at the end as the one to close, or the pages only it has.
+- **LONG-SESSION — the status line in a long session.** After the update and one restart: expect the line to draw at once, and no process of it at the top of the machine's load. Once under a locale with a decimal comma.
+- **What a miss looks like**: a document built on an older version with no word on it; two questions about one state; advice to merge an unfinished document; a merge named while a check is owed; an id that changed because a specification was written afresh. A miss is a defect for `docs/superpowers/to-fix.md`.
+
+## The shared core — `workflows-core` 1.159.0, `product-workflows` 3.119.0, `dev-workflows` 4.84.3, `docs-workflows` 1.66.6, `security-workflows` 0.15.9
+
+Install the five together. No item below has been run by an agent: the scripts and the git commands were run on scratch repositories, and what a run then asks and prints was read. Make each on a throwaway specs repository with an `origin`.
+
+- **FRAMES-PICTURES — the pictures travel with their index.** Export two frames, one as `.svg`, into a slice's `design/checkout/`. `/workflows-core:frames <SLICE>`: expect the number of pictures and their size above the question, and one pull request with the index and both. Merge it, and run `/product-workflows:prd-ground <SLICE>` from a second clone: expect both frames read. Once with a picture above 10 MiB: expect it named and left out.
+- **FRAMES-AGAIN — a picture exported again.** Correct a description by hand, merge, export that frame again under its name, run `/workflows-core:frames`: expect it described afresh, your old words beside the new ones, and the handoff offered though the index did not change before.
+- **PROMPT-RIGHT-COPY — a correction to a document under review.** Leave the pull request of a `/dev-workflows:design` run open and the checkout on its branch, start a new session, and type `/workflows-core:prompt "<EPIC>'s design: …"`. Expect the checkout still on that branch, the correction there, and `NOT COMMITTED:` with three commands. Run them: expect the change in the pull request. Again from `main`, with the key: expect the question, and on *Stop* the switch command and nothing edited. Again from a branch that has nothing to do with it, without the key: expect one question or one stop, never an edit of the older copy with no word on it.
+- **FETCH-ONLY — no checkout moves.** `/product-workflows:specify` from a feature branch with an uncommitted edit, and type *fetch only*: expect the branch and the edit as they were, and one `Read by ref:` line for each repository.
+- **TYPED-SPECS-PATH — the path typed for one run.** `/dev-workflows:implement <KEY>` in a code repository with `SPECS_PATH` unset, answered `~/…`: expect every later step to read that specs repository, and no word of a missing folder.
+- **DECISION-OTHER-LANGUAGE — a team decision in a folder named in another language.** `/security-workflows:scan` with two accepted risks of one class, and the `[AD#N]` that prevents it in such a folder: expect no line for the PA. Then break one record's frontmatter by hand: expect the line to say that one record could not be read, with its name.
+- **TARGET-FIRST — the weaknesses of the code an Epic changes.** `/dev-workflows:design` on an Epic whose target is one of two components, both with a register: expect the questions about the target's. Resume it the next day: expect no second grounding.
+- **NOT-RAISED — what `/create-ard` did not ask.** `/product-workflows:create-ard` on a PRD, with a recurring class in `build.gradle`: expect the line before the interview to name it, and the report to repeat it, or to leave it out once the ARD prevents it.
+- **THREAT-FIELD — a threat with a line missing.** Refine an ARD whose threat model lacks one `- **CWE:** —` line: expect it raised once and added without a question.
+- **DOCS-INDEX-ROOT — the right pages from the index.** With `qmd` and two collections, `/product-workflows:create-prd` with documentation grounding on: expect no page of the other collection in the digest. Once on a site of `.mdx` pages.
+- **PROFILE-LINK — a proposal profile that is a link.** Commit `.dev-workflows/proposal-profile.yml` as a link to a file that stands. `/product-workflows:prd-proposal <SLICE>`: expect the stop before any question. Put the file in its place: expect the run to go on.
+- **PRD-LINK — a PRD that is a link.** `/docs-workflows:document <KEY>` with a linked `prd.md`: expect the stop that names it and no command that brings it back; then the cure, and a run that goes on.
+- **SCAFFOLD-LINK — `/docs-workflows:docs-init` in a repository with a linked `.github/`.** Expect the stop, and no new branch.
+- **FRAME-LINK — one linked picture in a frame set.** `/product-workflows:prd-ground <SLICE>`: expect no finding on it, and the report to name it.
+- **What a miss looks like**: a file read or written behind a link somebody else made; an index merged without its pictures; a correction that is in no pull request, with no word on it; a clone that stands on another branch after *fetch only*; "no team decision prevents it" where one does; a folder made a second time. A miss is a defect for `docs/superpowers/to-fix.md`.
 
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 

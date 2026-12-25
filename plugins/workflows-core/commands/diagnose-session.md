@@ -13,6 +13,8 @@ Diagnose a session: $ARGUMENTS
 
 Usage: `/workflows-core:diagnose-session [<session-id> | <transcript path>] [<what went wrong>] [--skip-costs]`
 
+**Ending early.** Every stop of this run — a run flag's, Phase 0's two `DIAGNOSE_SESSION_NOT_FOUND`, one a shared reference's return leads to — and every answer that ends it, at Phase 1's intake or where Phase 2 asks which session is meant, takes `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §4's refusal tail, Phase 6's two steps: its session cost, which under `--skip-costs` is that phase's `skip-cost`, and its terminal `commit-artifacts`, which prints the run's `Specs repo:` line after the stop message — with no phase in between, no report and no Final report. Where the case directory was made already, the stop message names it. A stop before the specs-repo preflight takes the same tail, skipping only the preflight. A start `python3` cannot run, or any other stop that §4 names as taking no tail, takes none.
+
 ---
 
 ## Phase 0 — Arguments and specs-repo preflight
@@ -30,7 +32,7 @@ Then read the stripped arguments:
 `DIAGNOSE_SESSION_NOT_FOUND: no transcript at <path as given> — /diagnose-session reads a session only from a transcript this machine holds, and never diagnoses another session in its place. Re-run with the transcript's correct path, with that session's id ('/workflows-core:diagnose-session <session-id> [<what went wrong>]'), or with no session token to diagnose the current session.`
 Where the store holds no session by that id, stop:
 `DIAGNOSE_SESSION_NOT_FOUND: no session <session-id> in <the store searched> — /diagnose-session reads a session only from a transcript this machine holds, and never diagnoses another session in its place. Re-run with that session's transcript path ('/workflows-core:diagnose-session <path to its .jsonl> [<what went wrong>]'), with the id of a session this machine holds, or with no session token to diagnose the current session.`
-Either is a user halt: Phases 1 to 5 do not run — no intake, no case directory, no report — and nor does the Final report. The run takes `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §4's refusal tail, Phase 6's two steps — its session cost, which under `--skip-costs` is that phase's `skip-cost`, and its terminal `commit-artifacts`, which prints the run's `Specs repo:` line after the stop message.
+Either is a user halt: Phases 1 to 5 do not run — no intake, no case directory, no report — and the run ends as *Ending early* says.
 
 ## Phase 1 — Problem intake
 

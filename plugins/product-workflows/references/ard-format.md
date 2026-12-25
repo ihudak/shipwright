@@ -105,6 +105,25 @@ Where `/create-ard` ran with architecture grounding ON (`workflows-core:architec
 
 Where grounding was OFF, nothing in this section is required but **A CWE in Prevents**.
 
+## Archiving before a fresh start
+
+A `/create-ard` run that starts fresh keeps a copy of what it writes over. Right before its first write to
+any ARD file of the folder, it copies each one there that the default branch does not hold as it stands —
+an unfinished one, or a finished one never handed off; every one, where no ref holds the folder — into
+`<feature-folder>/revisions/`, in the form `/product-workflows:specify` archives a specification in:
+`ard.md` as `ard_<YYYYMMDD>.md` and `ard-<area>.md` as `ard-<area>_<YYYYMMDD>.md`, each taking the first
+free `-2`, `-3`, … form where its name is taken — **unless a file in `revisions/` already holds exactly
+that content**, byte for byte, which then stands as its archive. A copy the default branch holds needs none: git
+keeps it. **Nothing is archived through a symbolic link** (`workflows-core:read-only-repos` §10, which needs
+no load): a name is taken where `test -e` or `test -L` succeeds on it, and where `test -L` succeeds on
+`<feature-folder>/revisions` or on the ARD file itself, the copy has failed before it is made, its `<error>`
+`<that name> is a symbolic link, and git keeps a link and never what it points to: put the folder or the file
+itself in its place` — looked for once *Start fresh* is chosen, and again right before each copy. Where a
+copy fails, the run stops before writing anything: `CREATE_ARD_ARCHIVE_FAILED: could not archive <the ARD
+file> to <archive path> (<error>). This folder's ARD was not touched — /create-ard never starts fresh over an
+ARD it has not kept. Make revisions/ writable, then re-run '<the command as typed>'.` A refine edits the ARD
+in place, and archives nothing. No command reads an archive as an ARD.
+
 ## Superseding a decision
 
 - **A refine never changes what an existing `[AD#N]` requires** — nor does starting fresh over an ARD already on the specs repo's default branch, the only place downstream commands read one from. `design.md`, deviation records (`ard-resolution.md`), Epic drafts and readiness verdicts cite a decision by its ID, and a Rule rewritten in place silently changes what each of those citations means. A changed decision is a new `[AD#M]`; the old one keeps its heading, ID and text and gains `**Superseded by:** [AD#M] — <why>`. Wording that leaves the Rule's meaning unchanged is not a change, and it does so only where the new Rule allows and forbids exactly what the old one did, and the new Binds constrains exactly what the old one did. A requirement added to the ones a decision names, its Rule covering it already, changes neither.

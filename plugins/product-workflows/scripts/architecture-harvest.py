@@ -268,7 +268,7 @@ def in_class(name):
 BRANCH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*")  # read-only-repos's safe class
 OUTSIDE = "whose name is outside the safe class"
 SEEN_RE = re.compile(r"[ '!#%&(),=?~]")  # what an honest file's name holds beside the class
-HIDDEN_RE = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")  # letters and marks nobody sees
+HIDDEN_RE = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2d7f\u3164\ufe00-\ufe0f\uffa0\U0001107f\U00013441\U00013442\U00016fe4\U0001bc9d\U000e0100-\U000e01ef]")  # letters and marks nobody sees
 
 
 def fit(name):
@@ -1951,6 +1951,7 @@ def selftest():
     for name, want in (("docs/adr/0001-a.md", None), ("Gr\u00f6\u00dfe-1", None), ("Gro\u0308\u00dfe", None), ("\u51b3\u5b9a", None), ("", None), ("a/b/", None), (".github/workflows/ci.yml", None), ("d/@scope/b+c", None), ("+page.ts", None)) + tuple(
             (n, '"%s"' % n) for n in ("standards/data model.md", ".x/@my app/b", "0009 - don't (yet), 50% = ok?.md")) + (
             ("a/-x", hid % " in a/"), ("a/../b", hid % " in a/"), ("a:b", hid % ""), ("a/x\ny/z", hid % " in a/"), ("a [b]", hid % ""), ("a`b", hid % ""), ("a $(b)", hid % ""), ("a \u3164b", hid % ""), ("a\ufe0f", hid % ""),
+            *(("a%sb" % c, hid % "") for c in "\u2d7f\U0001107f\U00013441\U00013442\U00016fe4\U0001bc9d"),
             ("a\U000e0141", hid % ""), ("a\u200bb", hid % ""), ("a\u202eb", hid % ""), ('a "b"', hid % ""), ("a\u00a0b", hid % "")):
         check(shown(name) == (name if want is None else want), "shown(%r): %r" % (name, shown(name)))
     check([a_folder("a b"), an_id("a b"), a_word("a b"), a_branch("a b"), a_folder("a/b"), an_id("AD-1"), a_branch("kb/x"), a_branch("")] == ["a folder whose name is outside the safe class", "an id outside the safe class",

@@ -48,6 +48,14 @@ If none exists yet, tell the user which path you would create — default
 `<repo-root>/.prose-style/rules/` — and ask for confirmation before creating it. Do not
 create a directory tree unasked. Under `--dry-run`, name the path and go on, asking nothing.
 
+**Where the second is taken and `.prose-style`, or `rules` in it, is a symbolic link** — `test -L` succeeds
+on `'<repo-root>/.prose-style'` or on `'<repo-root>/.prose-style/rules'`, whether or not anything stands
+behind it — say where it leads, as
+`python3 -I -X utf8 -c 'import os, sys; print(ascii(os.path.realpath(sys.argv[1])))' '<repo-root>/.prose-style/rules'`
+prints, before anything there is read or written, since whoever can commit to the repository chose that
+place. Then ask, `choices: ["Stop (Recommended)", "Go on — the link is mine"]`. *Stop* ends the run with
+nothing read there and nothing written. Under `--dry-run`, say where it leads and end the run, asking nothing.
+
 **The shipped baseline at `<baseline>` is never a write target.**
 It is the vendor-neutral fallback, it is reinstalled with the plugin, and anything
 written there is lost on the next update. Refuse a `--rules` path that resolves inside
@@ -109,7 +117,7 @@ Multiple `sources` entries are read in order and merged; a later entry wins on c
 - **web** — fetch each URL with `WebFetch`, asking for every rule and example on the page, word for
   word. Where the result says that the page goes on, fetch it again with the `offset` it gives, until
   the page ends. A URL that fails is reported and skipped; it never aborts the run.
-- **git** — clone into a temporary directory, or `git -C <clone> pull --ff-only` if it
+- **git** — clone into a temporary directory, or `git -C '<clone>' pull --ff-only` if it
   is already there, then read from `path`. Never write into the source repository.
 - **local** — read the directory or file directly. Read-only; never modify the source.
 

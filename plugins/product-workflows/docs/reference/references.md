@@ -1,6 +1,6 @@
 # References reference
 
-`product-workflows` bundles 13 files under `references/`, all top-level markdown, no bundled subtrees. This page enumerates every one, grouped by concern below.
+`product-workflows` bundles 15 files under `references/`, all top-level markdown, no bundled subtrees. This page enumerates every one, grouped by concern below.
 
 The shared corpus every plugin in this family reads — the addressing grammar, the git and phase-handoff entry points, model routing, escalation and triage, cost/feedback/follow-up emission, the grounding and grilling conventions, and the PRD format — ships in the companion `workflows-core` plugin and is enumerated on its own references page; a command here reaches it through that plugin's loader skill rather than by path. Some of those references load by part, as that page says: where a command here cites one rule of such a reference, it loads only the part holding that rule, and it loads the whole reference where it cites no particular rule or asks for all of it. What is listed here is what `product-workflows` itself carries.
 
@@ -18,17 +18,19 @@ The canonical structure each BRD-route artifact is authored and reviewed against
 
 ## Shared by both routes
 
-The one rule the BRD route and the idea ladder both execute.
+The rules the BRD route and the idea ladder both execute.
 
 - `linked-sources.md` — how a markdown document's links are found, resolved and walked, once for `/brd-intake` and `/idea`: the four link forms (the `[[wikilink]]` among them), the vault-aware resolution that reports an ambiguous wikilink rather than guessing between two files, the read-only breadth-first walk and the record it produces, and the rule that a file is taken only where a chain of taken markdown reaches it.
+- `waiting-versions.md` — the look `/create-prd` on a slice, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` and `/epics` make for a newer version of a document they build on that waits on a branch no merge has carried: when each asks `origin`, which documents and branches each looks at, the question, and what *Stop* and *Go on without it* do. `scripts/waiting-versions.py` makes the look.
+- `branch-copies.md` — what `/create-prd`, `/create-ard` and `/specify` do where they would write a folder's first document and another branch holds one: the look, the stop, and its way on for a finished copy, an unfinished one, and one on a branch cut before the folder was renamed. `scripts/branch-copies.py` finds the copies and says which are finished.
 
 ## PRD-ladder formats
 
 The canonical structure each artifact of the idea → PRD → ARD → specification ladder is authored and reviewed against.
 
 - `idea-format.md` — canonical structure and per-section rules for a refined idea brief; `/idea` is the only author and cites it directly, while `/create-prd` consumes the resulting artifact without citing this format doc. It also owns the *Vendored sources* rules `/idea` Phase 4.5 executes: text and markdown sources copied into the folder's reserved `attachments/`, read images into `design/idea-sources/`, the `_NN` collision suffix that is never compounded, and the rule that a link in the brief is repointed only where the target was actually copied. `/brd-intake` Phase 2 is its second consumer: it executes the collision rule's rules 1–3, by number, for the files a BRD links from outside its own folder, and never rule 4, which would overwrite a copy. The index that frame set must carry is **not** this file's — the grounding-format reference in `workflows-core` requires it and sets its format, and this file states only what `/idea` contributes to a row.
-- `ard-format.md` — canonical structure and rules for an Architecture Requirements/Decision Document — **ard.md**, or **ard-\<area\>.md** for an area-scoped one — plus its `kind:`/`key:` frontmatter; `ard-reviewer` reviews against it and `dev-workflows:ready` reads its `grounded_repos:` frontmatter. At PRD level it also carries `components:` — the components the PRD touches — and, with two or more code components, a `## Contracts` section fixing the interfaces between them, which `/epics`, `/specify`, `/design`, `/ready` and `/implement` read.
-- `specification-format.md` — canonical structure and per-stage rules for a product specification — **specification.md** — plus its `kind:`/`key:` frontmatter; `/specify` authors against it, `/update-spec` revises a merged one against it, and `spec-reviewer` reviews against it; it also holds the lineage record's place in the frontmatter and the legacy `inputs_at` field, the superseded and withdrawn markers, the live-items rule and the archive rule. An embedded snapshot, not a net-new format.
+- `ard-format.md` — canonical structure and rules for an Architecture Requirements/Decision Document — **ard.md**, or **ard-\<area\>.md** for an area-scoped one — plus its `kind:`/`key:` frontmatter; `ard-reviewer` reviews against it and `dev-workflows:ready` reads its `grounded_repos:` frontmatter. It also holds the rule by which a fresh start keeps a copy of the ARD it writes over. At PRD level it also carries `components:` — the components the PRD touches — and, with two or more code components, a `## Contracts` section fixing the interfaces between them, which `/epics`, `/specify`, `/design`, `/ready` and `/implement` read.
+- `specification-format.md` — canonical structure and per-stage rules for a product specification — **specification.md** — plus its `kind:`/`key:` frontmatter; `/specify` authors against it, `/update-spec` revises a merged one against it, and `spec-reviewer` reviews against it; it also holds the lineage record's place in the frontmatter and the legacy `inputs_at` field, the superseded and withdrawn markers, the live-items rule, what an Epic's specification owes the requirements the Epic covers, and the archive rule. An embedded snapshot, not a net-new format.
 
 ## A command's own phase
 

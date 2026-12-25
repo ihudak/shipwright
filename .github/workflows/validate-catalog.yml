@@ -35,7 +35,7 @@ name: Validate plugin catalog
 # gate that has stopped being able to fail must turn the build red, not green.
 #
 # It also runs scripts/mermaid/check-mermaid.mjs, which finds every ```mermaid block in
-# every tracked markdown file with a real CommonMark lexer and parses it with mermaid's
+# every markdown file of the repository with a real CommonMark lexer and parses it with mermaid's
 # own parser. GitHub draws those fences as diagrams and shows "Unable to render rich
 # display" where one does not parse, and nothing else here parsed mermaid (check-docs.sh
 # check 15 reads diagrams only for which commands they name) -- so
@@ -284,6 +284,20 @@ jobs:
         # answer standing on a decision that was reopened. Fixtures are built at run time.
         run: python3 plugins/product-workflows/scripts/question-registry.py --selftest
 
+      - name: Self-test the waiting-versions script
+        # waiting-versions.py finds the branches on which a newer version of a document waits, for the commands that
+        # build on it. Its failure modes are silent: a PRD written without the customer's last review, or a question
+        # about a branch that merged long ago. Its cases merge by squash, rebase, merge commit and fast-forward, write
+        # over what landed, and read a shallow clone.
+        run: python3 plugins/product-workflows/scripts/waiting-versions.py --selftest
+
+      - name: Self-test the branch-copies script
+        # branch-copies.py finds the branches that hold a folder's first PRD, ARD or specification, for the commands
+        # that would write one. Its failure modes are silent: a second document that conflicts with the first, or a
+        # draft that is merged and then binds as if it were finished. Its cases rename the folder after the branch was
+        # cut, merge by squash, merge commit and fast-forward, and read a shallow and a treeless clone.
+        run: python3 plugins/product-workflows/scripts/branch-copies.py --selftest
+
       - name: Self-test the bundle scanner
         # /product-workflows:brd-package runs its plugin-free scan (tokens), its citation check
         # (citations) and its set-resolution check (sets) with it. Their failure modes are silent: a
@@ -313,6 +327,20 @@ jobs:
         # the design. Its failure modes are silent: ACME-1-020 taken for ACME-1-02, a file both
         # designs change that neither run shows, or a branch's stale copy read as news.
         run: python3 plugins/workflows-core/scripts/sibling-epics.py --selftest
+
+      - name: Self-test the pictures of a frame set
+        # It says which pictures of an indexed frame set the default branch lacks, for the handoff,
+        # and which were exported again since their descriptions were written. Its failure modes are
+        # silent: a picture nobody else gets, an ignored or an oversized one committed, or an old
+        # description kept under a new picture. Fixtures are built at run time.
+        run: python3 plugins/workflows-core/scripts/frame-pictures.py --selftest
+
+      - name: Self-test the open copies of a document
+        # The /prompt commands ask it, before an edit, whether the copy that stands here is the one whose
+        # pull request is open. Its failure modes are silent: a correction made on an older copy, a branch
+        # that merged by a squash read as open, or a stop whose commands lead back to the same stop.
+        # Repositories are built at run time, and the commands it prints are run in them.
+        run: python3 plugins/workflows-core/scripts/open-copies.py --selftest
 
       - name: Self-test the word on missing skill descriptions
         # It reads, at the end of a turn, the list of skills Claude Code gave the model, and tells the
@@ -445,10 +473,11 @@ jobs:
         # this machine has a locale for.
         run: python3 scripts/check-inline-python.py --selftest
 
-      - name: No inline Python program a plugin's text runs can import from the working folder, and each shipped script reads its arguments as UTF-8
+      - name: No inline Python program a plugin's text runs can import from the working folder, each shipped script reads its arguments as UTF-8, and no path or search word in a command stands between double quotes
         # The step above that runs every hook sees the hooks alone; this reads every place a program can
         # stand: commands, agents, references, skills and docs, and the hooks' text again. And it fails a
-        # script that lacks the block, which decodes an argument by the locale's codec.
+        # script that lacks the block, which decodes an argument by the locale's codec, and a markdown that
+        # shows a path or a search word in a command between double quotes, where a shell runs what the name holds.
         run: python3 scripts/check-inline-python.py --root .
 
       - name: Self-test the commands that read origin's URL

@@ -5,6 +5,55 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.66.6] — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about, and the second line here needs it. Not run live.
+
+### Security
+
+- **`/document` offers a pull request's text only from the draft itself, never through a symbolic link** (since 1.39.6 in this form). Nothing to do, unless you ran the printed `gh pr create` line and the pull request's text was not yours.
+- **A docs profile that is a symbolic link, or lies in a linked `.dev-workflows/`, is neither read nor rewritten.** The run stops and names it. The rewriting came with `workflows-core` 1.108.0. It was read through a link in every release. Nothing to do, unless `ls -ld .dev-workflows .dev-workflows/docs-profile.yml` in a documentation repository shows a line that opens with `l` for a link you did not make.
+- `/docs-init` stops with `DOCS_INIT_WRITE_LINK` before it cuts its branch where a path of its scaffold is a link (since 1.2.0).
+
+### Fixed
+
+- `/document` and `/release-notes` stop on a `prd.md` that is a symbolic link, in a specs folder that is a git repository, and say what to do. They said that the file had been removed, and gave a command that brought the link back (since 1.56.9).
+- The searches that check a page's claims find a label that holds brackets, such as `Save (beta)`. It read as missing from the code that holds it.
+- `/docs-audit`, `/docs-write`, `/docs-verify` and `/docs-capture` bring no tags in from a repository they only read.
+- Where the fixer refuses its input, `/document` puts each open finding to you, with the reason. It had no step for that.
+- The checks around a run are faster in a tree with many new files.
+- `claim-reader`'s description is quoted: a strict YAML reader refused the file.
+
+## [1.66.5] — 2026-12-25
+
+With `workflows-core` 1.157.0; nothing breaks where one side lags. Not run live.
+
+### Fixed
+
+- On a read-only mount of a specs repository that has an `origin`, the branch the mount stands on is no longer read as the default one where the clone records none and holds no `main` or `master`. The run says so, names the command that records the branch, and reads no document at a default branch it does not know (`backlog-run.md` §8). `/docs-audit`'s stop there names that command too.
+
+## [1.66.4] — 2026-12-25
+
+With `workflows-core` 1.156.0; nothing breaks where one side lags. Not run live.
+
+### Fixed
+
+- **`/document` says in its plan that the pull request of your earlier run on the same key is still open**, and that this run does not go on from it. At its end it says whether the new pages replace the earlier ones, and only then names that pull request as the one to close. Somebody else's work on the same key is named and left alone. Before, two pull requests for the same pages could stand side by side with no word on it.
+- The title of the pull request draft is the commit's subject word for word, so a later run knows it as yours.
+- Where a document waits to be merged, `/document` and `/release-notes` say that running its command again does not land it. They said that it writes a second one.
+- The maintenance agent is told where the plugin is.
+
+## [1.66.3] — 2026-12-25
+
+**A security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what the release is about and how to look in a repository for the names it concerns. None of it has been run live.
+
+### Security
+
+- **SECURITY: a page's name no longer runs as part of a command** in the style check of a documentation page, nor where `/document` lists the pages it changed. **Exposed:** whoever ran a command that checks or changes a page of a documentation repository somebody else can commit to: the style check in every release of this plugin, and in `dev-workflows` from 1.1.0 (10 May 2026); the list since 1.13.1 (8 October 2026). Since 1.62.0 (24 December 2026) both were told in words to quote such a name, while these lines still showed it bare. **What to do now:** update, and look for such names in the documentation repository.
+- **SECURITY: `/document` no longer runs what the name of your working repository's folder holds**, where a shell reads that name as more than a name. **Exposed:** whoever ran it from such a folder, since 1.33.0 (4 November 2026). Updating is all there is to do, unless you have such a folder: then read what its name holds, since it can have run with your rights.
+- Every other path in this plugin's commands stands in single quotes too. Those names were checked before.
+- **`/docs-profile` records no command that names a path of other than plain characters.** A profile's commands are run as they are recorded. It names the path in its summary instead. **What to do now:** read the commands in `.dev-workflows/docs-profile.yml` where somebody else can commit to that repository, and run the command again to have an older profile written by this rule.
+
 ## [1.66.2] — 2026-12-25
 
 Known defects, batch K9, with `workflows-core` 1.155.0; nothing breaks where one side lags. Not run live.

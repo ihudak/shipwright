@@ -5,6 +5,37 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.9] — 2026-12-25
+
+**Goes with a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about; this plugin holds no part of it. Not run live.
+
+### Fixed
+
+- **The scan says how many team decisions it could not read**, and names them, under its triage table and in its report. One of them may prevent a weakness that the table shows as open.
+- A folder name that two folders bear stops the run and names both. It was called no key.
+- A run can be resumed in a tree that holds a file name in an old encoding.
+
+## [0.15.8] — 2026-12-25
+
+With `workflows-core` 1.156.0; nothing breaks where one side lags. Not run live.
+
+### Fixed
+
+- Where a document waits to be merged, `/scan` says that running its command again does not land it. It said that it writes a second one.
+- The maintenance agent is told where the plugin is.
+
+## [0.15.7] — 2026-12-25
+
+**A security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what the release is about and how to look in a repository for the names it concerns. None of it has been run live.
+
+### Security
+
+- **SECURITY: `/scan` shows the repository's path, and every path in the specs repository, in single quotes.** **Exposed:** whoever scanned a repository in a folder whose name holds a command, since 0.1.0 (17 October 2026); a clone does not get such a name by itself. Since 0.14.2 the command was told so in words, while its lines still showed the path bare. Updating is all there is to do, unless you have such a folder: then what stands in its name can have run with your rights, so read it.
+
+### Fixed
+
+- `/scan` works on a repository whose path holds a space.
+
 ## [0.15.6] — 2026-12-25
 
 **A security release: update all five plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.154.0 says in its changelog what the release is about and how to look for links in a repository. None of it has been run live.

@@ -3,14 +3,11 @@
 # `/fixture-keyed <address>`, its key test a deliberate superset of the key grammar, and
 # nothing on free text. Leading flags are skipped first, a bare --enforce-model together with
 # the token after it, so an address behind a run flag is read as one.
-command -v python3 >/dev/null 2>&1 || exit 0
-prompt=$(python3 -c "
-import sys, json
-try:
-    print(json.load(sys.stdin).get('prompt') or '')
-except Exception:
-    print('')
-" 2>/dev/null) || true
+# Read by the shell alone, where a shipped hook asks python3: the check sends {"prompt": "<text>"}
+# with nothing in it to unescape, and the selftest runs this hook eighteen times a case.
+IFS= read -r -d '' payload || true
+[[ "$payload" =~ ^\{\"prompt\":\ \"(.*)\"\}$ ]] || exit 0
+prompt="${BASH_REMATCH[1]}"
 [[ "$prompt" =~ ^/fixture-keyed([[:space:]]+|$) ]] || exit 0
 args="${prompt:${#BASH_REMATCH[0]}}"
 while :; do

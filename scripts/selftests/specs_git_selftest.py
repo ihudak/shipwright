@@ -887,6 +887,27 @@ def selftest(groups=None):
         with open(accented, "rb") as fh:
             check(got["_rc"] == 0 and b"FAKE0000" in fh.read() and r.git("status", "--porcelain") == "", "redact-url: --undo under an accented name (%r)" % got)
         cli("redact-url", "--session-file", held)
+        # a link in one repository to such a file of another: the file is left as it is
+        linked = os.path.join(tmp, "redact-session", "_session.md")
+        os.symlink(held, linked)
+        with open(held, "rb") as fh:
+            red = fh.read()
+        got = cli("redact-url", "--session-file", linked, "--undo")
+        with open(held, "rb") as fh:
+            kept = fh.read()
+        check(got["_rc"] == 0 and got["_raw"] == b"" and got["_err"] == "" and kept == red != head_bytes and os.path.islink(linked),
+              "redact-url: --undo passes over a session file that is a symbolic link (%r)" % got)
+        os.unlink(linked)
+        # and one that stands where HEAD holds the file itself is not replaced by HEAD's bytes
+        aside = os.path.join(tmp, "redact-session", "aside.md")
+        os.rename(held, aside)
+        os.symlink(aside, held)
+        got = cli("redact-url", "--session-file", held, "--undo")
+        with open(aside, "rb") as fh:
+            check(got["_rc"] == 0 and got["_raw"] == b"" and os.path.islink(held) and fh.read() == red,
+                  "redact-url: --undo passes over a session file that is a symbolic link, HEAD holding the file itself (%r)" % got)
+        os.unlink(held)
+        os.rename(aside, held)
         with open(held, "a", encoding="utf-8") as fh:
             fh.write("- stage: settled\n")
         with open(held, "rb") as fh:
@@ -946,6 +967,37 @@ def selftest(groups=None):
         check(one_not_run_line(got) and "could not be redacted" in got["_err"]
               and "FAKE" not in got["_raw"].decode() + got["_err"],
               "redact-url: --profile-file fails closed on a line naming origin it does not rewrite (%r)" % got)
+        # neither form reads or writes through a symbolic link: at the file, or, for a profile, at its folder; a link above
+        # the repository is the user's own
+        away = os.path.join(tmp, "redact-link", "away")
+        os.makedirs(os.path.join(tmp, "redact-link", "repo", ".dev-workflows"))
+        os.makedirs(away)
+        kept = "specs_origin: https://usr7:FAKE0000@h.example/x\norigin: https://usr7:FAKE0000@h.example/x\n"
+        for name in ("docs-profile.yml", "_session.md"):
+            with open(os.path.join(away, name), "w", encoding="utf-8") as fh:
+                fh.write(kept)
+        repo = os.path.join(tmp, "redact-link", "repo")
+        os.symlink(os.path.join(away, "docs-profile.yml"), os.path.join(repo, ".dev-workflows", "docs-profile.yml"))
+        os.symlink(os.path.join(away, "_session.md"), os.path.join(repo, "_session.md"))
+        os.symlink(away, os.path.join(repo, "linked"))
+        got = cli("redact-url", "--session-file", os.path.join(repo, "linked", "_session.md"))
+        with open(os.path.join(away, "_session.md"), encoding="utf-8") as fh:
+            check(got["_rc"] == 0 and "specs_origin: https://h.example/x\n" in fh.read(), "redact-url: a session file below a linked folder is read, its folder being the address's to test (%r)" % got)
+        with open(os.path.join(away, "_session.md"), "w", encoding="utf-8") as fh:
+            fh.write(kept)
+        for args in (("--profile-file", os.path.join(repo, ".dev-workflows", "docs-profile.yml")),
+                     ("--profile-file", os.path.join(repo, "linked", "docs-profile.yml")),
+                     ("--session-file", os.path.join(repo, "_session.md"))):
+            got = cli("redact-url", *args)
+            texts = [open(os.path.join(away, name), encoding="utf-8").read() for name in ("docs-profile.yml", "_session.md")]
+            check(one_not_run_line(got) and "could not be read" in got["_err"] and "symbolic link" in got["_err"] and texts == [kept] * 2
+                  and "FAKE" not in got["_raw"].decode() + got["_err"], "redact-url: nothing is read or written through a symbolic link (%r)" % got)
+        os.symlink(repo, os.path.join(tmp, "redact-link", "own"))
+        os.unlink(os.path.join(repo, ".dev-workflows", "docs-profile.yml"))
+        with open(os.path.join(repo, ".dev-workflows", "docs-profile.yml"), "w", encoding="utf-8") as fh:
+            fh.write("source_repos:\n  - origin: https://usr7:FAKE0000@h.example/x\n")
+        got = cli("redact-url", "--profile-file", os.path.join(tmp, "redact-link", "own", ".dev-workflows", "docs-profile.yml"))
+        check(got["_rc"] == 0 and got["_raw"] != b"", "redact-url: a repository reached through a link of the user's own is read (%r)" % got)
         # git's own lines, and a notice, quote a URL inside text: redact_text, and _first_line, which every line that
         # quotes git's first error line reads
         quoted = "fatal: unable to access 'https://x-access-token:FAKE0000@git.example.com/org/r.git/': 403"
@@ -1615,14 +1667,59 @@ def selftest(groups=None):
         check(got.get("print") == [pushed_session(tip[:7], 1, 1) + "; this run created local session/ab at " + main[:7]],
               "m_end_pushed: a session branch end's own commit created is appended as created (%r)" % got)
 
+        # m_folder_gone: a teammate renames a folder the session branch holds files in. The merge goes on, those files stay in
+        # the old folder, and each end names it -- never a folder whose own pull request is open.
+        for label, rel, text in (("a file in a subfolder", FEED + "x.md", "one\n"),
+                                 ("a file in the folder itself", "specifications/PRD-ACME-1-x/implementation.md",
+                                  "# Implementation\n\n## 2026-12-01 — /implement\n\none\n")):
+            r, env = mode_world("m-folder-gone-" + label.split()[-1])
+            r.write(rel, text)
+            end_of(env)
+            o = clone(r, "m-folder-gone-mate-" + label.split()[-1])
+            o.git("mv", "specifications/PRD-ACME-1-x", "specifications/PRD-ACME-1-y")
+            o.commit_all("rename")
+            o.git("push", "-q", "origin", "main")
+            run_start(env)
+            r.write("specifications/PRD-C-3-z/follow-ups.md", "- [ ] new\n")
+            for turn in ("first", "next"):
+                got = end_of(env)
+                said = got.get("print", [""])[-1]
+                check("; main holds no specifications/PRD-ACME-1-x any more, renamed or removed there, and session/ab still "
+                      "holds %s in it, so its pull request would bring the folder back" % rel in said
+                      and "PRD-C-3-z any more" not in said and "unsettled" not in said
+                      and sb.is_ancestor(r.path, "origin/main", S),
+                      "m_folder_gone: %s: the %s end names the folder, main merged in (%r)" % (label, turn, got))
+
+        # m_attributes: the user's own lines in info/attributes stay byte for byte, and one that is no UTF-8 stops nothing
+        r, env = mode_world("m-attributes")
+        info = os.path.join(r.path, r.git("rev-parse", "--git-path", "info/attributes"))
+        os.makedirs(os.path.dirname(info), exist_ok=True)
+        own = b"# caf\xe9\r\n*.bin binary\r\n"
+        with open(info, "wb") as fh:
+            fh.write(own)
+        r.write(RESUME, "r\n")
+        got = [end_of(env), end_of(env)][0]
+        with open(info, "rb") as fh:
+            now = fh.read()
+        check(got.get("sha7") and now.startswith(own) and now.count(b"# BEGIN workflows-core") == 1,
+              "m_attributes: another program's bytes in info/attributes (%r, %r)" % (got, now))
+
         # m_no_identity
         r, env = mode_world("m-no-identity", initials=None)
         r.write(RESUME, "r\n")
         got = end_of(env)
-        want = ("Specs repo: NOT COMMITTED — session-branch mode is on and no identity names its branch; set "
-                "GIT_USER_INITIALS (or git config user.initials), and the next run tries to commit these files")
-        check(got["_rc"] == 0 and got.get("row") == "no-identity" and got.get("print") == [want] and untracked(r, RESUME)
+        want = ("Specs repo: NOT COMMITTED — session-branch mode is on and %s; set GIT_USER_INITIALS (or git config "
+                "user.initials) to your initials, in lowercase letters, digits and -, a letter or digit first, and the next run "
+                "tries to commit these files")
+        check(got["_rc"] == 0 and got.get("row") == "no-identity" and got.get("print") == [want % "no identity names its branch"]
+              and untracked(r, RESUME)
               and not r.git("for-each-ref", "refs/heads/session"), "m_no_identity: end commits nothing (%r)" % got)
+        for told, how in (("the value of GIT_USER_INITIALS names no branch", dict(env, GIT_USER_INITIALS="AB")),
+                          ("the value of git config user.initials names no branch", env)):
+            r.git("config", "user.initials", "a.b")
+            got = end_of(how)
+            check(got.get("print") == [want % told], "m_no_identity: a value no branch can take is named (%r)" % got)
+        r.git("config", "--unset", "user.initials")
         r.git("switch", "-q", "-c", B)
         r.write("specifications/PRD-B-2-y/prd.md", "b\n")
         r.git("add", "specifications/PRD-B-2-y/prd.md")
@@ -1681,7 +1778,8 @@ def selftest(groups=None):
                       "committed until one is set.\n"
                       "Fix:\n"
                       "If ignored: the artifacts stay in your working tree, and the first run after you set "
-                      "GIT_USER_INITIALS, or git -C \"%s\" config user.initials, to your initials commits them, or says why it cannot." % path)
+                      "GIT_USER_INITIALS, or git -C \"%s\" config user.initials, to your initials, in lowercase letters, digits "
+                      "and -, a letter or digit first, commits them, or says why it cannot." % path)
 
         r, env = mode_world("m-g2")
         r.git("switch", "-q", "-c", "feature/x")
@@ -2125,10 +2223,10 @@ def selftest(groups=None):
         r.write(FEED + "e.md", "e\n")
         got = end_of(env)
         tip = ref(r, S) or ""
-        want = (pushed_session(tip[:7], 1, 2) + "; your local main still holds 1 commit(s) origin refused, whose files are "
-                "on session/ab now — to drop them, standing on main, run python3 \"%s\" --specs \"%s\" lift --branch "
-                "session/ab && git -C \"%s\" reset --keep origin/main && python3 \"%s\" --specs \"%s\" put-back --branch "
-                "session/ab --default-ref origin/main" % (SB, r.path, r.path, SB, r.path))
+        want = (pushed_session(tip[:7], 1, 2) + "; your local main still holds 1 commit(s) origin lacks (%s), whose files are "
+                "on session/ab now — to drop them, run python3 '%s' --specs '%s' drop-ahead --default main --branch "
+                "session/ab, which looks again before it moves main, and moves nothing where a change of theirs is not on "
+                "that branch" % (main[:7], SG_SCRIPT, r.path))
         check(got.get("print") == [want], "m_include_ahead: end's line names the stranded commit (%r)" % got)
 
         # m_mode_on: a default-branch push origin refused outside the mode turns the mode on, and says so
@@ -2217,12 +2315,12 @@ def selftest(groups=None):
                   "endings your checkout gives the file, the next run commits it, or says why it cannot, and an edit or removal of an entry the "
                   "branch your specs checkout stands on holds can then be made again; until then lift will not discard it, "
                   "so each move of the specs checkout is skipped"
-                + "; your local main still holds 2 commit(s) origin refused, whose files are on session/ab now — to drop "
-                  "them, standing on main, run python3 \"%s\" --specs \"/s\" lift --branch session/ab && git -C \"/s\" "
-                  "reset --keep origin/main && python3 \"%s\" --specs \"/s\" put-back --branch session/ab --default-ref "
-                  "origin/main" % (SB, SB))
-        got = _appends(lines, dict(base, created="1234567", sync=sync, unsettled=["x.md", "y.md"], stranded=2))
-        check(got == want, "m_canned: created, sync.conflict from each source, unsettled and stranded, in §6's order (%r)" % got)
+                + "; your local main still holds 2 commit(s) origin lacks (aaaaaaa, bbbbbbb), whose files are on session/ab "
+                  "now — to drop them, run python3 '%s' --specs '/it'\\''s' drop-ahead --default main --branch session/ab, "
+                  "which looks again before it moves main, and moves nothing where a change of theirs is not on that branch"
+                  % SG_SCRIPT)
+        got = _appends(lines, dict(base, specs="/it's", created="1234567", sync=sync, unsettled=["x.md", "y.md"], ahead=["a" * 40, "b" * 40]))
+        check(got == want.replace('"/s"', '"/it\'s"'), "m_canned: created, sync.conflict from each source, unsettled and ahead, in §6's order (%r)" % got)
         got = _appends(lines, dict(base, sync={"error": "merge-tree: boom"}))
         check(got == "; the merge of main into session/ab could not run (merge-tree: boom), and the next run tries again",
               "m_canned: sync.error (%r)" % got)
@@ -2825,8 +2923,8 @@ def selftest(groups=None):
         got = ph_pins(ph.replace(g1_words, "which it takes as part of that amendment"), addressing) if ph_pins else []
         check(ph.count(g1_words) == 1 and [f.split(":", 1)[0] for f in got] == ["rom.pass.amending-g1"],
               "l_ph_pins: a word of row B's G1 line changed fails rom.pass.amending-g1 alone (%r)" % got)
-        rm_b78 = "<remove it (rm -- \"<SPECS_PATH>\"/'<path>')"
-        got = ph_pins(ph.replace(rm_b78, "<remove it (rm -- \"<SPECS_PATH>/<path>\")"), addressing) if ph_pins else []
+        rm_b78 = "<remove it (git -C \"<SPECS_PATH>\" cat-file blob <blob>\\|cmp -s - \"<SPECS_PATH>\"/'<path>' && rm -- \"<SPECS_PATH>\"/'<path>')"
+        got = ph_pins(ph.replace(rm_b78, rm_b78.replace("rm -- \"<SPECS_PATH>\"/'<path>'", "rm -- \"<SPECS_PATH>/<path>\"")), addressing) if ph_pins else []
         check(ph.count(rm_b78) == 1 and [f.split(":", 1)[0] for f in got] == ["rom.untracked"],
               "l_ph_pins: row A's rm double-quoted again fails rom.untracked (%r)" % got)
         ph_t = getattr(lines, "PH_T", {})
@@ -2834,7 +2932,7 @@ def selftest(groups=None):
                   "rom.choice.repair.no-remote", "rom.choice.cancel", "rom.midrun", "rom.ignored", "rom.ignored.add",
                   "rom.ignored.commit", "rom.hidden", "rom.hidden.move", "rom.repair.move", "rom.repair.session-not-run", "rom.repair.moved",
                   "rom.stop.not-done.moved", "rom.started-none"]
-        ph_ids += ["rom.finding." + f for f in ("i", "g", "g.unread", "bprime.no-base", "bprime.first", "bprime.last",
+        ph_ids += ["rom.finding." + f for f in ("i", "g", "g.unread", "g.link", "bprime.no-base", "bprime.first", "bprime.last",
                                                 "cprime", "cdoubleprime", "cdoubleprime.diverged", "c", "c.misrooted",
                                                 "c.read-only", "c.refused", "c.pull", "d", "e", "e.unchecked")]
         missing = [i for i in ph_ids if i not in ph_t]
@@ -2850,6 +2948,36 @@ def selftest(groups=None):
             "apart.capped", "apart.dirty", "apart.cause", "apart.unread", "parted", "gone", "shallow")]
         missing = [i for i in bc_ids if i not in ph_t]
         check(not missing, "l_bc_ids: every line branch-check prints is a PH_T template (missing %r)" % missing)
+        # l_address_link: addressing.md's resolution program, taken out of the text and run on a tree of links: a search
+        # that finds no folder names the link that stands in its place, never one of a longer key's, a real folder wins,
+        # and a search reached through a link of the user's own answers as before
+        at = addressing.index("def linked(")
+        program = addressing[addressing.rindex("<<'EOF'\n", 0, at) + 8:addressing.index("\nEOF\n", at)]
+        top = os.path.join(tmp, "address-link")
+        tree = os.path.join(top, "specs", "specifications")
+        os.makedirs(os.path.join(tree, "PRD-K-2-real"))
+        os.makedirs(os.path.join(top, "away"))
+        for folder, key in ((os.path.join(tree, "PRD-K-2-real"), "K-2"), (os.path.join(top, "away"), "K-1")):
+            with open(os.path.join(folder, "prd.md"), "w", encoding="utf-8") as fh:
+                fh.write("---\nkind: prd\nkey: %s\n---\n" % key)
+        for name in ("PRD-K-1-shop", "PRD-K-2-other", "PRD-K-3-01-child", "K-4-2_old", "K-5_old", "PRD-K-6-a b"):
+            os.symlink(os.path.join(top, "away"), os.path.join(tree, name))
+        os.symlink(os.path.join(top, "nowhere"), os.path.join(tree, "PRD-K-7-gone"))
+        os.symlink(os.path.join(top, "specs"), os.path.join(top, "own"))
+        for mode, arg, specs, want in (
+                ("key", "K-1", "specs", "link: specifications/PRD-K-1-shop"), ("key", "K-2", "specs", "status: found"),
+                ("key", "K-3", "specs", "status: absent"), ("key", "K-3-01", "specs", "link: specifications/PRD-K-3-01-child"),
+                ("key", "K-4", "specs", "status: absent"), ("key", "K-4-2", "specs", "link: specifications/K-4-2_old"),
+                ("key", "K-5", "specs", "link: specifications/K-5_old"),
+                ("key", "K-6", "specs", "link: specifications/<a name outside the class>"),
+                ("key", "K-7", "specs", "link: specifications/PRD-K-7-gone"), ("key", "K-8", "specs", "status: absent"),
+                ("name", "PRD-K-1-shop", "specs", "link: specifications/PRD-K-1-shop"), ("name", "PRD-K-9-x", "specs", "status: absent"),
+                ("key", "K-2", "own", "status: found"), ("key", "K-8", "own", "status: absent")):
+            r = subprocess.run([sys.executable, "-I", "-X", "utf8", "-", os.path.join(top, specs), mode, arg] + [""] * (mode == "key"),
+                               input=program.encode("utf-8"), capture_output=True, cwd=top)
+            said = r.stdout.decode("utf-8", "replace").splitlines()
+            check(r.returncode == 0 and want in said and ("reason: link" in said) == want.startswith("link:"),
+                  "l_address_link: the search for %s from %s (%r, %r)" % (arg, specs, said, r.stderr[-200:]))
         # l_submodules: the one line on a submodule left behind stands in both references, word for word
         check(lines.T["pre.submodules"] in ph and lines.T["pre.submodules"] in srg,
               "l_submodules: phase-handoff §6.2 and specs-repo-git §3.4 hold the one line on a submodule left behind")
@@ -2861,7 +2989,7 @@ def selftest(groups=None):
                                         "default.removed.found", "none.unasked.found", "misrooted.create",
                                         "unread.found", "ignored.unread", "move.unread", "lift", "misrooted", "branch",
                                         "branch.also", "branch.mount", "branch.gone", "branch.gone.apart", "branch.gone.unnamed", "none", "none.unasked",
-                                        "none.no-origin", "unfetched", "unread", "started-none", "scan.unasked", "scan.unfetched")]
+                                        "none.no-origin", "unfetched", "unread", "started-none", "scan.unasked", "scan.unfetched", "link")]
         missing = [i for i in loc_ids if i not in ph_t]
         check(not missing and not [i for i in ph_t if i.startswith("loc.") and i not in loc_ids],
               "l_loc_ids: every line locate and ask-origin print is a PH_T template, and no other loc. one (missing %r)" % missing)
@@ -2902,7 +3030,7 @@ def selftest(groups=None):
         DOCDG1_OPTION = "Just write the files — I'll handle git (no command stops on this; what reads it reads your working copy)"
         # l_hand_ids: every line and option the scripted handoff's consent step and its act call print or present is a
         # PH_T template of the handoff's prefix, each one line, and consent_choices builds the four arrays from them
-        hand_ids = ["hand." + i for i in ("flags", "no-remote.none", "no-remote.unreachable", "no-remote.fetch-failed",
+        hand_ids = ["hand." + i for i in ("flags", "no-default", "gate.no-default", "no-remote.none", "no-remote.unreachable", "no-remote.fetch-failed",
                                           "no-remote.no-default", "no-remote.no-slug", "no-remote.not-github",
                                           "not-offered", "switch.move", "choice.go", "choice.gated-stopping",
                                           "choice.gated-fallback", "choice.advisory", "choice.unread",
@@ -2980,8 +3108,10 @@ def selftest(groups=None):
             "register-move.run", "register-move.remote", "why.failed.none",
             "why.later-refused", "why.moved-on", "why.failed", "why.stopped", "session.created", "session.conflict-default",
             "session.conflict-origin", "session.sync-error", "session.unsettled", "session.unsettled.close",
-            "session.stranded", "session.unsupported", "why.checkout-moved",
+            "session.ahead", "session.stays", "session.unsupported", "why.checkout-moved",
             "session.refused-remedy", "mode-on", "mode-on.no-identity", "declined")]
+        ids += ["drop." + d for d in ("done", "none", "refused", "put-back")] + ["drop.refused." + d for d in (
+            "not-standing", "detached", "not-session", "no-branch", "checked-out", "unheld", "unpreserved", "would-overwrite", "branch-moved")]
         ids += ["reason." + r for r in (
             "conflict", "register-rebuild", "register-rebuild.failed", "would-overwrite", "cannot-replay", "in-progress", "locked", "push-scope",
             "checked-out", "fetch-failed", "branch-moved", "cannot-move", "checkout-moved", "not-run", "timed-out",
@@ -3000,11 +3130,11 @@ def selftest(groups=None):
                 "root.left-behind", "root.left-behind.nested", "root.left-behind.dir", "root.left-behind.close", "env.changed"]
         missing = [i for i in ids if i not in T]
         check(not missing, "l_ids: every id the interface names is a template (missing %r)" % missing)
-        check(len(lines.ROWS) == 32 and lines.ROWS[0] == "pushed-plugin" and "in-progress" in lines.ROWS
+        check(len(lines.ROWS) == 33 and lines.ROWS[0] == "pushed-plugin" and "in-progress" in lines.ROWS
               and lines.ROWS[-9:] == ("misrooted", "superseded", "held", "held-stuck", "midrun-kept", "there", "here",
                                       "beside", "silent")
               and all(("row." + r in T) == (r != "silent") for r in lines.ROWS),
-              "l_ids: 32 rows in §6's order, each a row.<id> template but silent (%r)" % (lines.ROWS,))
+              "l_ids: 33 rows in §6's order, each a row.<id> template but silent (%r)" % (lines.ROWS,))
         check(all("\n" not in t for k, t in T.items() if k not in lines.BLOCKS),
               "l_ids: every template but the three blocks is one line")
         # The landing's refusal codes, read through globals() so that a missing constant fails its check rather than
@@ -4255,6 +4385,16 @@ def selftest(groups=None):
     RESUME = "specifications/PRD-ACME-1-x/dev-workflows/resume.md"
     PLUGIN = "prd/ACME-1-x"
 
+    def blob_of(text):
+        """The id git gives a file that holds <text>."""
+        data = text.encode() if isinstance(text, str) else text
+        return sb.hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+    def blob_at(specs, path):
+        """blob_of the file at <path> under <specs>."""
+        with open(os.path.join(specs, path), "rb") as fh:
+            return blob_of(fh.read())
+
     @contextlib.contextmanager
     def in_env(env):
         keep = {k: os.environ.get(k) for k in env}
@@ -4401,13 +4541,15 @@ def selftest(groups=None):
         def refused_tail(branch, specs, record_text, clear, day):
             return ("to land the commits on local %s, put them on a branch of their own and open a pull request from it, "
                     "then move local %s back to origin's — one line, whose reset runs only once that branch is made and "
-                    "pushed: git -C \"%s\" branch --no-track session-files-%s refs/heads/%s && git -C \"%s\" push -u origin "
-                    "session-files-%s && git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep origin/%s; "
+                    "pushed, and holds every commit %s has by then: git -C \"%s\" branch --no-track session-files-%s refs/heads/%s && git "
+                    "-C \"%s\" push -u origin session-files-%s && git -C \"%s\" merge-base --is-ancestor refs/heads/%s "
+                    "refs/heads/session-files-%s && git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep origin/%s; "
                     "where git refuses the switch or the reset, a change in the working tree being in its way, the commits "
-                    "are on session-files-%s already: clear the way, then run git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" "
-                    "reset --keep origin/%s on its own, not the whole line again; once origin takes pushes to %s again, %s"
-                    % (branch, branch, specs, day, branch, specs, day, specs, branch, specs, branch, day, specs, branch,
-                       specs, branch, branch, clear))
+                    "are on session-files-%s already, so never run the whole line again: clear the way and run what follows the "
+                    "push on its own; where that stops without a word, %s has a commit since that session-files-%s lacks, and the "
+                    "next line a run prints here names a branch for it; once origin takes pushes to %s again, %s"
+                    % (branch, branch, branch, specs, day, branch, specs, day, specs, branch, day, specs, branch, specs, branch,
+                       day, branch, day, branch, clear))
 
         def appended(paths_text):
             return "; the deliverable at %s remains uncommitted, as you asked" % paths_text
@@ -4524,7 +4666,8 @@ def selftest(groups=None):
         got = run_end(env, "/create-ard")
         want = ("Specs repo: committed %s (1 file) on main — not pushed: origin has no main any more, so it was renamed or "
                 "deleted there, and this step does not recreate it; the commit stays on local main; if origin renamed it, "
-                "git -C \"%s\" remote set-head origin --auto names the new one" % (head(r)[:7], r.path))
+                "git -C '%s' fetch origin '+refs/heads/*:refs/remotes/origin/*' && git -C '%s' remote set-head origin --auto "
+                "names the new one" % (head(r)[:7], r.path, r.path))
         check(got.get("row") == "remote-deleted" and got.get("print") == [want] and on_origin(r) is None,
               "e_remote_deleted: the default branch's form, with its set-head tail (%r)" % got)
 
@@ -4652,7 +4795,7 @@ def selftest(groups=None):
 
         def chain():
             got = _row_line(lines, "push-refused", nf)
-            m = re.search(r" pushed: (git -C .*? reset --keep origin/\S+?); where git refuses", got)
+            m = re.search(r" has by then: (git -C .*? reset --keep origin/\S+?); where git refuses", got)
             return (m.group(1) if m else None), got
 
         c1, got = chain()
@@ -4678,8 +4821,9 @@ def selftest(groups=None):
 
         # e_refused_clause: where git refuses the switch -- a file in the working tree in its way -- the chain stops
         # there, the commits on the session-files branch, local and on origin, and still on PLUGIN; pasted again it
-        # stops at its branch, whose name is taken. Its last two steps, which the line names on their own, run once the
-        # way is clear, move PLUGIN back to origin's, on PLUGIN.
+        # stops at its branch, whose name is taken. What follows its push, which the line has run on its own once the way
+        # is clear, moves PLUGIN back to origin's, on PLUGIN -- save where a run has committed on PLUGIN since, whose
+        # commit no other branch holds.
         r, env = plugin_world("e-refused-clause")
         r.write("specifications/PRD-ACME-1-x/a.md", "a\n")
         tip = r.commit_all("ACME-1 a")
@@ -4690,8 +4834,7 @@ def selftest(groups=None):
         nf = dict(nf, specs=r.path)
         c1, got = chain()
         name1 = re.search(r" push -u origin (session-files-\S+) && ", c1 or "")
-        m = re.search(r"clear the way, then run (git -C .*? reset --keep origin/\S+) on its own, not the whole line again",
-                      got)
+        own = (c1 or "").partition(" push -u origin %s && " % (name1.group(1) if name1 else ""))[2]
         rc1 = shell(c1, env)["_rc"] if c1 else None
         rc2 = shell(c1, env)["_rc"] if c1 else None
         check(c1 is not None and name1 is not None and rc1 != 0 and rc2 != 0 and r.git("rev-parse", PLUGIN) == tip
@@ -4700,11 +4843,20 @@ def selftest(groups=None):
               "e_refused_clause: a switch git refuses stops the line there, the commits on the session-files branch and "
               "still on the branch, and pasted again it stops at its branch (%r, rc %r, %r)" % (got, rc1, rc2))
         os.remove(os.path.join(r.path, "specifications/PRD-ACME-1-x/a.md"))
-        rc3 = shell(m.group(1), env)["_rc"] if m else None
-        check(m is not None and m.group(1) == 'git -C "%s" switch --no-overwrite-ignore %s && git -C "%s" reset --keep origin/%s'
-              % (r.path, PLUGIN, r.path, PLUGIN) and rc3 == 0 and r.git("rev-parse", PLUGIN) == on_origin(r, PLUGIN) != tip
+        r.git("switch", "-q", PLUGIN)
+        r.write("specifications/PRD-ACME-1-x/later.md", "later\n")
+        since = r.commit_all("ACME-1 a commit since")
+        rc3 = shell(own, env)["_rc"] if own else None
+        check("clear the way and run what follows the push on its own" in got and rc3 == 1 and r.git("rev-parse", PLUGIN) == since,
+              "e_refused_since: what follows the push drops no commit made since it (%r, rc %r)" % (own, rc3))
+        r.git("reset", "-q", "--hard", tip)
+        r.git("switch", "-q", "main")
+        rc3 = shell(own, env)["_rc"] if own else None
+        check(own == 'git -C "%s" merge-base --is-ancestor refs/heads/%s refs/heads/%s && git -C "%s" switch --no-overwrite-ignore '
+              '%s && git -C "%s" reset --keep origin/%s' % (r.path, PLUGIN, name1.group(1), r.path, PLUGIN, r.path, PLUGIN)
+              and rc3 == 0 and r.git("rev-parse", PLUGIN) == on_origin(r, PLUGIN) != tip
               and r.git("symbolic-ref", "--short", "HEAD") == PLUGIN,
-              "e_refused_clause: its last two steps, run on their own once the way is clear, move the branch back to "
+              "e_refused_clause: what follows the push, run on its own once the way is clear, moves the branch back to "
               "origin's (%r, rc %r)" % (got, rc3))
 
         # e_refused_elsewhere: where another worktree has PLUGIN checked out and the checkout at SPECS_PATH does not
@@ -4728,7 +4880,7 @@ def selftest(groups=None):
                   if x.startswith("worktree ") and os.path.realpath(x[len("worktree "):]) == os.path.realpath(wt)]
         q = shlex.quote(listed[0]) if listed else None
         got = _row_line(lines, "push-refused", nf)
-        m = re.search(r" pushed: (git -C .*? reset --keep origin/\S+?); another worktree", got)
+        m = re.search(r" has by then: (git -C .*? reset --keep origin/\S+?); another worktree", got)
         name = re.search(r" push -u origin (session-files-\S+) && ", got)
         rc = shell(m.group(1), env)["_rc"] if m else None
         w = Repo(wt)
@@ -4756,7 +4908,7 @@ def selftest(groups=None):
         r.git("worktree", "add", "-q", wt, PLUGIN)
         nf = dict(nf, specs=r.path)
         got = _row_line(lines, "push-refused", nf)
-        m = re.search(r" pushed: (git -C .*? reset --keep origin/\S+?); another worktree", got)
+        m = re.search(r" has by then: (git -C .*? reset --keep origin/\S+?); another worktree", got)
         name = re.search(r" push -u origin (session-files-\S+) && ", got)
         w = Repo(wt)
         w.git("switch", "-q", "-c", "notes")
@@ -5718,6 +5870,70 @@ def selftest(groups=None):
         r.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/renamed")
         check(resolve_default(r.path, False)["default"] == "main",
               "e_resolve_default: origin/HEAD naming a ref that does not exist falls back")
+
+        # e_resolve_asked: a clone that records no default branch asks origin, and never takes the branch it stands on
+        def asked(path, fetch=True):
+            calls, found = [], {}
+            return resolve_default(path, fetch, calls, found), len(calls), found.get("renamed")
+
+        w, wenv = world(tmp, "e-asked")
+        w.git("switch", "-q", "-c", "prd/ACME-1-x")
+        w.write("specifications/PRD-ACME-1-x/ard.md", "x\n")
+        w.commit_all("ACME-1 Add the ARD")
+        w.git("push", "-q", "origin", "prd/ACME-1-x")
+
+        def cut(name, *args):
+            path = os.path.join(tmp, name)
+            subprocess.run(["git", "clone", "-q", *args, "file://" + w.bare, path], check=True, stderr=subprocess.DEVNULL)
+            return Repo(path)
+        main = {"default": "main", "default_ref": "origin/main", "remote": "origin", "offline": False}
+        unknown = {"default": None, "default_ref": None, "remote": "origin", "offline": False}
+        shallow = cut("e-asked-shallow", "--depth", "1", "--branch", "prd/ACME-1-x")
+        check(asked(shallow.path, False)[0] == unknown, "e_resolve_asked: not asked, a clone of one branch knows no default "
+              "branch (%r)" % (asked(shallow.path, False),))
+        got = asked(shallow.path)
+        check(got == (main, 2, None) and shallow.git("rev-parse", "-q", "--verify", "origin/main", check=False) == w.git("rev-parse", "main"),
+              "e_resolve_asked: a clone of one branch asks origin, and fetches what it names (%r)" % (got,))
+        check(asked(shallow.path) == (main, 1, None), "e_resolve_asked: with nothing moved, one connection (%r)" % (asked(shallow.path),))
+        check(asked(cut("e-asked-full").path) == (main, 1, None), "e_resolve_asked: an ordinary clone asks nothing, and fetches")
+        away = cut("e-asked-away", "--depth", "1", "--branch", "prd/ACME-1-x")
+        away.git("remote", "set-url", "origin", os.path.join(tmp, "e-asked-nowhere.git"))
+        check(asked(away.path) == (dict(unknown, offline=True), 1, None),
+              "e_resolve_asked: origin silent: no default branch, and no second call (%r)" % (asked(away.path),))
+        away.git("branch", "main", "HEAD")
+        check(asked(away.path) == (dict(main, offline=True), 1, None), "e_resolve_asked: origin silent, main here (%r)" % (asked(away.path),))
+        # ... after a rename there, the clone's own record is passed over
+        kept = cut("e-asked-renamed")
+        origin = Repo(w.bare)
+        origin.git("branch", "-m", "main", "trunk")
+        got = asked(kept.path)
+        check(got == (dict(main, default="trunk", default_ref="origin/trunk"), 3, "main"),
+              "e_resolve_asked: origin renamed its default branch (%r)" % (got,))
+        # ... a plugin branch is never taken for it, whether origin's HEAD or the clone's own record names it
+        origin.git("symbolic-ref", "HEAD", "refs/heads/prd/ACME-1-x")
+        for name, args in (("full", ()), ("single", ("--single-branch",))):
+            got, said = cut("e-asked-plugin-" + name, *args), {}
+            check(resolve_default(got.path, True, None, said) == unknown and said == {"refused": False, "passed": True, "renamed": None},
+                  "e_resolve_asked: a plugin branch as origin's default, %s (%r)" % (name, said))
+        by, _ = world(tmp, "e-asked-beside")
+        by.git("push", "-q", "origin", "main:prd/B-2-y")
+        Repo(by.bare).git("symbolic-ref", "HEAD", "refs/heads/prd/B-2-y")
+        check(asked(by.path) == (main, 1, None), "e_resolve_asked: main beside a plugin branch as origin's default, nothing "
+              "moved: one connection (%r)" % (asked(by.path),))
+        # ... a HEAD that names no branch there names none here; an origin with no branch leaves the one HEAD stands on
+        origin.git("symbolic-ref", "HEAD", "refs/heads/nope")
+        check(asked(cut("e-asked-dangling", "--branch", "trunk").path) == (unknown, 1, None),
+              "e_resolve_asked: origin's HEAD names no branch")
+        bare = os.path.join(tmp, "e-asked-empty.git")
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", bare], check=True)
+        fresh = new_repo(tmp, "e-asked-fresh")
+        fresh.git("branch", "-m", "main", "work")
+        fresh.git("remote", "add", "origin", bare)
+        check(asked(fresh.path)[0]["default"] == "work" and asked(fresh.path, False)[0] == unknown,
+              "e_resolve_asked: an origin with no branch: the one HEAD stands on, where origin said so (%r)" % (asked(fresh.path),))
+        unborn = os.path.join(tmp, "e-asked-unborn")
+        subprocess.run(["git", "clone", "-q", bare, unborn], check=True, stderr=subprocess.DEVNULL)
+        check(asked(unborn, False)[0]["default"] == "main", "e_resolve_asked: a clone with no commit: the branch HEAD names")
         # e_resolve_taken: a tag, or a local branch, itself named origin/main is what git reads that short name as, so the
         # ref is given in full, and what asks whether it is origin's main says yes
         for kind in ("tag", "branch"):
@@ -5803,14 +6019,19 @@ def selftest(groups=None):
         u.git("branch", bad)
         u.git("push", "-q", "origin", bad)
         u.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/" + bad)
-        check(resolve_default(u.path, True) == {"default": "main", "default_ref": "origin/main", "remote": "origin",
-                                                "offline": False} and default_refused(u.path) is True,
-              "e_unsafe_names: origin/HEAD naming an unsafe branch is refused, and the ladder gives main")
+        Repo(u.bare).git("symbolic-ref", "HEAD", "refs/heads/" + bad)
+        said = {}
+        check(resolve_default(u.path, True, None, said) == {"default": "main", "default_ref": "origin/main", "remote": "origin",
+                                                            "offline": False} and said == {"refused": True, "passed": True, "renamed": None},
+              "e_unsafe_names: origin/HEAD and origin naming an unsafe branch are refused, and the ladder gives main (%r)" % said)
+        Repo(u.bare).git("symbolic-ref", "HEAD", "refs/heads/main")
+        check(resolve_default(u.path, True, None, said)["default"] == "main" and said["refused"] is False,
+              "e_unsafe_names: origin naming main in place of the unsafe name origin/HEAD gives (%r)" % said)
         safe = "release/v1.2_rc@x+y-z"
         u.git("branch", safe)
         u.git("push", "-q", "origin", safe)
         u.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/" + safe)
-        check(resolve_default(u.path, False)["default"] == safe and default_refused(u.path) is False,
+        check(resolve_default(u.path, False, None, said)["default"] == safe and said["refused"] is False,
               "e_unsafe_names: a name inside the class (/ . _ @ + -) is taken")
         ul = new_repo(tmp, "e-unsafe-local")
         ul.git("branch", "-m", "main", bad)
@@ -9992,14 +10213,16 @@ def selftest(groups=None):
         def refused_tail(branch, specs, record_path, day):
             return ("to land the commits on local %s, put them on a branch of their own and open a pull request from it, "
                     "then move local %s back to origin's — one line, whose reset runs only once that branch is made and "
-                    "pushed: git -C \"%s\" branch --no-track session-files-%s refs/heads/%s && git -C \"%s\" push -u origin "
-                    "session-files-%s && git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep origin/%s; "
+                    "pushed, and holds every commit %s has by then: git -C \"%s\" branch --no-track session-files-%s refs/heads/%s && git "
+                    "-C \"%s\" push -u origin session-files-%s && git -C \"%s\" merge-base --is-ancestor refs/heads/%s "
+                    "refs/heads/session-files-%s && git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep origin/%s; "
                     "where git refuses the switch or the reset, a change in the working tree being in its way, the commits "
-                    "are on session-files-%s already: clear the way, then run git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" "
-                    "reset --keep origin/%s on its own, not the whole line again; once origin takes pushes to %s again, "
+                    "are on session-files-%s already, so never run the whole line again: clear the way and run what follows the "
+                    "push on its own; where that stops without a word, %s has a commit since that session-files-%s lacks, and the "
+                    "next line a run prints here names a branch for it; once origin takes pushes to %s again, "
                     "rm \"%s\""
-                    % (branch, branch, specs, day, branch, specs, day, specs, branch, specs, branch, day, specs, branch,
-                       specs, branch, branch, record_path))
+                    % (branch, branch, branch, specs, day, branch, specs, day, specs, branch, day, specs, branch, specs, branch,
+                       day, branch, day, branch, record_path))
 
         def other_pushes(r, name, path, body="o\n", branch="main"):
             o = clone(r, name)
@@ -11203,7 +11426,9 @@ def selftest(groups=None):
         r.git("branch", bad)
         r.git("push", "-q", "origin", bad)
         r.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/" + bad)
-        refused = lines.fill("pre.default-refused", {"<default>": "main"})
+        Repo(r.bare).git("symbolic-ref", "HEAD", "refs/heads/" + bad)
+        shape = lines.placeholder("pre.default-refused", "<has a name")
+        refused = lines.fill("pre.default-refused", {"<default>": "main", shape: 0})
         got = run_start(env, "/feedback")
         check(got["_rc"] == 0 and got.get("print") == [env_line(r.path), refused] and got.get("default") == "main"
               and got.get("default_ref") == "origin/main" and got.get("specs_git") is None,
@@ -11211,6 +11436,79 @@ def selftest(groups=None):
         got = run_start(env, "/feedback", "--rerun")
         check(got.get("print") == [env_line(r.path)] and got.get("default") == "main",
               "t_default_refused: a --rerun does not print it again (%r)" % got)
+        r, env = world(tmp, "t-default-handoff")
+        r.git("push", "-q", "origin", "main:prd/B-2-y")
+        Repo(r.bare).git("symbolic-ref", "HEAD", "refs/heads/prd/B-2-y")
+        got = run_start(env, "/feedback")
+        check(got.get("print") == [env_line(r.path), lines.fill("pre.default-refused", {"<default>": "main", shape: 1})]
+              and got.get("default") == "main", "t_default_refused: a handoff's branch, main stands in (%r)" % got)
+
+        # t_default_unknown: a clone of one branch whose origin does not answer: the line, no stay, no switch, no push, and
+        # an end that commits nothing until one is known, asking origin again; t_default_renamed
+        def one_branch(name, branch, away=True):
+            r, env = world(tmp, name)
+            r.git("switch", "-q", "-c", branch)
+            r.write("specifications/PRD-B-2-y/ard.md", "x\n")
+            r.commit_all("B-2 Add the ARD")
+            r.git("push", "-q", "origin", branch)
+            path = os.path.join(tmp, name + "-one")
+            subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", branch, "file://" + r.bare, path], check=True,
+                           stderr=subprocess.DEVNULL)
+            o = Repo(path)
+            for key, value in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false")):
+                o.git("config", key, value)
+            o.bare = r.bare
+            if away:
+                os.rename(r.bare, r.bare + "-away")
+            return o, dict(env, SPECS_PATH=path)
+        for branch in ("prd/B-2-y", "feat/mine"):
+            r, env = one_branch("t-default-unknown-" + branch.split("/")[0], branch)
+            line = lines.fill("pre.default-unknown", {"<branch>": branch, "<SPECS_PATH>": r.path, lines.placeholder(
+                "pre.default-unknown", "<gave no answer"): 0})
+            tip = head(r)
+            got = run_start(env, "/feedback")
+            check(got["_rc"] == 0 and got.get("print") == [env_line(r.path), line] and got.get("default") is None
+                  and got.get("default_ref") is None and got.get("stay") is None and got.get("guard") is None
+                  and got.get("specs_git") is None and got.get("error") is None and got.get("next") is None and head(r) == tip,
+                  "t_default_unknown: %s: the line, and the preflight ends (%r)" % (branch, got))
+            r.write("specifications/PRD-B-2-y/follow-ups.md", "- [ ] one\n")
+            got = run_end(env, "/feedback", "--started", got.get("started"))
+            check(got.get("row") == "no-default" and got.get("print") == [lines.fill("row.no-default", {"<SPECS_PATH>": r.path})]
+                  and head(r) == tip, "t_default_unknown: %s: the end commits nothing (%r)" % (branch, got))
+            started = run_start(env, "/feedback").get("started")
+            os.rename(r.bare + "-away", r.bare)
+            r.write("specifications/PRD-B-2-y/follow-ups.md", "- [ ] one\n- [ ] two\n")
+            got = run_end(env, "/feedback", "--started", started, "--commit-key", "B-2")
+            check(got.get("sha7") and got.get("branch") == branch and got.get("row") == (
+                "pushed-plugin" if branch.startswith("prd/") else "not-ours"),
+                "t_default_unknown: %s: origin answers the end (%r)" % (branch, got))
+        r, env = one_branch("t-default-unknown-g1", "prd/B-2-y")
+        r.write("notes.txt", "mine\n")
+        got = run_start(env, "/feedback")
+        check(got.get("guard") is None and len(got.get("print", [])) == 2 and got.get("stay") is None and got.get("error") is None,
+              "t_default_unknown: beside a file of the user's, the line alone, since G1 says that the end commits (%r)" % got)
+        # ... and an end that learns the name asks for the stay the start could not: another PRD's branch gets no file
+        os.remove(os.path.join(r.path, "notes.txt"))
+        r.write("specifications/PRD-ACME-1-x/follow-ups.md", "- [ ] one\n")
+        started = run_start(env, "/feedback", "--key", "ACME-1").get("started")
+        os.rename(r.bare + "-away", r.bare)
+        r.write("specifications/PRD-ACME-1-x/follow-ups.md", "- [ ] one\n- [ ] two\n")
+        got = run_end(env, "/feedback", "--started", started)
+        check(got.get("branch") == "main" and got.get("sha7") and on_origin(r, "prd/B-2-y") == head(r),
+              "t_default_unknown: origin answers the end on a branch no key names: the file lands on main (%r)" % got)
+        r, env = one_branch("t-default-asked", "prd/B-2-y", away=False)
+        got = run_start(env, "/feedback", "--key", "B-2")
+        check(got.get("default") == "main" and got.get("default_ref") == "origin/main" and got.get("error") is None,
+              "t_default_unknown: origin answers, and names main (%r)" % got)
+        r, env = world(tmp, "t-default-renamed")
+        r.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+        Repo(r.bare).git("branch", "-m", "main", "trunk")
+        got = run_start(env, "/feedback")
+        check(got.get("default") == "trunk" and got.get("print", [])[1:2] == [lines.fill("pre.default-renamed", {
+            "<old>": "main", "<default>": "trunk", "<SPECS_PATH>": r.path})] and got.get("guard") == "G2",
+            "t_default_renamed: the branch origin names, and the command that records it (%r)" % got)
+        r.git("remote", "set-head", "origin", "trunk")
+        check(run_start(env, "/feedback", "--rerun").get("default") == "trunk", "t_default_renamed: the command, run, records it")
 
         # t_g1: a plugin branch cut at main's tip holds nothing of its own, so branch-merged reads it merged and G1 takes
         # its landing form (§5), merged's alternative; t_land_merged_b3_g1 below has the plain block on an unmerged branch
@@ -11364,8 +11662,8 @@ def selftest(groups=None):
         h, line = head(r), env_line(r.path)
         real_resolve = g["resolve_default"]
 
-        def then_gone(root, fetch, fetched=None):  # once the fetch has run: the snapshot's read before it fetches nothing
-            out = real_resolve(root, fetch, fetched)
+        def then_gone(root, fetch, *more, **by_name):  # once the fetch has run: the snapshot's read before it fetches nothing
+            out = real_resolve(root, fetch, *more, **by_name)
             if fetch:
                 sb.git(root, "remote", "set-url", "origin", os.path.join(tmp, "t-catch-up-failed-gone.git"))
             return out
@@ -11638,13 +11936,15 @@ def selftest(groups=None):
         want = [[env_line(p), "Specs preflight: %s not pushed — origin refused it (pre-receive hook declined), and this is "
                  "recorded so no later run pushes it; to land the commits on local %s, put them on a branch of their own and "
                  "open a pull request from it, then move local %s back to origin's — one line, whose reset runs only once "
-                 "that branch is made and pushed: git -C \"%s\" branch --no-track session-files-%s refs/heads/%s && git -C \"%s\" push -u "
-                 "origin session-files-%s && git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep origin/%s; where git "
-                 "refuses the switch or the reset, a change in the working tree being in its way, the commits are on "
-                 "session-files-%s already: clear the way, then run git -C \"%s\" switch --no-overwrite-ignore %s && git -C \"%s\" reset --keep "
-                 "origin/%s on its own, not the whole line again; once origin takes pushes to %s again, rm \"%s\""
-                 % (PLUGIN, PLUGIN, PLUGIN, p, d, PLUGIN, p, d, p, PLUGIN, p, PLUGIN, d, p, PLUGIN, p, PLUGIN, PLUGIN,
-                    rec_file)]
+                 "that branch is made and pushed, and holds every commit %s has by then: git -C \"%s\" branch --no-track "
+                 "session-files-%s refs/heads/%s && git -C \"%s\" push -u origin session-files-%s && git -C \"%s\" merge-base "
+                 "--is-ancestor refs/heads/%s refs/heads/session-files-%s && git -C \"%s\" switch --no-overwrite-ignore %s && git -C "
+                 "\"%s\" reset --keep origin/%s; where git refuses the switch or the reset, a change in the working tree being in its "
+                 "way, the commits are on session-files-%s already, so never run the whole line again: clear the way and run what "
+                 "follows the push on its own; where that stops without a word, %s has a commit since that session-files-%s lacks, "
+                 "and the next line a run prints here names a branch for it; once origin takes pushes to %s again, rm \"%s\""
+                 % (PLUGIN, PLUGIN, PLUGIN, PLUGIN, p, d, PLUGIN, p, d, p, PLUGIN, d, p, PLUGIN, p, PLUGIN, d, PLUGIN, d,
+                    PLUGIN, rec_file)]
                 for d in days]
         check(got.get("print") in want and os.path.isfile(rec_file) and on_origin(r, PLUGIN) != head(r)
               and got.get("branch") == PLUGIN, "t_flush_refused: the refusal in its Specs preflight: form, recorded (%r)" % got)
@@ -11656,7 +11956,7 @@ def selftest(groups=None):
         # `git branch` there makes the branch, fails on the tracking write and exits 1, and the && never pushes; push -u's
         # own upstream write fails there too, and it exits 0 all the same.
         sfa = re.search(r'(git -C "[^"]+" branch (?:--no-track )?(session-files-[0-9-]+) \S+ && git -C "[^"]+" push -u origin '
-                        r'session-files-[0-9-]+ && git -C "[^"]+" switch --no-overwrite-ignore \S+ && git -C "[^"]+" reset --keep origin/[^;\s]+);',
+                        r'session-files-[0-9-]+ && git -C "[^"]+" merge-base --is-ancestor \S+ \S+ && git -C "[^"]+" switch --no-overwrite-ignore \S+ && git -C "[^"]+" reset --keep origin/[^;\s]+);',
                         (got.get("print") or [""])[-1])
         sfa_tip = r.git("rev-parse", PLUGIN)
         hook(os.path.join(r.bare, "hooks", "pre-receive"), "exit 0\n")
@@ -11679,8 +11979,8 @@ def selftest(groups=None):
         r.write(RESUME, "r\n")
         line = env_line(r.path)
 
-        def then_gone_too(root, fetch, fetched=None):
-            out = real_resolve(root, fetch, fetched)
+        def then_gone_too(root, fetch, *more, **by_name):
+            out = real_resolve(root, fetch, *more, **by_name)
             if fetch:
                 sb.git(root, "remote", "set-url", "origin", os.path.join(tmp, "t-flush-failed-gone.git"))
             return out
@@ -11778,8 +12078,8 @@ def selftest(groups=None):
         r.git("update-ref", "-d", "refs/remotes/origin/" + A)
         r.write(RES_A, "r\n")
 
-        def then_unreachable(root, fetch, fetched=None):
-            out = real_resolve(root, fetch, fetched)
+        def then_unreachable(root, fetch, *more, **by_name):
+            out = real_resolve(root, fetch, *more, **by_name)
             if fetch:
                 sb.git(root, "remote", "set-url", "origin", os.path.join(tmp, "t-merged-leave-kept-gone.git"))
             return out
@@ -12002,7 +12302,7 @@ def selftest(groups=None):
         session_commit(r, P, "PRD-ACME-3-p")
         r.git("switch", "-q", "main")
         got = run_start(env, "/feedback")
-        advisory = lines.fill("pre.advisory-D", {"<branch>": S, "<default>": "main", "<SPECS_PATH>": r.path})
+        advisory = lines.fill("pre.advisory-D", {"<branch>": S, "<default>": "main", "<SPECS_PATH>": r.path, "<tip>": rev(r, S)})
         check(got.get("print") == [env_line(r.path), "Specs preflight: deleted merged prd/ACME-2-f",
                                    "Specs preflight: pushed 1 session-file commit(s) left on prd/ACME-3-p", advisory,
                                    'rm -f "%s"' % s_record]
@@ -12052,12 +12352,23 @@ def selftest(groups=None):
         q_record = refusal_file(r, Q)
         got = run_start(env, "/feedback")
         shown = got.get("print") or []
-        squash = lines.fill("pre.b2-squash", {"<branch>": Q, "<default>": "main", "<SPECS_PATH>": r.path})
+        squash = lines.fill("pre.b2-squash", {"<branch>": Q, "<default>": "main", "<SPECS_PATH>": r.path, "<tip>": rev(r, Q)})
         check(len(shown) == 4 and shown[1].startswith("Specs preflight: could not delete merged prd/ACME-6-q (error: ")
               and shown[2] == squash and shown[3] == 'rm -f "%s"' % q_record and got.get("branch") == "main"
               and got.get("b2_left") == Q and rev(r, Q) is not None and os.path.exists(q_record),
               "t_b2: a squash-merged branch is kept, -d's refusal and the -D line after it (%r)" % got)
         check((record(env, "/feedback") or {}).get("advised_D") == [Q], "t_b2: the -D line recorded once for the run")
+        # t_minus_d_later: the -D line, run as printed, deletes the branch it was printed for, and nothing once a commit was made there
+        cmd = re.search(r"delete it with (test .* branch -D \S+), which deletes nothing", shown[2] if len(shown) > 2 else "")
+        tip = rev(r, Q)
+        r.git("switch", "-q", Q)
+        r.git("commit", "-q", "--allow-empty", "-m", "since")
+        r.git("switch", "-q", "main")
+        rc = shell(cmd.group(1), env)["_rc"] if cmd else None
+        check(rc == 1 and rev(r, Q) not in (None, tip), "t_minus_d_later: a branch committed to since is not deleted (%r, rc %r)" % (shown, rc))
+        r.git("branch", "-q", "-f", Q, tip)
+        rc = shell(cmd.group(1), env)["_rc"] if cmd else None
+        check(rc == 0 and rev(r, Q) is None, "t_minus_d_later: the one it was printed for is (rc %r)" % rc)
 
         # t_b2_config (in process): the branch's configuration left behind where .git/config cannot be written
         r, env = world(tmp, "t-b2-config")
@@ -16980,17 +17291,17 @@ def selftest(groups=None):
 
         def untracked_line(r, path, form):
             alt = lines.placeholder("rom.untracked", "<remove it")
-            quoted = [lines.AsIs(sq(path))] * (4 if form == 0 else 3)
-            return fill("rom.untracked", {"<path>": [path, path] + quoted, "<default>": "main",
+            quoted = [lines.AsIs(sq(path))] * (5 if form == 0 else 3)
+            return fill("rom.untracked", {"<path>": [path, path] + quoted, "<default>": "main", "<blob>": r.git("rev-parse", "main:" + path),
                                           "<SPECS_PATH>": r.path, alt: form})
 
         def commands(line):
             """The commands row A's line prints, each split as a shell splits it: the rm, where the line holds one,
             then the add and the commit."""
             out = []
-            if "(rm -- " in line:
-                out.append(shlex.split("rm -- " + line.split("(rm -- ", 1)[1].split("), which loses nothing", 1)[0]))
-            tail = line.split(" (git -C ", 1)[1]
+            if " && rm -- " in line:
+                out.append(shlex.split("rm -- " + line.split(" && rm -- ", 1)[1].split("), which loses nothing", 1)[0]))
+            tail = line.rsplit(" (git -C ", 1)[1]
             add, commit = tail.split(", then git -C ", 1)
             out.append(shlex.split("git -C " + add))
             out.append(shlex.split("git -C " + commit[:-len(").")]))
@@ -17063,6 +17374,12 @@ def selftest(groups=None):
 
             r, got = untracked("a-bytes", BODY)
             line = untracked_line(r, PRD, 0)
+            rm = line.split("remove it (", 1)[1].split("), which loses nothing", 1)[0] if "remove it (" in line else "false"
+            r.write(PRD, "edited since\n")
+            check(shell(rm, {})["_rc"] == 1 and stands_at(r, PRD) == "edited since\n",
+                  "rom_a_copy_changed_since: the rm, run once the copy was edited, removes nothing (%r)" % rm)
+            r.write(PRD, BODY)
+            check(shell(rm, {})["_rc"] == 0 and stands_at(r, PRD) is None, "rom_a_copy_changed_since: and takes that copy as it was")
             check(is_row(got, "A", False, "pass") and got.get("print") == [line]
                   and commands(line) == [["rm", "--", r.path + "/" + PRD],
                                          ["git", "-C", r.path, "add", "-f", "--", ":(literal)" + PRD],
@@ -17889,7 +18206,7 @@ def selftest(groups=None):
                 forms = (path, "./" + path, specs + "/" + path, ":(literal)" + path, ":(literal)./" + path)
                 if names(c) and not any(w in forms or w.endswith(":./" + path) for w in words):
                     return False, "%r: the path is not one word (%r)" % (c, words)
-                after = words[words.index("--") + 1:] if words[:1] == ["git"] and "--" in words else []
+                after = words[words.index("--") + 1:] if words[:1] == ["git"] and "--" in words and "rm" not in words else []
                 if any(path in w and not w.startswith(":(literal)") for w in after):
                     return False, "%r: a pathspec without :(literal) (%r)" % (c, after)
                 if (" -C " in c and "git -C '" not in c and '-C "%s" ' % specs not in c) or "'" + specs in c:
@@ -18121,6 +18438,10 @@ def selftest(groups=None):
             r.git("update-ref", "-d", "refs/remotes/origin/main")
             say("rom_stop_g_not_fetched: no ref under refs/remotes/origin: the fetch",
                 stop_ok(rom(env, "--prefix", "spec"), "G", gf(V(r)), [C("rom.stop.g.fetch")], V(r)))
+            r.git("config", "remote.origin.fetch", "+refs/heads/prd/x:refs/remotes/origin/prd/x")
+            say("rom_stop_g_not_fetched: in a clone that follows another branch alone: the fetch of every branch",
+                stop_ok(rom(env, "--prefix", "spec"), "G", gf(V(r)), [C("rom.stop.g.fetch-all")], V(r)))
+            r.git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
             got = read_only(r, lambda: rom(env, "--prefix", "spec"))
             v = V(r, **{"<SPECS_PATH>": W})
             say("rom_stop_g_read_only: on a read-only mount, the fetch naming <writable path>",
@@ -18132,9 +18453,15 @@ def selftest(groups=None):
             r.git("branch", "-q", "-D", "main")
             r.git("update-ref", "-d", "refs/remotes/origin/main")
             r.git("switch", "-q", "-c", "notpushed")
-            v = V(r, **{"<default>": "notpushed", "<default-ref>": "origin/notpushed"})
-            say("rom_stop_g_set_head: origin fetched, origin/HEAD unset, <default> neither main nor master: "
-                "set-head", stop_ok(rom(env, "--prefix", "spec"), "G", gf(v), [C("rom.stop.g.set-head")], v))
+            v = V(r, **{"<default>": "origin's default branch"})
+            say("rom_stop_g_unknown: no default branch known, the one HEAD stands on taken for none: the fetch of every "
+                "branch, and set-head", stop_ok(rom(env, "--prefix", "spec"), "G", lines.fill(PT["rom.finding.g.unknown"], v),
+                                                [C("rom.stop.g.fetch-all"), C("rom.stop.g.set-head"),
+                                                 S("rom.stop.g.set-head.say")], v))
+            Repo(r.bare).git("symbolic-ref", "HEAD", "refs/heads/work")
+            got = [shell(c, env)["_rc"] for c in rom(env, "--prefix", "spec").get("remedy") or []]
+            say("rom_stop_g_unknown: its two commands, run, record the branch, and the gate reads it",
+                (got == [0, 0] and rom(env, "--prefix", "spec").get("row") not in ("G", None), repr(got)))
             bare = os.path.join(tmp, "rs-g-empty.git")
             subprocess.run(["git", "init", "-q", "--bare", "-b", "main", bare], check=True)
             empty = os.path.join(tmp, "rs-g-empty")
@@ -18462,7 +18789,7 @@ def selftest(groups=None):
                 return r, env, s, sorted(x for x in (tracked, untracked, copy) if x)
 
             def items(files, tracked, untracked, copies):
-                return ([S("rom.stop.default-copy", ("rom.stop.rm-copy",), **{"<path>": c}) for c in copies]
+                return ([S("rom.stop.default-copy", ("rom.stop.rm-copy",), **{"<path>": c, "<blob>": blob_of("main's b\n")}) for c in copies]
                         + [S("rom.stop.cprime.commit.say"), C("rom.stop.cprime.add", **{"<file>": files}),
                            C("rom.stop.cprime.commit", **{"<file>": files}), S("rom.stop.cprime.stash.say"),
                            C("rom.stop.cprime.stash", **{"<file>": files}), S("rom.stop.cprime.discard.say"),
@@ -18508,7 +18835,7 @@ def selftest(groups=None):
             got = rom(env, "--started", s, "--prefix", "spec")
             ok, why = pasted(got, HU, r.path)
             line = next((x for x in got.get("print") or [] if "is untracked here and holds" in x), "")
-            rm = line.split("(rm -- ", 1)[1].rsplit(") loses nothing", 1)[0] if "(rm -- " in line else ""
+            rm = line.split(" && rm -- ", 1)[1].rsplit(") loses nothing", 1)[0] if " && rm -- " in line else ""
             say("rom_paste_quoting_cprime_default_copy: the rm §2.2's line quotes takes the copy as one word",
                 (ok and shlex.split("rm -- " + rm) == ["rm", "--", r.path + "/" + HU], why or repr(line)))
 
@@ -18861,7 +19188,7 @@ def selftest(groups=None):
                          and b"spec/q" in found.stdout, why + repr(found.stdout)))
                     continue
                 v = V(r, EPIC, SPEC, **{"<ref>": ("refs/remotes/origin/" if name in ("gone", "gone_dropped") else "refs/heads/")
-                                        + SPEC})
+                                        + SPEC, "<tip>": r.git("rev-parse", "-q", "--verify", "refs/heads/" + SPEC, check=False)})
                 items = [S("rom.stop.e.gone.say"), C("rom.stop.e.gone.push"), S("rom.stop.e.forge")]
                 if name in ("gone", "gone_local"):
                     items += [S("rom.stop.e.gone.drop.say")] + ([C("rom.stop.e.gone.local")] if name == "gone_local" else [])
@@ -19022,12 +19349,12 @@ def selftest(groups=None):
             r.write(sib, "sibling\n")
             got = rom(env, "--prefix", "spec", path=g)
             line = (got.get("print") or [""])[0]
-            rm = "rm -- " + line.split("(rm -- ", 1)[1].split("), which loses nothing", 1)[0] if "(rm -- " in line else ""
-            tail = line.split(" (git -C ", 1)[1] if " (git -C " in line else ", then git -C "
+            rm = line.split("remove it (", 1)[1].split("), which loses nothing", 1)[0] if "remove it (" in line else ""
+            tail = line.rsplit(" (git -C ", 1)[1] if " (git -C " in line else ", then git -C "
             add, commit = tail.split(", then git -C ", 1)
             pair = ["git -C " + add, "git -C " + commit[:-len(").")]]
             shape = ([shlex.split(c)[-1] for c in pair] == [":(literal)" + g] * 2
-                     and shlex.split(rm) == ["rm", "--", r.path + "/" + g])
+                     and shlex.split(rm)[-3:] == ["rm", "--", r.path + "/" + g])
             for label, cmds in (("add and commit", pair), ("rm", [rm])):
                 result = alone(r, "a-" + label[:3], cmds, [g], [sib]) if shape else (False, repr(line))
                 say("rom_paste_quoting_a_glob: row A's %s take the named file alone" % label,
@@ -20132,7 +20459,7 @@ def selftest(groups=None):
             head_, tail_ = lines.fill(PT["rom.finding.c.refused"], dict(v, **{"<git's first line>": "\0"})).split("\0") \
                 if "rom.finding.c.refused" in PT else ("\0", "\0")
             shaped = finding.startswith(head_) and finding.endswith(tail_) and "untracked" in finding
-            ok, why = (stop_ok(got, "C", finding, [S("rom.stop.default-copy", ("rom.stop.rm-copy",), **{"<path>": g})]
+            ok, why = (stop_ok(got, "C", finding, [S("rom.stop.default-copy", ("rom.stop.rm-copy",), **{"<path>": g, "<blob>": blob_of("main's copy\n")})]
                                + repair, v, "failed") if shaped else (False, repr(finding)))
             say("rr_refused_default_copy: git refuses the switch over an untracked copy of main's bytes: row C's stop, "
                 "the copy named first in §2.2's words, then the switch and the pull, nothing moved, repair failed",
@@ -20146,7 +20473,7 @@ def selftest(groups=None):
             ran = [n for d in (tmp, dst) for n in ("pwned", "pwned2") if os.path.exists(os.path.join(d, n))]
             say("rr_refused_default_copy: its rm is one word, single-quoted, and removes the named copy alone beside a "
                 "sibling its name matches as a pattern, running nothing",
-                (words == ["rm", "--", r.path + "/" + g] and done.returncode == 0
+                (words[-3:] == ["rm", "--", r.path + "/" + g] and done.returncode == 0
                  and not os.path.lexists(os.path.join(dst, g)) and os.path.exists(os.path.join(dst, sib)) and not ran,
                  repr((rm, words, done.returncode, ran))))
 
@@ -20779,7 +21106,7 @@ def selftest(groups=None):
                 forms = (path, specs + "/" + path, ":(literal)" + path)
                 if head in c and tail in c and not any(w in forms for w in words):
                     return False, "%r: the path is not one word (%r)" % (c, words)
-                after = words[words.index("--") + 1:] if words[:1] == ["git"] and "--" in words else []
+                after = words[words.index("--") + 1:] if words[:1] == ["git"] and "--" in words and "rm" not in words else []
                 if any(path in w and not w.startswith(":(literal)") for w in after):
                     return False, "%r: a pathspec without :(literal) (%r)" % (c, after)
                 if " -C " in c and '-C "%s" ' % specs not in c:
@@ -22166,7 +22493,7 @@ def selftest(groups=None):
             before = standing(r)
             got = shell(on(q, "1"), env)
             text = got.get("finding") or ""
-            v = {"<branch>": OWN, "<default>": "main", "<SPECS_PATH>": r.path, "<path>": copy}
+            v = {"<branch>": OWN, "<default>": "main", "<SPECS_PATH>": r.path, "<path>": copy, "<blob>": r.git("rev-parse", "origin/main:" + copy)}
             words = ren("rom.stop.default-copy", v)
             say("bc_switch_refused_default_copy: the copy of main's bytes named in §2.2's words, its rm in remedy",
                 (got.get("stopped") is True and text.endswith("; " + words + ".")
@@ -22889,7 +23216,7 @@ def selftest(groups=None):
             q = bc(env, "--started", s, "--prefix", "spec")
             before = standing(r)
             got = shell(on(q, "1"), env)
-            v = {"<branch>": OWN, "<default>": "main", "<SPECS_PATH>": r.path, "<path>": A}
+            v = {"<branch>": OWN, "<default>": "main", "<SPECS_PATH>": r.path, "<path>": A, "<blob>": r.git("rev-parse", "origin/main:" + A)}
             words = ren("rom.stop.default-copy", v)
             text = got.get("finding") or ""
             say("bc_switch_refused_copies: the copy of main's bytes the target holds is named, the one holding the "
@@ -22921,7 +23248,7 @@ def selftest(groups=None):
             q = bc(env, "--started", s, "--prefix", "spec")
             before = standing(r)
             got = shell(on(q, "1"), env)
-            v = {"<branch>": OWN, "<default>": "main", "<SPECS_PATH>": r.path, "<path>": A}
+            v = {"<branch>": OWN, "<default>": "main", "<SPECS_PATH>": r.path, "<path>": A, "<blob>": r.git("rev-parse", "origin/main:" + A)}
             words = ren("rom.stop.default-copy", v)
             text = got.get("finding") or ""
             say("bc_switch_refused_copy_beside_new: an untracked copy of a file only the target adds stands beside the "
@@ -24042,7 +24369,8 @@ def selftest(groups=None):
                 ref = ("refs/remotes/origin/" if name in ("", "_unnamed") else "refs/heads/") + branch
                 push = g + "push origin %s:refs/heads/%s" % (ref, branch)
                 drop = {"": [g + "branch -d -r origin/" + branch],
-                        "_local": [g + "branch -D " + branch, g + "branch -d -r origin/" + branch]}.get(name, [])
+                        "_local": ['test "$(%srev-parse refs/heads/%s)" = %s && %sbranch -D %s' % (g, branch, tip, g, branch),
+                                   g + "branch -d -r origin/" + branch]}.get(name, [])
                 look = g + "log --oneline --left-right refs/remotes/origin/%s...refs/heads/%s" % (branch, branch)
                 v = V(r, **{"<branch>": lines.Shown(branch), "<the push>": lines.AsIs(push),
                             "<the delete>": lines.AsIs(", then ".join(drop)) if drop else None,
@@ -24347,6 +24675,28 @@ def selftest(groups=None):
             got = ask(env)
             say("ask_origin_unasked: origin does not answer: nothing is gone, and the line says so",
                 (says(got, printed=[unasked(1)]), repr(got)))
+            # a clone that records no default branch: one with no record of a start asks origin for it, and one whose start
+            # asked in vain goes by that
+            r, env = lworld("ask-default")
+            r.git("branch", "-m", "main", "trunk")
+            r.git("push", "-q", "origin", "trunk")
+            Repo(r.bare).git("symbolic-ref", "HEAD", "refs/heads/trunk")
+            r.git("push", "-q", "origin", "--delete", "main")
+            r.git("update-ref", "-d", "refs/remotes/origin/main", check=False)
+            elsewhere(r, "ask-default", {PRD: "---\nkind: prd\nkey: ACME-1\n---\n"}, branch="kb/new", base="trunk")
+            got = ask(env), loc(env, "--key", "ACME-1")
+            say("ask_origin_default: no default branch recorded: origin names it",
+                (says(got[0]) and bool(r.git("rev-parse", "-q", "--verify", X + "kb/new", check=False))
+                 and got[1].get("where") == "branch" and got[1].get("branch") == "kb/new", repr(got)))
+            seed(env, "/harvest-decisions", keys=[], default=None, default_ref=None, remote="origin")
+            elsewhere(r, "ask-default-more", {KB: "more\n"}, branch="kb/more", base="trunk")
+            got = ask(env, "--started", (record(env, "/harvest-decisions") or {}).get("started"))
+            say("ask_origin_default: the run's start knew none: origin is asked for its branches all the same",
+                (says(got) and bool(r.git("rev-parse", "-q", "--verify", X + "kb/more", check=False)), repr(got)))
+            seed(env, "/create-ard", keys=[], default=None, default_ref=None, remote="origin")
+            got = loc(env, "--key", "ACME-1", "--started", (record(env, "/create-ard") or {}).get("started"))
+            say("ask_origin_default: the run's start knew none: locate makes no answer up",
+                (got["_rc"] == 2 and "no default branch is known here" in got["_err"], repr(got)))
             r, env = lworld("ask-none", origin=False)
             here_branch(r, "kb/unpushed", {KB: "mine\n"})
             got = ask(env)
@@ -24356,6 +24706,979 @@ def selftest(groups=None):
                 (all(g["_rc"] == 2 and g["_err"].startswith("specs-git: not run (usage: ask-origin") for g in got), repr(got)))
 
         case("ask_origin", ask_origin)
+
+        def carriers():
+            """One reading of a folder's header (addressing §4) and of a name that may be a longer key's (§5): the script's,
+            on a commit (_loc_find) and in the checkout (_carrier), beside addressing's own resolution program, run as the
+            reference writes it. That text carries the rule since fix/core-texts; beside an older one the program is compared
+            where the two readings agree, and the script held to the rule all the same."""
+            text = open(ADDRESSING, encoding="utf-8").read()
+            m = re.search(r"\npython3 -I -X utf8 - \"\$SPECS_PATH\" key '<KEY>' '<KIND>' <<'EOF'\n(.*?)\nEOF\n", text, re.S)
+            rule = m is not None and 'field = re.fullmatch(r"(key|kind)' in m.group(1)
+            doubt = m is not None and "unsure = []" in m.group(1)
+            r = new_repo(tmp, "loc-carriers")
+
+            def doc(name, body, eol="\n"):
+                full = os.path.join(r.path, "specifications", name)
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with open(full, "wb") as fh:
+                    fh.write((body if isinstance(body, bytes) else body.encode()).replace(b"\n", eol.encode()))
+            head_ = "---\n%s\n---\n\n# PRD\n"
+            want = {}  # key -> (its folder, its carrier's kind and key, whether an older addressing reads it alike), None where none
+            for n, body, own, alike in (
+                    (1, "kind: prd\nkey: S-1", True, True),
+                    (2, "kind: prd   # the folder's kind\nkey: S-2   # its key", True, False),
+                    (3, "tracker:\n  key: PROJ-12\n  kind: epic\nkind: prd\nkey: S-3", True, True),
+                    (4, "kind: prd\nkey: S-4\ntracker:\n  key: PROJ-12\n  kind: epic", True, False),
+                    (5, "kind: 'prd'  # quoted\nkey: \"S-5\"  # too", True, False),
+                    (6, "kind:\tprd\nkey:\tS-6\t# a tab", True, False),
+                    (8, "kind : prd\nkey : S-8", True, True),
+                    (9, "kind: prd\nkey: S-90\nkey: S-9", True, True),
+                    (10, "kind: prd\nkey: S-10#x", False, True),
+                    (11, "kind: prd\nkey: # none", False, True),
+                    (12, "tracker:\n  key: S-12\n  kind: prd", False, False),
+                    (13, "kind: ard\nkey: S-13", False, True)):
+                doc("PRD-S-%d-x/prd.md" % n, head_ % body)
+                want["S-%d" % n] = ("PRD-S-%d-x" % n if own else None, "prd", alike)
+            doc("PRD-S-7-x/prd.md", head_ % "kind: prd  # crlf\nkey: S-7  # crlf", eol="\r\n")
+            doc("PRD-S-14-x/prd.md", b"\xef\xbb\xbf---\nkind: prd\nkey: S-14\nnote: caf\xe9\n---\n")
+            doc("PRD-S-15-x/prd.md", "---\nkind: prd\nkey: S-15\n")
+            doc("PRD-S-16-x/a.md", head_ % "note:\n  key: S-99\n  kind: prd")
+            doc("PRD-S-16-x/prd.md", head_ % "kind: prd\nkey: S-16")
+            doc("BRD-S-17-x/brd/brd-inventory.md", head_ % "kind: brd # the root's\nkey: S-17")
+            want.update({"S-7": ("PRD-S-7-x", "prd", False), "S-14": ("PRD-S-14-x", "prd", True), "S-15": (None, None, True),
+                         "S-16": ("PRD-S-16-x", "prd", False), "S-17": ("BRD-S-17-x", "brd", False)})
+            for name in ("S-20-old", "S-21-01-child", "S-22-01-child", "S-22-plan", "S-23-01_x", "S-24-01-c", "S-30-p/S-24-real",
+                         "S-26_x", "S-26-2_y"):
+                doc(name + "/idea.md", "an idea\n")
+            doc("S-25-7-days/prd.md", head_ % "kind: prd\nkey: S-25")
+            legacy = {"S-20": ("S-20-old", True), "S-21": ("S-21-01-child", False), "S-22": ("S-22-plan", True), "S-23": ("S-23-01_x", False),
+                      "S-24": ("S-30-p/S-24-real", True), "S-25": ("S-25-7-days", True), "S-26": ("S-26_x", True), "S-27": (None, True),
+                      "S-21-01": ("S-21-01-child", True)}
+            commit = r.commit_all("carriers")
+            handoff, host = _load_module("specs_git_handoff"), _handoff_host()
+
+            def find(key):
+                return handoff._loc_find(types.SimpleNamespace(host=host, sb=sb, root=r.path, key=key, kind=None, path=None, links=[]), commit)
+
+            def program(key):  # {field: its values}, as the reference's program prints them
+                p = subprocess.run([sys.executable, "-I", "-X", "utf8", "-", r.path, "key", key, ""], input=m.group(1).encode(),
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE) if m else None
+                out = {}
+                for line in p.stdout.decode().splitlines() if p else []:
+                    k, _, v = line.partition(": ")
+                    out.setdefault(k, []).append(v)
+                return out
+            at = lambda name: None if name is None else "specifications/" + name
+            bad, apart = [], []
+            for key, (name, kind, alike) in want.items():
+                got, own = find(key), _carrier(os.path.join(r.path, at(name) or "specifications/PRD-%s-x" % key))
+                if (got and got[0]) != at(name) or own != (None if name is None else (kind, key)) or got and not got[2]:
+                    bad.append((key, got, own))
+                p = program(key)
+                if (rule or alike) and (p.get("status"), p.get("path"), p.get("kind"), p.get("key")) != (
+                        (["absent"], None, None, None) if name is None else (["found"], [os.path.join(r.path, at(name))], [kind], [key])):
+                    apart.append((key, p))
+            say("loc_header: a field of the header's top level is read, without its quotes and the comment behind it, the last of "
+                "one written twice, and never one inside another field", (not bad, repr(bad)))
+            bad = []
+            for key, (name, sure) in legacy.items():
+                got = find(key)
+                if (got and (got[0], got[2])) != (None if name is None else (at(name), sure)):
+                    bad.append((key, got))
+                p, full = program(key), name and os.path.join(r.path, at(name))
+                if doubt and (p.get("status"), p.get("path"), p.get("match")) != (
+                        (["absent"], None, None) if name is None else (["found"], [full], None) if sure else (["ambiguous"], None, [full])):
+                    apart.append((key, p))
+            say("loc_longer_key: a folder with no carrier whose name goes on after the key with a number is left out where another "
+                "survives", (not bad, repr(bad)))
+            say("loc_program: addressing's resolution program reads each of those folders as the script does", (m is not None and not apart, repr(apart)))
+            # across refs: a doubtful folder on main, the key's own on a branch
+            r, env = lworld("longer")
+            elsewhere(r, "longer", {"specifications/ACME-1-01-child/idea.md": "x\n"}, branch="main")
+            got = loc(env, "--key", "ACME-1")
+            say("loc_longer_key: alone, it is named, as the next run's stop names it", (got.get("folder") == "specifications/ACME-1-01-child", repr(got)))
+            elsewhere(r, "longer-2", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x")
+            got = loc(env, "--key", "ACME-1")
+            say("loc_longer_key: and beside the key's own folder on a branch, that one is named",
+                (got.get("folder") == PRD_DIR and got.get("branch") == "prd/ACME-1-x", repr(got)))
+
+        case("loc_carriers", carriers)
+
+    def scenarios_links(tmp):
+        """workflows-core:read-only-repos §10 in the scripts: a symbolic link is never taken for the document whose name it
+        bears (session-branch.py's link_on). require-on-main stops on row G where one stands at the gated path or at a folder
+        on the way to it, or is the path's entry on <default-ref>, naming the link by its own path and no command; locate
+        --path looks for nothing behind one; a handoff hands off no declared path behind one, before its move and before its
+        stage; a session file that is one is stored as its link text; and a carrier is none. What a link points to is in no
+        output and no object of the repository. And the ordinary states stay as they are: a SPECS_PATH reached through a
+        link or ending in a slash, and links nobody gates. Every expected line is filled from the pins (PH_T)."""
+        lines = _flow()[1]
+        PT = lines.PH_T
+        SECRET = "words only the file behind the link holds"
+        away = os.path.join(tmp, "links-away")
+        os.makedirs(os.path.join(away, "PRD-ACME-1-x"))
+        BODY = "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n"
+        for name, text in (("secret", SECRET + "\n"), ("PRD-ACME-1-x/prd.md", BODY + SECRET + "\n")):
+            with open(os.path.join(away, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        FAR, FAR_DIR = os.path.join(away, "secret"), os.path.join(away, "PRD-ACME-1-x")
+        DIR = posixpath.dirname(PRD)
+        NEW = DIR + "/notes/update.md"
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def link(r, path, to):
+            """A symbolic link to <to> at <path>, in place of what stands there."""
+            full = os.path.join(r.path, path)
+            if os.path.isdir(full) and not os.path.islink(full):
+                shutil.rmtree(full)
+            elif os.path.lexists(full):
+                os.remove(full)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            os.symlink(to, full)
+
+        def landed(r, message="ACME-1 on main"):
+            r.commit_all(message)
+            r.git("push", "-q", "origin", "main")
+
+        def rom(env, *args, path=PRD, specs=None):
+            return cli("--specs", env["SPECS_PATH"] if specs is None else specs, "require-on-main", "--command", "/specify",
+                       "--path=" + path, "--prefix", "spec", *args, env=dict(env, SPECS_PATH=specs or env["SPECS_PATH"]))
+
+        def quiet(got):
+            """Whether <got> shows neither what a link points to nor where."""
+            shown = got["_raw"].decode("utf-8", "replace") + got["_err"]
+            return SECRET not in shown and away not in shown and "nowhere-at-all" not in shown
+
+        def stop(got, at, where, path=PRD, default="main", ref="origin/main"):
+            """Row G's stop on the link at <at>, in this checkout (<where> 0) or on <ref> (1): the frame, no command."""
+            v = {"<path>": path, "<default>": default, "<default-ref>": ref, "<command>": "/specify", "<link>": at, "<ref>": ref,
+                 lines.placeholder("rom.finding.g.link", "<in this"): where, lines.placeholder("rom.stop.g.link", "<, or"): where}
+            fill = lambda tid: lines.fill(PT[tid], v)
+            finding = fill("rom.finding.g.link")
+            put = lambda tid, slot, text: lines.fill(PT[tid], {slot: lines.AsIs(text)})
+            want = [PT["rom.stop.heading"], put("rom.stop.found", "<finding>", finding),
+                    put("rom.stop.not-done", "<not done>", fill("rom.stop.not-done.g")),
+                    put("rom.stop.fix", "<fix>", fill("rom.stop.g.link")),
+                    " " * PT["rom.stop.fix"].index("<fix>") + fill("rom.stop.rerun"),
+                    put("rom.stop.if-ignored", "<if ignored>", fill("rom.stop.if-ignored.g"))]
+            return (got.get("_rc") == 0 and got.get("row") == "G" and got.get("stopped") is True and got.get("on_main") is None
+                    and got.get("finding") == finding and got.get("remedy") == [] and got.get("ask") is None
+                    and got.get("print") == want and got.get("files") == [path] and quiet(got))
+
+        def gate():
+            for label, to in (("a file outside the repository", FAR), ("a file beside it, inside the repository", "body.md"),
+                              ("nothing", "/nowhere-at-all")):
+                r, env = world(tmp, "links-landed-%d" % len(label))
+                r.write(DIR + "/body.md", BODY)
+                link(r, PRD, to)
+                landed(r)
+                got = rom(env)
+                check(stop(got, PRD, 0), "links_gate: a landed link to %s stops the gate, named by its own path (%r)" % (label, got))
+            r, env = world(tmp, "links-folder")
+            link(r, DIR, FAR_DIR)
+            landed(r)
+            got = rom(env)
+            check(stop(got, DIR, 0), "links_gate_folder: a folder on the way that is a link stops the gate, that folder named (%r)" % got)
+            r, env = world(tmp, "links-uncommitted")
+            link(r, PRD, FAR)
+            got = rom(env)
+            check(stop(got, PRD, 0), "links_gate: an uncommitted link over the landed file stops the gate (%r)" % got)
+            other = DIR + "/idea.md"
+            link(r, other, FAR)
+            got = rom(env, path=other)
+            check(stop(got, other, 0, path=other),
+                  "links_gate: a link at a path no branch holds is no absent document: the gate stops (%r)" % got)
+            r, env = world(tmp, "links-own")
+            r.git("switch", "-q", "-c", "spec/ACME-1-x")
+            link(r, PRD, FAR)
+            r.commit_all("ACME-1 a link on the run's own branch")
+            seed(env, "/specify", keys=["ACME-1"], branch="spec/ACME-1-x")
+            got = rom(env, "--started", record(env, "/specify")["started"])
+            check(stop(got, PRD, 0), "links_gate_own: nor does it pass as the run's own amendment of the document (%r)" % got)
+            r, env = world(tmp, "links-ref")
+            r.git("switch", "-q", "-c", "work")
+            r.git("switch", "-q", "main")
+            link(r, PRD, FAR)
+            landed(r)
+            r.git("switch", "-q", "work")
+            got = rom(env)
+            check(stop(got, PRD, 1), "links_gate_ref: a file here, a link on the default branch: the gate stops on the entry there (%r)"
+                  % got)
+            r, env = world(tmp, "links-nosymlinks")
+            link(r, PRD, FAR)
+            landed(r)
+            r.git("config", "core.symlinks", "false")
+            os.remove(os.path.join(r.path, PRD))
+            r.git("restore", "--", PRD)
+            got = rom(env)
+            check(not os.path.islink(os.path.join(r.path, PRD)) and stop(got, PRD, 1),
+                  "links_gate_ref: where git writes a link as a file (core.symlinks off), that file is no document either (%r)" % got)
+            subprocess.run(["git", "-C", r.bare, "config", "uploadpack.allowFilter", "true"], check=True)
+            part = os.path.join(tmp, "links-partial")
+            subprocess.run(["git", "clone", "-q", "--filter=blob:none", "file://" + r.bare, part], check=True, stderr=subprocess.DEVNULL)
+            got = rom(env, specs=part)
+            check(stop(got, PRD, 0), "links_gate: in a partial clone too (%r)" % got)
+            r, env = world(tmp, "links-odd")
+            odd = DIR + "/it's $(touch pwned) `x` \u202e\n y.md"
+            link(r, odd, FAR)
+            got = rom(env, path=odd)
+            check(got.get("row") == "G" and got.get("remedy") == [] and quiet(got) and all(
+                      "\n" not in x and "\u202e" not in x for x in got["print"]) and lines.shown_path(odd) in got["finding"],
+                  "links_gate: a link's name that could break or turn a line is shown escaped (%r)" % got)
+            r, env = world(tmp, "links-repair")  # the repair's switch brings the link: the re-test stops on it
+            other_key(r)
+            r.write(PRD, BODY + "\nof this branch\n")
+            r.commit_all("B-2 a PRD of its own")
+            seed(env, "/specify", keys=["ACME-1"])
+            s = record(env, "/specify")["started"]
+            asked = rom(env, "--started", s)
+            o = clone(r, "links-repair-o")
+            link(o, PRD, FAR)
+            landed(o)
+            got = rom(env, "--started", s, "--repair")
+            check(asked.get("row") == "C" and got.get("row") == "G" and got.get("repair") == "failed" and quiet(got)
+                  and got.get("finding", "").startswith(PRD + " is a symbolic link in this checkout"),
+                  "links_gate_repair: a repair whose pull brings a link stops on it (%r, %r)" % (asked.get("row"), got))
+
+            r, env = world(tmp, "links-repair-here")  # a link put there between the question and its answer
+            other_key(r)
+            r.write(PRD, BODY + "\nof this branch\n")
+            r.commit_all("B-2 a PRD of its own")
+            seed(env, "/specify", keys=["ACME-1"])
+            s = record(env, "/specify")["started"]
+            asked = rom(env, "--started", s)
+            link(r, PRD, FAR)
+            got = rom(env, "--started", s, "--repair")
+            check(asked.get("row") == "C" and stop(got, PRD, 0) and got.get("repair") is None
+                  and r.git("branch", "--show-current") == "prd/B-2-y",
+                  "links_gate_repair: a repair moves nothing where a link stands there by now (%r)" % got)
+
+        case("links_gate", gate)
+
+        def ordinary():
+            r, env = world(tmp, "links-ordinary")
+            os.symlink("README.md", os.path.join(r.path, "also.md"))
+            os.symlink(FAR, os.path.join(r.path, DIR, "aside.md"))
+            os.symlink("specifications", os.path.join(r.path, "short"))
+            landed(r)
+            up = os.path.join(tmp, "links-up")
+            os.makedirs(up)
+            os.symlink(r.path, os.path.join(up, "specs"))
+            os.symlink(tmp, os.path.join(up, "disk"))
+            for label, specs in (("links nobody gates", r.path), ("a SPECS_PATH that ends in a slash", r.path + "/"),
+                                 ("a SPECS_PATH that is a link", os.path.join(up, "specs")),
+                                 ("one that is a link and ends in a slash", os.path.join(up, "specs") + "/"),
+                                 ("a SPECS_PATH below a link", os.path.join(up, "disk", "links-ordinary"))):
+                got = rom(env, specs=specs)
+                gone = rom(env, specs=specs, path=DIR + "/design.md")
+                check(got.get("row") == "A" and got.get("print") == [] and gone.get("row") == "F",
+                      "links_ordinary: %s: the landed file passes and an absent one is absent (%r, %r)" % (label, got, gone))
+                found = cli("--specs", specs, "locate", "--command", "/create-prd", "--path=" + PRD, env=dict(env, SPECS_PATH=specs))
+                check(found.get("where") == "head", "links_ordinary: %s: locate reads the refs (%r)" % (label, found))
+
+        case("links_ordinary", ordinary)
+
+        def looked(at, ref=None):
+            return lines.fill(PT["loc.link"], {"<link>": at, "<folder>": PRD, "<ref>": ref,
+                                               lines.placeholder("loc.link", "<in this"): 0 if ref is None else 1})
+
+        def other_branches():
+            """A link in the document's place on a plugin branch, on the default branch and on HEAD: no merge, pull or restore
+            of it is named, a branch that holds the document itself comes first, and one that only inherited the link holds none."""
+            loc = lambda env, *more: cli("--specs", env["SPECS_PATH"], "locate", "--command", "/create-prd", "--path=" + PRD, *more, env=env)
+            r, env = world(tmp, "links-branch")
+            r.git("rm", "-q", PRD)
+            landed(r)
+            r.git("switch", "-q", "-c", "prd/ACME-1-x")
+            link(r, PRD, FAR)
+            r.commit_all("ACME-1 a link")
+            r.git("push", "-q", "origin", "prd/ACME-1-x")
+            r.git("switch", "-q", "main")
+            got, found = rom(env), loc(env, "--create")
+            check(stop(got, PRD, 1, ref="prd/ACME-1-x"), "links_branch: a branch that holds a link is not named for landing (%r)" % got)
+            check(found.get("where") == "link" and found.get("print") == [looked(PRD, "origin/prd/ACME-1-x")] and quiet(found),
+                  "links_branch: nor does locate name a merge of it (%r)" % found)
+            r.git("switch", "-q", "-c", "spec/ACME-1-z")
+            r.write(PRD, BODY)
+            r.commit_all("ACME-1 the document")
+            r.git("push", "-q", "origin", "spec/ACME-1-z")
+            r.git("switch", "-q", "main")
+            got, found = rom(env), loc(env)
+            check(got.get("row") == "E" and got.get("branch") == "spec/ACME-1-z" and found.get("branch") == "spec/ACME-1-z",
+                  "links_branch: a branch that holds the document itself comes first (%r, %r)" % (got.get("branch"), found))
+            r, env = world(tmp, "links-default")
+            o = clone(r, "links-default-o")
+            r.git("rm", "-q", PRD)
+            r.git("commit", "-q", "-m", "ACME-1 gone")
+            link(o, PRD, FAR)
+            landed(o)
+            found = loc(env)
+            check(found.get("where") == "link" and found.get("print") == [looked(PRD, "origin/main")],
+                  "links_branch: a link on the default branch is not named for a pull (%r)" % found)
+            r, env = world(tmp, "links-head")
+            link(r, PRD, FAR)
+            landed(r)
+            r.git("switch", "-q", "-c", "ard/ACME-1-x")
+            r.git("switch", "-q", "main")
+            os.remove(os.path.join(r.path, PRD))
+            found = loc(env)
+            check(found.get("where") == "link" and found.get("print") == [looked(PRD, "HEAD")],
+                  "links_branch: a link removed here is not named for a restore (%r)" % found)
+            r.git("commit", "-q", "-a", "-m", "ACME-1 the link is gone")
+            r.git("push", "-q", "origin", "main")
+            found = loc(env)
+            check(found.get("where") == "none", "links_branch: a branch that only inherited the link holds nothing (%r)" % found)
+
+        case("links_branch", other_branches)
+
+        def looked_for():
+            r, env = world(tmp, "links-locate")
+            link(r, PRD, "/nowhere-at-all")
+            landed(r)
+            want = [looked(PRD)]
+            for more in ((), ("--create",)):
+                got = cli("--specs", r.path, "locate", "--command", "/create-prd", "--path=" + PRD, *more, env=env)
+                check(got.get("where") == "link" and got.get("print") == want and got.get("fetched") is False and quiet(got),
+                      "links_locate: a link that leads nowhere is no file to bring back from the last commit%s (%r)" % (", --create" if more else "", got))
+            link(r, DIR, FAR_DIR)
+            got = cli("--specs", r.path, "locate", "--command", "/create-prd", "--path=" + PRD, env=env)
+            check(got.get("where") == "link" and got.get("print") == [looked(DIR)],
+                  "links_locate: a folder on the way that is a link is the one named (%r)" % got)
+
+        case("links_locate", looked_for)
+
+        def handed_off():
+            msg = os.path.join(tmp, "links-message.txt")
+            with open(msg, "w", encoding="utf-8") as fh:
+                fh.write("ACME-1 Update the PRD\n")
+
+            def consented(name):
+                r, env = world(tmp, "links-hand-" + name)
+                link(r, "also.md", "README.md")
+                landed(r)
+                r.write(NEW, "this run's update\n")
+                seed(env, "/create-prd", keys=["ACME-1"])
+                s = record(env, "/create-prd")["started"]
+                call = lambda sub, *a: cli("--specs", r.path, "handoff", sub, "--command", "/create-prd", "--started", s, *a, env=env)
+                call("prepare", "--class", "gated-stopping", "--prefix", "prd", "--folder=" + DIR)
+                call("answer", "--option", "1", "--path=" + NEW)
+                act = lambda *paths: call("act", "--prefix", "prd", "--folder=" + DIR, "--message-file=" + msg,
+                                          *["--path=" + p for p in paths])
+                return r, act
+
+            def standing(r):
+                return r.git("branch", "--show-current"), r.git("for-each-ref"), r.git("status", "--porcelain", "-uall")
+
+            for name, at in (("file", NEW), ("folder", posixpath.dirname(NEW))):
+                r, act = consented(name)
+                link(r, at, FAR if name == "file" else FAR_DIR)
+                before = standing(r)
+                got = act(PRD, NEW)
+                said = (got.get("print") or [""])[-1]
+                check(got.get("row") == "gate-failed" and standing(r) == before and quiet(got) and said.startswith(
+                          "Phase handoff: NOT handed off — handoff act stopped before its move (%s is a symbolic link, " % at),
+                      "links_handoff: a deliverable's %s is a link: nothing is moved, staged or pushed, the link named (%r)" % (name, got))
+                r.write(PRD, BODY + "changed\n")
+                got = cli("--specs", r.path, "handoff-stage", "--path=" + PRD, "--path=" + NEW, env=dict(SPECS_PATH=r.path))
+                check(one_not_run_line(got) and at + " is a symbolic link" in got["_err"] and quiet(got)
+                      and r.git("diff", "--cached", "--name-only") == "",
+                      "links_stage: nor does the stage by hand take that path, or another with it (%r)" % got)
+            r, act = consented("ordinary")
+            got = act(NEW)
+            check(got.get("row") == "pushed" and got.get("paths") == [NEW],
+                  "links_ordinary: a handoff in a repository that holds other links is made as before (%r)" % got)
+            for name, at in (("file", DIR + "/profile.yml"), ("folder", ".dev-workflows")):  # one HEAD holds, as it stands
+                r, act = consented("held-" + name)
+                link(r, at, "README.md" if name == "file" else "specifications")
+                r.git("add", "--", at)
+                r.git("commit", "-q", "-m", "ACME-1 a link of the team's own", "--", at)
+                r.git("push", "-q", "origin", "main")
+                got = act(NEW, at if name == "file" else at + "/profile.yml")
+                check(got.get("row") == "pushed" and got.get("paths") == [NEW]
+                      and got.get("unaccounted") == [at if name == "file" else at + "/profile.yml"],
+                      "links_handoff_held: a declared %s that is a committed link keeps nothing else from being handed off, and is named "
+                      "(%r)" % (name, got))
+                link(r, at, "body.md")
+                got = cli("--specs", r.path, "handoff-stage", "--path=" + (at if name == "file" else at + "/profile.yml"),
+                          env=dict(SPECS_PATH=r.path))
+                check(one_not_run_line(got) and at + " is a symbolic link" in got["_err"],
+                      "links_stage: a committed link that was changed here is refused as a new one is (%r)" % got)
+            lone, act = consented("alone")
+            link(lone, PRD, "body.md")
+            lone.git("commit", "-q", "-m", "ACME-1 a link", "--", PRD)
+            lone.git("push", "-q", "origin", "main")
+            got = act(PRD)
+            said = " ".join(got.get("print") or [])
+            check(got.get("row") == "nothing" and got.get("nothing_at") == "unplaced" and got.get("unaccounted") == [PRD]
+                  and "is already on main" not in said and "a symbolic link stands in its place" in said,
+                  "links_handoff_held: a committed link declared alone is not called a document that is on main (%r)" % got)
+            got = cli("--specs", r.path, "handoff-stage", "--path=" + FAR, "--path=" + PRD, env=dict(SPECS_PATH=r.path))
+            check(got.get("unaccounted") == [FAR], "links_ordinary: an absolute path is unaccounted for, as before (%r)" % got)
+            link(r, "aside", "notes")
+            got = cli("--specs", r.path, "handoff-stage", "--path=aside/../README.md", env=dict(SPECS_PATH=r.path))
+            check(got.get("_rc") == 0, "links_ordinary: a path is read as git reads it, .. taken off first (%r)" % got)
+
+        case("links_handoff", handed_off)
+
+        def stored():
+            r, env = world(tmp, "links-session")
+            session = "dev-workflows-cost/2026-12.md"
+            link(r, session, FAR)
+            text_id = subprocess.run(["git", "-C", r.path, "hash-object", "--stdin"], input=os.fsencode(FAR), check=True,
+                                     stdout=subprocess.PIPE).stdout.decode().strip()
+            far_id = r.git("hash-object", FAR)
+            got = cli("--specs", r.path, "snapshot", env=env)
+            there = lambda i: subprocess.run(["git", "-C", r.path, "cat-file", "-e", i], stderr=subprocess.DEVNULL).returncode == 0
+            check(got.get("_rc") == 0 and session not in got and not there(far_id),
+                  "links_session: a start's snapshot holds no session file that is a link (%r)" % got)
+            check(sb.worktree_blob(r.path, session, write=True) == text_id and there(text_id) and not there(far_id),
+                  "links_session: a link's blob is its own text's, and nothing is stored of what it points to")
+            link(r, session, "/nowhere-at-all")
+            landed(r)
+            check(sb.worktree_blob(r.path, session) == r.git("rev-parse", "HEAD:" + session),
+                  "links_session: a committed link that leads nowhere reads as unchanged")
+
+        case("links_session", stored)
+
+        def session_files():
+            """A link at a session file's path, one that leads to a file and one that leads nowhere: no run commits it, takes it
+            for the file's removal, or takes it away, in session-branch mode, where it stands before the run or takes
+            the place of the copy the start put there, on the default branch and by a landing; the
+            start names it among the files that are not the plugin's, and a switch that needs its path is git's to refuse."""
+            session, body = "dev-workflows-cost/2026-12.md", "# Cost\n\n## 2026-12-01 a\n- x\n"
+            for kind, to in (("live", FAR), ("dangling", "/nowhere-at-all")):
+                for how in ("mode", "mode, after the start", "default", "plugin branch"):
+                    r, env = world(tmp, "links-files-%s-%s" % (kind, how.replace(", ", "-").replace(" ", "-")))
+                    where = "session/ab" if how.startswith("mode") else "main"
+                    if how.startswith("mode"):
+                        r.git("config", "workflows.sessionBranch", "true")
+                        r.git("config", "user.initials", "ab")
+                        r.git("switch", "-q", "-c", "session/ab")
+                    if how != "default":
+                        r.write(session, body)
+                        r.commit_all("NOISSUE a session file")
+                        r.git("push", "-q", "-u", "origin", where)
+                    held = [] if how == "default" else [x for x in r.git("ls-tree", "-r", where).splitlines() if x.endswith("\t" + session)]
+                    if how.startswith("mode"):
+                        r.git("switch", "-q", "main")
+                    elif how == "plugin branch":
+                        r.git("switch", "-q", "-c", "prd/B-2-y", "HEAD~1")
+                        r.write("specifications/PRD-B-2-y/prd.md", "work\n")
+                        r.commit_all("B-2 work")
+                        r.git("push", "-q", "-u", "origin", "prd/B-2-y")
+                        r.write("loose.md", "the user's own, so the start stays here and the end lands on main\n")
+                    late = how == "mode, after the start" or how == "plugin branch" and kind == "dangling"  # made while the run is under way
+                    if not late:
+                        link(r, session, to)
+                    got = cli("--specs", r.path, "start", "--command", "/idea", "--key", "ACME-1", env=env)
+                    if late:
+                        full = os.path.join(r.path, session)
+                        check(how == "plugin branch" or os.path.isfile(full) and open(full, encoding="utf-8").read() == body,
+                              "links_files: a %s link, %s: the start puts the branch's copy in place" % (kind, how))
+                        link(r, session, to)
+                    r.write("dev-workflows-feedback/2026-12.md", "# Feedback\n\n## 2026-12-02 b\n- y\n")
+                    end = run_end(env, "/idea", *(["--started", got["started"]] if got.get("started") else []))
+                    tree = r.git("ls-tree", "-r", where).splitlines()
+                    kept = [x for x in tree if x.endswith("\t" + session)]
+                    far_tree = subprocess.run(["git", "-C", r.bare, "ls-tree", "-r", where], stdout=subprocess.PIPE).stdout.decode()
+                    check(os.path.islink(os.path.join(r.path, session)) and kept == held and len(held) == (how != "default")
+                          and (how == "default" or session in far_tree) and "120000" not in r.git("ls-tree", "-r", "HEAD")
+                          and any(x.endswith("dev-workflows-feedback/2026-12.md") for x in tree) and quiet(got) and quiet(end),
+                          "links_files: a %s link, %s: the run's own file is committed, the link neither that nor a removal (%r, %r)" % (
+                              kind, how, tree, end.get("print")))
+                    check(late or any(session in str(x) for x in got.get("print") or []), "links_files: a %s link, %s: the start names "
+                          "it (%r)" % (kind, how, got.get("print")))
+                    check(" deleted " not in " ".join(str(x) for x in end.get("print") or []), "links_files: a %s link, %s: nothing says "
+                          "the run deleted that file (%r)" % (kind, how, end.get("print")))
+
+        case("links_files", session_files)
+
+        def notice():
+            """The notice on uncommitted files: a link in a session file's place is named as one, and its Fix commits every other
+            file and no link; in session-branch mode a put-back leaves one HEAD holds; a landing that waits keeps its change."""
+            session, body = "dev-workflows-cost/2026-12.md", "# Cost\n\n## 2026-12-01 a\n- x\n"
+            state, _ = _flow()
+            for others in ((), ("mine.md",)):
+                r, env = world(tmp, "links-notice-%d" % len(others))
+                r.write(session, body)
+                landed(r)
+                link(r, session, FAR)
+                for p in others:
+                    r.write(p, "the user's own\n")
+                block = [x for x in cli("--specs", r.path, "start", "--command", "/idea", env=env).get("print") or [] if "Found:" in x]
+                fix = [x.strip() for x in "\n".join(block).split("Fix:", 1)[-1].split("If ignored:")[0].split("\n") if x.strip()]
+                ran = [subprocess.run(["bash", "-c", x.replace("commit -- ", "commit -m mine -- ")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode for x in fix]
+                left = r.git("status", "--porcelain", "-uall")
+                check(len(block) == 1 and "a symbolic link stands at " + session + ", where" in block[0] and ran == [0] * len(fix)
+                      and left.split() == ["T", session] and (not others or r.git("log", "-1", "--format=", "--name-only") == "mine.md"),
+                      "links_notice: the link is named as one, and the printed Fix, run, commits none (%r, %r, %r)" % (fix, ran, left))
+            r, env = world(tmp, "links-put-back")
+            r.git("config", "workflows.sessionBranch", "true")
+            r.git("config", "user.initials", "ab")
+            r.git("branch", "session/ab")
+            link(r, session, FAR)
+            r.commit_all("NOISSUE a link, not pushed")
+            got = cli("--specs", r.path, "start", "--command", "/idea", env=env)
+            end = run_end(env, "/idea", "--started", got.get("started") or "")
+            check(os.path.islink(os.path.join(r.path, session)) and r.git("status", "--porcelain") == ""
+                  and "reset --keep" not in " ".join(end.get("print") or []),
+                  "links_notice: a link HEAD holds stays, and no command that drops its commit is printed (%r, %r)" % (
+                      r.git("status", "--porcelain"), end.get("print")))
+            r, env = world(tmp, "links-held")
+            r.git("switch", "-q", "-c", "prd/B-2-y")
+            c1 = head(r)
+            r.write(session, body)
+            c2 = r.commit_all("NOISSUE a change that waits")
+            r.git("reset", "-q", "--soft", c1)
+            entry = {"c1": c1, "c2": c2, "paths": {session: r.git("rev-parse", c2 + ":" + session)}}
+            r.git("restore", "--staged", session)
+            whole = _still_held(r.path, [entry])[c2]
+            link(r, session, FAR)
+            check((whole, _still_held(r.path, [entry])[c2]) == ({session}, {session}),
+                  "links_notice: a change a run holds back is kept where a link stands on its file")
+            r, env = world(tmp, "links-switch")
+            r.git("config", "workflows.sessionBranch", "true")
+            r.git("config", "user.initials", "ab")
+            r.git("switch", "-q", "-c", "prd/B-2-y")
+            r.write(session, body)
+            r.write(PRD, BODY + "\nof this branch\n")
+            r.commit_all("B-2 a session file main lacks, and a PRD of its own")
+            link(r, session, FAR)
+            got = rom(env)
+            check(got.get("row") == "C′" and got.get("files") == [session],
+                  "links_notice: a switch git would refuse over the link is not offered, and the link is named (%r)" % got)
+
+        case("links_notice", notice)
+
+        def carrier():
+            folder = os.path.join(tmp, "links-carrier")
+            os.makedirs(os.path.join(folder, "brd"))
+            for name, key in (("epic.md", "ACME-2"), ("brd/brd-inventory.md", "ACME-3")):
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
+                    fh.write("---\nkind: %s\nkey: %s\n---\n" % ("epic" if name == "epic.md" else "brd", key))
+            os.symlink(os.path.join(FAR_DIR, "prd.md"), os.path.join(folder, "brd-link.md"))
+            first = _carrier(folder)
+            os.remove(os.path.join(folder, "epic.md"))
+            then = _carrier(folder)
+            shutil.move(os.path.join(folder, "brd"), os.path.join(folder, "real"))
+            os.symlink("real", os.path.join(folder, "brd"))
+            check((first, then, _carrier(folder)) == (("epic", "ACME-2"), ("brd", "ACME-3"), None),
+                  "links_carrier: a folder's key is never read through a link (%r, %r, %r)" % (first, then, _carrier(folder)))
+
+        case("links_carrier", carrier)
+
+        def lineage():
+            """lineage.py's own rule, _no_link: capture, _read and _write, each on a linked file and on a file in a linked
+            folder, --ref naming a commit and naming none, SPECS_PATH its own path and a link to it."""
+            lin = _load_module("lineage")
+            r = world(tmp, "links-lineage")[0]
+            up = os.path.join(tmp, "links-lineage-up")
+            os.symlink(r.path, up)
+            os.symlink(FAR, os.path.join(r.path, DIR, "far.md"))
+            os.symlink(away, os.path.join(r.path, DIR, "folder"))
+            with open(FAR, "rb") as fh:
+                stood = fh.read()
+
+            def said(fn, *args):
+                try:
+                    return "done: %r" % (fn(*args),)
+                except lin.LineageError as e:
+                    return str(e)
+
+            for name, at in (("far.md", "far.md"), ("folder/secret", "folder")):
+                rel = DIR + "/" + name
+                for specs, doc in ((r.path, os.path.join(r.path, rel)), (up, os.path.join(up, rel)), (up + "/", os.path.join(r.path, rel))):
+                    got = {"capture": said(lin.capture, specs, "main", [], [rel]),
+                           "capture, a ref that names nothing": said(lin.capture, specs, "origin/nowhere", [], [rel]),
+                           "read": said(lin._read, specs, doc), "write": said(lin._write, specs, doc, "written\n")}
+                    with open(FAR, "rb") as fh:
+                        now, stands = fh.read(), DIR + "/" + at + " is a symbolic link, so nothing is read or written through it: "
+                    with open(FAR, "wb") as fh:
+                        fh.write(stood)
+                    for what, line in got.items():
+                        check(line.startswith(stands) and away not in line and (what != "write" or now == stood),
+                              "links_lineage: %s of %s: the link is named, and nothing behind it is touched (%r)" % (
+                                  what, "a linked file" if name == at else "a file in a linked folder", line))
+            os.symlink("/nowhere-at-all", os.path.join(r.path, DIR, "gone.md"))
+            line = said(lin.check, r.path, "main", [PRD], os.path.join(r.path, DIR, "gone.md"))
+            check(line.startswith(DIR + "/gone.md is a symbolic link, "),
+                  "links_lineage: check of a link that leads nowhere: it is no document that is not there (%r)" % line)
+            for specs, doc in ((up, os.path.join(up, PRD)), (up + "/", os.path.join(r.path, PRD)), (r.path + "/", os.path.join(up, PRD))):
+                check(lin._read(specs, doc) == BODY and said(lin._write, specs, doc, BODY) == "done: None"
+                      and said(lin.capture, specs, "main", [], [PRD]).startswith("done: "),
+                      "links_ordinary: a SPECS_PATH that is a link, or ends in a slash: lineage.py reads and writes below it as before")
+
+        case("links_lineage", lineage)
+
+    def scenarios_ahead(tmp):
+        """Commits of session files the checkout's branch holds and origin's default branch lacks, in session-branch mode
+        (specs-repo-git §8.2, *What the session branch can be shown to hold*; §8.3; §6's drop-ahead): the overlay takes no
+        file away that only such a commit holds, an end names a command that drops them only where the branch can be shown to
+        hold every file they changed, and that command looks once more as it runs."""
+        _, lines = _flow()
+        S, SUB = "session/ab", "ACME-1 Add dev-workflows session artifacts (/implement)"
+        DIR = "specifications/PRD-ACME-1-x/"
+        IMPL, FU, DRAFT, COST = DIR + "implementation.md", DIR + "follow-ups.md", DIR + "pr-draft.md", DIR + "dev-workflows/cost/a.md"
+        PEND, KEPT = "dev-workflows-cost/pending-2026-12-10-abcd1234.md", DIR + "dev-workflows/cost/abcd1234.md"
+        HEAD_, ONE, TWO, THREE = "# Implementation\n", *("\n## 2026-12-0%d — /implement\n\n%s\n" % (n, w) for n, w in (
+            (1, "one"), (2, "two"), (3, "three")))
+        SPENT = "# Cost\n\n## 2026-12-10T10:00:00Z — /idea — discovery\n\ntokens\n"
+
+        def case(name, fn):
+            try:
+                fn(name)
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def made(name):
+            """A clone in the mode whose main, pushed, holds implementation.md with entry one, its session branch made there."""
+            r, env = world(tmp, name.replace("_", "-"))
+            r.git("config", "workflows.sessionBranch", "true")
+            r.write(IMPL, HEAD_ + ONE)
+            r.commit_all("ACME-1 one")
+            r.git("push", "-q", "origin", "main")
+            r.git("branch", "--no-track", S, "main")
+            return r, dict(env, GIT_USER_INITIALS="ab")
+
+        def own(r, path, text):  # a commit of one session file on HEAD's branch, as one origin refused leaves it
+            if text is None:
+                r.git("rm", "-q", "--", path)
+            else:
+                r.write(path, text)
+                r.git("add", "--", path)
+            r.git("commit", "-q", "-m", SUB, "--", path)
+            return head(r)
+
+        def on(r, path, ref=S):
+            p = subprocess.run(["git", "-C", r.path, "show", "%s:%s" % (ref, path)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            return p.stdout.decode() if p.returncode == 0 else None
+
+        def put(r):
+            return sb.put_back(r.path, S, "origin/main")
+
+        def take(r, ahead=True):
+            return sb.commit(r.path, S, "origin/main", SUB, ahead)
+
+        def drop(r, env=None, branch=S):
+            got = cli("--specs", r.path, "drop-ahead", "--default", "main", "--branch", branch, env=env)
+            return got["_rc"], (got.get("_stdout") or got["_err"]).rstrip("\n")
+
+        def stays(r, was, *paths):  # the end's clause where the branch cannot be shown to hold them
+            return lines.fill("app.session.stays", {"<default>": "main", "<identity>": "ab", "<K>": len(was), "<sha7>": [c[:7] for c in was],
+                                                    "<path>": list(paths), "<SPECS_PATH>": lines.sq_path(r.path)})
+
+        def no(tid, **v):  # what drop-ahead says where it moves nothing
+            v = dict({"<default>": "main", "<identity>": "ab"}, **{"<%s>" % k: x for k, x in v.items()})
+            return 1, "Nothing was dropped, and nothing was moved: %s." % lines.fill(tid, v)
+
+        def dropped(r, k, was):
+            return 0, ("Dropped %d commit(s) from your local main, which stands at origin's now. Their files are on session/ab. "
+                       "main stood at %s before: while git keeps it, git -C '%s' log %s shows them."
+                       % (k, was[:7], r.path, was[:7]))
+
+        def lost(name):
+            """The states a start leaves at its notice on other files (G1), before its flush. A file only main's own commit holds
+            reaches the branch at the end, whose command then keeps it; an entry in a file the branch has too is said not to
+            be there, with no command."""
+            r, env = made(name)
+            was = own(r, COST, "PRECIOUS\n")
+            r.write("notes.txt", "mine\n")
+            got = cli("--specs", r.path, "start", "--command", "/implement", "--key", "ACME-1", env=env)
+            check(got.get("_rc") == 0 and stands_at(r, COST) == "PRECIOUS\n" and r.git("status", "--porcelain") == "?? notes.txt",
+                  "ah_lost: a start that stops at its notice leaves the file main's own commit holds (%r, %r)" % (got, stands_at(r, COST)))
+            got = run_end(env, "/implement", "--started", str(got.get("started")))
+            said = (got.get("print") or [""])[0]
+            check(on(r, COST) == "PRECIOUS\n" and "holds 1 commit(s) origin lacks (%s), whose files are on session/ab now" % was[:7] in said,
+                  "ah_lost: the end takes it to the session branch, and says so only then (%r, %r)" % (got, on(r, COST)))
+            m = re.search(r"to drop them, run (.*? --branch session/ab), which looks again", said)
+            p = subprocess.run(["sh", "-c", m.group(1) if m else "false"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            check((p.returncode, p.stdout.decode().rstrip()) == dropped(r, 1, was) and head(r) == r.git("rev-parse", "origin/main")
+                  and stands_at(r, COST) == "PRECIOUS\n" and stands_at(r, "notes.txt") == "mine\n",
+                  "ah_lost: the command it prints drops the commit and keeps what it held (%r)" % p.stdout)
+            check("session-branch: dropped 1 commit(s) whose files are on session/ab" in r.git("reflog", "-1", "main"),
+                  "ah_lost: the reflog names the drop")
+            r, env = made(name + "-entry")
+            was = own(r, IMPL, HEAD_ + ONE + TWO)
+            r.write("notes.txt", "mine\n")
+            got = cli("--specs", r.path, "start", "--command", "/implement", "--key", "ACME-1", env=env)
+            got = run_end(env, "/implement", "--started", str(got.get("started")))
+            said = (got.get("print") or [""])[0]
+            check(said.endswith(stays(r, [was], IMPL)) and "drop-ahead" not in said and drop(r)[0] == 1 and head(r) == was
+                  and on(r, IMPL, "main") == HEAD_ + ONE + TWO, "ah_lost: an entry of main's own commit that the start's overlay hides is said "
+                  "not to be on the branch, and no command drops it (%r)" % got)
+        case("ah_lost", lost)
+
+        def kept(name):
+            r, env = made(name)
+            own(r, COST, "PRECIOUS\n")
+            r.write("notes.md", "n\n")
+            r.commit_all("a commit of the user's own")
+            got = put(r)
+            check(got["ahead"] == [COST] and got["removed"] == [] and r.git("status", "--porcelain") == "",
+                  "ah_kept: put-back takes no file away that the branch lacks and a commit of HEAD's holds, one beside a commit of "
+                  "the user's own too (%r)" % got)
+            got = take(r)
+            check(got["ahead"] == [] and got["ahead_not_session"] and on(r, COST) is None and drop(r) == no(
+                "drop.refused.not-session", sha7=head(r)[:7]), "ah_kept: nor is it dropped with one (%r, %r)" % (got, drop(r)))
+            r, env = made(name + "-pull")
+            r.git("switch", "-q", "-c", "prd/ACME-1-x")
+            own(r, COST, "PRECIOUS\n")
+            put(r)
+            check(stands_at(r, COST) == "PRECIOUS\n" and drop(r) == no("drop.refused.not-standing", SPECS_PATH=r.path, branch="prd/ACME-1-x"),
+                  "ah_kept: nor on a branch whose pull request is open, which drop-ahead never moves (%r)" % (drop(r),))
+            r.git("switch", "-q", "--detach")
+            check(drop(r) == no("drop.refused.detached", SPECS_PATH=r.path), "ah_kept: nor a detached HEAD (%r)" % (drop(r),))
+        case("ah_kept", kept)
+
+        def both(name):
+            """An appended file both have a version of: its entry on main is taken along where the branch still has the file as
+            main's commit found it, or where the two can be settled before the overlay is in place; else the end says so."""
+            r, env = made(name)
+            r.write(IMPL, HEAD_ + ONE + TWO)
+            take(r)
+            sb.lift(r.path, S)
+            was = own(r, IMPL, HEAD_ + ONE + THREE)
+            check(drop(r) == no("drop.refused.unheld", path=[IMPL], SPECS_PATH=r.path) and head(r) == was,
+                  "ah_both: an entry the branch's version of the file lacks is not dropped (%r)" % (drop(r),))
+            got = take(r)
+            check(got["ahead"] == [was] and got["stays"] is None and on(r, IMPL) == HEAD_ + ONE + TWO + THREE,
+                  "ah_both: a commit with no overlay in place settles the two, and both entries stand on the branch (%r, %r)" % (got, on(r, IMPL)))
+            r, env = made(name + "-over")
+            r.write(IMPL, HEAD_ + ONE + TWO)
+            take(r)
+            sb.lift(r.path, S)
+            was = own(r, IMPL, HEAD_ + ONE + THREE)
+            put(r)
+            check(stands_at(r, IMPL) == HEAD_ + ONE + TWO, "ah_both: beside entries of the branch's own its version is put there, as ever")
+            r.write(IMPL, HEAD_ + ONE + TWO + "\n## 2026-12-04 — /implement\n\nfour\n")
+            got = run_end(env, "/implement")
+            said = (got.get("print") or [""])[0]
+            check("four" in on(r, IMPL) and said.endswith(stays(r, [was], IMPL)) and "drop-ahead" not in said and head(r) == was
+                  and drop(r) == no("drop.refused.unheld", path=[IMPL], SPECS_PATH=r.path),
+                  "ah_both: new entries reach the branch, and the end says that main's own is not there, with no command that drops it "
+                  "(%r, %r)" % (got, on(r, IMPL)))
+        case("ah_both", both)
+
+        def refused(name):
+            r, env = made(name)
+            was = own(r, IMPL, HEAD_)
+            got = take(r)
+            check(got["ahead"] == [was] and on(r, IMPL) == HEAD_, "ah_removed: an entry main's commit removed goes from a branch that has "
+                  "the file as that commit found it (%r)" % got)
+            r, env = made(name + "-back")
+            for path in (COST, DRAFT):
+                own(r, path, "v1\n")
+                r.git("rm", "-q", "--", path)
+            put(r)
+            check(stands_at(r, COST) is None and stands_at(r, DRAFT) is None, "ah_removed: a file somebody has just removed is not brought back")
+            r, env = made(name + "-own")
+            r.write(IMPL, HEAD_ + ONE + TWO)
+            take(r)
+            sb.lift(r.path, S)
+            was = own(r, IMPL, HEAD_)
+            put(r)
+            got = take(r)
+            check(got["ahead"] == [] and got["stays"] == {"commits": [was], "paths": [IMPL]} and on(r, IMPL) == HEAD_ + ONE + TWO,
+                  "ah_removed: beside an entry of the branch's own it stays there, and is not said to be gone (%r)" % got)
+            r, env = made(name + "-file")
+            was = own(r, IMPL, None)
+            got = take(r)
+            check(got["ahead"] == [was] and on(r, IMPL) is None, "ah_removed: a file it removed whole goes too (%r)" % got)
+            r, env = made(name + "-more")
+            r.write(IMPL, HEAD_ + ONE + TWO)
+            take(r)
+            sb.lift(r.path, S)
+            was = own(r, IMPL, None)
+            got = take(r)
+            check(got["stays"] == {"commits": [was], "paths": [IMPL]} and got["ahead"] == [] and on(r, IMPL) == HEAD_ + ONE + TWO,
+                  "ah_removed: save where the branch has an entry of its own in it (%r, %r)" % (got, on(r, IMPL)))
+        case("ah_removed", refused)
+
+        def header(name):
+            """What stands ahead of a file's first entry, all of it where the file has none, is content as well."""
+            NOTE = "# Implementation\n\na note\n"
+            r, env = made(name)
+            was = own(r, IMPL, NOTE + ONE)
+            got = take(r)
+            check(on(r, IMPL) == NOTE + ONE and got["ahead"] == [was], "ah_header: a changed header goes to the branch (%r)" % got)
+            r, env = made(name + "-own")
+            r.write(IMPL, HEAD_ + ONE + TWO)
+            take(r)
+            sb.lift(r.path, S)
+            was = own(r, IMPL, NOTE + ONE)
+            put(r)
+            got = take(r)
+            check(got["ahead"] == [] and got["stays"] and drop(r)[0] == 1 and head(r) == was,
+                  "ah_header: and is not said to be there beside an entry of the branch's (%r)" % got)
+        case("ah_header", header)
+
+        def gone(name):
+            r, env = made(name)
+            was = own(r, COST, "PRECIOUS\n")
+            take(r)
+            os.remove(os.path.join(r.path, COST))
+            got = take(r)
+            check(on(r, COST) == "PRECIOUS\n" and got["ahead"] == [was] and got["committed"] is None,
+                  "ah_gone: a file of main's own commit that is gone from the checkout is no deletion on the branch (%r)" % got)
+            r, env = made(name + "-draft")
+            was = own(r, DRAFT, "v1\n")
+            take(r)
+            put(r)
+            r.write(DRAFT, "v2\n")
+            got = take(r)
+            check(on(r, DRAFT) == "v2\n" and got["ahead"] == [] and got["stays"] == {"commits": [was], "paths": [DRAFT]},
+                  "ah_gone: a draft written again since is not said to stand there (%r)" % got)
+            sb.lift(r.path, S)
+            take(r)
+            check(on(r, DRAFT) == "v2\n", "ah_gone: and main's older one, back in a lifted checkout, does not replace it (%r)" % on(r, DRAFT))
+        case("ah_gone", gone)
+
+        def tasks(name):
+            r, env = made(name)
+            was = own(r, FU, "- [ ] a\n")
+            got = take(r)
+            put(r)
+            r.write(FU, "- [ ] a\n- [ ] b\n")
+            got = take(r)
+            check(got["ahead"] == [was] and "- [ ] b" in on(r, FU), "ah_tasks: a task list that grew since still holds main's task (%r)" % got)
+            put(r)
+            r.write(FU, "- [x] a\n- [ ] b\n")
+            got = take(r)
+            check(got["ahead"] == [] and got["stays"] == {"commits": [was], "paths": [FU]}, "ah_tasks: one ticked since is not said to stand "
+                  "there as main has it (%r)" % got)
+            r, env = made(name + "-away")
+            own(r, FU, "- [ ] a\n- [ ] b\n")
+            take(r)
+            put(r)
+            was = own(r, FU, "- [ ] a\n")  # a task the commit before it added, and origin never had
+            check(drop(r) == no("drop.refused.unheld", path=[FU], SPECS_PATH=r.path) and head(r) == was,
+                  "ah_tasks: nor is a commit that takes a task away dropped while the branch has it (%r)" % (drop(r),))
+        case("ah_tasks", tasks)
+
+        def grown(name):
+            """What a run made of a file only a commit of HEAD's holds is the later version of it, and nothing the run changed
+            or took away comes back, on a deliverable's branch as on main."""
+            RES, EPIC = DIR + "dev-workflows/resume.md", DIR + "EPIC-ACME-1-01-e/implementation.md"
+            for branch in ("prd/ACME-1-x", "main"):
+                r, env = made("%s-%s" % (name, branch[:3]))
+                if branch != "main":
+                    r.git("switch", "-q", "-c", branch)
+                for path, text in ((RES, "v1\n"), (FU, "- [ ] a\n"), (IMPL, HEAD_ + ONE + TWO)):
+                    own(r, path, text)
+                if branch == "main":
+                    take(r)
+                put(r)
+                r.write(RES, "v2\n")
+                r.write(FU, "- [x] a\n")
+                r.write(IMPL, HEAD_ + ONE)  # entry two moved to the Epic's file: the branch's version is the one before it again
+                r.write(EPIC, HEAD_ + TWO)
+                want = {RES: "v2\n", FU: "- [x] a\n", IMPL: HEAD_ + ONE, EPIC: HEAD_ + TWO}
+                take(r, branch == "main")
+                now = {p: (on(r, p), stands_at(r, p)) for p in want}
+                sb.lift(r.path, S)
+                put(r)
+                take(r, branch == "main")
+                after = {p: (on(r, p), stands_at(r, p)) for p in want}
+                check(now == after == {p: (t, t) for p, t in want.items()},
+                      "ah_grown: on %s each later version stands, on the branch and here (%r, %r)" % (branch, now, after))
+        case("ah_grown", grown)
+
+        def moved(name):
+            r, env = made(name)
+            was = own(r, PEND, SPENT)
+            got = take(r)
+            check(got["ahead"] == [was] and on(r, PEND) == SPENT, "ah_moved: a pending cost file of main's own commit goes to the branch (%r)" % got)
+            os.remove(os.path.join(r.path, PEND))
+            r.write(KEPT, SPENT.replace("# Cost", "# Cost of ACME-1"))
+            got = take(r)
+            check(on(r, PEND) is None and on(r, KEPT) is not None and got["ahead"] == [], "ah_moved: and leaves it once a run moved it into its "
+                  "PRD's folder, which is not said to hold it as main has it (%r)" % got)
+            sb.lift(r.path, S)
+            got = take(r)
+            check(on(r, PEND) is None, "ah_moved: main's copy, back in a lifted checkout, is not taken a second time (%r)" % got)
+            put(r)
+            check(stands_at(r, PEND) is None and stands_at(r, KEPT) is not None, "ah_moved: nor put back")
+            for branch in ("main", "prd/ACME-1-x"):
+                r, env = made(name + "-never-" + branch[:3])
+                if branch != "main":
+                    r.git("switch", "-q", "-c", branch)
+                own(r, PEND, SPENT)
+                put(r)
+                got = take(r, branch == "main")
+                check(stands_at(r, PEND) is None and on(r, PEND) is None and on(r, PEND, branch) == SPENT and got["ahead"] == [],
+                      "ah_moved: one the branch never had is put away as ever, its commit keeping it, and is not said to be there (%r)" % got)
+        case("ah_moved", moved)
+
+        def later(name):
+            r, env = made(name)
+            own(r, IMPL, HEAD_ + ONE + TWO)
+            take(r)
+            put(r)
+            was = own(r, COST, "PRECIOUS\n")
+            check(drop(r) == no("drop.refused.unheld", path=[COST], SPECS_PATH=r.path) and head(r) == was,
+                  "ah_later: a commit made after the line was printed stops it (%r)" % (drop(r),))
+            take(r)
+            r.write(KEPT, "uncommitted\n")
+            check(drop(r) == no("drop.refused.unpreserved", path=[KEPT]) and stands_at(r, KEPT) == "uncommitted\n" and head(r) == was,
+                  "ah_later: so does an uncommitted session file (%r)" % (drop(r),))
+            take(r)
+            o = clone(r, name + "-mate")
+            o.write("notes.txt", "theirs\n")
+            o.commit_all("notes")
+            o.git("push", "-q", "origin", "main")
+            r.git("fetch", "-q", "origin")
+            r.write("notes.txt", "mine\n")
+            check(drop(r) == no("drop.refused.would-overwrite", path=["notes.txt"]) and stands_at(r, "notes.txt") == "mine\n"
+                  and head(r) == was and stands_at(r, KEPT) == "uncommitted\n", "ah_later: and a file of the user's in its way (%r)" % (drop(r),))
+            os.remove(os.path.join(r.path, "notes.txt"))
+            lock = os.path.join(r.path, ".git", "index.lock")
+            open(lock, "w").close()
+            check(drop(r) == no("reason.locked", path=".git/index.lock"), "ah_later: and a lock (%r)" % (drop(r),))
+            os.remove(lock)
+            wt = os.path.join(tmp, name + "-wt")
+            r.git("worktree", "add", "-q", wt, S)
+            check(drop(r) == no("drop.refused.checked-out", path=[r.git("-C", wt, "rev-parse", "--show-toplevel")]) and head(r) == was,
+                  "ah_later: and a checkout of the session branch (%r)" % (drop(r),))
+            r.git("worktree", "remove", wt)
+            check(drop(r, branch="session/zz") == (1, "Nothing was dropped, and nothing was moved: there is no session/zz here to hold their files."),
+                  "ah_later: and no such branch (%r)" % (drop(r, branch="session/zz"),))
+            check(drop(r, branch="main")[0] == 2, "ah_later: no other branch is taken for the session branch")
+            real = sb.lift  # a commit made between the look and the move
+
+            def meanwhile(root, branch):
+                got = real(root, branch)
+                r.git("commit", "-q", "--allow-empty", "-m", "meanwhile")
+                return got
+            sb.lift = meanwhile
+            try:
+                got = drop_ahead(r.path, "main", S)
+            finally:
+                sb.lift = real
+            check(got == {"print": [no("drop.refused.branch-moved")[1]], "exit": 1} and r.git("log", "-1", "--format=%s") == "meanwhile",
+                  "ah_later: a commit made while it looks stops it, that commit kept (%r)" % got)
+            r.git("reset", "-q", "--soft", was)
+            real = sb.put_back
+
+            def broken(*a):
+                raise sb.NotRun("a filter\nfailed")
+            sb.put_back = broken
+            try:
+                got = drop_ahead(r.path, "main", S)
+            finally:
+                sb.put_back = real
+            check(got["exit"] == 0 and got["print"][1:] == ["The session files could not all be put back into your working tree (a "
+                                                          "filter failed); the next run puts them back."]
+                  and head(r) == r.git("rev-parse", "origin/main"), "ah_later: files it could not put back are said (%r)" % got)
+            put(r)
+            check(drop(r) == (0, "Nothing to drop: your local main holds no commit that origin's lacks.") and stands_at(r, COST) == "PRECIOUS\n"
+                  and stands_at(r, KEPT) == "uncommitted\n", "ah_later: and a second drop has nothing to do (%r)" % (drop(r),))
+        case("ah_later", later)
 
     def scenarios_hprep(tmp):
         """phase-handoff §4.3's consent step as `specs-git.py handoff prepare` runs it (specs_git_handoff.handoff_prepare,
@@ -24511,6 +25834,65 @@ def selftest(groups=None):
                     cls, cls, cls), consent_ok(prep(env, s, cls=cls), cls, []))
 
         case("hprep_class", classes)
+
+        # hprep_no_default: no default branch known (specs-repo-git §3.2): one line above the array, no notice of the
+        # probe's, and act, on the first option, refuses with nothing moved until the clone records one
+        def no_default():
+            r, env, s = hp_world("no-default", GITHUB, setup=lambda r: (
+                r.git("push", "-q", "origin", "main:work"), r.git("switch", "-q", "-c", "work"), r.git("branch", "-q", "-D", "main"),
+                r.git("update-ref", "-d", "refs/remotes/origin/main")), default=None, default_ref=None)
+            line = block("one line stands above the array in place of the no-remote line:").replace("<SPECS_PATH>", r.path)
+            say("hprep_no_default: the line above the array, alone", consent_ok(prep(env, s), "gated-stopping", [line]))
+            answer(env, s, 1)
+            msg = os.path.join(tmp, "hp-no-default-msg")
+            with open(msg, "w", encoding="utf-8") as fh:
+                fh.write("ACME-1 Update the PRD\n")
+            r.write(D + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n\nnew\n")
+
+            def act():
+                return cli("--specs", r.path, "handoff", "act", "--command", "/create-prd", "--started", s, "--prefix", "prd",
+                           "--folder=" + D, "--path=" + D + "/prd.md", "--message-file=" + msg, env=env)
+            before = (head(r), r.git("branch", "--show-current"), r.git("status", "--porcelain"))
+            got = act()
+            check(got.get("row") == "gate-failed" and got.get("print") == [lines.PH_T["hand.gate.no-default"]]
+                  and before == (head(r), r.git("branch", "--show-current"), r.git("status", "--porcelain")),
+                  "hact_no_default: act refuses, and nothing moves (%r)" % got)
+            r.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/work")
+            got = act()
+            check(got.get("branch") == OWN and got.get("committed") is True,
+                  "hact_no_default: once the clone records one, the handoff goes on (%r)" % got)
+
+        case("hprep_no_default", no_default)
+
+        # hact_narrowed: in a clone that follows main alone, git makes no tracking ref for the branch a handoff pushes; the
+        # call makes it, so that the run's end finds the branch at origin and pushes the session files to it
+        def narrowed():
+            r, env, s = hp_world("narrowed-push", setup=lambda r: r.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main"))
+            prep(env, s)
+            answer(env, s, 1)
+            msg = os.path.join(tmp, "hp-narrowed-msg")
+            with open(msg, "w", encoding="utf-8") as fh:
+                fh.write("ACME-1 Update the PRD\n")
+            r.write(D + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n\nnew\n")
+            got = cli("--specs", r.path, "handoff", "act", "--command", "/create-prd", "--started", s, "--prefix", "prd",
+                      "--folder=" + D, "--path=" + D + "/prd.md", "--message-file=" + msg, env=env)
+            check(got.get("pushed") is True and r.git("rev-parse", "-q", "--verify", "refs/remotes/origin/" + OWN, check=False) == head(r),
+                  "hact_narrowed: the branch pushed gets its tracking ref (%r)" % got)
+            for n in ("one", "two", "three"):
+                if n == "three":  # a teammate's commit on the pull request, pulled by hand, which moves no tracking ref here
+                    o = clone(r, "hp-narrowed-mate")
+                    o.git("switch", "-q", OWN)
+                    o.write(D + "/notes.md", "a teammate's\n")
+                    o.commit_all("a teammate's")
+                    o.git("push", "-q", "origin", OWN)
+                    r.git("pull", "-q", "--ff-only", "origin", OWN)
+                r.write(D + "/dev-workflows/cost/%s.md" % n, "c\n")
+                got = run_end(env, "/create-prd", "--started", s)
+                check(got.get("row") == "pushed-plugin" and on_origin(r, OWN) == head(r)
+                      and r.git("rev-parse", "refs/remotes/origin/" + OWN) == head(r),
+                      "hact_narrowed: end %s pushes the session files to it (%r)" % (n, got))
+
+        case("hact_narrowed", narrowed)
 
         # hprep_flags_blocked, hprep_flags_misrooted, hprep_misrooted_carried, hprep_env_changed: the flag line, PH
         # §4.3's, in place of the no-remote line, and no fetch -- the start said offline, so a probe would have fetched,
@@ -25380,18 +26762,18 @@ def selftest(groups=None):
         def copy_words(path, specs):
             """§2.2's words for the untracked copy at <path>: shown, then single-quoted in its rm (B78's form)."""
             return (COPY.replace("'<path>'", "'" + lines.sq_path(path) + "'").replace("<path>", lines.shown_path(path))
-                    .replace("<default>", "main").replace("<SPECS_PATH>", specs))
+                    .replace("<default>", "main").replace("<SPECS_PATH>", specs).replace("<blob>", blob_at(specs, path)))
 
         def rm_words(clause, specs, path):
             """(ok, why): the rm a copy's clause names splits, as a shell splits it, into rm, --, and the path, one word,
             behind <specs> -- PASTE-QUOTING in B78's form."""
-            i, j = clause.find("(rm -- "), clause.rfind(") loses nothing")
+            i, j = clause.find(" && rm -- "), clause.rfind(") loses nothing")
             if i < 0 or j < 0:
                 return False, "no rm in %r" % clause
             try:
-                words = shlex.split(clause[i + 1:j])
+                words = shlex.split(clause[i + 4:j])
             except ValueError as e:
-                return False, "%s: %r" % (e, clause[i + 1:j])
+                return False, "%s: %r" % (e, clause[i + 4:j])
             return words == ["rm", "--", specs + "/" + path], repr(words)
 
         # the guard: every call of this group's worlds runs under a git that refuses each command PH §1 rule 4 forbids,
@@ -26658,8 +28040,8 @@ exec '%s' "$@"
             got = act(env, s)
             raw = json.loads(got["_raw"].decode("utf-8", "surrogateescape")) if got.get("_raw") else {}
             text = (raw.get("print") or [""])[0]
-            i, j = text.find("(rm -- "), text.rfind(") loses nothing")
-            cmd = text[i + 1:j] if 0 <= i < j else ""
+            i, j = text.find(" && rm -- "), text.rfind(") loses nothing")
+            cmd = text[i + 4:j] if 0 <= i < j else ""
             try:
                 words = shlex.split(cmd)
             except ValueError:
@@ -27840,11 +29222,11 @@ exit 3
             stacked = sub(alt(STACKED, "<it changed", 1), {"<HEAD's branch>": OTHER, "<default-ref>": "origin/main",
                                                           "<git's first line>": refusal})
             copy = "; " + sub(COPY.replace("'<path>'", "'" + lines.sq_path(hostile) + "'").replace(
-                "<path>", lines.shown_path(hostile)), {"<default>": "main", "<SPECS_PATH>": r.path})
+                "<path>", lines.shown_path(hostile)), {"<default>": "main", "<SPECS_PATH>": r.path, "<blob>": blob_at(r.path, hostile)})
             p = out.get("print") or [""]
-            i, j = p[0].find("(rm -- "), p[0].rfind(") loses nothing")
+            i, j = p[0].find(" && rm -- "), p[0].rfind(") loses nothing")
             try:
-                rm = shlex.split(p[0][i + 1:j]) if 0 <= i < j else None
+                rm = shlex.split(p[0][i + 4:j]) if 0 <= i < j else None
             except ValueError:
                 rm = None
             say("hpr_paste_quoting: PR not opened after act's refused cut: act's Stacked and copy clauses on it, the "
@@ -30003,7 +31385,8 @@ exit 3
             with open(outside, encoding="utf-8") as fh:
                 kept = fh.read()
             check(got["_rc"] == 0 and got.get("error") and kept == "- [ ] a\n" and os.path.islink(at(r, FILE_1))
-                  and got.get("files") == [] and [f.get("path") for f in got.get("failed") or []] == [at(r, FILE_1)],
+                  and got.get("files") == [] and [(f.get("path"), f.get("error")) for f in got.get("failed") or []]
+                  == [(at(r, FILE_1), "a link, not a file: " + at(r, FILE_1))],
                   "tu_link: a follow-ups.md that is a link out of SPECS_PATH is refused, nothing written there (%r)"
                   % (got,))
             r.write(PRD_DIR + "/shared.md", "- [ ] a\n")
@@ -32804,7 +34187,7 @@ exit 3
         # a value one of them takes (§3.7's on_main and repair, locate's where, --kind's), or an entry point's name
         ASK_KEYS = {"kind", "runs", "print", "choices", "on", "run", "timeout_ms", "stop", "wait"}
         GATE_VALUES = {"null", "true", "false", "pass", "pass_amending", "absent", "unmanaged", "made", "failed",
-                       "declined", "head", "default", "branch", "none", "brd", "prd", "epic"}
+                       "declined", "head", "default", "branch", "link", "none", "brd", "prd", "epic"}
 
         def gate_problems(text):
             sections = {s.split("\n", 1)[0]: s for s in text.split("\n## ")}
@@ -34854,7 +36237,7 @@ exit 3
         c.write(fu, "- [ ] one\n- [ ] two\n")
         c.git("commit", "-q", "-m", "refused", "--", fu)
         got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
-        check(got.get("unsettled") == [] and got.get("stranded") == 1 and c.git("rev-parse", "session/aa:" + fu) == c.git("rev-parse", "HEAD:" + fu),
+        check(got.get("unsettled") == [] and len(got.get("ahead") or []) == 1 and c.git("rev-parse", "session/aa:" + fu) == c.git("rev-parse", "HEAD:" + fu),
               "i_filter_stranded: the commit's file is not on the branch (%r)" % got)
         # and where the branch holds a version of its own, the commits are not said to be there
         up, origin, c = covered("filter-stranded-two")
@@ -34863,7 +36246,7 @@ exit 3
         c.write(fu, "- [x] one\n")
         c.git("commit", "-q", "-m", "refused", "--", fu)
         got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
-        check(got.get("unsettled") == [fu] and got.get("stranded") == 0, "i_filter_stranded_two: dropping the commits would lose it (%r)" % got)
+        check(got.get("unsettled") == [fu] and got.get("ahead") == [], "i_filter_stranded_two: dropping the commits would lose it (%r)" % got)
         marked()
 
         # a branch's version named twice, with nothing done between: a copy that lacks an entry of it is not taken
@@ -34876,7 +36259,7 @@ exit 3
         tip = c.git("rev-parse", "session/aa")
         for n in range(3):
             got = went(lambda: sb.commit(c.path, "session/aa", "origin/main", "m", include_ahead=True))
-            check(got.get("unsettled") == [fu] and got.get("stranded") == 0 and c.git("rev-parse", "session/aa") == tip,
+            check(got.get("unsettled") == [fu] and got.get("ahead") == [] and c.git("rev-parse", "session/aa") == tip,
                   "i_filter_told_twice: an entry only the branch held is gone at run %d (%r)" % (n, got))
         marked()
 
@@ -36895,6 +38278,7 @@ exit 3
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
               ("ask", scenarios_ask), ("rom", scenarios_rom), ("rom_stop", scenarios_rom_stop),
               ("rom_repair", scenarios_rom_repair), ("bcheck", scenarios_bcheck), ("locate", scenarios_locate),
+              ("links", scenarios_links), ("ahead", scenarios_ahead),
               ("hprep", scenarios_hprep), ("hact", scenarios_hact), ("hpr", scenarios_hpr),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),

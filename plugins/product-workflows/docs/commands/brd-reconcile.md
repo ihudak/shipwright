@@ -168,7 +168,8 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   request, would have the run read and commit whatever file of yours it points to, and your customer can read that repository. So
   the run stops with `BRD_RECONCILE_REVIEW_NOT_A_FILE` before it reads anything: ask the customer for the file itself, or, where
   you made the link, give the path it points to. The same holds for `--sent` material: a link among it, at any depth, stops the run with
-  `BRD_RECONCILE_SENT_HOLDS_LINK`, naming each one. Where a folder the copies go into is a link, the run stops with
+  `BRD_RECONCILE_SENT_HOLDS_LINK`, naming each one. A folder on the way to either may be a link, a `Downloads` on another disk, say: the run
+  goes on, and prints where the file really lies before it reads it and again before it asks to commit it. Where a folder the copies go into is a link, the run stops with
   `BRD_RECONCILE_WRITE_LINK` and copies nothing.
 - **What else a committed review's pull request changed.** Where the review came in by the
   customer's pull request, the run lists anything else that pull request changed in the slice's
@@ -200,7 +201,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted. A dependent BRD under another `BRD-` folder
   is checked too, but only before the run writes into it, and what that check finds never stops the
   run (*Gates*, below).
-- **A review the reader could read.** Where `customer-review-reader` returns no decisions, no
+- **A review the reader could read.** A section with nothing in it says `none`, as the prompt asks. That
+  holds for section 7 too, where the package put no question, and it does not make the review prose. Where section 7 or 8 says `none` and the package did ask, the run names each question or assumption left
+  without an answer. Where `customer-review-reader` returns no decisions, no
   required changes, no challenges and no blockers, the run reads **section 2's verdict** to tell two states
   apart: `approved` beside four empty sets is a customer who approved and asked for nothing, and is
   recorded as the approval it is; any other verdict — or an absent one — beside four empty sets is
@@ -602,7 +605,10 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   answer, whole above the question where the dialog cannot hold it, any other decision it pulls against, and what confirming it does. The four values are
   `confirm`, `correct`, `reject` and `ask-the-customer`. A requirement the customer calls missing takes
   one of three — taken in as a `[CD#n]` with no `[BR#n]` of its own, recorded for a human, or rejected —
-  once you have said whether an earlier review already brought it. An
+  once you have said whether an earlier review already brought it, taken in or recorded. Reject is also the answer where you will not
+  build it: no package tells them so, so tell them yourself. One you had recorded, and they speak of again in a later
+  review, is shown with all they said of it, and your answer settles all of it: Reject ends the wait, so it is no answer to
+  a row that only repeats the wish. An
   `unmatched` answer takes one of two — recorded for a human,
   quoting the customer, or rejected — and is never frozen on that form, save that a free-text answer
   naming what it does answer re-points it onto the options its target takes; the four-option picker carries no bulk
@@ -969,7 +975,8 @@ only in a report.
   `--sent` review of a slice never interviewed can.
 - **It never writes into another BRD's ledger, and it never mints a `[BR#n]`.** A requirement the
   customer calls missing is taken in as a `[CD#n]`, which reaches the PRD at once but is never checked
-  against the code and is counted by nothing that counts rows; or it is recorded as needing a human,
+  against the code and is counted by nothing that counts rows, and which each later package shows them for
+  their word; or it is recorded as needing a human,
   naming the one route that gives it a row — a revised source document from the customer, intaken over
   the root BRD with [`/brd-intake`](brd-intake.md), which returns every row of the root's ledger to
   `unallocated`.
@@ -1030,7 +1037,7 @@ all three would be dropped too, and the run would print that file's landing in t
 without a question. Had it held one already on the default branch, 
 `/product-workflows:update-prd ACME-001-01` would stand first, recommended, in place of the first line, *once the pull request
 above is merged*: that run reads the decisions and the ledger as the default branch holds them,
-so typed before the merge it takes in nothing of the review. Had the run instead reopened a
+so typed before the merge it names the branch the review waits on and asks whether to go on without it; going on takes in nothing of the review. Had the run instead reopened a
 decision or left a question held for the customer,
 the slice could not advance, and Phase 14 would offer the re-entry the trigger names — another
 `/brd-interview` round where every round is closed, or the resume of an open one that is not held
@@ -1041,7 +1048,7 @@ dependent BRD is named beside the list with `/brd-interview` on that dependent's
 
 Phase 14 presents one of two lists, decided by what this run left behind, and runs nothing itself. No option but the update of a PRD that is already there is recommended, and an option whose condition does not hold is dropped rather than annotated. An offer marked *after the merge* says what has to reach the specs repo's default branch first, worded for how this run's handoff ended.
 
-- **Nothing left to re-enter for** → where no claimed ledger row is still `unallocated`, at least one is `covered-here`, and the slice's `prd.md`, if one is written, is on the default branch, wherever the specs tree is a git repository, [`/create-prd <SLICE-KEY>`](create-prd.md), [`/create-ard <SLICE-KEY>`](create-ard.md) and [`/specify <SLICE-KEY>`](specify.md) — each after the merge, `/create-prd` only where the slice holds no `prd.md`: beside one already on the default branch, or in the folder of a specs tree that is no git repository, the run offers [`/update-prd <SLICE-KEY>`](update-prd.md) first in its place, recommended: it takes into the PRD what was decided since it was written, while `/create-prd` would open on its existing-PRD question. Where a `prd.md` is written and not on the default branch of a specs tree that is a git repository, none of the three is offered: the run prints that file's landing, says why each was dropped, and puts no question — save on a draft a stopped `/create-prd` left, which is not to be landed: the run names `/create-prd <SLICE-KEY>`, which starts it again. Where either ledger test fails, none of the three is offered either: the run says which test failed, and, where `claims:` names rows, none of them `covered-here` and none `unallocated`, what each resolved to and that no command applies, and puts no question — and, where the slice claims no row, names [`/brd-split <PARENT-KEY>`](brd-split.md), the run that keeps or removes it, saying which form applies by the parent's ledger, which it leaves to you to check. Where the slice's `coverage-ledger.md` is absent or unreadable while its `brd-link.md` claims rows, none of the three is offered either, and the run reports the ledger's path and names [`/prd-ground <SLICE-KEY>`](prd-ground.md) in prose — never as an option, since it stops on that slice by design — as the run that tells a carve interrupted before the ledger was written from a file lost or damaged after it, and names the repair. The ledger tests read the slice's `coverage-ledger.md` as this run leaves it, since this run's handoff carries it to the default branch, and its `brd-link.md` as the default branch holds it, the copy the three commands read: where the folder holds a `brd-link.md` the default branch does not, none of the three is offered and the run names that file's landing, and where your working copy of it differs and a test fails, the run adds a line saying to land the run whose work it holds before running what it names. Reconciling another BRD or slice is named in the prose list.
+- **Nothing left to re-enter for** → where no claimed ledger row is still `unallocated`, at least one is `covered-here`, and the slice's `prd.md`, if one is written, is on the default branch, wherever the specs tree is a git repository, [`/create-prd <SLICE-KEY>`](create-prd.md), [`/create-ard <SLICE-KEY>`](create-ard.md) and [`/specify <SLICE-KEY>`](specify.md), or [`/update-spec <SLICE-KEY>`](update-spec.md) where the slice has a merged specification — each after the merge, `/create-prd` only where the slice holds no `prd.md`: beside one already on the default branch, or in the folder of a specs tree that is no git repository, the run offers [`/update-prd <SLICE-KEY>`](update-prd.md) first in its place, recommended: it takes into the PRD what was decided since it was written, while `/create-prd` would open on its existing-PRD question. Where a `prd.md` is written and not on the default branch of a specs tree that is a git repository, none of the three is offered: the run prints that file's landing, says why each was dropped, and puts no question — save on a draft a stopped `/create-prd` left, which is not to be landed: the run names `/create-prd <SLICE-KEY>`, which starts it again. Where either ledger test fails, none of the three is offered either: the run says which test failed, and, where `claims:` names rows, none of them `covered-here` and none `unallocated`, what each resolved to and that no command applies, and puts no question — and, where the slice claims no row, names [`/brd-split <PARENT-KEY>`](brd-split.md), the run that keeps or removes it, saying which form applies by the parent's ledger, which it leaves to you to check. Where the slice's `coverage-ledger.md` is absent or unreadable while its `brd-link.md` claims rows, none of the three is offered either, and the run reports the ledger's path and names [`/prd-ground <SLICE-KEY>`](prd-ground.md) in prose — never as an option, since it stops on that slice by design — as the run that tells a carve interrupted before the ledger was written from a file lost or damaged after it, and names the repair. The ledger tests read the slice's `coverage-ledger.md` as this run leaves it, since this run's handoff carries it to the default branch, and its `brd-link.md` as the default branch holds it, the copy the three commands read: where the folder holds a `brd-link.md` the default branch does not, none of the three is offered and the run names that file's landing, and where your working copy of it differs and a test fails, the run adds a line saying to land the run whose work it holds before running what it names. Reconciling another BRD or slice is named in the prose list.
 - **A decision that reads `reopened`, a question held for the customer or an answer sent back, a code or design finding disputed and not answered, a dependent only recorded, a round left open on a question [`/brd-package`](brd-package.md) would refuse — a delivery-team question whose wait on the customer is over among them — or, in contract mode, an answer recorded from a contract document while [`/brd-package`](brd-package.md) has something to send** → only the re-entries those triggers fire, the last of them a package, so the customer sees the answers recorded from their documents before the PRD is written: another [`/brd-interview`](brd-interview.md) round, after the merge, for a reopened decision, a disputed finding or the question a round still holds open — with a plain [`/prd-ground <BRD-KEY>`](prd-ground.md) named before it where the round it resumes holds a question that needs grounding, and with `--round <N>` where more than one round is open, naming which of them it works — a bare run passes over a round below it that holds only questions waiting on the customer, as one a question this run held again reopens does, but may first work a round owed a requirement-defect question, which this command does not read; [`/brd-package`](brd-package.md) again, after the merge; `/prd-ground <BRD-KEY> --rebaseline`, after the merge; or this command again on the same review, after the merge and once each dependent's register is on the default branch.
 - **A customer's "no" that is not settled** → the three are held back too, and the run names each with what settles it:
   - a code defect their review disputes, or another flagged one no round has answered → another [`/brd-interview`](brd-interview.md) round;
@@ -1092,8 +1099,9 @@ Each takes **one** address: a second positional token is refused (`CREATE_ARD_ON
 so neither `/create-ard` nor `/specify` is ever offered with an Epic beside it. The three are **alternatives,
 not a sequence** — neither `/create-ard` nor `/specify` waits on an unauthored PRD, though either stops on a `prd.md` written and never handed off — on an unmerged branch, or in the slice and on no branch this plugin hands off — a state this command reads before it offers any of the three, dropping all three there — and **all three carry a merge
 clause** — a note of what must reach the default branch first, worded for how this run's handoff ended — because each runs `require-on-main` on the slice's `decisions.md`
-before it reads the register, and the register is one of the files this command hands off: each
-would stop on a register this run wrote and has not merged. The
+before it reads the register, and the register is one of the files this command hands off: until that
+merge each stops where the default branch holds no register yet, and otherwise asks whether to go on
+without this review, naming the branch it waits on. The
 clause names that wait and no other — `/create-prd`'s gate on `idea.md` and the other two's on
 `prd.md` target files this command does not write. No option in either of
 Phase 14's choice lists but the update of a PRD that is already there carries `(Recommended)`: which of the others is right depends entirely on what the reconciliation left behind.

@@ -222,14 +222,15 @@ model_routing:
   gate_tests_on_review: true | false   # optional; default false. Only meaningful for SIGNIFICANT/HIGH-RISK.
                                        # When true, the executor/fixer sub-agent stops after the build,
                                        # returns status: AWAITING_REVIEW, and waits for a follow-up call
-                                       # with phase: verify-resume to run tests / commit / PR.
+                                       # with phase: verify-resume to run the tests.
   notes: <optional — e.g. "Opus 5.6 unavailable, fell back to Opus 5.5">
 ```
 
 The `phase` field used to resume an executor/fixer after the Opus review is
 completed is **`verify-resume`** (harmonised across `/upgrade` and `/vuln`
 workflows). The executor/fixer must accept this value and run all remaining
-steps (verify tests; for the fixer also commit + PR).
+steps — it verifies the tests. The commit and the pull request are the
+orchestrator's alone, made after the verdict (`dev-workflows:code-handoff`).
 
 For SIMPLE/MODERATE the `planning_model` and `review_model` fields MAY be omitted
 or set to `current_model` — save `review_model` on `/implement`'s and `/fix`'s MODERATE runs,
@@ -527,8 +528,9 @@ could not tell," not "the capability does not exist."
 
 **Opt-in.** §8.5 is a shared procedure a caller adopts by saying so in its own
 body. Its consumers are `/idea` (Phase 2.6), `/implement` (Phase 1.7) and
-`/docs-audit` (Phase 2). `/epics`, `/create-ard`, `/specify`, and `/design` run
-§8.2 alone and are unaffected by this section. **A caller joining this list also
+`/docs-audit` (Phase 2). `/epics`, `/create-ard`, `/specify`, `/update-spec` and
+`/design` run §8.2 alone, as do `/docs-write`, `/docs-verify` and `/docs-capture`
+with one scanner for each clone, and are unaffected by this section. **A caller joining this list also
 answers the three caller-scoped paragraphs around it** — the two above, which
 say what a confirmed `absent` resolves to and the altitude that decides it, and
 the one below, which says what each caller passes a still-unresolved theme on

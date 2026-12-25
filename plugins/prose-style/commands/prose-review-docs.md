@@ -108,7 +108,7 @@ directory holding one. Vale reads its configuration from five file names, not on
 them in that order, and a nearer directory before a farther one (Vale 3.21), so a site whose only
 one is `_vale.ini` is linted all the same. If one exists and `vale` is installed, run Vale **from
 the directory holding it**, in one Bash call — once per such directory where the files sit under
-different ones, each over its own files — with `--output=line <file1> <file2> ... 2>&1`, in the
+different ones, each over its own files — with `--output=line '<file1>' '<file2>' ... 2>&1`, in the
 form `/prose-review-pr` step 6 defines for every Vale run in this plugin (read it in
 `${CLAUDE_PLUGIN_ROOT}/commands/prose-review-pr.md`), which the configuration file decides: one form
 where it sets `StylesPath` and another where it sets none.

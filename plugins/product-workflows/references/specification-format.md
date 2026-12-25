@@ -67,7 +67,8 @@ insufficient; why solving it matters now (business/user impact). Validation:
   (no SDK classes/internal APIs/DB tables/code paths unless the problem statement requires them as
   constraints); ordered by contribution to the problem.
 - Out of scope: only meaningful, confusable exclusions; ordered by confusability. Don't invent
-  exclusions to fill the list.
+  exclusions to fill the list. A requirement its Epic covers and this specification does not deliver is
+  one, named with its reason (*What an Epic covers*, below).
 - Coverage scan (drafting aid): configuration lifecycle; runtime lifecycle; failure states;
   paired-state transitions (every state-changing behaviour needs an inverse/recovery, an explicit
   exclusion, or an open question); cardinality; sensitive data; customer visibility.
@@ -209,12 +210,44 @@ structural pre-lint's ID checks (`/specify` Phase 5.5) over the whole file. Neve
 published specification carries. **It never applies to an update run**: `/update-spec` revises a
 merged specification, whose IDs it supersedes or withdraws and never renumbers.
 
+## What an Epic covers
+
+An Epic's `## Covers` names the requirements it is there to satisfy, and its specification accounts for
+each: `spec-reviewer` reports one it leaves out. `/specify` and `/update-spec` hand it the list on every
+review of an Epic's specification, on either route; a PRD-level specification has no Epic and no list.
+
+**The list has one entry for each requirement, its id and its text** as the run read it: `prd.md`'s, or,
+for an id of the PRD-level specification, that document's.
+
+- A story named beside none of its criteria brings each live criterion under it, the story and they one
+  entry; one named beside some of them is carried by those.
+- A superseded id is read as the live one that replaced it, along the chain. A withdrawn one, and one its
+  document does not hold, or whose document the run did not read, has no entry.
+- `[SM#N]` and `[SMC#N]` have no entry: a metric is measured over the product, and no story delivers it.
+
+After the entries stand the Epic's `### In scope` and `### Out of scope`, word for word: several Epics can
+cover one requirement, each for a part. An Epic with no `epic.md`, or none of whose ids has an entry, has no
+list.
+
+**A requirement is left out** where no live story, criterion or in-scope line of the specification
+delivers it, or a part of it the text states. What counts is the behaviour, in whatever words, never
+whether the id is cited. **It is accounted for, and not left out**, where one of these holds of what is
+missing:
+
+- it is a part the Epic does not take: its `### Out of scope` names it, or its `### In scope` takes
+  another part of the requirement and not this one — a requirement the Epic's own scope says nothing of
+  at all is still owed;
+- the specification's **Out of scope** list names it with the reason, by its id or in its words — a line
+  that gives no reason does not account for it;
+- a `- [ ]` question of the specification asks whether, or how, it is delivered;
+- the item that delivered it is marked `Withdrawn`, whose reason gives it up.
+
 ## Notes other commands write
 
 `/dev-workflows:design` adds an `## Engineering review` section, `- [ ]` open questions and
 `Engineering proposal (/design): …` answers (`dev-workflows:design-format`); `/dev-workflows:implement`
 adds `- [ ]` notes for a conformance gap or a post-review departure; `/dev-workflows:conformance` adds
-notes on a PRD run. `/specify` and `/update-spec` add `## Refinement notes`: one plain `- ` bullet for each
+notes on a PRD run, on other documents than this one too (below). `/specify` and `/update-spec` add `## Refinement notes`: one plain `- ` bullet for each
 review finding the user deferred. None of these is a stage: a reader reads them as context, and none is
 renumbered.
 
@@ -225,6 +258,39 @@ declines `- [x] …` with the reason, one the user leaves open stays as it is, a
 item that is not live keeps no open question**: an update ticks each `- [ ]` under one,
 `- [x] … — closed with [ACxx]`, the ID of the item superseded or withdrawn, and writes one that is open
 for the replacement too under the replacement.
+
+**The same on a PRD, an ARD and an Epic.** Where the PE decides that a document is to change and the code
+is right, `/dev-workflows:conformance` leaves a `- [ ]` note under `## Engineering review` in `prd.md`, an
+ARD file or `epic.md` as well: the requirement, what shipped, and the record's entry, `<KEY>/[DD#n]`. The
+command that revises that document takes it up: `/update-prd`, a refine by `/create-ard`, and `/epics` on
+that Epic's own address. **Every open `- [ ]` under that heading, in the copy the run revises, is a change
+to settle**, before the run asks anything of its own; each command says where among its changes it comes:
+
+- **`/update-prd` and `/create-ard`** ask about each once, the question's own text giving the requirement as
+  it stands, what shipped and the entry:
+  `choices: ["Change the document to match the code (Recommended)", "Keep the requirement as it stands (you'll be prompted for the reason)", "Leave the note open"]`.
+  **`/epics`** puts each into the plan it asks the user to approve, as a change this run makes, which
+  *Revise* can decline, with a reason, or leave open.
+- **A change that departs from what settles the requirement is not this rule's to recommend.** On a BRD
+  slice a requirement can rest on the customer's own words, and a change to those is theirs to answer.
+  There `/update-prd` puts, in place of the question above, its own on a change that states otherwise than a
+  built row or a `decided` product record, which recommends keeping it, the reason its tick then gives being that
+  row's or record's id; and a refine by `/create-ard` adopts
+  one that contradicts a `decided` record only with the answer the slice's `decisions.md` holds by now, as
+  `/update-spec` does. `/epics` adopts none that contradicts a live requirement of the PRD: the PRD changes
+  first, by `/update-prd`, and the note stays open until it has.
+- **The requirement then changes by its own document's rule on ids**, never in place where its meaning
+  changes and the document gives it an id.
+- **Each note is ticked with what became of it, and none is deleted**: `- [x] … — adopted <YYYY-MM-DD>: <the
+  new id, or the section, that says it now>`, `- [x] … — declined <YYYY-MM-DD>: <reason>`, or, where the
+  requirement it names was superseded or withdrawn before this run, `- [x] … — closed with <that id>`, which
+  asks nothing. One left open stays as it is, and the next run offers it again.
+- **The final report and the handoff's `body_facts` name each with what became of it.** Of a declined one the
+  report says that the code still differs from the document, that `/dev-workflows:conformance` does not put
+  `<KEY>/[DD#n]` again while it does, and that
+  `/dev-workflows:fix <EPIC-KEY> "<the requirement, and what the code does instead>"` is the run that makes the
+  code follow the document — `<PRD-KEY>` where the PRD has no Epics. The words are needed: the PE's decision
+  queued no fix for that run to find.
 
 **An `ARD deviation:` line** (`workflows-core:ard-resolution`, *Deviation-record convention*) stands under
 the `Open questions` sub-heading of the stage, story or criterion it concerns. It is a decision, so it is a
@@ -238,7 +304,7 @@ departs.
 
 A run that rewrites `specification.md` — `/specify` over an existing copy, `/update-spec` over its base —
 copies each existing copy into `<feature-folder>/revisions/` before its first write: `<default-ref>`'s
-(read with `show "<default-ref>:./<feature-folder>/specification.md"`, made as the command's *Git
+(read with `show '<default-ref>:./<feature-folder>/specification.md'`, made as the command's *Git
 reads* paragraph has every read of the specs repository made) as
 `specification_<YYYYMMDD>.md`, the working tree's, where it differs, as
 `specification_<YYYYMMDD>-worktree.md`, each taking the first free `-2`, `-3`, … form where its name is

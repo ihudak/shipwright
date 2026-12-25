@@ -20,6 +20,7 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `rule 7` → `contract`
 - `Resolving this placeholder is not a rewording` → `contract`
 - `Where the placeholder sits in the text` → `contract`
+- `A specification that is there is revised` → `contract`
 - `PM — ideation & framing` → `pm`
 - `PM — the BRD-to-PRD route` → `brd`
 - `The landed condition` → `brd`

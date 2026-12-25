@@ -348,7 +348,7 @@ So neither a finding's free text nor the prose around the blocks ever carries:
 **The last two describe the operator's environment, not the record.** They tell the customer which
 tooling and which machine produced the file, and their reviewer can do nothing with either: the
 reviewer's checkout is somewhere else, which is why the three pin commands are written
-`git -C "<repo>"` (§4), and the tier a corpus was ground at is the operator's evidence about the
+`git -C '<repo>'` (§4), and the tier a corpus was ground at is the operator's evidence about the
 run, which `/product-workflows:prd-ground` reports in its own Final report and writes into no
 grounding file. A verifier note that read *I re-ran the three git commands against
 /workspace/e2e/bookstore* should have said *I re-ran the three git commands against the checkout*.
@@ -541,9 +541,9 @@ content, not merely in `git status`**.
 Run once per repository, before the first finding against it:
 
 ```bash
-git -C "<repo>" rev-parse HEAD                           # record in baselines.md
-git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD --   # must be empty
-git -C "<repo>" status --porcelain                       # any entry -> line-count comparison
+git -C '<repo>' rev-parse HEAD                           # record in baselines.md
+git -C '<repo>' diff --ignore-cr-at-eol --stat HEAD --   # must be empty
+git -C '<repo>' status --porcelain                       # any entry -> line-count comparison
 ```
 
 That block is the form the customer's reviewer runs by hand, in plain git. **A run of this plugin makes the second and the third as `workflows-core:read-only-repos` §9's reads**, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --ignore-cr-at-eol --stat HEAD --` and the same script's `changes`, which lists what `status --porcelain` lists: a plain `diff` and `status` run the programs the repository's configuration names, a filter and a file-system monitor among them. Neither read runs a filter, so a file one covers, as git-lfs does, can show in the `diff` with nothing changed; `changes` leaves it out, so a file the `diff` names and `changes` does not is unchanged. A read that exits other than 0 is a check git did not make, and never a clean tree.
@@ -598,7 +598,7 @@ That block is the form the customer's reviewer runs by hand, in plain git. **A r
    **Take the path for that comparison from `changes`, whose line holds it as a JSON string, decoded
    before it is used, never from the plain form printed above.** `--porcelain` wraps a path carrying a space, a `"`, a `\` or a non-ASCII
    byte in double quotes and octal-escapes the non-ASCII bytes — `workflows-core:specs-repo-git`
-   §2.1 states the same hazard for its own classifier — and `git show <sha>:"<quoted path>"`
+   §2.1 states the same hazard for its own classifier — and `git show <sha>:'<quoted path>'`
    resolves to nothing, so the comparison is silently skipped for exactly the paths a person is
    likeliest to have left lying about. The block above keeps the readable form deliberately: it is what the customer's
    reviewer runs and reads by hand (`product-workflows:brd-package` Part 4).
@@ -842,7 +842,9 @@ convention used, because a set exported elsewhere may already carry a manifest u
 writer has no such excuse, and picks one name so that two writers never leave two indexes disagreeing
 in one directory. A run that finds an index under another name **reads it as §6.1 already permits any reader to, adopts every row it can resolve into the `index.md` it writes, and still never edits the original.** The two halves are separable and both matter: a writer that rewrote that file would be fixing a shape it never defined, which is what this rule has always forbidden — but a writer that *ignored* it threw away an operator's curated descriptions and re-emitted every frame as `_no description on record_`, so a set that already had a hand-written manifest came out worse for being indexed. Adoption is not a new tolerance; it is the reader tolerance §6.1 already grants, finally used by the one participant that had been declining it.
 
-**What adoption carries, and what it does not.** A row is adopted when its image resolves to a file in the set's own listing and it carries a description; that description is preserved **verbatim**, under the same rule §6.2 step 2 applies to a row in a real `index.md` — a writer preserves what it did not produce and does not judge it. A row naming an image the listing does not hold is **not** adopted and is reported, because the frame it describes is not in this set. A file the run cannot parse into rows at all is reported and nothing is adopted from it — never a partial guess. The original stays byte-for-byte as it was, and the report names both files so the operator can retire the older one deliberately.
+**What adoption carries, and what it does not.** A row is adopted when its image resolves to a file in the set's own listing, it carries a description, and `index.md` holds no row for that image or holds one with `_no description on record_`: both files are found again on every later run, and `index.md`'s own description always stands, since somebody may have corrected it. That description is preserved **verbatim**, under the same rule §6.2 step 2 applies to a row in a real `index.md` — a writer preserves what it did not produce and does not judge it. A row naming an image the listing does not hold is **not** adopted and is reported, because the frame it describes is not in this set. A file the run cannot parse into rows at all is reported and nothing is adopted from it — never a partial guess. The original stays byte-for-byte as it was, and the report names both files so the operator can retire the older one deliberately.
+
+**A cell holds a `|` as `\|` and a line break as `<br>`**, in the frame's name and in its description alike; nothing else in either is changed, and a reader undoes the two. A tab bar read as `Overview | Details | History` would otherwise split its row, and a line break would end the table. That is the row's writing, not its text: a description so written is still verbatim, and a row already on file is preserved as it stands.
 
 **`key` is read, never parsed** — `${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §4, the same rule
 every resolver follows. **`written_by` names the command that last wrote the file**, so it changes when
@@ -875,6 +877,8 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    extensions**: `.png`, `.jpg`, `.jpeg`, `.gif`, `.svg`, `.webp`, case-insensitive. `index.md` is not
    a frame and is never a row. **A symbolic link is no frame, whatever its name ends in, and a set that is one is no set**:
    `find '<set>' -maxdepth 1 -type f`, `<set>` with no `/` at its end, lists neither. Each is named once in the report, as a file that is not indexed.
+   **An image in a folder inside the set is in no listing either**, so `/frames`, which indexes what a
+   person exported, counts those of each set and says where to move them.
 
    **This set is defined here and nowhere else, and every writer lists by it.** Two writers of one
    index listing by two vocabularies is not a difference of taste: a file one includes and the other
@@ -914,8 +918,15 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    exactly this: three oversized exports returned to the describe set on every future run, with
    nothing about the set having changed.
 
-   **The second exception is a row whose image this run replaced.** It describes the picture that
-   stood there before, so a writer that holds the new one's description replaces the row.
+   **The second exception is a row whose image has been replaced since the row was written**, by this
+   run or by a person who exported the frame again under its own name. It describes the picture that
+   stood there before, so a writer that holds the new one's description, or can obtain it, replaces the
+   row. Where a person exported it again, the writer shows the words it replaced beside the new ones, since
+   a person may have written those too. Git tells of such an export: a picture whose bytes are not those `HEAD` holds, under a row that still reads as
+   the committed index has it, has been exported again. One that was committed again on its own is named
+   and its row kept, since git cannot tell whether the row was written for it, or put back.
+   `${CLAUDE_PLUGIN_ROOT}/scripts/frame-pictures.py look` names both kinds. `/frames` runs it;
+   `/idea`, which describes only what it copies, does not.
 3. **Append one row per frame this run accounts for and the index does not, in run order**, after the
    rows already present, built from that frame's description — **transcribed verbatim, never
    invented** — and its `Linked from` as defined above. A writer that holds no link for the frame
@@ -949,9 +960,9 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    **A preserved failure is not a permanent one, and the report says how to clear it.** Once the file
    itself is fixed, the way back into the describe set is to delete that row — the frame then has no
    row at all, and step 3 appends and describes it. That is one line for an operator who has just
-   replaced the file, and it is the only thing keeping "do not retry" from meaning "never again": a
-   writer cannot tell a replaced file from the original, because nothing in the set records what it
-   read last time.
+   replaced the file, and where the earlier file was never committed it is the only thing keeping "do
+   not retry" from meaning "never again": nothing in the set records what a writer read last time, and
+   git, which step 2's second exception asks, never held it.
 5. **A row whose image is no longer in the listing is dropped**, and reported. The index states what the
    set holds, and a row naming a frame that is not there is a promise `design-grounder` would resolve to
    nothing. Nothing is restored and nothing is re-copied: this step reconciles an index with a directory,

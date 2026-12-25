@@ -41,7 +41,7 @@ without degrading. Apply when the plan/step list is large or the run is nearing 
 - **Remove every file so handed off** — a `mktemp` one once no later step reads it, and at the latest
   before the run ends, whichever way it ends: its final report, or any stop taken after the file was
   made. Remove it as
-  `command rm -f -- "<path>"`: `command` because the Bash tool's shell carries the user's aliases and
+  `command rm -f -- '<path>'`: `command` because the Bash tool's shell carries the user's aliases and
   shell functions, and an `rm -i` or `rm -I` of theirs would ask before removing the file, be answered
   no from that shell's empty standard input, and leave it behind; `--` ends `rm`'s options. **Nothing
   else removes one** — save on `/implement`, whose `run-state.py` removes such files itself: its `set`

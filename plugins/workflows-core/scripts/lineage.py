@@ -248,6 +248,11 @@ def _items(kind, text):
     return {k: v for k, v in out.items() if v != ""}, alts, {k for k, n in met.items() if quiet_rx and len(n) == len(quiet_rx)}
 
 
+def _in_order(keys):
+    """The keys as a person counts them: [CD#9] before [CD#10], which text sorts the other way round."""
+    return sorted(keys, key=lambda k: ([int(t[:999]) if n % 2 else t for n, t in enumerate(re.split("([0-9]+)", k))], k))
+
+
 def _text_of(value):
     """An item's own text, of a value items() gives."""
     return value.split("\0", 1)[0]
@@ -287,7 +292,7 @@ def compare(kind, old_text, new_text, altitude=None, skip=frozenset()):
         if any(new.get("/".join(parts[:i])) == WITHDRAWN for i in range(1, len(parts))):
             continue  # nested under an item withdrawn in the new copy: reported once, at its parent
         withdrawn.append(key)
-    return {"added": sorted(added), "changed": sorted(changed), "withdrawn": sorted(withdrawn)}
+    return {"added": _in_order(added), "changed": _in_order(changed), "withdrawn": _in_order(withdrawn)}
 
 
 def version_of(kind, text):
@@ -675,23 +680,36 @@ def _render(name, entries, with_version, keep_empty=False):
     return out
 
 
-def _read(doc):
-    with open(doc, encoding="utf-8", newline="") as fh:
+def _no_link(specs, path):
+    """<path>, an input's, relative to specs, or a document's, absolute, as an absolute one; LineageError where it, or a folder on the way to it below
+    specs, is a symbolic link (workflows-core:read-only-repos section 10): whoever committed that link chose the file a read or a
+    write would reach. The message names the link by its own path, never by what it points to. A link in or above specs is the
+    user's own and not asked, however path spells the way there; of a path outside specs its last name alone is asked."""
+    full = os.path.abspath(os.path.join(specs, path))
+    names, top = full.split(os.sep), os.path.realpath(specs)
+    here = next((n for n in range(1, len(names)) if os.path.realpath(os.sep.join(names[:n]) or os.sep) == top), None)
+    for n in range((here or len(names) - 1) + 1, len(names) + 1):
+        if os.path.islink(os.sep.join(names[:n])):
+            at = "".join(c if c.isprintable() else "\\u%04x" % ord(c) for c in ("/".join(names[here:n]) if here else full))
+            raise LineageError(f"{at} is a symbolic link, so nothing is read or written through it: git keeps a link and never what it points to; put the file or the folder itself in the link's place")
+    return full
+
+
+def _read(specs, doc):
+    with open(_no_link(specs, os.path.abspath(doc)), encoding="utf-8", newline="") as fh:
         return fh.read()
 
 
-def _write(doc, text):
-    if os.path.islink(doc):  # the write would land in the file it points to, which whoever committed it chose
-        raise LineageError(f"{doc} is a symbolic link, so nothing is written through it: put the file itself in its place")
-    with open(doc, "w", encoding="utf-8", newline="") as fh:
+def _write(specs, doc, text):
+    with open(_no_link(specs, os.path.abspath(doc)), "w", encoding="utf-8", newline="") as fh:
         fh.write(text)
 
 
-def _write_record(doc, upstreams=None, accepted=None):
+def _write_record(specs, doc, upstreams=None, accepted=None):
     """Rewrite only the upstreams:/accepted: blocks of doc's frontmatter, where the first of them
     stood (at its end where neither did), in the frontmatter's own line ending; every other line and
     the body are kept byte for byte. None keeps a block as is."""
-    text = _read(doc)
+    text = _read(specs, doc)
     mark = "\ufeff" if text.startswith("\ufeff") else ""
     text = text[len(mark):]
     fm, body, eol = _split_frontmatter(text)
@@ -708,7 +726,7 @@ def _write_record(doc, upstreams=None, accepted=None):
             other.pop()
         at = len(other)
     lines = other[:at] + block + other[at:]
-    _write(doc, mark + "---" + eol + eol.join(lines) + eol + "---" + eol + body)
+    _write(specs, doc, mark + "---" + eol + eol.join(lines) + eol + "---" + eol + body)
 
 
 # --------------------------------------------------------------------------- subcommands
@@ -716,7 +734,8 @@ def _write_record(doc, upstreams=None, accepted=None):
 def capture(specs, ref, from_ref, from_disk):
     """Each input's path, blob id, Version, at_ref, the blob ref holds at that path now or None (moved), and ref_commit, the
     commit ref stands at now or None (_landed): from_ref, marked `taken`, read at ref; from_disk as the working tree holds it, its blob
-    the one `git add` would store for it (_Adder), or, where git cannot add the path, its bytes hashed with the path."""
+    the one `git add` would store for it (_Adder), or, where git cannot add the path, its bytes hashed with the path. One
+    behind a symbolic link is a LineageError (_no_link), whatever ref names."""
     out = []
     ref_commit = _commit(specs, ref)
     for path in from_ref:
@@ -737,7 +756,7 @@ def capture(specs, ref, from_ref, from_disk):
 
 def _read_input(specs, path):
     try:
-        with open(os.path.join(specs, path), "rb") as fh:
+        with open(_no_link(specs, path), "rb") as fh:
             return fh.read()
     except OSError as exc:
         raise LineageError(f"cannot read {path}: {exc}")
@@ -750,11 +769,11 @@ def _version_any(path, text):
 
 def stamp(specs, ref, doc, captured):
     """Write upstreams: from a capture; carry forward each accepted entry still current at ref."""
-    found, _ = read_record(_read(doc))
+    found, _ = read_record(_read(specs, doc))
     carried, dropped = [], []
     for e in found["accepted"]:  # a path outside its class is dropped unread (document-lineage §1)
         (carried if e.get("blob") and _path_in_class(e["path"]) and _blob_at(specs, ref, e["path"]) == e["blob"] else dropped).append(e)
-    _write_record(doc, upstreams=[{"path": c["path"], "blob": c["blob"], "version": c.get("version")} for c in captured],
+    _write_record(specs, doc, upstreams=[{"path": c["path"], "blob": c["blob"], "version": c.get("version")} for c in captured],
                   accepted=carried)
     return {"stamped": doc, "carried": carried, "dropped": dropped}
 
@@ -797,8 +816,8 @@ def check(specs, ref, docs, output=None, accepted_from=()):
     acc = []  # (the documents the acceptance is about -- None: every one --, path, blob)
     for src in ([output] if output else []) + list(accepted_from):
         rel = os.path.relpath(src, specs).replace(os.sep, "/")
-        if os.path.exists(src):
-            text = _read(src)
+        if os.path.lexists(src):
+            text = _read(specs, src)
         else:
             blob = None if rel.startswith("../") else _blob_at(specs, ref, rel)
             text = _text_at(specs, blob, rel) if blob else None
@@ -1326,7 +1345,7 @@ def _judge(specs, ref, res, output=None):
         beside = posixpath.dirname(up)
         says = _says(kind, copies, text_of(posixpath.join(beside, "prd.md")), text_of(posixpath.join(beside, "specification.md")), epic)
         link["touches"], link["unsure"] = [], []
-        for key in sorted(link["added"] + link["changed"] + link["withdrawn"]):
+        for key in _in_order(link["added"] + link["changed"] + link["withdrawn"]):
             how = _bears(key, key in link["added"], epic, says, also) if key.startswith("[") else "unsure"
             if how != "no":
                 link["touches" if how == "yes" else "unsure"].append(key)
@@ -1370,20 +1389,16 @@ def _impl_accepted(text):
     return out
 
 
-def _accepted_of(path):
-    """The accepted entries a document records: its frontmatter's, or implementation.md's blocks'."""
-    return _accepted_of_text(path, _read(path))
-
-
 def _accepted_of_text(path, text):
+    """The accepted entries a document of this text records: its frontmatter's, or implementation.md's blocks'."""
     return _impl_accepted(text) if _is_impl(path) else read_record(text)[0]["accepted"]
 
 
-def _accept_into_block(doc, checked):
+def _accept_into_block(specs, doc, checked):
     """implementation.md: the run's own block -- the last one, written just before -- gains an
     `accepted:` field listing each stale link and missing record this run went on past. Links an
     earlier run accepted stay in that run's block, which check reads too."""
-    text = _read(doc)
+    text = _read(specs, doc)
     if not _IMPL_BLOCK.search(text):
         raise LineageError(f"{doc} holds no /implement block to record the acceptance in")
     new = [(s["upstream"], s["current"]["blob"]) for s in checked.get("stale", []) if s.get("upstream") is not None]
@@ -1397,17 +1412,17 @@ def _accept_into_block(doc, checked):
         lines = ["  accepted:"] + [l for a in added for l in (f"    - path: {a['path']}", f"      blob: {a['blob']}")]
         i = text.rstrip("\r\n").rfind("\n")  # the line ending of the file's last line decides
         eol = "\r\n" if i > 0 and text[i - 1] == "\r" else "\n"
-        _write(doc, text.rstrip("\r\n") + eol + eol.join(lines) + eol)
+        _write(specs, doc, text.rstrip("\r\n") + eol + eol.join(lines) + eol)
     return {"accepted": doc, "added": added}
 
 
-def accept(doc, checked):
+def accept(specs, doc, checked):
     """Append accepted entries for each stale link (its upstream at its current blob), each missing
     record (that document at its blob) and each link the check found already accepted, de-duplicated.
     implementation.md records them in its last block instead (_accept_into_block)."""
     if _is_impl(doc):
-        return _accept_into_block(doc, checked)
-    found, _ = read_record(_read(doc))
+        return _accept_into_block(specs, doc, checked)
+    found, _ = read_record(_read(specs, doc))
     entries = list(found["accepted"])
     keys = {(e["path"], e["blob"]) for e in entries}
     # a link not checkable names no path, and is never accepted (document-lineage §5 step 2)
@@ -1421,7 +1436,7 @@ def accept(doc, checked):
             keys.add((path, blob))
             entries.append({"path": path, "blob": blob})
             added.append({"path": path, "blob": blob})
-    _write_record(doc, accepted=entries)
+    _write_record(specs, doc, accepted=entries)
     return {"accepted": doc, "added": added}
 
 
@@ -1532,10 +1547,10 @@ _KEPT = re.compile(r"^## Inputs read[ \t]*\r?\n(?:(?!#|```).*\n)*?```json\r?\n(?
 _KEPT_NOTE = "The version of each input this session's settled stages were built on. Written by lineage.py, never by hand."
 
 
-def kept(session):
+def kept(specs, session):
     """The capture entries a session file keeps (keep), or None where it keeps none. They are committed data: an entry whose
     path or blob is outside its class (document-lineage §1) is an error, and only the fields a capture has are read."""
-    m = _KEPT.search(_read(session))
+    m = _KEPT.search(_read(specs, session))
     if m is None:
         return None
     try:
@@ -1550,9 +1565,9 @@ def kept(session):
     return [{k: e[k] for k in ("path", "blob", "version", "at_ref", "ref_commit", "taken") if k in e} for e in entries]
 
 
-def keep(session, captured):
+def keep(specs, session, captured):
     """Write a capture into a session file, over the one it keeps, else at its end; every other byte is kept."""
-    text = _read(session)
+    text = _read(specs, session)
     eol = _eol_of(text)
     block = ["## Inputs read", "", _KEPT_NOTE, "", "```json", "[", *("  " + json.dumps(e) + "," * (n < len(captured)) for n, e in enumerate(captured, 1)), "]", "```"]
     m = _KEPT.search(text)
@@ -1561,15 +1576,15 @@ def keep(session, captured):
         text = text[:m.start()] + eol.join(block) + text[end:]
     else:
         text += ("" if text.endswith("\n") or not text else eol) + eol + eol.join(block) + eol
-    _write(session, text)
+    _write(specs, session, text)
     return {"kept": session, "inputs": len(captured)}
 
 
-def built(doc):
+def built(specs, doc):
     """The upstreams a document's own record names, or None where it carries none, and the place in the record, counting from
     1, of each whose path is outside its class, which is never read (document-lineage §1). A blob outside its class stands: no
     call hands it to git, and it compares as a copy the clone lacks (_cat_blob)."""
-    found, has = read_record(_read(doc))
+    found, has = read_record(_read(specs, doc))
     ups = [(n, e, _path_in_class(e["path"])) for n, e in enumerate(found["upstreams"], 1)]
     return [e for _, e, ok in ups if ok] if has else None, [n for n, _, ok in ups if not ok]
 
@@ -1583,9 +1598,9 @@ def resume(specs, ref, session, captured, doc=None, refined=None):
     With refined, a document the run rewrites, in place of the session file, the inputs are those its own record names (§10),
     doc is that document, and unchecked holds what built names by its place."""
     if refined is None:
-        was, res = kept(session), {}
+        was, res = kept(specs, session), {}
     else:
-        (was, unchecked), doc = built(refined), refined
+        (was, unchecked), doc = built(specs, refined), refined
         res = {"unchecked": unchecked}
     res = {"recorded": was is not None, "changed": [], "new": [], "gone": [], "behind": [], **res}
     if was is None:
@@ -1681,6 +1696,16 @@ As a business buyer, I want an invoice, so that I can pay later.
 """
 
 
+def _see(path):
+    with open(path, encoding="utf-8", newline="") as fh:
+        return fh.read()
+
+
+def _put(path, text):
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(text)
+
+
 def _check(name, cond, detail=""):
     if not cond:
         raise AssertionError(f"{name} failed {detail}")
@@ -1711,6 +1736,17 @@ def test_notes_only_not_moved():
     new += "\n## Engineering review\n\n- The invoice flow needs a tax rule.\n"
     r = compare("specification", SPEC, new)
     _check("test_notes_only_not_moved", r == {"added": [], "changed": [], "withdrawn": []}, str(r))
+
+
+def test_ids_in_the_order_of_their_numbers():
+    ids = ["[CD#%d]" % n for n in (2, 9, 10, 11, 100)]
+    _check("test_ids_in_the_order_of_their_numbers", _in_order(reversed(ids)) == ids, str(_in_order(reversed(ids))))
+    mixed = ["[AC#10]", "[U01]/[AC02]", "[U01]/[AC10]", "[U02]", "§Scope"]
+    _check("test_ids_in_the_order_of_their_numbers", _in_order(reversed(mixed)) == mixed, str(_in_order(reversed(mixed))))
+    old = "# Decisions\n\n" + "".join("- id: %s\n  statement: Text.\n\n" % i for i in ids)
+    for what, a, b in (("added", "# Decisions\n", old), ("withdrawn", old, "# Decisions\n"), ("changed", old, old.replace("Text.", "Other."))):
+        r = compare("decisions", a, b)
+        _check("test_ids_in_the_order_of_their_numbers", r[what] == ids, "%s: %s" % (what, r))
 
 
 def test_ac_text_change():
@@ -2287,7 +2323,7 @@ def test_without_git_read_beside_it():
             with open(os.path.join(tmp, name), "w", encoding="utf-8") as fh:
                 fh.write(text)
         for args, want in ((("check", "--specs", tmp, "--ref", "HEAD", "doc.md"), 1),
-                           (("accept", "--doc", os.path.join(tmp, "doc.md"), "--check", os.path.join(tmp, "check.json")), 0)):
+                           (("accept", "--specs", tmp, "--doc", os.path.join(tmp, "doc.md"), "--check", os.path.join(tmp, "check.json")), 0)):
             p = subprocess.run([sys.executable, os.path.join(tmp, os.path.basename(__file__)), *args], capture_output=True, text=True)
             said = p.stderr.strip().split("\n")
             _check(f"no git-read.py: {args[0]}", p.returncode == want and len(said) == 1
@@ -2403,48 +2439,64 @@ def test_capture_disk_lands_as_recorded():
     _with_repo(body)
 
 
-def test_capture_disk_symlink_is_its_link():
-    """A symlinked document read from disk records what git stores for the path -- the link text as a blob -- so a
-    check finds it current where nothing moved."""
-    def body(r):
-        target = f"{r.dir}/prd-body.md"
-        r.write(target, PRD)
-        os.symlink("prd-body.md", os.path.join(r.root, r.prd))
-        r.commit()
-        captured = capture(r.root, "main", [], [r.prd])
-        _check("symlink: the link's blob", captured[0]["blob"] == r.run("rev-parse", f"main:{r.prd}"), str(captured))
-        r.write(r.spec, SPEC)
-        stamp(r.root, "main", os.path.join(r.root, r.spec), captured)
-        r.commit()
-        res = check(r.root, "main", [r.spec])
-        _check("symlink: nothing stale", res["stale"] == [], json.dumps(res["stale"]))
-    _with_repo(body)
+def test_nothing_is_read_or_written_through_a_link():
+    """A document that is a symbolic link, or stands in a folder below specs that is one, is refused by every call that would read
+    it from disk or write it, one that leads nowhere included, whether or not --ref names a commit; the line names the link by
+    its own path, and the file it points to stays as it was (read-only-repos section 10). A specs folder that is a link
+    itself, or ends in a slash, is worked in as ever, by whichever way the document's path is spelled."""
+    impl = "# x\n\n## 2026-01-01 — /implement\n- repo: a\n"
 
-
-def test_a_linked_document_is_not_written_through():
-    """stamp, accept and keep-inputs refuse a document that is a symbolic link, one that leads nowhere included: whoever
-    committed the link chose the file such a write would land in (read-only-repos section 10)."""
     def body(r):
+        real, up = os.path.join(r.root, "real"), r.root + "-link"
+        os.mkdir(real)
         r.write(r.prd, PRD)
+        for name, text in (("specification.md", SPEC), ("implementation.md", impl)):
+            _put(os.path.join(real, name), text)
         r.commit()
         captured = capture(r.root, "main", [r.prd], [])
         checked = {"missing": [{"doc": r.prd, "blob": captured[0]["blob"]}]}
-        for name, held in (("spec", SPEC), ("implementation.md", "# x\n\n## 2026-01-01 — /implement\n- repo: a\n"), ("nowhere", None)):
-            far, doc = os.path.join(r.root, "far-" + name), os.path.join(r.root, r.dir, name)
-            if held is not None:
-                with open(far, "w", encoding="utf-8") as fh:
-                    fh.write(held)
-            os.symlink(far, doc)
-            for what, call in (("stamp", lambda: stamp(r.root, "main", doc, captured)), ("accept", lambda: accept(doc, checked)), ("keep", lambda: keep(doc, captured))):
-                try:
-                    call()
-                except (LineageError, OSError) as exc:
-                    said = str(exc)
-                else:
-                    said = "written"
-                _check(f"{name}: {what} says the document is a link", held is None or "is a symbolic link" in said, said)
-                _check(f"{name}: {what} leaves the file it points to", (_read(far) if os.path.exists(far) else None) == held, said)
-            _check(f"{name}: the link stands", os.path.islink(doc), doc)
+        os.symlink("../../real", os.path.join(r.root, r.dir, "folder"))
+        for name in ("specification.md", "implementation.md", "epic.md"):  # the last leads nowhere
+            os.symlink("../../real/" + name, os.path.join(r.root, r.dir, name))
+        os.symlink(r.root, up)
+        try:
+            for name in ("specification.md", "implementation.md", "epic.md", "folder/specification.md", "folder/implementation.md"):
+                rel = f"{r.dir}/{name}"
+                at = rel if "/" not in name else f"{r.dir}/folder"
+                ways = ((up, os.path.join(up, rel)), (up + "/", os.path.join(r.root, rel)), (r.root + "/", os.path.join(up, rel)))
+                for specs, doc in ((r.root, os.path.join(r.root, rel)), *(ways if name.endswith("implementation.md") else ())):
+                    for ref in ("main", "nowhere"):
+                        calls = [("capture", lambda: capture(specs, ref, [], [doc])), ("stamp", lambda: stamp(specs, ref, doc, captured)),
+                                 ("accept", lambda: accept(specs, doc, checked)), ("keep", lambda: keep(specs, doc, captured)),
+                                 ("kept", lambda: kept(specs, doc)), ("built", lambda: built(specs, doc)), ("write", lambda: _write(specs, doc, "x"))]
+                        if ref == "main":
+                            calls.append(("check", lambda: check(specs, ref, [r.prd], output=os.path.join(specs, rel))))
+                        for what, call in calls:
+                            try:
+                                said = "done: %s" % (call(),)
+                            except LineageError as exc:
+                                said = str(exc)
+                            _check(f"links: {what} of {name}, --ref {ref}", said.startswith(f"{at} is a symbolic link, so nothing is read or written through it") and "real" not in said, said)
+            _check("links: what they point to stays", [_see(os.path.join(real, n)) for n in sorted(os.listdir(real))] == [impl, SPEC], str(os.listdir(real)))
+            for specs, doc in ((up, os.path.join(up, r.spec)), (up + "/", os.path.join(r.root, r.spec)), (r.root + "/", os.path.join(up, r.spec))):
+                os.remove(os.path.join(r.root, r.spec))
+                r.write(r.spec, SPEC)
+                stamp(specs, "main", doc, capture(specs, "main", [], [r.prd]))
+                _check("links: a specs folder reached through one is worked in as ever", built(specs, doc)[0][0]["blob"] == captured[0]["blob"], _see(os.path.join(r.root, r.spec)))
+            os.symlink("nowhere", os.path.join(r.root, r.dir, "a\x1b[7m\nb.md"))
+            try:
+                said = "done: %s" % capture(r.root, "main", [], [f"{r.dir}/a\x1b[7m\nb.md"])
+            except LineageError as exc:
+                said = str(exc)
+            _check("links: a name that could break or turn a line is escaped", said.startswith(r.dir + "/a\\u001b[7m\\u000ab.md is a symbolic link"), said)
+            here = os.getcwd()
+            os.chdir(r.root)  # a document's relative path is the caller's own, never one below specs
+            try:
+                _check("links: a relative document is read from where the call is made", built("..", r.spec)[0] is not None, r.spec)
+            finally:
+                os.chdir(here)
+        finally:
+            os.remove(up)
     _with_repo(body)
 
 
@@ -2535,7 +2587,7 @@ def test_accept_suppresses_then_reasks():
         r.write(r.prd, PRD.replace("within one minute", "within two minutes"))
         r.commit()
         out = os.path.join(r.root, r.design)
-        accept(out, check(r.root, "main", [r.design]))
+        accept(r.root, out, check(r.root, "main", [r.design]))
         res = check(r.root, "main", [r.design], output=out)
         _check("accepted suppressed", res["stale"] == [] and len(res["accepted"]) == 1, json.dumps(res))
         r.write(r.prd, PRD.replace("within one minute", "within three minutes"))
@@ -2590,7 +2642,7 @@ def test_path_outside_class_not_checkable():
                and s[0]["entry"] == 1 and s[0]["downstream"] == r.spec, json.dumps(res))
         _check("never walked", bad not in res["walked"] and not res["absent"], json.dumps(res))
         _check("highest is the document holding it", res["highest"]["downstream"] == r.spec, json.dumps(res))
-        out = accept(os.path.join(r.root, r.design), res)
+        out = accept(r.root, os.path.join(r.root, r.design), res)
         _check("accept writes nothing for it", out["added"] == [], json.dumps(out))
         d = r.read(r.design)
         r.write(r.design, d.replace("---\n# Design", f"accepted:\n  - path: {bad}\n    blob: {'0' * 40}\n---\n# Design", 1))
@@ -2611,7 +2663,7 @@ def test_stamp_preserves_unknown_keys():
         after = r.read(r.spec)
         _check("unknown key kept", "team_field: keep me  # exactly\n" in after)
         _check("body kept", after.split("\n---\n", 1)[1] == original.split("\n---\n", 1)[1])
-        accept(doc, {"stale": [], "missing": [{"doc": r.prd, "blob": "a" * 40}]})
+        accept(r.root, doc, {"stale": [], "missing": [{"doc": r.prd, "blob": "a" * 40}]})
         stamp(r.root, "main", doc, capture(r.root, "main", [r.prd], []))
         again = r.read(r.spec)
         _check("restamp idempotent on other bytes", again.count("upstreams:") == 1 and "team_field: keep me  # exactly\n" in again, again)
@@ -2633,7 +2685,7 @@ def test_stamp_carry_forward():
         r.chain()
         doc = os.path.join(r.root, r.spec)
         cur = r.run("rev-parse", f"main:{r.prd}")
-        accept(doc, {"stale": [{"upstream": r.prd, "current": {"blob": cur}}], "missing": [{"doc": r.design, "blob": "b" * 40}]})
+        accept(r.root, doc, {"stale": [{"upstream": r.prd, "current": {"blob": cur}}], "missing": [{"doc": r.design, "blob": "b" * 40}]})
         res = stamp(r.root, "main", doc, capture(r.root, "main", [r.prd], []))
         _check("carried", res["carried"] == [{"path": r.prd, "blob": cur}], json.dumps(res))
         _check("dropped", res["dropped"] == [{"path": r.design, "blob": "b" * 40}], json.dumps(res))
@@ -2693,12 +2745,12 @@ def test_accepted_survive_rewrite():
         r.write(r.prd, PRD.replace("within one minute", "within two minutes"))
         r.commit()
         out = os.path.join(r.root, r.design)
-        accept(out, check(r.root, "main", [r.design]))
+        accept(r.root, out, check(r.root, "main", [r.design]))
         first = check(r.root, "main", [r.design], output=out)
         # the consumer rewrites its output from scratch, losing the accepted: block, then stamps and accepts
         r.write(r.design, "---\nkind: design\nkey: PRD-1\n---\n# Design\n\n- **Version**: 2\n\n## Approach\n\nCards.\n")
         stamp(r.root, "main", out, capture(r.root, "main", [r.spec], []))
-        accept(out, first)
+        accept(r.root, out, first)
         again = check(r.root, "main", [r.design], output=out)
         _check("accepted survive rewrite", again["stale"] == [] and len(again["accepted"]) == 1, json.dumps(again))
     _with_repo(body)
@@ -2743,7 +2795,7 @@ def test_accept_into_implementation_block():
         rel = f"{r.dir}/implementation.md"
         r.write(rel, IMPL)
         doc = os.path.join(r.root, rel)
-        accept(doc, {"stale": [{"upstream": r.prd, "current": {"blob": "c" * 40}}], "missing": [],
+        accept(r.root, doc, {"stale": [{"upstream": r.prd, "current": {"blob": "c" * 40}}], "missing": [],
                      "accepted": [{"upstream": r.spec, "blob": "d" * 40}]})
         text = r.read(rel)
         _check("no frontmatter", not text.startswith("---"), text)
@@ -2760,12 +2812,12 @@ def test_accept_after_at_field():
         rel = f"{r.dir}/implementation.md"
         r.write(rel, IMPL + at)
         doc = os.path.join(r.root, rel)
-        accept(doc, {"stale": [{"upstream": r.prd, "current": {"blob": "c" * 40}}], "missing": [],
+        accept(r.root, doc, {"stale": [{"upstream": r.prd, "current": {"blob": "c" * 40}}], "missing": [],
                      "accepted": [{"upstream": r.spec, "blob": "d" * 40}]})
         text = r.read(rel)
         _check("earlier text unchanged", text.startswith(IMPL + at), text)
         _check("accepted after at:", text[len(IMPL):] == at + f"  accepted:\n    - path: {r.prd}\n      blob: {'c' * 40}\n", text)
-        got = _accepted_of(doc)
+        got = _accepted_of_text(doc, _see(doc))
         _check("read back past at:", got == [{"path": r.prd, "blob": "c" * 40}], json.dumps(got))
     _with_repo(body)
 
@@ -2778,7 +2830,7 @@ def test_implementation_acceptances_read():
         rel = f"{r.dir}/implementation.md"
         r.write(rel, IMPL)
         doc = os.path.join(r.root, rel)
-        accept(doc, check(r.root, "main", [r.design]))
+        accept(r.root, doc, check(r.root, "main", [r.design]))
         r.write(rel, r.read(rel) + "\n## 2026-01-03 — /implement\n- repo:    orders\n  commit:  1111111\n  pushed:  true\n")
         res = check(r.root, "main", [r.design], output=doc)
         _check("block acceptance honoured", res["stale"] == [] and len(res["accepted"]) == 1, json.dumps(res))
@@ -2790,7 +2842,7 @@ def test_accept_implementation_without_block_fails():
         rel = f"{r.dir}/implementation.md"
         r.write(rel, "# Implementation — PRD-1 checkout\n")
         try:
-            accept(os.path.join(r.root, rel), {"stale": [{"upstream": r.prd, "current": {"blob": "c" * 40}}]})
+            accept(r.root, os.path.join(r.root, rel), {"stale": [{"upstream": r.prd, "current": {"blob": "c" * 40}}]})
         except LineageError:
             return
         raise AssertionError("accept into an implementation.md with no block must fail")
@@ -2802,7 +2854,7 @@ def test_accept_adds_no_upstreams_key():
         rel = f"{r.dir}/_conformance.md"
         r.write(rel, "---\nkind: conformance-record\nkey: PRD-1\n---\n# C\n")
         doc = os.path.join(r.root, rel)
-        accept(doc, {"stale": [{"upstream": r.prd, "current": {"blob": "c" * 40}}], "missing": []})
+        accept(r.root, doc, {"stale": [{"upstream": r.prd, "current": {"blob": "c" * 40}}], "missing": []})
         text = r.read(rel)
         _check("keys kept", "kind: conformance-record\nkey: PRD-1\n" in text, text)
         _check("no upstreams key", "upstreams" not in text, text)
@@ -2828,7 +2880,7 @@ def test_accepted_from_union():
         r.write(r.prd, PRD.replace("within one minute", "within two minutes"))
         r.commit()
         design = os.path.join(r.root, r.design)
-        accept(design, check(r.root, "main", [r.design]))
+        accept(r.root, design, check(r.root, "main", [r.design]))
         other = os.path.join(r.root, r.dir, "other.md")
         r.write(f"{r.dir}/other.md", "---\nkind: design\n---\n# O\n")
         res = check(r.root, "main", [r.spec], accepted_from=[design])
@@ -3508,14 +3560,14 @@ def test_accepted_from_covers_only_what_it_was_built_on():
         _edit(r, ard, "**Rule:** one gateway.", "**Rule:** two gateways.")
         r.write(own, SPEC)
         stamp(r.root, "main", os.path.join(r.root, own), capture(r.root, "main", [epic, ard], []))
-        accept(os.path.join(r.root, own), check(r.root, "main", [epic]))
+        accept(r.root, os.path.join(r.root, own), check(r.root, "main", [epic]))
         r.commit()
         res = check(r.root, "main", [own, design], accepted_from=[os.path.join(r.root, own), os.path.join(r.root, design)])
         _check("the Epic's link is accepted, the design's asked",
                [a["downstream"] for a in res["accepted"]] == [epic] and [x["downstream"] for x in res["stale"]] == [design],
                json.dumps(res))
         r.write(f"{folder}/_conformance.md", "---\nkind: conformance\n---\n# C\n")
-        accept(os.path.join(r.root, folder, "_conformance.md"), check(r.root, "main", [design]))
+        accept(r.root, os.path.join(r.root, folder, "_conformance.md"), check(r.root, "main", [design]))
         res = check(r.root, "main", [own, design], accepted_from=[os.path.join(r.root, folder, "_conformance.md")])
         _check("a record of acceptances alone", res["stale"] == [], json.dumps(res))
     _with_repo(body)
@@ -3545,7 +3597,7 @@ def test_a_change_after_an_accepted_one_is_judged_alone():
             stamp(r.root, "main", os.path.join(r.root, own), capture(r.root, "main", [epic], []))
             for step in steps:
                 if step == "accept":
-                    accept(os.path.join(r.root, own), check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, own)]))
+                    accept(r.root, os.path.join(r.root, own), check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, own)]))
                     continue
                 if step == "forget":  # the accepted blob is one the clone does not hold
                     r.write(own, re.sub(r"(accepted:\n  - path: .*\n    blob: ).*", r"\g<1>" + "e" * 40, r.read(own)))
@@ -3610,7 +3662,7 @@ def test_the_newest_of_several_acceptances():
             r.write(doc, "---\nkind: x\n---\n# X\n")
             stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", [epic], []))
             _edit(r, r.prd, "within one minute" if not n else "within 2 minutes", f"within {n + 2} minutes")
-            accept(os.path.join(r.root, doc), check(r.root, "main", [epic]))
+            accept(r.root, os.path.join(r.root, doc), check(r.root, "main", [epic]))
             r.commit()
         _edit(r, r.prd, "to pay by card, so", "to use a card, so")
         for given in (docs, docs[::-1]):
@@ -3620,7 +3672,7 @@ def test_the_newest_of_several_acceptances():
         other = f"{r.dir}/other.md"
         r.write(other, r.read(docs[1]))
         stamp(r.root, "main", os.path.join(r.root, other), capture(r.root, "main", [r.prd], []))
-        accept(os.path.join(r.root, other), {"stale": [{"upstream": r.prd, "current": {"blob": r.run("rev-parse", f"main~1:{r.prd}")}}]})
+        accept(r.root, os.path.join(r.root, other), {"stale": [{"upstream": r.prd, "current": {"blob": r.run("rev-parse", f"main~1:{r.prd}")}}]})
         link = check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, other)])["stale"][0]
         _check("not built on it", link["accepted_copy"] is None and "[AC#4]" in link["changed"], json.dumps(link))
     _with_repo(body)
@@ -3651,7 +3703,7 @@ def test_the_order_in_which_copies_stood_on_the_default_branch():
                 r.commit()
 
             def accepted():
-                accept(here[own], check(r.root, "main", [epic], accepted_from=[here[own]]))
+                accept(r.root, here[own], check(r.root, "main", [epic], accepted_from=[here[own]]))
                 r.commit()
             at(1)
             r.write(r.prd, PRD2)
@@ -4003,11 +4055,11 @@ def test_an_entry_with_no_blob_stops_nothing():
         res = os.path.join(r.root, ".git", "nb-check.json")
         with open(res, "w", encoding="utf-8") as fh:
             json.dump({"stale": [], "missing": [], "accepted": []}, fh)
-        accept(doc, _load_json(res))
+        accept(r.root, doc, _load_json(res))
         _check("accept keeps the entry as it stands", "path:" in r.read(r.spec) and "None" not in r.read(r.spec), r.read(r.spec)[:300])
         before = r.read(r.spec)
         r.write(r.spec, before.replace("upstreams:\n", "upstreams:\n  - blob: " + "a" * 40 + "\n    version: null\n", 1))
-        accept(doc, _load_json(res))
+        accept(r.root, doc, _load_json(res))
         _check("an entry with no path is read again", len(read_record(r.read(r.spec))[0]["upstreams"]) == len(read_record(before)[0]["upstreams"]) + 1, r.read(r.spec)[:300])
         r.write(r.spec, before)
         broken = r.read(r.spec).replace("\n---\n", "\naccepted:\n  - path: specifications/PRD-9-gone/prd.md\n---\n", 1)
@@ -4101,22 +4153,22 @@ def test_a_session_file_keeps_the_versions_it_was_built_on():
         doc, one = os.path.join(r.root, name), capture(r.root, "main", [r.spec], [r.prd])
         for text in (SESSION, SESSION.replace("\n", "\r\n"), SESSION.rstrip("\n"), "## Inputs read\n\nBy hand.\n"):
             _write_bytes(r, name, text.encode())
-            _check("nothing kept", kept(doc) is None)
-            keep(doc, one)
-            held = _read(doc)
-            _check("the capture, whole", kept(doc) == one, held)
+            _check("nothing kept", kept(r.root, doc) is None)
+            keep(r.root, doc, one)
+            held = _see(doc)
+            _check("the capture, whole", kept(r.root, doc) == one, held)
             _check("the rest as it was", held.startswith(text) and (("\r\n" in text) == ("\n" not in held.replace("\r\n", ""))), repr(held))
-            _write(doc, held + "- Stage 2 settled.\n")
+            _put(doc, held + "- Stage 2 settled.\n")
             two = [dict(one[0], blob="b" * 40, taken=True)]
-            keep(doc, two)
-            _check("written over in place", kept(doc) == two and _read(doc).startswith(text) and _read(doc).endswith("```" + _eol_of(text) + "- Stage 2 settled.\n")
-                   and _read(doc).count("```json") == 1, _read(doc))
+            keep(r.root, doc, two)
+            _check("written over in place", kept(r.root, doc) == two and _see(doc).startswith(text) and _see(doc).endswith("```" + _eol_of(text) + "- Stage 2 settled.\n")
+                   and _see(doc).count("```json") == 1, _see(doc))
         for bad in ("not json", "{}", '[{"path": "../x", "blob": "%s"}]' % ("a" * 40), '[{"path": "a/prd.md", "blob": "main:x"}]', '[{"path": "a/prd.md", "blob": "%s", "at_ref": "--all"}]' % ("a" * 40)):
-            _write(doc, SESSION)
-            keep(doc, one)
-            _write(doc, re.sub(r"(```json\n).*?(\n```)", lambda m: m.group(1) + bad + m.group(2), _read(doc), flags=re.S))
+            _put(doc, SESSION)
+            keep(r.root, doc, one)
+            _put(doc, re.sub(r"(```json\n).*?(\n```)", lambda m: m.group(1) + bad + m.group(2), _see(doc), flags=re.S))
             try:
-                kept(doc)
+                kept(r.root, doc)
             except LineageError:
                 continue
             raise AssertionError(f"an unreadable record was read: {bad}")
@@ -4140,7 +4192,7 @@ def test_a_resumed_session_compares_with_the_versions_its_stages_were_built_on()
             return now, got, out
         now, got, out = again(r.prd, ard)
         _check("an older session file", got == {"recorded": False, "changed": [], "new": [], "gone": [], "behind": []} and out == now, json.dumps(got))
-        keep(doc, first)
+        keep(r.root, doc, first)
         now, got, out = again(r.prd, ard)
         _check("nothing changed", got == {"recorded": True, "changed": [], "new": [], "gone": [], "behind": []} and out == now, json.dumps(got))
         old = r.read(r.prd)
@@ -4152,7 +4204,7 @@ def test_a_resumed_session_compares_with_the_versions_its_stages_were_built_on()
         r.write(r.prd, r.read(r.prd).replace("Pay by invoice", "Pay later"))
         now, got, out = again(r.prd, ard)
         _check("and an edit no commit holds", [c["changed"] for c in got["changed"]] == [["[AC#4]", "[US#2]"]] and out == now, json.dumps(got))
-        keep(doc, capture(r.root, "main", [r.prd], [ard]))
+        keep(r.root, doc, capture(r.root, "main", [r.prd], [ard]))
         r.write(r.prd, old)
         now, got, out = again(r.prd, ard)
         _check("a checkout behind the kept copy", got["behind"] == [r.prd] and got["changed"] == [] and out[0]["blob"] == r.run("rev-parse", f"main:{r.prd}")
@@ -4163,7 +4215,7 @@ def test_a_resumed_session_compares_with_the_versions_its_stages_were_built_on()
         _edit(r, r.prd, "## Acceptance Criteria\n", "## Acceptance Criteria\n\n## Engineering review\n\n- [ ] a note\n\n## Acceptance criteria\n")
         r.write(r.prd, r.read(r.prd).replace("\n\n## Acceptance criteria\n", ""))
         kept_now = [dict(e, blob="d" * 40) if e["path"] == ard else e for e in first]
-        keep(doc, kept_now)
+        keep(r.root, doc, kept_now)
         now, got, out = again(r.prd, ard)
         _check("a kept copy the clone lacks", [(c["path"], c["unavailable"]) for c in got["changed"] if c["path"] == ard] == [(ard, True)] and out == now, json.dumps(got))
     _with_repo(body)
@@ -4171,8 +4223,8 @@ def test_a_resumed_session_compares_with_the_versions_its_stages_were_built_on()
     def note(r):
         r.chain()
         doc = os.path.join(r.root, r.dir, "_session.md")
-        _write(doc, SESSION)
-        keep(doc, capture(r.root, "main", [], [r.spec]))
+        _put(doc, SESSION)
+        keep(r.root, doc, capture(r.root, "main", [], [r.spec]))
         _edit(r, r.spec, "- **Open questions**: 0", "- **Open questions**: 1")
         _check("a note is no change", resume(r.root, "main", doc, capture(r.root, "main", [], [r.spec]), None)[0]["changed"] == [])
     _with_repo(note)
@@ -4183,8 +4235,8 @@ def test_a_resumed_session_compares_with_the_versions_its_stages_were_built_on()
         text = "- id: [VD#1]\n  altitude: product\n  text: a\n- id: [VD#2]\n  altitude: implementation\n  text: b\n"
         r.write(dec, text)
         r.commit()
-        _write(doc, SESSION)
-        keep(doc, capture(r.root, "main", [], [dec]))
+        _put(doc, SESSION)
+        keep(r.root, doc, capture(r.root, "main", [], [dec]))
         _edit(r, dec, "text: a", "text: c")
         got = [[c["changed"] for c in resume(r.root, "main", doc, capture(r.root, "main", [], [dec]), d)[0]["changed"]] for d in (os.path.join(r.root, r.spec), None)]
         _check("a product decision is no change for a specification", got == [[], [["[VD#1]"]]], str(got))
@@ -4248,7 +4300,7 @@ def test_a_refined_document_compares_with_the_versions_it_was_built_on():
         r.chain()
         one, other = (os.path.join(r.root, r.dir, n) for n in ("ard-a.md", "ard-b.md"))
         for doc in (one, other):
-            _write(doc, ARD)
+            _put(doc, ARD)
         old = r.read(r.prd)
         stamp(r.root, "main", one, capture(r.root, "main", [], [r.prd]))
         _edit(r, r.prd, "within one minute", "within two minutes")
@@ -4303,10 +4355,10 @@ def test_a_refined_document_compares_with_the_versions_it_was_built_on():
     def no_git(tmp):
         """On a specs folder that is no git repository, an ARD's own record is still compared, though no items can be listed."""
         prd, doc = os.path.join(tmp, "prd.md"), os.path.join(tmp, "ard.md")
-        _write(prd, PRD), _write(doc, ARD)
+        _put(prd, PRD), _put(doc, ARD)
         stamp(tmp, "HEAD", doc, capture(tmp, "HEAD", [], ["prd.md"]))
         _check("as it was", resume(tmp, "HEAD", None, capture(tmp, "HEAD", [], ["prd.md"]), refined=doc)[0]["changed"] == [])
-        _write(prd, PRD.replace("one minute", "two minutes"))
+        _put(prd, PRD.replace("one minute", "two minutes"))
         got = resume(tmp, "HEAD", None, capture(tmp, "HEAD", [], ["prd.md"]), refined=doc)[0]["changed"]
         _check("and changed", [(c["path"], c["unavailable"]) for c in got] == [("prd.md", True)], json.dumps(got))
     import tempfile
@@ -4334,18 +4386,18 @@ def test_session_command_line():
 
     def body(root, rel, edit):
         doc, a, b = (os.path.join(root, n) for n in ("_session.md", "a.json", "b.json"))
-        _write(doc, SESSION)
+        _put(doc, SESSION)
         base = ("--specs", root, "--ref", "HEAD")
         p = _cli("capture", *base, "--from-disk", rel, "--out", a)
         _check("capture", p.returncode == 0, p.stderr)
         p = _cli("resume", *base, "--session", doc, "--capture", a, "--out", b)
         _check("nothing recorded", p.returncode == 0 and json.loads(p.stdout)["recorded"] is False and _load_json(b) == _load_json(a), p.stderr)
-        p = _cli("keep", "--session", doc, "--capture", a)
-        _check("keep", p.returncode == 0 and kept(doc) == _load_json(a), p.stderr)
+        p = _cli("keep", "--specs", root, "--session", doc, "--capture", a)
+        _check("keep", p.returncode == 0 and kept(root, doc) == _load_json(a), p.stderr)
         edit()
         _cli("capture", *base, "--from-disk", rel, "--out", a)
         p = _cli("resume", *base, "--session", doc, "--capture", a, "--doc", os.path.join(root, "specification.md"), "--out", b)
-        _write(doc, _read(doc).replace("```json", "```json\nx"))
+        _put(doc, _see(doc).replace("```json", "```json\nx"))
         bad = _cli("resume", *base, "--session", doc, "--capture", a, "--out", b)
         _check("an unreadable record fails", bad.returncode == 1 and bad.stderr.startswith("lineage.py resume: "), bad.stderr)
         return json.loads(p.stdout)["changed"]
@@ -4360,13 +4412,13 @@ def test_session_command_line():
         """A run that keeps one input in a capture file of its own, as /design keeps a threat model, gets each file back on its own."""
         r.chain()
         doc, a, b, x, y = (os.path.join(r.root, n) for n in ("_design-session.md", "a.json", "b.json", "x.json", "y.json"))
-        _write(doc, SESSION)
+        _put(doc, SESSION)
         old = r.read(r.prd)
         _edit(r, r.prd, "within one minute", "within two minutes")
         base = ("--specs", r.root, "--ref", "main")
         for path, out in ((r.spec, a), (r.prd, b)):
             _cli("capture", *base, "--from-disk", path, "--out", out)
-        _check("both kept", _cli("keep", "--session", doc, "--capture", a, "--capture", b).returncode == 0 and [e["path"] for e in kept(doc)] == [r.spec, r.prd])
+        _check("both kept", _cli("keep", "--specs", r.root, "--session", doc, "--capture", a, "--capture", b).returncode == 0 and [e["path"] for e in kept(r.root, doc)] == [r.spec, r.prd])
         r.write(r.prd, old)  # a checkout behind the kept copy
         _cli("capture", *base, "--from-disk", r.prd, "--out", b)
         p = _cli("resume", *base, "--session", doc, "--capture", a, "--out", x, "--capture", b, "--out", y)
@@ -4376,8 +4428,8 @@ def test_session_command_line():
         _check("one --out for two captures", p.returncode == 1 and "one --out for each --capture" in p.stderr, p.stderr)
     _with_repo(files)
     with tempfile.TemporaryDirectory() as tmp:
-        _write(os.path.join(tmp, "prd.md"), PRD)
-        got = body(tmp, "prd.md", lambda: _write(os.path.join(tmp, "prd.md"), PRD.replace("one minute", "two minutes")))
+        _put(os.path.join(tmp, "prd.md"), PRD)
+        got = body(tmp, "prd.md", lambda: _put(os.path.join(tmp, "prd.md"), PRD.replace("one minute", "two minutes")))
         _check("no repository", [(c["path"], c["unavailable"]) for c in got] == [("prd.md", True)], json.dumps(got))
 
 
@@ -4448,11 +4500,11 @@ def test_accept_impl_crlf():
         with open(os.path.join(r.root, rel), "w", encoding="utf-8", newline="") as fh:
             fh.write(crlf)
         doc = os.path.join(r.root, rel)
-        accept(doc, {"stale": [{"upstream": r.prd, "current": {"blob": "c" * 40}}], "missing": []})
+        accept(r.root, doc, {"stale": [{"upstream": r.prd, "current": {"blob": "c" * 40}}], "missing": []})
         with open(doc, encoding="utf-8", newline="") as fh:
             text = fh.read()
         _check("CRLF kept in the appended field", text.startswith(crlf) and "\n" not in text.replace("\r\n", ""), repr(text[-160:]))
-        _check("CRLF field read back", _accepted_of(doc) == [{"path": r.prd, "blob": "c" * 40}], str(_accepted_of(doc)))
+        _check("CRLF field read back", _accepted_of_text(doc, _see(doc)) == [{"path": r.prd, "blob": "c" * 40}], str(_accepted_of_text(doc, _see(doc))))
     _with_repo(body)
 
 
@@ -4844,7 +4896,7 @@ def test_accepted_from_ref_only():
         r.write(r.prd, PRD.replace("within one minute", "within two minutes"))
         r.commit()
         design = os.path.join(r.root, r.design)
-        accept(design, check(r.root, "main", [r.design]))
+        accept(r.root, design, check(r.root, "main", [r.design]))
         r.commit()
         os.remove(design)
         res = check(r.root, "main", [r.spec], accepted_from=[design])
@@ -5147,6 +5199,7 @@ def main(argv):
     n.add_argument("--path", required=True, action="append")
     n.add_argument("--out", required=True)
     w = sub.add_parser("keep")
+    w.add_argument("--specs", required=True)
     w.add_argument("--session", required=True)
     w.add_argument("--capture", required=True, action="append")
     g = sub.add_parser("resume")
@@ -5162,6 +5215,7 @@ def main(argv):
     f.add_argument("--specs", required=True)
     f.add_argument("--folder", required=True)
     a = sub.add_parser("accept")
+    a.add_argument("--specs", required=True)
     a.add_argument("--doc", required=True)
     a.add_argument("--check", required=True)
     args = p.parse_args(argv[1:])
@@ -5184,7 +5238,7 @@ def main(argv):
         elif args.cmd == "fetch":
             result = fetch(args.specs, args.folder)
         elif args.cmd == "keep":
-            result = keep(args.session, _captures(args.capture))
+            result = keep(args.specs, args.session, _captures(args.capture))
         elif args.cmd == "resume":
             if len(args.out) != len(args.capture):
                 raise LineageError("one --out for each --capture, in the same order")
@@ -5200,7 +5254,7 @@ def main(argv):
                 with open(args.out, "w", encoding="utf-8") as fh:
                     json.dump(result, fh, indent=2)
         else:
-            result = accept(args.doc, _load_json(args.check))
+            result = accept(args.specs, args.doc, _load_json(args.check))
     except (LineageError, OSError, ValueError, KeyError) as exc:
         print(f"lineage.py {args.cmd}: {exc}", file=sys.stderr)
         return 1

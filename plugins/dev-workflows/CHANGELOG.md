@@ -5,6 +5,74 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.84.3] — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about. Not run live.
+
+### Security
+
+- **`/implement`, `/vuln`, `/upgrade` and `/fix` install no dependency where git tracks a symbolic link that leads out of the repository in place of the folder the install fills**, `node_modules` say, a workspace member's too: npm empties the folder such a link points to. **Exposed:** whoever ran one of them on a repository somebody else can commit to, in every release; `/implement`'s own install came with 4.29.0 (19 October 2026). **What to do:** `git ls-files -s | grep '^120000 .*node_modules$'` in the repository prints such a link. One that git does not track, or that stays inside the repository, stops nothing.
+
+### Changed
+
+- **`/design` on an Epic with a target asks about the known weaknesses of that target first.**
+- **The refresh answer *fetch only* now fetches and moves no checkout.** It fetched nothing and switched your clones.
+
+### Fixed
+
+- A design resumed the next day keeps its architecture grounding. It was made again each day, though nothing had changed.
+- Where a team decision's record could not be read, the question on a weakness says so.
+- The checks around a run are faster in a tree with many new files, and `/vuln` and `/upgrade` can be resumed in a tree that holds a file name in an old encoding. `/implement` cannot yet (RUN-STATE-ENCODING in `to-fix.md`).
+
+## [4.84.2] — 2026-12-25
+
+**With `workflows-core` 1.158.0**, which stops `/design` before it reads a session file that is a symbolic link; nothing breaks where one side lags. Not run live.
+
+### Security
+
+- **SECURITY: `/ready` hands its reviewer no symbolic link among a unit's cost, feedback and resume files.** The reviewer reads the `dev-workflows/` folder of the unit and of its PRD, and followed a link there to the file it points to, wherever on your machine that is. The run now lists the links first, tells the reviewer to leave them alone, and names each in the report. **Exposed:** whoever ran `/ready` on a specs repository somebody else can commit to.
+
+## [4.84.1] — 2026-12-25
+
+**A security release, with `workflows-core` 1.157.0**, whose changelog says what it is about. Update the plugins of the family on every machine, then restart Claude Code. Not run live.
+
+### Security
+
+- **`/ready` reads no specification, design, ARD or `implementation.md` that is a symbolic link**, or that stands in a folder that is one. It reports the document as not read, names the link, and hands its path to no agent. Before, it searched the file the link points to and had the reviewer read it. **Exposed:** whoever ran `/ready` on a specs repository somebody else can commit to, since 2.24.0 (12 July 2026), the first release that has the command.
+
+### Fixed
+
+- **`/ready` takes the branch your specs checkout stands on for the default one only where the repository has no `origin`.** Beside an `origin`, a run's start asks it which branch that is; where it gives no answer or names none, and the clone holds no `main` or `master`, `/ready` warns and asks, as it does on another branch. A document with its pull request still open could read as landed there.
+
+## [4.84.0] — 2026-12-25
+
+With `workflows-core` 1.156.0 and `product-workflows` 3.118.0; nothing breaks where one side lags. Not run live.
+
+### Added
+
+- **`/implement` says that a departure from an architecture Rule is not on file yet**, where you chose one in the run (IMPLEMENT-DEPARTURE-NOT-ON-FILE). The report and the pull request name it. The next step prints the line that records it, how to add it to `design.md` by hand, and the `/design` run that records it. `/design` then takes the line as your choice, and does not ask again whether to keep the Rule. Before, only the report and the pull request held the departure, and no later command could see it.
+
+### Fixed
+
+- `/conformance` names the Epic's own `/epics` run where an Epic is to change. It named a run on the PRD, which changes no Epic that exists.
+- `/implement` names `/update-spec` for a finding in a specification that has merged, and no longer `/specify`.
+- Where a document waits to be merged, `/conformance`, `/design` and `/ready` say that running its command again does not land it. They said that it writes a second one.
+- The maintenance agent is told where the plugin is.
+
+## [4.83.3] — 2026-12-25
+
+**A security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what the release is about and how to look in a repository for the names it concerns. None of it has been run live.
+
+### Security
+
+- **SECURITY: the names a repository gives its packages, projects, schemes and scripts stand in single quotes** in the commands that run its tests, and in those that run what a new dependency needs at install time. A shell could run a command such a name held. **Exposed:** whoever ran one of these on a repository, or on a branch, somebody else can commit to: `/implement`, `/fix`, `/upgrade` and `/vuln`, whose test commands showed the names bare since 4.1.0 (18 September 2026), and `/implement`, `/upgrade` and `/vuln`, whose install-time commands did since 4.14.0 (5 October 2026). **What to do now:** update, and look at the names in the manifests of a repository you do not trust: the workspaces and scripts of a `package.json`, the members of a `Cargo.toml`, the schemes of an Xcode project.
+- **SECURITY: the path of a clone stands so too**, in the lines a run makes and in those a stop prints for you to paste. **Exposed:** whoever has a repository in a folder of such a name, and ran `/vuln` on it since 3.10.0 (31 August 2026), `/implement` or `/upgrade` since 4.7.0, `/conformance` since 4.24.0, `/design` since 4.31.0, `/ready` since 4.58.0 or `/fix` since 4.73.0. A clone does not get such a name by itself. **What to do now:** if you have such a folder, read what its name holds: it can have run with your rights.
+- Every other path in this plugin's commands is written the same way, a document's in the specs repository among them. Those names were checked before.
+
+### Fixed
+
+- The reviewer of a design, and `/design`'s interface step, where they search a branch without checking it out, find the files at the top of a folder. They passed them over.
+
 ## [4.83.2] — 2026-12-25
 
 Known defects, batch K9, with `workflows-core` 1.155.0; nothing breaks where one side lags. Not run live.

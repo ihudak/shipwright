@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.155.2] — 2026-12-25
+## [1.159.1] — 2026-12-25
 
 On its own; nothing breaks where one side lags.
 
@@ -13,6 +13,182 @@ On its own; nothing breaks where one side lags.
 
 - **SECURITY: a password in a command line of your git configuration could still be shown beside a hook of yours. Update, and change such a password where a run has shown it to you**, since the session's transcript holds it. Three things had to meet: a hook of the repository a run commits in or pushes from runs a git of its own; it starts that git without git's environment, with `env -i`, say, or by a hook manager that takes git's variables away; and a program that git is configured with fails there, or cannot be started: a filter with `filter.<name>.process`, a credential helper, `core.sshCommand`, `gpg.program`, `gpg.ssh.program` or `gpg.ssh.defaultKeyCommand`. The run then showed the hook's text whole, with the command line git quoted in it, or with what the program had said of its key. That is so from 1.148.1 on, which says that such text is left out. It was, for a few of git's messages alone; for a `process` filter that cannot be started it was not on Linux, where the shell is `dash`, as on Debian and Ubuntu. Now it is left out for every kind of message by which git tells, in English, of a program that failed or did not start, taken from the source of git 2.56.1. **What stays possible** is as 1.148.1 lists it; a git that says nothing of the failure, as with a merge driver or `core.fsmonitor`, is among it.
 - A run no longer stands still over a hook that prints its report as one long line, JSON say, where git keeps no record, before 2.22 or with no temporary folder to write to. That took up to 18 seconds for a line of 140 KB, and four times as long for each doubling, from 1.148.1 on.
+
+## [1.159.0] — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, with `product-workflows` 3.119.0, `dev-workflows` 4.84.3, `docs-workflows` 1.66.6, `security-workflows` 0.15.9 and `prose-style` 0.10.5, then restart Claude Code. None of this has been run live: the scripts and the git commands were run on scratch repositories, and what a run then asks and prints was read.
+
+**What the security part is about.** Git keeps symbolic links. Somebody who can commit to a repository you work in can put one where a command expects a file or a folder, and it can point anywhere on your machine. 1.154.0, 1.157.0 and 1.158.0 closed the first such places; this release goes on from there.
+
+### Security
+
+- **A run now tests each file it names itself in a specs, documentation or architecture repository before it reads, writes or passes it on, and does not follow a symbolic link that leads out of the repository.** It names the link and goes on as with a file it could not read. This is an instruction to the run. A link to a file or folder that git tracks in the same repository is followed by this rule; the places the other lines and changelogs name take only the file or the folder itself. **Exposed:** every release, whoever ran a command on such a repository that somebody else can commit to. **What to do:** `find <repository> -type l -not -path '*/.git/*'` lists the links in a checkout, and `git log --all --raw --format= | grep ' 120000 '` those ever committed. Look at each one you did not make.
+- A docs profile or a session file that is a link is not rewritten (since 1.108.0).
+- A search for a key stops with `ADDRESS_FOLDER_NAME` where a link stands in the place of the key's folder. It answered that there was none, so a command could make a second folder (since 1.100.6). Where the link is not that key's folder any more, give it another name.
+
+### Added
+
+- **`/frames` hands off the pictures with their index.** Until now its pull request held `index.md` alone, so nobody else could open a frame. Before the question it says how many pictures there are and how large they are together, since git keeps them for good. It leaves out, and names with a remedy, a picture git ignores, a symbolic link, a file that is no image, and one above 10 MiB.
+- **`/prompt` says what it left uncommitted.** Its last lines, under `NOT COMMITTED:`, name each file it corrected, its repository and branch, and the git commands. `/prompt-grill-me` does so at its end, and `/prompt-brainstorm` says before it hands over that it commits nothing. Before, a correction could be missing from the pull request that was then merged.
+- **The three `/prompt` commands look at your other branches before they correct a document** of the specifications repository. They stop where `origin` holds a newer copy of your branch, and ask where the document is open on another one. The commands to get there are printed.
+
+### Changed
+
+- **The refresh answer *fetch only* now fetches, and moves no checkout.** `/design`, `/specify`, `/update-spec`, `/create-ard` and `/epics` then read each repository at its default branch as `origin` holds it. Before, that answer fetched nothing and switched your clones, one with uncommitted changes too. Each clone now asks `origin` once, or twice where it does not know its default branch, so a password helper of yours may be asked. A run saved with the old question asks it once more.
+- **An Epic with a target asks about the known weaknesses of the code it changes first.** A weakness that recurs elsewhere came before them, and only three are asked about.
+- An old folder that holds no `key:`, and whose name can be read as a longer key's too, such as `ACME-7-2024-plan`, is no longer taken for `ACME-7`. The stop says what to write into it.
+- `/prompt`, `/prompt-brainstorm` and `/prompt-grill-me` ask for the request where you typed none. A key in the request is enough in a new session to stay on that key's branch.
+
+### Fixed
+
+**Finding a folder**
+
+- A PRD whose frontmatter kept the template's comments, or that holds a `key:` inside a field of your own, is found by its key. Before, `/create-prd <KEY>` could make a second folder for it. The search on other branches does so since 1.158.0.
+- An address or a path you type may open with `~/`. A path typed because `SPECS_PATH` was not set holds for the whole run.
+- A folder name that two folders bear stops the run and names both. It was called no key.
+- A `cd` of yours that prints what it enters no longer hides an ARD or an Epic folder.
+
+**Scans and grounding**
+
+- A scan of a branch finds files whose names hold letters outside ASCII. A file git cannot read costs its own theme, and no longer the whole scan. It fetches no tags any more, and no longer deletes tags of your own where `fetch.pruneTags` is set.
+- Where a repository could not be refreshed, the question gives the reason.
+- Documentation grounding takes from your `qmd` index the pages of your documentation folder alone. It took other products' pages and your own notes as well. It works where that folder is a symbolic link and where pages are `.mdx` or `.markdown`, and building the index no longer ends after some minutes.
+
+**Weakness classes and components**
+
+- **A team decision is found wherever its ARD stands.** One whose folder or area was named in another language, with a capital letter or with a `_`, was passed over, and the run said that no team decision prevents the weakness.
+- Where a decision's record cannot be read, the run says how many could not and names them. It no longer says that nothing prevents the weakness. A `README.md` or an `index.md` beside the records is not taken for one.
+- A CWE named in a later paragraph of a decision's *Prevents* counts.
+- A component that groups several folders counts all of them, and so does a file whose name holds brackets, such as `app/orders/[id]/route.ts`.
+- The weakness classes and the check of sibling Epics work in a container that names its trusted folders through git's environment variables.
+- A stop that only says what to build next no longer stops on an ARD that has not landed, nor asks about one.
+
+**`/frames`**
+
+- It describes a picture again when you export it again under the same name, and shows you the words it replaced, so that you can put a correction of yours back.
+- It tells you about pictures in a folder inside a set, about a set whose pictures are all gone, and about a folder whose frames no command reads.
+- An `.svg` is read as text. One whose text is drawn as shapes is named, to be exported as `.png`.
+- A row you corrected in `index.md` is no longer overridden by a manifest beside it, and a `|` in a description no longer breaks the table.
+
+**The rest**
+
+- `/after-merge` no longer takes a branch with the name of a handoff's, such as `prd/…`, for the specs repository's default branch, as a host does where that was the first one pushed into an empty repository: it works from `main` or `master` beside it, as the other commands do, and with neither it moves nothing and says what to do. The command it prints where no default branch is known works in a clone of one branch too.
+- Branch names keep a key's capitals, a CVE id and a version's dots. In a code or documentation branch, initials you set are used as you wrote them, and a prefix you did not set is guessed from all of your branches, no longer from the first 200 names. The session branch of the specifications repository is named as before.
+- The checks around a run are faster in a tree with many new files: 1 second for 1,500 of them, where it took 24. A run can be resumed in a tree that holds a file name in an old encoding.
+- The check that a document holds a section compares whole headings: `### Scope` no longer passes for `## Scope`.
+- `doc-fixer` knows the form of a build's errors and of your notes on one finding, and gives its reason where it refuses its input.
+- *Getting started* and the environment page have a section on `WORKFLOWS_STATUSLINE_PLAN_USAGE`.
+- `overlap-reader`'s description is quoted: a strict YAML reader refused the file.
+
+## [1.158.0] — 2026-12-25
+
+**A run in session-branch mode could tell you that a session file is safe when it was not, and give you the command that drops its only copy.** Update the plugin, then restart Claude Code. With `dev-workflows` 4.84.2; nothing breaks where one side lags. None of it has been run live.
+
+**Whom it concerns.** Session-branch mode alone: your specs repository's default branch takes no push, or you set `workflows.sessionBranch`. It takes three things at once. Your local default branch holds a commit of session files that `origin` lacks: one the server refused, one nobody pushed, one you made by hand. Your session branch, `session/<identity>`, was there already. And the run's start did not come to commit, since other uncommitted files stopped it at its notice, or it had come from another branch. That start took what the commit held out of your checkout, a whole file or an entry in one, and the end then said `your local <default> still holds <K> commit(s) origin refused, whose files are on session/<identity> now`, with a command that ends in `reset --keep`. The files were not there. Whoever ran the command had the entry on no branch any more. Every release since 1.25.0, of 6 October 2026, did so.
+
+**To look for one you lost so**, run this at the top of the specs repository, on the machine where you ran that command:
+
+```
+git log --reflog --not --branches --remotes --tags --date=short --format='%n%h %ad %s' --name-only -- dev-workflows-cost dev-workflows-feedback documentation security specifications specs vis
+```
+
+It lists every commit of those folders that this clone still knows and no branch holds, with the files each changed. Not every one is a loss: a commit that was amended is there too, and so is one whose files did reach your session branch. `git show <commit>:<file>` prints a file as a commit held it, to compare with `session/<identity>:<file>`. Git forgets such a commit after 30 days, unless you set another time.
+
+### Fixed
+
+- **A start, a gate or a handoff in session-branch mode no longer takes a session file out of your checkout that only a commit of your own branch holds.** The end commits that file to your session branch, where the commit is on your default branch. Where your session branch has the file too, your checkout shows the version there, as before, and the end now says that your commit's is not on it. On a pull request's branch that got session files before the mode was on, they no longer show as deleted. A cost file that waits under `dev-workflows-cost/` is the one exception: only its commit keeps it.
+- **The end gives a command that drops your local commits only where it can show that your session branch holds every file they changed**, as it stands at that moment, and it names them. Where it cannot, it says which file, names no such command, and leaves the commits alone. That is so too where a run has rewritten such a file since, `pr-draft.md` for example: look at the commits, and keep what you want.
+- **The command it gives looks again when you run it.** It is now one call, `specs-git.py … drop-ahead`, in place of three. It moves nothing, and says why, where the session branch lacks a file, where a later commit is not there yet, where the checkout stands on another branch (the old command moved whichever branch that was), or where a file of yours is in the way. It says where the branch stood before.
+- A session file of such a commit that you removed from the checkout by hand no longer leaves your session branch at the next commit.
+- After a run that was cut off between taking the session files up and putting them down again, a cost entry it had moved from `dev-workflows-cost/` to its PRD's folder no longer comes back, counted twice, nor does an older `pr-draft.md` replace a newer one.
+- **Three more commands the plugin prints for you test, as you run them, what they rest on.** You may run one an hour later, after another run. Each could then drop something new, without a word:
+  - the last steps of the line on a push that `origin` refused, which you run on their own where git refused the first try: they dropped a commit a run had made on that branch since;
+  - `git branch -D` for a branch that is merged by a squash, or that `origin` has no longer: it deleted commits made on the branch since;
+  - `rm` for an untracked file that equals the default branch's copy: it removed the file although you had edited it since.
+- **A PRD whose header kept the template's comments, or holds a `key:` inside a field of your own, is found on another branch**, so `/create-prd <KEY>` makes no second one beside it. `locate` and the check of `SPECS_PATH` take a field at the start of its line alone, without its quotes and the comment behind it.
+- **An old folder without a `key:` whose name may be a longer key's is no longer named for the shorter one** where the shorter key's own folder stands on any branch: `ACME-7-01-child` for `ACME-7`.
+
+### Security
+
+- **SECURITY: a session file that is a symbolic link is not read.** `/design` and `/specify` go on from the file an earlier session kept in the feature folder, `_design-session.md` or `_session.md`. Where that was a link, the run read the file it points to, wherever on your machine that is. The run now stops before it reads, and names the link. **Exposed:** whoever ran `/design` or `/specify` on a specs repository somebody else can commit to, with any release before this one.
+
+## [1.157.0] — 2026-12-25
+
+**A security release**, with `dev-workflows` 4.84.1, `product-workflows` 3.118.1 and `docs-workflows` 1.66.5. Update the plugins of the family on every machine, then restart Claude Code. The security part goes on with what 1.154.0 began: that section says what a symbolic link somebody else made can do, and how to look for the links a repository holds. The rest is from the review of the git scripts (known defects, batches K11 and K12). None of it has been run live.
+
+### Security
+
+- **SECURITY: a document that is a symbolic link no longer passes for one that has landed.** Before a command builds on an earlier document, a gate asks whether the default branch holds it as it stands here. Git compares a link's own text, so a link on the default branch passed, and the run went on to read the file it points to, wherever on your machine that is. The gate now stops where the document, or a folder on the way to it below `$SPECS_PATH`, is a link here, and where the default branch, or the branch it would have you merge, holds a link in the document's place. The stop names the link by its own path, shows nothing of what it points to, and says to put the file or the folder itself there. **Exposed:** whoever ran a command that waits for an earlier document on a specs repository somebody else can commit to, with any release of this plugin before this one, and with `dev-workflows` from 2.52.0 (15 August 2026) before it.
+- **`lineage.py` reads and writes no document through a link, nor through a folder that is one** (since 1.73.0, 3 November 2026). 1.154.0 had it refuse to write a file that is itself a link, and no more. The call names the link, and the run then does what it does wherever that call fails.
+- **A link in the place of a session file is nobody's session file** (`dev-workflows-cost/`, `dev-workflows-feedback/`, a unit's `dev-workflows/` and the like). A start stored a copy of the file it points to among the repository's own objects on your machine (since 1.84.0, 12 November 2026); no branch held it and no run pushed it, and git's own clean-up takes it away once no change a run holds back refers to it. A run could also take such a link for the file's removal, and take the file off the branch your session files go to. Now no run commits, stores or removes anything there. The notice on uncommitted files names the link, and no command it gives commits one.
+
+### Fixed
+
+- **A clone made from one branch no longer takes that branch for the default one.** `git clone --depth 1 --branch prd/<key> …`, as containers and build machines often do it, writes down no default branch and brings no `main`. Every gate then passed a document that stood on that branch alone, its pull request still open; and the end of a run said that it had pushed the session files straight to the default branch, and had pushed them onto that pull request. A run's start now asks `origin` which branch is its default, wherever the clone does not record it, and fetches that one. This costs one connection where nothing has moved, as before, and two where something has. A clone that records its default branch behaves as it did, save where the branch it records is one a handoff made.
+- **Where nobody can say which branch is the default one, a run says so and takes none.** That is so where `origin` does not answer, or its own HEAD names no branch, and the clone holds no `main` or `master`. No document passes its gate, a handoff is refused, and nothing is switched, pulled or committed there: the session files stay in your working tree, and the next run that knows the default branch commits them. The line names the command that records it. **If your `origin` is a bare repository whose HEAD names a branch it does not have**, you meet this once: run that command. A branch a handoff made is never taken for the default one either, where a host took the first branch it got for that.
+- **A default branch renamed at `origin` is followed.** A clone that still named the old branch, and still held it, tested everything against it, and told you to merge a document that had long been merged. The start now takes the branch `origin` names, and says how to record it.
+- In a clone that follows one branch alone, an end no longer says that `origin` lacks the branch a handoff has just pushed, and pushes the session files to it.
+- The command an end names for a renamed default branch works. It failed with `Not a valid ref`, since the clone did not hold the new branch.
+- **In session-branch mode, a specifications folder that a teammate renamed or removed is named.** Your session branch still holds files in it, so its pull request would bring the folder back, and no line said so. The end now names the folder and the files, and how to move them. A file that stood in the folder itself, such as `implementation.md`, also kept the default branch from being merged into the session branch at all, for good; it no longer does.
+- **An end in session-branch mode says when your initials are not usable.** With `GIT_USER_INITIALS=IG` it told you, run after run, to set `GIT_USER_INITIALS`. It now says which value names no branch, and what form one takes: lowercase letters, digits and `-`, a letter or a digit first.
+- A text in `.git/info/attributes` that is not UTF-8 no longer stops every commit of session-branch mode, and your own lines there keep their line ends.
+- **A handoff commits no link in a document's place.** Where a document it is to hand off, or a folder on the way to it, is a link that nobody has committed, it commits and moves nothing, and names the link. Where the link is committed, the rest is handed off, and the line says that nothing was committed for that document.
+- **`locate` no longer says that a file was removed here where a link that leads nowhere stands in its place**, nor names a merge or a pull that would bring only a link. It names the link, and what to put there.
+
+### Changed
+
+- **If you use such a link yourself**, in place of a document or of a folder that holds one, the run that needs it now stops. Put the file or the folder itself there and land it. A `SPECS_PATH` that is a link, or lies below one, works as before, and so does a repository that holds links no command asks for.
+- Around a switch or a pull in session-branch mode, a run starts about half as many git processes for each session file that waits on your session branch: with 100 of them, 518 and 415 where it was 913 and 911.
+
+## [1.156.0] — 2026-12-25
+
+Install with `product-workflows` 3.118.0, `dev-workflows` 4.84.0, `docs-workflows` 1.66.4 and `security-workflows` 0.15.8, **then restart Claude Code once**: the old status line may be too slow to update itself. None of this has been run live.
+
+### Changed
+
+- **`/statusline` asks before it writes anything**, so *Cancel* leaves nothing behind. It keeps a `settings.json` that is a link, as into a dotfiles repository, and changes the file it leads to.
+- **The offer to move a pending cost entry comes once, and for your own session alone.** Other people's pending files are counted in one line. Before, every run of everybody offered to move them all.
+- The offer rules say when a specification is revised and not written again. The shared rules name the newer cases of `product-workflows` and `dev-workflows`.
+
+### Fixed
+
+- **`/after-merge` no longer tells you to merge an Epic's code before its checks.** With only the code's pull request open it said `Next: merge #<n>`, though the conformance run, the security scan or a queued fix was still owed, and after that merge the scan of the Epic's own change is refused for good. It now names the first of them, with or without a key, and for each Epic whose code is open. That holds too where the fix a scan queued was taken over, as a note, by a run on another Epic, and where a scan has to look again at a fix that did not hold (`--triage`). Where it cannot tell or could not look, it says so. Without the `security-workflows` plugin, pass over the scan it names: the line says so.
+- **`/after-merge` cleans up with a `git` older than 2.36**, Ubuntu 22.04's among them. Before, it cleaned up nothing there.
+- `/after-merge`: a pull request opened as a draft reads `OPEN, a draft`, and is no longer named as the one to merge. A next step that has run since is not named again. After a clean-up, later reports no longer send you to the code's checkout for nothing. Where your default branch has grown apart from `origin`'s, the line counts your commits and names the way on. A branch name that 100 or more pull requests have is no longer read as one with none. The question before a clean-up names merged branches alone. Where two containers share `~/.claude`, the record of a branch that is not in this clone is kept, save after a merge commit or a fast-forward, which brings its commit into every clone. A linked worktree that holds the default branch from then on is named.
+- **The status line no longer reads the whole transcript at every render.** In a long session it kept one processor core busy: 22 seconds a render at 300 MB, now about half a second.
+- The status line shows the right cost and percentages where your locale writes a decimal comma.
+- After an update, a `/clear` in a running session no longer keeps the new status line away.
+- **A grill you stopped and typed again, or in which you typed `/model`, is charged to the right command.**
+- `/statusline`, the cost entries and `/diagnose-session` look where `CLAUDE_CONFIG_DIR` points.
+- Where no desktop notifier exists, Claude Code is asked to ring the terminal's bell (2.1.141 and later).
+- The maintenance agent at the end of a run is told where the running command's plugin is, so its suggestions can cite that command.
+- Changed ids of a register are listed in the order of their numbers: `[CD#9]`, `[CD#10]`, `[CD#11]`.
+
+## [1.155.2] — 2026-12-25
+
+**A security release of seven plugins**: with `product-workflows` 3.117.2, `dev-workflows` 4.83.3, `docs-workflows` 1.66.3, `security-workflows` 0.15.7, `prose-style` 0.10.4 and `guideline-reviewers` 1.3.3. Update all of them on every machine, then restart Claude Code. None of it has been run live; some 350 of the lines it changes were run old and new, each with six to nine kinds of name.
+
+**What it is about.** A command builds shell lines from names other people choose: a file or a folder in a repository, a package, a commit in a record, a word in a document. Many lines showed such a name bare or between double quotes, where a shell runs a command the name holds. Those named here and in the other six changelogs now show it in single quotes, and the commands and agents are told to write every name so.
+
+**To see whether a repository holds such names**, run these in it. The first lists the names of the branch you stand on, the second those ever committed, the ones since removed among them:
+
+```
+git -c core.quotePath=false ls-files | grep -E '\$\(|[`";|]'
+git -c core.quotePath=false log --all --name-only --format= | sort -u | grep -E '\$\(|[`";|]'
+```
+
+Read each name it lists. One that holds a command nobody should run has perhaps run with your rights, in a session on that repository: look at what that session did, and at what the command would do.
+
+### Security
+
+- **SECURITY: the code scanner, the documentation grounding and the check of a claim against the source no longer let a name run as a command.** The names are a scanned file's, a documentation page's and a word a run searches for, taken from the document it works on. **Exposed:** whoever ran a command that scans or grounds on a repository somebody else can commit to, or on a document somebody else wrote. The check against the source: `dev-workflows` 1.6.0 (16 June 2026) to 3.25.0, and every release of this plugin. The documentation grounding: `dev-workflows` 2.35.0 (18 July 2026) to 3.25.0, and every release of this plugin. The scanner's count of a file's lines: since 1.57.0 (26 October 2026). **What to do now:** update, and look for such names, as above. Nothing on disk needs repair.
+- The path of a clone is written the same way (`dev-workflows` 1.4.0, 15 June 2026, to 3.25.0, and every release of this plugin), and so is the architecture repository's (since 1.14.0, 5 October 2026). It took a folder of such a name among your own; a clone does not get one by itself.
+- **The commands a stop prints for you to paste hold every path in single quotes too**, and paste as they stand.
+
+### Fixed
+
+- **The check of a claim against the source finds a settings schema where one schema's file name holds a quote or a space.** It then found none at all, and said nothing.
+- **A scan that reads a branch without checking it out finds the files at the top of a searched folder.** It passed them over, and could so call something missing that is there. The reviewers of a design and of an ARD, `/create-ard` and `/design`'s interface step search the same way, and are mended with it.
 
 ## [1.155.1] — 2026-12-25
 

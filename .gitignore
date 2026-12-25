@@ -17,8 +17,9 @@ __pycache__/
 # subagent-driven-development scratch (ledger, briefs, review packages)
 .superpowers/
 
-# git worktrees (isolated workspaces for subagent-driven development)
+# git worktrees (isolated workspaces for subagent-driven development; the second is Claude Code's own)
 /.worktrees/
+/.claude/worktrees/
 
 # the mermaid gate's installed parser (pinned by scripts/mermaid/package-lock.json)
 /scripts/mermaid/node_modules/

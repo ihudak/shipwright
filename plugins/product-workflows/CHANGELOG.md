@@ -5,6 +5,90 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.119.0] — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about, and holds most of the rest. Not run live.
+
+### Security
+
+- **`/prd-proposal` and `/brd-proposal` take the proposal profile only as the file itself.** A `.dev-workflows/proposal-profile.yml` that was a symbolic link was read as the file it pointed to, and what it held could go into a proposal your customer gets. **Exposed:** whoever ran either command in a specs repository somebody else can commit to, since 3.4.0 (8 September 2026). **What to do:** `ls -ld "$SPECS_PATH/.dev-workflows" "$SPECS_PATH/.dev-workflows/proposal-profile.yml"`; a line that opens with `l` is a link. `git -C "$SPECS_PATH" log --all --raw --format= -- .dev-workflows | grep ' 120000 '` shows whether one was ever committed there. If you did not make it, look at the file it points to and at the proposals written since. If you did, put the file in its place.
+- `/prd-ground` opens no symbolic link in a frame set and names each in its report (since 1.0.0). Nothing to do, unless a finding describes a picture you do not know.
+- `/brd-reconcile` prints where a review or `--sent` material really lies when a folder on the way is a link.
+- `split-rows.py` and `ledger-evidence.py` write through no link (since 3.95.0 and 3.36.0). Nothing to do.
+
+### Added
+
+- **`/create-ard` names the known weaknesses it did not ask about**, in one line before the interview and again in its report: how many, which ones recur and are prevented by no team decision, and where they stand. It asks about three at most, those of your components first.
+
+### Changed
+
+- **The refresh answer *fetch only*** in `/create-ard`, `/specify`, `/update-spec` and `/epics` now fetches and moves no checkout. It fetched nothing and switched your clones.
+- **On an Epic with a target, `/specify` and `/create-ard` ask about the weaknesses of that target first.**
+
+### Fixed
+
+- A threat without its Category or CWE line, or with a line given twice, is raised and corrected. Before, a later command could not read that threat. Where two lines differ, the choice is yours.
+- Where a decision's record could not be read, the question on a weakness says so, and `/promote-decisions` counts and names those records.
+- A folder name that two folders bear stops the commands that take an address, and names both.
+- Where a symbolic link stands in the place of the document they would write first, `/create-prd`, `/create-ard` and `/specify` stop. Beside `workflows-core` 1.157.0 and 1.158.0 they named the link and went on.
+- `/specify` on an Epic also asks where a newer PRD-level specification waits on a branch, since it builds on that one. `/update-spec` did so already.
+- `/brd-reconcile`, `/brd-package`, `/brd-interview` and, on a slice, `/brd-split` say, before they ask whether to switch to an open branch, when the switch would only end at their own stop: where that branch holds, for the first time, a file they read from the default branch alone. Merge it first there.
+- On a slice, `/specify` and `/create-ard` no longer say that its files have not landed where no default branch is known. The stop that names the cure comes instead.
+- `/prd-ground`'s design check reads an `.svg` frame as text, and rests no finding on one it cannot read. *Getting started* says that `/frames` hands off your images.
+- `/prd-ground`'s evidence check reads a clone that git trusts only through its environment.
+- `/harvest-decisions` refuses six more signs in a name that nobody can see.
+- Where the fixer refuses its input, `/epics` puts each open finding to you, with the reason. It had no step for that.
+- The checks around a run are faster in a tree with many new files, and a run can be resumed in a tree that holds a file name in an old encoding.
+
+## [3.118.1] — 2026-12-25
+
+Update it with `workflows-core` 1.157.0, a security release. Not run live.
+
+### Changed
+
+- `/update-spec`'s text says what `workflows-core` 1.157.0 does with an input that is a symbolic link: it takes none in.
+
+## [3.118.0] — 2026-12-25
+
+Install with `workflows-core` 1.156.0. **None of this has been run live**: the scripts and the git commands were run on scratch repositories, and what a run then asks and prints was read.
+
+**No command builds on an older document without saying so.** While the pull request of your customer's last review was open, `/create-prd` wrote the PRD without it and said nothing. It now names the branch that holds the newer version and asks. So do `/update-prd`, `/create-ard`, `/specify`, `/update-spec` and `/epics`, for each document they build on.
+
+### Added
+
+- **The question on a newer version that waits on a branch.** *Stop*, recommended, names what to merge or push, and the command to type again. *Go on without it* says in the report and in the pull request what the document was written without. A branch whose change has merged asks nothing, however it was merged. One you have given up asks on each run until you delete it.
+- **The next `/brd-package` shows your customer each requirement they added**, in their own words, beside the sentence you took it in as, and asks for one word on it. Before, it said nothing of them, so they could add one again. One you had recorded for a person is named to them as waiting for your answer.
+- **The review in `/specify` and `/update-spec` reports a requirement the Epic covers and the specification leaves out**, unless it stands under *Out of scope* with a reason. Before, nothing noticed until `/ready` (SPEC-FORGETS-COVERS).
+
+### Changed
+
+- **`/create-ard` and `/specify` stop where another branch holds the ARD or the specification already** (ABSENT-BESIDE-BRANCH). A second one would conflict with it once both are merged. They name the branch, also one cut before the folder was renamed. For an unfinished one they say to go on with it there and not to merge it, and `/create-prd` now does the same.
+- **`/create-ard` keeps a copy of the ARD a fresh start writes over**, in the folder's `revisions/`, where the default branch does not hold it. The threat model is not kept, and the question says so.
+- **A suspected defect you reject in `/prd-proposal` or `/brd-proposal` keeps one neutral line in the proposal**, and is not asked about again while the finding reads the same (PROPOSAL-REJECTED-DEFECT). The line says that it was looked at and has no work of its own priced. `--redo` asks again. A proposal of an earlier release has no such line, so its candidates are asked about once more.
+- **You can turn down a requirement your customer added.** The *Reject* option of `/brd-reconcile` says so now. No package tells them: tell them yourself.
+- Where a later review speaks of a requirement you had recorded for a person, `/brd-reconcile` shows you their first words beside the new ones. Your answer settles both.
+- `/create-prd` and `/update-prd`, where you leave out a requirement the customer added, say that the next package still tells them it is in scope.
+
+### Fixed
+
+- **After `/epics` refines an Epic whose specification has merged, the next step is `/update-spec`**, which keeps its ids, and no longer `/specify`, which would have written it afresh. `/create-ard`, `/create-prd`, `/prd-ground`, `/brd-interview` and `/brd-reconcile` offer by the same rule.
+- **The notes `/dev-workflows:conformance` leaves where a document is to change are taken up**: by `/update-prd`, by a refine of `/create-ard`, and by `/epics` on the Epic's own key. Each note is ticked with what became of it. Before, no command looked for them, and `/update-prd` said that it had nothing new.
+- The rule by which `/brd-reconcile` tells a review in our form from free text did not name a decisions section that says `none`, though our prompt asks the customer to write that where no question was put. It does now. This was a gap in the wording: no review is known to have been misread for it.
+
+## [3.117.2] — 2026-12-25
+
+**A security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what the release is about and how to look in a repository for the names it concerns. None of it has been run live.
+
+### Security
+
+- **SECURITY: the name of a repository's folder no longer runs as part of a command.** Where the folder of a code repository, or of the repository you work in, had a name a shell reads as more than a name, a run could execute what the name held. **Exposed:** whoever ran one of these on such a folder: code grounding (`/prd-ground`, and `/brd-ground` before it) in every release of this plugin, and in `dev-workflows` from 3.1.0 (30 August 2026); `/epics` since 3.73.0 (4 November 2026); `/init-architecture` since 3.101.0 (23 December 2026). A clone from GitHub does not get such a name by itself. **What to do now:** update, and restart; nothing on disk needs repair. If you have such a folder and ran one of these on it, read what its name holds: it can have run with your rights.
+- Every other path in this plugin's commands, and in those a stop prints for you to paste, stands in single quotes too. Those names were checked before.
+
+### Fixed
+
+- `/create-ard` and the reviewer of an ARD, where they search a branch without checking it out, find the files at the top of a folder. They passed them over.
+- `/init-architecture` works in a folder whose path holds a space.
+
 ## [3.117.1] — 2026-12-25
 
 Known defects, batch K9, with `workflows-core` 1.155.0; nothing breaks where one side lags. Not run live.

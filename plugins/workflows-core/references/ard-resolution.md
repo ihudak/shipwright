@@ -34,14 +34,14 @@ convention live in ONE place.
 
    Collect them **in the working tree and on `<default-ref>`** — the ref `specs-repo-git.md` §3.2
    resolves for the run's preflight, which `require-on-main` reads too — listing each folder there
-   with `git -C "$SPECS_PATH" -c core.quotePath=false ls-tree --name-only "<default-ref>" -- "./<folder>/" 2>/dev/null`,
+   with `git -C "$SPECS_PATH" -c core.quotePath=false ls-tree --name-only "<default-ref>" -- './<folder>/' 2>/dev/null`,
    `<folder>` relative to `$SPECS_PATH`: a filename above that the ref holds and the working tree
    does not is a candidate too. **A candidate is found by its name, compared as text** — `ard.md`,
    or a name that begins `ard-` and ends `.md` and is not `ard-seed.md` (the seed
    `/product-workflows:brd-intake --sort-existing` writes, never an ARD: `/product-workflows:create-ard`
    Phase 0 step 4), read off a line of that listing that is, whole,
    `<folder>/` followed by one path component, or off the working tree's listing of the folder's
-   files, `(cd "$SPECS_PATH" && find "./<folder>" -mindepth 1 -maxdepth 1 -type f -print0) 2>/dev/null | LC_ALL=C sort -z | tr '\n\0' '?\n'`,
+   files, `(builtin cd "$SPECS_PATH" >/dev/null && find './<folder>' -mindepth 1 -maxdepth 1 -type f -print0) 2>/dev/null | LC_ALL=C sort -z | tr '\n\0' '?\n'`,
    `addressing.md` §2's listing of a folder's files, a line feed inside a name printed as `?`.
    A name of the second kind is held to `addressing.md` §2's class of a folder's name before any
    command is built from it, `require-on-main`'s and every read below among them: checked as text
@@ -151,7 +151,7 @@ plan conflict's (its Phase 3A step 1 and Phase 3B step 7), and a review's findin
 
 - `/create-ard` — reads the inherited PRD-level ARD on an Epic-level run (`epic: null` maps to PRD-level-only); `AD#N` = the invariants the newly-authored Epic-level `AD#N` must not contradict; `ard-reviewer` checks non-contradiction directly against the drafted file — no separate deviation-record path.
 - `/design` — Epic-level ARD = design guidance; PRD-level `AD#N` = inherited invariants; deviations → a line under `## ARD deviations` in `design.md`, a decision and no open question, so the design hands off with it.
-- `/implement` — keyed runs only; `AD#N` = implementation guardrails; deviations the user chose → a line in the plan, in the Phase 5 report and in the pull request. Direct mode → `none`.
+- `/implement` — keyed runs only; `AD#N` = implementation guardrails; deviations the user chose → a line in the plan, in the Phase 5 report and in the pull request; it writes none into a document, so the report and the pull request say of one no document of the unit records that it is not on file yet, and the report's next step prints the line to add to `design.md` by hand and names `/dev-workflows:design`, which records it too. Direct mode → `none`.
 - `/fix` — keyed runs only, at one site, its Phase 5's *Keyed review context*, read-only, before it writes its fix brief, for the context of its fix and its review: on `found`, `AD#N` = the invariants its brief's `## Out of scope` keeps and that are passed to `code-review` as `applicable_ard`, beside each deviation line the unit's documents on the default branch record, as `ard_deviations`. It stops on nothing — where it resolves `none`, or `unmerged` or any other stopping state of `require-on-main`, no ARD is passed, and a state another consumer would stop on is named under `### Assumptions & limitations`; on row C it puts no repair offer, since the switch and pull would move the specs repository's checkout, whose branch the preflight has already settled (`phase-handoff.md` §3.7's sixth caller). It records no deviation, which is a design decision: a fix the review finds breaking an `AD#N` Rule with no deviation recorded there (a dimension-9 `BLOCKER`) is not small, and is handed to `/implement` (its *When a fix is not small*). A keyless run makes no call.
 - `/specify` and `/update-spec` — keep user stories + scope consistent with `AD#N` + scope (`/update-spec` the items it revises); deviations → a line under the spec's `Open questions` sub-heading of the stage, story or criterion concerned, and the final report.
 - `/epics` — PRD-level only (`epic: null` on a re-refine run as on a draft one, `prd` the PRD folder's key either way); `AD#N` = inherited invariants the drafted Epics must respect; deviations the user chose → a `- ARD deviation: …` line in the Epic draft + the Phase 9 report and the pull request.

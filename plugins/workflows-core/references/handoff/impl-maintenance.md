@@ -13,6 +13,7 @@ Session handoff:
 - Review verdict: [PASS | PASS WITH RECOMMENDATIONS | BLOCK (+ what the BLOCK was) | N/A]
 - Test result: [passed | regressions | not run]
 - Project root: [absolute path]
+- Plugin root: [the dispatching command's own ${CLAUDE_PLUGIN_ROOT}, expanded]
 ```
 
 `Command run` is the command variant that executed, named as the caller names it
@@ -24,7 +25,7 @@ If `Command run` is missing from the handoff, default to
 report's `### Session summary` so the caller notices and updates their
 invocation.
 
-Under `--skip-feedback` (`workflows-core:run-flags` §4), the orchestrator sends this same handoff shape, plus a `Plugin root:` field naming its own `${CLAUDE_PLUGIN_ROOT}`, to `workflows-core:defect-reporter` instead of this agent.
+Under `--skip-feedback` (`workflows-core:run-flags` §4), the orchestrator sends this same handoff to `workflows-core:defect-reporter` instead of this agent.
 
 ## Output (impl-maintenance → impl orchestrator)
 

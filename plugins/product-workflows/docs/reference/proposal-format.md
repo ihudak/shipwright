@@ -74,6 +74,8 @@ Requirements cluster by **delivery seam** — what can be built, tested and acce
 
 **A defect-remediation package is created automatically and never appears in the scope-lever or priced-options table.** Where the folder records an unrepaired code defect, its repair becomes its own package. Offering a customer the option of deferring a defect the vendor's own work found returns that deferral carrying the customer's authority on a question the vendor's policy has already answered — so it is disclosed as a schedule fact where it will not fit, and never tendered as a lever.
 
+**A suspected defect you reject keeps one line under the packages**: `Looked at, with no work of its own priced for it:`, then the finding's id, the behaviour it is about, named and never described, and the place. *Reject* covers a defect already repaired, one that is not yours to repair and a finding that is no defect, and the line holds true of all three: it does not say which, blames nobody and promises nothing. A re-run takes it over without asking while the finding reads as it did, and `--redo` asks again.
+
 ## Identifiers, and which form they appear in
 
 `[WP#n]` names a work package and `[ED#n]` names a cost driver. Both are the plugin's own and stay in that bracketed form.

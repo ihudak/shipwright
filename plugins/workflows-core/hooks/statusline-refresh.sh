@@ -46,12 +46,21 @@ edition() {
 outrun() {
     [ "$(sed -n 's/^edition=//p' "$side" 2>/dev/null | head -n 1)" = "$(edition)" ] || return 1
     older "$(version)" "$(sed -n 's/^plugin_version=//p' "$side" 2>/dev/null | head -n 1 | clean)" || return 1
-    # the status line names the registry it read; at a session start it stands beside the cache this
-    # plugin runs from, whichever config folder that is
-    local reg="${1:-}"
-    [ -n "$reg" ] || case "$CLAUDE_PLUGIN_ROOT" in */plugins/cache/*) reg="${CLAUDE_PLUGIN_ROOT%%/plugins/cache/*}/plugins/installed_plugins.json" ;; *) reg=~/.claude/plugins/installed_plugins.json ;; esac
-    ! grep -qF "\"$CLAUDE_PLUGIN_ROOT\"" "$reg" 2>/dev/null
+    ! installed_now
 }
+
+# the plugin registry: the status line names the one it read; at a session start it stands beside the
+# cache this plugin runs from, whichever config folder that is
+reg="${1:-}"
+[ -n "$reg" ] || case "${CLAUDE_PLUGIN_ROOT:-}" in */plugins/cache/*) reg="${CLAUDE_PLUGIN_ROOT%%/plugins/cache/*}/plugins/installed_plugins.json" ;; *) reg=~/.claude/plugins/installed_plugins.json ;; esac
+
+# installed_now: 0 when the registry names this one's root
+installed_now() { grep -qF "\"$CLAUDE_PLUGIN_ROOT\"" "$reg" 2>/dev/null; }
+
+# passed_by: 0 when an update moved this plugin on after the record was last written: this hook is an
+# older session's, run by /clear or a compaction. The status line looks for an update only where the
+# registry is newer than the record, so the record then keeps its date.
+passed_by() { [ -f "$side" ] && [ "$reg" -nt "$side" ] && ! installed_now; }
 
 refresh() {
     [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -s "$src" ] && [ -f "$inst" ] || return 0
@@ -106,11 +115,11 @@ identity() {
             *[!A-Za-z0-9\ ._+@/-]*) ;;
             /*) if [ "${#root}" -le 400 ]; then printf 'plugin_root=%s\n' "$root"; fi ;;
         esac
-    } > "$tmp" && mv -f "$tmp" "$side"
+    } > "$tmp" && { ! passed_by || touch -r "$side" "$tmp"; } && mv -f "$tmp" "$side"
     rm -f "$tmp"
 }
 
-outrun "${1:-}" >/dev/null 2>&1 && exit 0
+outrun >/dev/null 2>&1 && exit 0
 refresh >/dev/null 2>&1
 identity >/dev/null 2>&1
 exit 0

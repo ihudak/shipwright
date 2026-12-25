@@ -7259,7 +7259,7 @@ def case_agent_contract(tmp):
                            "missing."), ("The three answers", "of a step that only some people may now take, quote the step, not "
                                          "what follows from it.")):
         _true(passage in sections[name] and body.count(passage) == 1, "how it reads the design's words: " + passage)
-    _true(len((head + body).split()) < 2450, "its length, since a run pays for it once a page")
+    _true(len((head + body).split()) < 2550, "its length, since a run pays for it once a page")  # some 90 of them the family's rule on names in a command
 
 
 def case_names_taken(tmp):

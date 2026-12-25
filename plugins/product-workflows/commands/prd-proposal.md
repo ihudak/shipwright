@@ -11,7 +11,7 @@ Author a customer-facing effort proposal for the resolved PRD folder: $ARGUMENTS
 
 These shared references load by part — `escalation-rules`, `finding-triage`, `next-phase-offer` and `session-hygiene`. A citation of one names a rule: before applying it, load the part that holds it, `Skill(skill: "workflows-core:reference", args: "<name> <part>")`, the part its rule index names, unless that part is already in this conversation word for word; never guess a part's name — until you hold the index (every part carries it), load it with `args: "<name> index"`. A citation that names no rule the index holds loads the whole reference, `args: "<name>"`. Never apply a rule of these references from memory.
 
-**Git reads.** Each git read this command makes through `${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py` is `workflows-core:read-only-repos` §9's inert read: it runs no program the repository's configuration names, no filter among them, and fetches nothing. One of the specs repository takes `2>/dev/null`, since a message of git's can quote an address with a credential in it: none is shown, and the run says in its own words what git could not read. **Where there is nothing to ask, no such read is made**: on a specs tree that is no git repository, and of a folder outside that repository's work tree, no ref holds a file and nothing is tracked; and a `<default-ref>` for which `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` prints nothing holds no file. **A read git did not make is no answer**: one that exits 125, or with any code but 0, the 1 of a `diff --quiet` that found a difference, and a code the step itself names. It never counts as an absent file, an unchanged copy, an empty list or no commit, whatever it printed — save that a `HEAD` whose branch has no commit yet holds no file. **A `show` fails on a file the ref does not hold too**, so where the step names no test of its own, ask first with the same script's `ls-tree --name-only "<ref>" -- "./<path>"`: exit 0 and nothing printed is a file that ref does not hold. Where the step decides something by that read and does not say what it does then, the run stops there, as *Ending early* ends a stop: `Git could not read <what> here, so this run cannot tell <what the step decides by it>.`, then, in a partial clone, the command `workflows-core:phase-handoff` §4.4's row G gives for a read that failed in one (load that reference whole for it, there and not before: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`), then the re-run. Where the step only shows the answer, it shows `could not be read here` in its place. **Where a `diff` finds a working copy changed**, ask the same script for `changes -- "./<path>"`: no filter runs, so a file one covers, as git-lfs does, can show in a `diff` with nothing changed. Where that prints no line for the file, its copy is the one HEAD holds, and differs from another ref's only where `diff --name-only --no-renames HEAD "<ref>" -- "./<path>"` prints it; where the line ends `(in doubt: …)`, it may hold nothing new, so the run says that the copy may differ, never that it does.
+**Git reads.** Each git read this command makes through `${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py` is `workflows-core:read-only-repos` §9's inert read: it runs no program the repository's configuration names, no filter among them, and fetches nothing. One of the specs repository takes `2>/dev/null`, since a message of git's can quote an address with a credential in it: none is shown, and the run says in its own words what git could not read. **Where there is nothing to ask, no such read is made**: on a specs tree that is no git repository, and of a folder outside that repository's work tree, no ref holds a file and nothing is tracked; and a `<default-ref>` for which `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` prints nothing holds no file. **A read git did not make is no answer**: one that exits 125, or with any code but 0, the 1 of a `diff --quiet` that found a difference, and a code the step itself names. It never counts as an absent file, an unchanged copy, an empty list or no commit, whatever it printed — save that a `HEAD` whose branch has no commit yet holds no file. **A `show` fails on a file the ref does not hold too**, so where the step names no test of its own, ask first with the same script's `ls-tree --name-only "<ref>" -- './<path>'`: exit 0 and nothing printed is a file that ref does not hold. Where the step decides something by that read and does not say what it does then, the run stops there, as *Ending early* ends a stop: `Git could not read <what> here, so this run cannot tell <what the step decides by it>.`, then, in a partial clone, the command `workflows-core:phase-handoff` §4.4's row G gives for a read that failed in one (load that reference whole for it, there and not before: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`), then the re-run. Where the step only shows the answer, it shows `could not be read here` in its place. **Where a `diff` finds a working copy changed**, ask the same script for `changes -- './<path>'`: no filter runs, so a file one covers, as git-lfs does, can show in a `diff` with nothing changed. Where that prints no line for the file, its copy is the one HEAD holds, and differs from another ref's only where `diff --name-only --no-renames HEAD "<ref>" -- './<path>'` prints it; where the line ends `(in doubt: …)`, it may hold nothing new, so the run says that the copy may differ, never that it does.
 
 `/prd-proposal` is the **effort-proposal step** (PM phase) — it takes one `PRD-` folder, grades how much
 evidence stands behind it, and writes the document a vendor sends a customer: what the requirement set
@@ -97,7 +97,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
 
 2. **Resolve the address.** Resolve the single positional `<ADDRESS>` — a `<KEY>`, or an `@<path>`
    naming a folder — with `resolve-address` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3).
-   A token `read-key` finds `misnamed` takes `workflows-core:addressing` §3's `ADDRESS_FOLDER_NAME` stop, as its §1 says, never the stop below. A token `read-key` (§1) finds `invalid` stops with
+   A token `read-key` finds `misnamed` or `ambiguous` takes `workflows-core:addressing` §3's stop of that name, as its §1 says, never the stop below. A token `read-key` (§1) finds `invalid` stops with
    `PRD_PROPOSAL_NEEDS_KEY: /prd-proposal needs an address (^[A-Z][A-Z0-9_]*(-\d+)+$, e.g. ACME-1234 or the slice ACME-1234-01) — re-run '/product-workflows:prd-proposal <ADDRESS>'.`
    A key is validated for shape only and checked against nothing (§1) — it names a folder in `$SPECS_PATH`; a whole folder name is matched against that tree's folder names.
    `status: absent` → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <KEY>`, the key `read-key` read, and no `--started`, since this stop comes before the run's start — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `PRD_PROPOSAL_NOT_FOUND: <KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <KEY> meanwhile.` Where it found none, or on an `@<path>` address, stop with
@@ -236,12 +236,12 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
      Rename it to prd.md, give it the frontmatter fields kind: prd and key: <KEY>, which no file written under the old name carries (workflows-core:addressing §5), and commit the rename — the old name's removal and prd.md together — and land it on <default>, by running these:
 
    git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
-   git -C "<SPECS_PATH>" mv -- "<path>/<name>" "<path>/prd.md"
+   git -C "<SPECS_PATH>" mv -- '<path>/<name>' '<path>/prd.md'
 
      Add kind: prd and key: <KEY> to prd.md's frontmatter now, then run these:
 
-   git -C "<SPECS_PATH>" add -f -- "<path>/prd.md"
-   git -C "<SPECS_PATH>" commit -m "<KEY> prd" -- "<path>/<name>" "<path>/prd.md"
+   git -C "<SPECS_PATH>" add -f -- '<path>/prd.md'
+   git -C "<SPECS_PATH>" commit -m "<KEY> prd" -- '<path>/<name>' '<path>/prd.md'
    git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
 
      Then open a pull request from <new-branch> into <default>, merge it, and re-run this command. Ignored, every /prd-proposal run on this folder stops here until it holds a merged prd.md.
@@ -249,7 +249,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
 
    **Before this form is taken, `<name>` and each component of `<path>` below `specifications/` are held to `workflows-core:addressing` §2's class**, as §4.1's *The rename* holds them — each checked as text for a `'`, then with §2's program — before the `ls-files` test below or any other command names them. Where one is outside it, no command is printed and no name either: the stop reads `PRD_PROPOSAL_NEEDS_PRD: ` followed by §4.1's *Where a name is outside the class* sentence, `<the way on>` `re-run this command`.
 
-   `<new-branch>`, `<default-ref>` and `<path>` are named as in the uncommitted `PRD_PROPOSAL_PRD_NOT_HANDED_OFF` form below — `prd/` and the folder's `<KEY>-<slug>`, the lowest free `-<n>` suffix where that name is taken, found before the stop prints — and `<name>` is the pre-rename file's name. Where git does not track that file — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --error-unmatch -- "<path>/<name>" >/dev/null 2>&1` exits 1 — the `git mv` line gives way to `mv -- "<SPECS_PATH>/<path>/<name>" "<SPECS_PATH>/<path>/prd.md"`, `<path>` relative to `<SPECS_PATH>` there, since `git mv` refuses an untracked file and a bare `mv` reads a path from the shell's own directory; and, since git holds no old name to remove and refuses a path it does not know, the commit names `"<path>/prd.md"` alone and the message drops ` — the old name's removal and prd.md together —`. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. On a read-only specs mount (§3.6) every command names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it. Print the commands on lines of their own with no `#` comment. This form is reached only on the gate's row F: on `unmanaged` (row H) the mapping above proceeds and makes no pre-rename test.
+   `<new-branch>`, `<default-ref>` and `<path>` are named as in the uncommitted `PRD_PROPOSAL_PRD_NOT_HANDED_OFF` form below — `prd/` and the folder's `<KEY>-<slug>`, the lowest free `-<n>` suffix where that name is taken, found before the stop prints — and `<name>` is the pre-rename file's name. Where git does not track that file — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --error-unmatch -- '<path>/<name>' >/dev/null 2>&1` exits 1 — the `git mv` line gives way to `mv -- '<SPECS_PATH>/<path>/<name>' '<SPECS_PATH>/<path>/prd.md'`, `<path>` relative to `<SPECS_PATH>` there, since `git mv` refuses an untracked file and a bare `mv` reads a path from the shell's own directory; and, since git holds no old name to remove and refuses a path it does not know, the commit names `'<path>/prd.md'` alone and the message drops ` — the old name's removal and prd.md together —`. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. On a read-only specs mount (§3.6) every command names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it. Print the commands on lines of their own with no `#` comment. This form is reached only on the gate's row F: on `unmanaged` (row H) the mapping above proceeds and makes no pre-rename test.
 
    Otherwise:
 
@@ -289,7 +289,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    | A `brd-link.md`; no gate-set row `covered-here` and none `unallocated`, and the gate set is **non-empty** | Name no command, and say why: this slice holds no PRD of its own and none can be authored in it, `/create-prd` would raise `CREATE_PRD_BRD_NOT_ELIGIBLE`, and nothing in this plugin moves a slice's terminal row back to `unallocated` — report what its gate-set rows resolved to |
 
    Where a `prd.md` is in the folder but on no branch this plugin hands off, which of the stop's two forms to print turns on
-   the HEAD test, made before it prints: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<path>/prd.md" 2>/dev/null`,
+   the HEAD test, made before it prints: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<path>/prd.md' 2>/dev/null`,
    `<path>` there the folder's path relative to `$SPECS_PATH`, so that `<path>/prd.md` is the gate's
    own `path` input, written with `./` before it so that git reads it from `$SPECS_PATH` — whatever
    form the stop later prints `<path>` in — the read printing a line where HEAD holds the file and nothing where it does not. Where HEAD does not hold
@@ -300,14 +300,14 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
      Land the file that is already on disk by running these; re-running /product-workflows:create-prd would author a second PRD rather than land this one.
 
    git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
-   git -C "<SPECS_PATH>" add -f -- "<path>/prd.md"
-   git -C "<SPECS_PATH>" commit -m "<KEY> prd" -- "<path>/prd.md"
+   git -C "<SPECS_PATH>" add -f -- '<path>/prd.md'
+   git -C "<SPECS_PATH>" commit -m "<KEY> prd" -- '<path>/prd.md'
    git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
 
      Then open a pull request from <new-branch> into <default>, merge it, and re-run this command. Ignored, every /prd-proposal run on this folder stops here until prd.md is on <default>.
    ```
 
-   `<new-branch>` is `prd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is this folder's path. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+   `<new-branch>` is `prd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is this folder's path. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
    Where HEAD holds the `prd.md` — committed on a branch no plugin prefix names, or on a local
    `<default>` that `origin` does not hold — the commands above do not apply, since the switch they
@@ -350,7 +350,7 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    `<default-ref>` being the ref `workflows-core:specs-repo-git` §3.2 names, run:
 
    ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" land --specs "$SPECS_PATH" --folder "<the resolved folder's absolute path>" --ref "<default-ref>" --into "<the path mktemp printed>"
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" land --specs "$SPECS_PATH" --folder '<the resolved folder's absolute path>' --ref "<default-ref>" --into "<the path mktemp printed>"
    ```
 
    It writes each input `<default-ref>` holds to its path relative to the folder under that
@@ -378,7 +378,7 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    its unspent re-review offer included, since a re-review reads these copies too — and by every stop
    after this step, before it reports.
 
-7. **First, a symbolic link where this run writes; then the proposal profile, where this checkout holds none.** Where `test -L` succeeds on `proposal.md`, `proposal-brief.md` or `revisions` in the resolved folder, or, where no profile stands (`test -e` fails on it), on `$SPECS_PATH/.dev-workflows` or `$SPECS_PATH/.dev-workflows/proposal-profile.yml`, stop here, before anything more is asked, with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2), its cause `<that path, below SPECS_PATH> is a symbolic link, and git keeps a link and never what it points to: put the file or the folder itself in its place`. Nothing is removed, and nothing is written through it.
+7. **First, a symbolic link where this run writes or where the profile stands; then the proposal profile, where this checkout holds none.** Where `test -L` succeeds on `proposal.md`, `proposal-brief.md` or `revisions` in the resolved folder, or on `$SPECS_PATH/.dev-workflows` or `$SPECS_PATH/.dev-workflows/proposal-profile.yml`, whether or not anything stands behind it, stop here, before anything more is asked, with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2), its cause `<that path, below SPECS_PATH> is a symbolic link, and git keeps a link and never what it points to: put the file or the folder itself in its place`. Nothing is removed, and nothing is read or written through it.
 
    **Bring in the proposal profile, where this checkout holds none.** The run that priced another slice
    before this one wrote it, and a second grill would write a second file that conflicts with it; and the
@@ -437,7 +437,7 @@ Absent, §4's section 22 does not exist, is not a gap, and the document does not
 §15.5), now that the inputs have landed and the profile is there:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --ref "<the commit step 6's land printed>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal '<the resolved folder's absolute path>/proposal.md' --ref "<the commit step 6's land printed>"
 ```
 
 On a specs tree that is no git repository `--ref` is left out, and the call is made only where the folder
@@ -455,7 +455,7 @@ tables do not back to this command, current or not, and `proposal-reviewer` bloc
 its grade allows. `--specs` and `--ref` are left out for the copy in this checkout:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the resolved folder's absolute path>/proposal.md" --specs "$SPECS_PATH" --ref "<the commit step 6's land printed>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal '<the resolved folder's absolute path>/proposal.md' --specs "$SPECS_PATH" --ref "<the commit step 6's land printed>"
 ```
 
 - **Current, `readable` true, `mismatches` empty and no entry of `deviations` that is
@@ -632,7 +632,7 @@ the value is not read.
 Phase 3 reads the folder (`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §15.4):
 
 ```bash
-rec="<the landed copies' directory>/.proposal-record" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" record --specs "$SPECS_PATH" --folder "<the resolved folder's absolute path>" --baseline "<the --baseline path, absolute>" --ref "<the commit Phase 0 step 6's land printed>" >| "$rec" && echo "$rec"
+rec='<the landed copies' directory>/.proposal-record' && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" record --specs "$SPECS_PATH" --folder '<the resolved folder's absolute path>' --baseline '<the --baseline path, absolute>' --ref "<the commit Phase 0 step 6's land printed>" >| "$rec" && echo "$rec"
 ```
 
 `--baseline` is omitted where `--baseline` was not given: the record then holds no prior estimate.
@@ -723,7 +723,7 @@ and §4's section 4 says so outright.
 **Open the anchor first**, where Phase 0 settled one: from the folder, or from its `revisions/` where it
 is a copy an earlier run archived, or, where it is the default branch's and the file on disk is another,
 or gone, with
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 0 step 6's land printed>:./<path>/proposal.md" 2>/dev/null`,
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<the commit Phase 0 step 6's land printed>:./<path>/proposal.md' 2>/dev/null`,
 `<path>` the folder's path relative to `$SPECS_PATH`. **Keep its ids** (§3): a package or a driver that
 is still there keeps its own, a new one takes the next number after the highest the anchor holds, one
 marked `Withdrawn`, or named so in section 4's sentence at tier 1, counted, and one that is gone stays in
@@ -734,7 +734,7 @@ or `removed`, for the copy the default branch holds; where the anchor is a file 
 copy, run it again with `--working-copy`, `--proposal` naming that file, in `revisions/` where it stands
 there, and on a specs tree that is no git repository with neither `--ref` nor that option. A profile
 this run corrected (Phase 2) is a change too. For a changed input,
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob "<id>" 2>/dev/null`
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob '<id>' 2>/dev/null`
 prints it as it was priced, `<id>` standing beside its path in the anchor's record: set it beside the
 landed copy. A figure moves only where one of these changes feeds it, and that change is its cause in the
 changelog (§8, §12). Where the anchor carries no record, or git no longer holds the blob, say so and
@@ -767,7 +767,9 @@ what can be built, tested and accepted independently.
 3. **The defect sweep.** §7 fixes the three sources, what each one admits, and which of them need
    operator confirmation; sweep and union all three, each from its landed copy, reading that policy
    there rather than from here.
-   **This phase's own job is the confirming**: take each candidate from a source §7 marks as needing
+   **What the anchor's section 5 lists as looked at comes first**: take over the line of each candidate
+   that still reads as it did, as §7 says, and print it, saying that `--redo` asks about it again.
+   **This phase's own job is the confirming**: take each other candidate from a source §7 marks as needing
    it one at a time, quoting the finding's own text and its `file:line` so the operator rules on the
    record rather than on a summary of it. A candidate whose outcome is `unprovable` is shown with that mark. **Quote any conflict beside it, in the same question**:
    before asking, read the candidate against the landed `prd.md`'s `## Scope` **Out of scope** list and every
@@ -775,15 +777,21 @@ what can be built, tested and accepted independently.
    out of scope or reverses what a decision settled, quote that line or record by its id — a
    confirmation taken without it prices a repair the customer's own scope or a signed decision has
    already excluded, and the operator learns so only when the reviewer or the customer does.
-   `choices: ["Confirm — an unrepaired code defect this engagement would repair", "Reject — already repaired, or not the vendor's to repair"]`
-   A confirmed defect is identical downstream whichever source produced it.
+   The question's own text says what *Reject* leaves behind: one line in the proposal, which the customer
+   reads, saying that this was looked at and no work of its own is priced for it, and not why; and that a
+   later run does not ask again while the finding reads as it does now. Where a copy that is not the
+   anchor (§2) holds that line, it says so, with the date of that copy.
+   `choices: ["Confirm — an unrepaired code defect this engagement would repair", "Reject — already repaired, not the vendor's to repair, or no defect"]`
+   A confirmed defect is identical downstream whichever source produced it. Phase 7 writes the line of
+   each one rejected, and of each taken over, in §7's form.
 4. **The defect-remediation package.** Where the sweep confirmed anything, its repair is its own
    `[WP#n]`, created automatically, and it **never renders in §4's section 18** — the scope-lever and
    priced-options table (§7). Where it cannot fit the delivery window, that is disclosed in §4's
    section 11 as a schedule fact, not tendered as an option.
 
-Report the `[WP#n]` set, each with its seam, and name every defect candidate the operator rejected —
-a rejection is a decision, and a reader of the final report is entitled to see which ones were taken.
+Report the `[WP#n]` set, each with its seam, and name every defect candidate the operator rejected and,
+listed separately, those taken over from the anchor — a rejection is a decision, and a reader of the final report is
+entitled to see which ones were taken.
 
 ---
 
@@ -843,8 +851,8 @@ customer and not yet answered cannot vanish between the review package and the p
    `choices: ["Declare the gate only — a re-estimate promise", "Add the no-implementation-hours-before-the-gate commitment"]`
 6. **Apply §8's stability rule** on a revision: a figure nothing feeds a change into is the anchor's, and
    §12's changelog names the cause of each that moved, one the operator corrects in step 7, or takes a
-   correction back from, having that as its cause. **`--redo` frees every figure the run works out and
-   nothing else**: the ids, the archive, the changelog and what the operator set (step 7) stand, and each
+   correction back from, having that as its cause. **`--redo` frees every figure the run works out, and
+   the defect candidates an earlier run rejected, which Phase 4 asks about again, and nothing else**: the ids, the archive, the changelog and what the operator set (step 7) stand, and each
    figure that moved for no other cause is listed as
    `worked out again by <the vendor>, which held the earlier figure to be wrong`. Say in the report that
    it was given.
@@ -934,8 +942,8 @@ Phase 10 hands off the paths it produced. Where the anchor is the default branch
 disk is another, or gone, the archive is that copy's bytes, `revisions/` made first where it is missing:
 
 ```bash
-python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" "<the resolved folder's absolute path>/revisions/<the name §2 gives>" &&
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 0 step 6's land printed>:./<path>/proposal.md" 2>/dev/null >| "<the resolved folder's absolute path>/revisions/<the name §2 gives>"
+python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" '<the resolved folder's absolute path>/revisions/<the name §2 gives>' &&
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<the commit Phase 0 step 6's land printed>:./<path>/proposal.md' 2>/dev/null >| '<the resolved folder's absolute path>/revisions/<the name §2 gives>'
 ```
 
 The file on disk is then overwritten and archived nowhere. Where the first line prints `stopped at '<name>'`, a
@@ -985,8 +993,8 @@ Write the whole file as prose that is never hard-wrapped (`workflows-core:prose-
 **Then end it with the `priced-against` record, through the script and only through it** (§15.3):
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" stamp --proposal "<the resolved folder's absolute path>/proposal.md" --record "<the record file Phase 2 printed>"
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --ref "<default-ref>" --working-copy
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" stamp --proposal '<the resolved folder's absolute path>/proposal.md' --record "<the record file Phase 2 printed>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal '<the resolved folder's absolute path>/proposal.md' --ref "<default-ref>" --working-copy
 ```
 
 `--ref` is omitted on a specs tree that is no git repository, as in Phase 2. **`--working-copy` reads
@@ -1023,7 +1031,7 @@ to `<folder>/revisions/<KEY>_proposal-brief_<YYYYMMDD>.md` under §2's first-fre
 Archiving is tied to overwriting, so a run that renders no brief archives none. **It comes from where the
 anchor came from** (Phase 0): where that is the default branch's copy, the brief archived is the one that
 branch holds, written by Phase 7's command over `./<path>/proposal-brief.md`, and none where
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<the commit Phase 0 step 6's land printed>" -- "./<path>/proposal-brief.md" 2>/dev/null`
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<the commit Phase 0 step 6's land printed>" -- './<path>/proposal-brief.md' 2>/dev/null`
 prints nothing; where that is a copy an earlier run archived, §2 says which brief is its (*A brief goes
 with its proposal*); and where an answer there left no anchor, the brief on disk was never sent either, and is
 overwritten and archived nowhere. Where a prior brief is left standing beside a newly written proposal,
@@ -1054,7 +1062,7 @@ overwritten and archived nowhere. Where a prior brief is left standing beside a 
    **The tables are added up here too** (§4.1):
 
    ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<the resolved folder's absolute path>/proposal.md" --hours-per-week "<the profile's calendar.hours_per_week>"
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal '<the resolved folder's absolute path>/proposal.md' --hours-per-week '<the profile's calendar.hours_per_week>'
    ```
 
    An entry of `unread` is a table that is not in §4.1's form: write it so. An entry of `mismatches` is
@@ -1079,7 +1087,7 @@ overwritten and archived nowhere. Where a prior brief is left standing beside a 
    **What the customer must not meet is looked for here too** (§11):
 
    ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens "<the resolved folder's absolute path>/proposal.md"
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens '<the resolved folder's absolute path>/proposal.md'
    ```
 
    with the brief's path after it where this run rendered one. Read the groups of six classes,
@@ -1270,7 +1278,7 @@ slice the positive `brd-link.md` parent test finds under the parent, each subdir
 to `workflows-core:addressing` §2's class before any command names it, as §4.1 there holds a
 container's slices, and one outside it counted as not current, never handed to the script, and named
 by its position, with its remedy, beside the option — has its `proposal.md`, and
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the sibling folder's absolute path>/proposal.md" --ref "<default-ref>"`,
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal '<the sibling folder's absolute path>/proposal.md' --ref "<default-ref>"`,
 `--ref` omitted on a specs tree that is no git repository, returns `basis: content` with `current: true` — reading the record of the
 sibling's `proposal.md` as `<default-ref>` holds it, the copy `/product-workflows:brd-proposal` rolls up, never its working copy —
 or, where it returns `basis: none` (a proposal written before the record existed, one whose record does not parse, or one
@@ -1353,7 +1361,7 @@ gap, `emit-block` (per `workflows-core:feedback-emission`) fires at that halt **
 report the state of the operator's own argument list, tree or environment — not a capability this
 plugin lacks. **`PRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: where the script's stderr, or the shell's, names the operator's tree or environment — a file it cannot read or a name it cannot record, a `<default-ref>` that names no commit, a missing `git` (the last the image exception below) — it is one of these; where it names something this run produced — a record file that no longer parses, an argument the run built — it is a plugin defect, and `emit-block` fires before the stop. A review BLOCK is not one either: that is the gate working. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
 
-**Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
+**Whichever maintenance agent runs, its handoff ends on the line `Plugin root: ${CLAUDE_PLUGIN_ROOT}`.** **Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff, and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
 
 1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model:
    `<detection_model — §2.1 Sonnet chain>`) with a compact handoff: command `/prd-proposal`; what was
@@ -1418,7 +1426,7 @@ which QA sizing basis was used (authored test-case count, or a stated ratio);
 every package whose hours the operator set, in this run or an earlier one, from what to what and why, or that the hours were used as shown;
 that `figures` found nothing in disagreement on its last run, and each figure the run put right on an
 earlier one; every defect candidate
-confirmed and every one rejected, by source; whether a naive baseline was computed (it always is) and
+confirmed and every one rejected, by source, and, listed separately, those taken over from the prior revision; whether a naive baseline was computed (it always is) and
 what it came to; every live requirement section 20 names as not priced, with its reason, and each the operator had priced, with its hours and package; **whether a rationale brief was rendered and, when it was not, which of the two
 reasons applied** — the tier, or `--no-brief` — and, where a prior brief is left standing beside a
 newly written proposal, that it describes an earlier proposal and not this one; whether this run was

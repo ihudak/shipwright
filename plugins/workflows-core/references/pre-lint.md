@@ -15,8 +15,8 @@ ID this run introduced, never one the artifact already carried; delete a stray p
 
 ## Universal checks (every artifact)
 
-1. **Placeholder scan** — `grep -nE "\b(TBD|TODO|FIXME|XXX)\b|<[a-z][a-z0-9 _./,'()-]*>" <file>`. Any hit →
-   BLOCKER (a shipped artifact carries no placeholder). Does NOT flag `[NEEDS CLARIFICATION]` or
+1. **Placeholder scan** — `grep -nE "\b(TBD|TODO|FIXME|XXX)\b|<[a-z][a-z0-9 _./,'()-]*>" '<file>'`. Any hit →
+   BLOCKER (a shipped artifact carries no placeholder). Does NOT flag `[NEEDS CLARIFICATION: …]` or
    `- [ ]` open questions — those are counted per-artifact below. The class takes an apostrophe, a
    comma and parentheses because a placeholder written as a phrase — `<the service's dev port>`,
    `<value, e.g. 30>`, `<port (dev)>` — is still one: without them, one reached three Epics of a live
@@ -38,14 +38,15 @@ ID this run introduced, never one the artifact already carried; delete a stray p
    flagged.
 2. **Identifier integrity** — for each ID series the artifact uses (below), the numbers form a
    contiguous run from the scheme's base with no duplicates. A duplicate → BLOCKER; a gap → MINOR.
-3. **Required-section presence** — every mandatory heading listed for the artifact is present
-   (`grep -nF '## <heading>' <file>`). A missing required heading → BLOCKER.
+3. **Required-section presence** — every mandatory heading listed for the artifact is present, as a line
+   of its own (`sed 's/[[:space:]]*$//' '<file>' | grep -nxF '## <heading>'`): `### Scope` and
+   `## Context & problem` are no `## Scope` and no `## Context`. A missing required heading → BLOCKER.
 
 ## Auto-link collision (PRD, ARD, threat-model and Epic files only)
 
 An artifact whose body is pasted into a tracker must contain no token that tracker will auto-link. The pattern below matches the two-segment issue-key shape every common tracker links on; **it is an auto-link detector, not a key validator**, and its narrowness is exactly what makes it correct. Run:
 
-    grep -nE '\b[A-Z]{2,10}-[0-9]+\b' <file>
+    grep -nE '\b[A-Z]{2,10}-[0-9]+\b' '<file>'
 
 For the PRD, run against the body **below the frontmatter** — `/create-prd` pastes only that, and the
 frontmatter's `key:` / `ref:` / `seeded_from_prd:` / `revision_of:` legitimately carry keys.
@@ -72,8 +73,8 @@ The threat model is not pasted anywhere either. It is checked because it can nam
   `## Acceptance Criteria`, `## Scope`, `## Success Metrics`.
 - ID series: `[US#N]` (in `### [US#N]:` headings), `[AC#N]`, `[SM#N]` — each contiguous from 1, superseded and withdrawn ids counted (`prd-format.md` § Changing a requirement). An id counts where it is defined — its `### [US#N]:` heading, or the id that opens its own line or list item — and one cited anywhere else (a `Superseded by` marker, an FR's *Implements:*, a cross-reference) is a reference, never a duplicate. A mechanical fix renumbers only a duplicate this run introduced, never an id the PRD already carried. **A story id repeated as a `### [US#N]:` heading under `## Acceptance Criteria` is the usual duplicate**, and renumbering is the wrong fix for it: name the fix in the finding — group that story's criteria under a `**For [US#N] — <title>**` label line (`prd-format.md` § Spine) — and, where this run wrote the heading, make it inline.
   Plus `[SMC#N]` (counter-metrics), `[UC#N]`, `[FR#N]` when those adapt-in clusters are present.
-- Report the count of open questions, the `- [ ]` lines under `## Assumptions & open questions` (a relentless-grilled PRD should converge to 0; >0 → MINOR). A `[NEEDS CLARIFICATION]` anywhere in the PRD → MINOR: it is `idea.md`'s marker, and what it asks is written as such a line (`prd-format.md` § Adapt-in menu).
-- **Requirement rows — only where the caller hands their ids** (`/create-prd` and `/update-prd` on a BRD slice: each `[BR#n]` it builds). Each is on the `Traces to:` line of a live story, one marked neither superseded nor withdrawn (`grep -nE '^[[:space:]]*Traces to:' <file>` prints the lines, one in a code block or a comment being none, and `grep -E '^[[:space:]]*Traces to:' <file> | grep -oE '\[BR#[0-9]+\]' | sort -u` the ids on them); or is named by its id under `## Assumptions & open questions`; or is among the ids the caller says its final report names, which it says on a `--lean` PRD alone. One that is none of these → MAJOR, naming the row. With no ids handed over nothing is checked.
+- Report the count of open questions, the `- [ ]` lines under `## Assumptions & open questions` (a relentless-grilled PRD should converge to 0; >0 → MINOR). A `[NEEDS CLARIFICATION: …]` anywhere in the PRD (`grep -nF '[NEEDS CLARIFICATION' '<file>'`) → MINOR: it is `idea.md`'s marker, and what it asks is written as such a line (`prd-format.md` § Adapt-in menu).
+- **Requirement rows — only where the caller hands their ids** (`/create-prd` and `/update-prd` on a BRD slice: each `[BR#n]` it builds). Each is on the `Traces to:` line of a live story, one marked neither superseded nor withdrawn (`grep -nE '^[[:space:]]*Traces to:' '<file>'` prints the lines, one in a code block or a comment being none, and `grep -E '^[[:space:]]*Traces to:' '<file>' | grep -oE '\[BR#[0-9]+\]' | sort -u` the ids on them); or is named by its id under `## Assumptions & open questions`; or is among the ids the caller says its final report names, which it says on a `--lean` PRD alone. One that is none of these → MAJOR, naming the row. With no ids handed over nothing is checked.
 
 ## ARD — `ard.md` (`/create-ard`; format `ard-format.md`)
 
@@ -93,7 +94,7 @@ The threat model is not pasted anywhere either. It is checked because it can nam
 - Frontmatter `kind: threat-model` (else MAJOR).
 - Required headings: `## Scope`, `## Not considered`, `## Threats`.
 - ID series: `[TH#N]` (in `### [TH#N]:` headings) — contiguous from 1, no duplicates, superseded and withdrawn threats counted. An id counts where its `### [TH#N]:` heading defines it; one cited anywhere else — a `**Superseded by:**` line, an `## Inherited threats` bullet, another folder's `[[KEY]] [TH#N]` — is a reference, never a duplicate.
-- Each `### [TH#N]` block carries `- **Where:**`, `- **Threat:**` and `- **Disposition:**` (a missing one → MAJOR). Its Threat line holds `attacker:`, `action:` and `asset:` (a missing one → MAJOR). Its `- **Category:**`, where it is not `—`, is one of `S`, `T`, `R`, `I`, `D`, `E` (else MINOR).
+- Each `### [TH#N]` block carries the format's five fields, `- **Category:**`, `- **Where:**`, `- **Threat:**`, `- **CWE:**` and `- **Disposition:**`, each exactly once, as a list item at the start of a line, in that order, an empty Category or CWE written `—` (one missing, given twice or out of order → MAJOR, since a reader takes a threat with a field missing or given twice for one it cannot read: format §10). Its Threat line holds `attacker:`, `action:` and `asset:` (a missing one → MAJOR). Its `- **Category:**`, where it is not `—`, is one of `S`, `T`, `R`, `I`, `D`, `E` (else MINOR).
 - A live block — one carrying neither `**Superseded by:**` nor `**Withdrawn:**`, each counted only as its own list item at the start of a line (`- **Superseded by:**`, `- **Withdrawn:**`) and never where it is written inline inside another field's text — has a Disposition opening `Mitigated by `, `Deferred to design: ` or `Accepted — ` (else MAJOR); a `Mitigated by ` one does not hold both `; the rest deferred to design: ` and `; the rest accepted — ` (else MAJOR: format §4's *One remainder, whole*); a `Deferred to design: ` or `Accepted — ` one holds neither (else MAJOR: format §4's *No marker in the second or third form's own text*, since a reader reads such a Disposition by its opening alone, so the rest it seems to defer or accept is neither — and an `Accepted — ` one, read as wholly accepted, leaves no design asked about the rest it seems to defer, so this advisory check flags it ahead of `product-workflows:ard-reviewer`, which blocks it, as it flags a faulted review date below). An acceptance — an `Accepted — ` Disposition's text after `Accepted — `, or a `Mitigated by ` one's accepted rest, its text after `; the rest accepted — ` (format §4, *An acceptance*) — holds a non-empty owner and a non-empty reason, `; `-separated as the format writes them, then a review date that is not faulted: the text after its last `; review by ` is, whole, a calendar date `YYYY-MM-DD` (else MAJOR). A reader takes an acceptance faulted for its review date alone as keeping its form (format §4, *A faulted review date*), so this advisory check flags the date on the model a run writes, ahead of `product-workflows:ard-reviewer`, which blocks it.
 - On a live block, each decision pair — every `, `-separated element of the text after `Mitigated by `, up to `; the rest deferred to design: ` or `; the rest accepted — `, whichever comes first, where it holds either (format §4, *Where the pairs end*), and the pair after the Where's `; contract ` — matches `^(\[\[[^]]+\]\] )?ard(-[^ ]*)?\.md \[AD#[0-9]+\]$`, and its ARD file, where it is not `ard.md`, is, whole, in `workflows-core:addressing` §2's class of a folder's name — the class `workflows-core:ard-resolution` holds an area file's name to — tested as that section tests one: checked as text for a `'`, then handed, as one single-quoted argument, to its `python3 -I -X utf8 -c` program, in the class only where it exits 0 (else MAJOR): a pair names the ARD file that holds its decision, so `Mitigated by [AD#2]` is MAJOR, and an area file in letters of any script is named as `ard-resolution` reads it.
 - A `**Superseded by:**` line names a `[TH#M]`, other than its own threat's id, that has a `### [TH#M]:` heading in the same file (else MAJOR). Where the line is new — the run holds no prior copy of the model, or the prior copy's same `[TH#N]` block does not carry it — that `[TH#M]` is also live (else MAJOR). An older line may name a threat since superseded or withdrawn in turn: the format never rewrites it, and a reader follows the chain. A `**Withdrawn:**` line carries a reason (else MAJOR).
@@ -112,7 +113,7 @@ The threat model is not pasted anywhere either. It is checked because it can nam
   conventions). A heading line ending in ` — Superseded by …` or ` — Withdrawn …` in any other form
   than that section's two → MAJOR, naming the line.
 - **Open-questions header consistency:** the integer in `- **Open questions**: N` must equal the
-  count of `- [ ]` items in the file (`grep -cE '^[[:space:]]*- \[ \]' <file>`). Mismatch → MAJOR.
+  count of `- [ ]` items in the file (`grep -cE '^[[:space:]]*- \[ \]' '<file>'`). Mismatch → MAJOR.
 - **Per-criterion test coverage:** under each live `#### [ACxx]:` — one whose heading, and whose
   story's, carries neither marker — its live `**[TCxx]: <title> — <Category>:**`
   lines carry at least one `Happy path` and at least one `Negative / boundary` category
@@ -125,9 +126,10 @@ The threat model is not pasted anywhere either. It is checked because it can nam
 - Required headings per Epic file: `## Goal`, `## Business value`, `## Scope`, `### In scope`,
   `### Out of scope`, `## Acceptance criteria`, `## Independent Test`, `## Dependencies`, `## Covers`,
   `## Suggested stories`, `## References`.
-- Acceptance criteria are Given/When/Then bullets (`grep -nE '^- Given .*, when .*, then ' <file>`;
+- Acceptance criteria are Given/When/Then bullets (`grep -nE '^- Given .*, when .*, then ' '<file>'`;
   a `## Acceptance criteria` section with zero G/W/T bullets → MAJOR).
-- `[NEEDS CLARIFICATION]` count ≤ 3 per Epic (epic-writer cap; >3 → MAJOR).
+- `[NEEDS CLARIFICATION: …]` count ≤ 3 per Epic (`grep -oF '[NEEDS CLARIFICATION' '<file>' | wc -l`;
+  epic-writer cap; >3 → MAJOR).
 - `## Covers` references parent-PRD IDs in bracketed form — any series `prd-format.md` § Changing a
   requirement lists (`[US#N]`, `[AC#N]`, `[SM#N]`, `[SMC#N]`, `[UC#N]`, `[FR#N]`), and, where `/epics`
   folded in a PRD-level specification, its `[Uxx]` and `[Uxx/ACxx]` ids; Epics do not mint their own

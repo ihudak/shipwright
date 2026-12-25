@@ -188,8 +188,9 @@ This rule binds every command in the family — this plugin's own and those of e
 
 In every *Repo unresolved (zero matches)* variant, and in *Repo missing (after resolution)*,
 *Specify a different absolute path for this repo* is followed by one plain-text question for the
-path, which the citing command takes as that repo's clone the way its own text after the array says;
-a path that is not a directory is asked for again.
+path, which the citing command takes as that repo's clone the way its own text after the array says,
+a leading `~/` read as the home folder and a relative path made absolute first; a path that is not a
+directory is asked for again.
 
 **The path is that repository's clone on the person's word.** Its `origin` can bear another name, as after a rename or on a fork, or be missing, which is often why no clone matched. So every dispatch that takes such a path leaves `repo_url_slug` out, and the agent trusts `repo_path` as given; handed the slug, it would return `REPO_MISSING` for that path every time. Say once which clone was taken: `<repo>: read from <path>, as you named it — its origin is <slug>`, `<slug>` read as `workflows-core:components` §1 reads one, or `— it has no origin`.
 
@@ -275,8 +276,8 @@ into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2
 `dev-workflows:code-handoff` reads; `/vuln` and `/fix` never stash, `/fix` stopping on a tracked change instead.
 
 1. **Stash under a name no other run shares**, reading the stash ref on both sides of it:
-   `git -C "<repo>" rev-parse -q --verify refs/stash` (empty where there is none), then
-   `git -C "<repo>" stash push -u -m "<command> <KEY>: <why> <UTC timestamp>"`, untracked files
+   `git -C '<repo>' rev-parse -q --verify refs/stash` (empty where there is none), then
+   `git -C '<repo>' stash push -u -m '<command> <KEY>: <why> <UTC timestamp>'`, untracked files
    included, since `status --porcelain` counts them, then the same `rev-parse` again. A caller that names a pathspec appends it to that push after `--`, so the stash takes only the paths it names: `/docs-workflows:docs-write`, `/docs-workflows:docs-verify` and `/docs-workflows:docs-capture` name `. ':(exclude).dev-workflows/unfinished'`, so that a stash never takes the files of a unit an earlier run did not commit. **A caller may leave out the same way a file that a run takes up again where it stands uncommitted**, one `':(exclude)<path>'` for each file or folder, as many as it names: the seven documentation commands above and § *Dirty working tree*'s Stash add `.dev-workflows/walkthroughs` and `.dev-workflows/records`, since each uncommitted walkthrough and capture record there holds a person's work that no other copy has, and the unit it belongs to takes it up again. A file so left out is no change left behind: a read of the tree that comes after leaves the same paths out, and where nothing else had changed the ref does not change, so nothing was stashed. **Where the run's own redaction rewrote a docs profile in `<repo>`** (`docs-workflows`' `docs-profile-schema.md`, *Redact before reading*), the push also leaves it out, `':(exclude).dev-workflows/docs-profile.yml'` appended after the caller's pathspec, or after `-- .` where the caller names none, so that the profile keeps its redacted form and no stash holds it. **Where `.dev-workflows` is a symbolic link** (`test -L '<repo>/.dev-workflows'`), git refuses an exclusion under it, once it has recorded the entry, so each is written with the folder the link leads to: what `git -C '<repo>/.dev-workflows' rev-parse --show-prefix` prints in place of `.dev-workflows/`, or, where `git -C '<repo>/.dev-workflows' rev-parse --show-toplevel` does not print `<repo>`'s own top level, no exclusion at all, since the repository then holds the link and none of those files.
    `<KEY>` is the run's key, or its command name alone where it has none. Never a bare `git stash`. **Where the
    ref did not change, nothing was stashed** — git prints `No local changes to save` and exits 0 on
@@ -285,19 +286,19 @@ into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2
    git's message and present the choice that led here again. Where the ref changed all the same, git recorded an entry before it
    stopped, and the working tree may hold the same changes still: carry steps 2 and 4 out for it, saying so, and say beside the
    choice that another *Stash* records another entry.
-2. **Record it at once**: its commit — the entry `git -C "<repo>" stash list --no-show-signature --format='%H %gs'`
+2. **Record it at once**: its commit — the entry `git -C '<repo>' stash list --no-show-signature --format='%H %gs'`
    lists with this run's message, which no other run shares, where `stash@{0}` may already be
-   another session's — and where HEAD stood when the run reached the choice — `git -C "<repo>" branch --show-current`, or, where that prints nothing (a detached HEAD) or a name outside `read-only-repos.md` §3's *Branch names* class, which counts as detached, `git -C "<repo>" rev-parse HEAD`. A caller that has already moved HEAD records
+   another session's — and where HEAD stood when the run reached the choice — `git -C '<repo>' branch --show-current`, or, where that prints nothing (a detached HEAD) or a name outside `read-only-repos.md` §3's *Branch names* class, which counts as detached, `git -C '<repo>' rev-parse HEAD`. A caller that has already moved HEAD records
    where it stood before the move, and passes that.
 3. **Never apply or pop it.** The run then moves HEAD — a switch, a pull, a new branch — and the
    changes belong where they were made.
 4. **Name it wherever the run ends** — its final report, or the stop message of a run that ends
    early, a later repository's *Cancel* included; a run inside another (`/docs-profile --inline`
    inside `/document`) hands the record back, and the outer run names it — by its message, with the
-   commands that restore it: `git -C "<repo>" switch --no-overwrite-ignore <branch>` (`switch --detach --no-overwrite-ignore <commit>` where HEAD was detached), then
-   `git -C "<repo>" stash apply <stash commit>`, and once the result is checked,
-   `git -C "<repo>" stash drop <ref>`, `<ref>` being the `stash@{<n>}` that
-   `git -C "<repo>" stash list --no-show-signature --format='%gd %H'` pairs with that commit. **By commit, never by
+   commands that restore it: `git -C '<repo>' switch --no-overwrite-ignore <branch>` (`switch --detach --no-overwrite-ignore <commit>` where HEAD was detached), then
+   `git -C '<repo>' stash apply <stash commit>`, and once the result is checked,
+   `git -C '<repo>' stash drop <ref>`, `<ref>` being the `stash@{<n>}` that
+   `git -C '<repo>' stash list --no-show-signature --format='%gd %H'` pairs with that commit. **By commit, never by
    index**: the stash stack is shared by every worktree and session, and each later stash shifts
    every index under it.
 
@@ -337,7 +338,7 @@ left it, and asks nothing, save a Stash that stashed nothing (§ *Stashing the u
   false, `diff-summarizer` with `refresh.fetch` and `refresh.pull` false. Neither then changes the
   repository. **`code-scanner` reads the working tree as it is**, so a line it cites may be one no
   commit holds: the run's final report says so per repository —
-  `<repo>: read as it stands at <prep.branch_at_scan> @ <git -C "<repo>" rev-parse --short HEAD>, with uncommitted changes`
+  `<repo>: read as it stands at <prep.branch_at_scan> @ <git -C '<repo>' rev-parse --short HEAD>, with uncommitted changes`
   — and an ARD, specification, design or Epic the run writes says the same where it names the code
   it was grounded on (an ARD's `## Grounding findings`). **`diff-summarizer` diffs the refs the
   clone already holds**, which may be behind `origin`; the final report says

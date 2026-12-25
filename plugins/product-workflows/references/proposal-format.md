@@ -92,7 +92,7 @@ archive, and no second one stands beside it. Once an archive is written, ask whi
 same bytes, itself among them:
 
 ```bash
-find "<folder>/revisions" -type f -name '*.md' -exec cmp -s "<the archive just written>" {} \; -print
+find '<folder>/revisions' -type f -name '*.md' -exec cmp -s '<the archive just written>' {} \; -print
 ```
 
 Where that prints another, remove the one just written, and `revision_of:` names the other.
@@ -137,8 +137,8 @@ the second of these prints, on any of its lines, the id the first prints; where 
 `proposal.md`, the first option already stands for it:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "./<path>/revisions/<name>" 2>/dev/null
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree "<commit>" -- "./<path>/proposal.md" "./<path>/revisions/" 2>/dev/null
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- './<path>/revisions/<name>' 2>/dev/null
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree "<commit>" -- './<path>/proposal.md' './<path>/revisions/' 2>/dev/null
 ```
 
 `<path>` is the folder's, relative to `$SPECS_PATH`, and `<commit>` what `check` was given as `--ref`.
@@ -164,14 +164,14 @@ renders (§12). **One an earlier run archived is the anchor where it stands**: i
 *Neither* and on *None* there is no anchor: the run writes a first revision, archives no `proposal.md`
 and overwrites the file. **What a person settled in a copy that is not the anchor is not lost with it,
 and never taken over unasked**: a correction or a price in a slice's proposal (§8), a ruling on shared
-work in an umbrella's (§14 rule 4). `--redo` changes none of this: it frees the figures (§8).
+work in an umbrella's (§14 rule 4), a suspected defect rejected in either (§7). `--redo` changes none of this: it frees the figures (§8).
 
 **What earlier runs left in `revisions/` and this one does not hand off** the final report names, on a
 git tree: each file this prints that is not among this run's archives. No later run hands it off either,
 and a person may delete it.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<path>/revisions/" 2>/dev/null
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- './<path>/revisions/' 2>/dev/null
 ```
 
 **A brief goes with the proposal that has its `date` and its `revision_of:`.** So where the anchor is a
@@ -221,7 +221,7 @@ tier, and a section with nothing to say says so rather than being omitted.
 | 2 | Scope | what is being estimated, in the customer's own terms |
 | 3 | The naive baseline | §8 — mandatory at every tier, and printed before the drivers, its table as §4.1 fixes it |
 | 4 | Cost drivers | the `[ED#n]` table, as §4.1 fixes it; at tier 1, in its place, an explicit statement that the drivers are **not known** — **and under the table, or under that statement, the bridge (§8)**; an umbrella's is one line for each slice, and no bridge (§14) |
-| 5 | Work packages | the `[WP#n]` set — §7, each with its share of the naive baseline in hours (§8); the shares add up to it; an umbrella's own packages have none, and each says what it rests on (§14) |
+| 5 | Work packages | the `[WP#n]` set — §7, each with its share of the naive baseline in hours (§8); the shares add up to it; an umbrella's own packages have none, and each says what it rests on (§14); and under them, where there is one, the line of each suspected defect that was looked at and has no work priced for it (§7) |
 | 6 | Hours by package and role | the `[WP#n]` × role grid, carrying an **Expected**, a **Low** and a **High** total column per package plus a totals row and a totals column — the shape the arithmetic check reconciles in both directions, its table as §4.1 fixes it; and one sentence that the hours are <the vendor>'s own estimate, made package by package, with no fixed rate per requirement |
 | 7 | Confidence and range | per package, with a stated reason (§6), its table as §4.1 fixes it |
 | 8 | Re-estimate gates | one row per `[WP#n]` carrying one, with its trigger event; one, on a slice's proposal, for each requirement not priced that a gate will price (§8), naming the requirement — **and, at tier 1, the document-level row §5 fixes wherever §5's bullets write a gate at all**, in the same table, naming the document where a per-package row names its `[WP#n]`. Where §5 writes none, the section says why rather than leaving the tier-1 cap unexplained |
@@ -490,8 +490,30 @@ named, the code defect is still standing** — and it reaches this sweep through
 both of which read records of the code rather than records of the bundle.
 
 Sources 2 and 3 need confirmation because neither is a defect *register*: a finding may already be
-repaired, or may not be the vendor's to repair. A confirmed defect from any source is identical
-downstream — same package, same exclusion from the lever table.
+repaired, may not be the vendor's to repair, or may be no defect at all. A confirmed defect from any
+source is identical downstream — same package, same exclusion from the lever table.
+
+**A candidate the operator rejects keeps one line in section 5**, under the packages, one for each:
+
+`- Looked at, with no work of its own priced for it: [CG#n], <what it is about>, <its place>.`
+
+`[CG#n]` stands for the finding's own id, and `<its place>` is the `file:line`, or the screen, it
+records. The customer reads the line and *Reject* gives no reason, so it holds true whichever of the
+three was meant. `<what it is about>` names the behaviour as a subject and never states it — `what the
+export writes for an empty list`, not `the export writes an empty file` — since code repaired since then
+no longer does what the finding says. It never says or hints that something is wrong there, whose fault
+or whose work it is, that it was or will be repaired, or why no work is priced.
+
+**A re-run takes the line over from the anchor (§2) and does not ask again**, while the finding stands
+under the same id at the same place and reads as it did: the file that holds it is the version the
+anchor's record names (§15.2), or its entry there is, word for word, its `consumed_by` aside, the one in that version, which
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob '<id>' 2>/dev/null`
+prints. Where the entry differs, or that version cannot be read, the run asks again, and so it does
+about each under `--redo`. The line of a finding that is gone, or that is no candidate any more, goes
+with it. One confirmed at a later run is a package like any other, and its hours are a re-estimate
+(§12), since the line said what that revision priced and no more. One the anchor priced and the operator
+rejects now takes the line too, and its package is marked `Withdrawn` (§4.1), its cause `<the vendor> no
+longer proposes this work`; the question names that package.
 
 **A defect-remediation package never renders into the scope-lever table or the priced-options table.**
 Where it cannot fit the delivery window, that is disclosed as a schedule fact, not tendered as an
@@ -707,6 +729,8 @@ diffing against the anchor, under `--redo` too.
   its band, and a total that moves by such alone, or because it was rounded from the exact sum and not
   added from the figures as printed, are one row together: a re-estimate whose cause is *rounding*,
   giving each figure before and after and saying that no hours changed;
+- **a *Looked at* line (§7) that is new or gone**, no figure with it: all of them are one row, after the
+  figures, and neither of the two;
 - **a change of form or of wording alone**, no figure and no statement with it, is one row at the end,
   `The tables were brought into a fixed form and some sentences reworded; no figure and no statement changed by it.`,
   and neither of the two.
@@ -859,7 +883,8 @@ driver says what it is, in the words of *What it is* in that slice's proposal.
 
 The defect sweep is not repeated: each confirmed defect of a slice is inside that slice's line, so
 the umbrella sweeps only what the container itself holds and reports what it found there. One it
-confirms takes a `[WP#n]` whose basis is that record, printed before the last package.
+confirms takes a `[WP#n]` whose basis is that record, printed before the last package, and one the
+operator rejects keeps §7's line under the umbrella's own packages.
 
 **Rule 4 — shared work is found by reading, and the operator decides.** The run sets the slices'
 packages and drivers side by side and proposes each piece of work that two or more of them seem to

@@ -20,6 +20,7 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `rule 7` → `contract`
 - `Resolving this placeholder is not a rewording` → `contract`
 - `Where the placeholder sits in the text` → `contract`
+- `A specification that is there is revised` → `contract`
 - `PM — ideation & framing` → `pm`
 - `PM — the BRD-to-PRD route` → `brd`
 - `The landed condition` → `brd`
@@ -56,7 +57,7 @@ commands so the routing graph and the offer rules live in ONE place (the same sh
 holding an authored `prd.md`** (`kind: prd`): `/epics` accepts a PRD folder or an `EPIC-` folder
 under one and refuses everything else (`/product-workflows:epics` Phase 0 step 1b). `/epics` also
 stops while that `prd.md` is on no branch this plugin hands off or only on an unmerged branch, and after a revision it stops
-on the difference or reads the default branch's earlier copy, without the revision, until that
+on the difference, or asks before it reads the default branch's earlier copy, without the revision, until that
 revision is merged (its Phase 0, *Gate the PRD*), so an offer of it by a run that has just written
 or edited the PRD carries `<merge-clause>`. Where the
 caller's PRD folder — the resolved folder itself on a PRD-level run, its parent on an Epic-level

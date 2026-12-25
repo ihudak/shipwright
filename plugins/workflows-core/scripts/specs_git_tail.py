@@ -897,13 +897,13 @@ def _read(ctx, path):
     which would read another file's text as this one's -- or cannot be read, which the ladder takes as a failed
     write."""
     target, why = _target(ctx, path)
+    if os.path.islink(target):  # first, so that a link out of SPECS_PATH is named as one too
+        return None, "a link, not a file: %s" % target
     if why is not None:
         return None, why
     via = _linked_dir(ctx["specs"], target)
     if via is not None:
         return None, "a link in the path, not a directory: %s" % via
-    if os.path.islink(target):
-        return None, "a link, not a file: %s" % target
     try:
         with open(target, encoding="utf-8", errors="surrogateescape", newline="") as fh:
             return fh.read(), None
@@ -1041,8 +1041,7 @@ def _followups(ctx, data):
         rel = os.path.relpath(os.path.join(folder, FOLLOW_UPS), root)
         path = _target(ctx, rel)[0]
         standing = os.path.isdir(folder)
-        why = ("no folder there: %s" % folder if not standing
-               else "a link, not a file: %s" % path if os.path.islink(path) else None)
+        why = None if standing else "no folder there: %s" % folder
         text = None
         if why is None:
             text, why = _read(ctx, rel)
@@ -1873,7 +1872,7 @@ def _put_costs(ctx, placements, sid8):
                 groups.setdefault(bound, []).append(i)
         for (tier, rel), idx in groups.items():
             path = _target(ctx, rel)[0]
-            cur, why = (None, "a link, not a file: %s" % path) if os.path.islink(path) else _read(ctx, rel)
+            cur, why = _read(ctx, rel)
             if why is None:
                 ids = tuple(placements[i]["eid"] for i in idx)
                 body = _cost_body(cur, [placements[i]["text"] for i in idx],
@@ -1920,7 +1919,7 @@ def _pending_files(ctx, sid8):
             continue
         rel = "dev-workflows-cost/" + name
         path = _target(ctx, rel)[0]
-        text = None if os.path.islink(path) else _read(ctx, rel)[0]
+        text = _read(ctx, rel)[0]
         if text is None:
             continue
         entries, session, total = _cost_entries(text), _front_field(text, "session"), 0.0
@@ -2098,7 +2097,7 @@ def _cost_relocate(ctx, data):
         root, prd_key = os.path.realpath(ctx["specs"]), _prd_key(host, prd, data["key"], data["level"])
         groups = {}  # (cost file, session) -> [(file, rel, entries)]
         for f, rel in files:
-            text, why = (None, "a link, not a file: %s" % f) if os.path.islink(f) else _read(ctx, rel)
+            text, why = _read(ctx, rel)
             if why is None and text is None:  # moved by an earlier call, or never there
                 why = "no file there: %s" % f
             session, entries = (None, None) if why is not None else _pending_entries(text, f)
@@ -2120,7 +2119,7 @@ def _relocate_group(ctx, out, target, session, prd_key, members):
     """The pending files <members> ([(file, rel, entries)]), every one bound for cost file <target> of <session>,
     relocated as _cost_relocate says, into <out>."""
     path = _target(ctx, target)[0]
-    cur, why = (None, "a link, not a file: %s" % path) if os.path.islink(path) else _read(ctx, target)
+    cur, why = _read(ctx, target)
     moved = []  # (file, rel, its ids, appended, skipped)
     if why is None:
         held = {e.get("id") for e in _cost_entries(cur or "")}

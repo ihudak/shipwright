@@ -8,7 +8,7 @@ disable-model-invocation: true
 Install the plugin family's status line: $ARGUMENTS
 
 `/workflows-core:statusline` installs the plugin's multi-line, truecolor status
-line and wires it into `~/.claude/settings.json`. Given `jq` on the `PATH` it runs
+line and wires it into your Claude Code `settings.json` (Phase 1). Given `jq` on the `PATH` it runs
 with — which Phase 2 can test only in this run's shell (Phase 5) — the shipped
 script also writes the per-session **cost snapshot** that enables session cost reporting's
 status-line cross-check (see `${CLAUDE_PLUGIN_ROOT}/references/cost-emission.md` §5).
@@ -33,26 +33,40 @@ are always fully qualified. Direct users to `/workflows-core:statusline`.
 1. Source script: `${CLAUDE_PLUGIN_ROOT}/scripts/statusline-command.sh`.
 2. Stable install path: `~/.claude/dev-workflows/statusline-command.sh`
    (per-user, survives plugin re-installs; the `statusline-refresh` hook keeps it
-   current, Phase 3). Create `~/.claude/dev-workflows/` if
-   missing.
-3. Settings file: `~/.claude/settings.json`.
+   current, Phase 3).
+3. Settings file, `<settings>` below — the `settings.json` Claude Code reads, which is in the
+   folder the `CLAUDE_CONFIG_DIR` variable names where it is set, and in `~/.claude` otherwise. Where that
+   file is a symbolic link, as into a dotfiles repository, `<settings>` is the file it leads to,
+   so that the link stays: `python3 -I -X utf8 -c 'import os; print(os.path.realpath(os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")))'` prints it.
+   Only this file moves with the variable: the plugin family's own `~/.claude/dev-workflows/`
+   never does. In a command, `<settings>` stands in single quotes, each `'` it holds written `'\''`. (`run-flags`' rule that a symbolic link is not written through is about a link in
+   a repository, which anyone who commits there can plant. This one is in the user's own
+   configuration folder, and Phase 2 shows the file it leads to before they agree.)
 
-## Phase 2 — Preflight & back up
+## Phase 2 — Preflight & confirm
 
-1. Read `~/.claude/settings.json` (treat a missing file as `{}`).
-2. If a `statusLine` block already exists, print it and **back it up** to
-   `~/.claude/settings.json.dev-workflows.bak` (do NOT overwrite an existing
-   backup — suffix `-2`, `-3`, … ).
-3. If `~/.claude/dev-workflows/statusline-command.sh` already exists, back it up
-   the same way (`.bak`, then `-2`, … ) before overwriting.
-4. Verify `bash` and `jq` are available (`command -v`); if `jq` is missing, do
+1. Read `<settings>` (treat a missing file as `{}`), and print the `statusLine` block
+   it holds, if any.
+2. Verify `bash` and `jq` are available (`command -v`); if `jq` is missing, do
    the Phase 4 JSON merge with `python3` instead — never hand-edit
-   `settings.json` blindly — and carry `jq_missing: true` to Phases 4 and 5.
+   `settings.json` blindly — and carry `jq_missing: true` to Phase 5.
+3. **Ask, before anything is written.** Show the user `<settings>` and the exact change to
+   it (Phase 4's block), and ask to confirm: `choices: ["Install", "Cancel"]`. Where `jq_missing`
+   is true, print this line above the choice, so it is read before the answer:
+   `jq is not on your PATH — the status line reads every field Claude Code hands it with jq, so until you install jq it draws only its first line — the edition, machine and container, and an account only where a route variable names one — none of the lines below, and no cost snapshot. Install jq and the rest works from its next render, with nothing to re-run.`
+   *Install* still goes ahead then: nothing about the install changes once `jq` arrives.
+   On *Cancel*, or an answer that means it, say `Nothing was installed and no setting was changed.` and
+   end the run there: Phases 3 to 5 do not run.
 
-## Phase 3 — Install the script
+## Phase 3 — Back up & install the script
 
-Copy the source script to the stable install path and `chmod +x` it. Verify it is
-non-empty and begins with a `#!` shebang.
+1. Where `<settings>` holds a `statusLine` block, **back the file up** to
+   `<settings>.dev-workflows.bak` (do NOT overwrite an existing
+   backup — suffix `-2`, `-3`, … ).
+2. Where `~/.claude/dev-workflows/statusline-command.sh` already exists, back it up
+   the same way (`.bak`, then `-2`, … ) before overwriting.
+3. Create `~/.claude/dev-workflows/` if missing, copy the source script to the stable install path and `chmod +x` it. Verify it is
+   non-empty and begins with a `#!` shebang.
 
 Then record its fingerprint: write the SHA-256 of the installed script
 (`shasum -a 256`, or `sha256sum` where that is absent) as one line to
@@ -65,15 +79,9 @@ record and say in Phase 5 that the status line will not follow plugin updates.
 
 Then write the status line's identity record by running the plugin's `statusline-refresh` hook once: `CLAUDE_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT}" bash "${CLAUDE_PLUGIN_ROOT}/hooks/statusline-refresh.sh"`. It prints nothing and always exits 0. It writes `~/.claude/dev-workflows/statusline-identity`, from which the status line's first line reads the edition and version. Where it writes nothing, the next session start writes it.
 
-## Phase 4 — Merge the settings block (confirm first)
+## Phase 4 — Merge the settings block
 
-Show the user the exact change and ask to confirm
-(`choices: ["Install", "Cancel"]`) BEFORE writing settings. Where `jq_missing`
-is true, print this line above the choice, so it is read before the answer:
-`jq is not on your PATH — the status line reads every field Claude Code hands it with jq, so until you install jq it draws only its first line — the edition, machine and container, and an account only where a route variable names one — none of the lines below, and no cost snapshot. Install jq and the rest works from its next render, with nothing to re-run.`
-Install still goes ahead on that answer: nothing about the install changes once
-`jq` arrives.
-On confirm, MERGE (never clobber sibling keys) so that:
+MERGE into `<settings>` (never clobber sibling keys) so that:
 
 ```json
 {
@@ -85,17 +93,17 @@ On confirm, MERGE (never clobber sibling keys) so that:
 ```
 
 Use `jq '. + {statusLine: {type:"command", command:"bash ~/.claude/dev-workflows/statusline-command.sh"}}'`
-(or the `python3` `json` equivalent), writing to a temp file and moving it into
-place, so a failed merge never truncates `settings.json`. Preserve all other keys.
+(or the `python3` `json` equivalent), writing to a temp file beside `<settings>`, first made with `cp -p` of it where it exists so that it keeps that file's permissions, and moving it over
+`<settings>`, so a failed merge never truncates it. Preserve all other keys.
 
 ## Phase 5 — Report
 
-Confirm the install path, the settings change, any backups created, and that the status line now follows plugin updates: after a `claude plugin update` of `workflows-core`, the status line's next render installs the new script where `jq` is on its `PATH`, else the next session start does, until the user edits the installed copy. Where
+Confirm the install path, the settings change and the file it is in, any backups created, and that the status line now follows plugin updates: after a `claude plugin update` of `workflows-core`, the status line's next render installs the new script where `jq` is on its `PATH`, else the next session start does, until the user edits the installed copy. Where
 `jq_missing` is not set, tell the user the status line takes effect on the next
 render / new session, and that the per-session cost snapshot behind the status-line cross-check is now
 enabled — both given `jq` on the `PATH` the status line runs with, which is the
 one Claude Code started with and not necessarily the one Phase 2 found `jq` on,
-since this run's shell loads the user's profile. Where it is set, say neither: print Phase 4's `jq` line again, since
+since this run's shell loads the user's profile. Where it is set, say neither: print Phase 2's `jq` line again, since
 until `jq` is installed the status line draws only its first line and no snapshot is
 written, and both work in full from the first render after it is. This command NEVER commits
-and writes only under `~/.claude/`.
+and writes only under `~/.claude/dev-workflows/`, `<settings>` and its backup.
