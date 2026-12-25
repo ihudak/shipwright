@@ -105,7 +105,7 @@ Everything the convention leaves open comes from the repository, never from habi
 
 **A run with no key writes no suffix.** `/implement` in direct mode, `/fix` on a description or an `@<file>`, and `/vuln` on a bare `CVE-ID` resolve no folder; the subject is the bare imperative, and the trailer is absent save a `ticket`'s (§2.11). Never invent a key to satisfy the convention — the scan in `workflows-core:implementation-format` §4 searches for tokens the run already holds, and a minted one matches nothing.
 
-**Body.** What changed and why — one line per notable item — plus the review verdict where the caller has one, and the test result where the caller ran tests. **Trailers.** `Co-Authored-By: Claude <noreply@anthropic.com>`, plus `Work-Item:` where the folder or a `ticket` supplies one; a caller's own template may add more. This diverges from `workflows-core:specs-repo-git` §1 rule 6, which forbids the trailer, and follows `workflows-core:phase-handoff` §1 rule 6 instead, for the same reason: a bookkeeping file is plugin-generated, and code is authored.
+**Body.** What changed and why — one line per notable item — plus the review verdict where the caller has one, and the test result where the caller ran tests, as §2.7's *A tool's own words* gives one. **Trailers.** `Co-Authored-By: Claude <noreply@anthropic.com>`, plus `Work-Item:` where the folder or a `ticket` supplies one; a caller's own template may add more. This diverges from `workflows-core:specs-repo-git` §1 rule 6, which forbids the trailer, and follows `workflows-core:phase-handoff` §1 rule 6 instead, for the same reason: a bookkeeping file is plugin-generated, and code is authored.
 
 **Write the whole message to a file, in the way §2.7 writes its body, and commit with `-F`:**
 
@@ -235,6 +235,8 @@ Body: **written to a file** — `<body-path>`, a `command mktemp -t dw-pr-body-X
    - **Door: one-way** where the change includes a step that reverting its commit does not undo — a migration that drops or rewrites data, removing a public contract that consumers outside the repository use, writing persisted data in a new format, or anything that ships outward (sends, publishes, deletes); **two-way** otherwise. **Where the run cannot tell, one-way**, with the reason: the door is the run grading its own change, and the uncertain case is the one a reader should slow down on.
    - **Blast radius** — a short phrase naming what breaks if the change is wrong: an API's consumers, a data store, a screen, the build.
 4. `## Review` — the run's classification; the reviewer verdict and triage summary where the caller has them, or, where no review ran, that none did and why; and every review finding the caller did not apply, with its severity.
+
+**A tool's own words.** The commit message, the title, the body, its banner and the comment §2.6 posts leave this machine, and what a test runner, a build, a package manager, a hook or git printed can hold an address with a password or a token in it, a person's name and paths of this machine. So no line of it stands there. They tell a failure, and a reproduction that failed as it should, by what the run itself knows: the command that ran; its exit and its counts; each test by its name, and each file from `<repo>`'s top level with its line, one outside it by its name alone; and what was wrong, in the run's own words, such as `expected 2 items, got 0`. None of these, the command and a test's name included, carries an address, the name of a host, a person or an account, a token, a password or a path of this machine, and no review finding named there does (`workflows-core:feedback-emission` §1.2). A refusal, a hook's or git's, is named by who refused and its exit. The output, its last lines and a stack trace stay in the report on the screen.
 
 **The repository's own template wins**, resolved and filled per `workflows-core:phase-handoff` §2.7.1 in `<repo>`: the four sections above are the caller's own body, in that order, and §2.9's banner, where there is one, is its required first line. Where §2.7.1's rung 2 finds several templates and resolves none, the body is written as above and its last line says so. Here the body replaces the template on both paths §2.7.1 names: `gh pr create --body-file` (§2.6), and the body §3.2 has the user paste.
 
@@ -416,7 +418,7 @@ Six obligations. Omitting any one is a defect, not a style choice.
 - Never merges a pull request, and never approves one.
 - Never calls a REST API over HTTPS. `git push` is git-protocol; `gh` wraps the API (§2.6).
 - Never writes a file into the repository it is committing. Everything it needs — the pull-request body included — is written outside the tree.
-- Never writes a possible secret's value into a commit message, a pull-request body, a report or an artifact — §2.2's masked preview is the most any of them carries. Committing a hit the user ruled not secret is the user's call (§2.2), not this rule's breach.
+- Never writes a possible secret's value into a commit message, a pull-request body, a report or an artifact — §2.2's masked preview is the most any of them carries — nor a tool's output into any of the first two (§2.7, *A tool's own words*). Committing a hit the user ruled not secret is the user's call (§2.2), not this rule's breach.
 
 ## 6. Undoing a unit's edits before they are committed
 

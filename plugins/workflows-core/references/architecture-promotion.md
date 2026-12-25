@@ -261,7 +261,7 @@ A drafted ADR is checked against §2: given records, its Context opens with the 
 
   adding a `--with` for each package the repository itself declares for its tests — in a `requirements*.txt`, a dependency list of `pyproject.toml`, the install line of its CI, or the command its README gives for running them — single-quoted, each `'` in it written `'\''`, and never one made from an import's name, which need not be the package's. Where a test file imports a third-party module that no declared package brings, its tests count as not run, and so do all of them under a `conftest.py` that does; the test line names the module. Where the repository holds no such tests, report `no decision tests found`. Where what it prints ends `unrecognized arguments: --lines`, product-workflows is older than this file: make the call again without the pipe.
 - **On a failure** other than one §10.1 step 3 lets stand, show it, fix what the run wrote, and run again once. A second failure stops the run before §11, leaving the branch for the architect, with the failing test named.
-- **Without `uv`, or offline,** report `decision tests not run — <reason>`. Never report a pass that did not run.
+- **Without `uv`, or offline,** report `decision tests not run — <reason>`, `<reason>` in the run's own words and never a line `uv` printed, since the pull request's body holds the test line too (`workflows-core:feedback-emission` §1.2). Never report a pass that did not run.
 
 ### 10.1 Before anything is changed — `tests-before`
 

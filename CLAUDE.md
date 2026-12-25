@@ -164,6 +164,7 @@ Each reference below is the **single source of truth** for what it owns; `<plugi
 - `workflows-core:docs-grounding` — `$DOCS_PATH` grounding: the resolution gate, `resolve-docs-grounding`, grill-rank / writer-attach → `docs-grounding.md`
 - `dev-workflows:bug-diagnosis` — repro first, ranked hypotheses, tagged instrumentation, a regression test at a seam → `dev-workflows-authorities.md`
 - `dev-workflows:code-handoff` — the code repo's `finish-code-branch`: commit, consent-gated push and pull request; a unit's revert (§6) → `dev-workflows-authorities.md`
+- `workflows-core:feedback-emission` §1.2 — a commit message, a pull request or a committed file tells a failure in the run's own words, never a tool's → `dev-workflows-authorities.md`
 - `docs-workflows:release-note-types` — the release-note section map, per-section draft shape and prose rules, the deprecation note → `release-notes.md`
 - `docs-workflows:gate-ledger` — verification-gate accounting: the six outcomes and the commands' gate registries → `docs-workflows-gates.md`
 - `docs-workflows:repo-verification-gates` — a docs repo's own pre-PR checklist as `repo_verification_gates` → `docs-workflows-gates.md`

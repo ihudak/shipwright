@@ -50,7 +50,7 @@ Read these, and nothing else — and never the PRD folder's `_conformance.md`, w
 - every artifact `derived_phase` names, each in-scope `implementation.md` included, save one the status-expectation table gives as behind a symbolic link: that one is read nowhere, since the link can name any file on this machine;
 - the `dev-workflows/` bookkeeping of the unit folder — the folder `/ready` resolved, the PRD folder on a PRD-level run and the Epic's folder on an Epic-level one — and of the PRD folder, save each path the brief's `read_scope` names as one where a symbolic link stands: nothing is read there, nor below it, for the same reason.
 
-Read no file of a code repository outside the specs repository the brief's artifact paths lie in — no other clone, and no path a `design.md`, an `implementation.md` or the repo-availability result names in one. A fact you cannot see in what this scope lets you read — one only a code repository would show, that a file, an interface, a branch or a commit exists there, or one only a specs file outside this scope would, such as a sibling Epic's specification or design that two Epics' contract coverage turns on — is reported as unverified, with what would settle it, never as present or absent.
+Read no file of a code repository outside the specs repository the brief's artifact paths lie in — no other clone, and no path a `design.md` or an `implementation.md` names in one. A fact you cannot see in what this scope lets you read — one only a code repository would show, that a file, an interface, a branch or a commit exists there, or one only a specs file outside this scope would, such as a sibling Epic's specification or design that two Epics' contract coverage turns on — is reported as unverified, with what would settle it, never as present or absent.
 
 ## Review method
 
@@ -137,6 +137,7 @@ Return this exact shape (no preamble, no chatter):
 - NEVER modify files. This reviewer reads; it never writes.
 - NEVER read outside the read scope above — never the PRD folder's `_conformance.md`, `pr-draft.md` or `release-notes.md`, and no file of a code repository outside the specs repository; a fact only a code repository, or a specs file outside the scope, would show is reported as unverified.
 - NEVER write a status, comment, or transition anywhere. This review reports and never sets.
+- NEVER write a whole path in the review: the caller copies your findings into `_readiness.md`, which is committed and handed off. A finding's `path` is the file's path relative to `$SPECS_PATH`, which the brief's `read_scope` names, and a landed copy's is that of the `prd.md` or the `epic.md` it stands for.
 - NEVER return a `SUPPORTED` verdict if a BLOCKER finding exists.
 - NEVER skip a dimension silently — either report findings or say "N/A — reason".
 - A missing artifact is a finding (per the relevant dimension), not an error that stops the review.

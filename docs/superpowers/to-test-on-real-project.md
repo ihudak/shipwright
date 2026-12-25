@@ -1138,6 +1138,14 @@ Install the five together. No item below has been run by an agent: the scripts a
 - **FRAME-LINK — one linked picture in a frame set.** `/product-workflows:prd-ground <SLICE>`: expect no finding on it, and the report to name it.
 - **What a miss looks like**: a file read or written behind a link somebody else made; an index merged without its pictures; a correction that is in no pull request, with no word on it; a clone that stands on another branch after *fetch only*; "no team decision prevents it" where one does; a folder made a second time. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## A failure told in the run's own words — `workflows-core` 1.160.1, `dev-workflows` 4.84.5, `docs-workflows` 1.66.8
+
+Install the three together. No agent has followed these texts yet. Make each on a throwaway repository, with invented values.
+
+- **FAILURE-TOLD — a pull request after a failure.** `/dev-workflows:implement` on a unit whose test prints a long message and stays red: expect the test, its exit, and the file and line in the commit message and in the pull request, no line of the message, and the whole output in the report on the screen. The same with `/docs-workflows:document` and a page with a broken link, on a site whose build is strict.
+- **READINESS-NAMES — `/dev-workflows:ready` with one repository cloned and one not.** Expect each by its name in `_readiness.md`, and each finding's file from the specs repository's top level.
+- **What a miss looks like**: a line of a tool's output, or a folder of your machine, in one of these texts. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

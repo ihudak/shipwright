@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.84.5] — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, with `workflows-core` 1.160.1 and `docs-workflows` 1.66.8, then restart Claude Code. Not run live.
+
+### Security
+
+- **A commit message and a pull request no longer repeat what a test runner, a package manager or a hook printed.** `/implement`, `/fix`, `/vuln` and `/upgrade` name the test, its exit, and the file and line. **Exposed:** whoever pushed a run in which a test, a build or a hook had failed, since 3.10.0 (31 August 2026), and `/fix` since its first release, 4.73.0 (13 December 2026). A run that ended well counts too: a bug fix shows how the bug failed before it. **What to do now:** `workflows-core` 1.160.1 says in its changelog what to check in what your runs published.
+- `/ready` no longer writes where your clones lie into `_readiness.md` (since 2.24.0, 12 July 2026).
+
 ## [4.84.4] — 2026-12-25
 
 With `workflows-core` 1.160.0; nothing breaks where one side lags. Not run live.
