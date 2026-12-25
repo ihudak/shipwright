@@ -7520,7 +7520,11 @@ sed 's/^fatal: /Schwerwiegend: /; s/^error: /Fehler: /' "$said" >&2; rm -f "$sai
     kinds = ("CTYPE", "COLLATE", "NUMERIC", "TIME")
     locales = ({"LC_ALL": "de_DE.UTF-8"}, {"LANG": "de_DE.UTF-8"}, {"LC_MESSAGES": "de_DE.UTF-8", "LANG": "en_US.UTF-8"},
                {"LC_ALL": "de_DE.UTF-8", "LANGUAGE": "de:en"})
-    r = subprocess.run([own, "-C", tmp, "log"], env=dict(_env(tmp), LC_ALL="de_DE.UTF-8"), capture_output=True, text=True)
+    # Of the caller's own locale nothing counts: a LANGUAGE stands above every other. Where this machine lacks the locale, as
+    # most lack a German one, Python would put another character set in its place.
+    clear = dict.fromkeys(("LC_ALL", "LANG", "LANGUAGE", "LC_MESSAGES", *("LC_" + x for x in kinds)), "")
+    r = subprocess.run([own, "-C", tmp, "log"], env=dict(_env(tmp), **dict(clear, LC_ALL="de_DE.UTF-8")), capture_output=True,
+                       text=True)
     check(r.stderr.startswith("Schwerwiegend: "), "the stand-in is translated, or this shows nothing: " + r.stderr)
     for n, locale in enumerate(locales):
         for on in (FEAT, "main"):
@@ -7547,8 +7551,6 @@ sed 's/^fatal: /Schwerwiegend: /; s/^error: /Fehler: /' "$said" >&2; rm -f "$sai
             _git(tmp, repo, "config", "filter.turn.smudge", "for x in %s; do eval \"echo \\${LC_ALL:-\\${LC_$x:-\\$LANG}}\"; done > '%s'; "
                  "exit 1" % (" ".join(kinds), log))
             _git(tmp, repo, "config", "filter.turn.required", "true")
-            # Where this machine lacks the locale, as most lack a German one, Python would put another character set in its place.
-            clear = dict.fromkeys(("LC_ALL", "LANG", "LANGUAGE", "LC_MESSAGES", *("LC_" + x for x in kinds)), "")
             entry = _settle(tmp, _planning(repo, head, loose=False), **dict(clear, PYTHONCOERCECLOCALE="0", **locale))["repos"][0]
             why = (entry["stayed"] or "") + (entry["pull_error"] or "")
             check("smudge filter turn failed" in why, "%s, from %s: git's reason is there: %s" % (locale, on, why))
