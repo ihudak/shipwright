@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.161.0] — 2026-12-25
+
+**A run starts in seconds however many branches your clone holds, and a login window nobody answers opens once.** Update the plugin, then restart Claude Code. It stands alone: nothing breaks beside an older plugin of the family. None of it has been run live; the scripts were run against a local server, with programs that stand in for a login window.
+
+### Changed
+
+- **A login window that nobody answers opens once in a run.** Until now each call to `origin` opened it again: at the start, before a handoff, and at the end, up to a minute each. A run may still ask, and while somebody answers, nothing changes. Once a call comes back without a login, the run prints one line that starts `Login: origin`, asks for none again until it ends, and goes on by what your clone holds. A handoff then commits, and gives the command to push by hand. The next run may ask again, and a command that looks for its folder before its start can ask there too. A login that needs no question works as before: a credential helper, an ssh key, and a program such as an editor's that answers by itself. A host nobody knows, a host key that is not known, a network that refuses, or a push that is refused counts as no question; an ssh connection that stays silent until the run stops waiting does. A window of another kind, a locked keyring's say, can still open, since git does not know of it.
+- **The start looks at all your local branches at once.** On a clone with 800 of them, and 3,000 commits, it took over five minutes and takes about eight seconds; with 100, over half a minute and now five seconds. It deletes, pushes and names the same branches as before. Where so many are merged and not deleted that the start's time runs out, it goes on with the next one in a further call.
+- **With no initials set, a clone goes on with the session branch it already uses.** Its name was guessed from the first 200 branch names of the alphabet, and once others had made branches the guess could come out otherwise: the run started another branch, and your session files stayed behind on the first. The guess, which now counts every branch, is made only where your clone has no session branch in use. Where you set or change your initials, the next run still starts another branch, as before, and the first one's files stay on it: merge its pull request too. The documentation said that the second one carries them, which it does not.
+
+### Added
+
+- `ask-origin` keeps in the run's record which branches `origin` has no longer, of every kind, for a later step of the run.
+
 ## [1.160.1] — 2026-12-25
 
 **Part of a security release: update every plugin of the family on every machine**, with `dev-workflows` 4.84.5 and `docs-workflows` 1.66.8, then restart Claude Code. Not run live: the texts were read, and no agent has followed them yet.

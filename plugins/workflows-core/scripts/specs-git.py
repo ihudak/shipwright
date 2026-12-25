@@ -351,9 +351,10 @@ def _patch_id(root, diff):
     return out.split()[0] if out else None
 
 
-def branch_merged(root, ref, default_ref):
+def branch_merged(root, ref, default_ref, landed=None):
     """specs-repo-git §3.5's branch-merged: whether the work on <ref> is on <default_ref>. The first
-    of the four tests that holds answers merged, with its number; none holding answers unmerged."""
+    of the four tests that holds answers merged, with its number; none holding answers unmerged. <landed>, a _Landed of
+    <default_ref>, answers the third for a caller that asks of several branches, by one read for all of them."""
     _commit(root, default_ref)
     _commit(root, ref)
     if sb.git(root, "merge-base", "--is-ancestor", ref, default_ref, check=False).returncode == 0:
@@ -364,20 +365,42 @@ def branch_merged(root, ref, default_ref):
         return {"merged": True, "test": 2}
     base = sb.text(sb.git(root, "merge-base", ref, default_ref))
     whole = _patch_id(root, sb.git(root, "diff", "--no-renames", base, ref).stdout)
-    if whole:
-        since = sb.text(sb.git(root, "patch-id", "--stable", data=sb.git(
-            root, "log", "-p", "--no-renames", "--no-merges", "%s..%s" % (base, default_ref)).stdout))
-        if whole in (line.split()[0] for line in since.splitlines() if line.strip()):
-            return {"merged": True, "test": 3}
+    if whole and (landed or _Landed(root, default_ref)).holds(whole, base):
+        return {"merged": True, "test": 3}
     if sb.git(root, "diff", "--quiet", base, ref, check=False).returncode == 1 \
             and _merged_tree(root, default_ref, ref) == sb.text(sb.git(root, "rev-parse", default_ref + "^{tree}")):
         return {"merged": True, "test": 4}
     return {"merged": False, "test": None}
 
 
-def _merged_tree(root, ours, theirs):
-    """The tree merging <theirs> into <ours> gives, or None where they conflict and on a git whose merge-tree has no
-    --write-tree (before 2.38). NotRun where git compared nothing: that never reads as unmerged. The merge's objects go to
+class _Landed:
+    """The patch ids (patch-id --stable) of the commits <default_ref> holds since <oldest>, each with its commit, read at the
+    first question and once: what branch_merged's third test looks through. A branch looks only at those after its own
+    fork: a commit it was cut after is in its history, and its patch there says nothing of the branch's own work. With no
+    <oldest>, and for a fork <oldest> is no ancestor of, the commits since that fork are read, and kept for the next
+    branch cut there."""
+
+    def __init__(self, root, default_ref, oldest=None):
+        self.root, self.ref, self.oldest, self.read = root, default_ref, oldest, {}
+
+    def _since(self, base):
+        if base not in self.read:
+            r = sb.git(self.root, "log", "-p", "--format=%H", "--no-renames", "--no-merges", "%s..%s" % (base, self.ref))
+            self.read[base] = {}
+            for line in sb.text(sb.git(self.root, "patch-id", "--stable", data=r.stdout)).splitlines():
+                patch, _, commit = line.partition(" ")
+                self.read[base].setdefault(patch, []).append(commit)
+        return self.read[base]
+
+    def holds(self, patch, base):
+        """Whether a commit of <default_ref>'s that <base> does not hold has the patch id <patch>."""
+        if self.oldest is None or not sb.is_ancestor(self.root, self.oldest, base):
+            return patch in self._since(base)
+        return any(not sb.is_ancestor(self.root, c, base) for c in self._since(self.oldest).get(patch, ()))
+
+
+def _merge_tree(root, *args, data=None):
+    """git merge-tree --write-tree <args>, its CompletedProcess. The merge's objects go to
     a folder of its own, deleted after it, since a read-only mount can store none, not even one it holds already."""
     objects = os.path.join(root, sb.text(sb.git(root, "rev-parse", "--git-path", "objects")))
     if ":" in objects or objects.startswith('"'):  # git parts the list at each colon, and takes a quoted entry whole
@@ -385,10 +408,16 @@ def _merged_tree(root, ours, theirs):
     also = os.environ.get("GIT_ALTERNATE_OBJECT_DIRECTORIES")
     try:
         with tempfile.TemporaryDirectory(prefix="specs-git-") as scratch:
-            r = sb.git(root, "merge-tree", "--write-tree", ours, theirs, check=False, env={
+            return sb.git(root, "merge-tree", "--write-tree", *args, data=data, check=False, env={
                 "GIT_OBJECT_DIRECTORY": scratch, "GIT_ALTERNATE_OBJECT_DIRECTORIES": objects + (":" + also if also else "")})
     except OSError as e:
         raise NotRun("no temporary folder for a merge: %s" % (e.strerror or e))
+
+
+def _merged_tree(root, ours, theirs):
+    """The tree merging <theirs> into <ours> gives, or None where they conflict and on a git whose merge-tree has no
+    --write-tree (before 2.38). NotRun where git compared nothing: that never reads as unmerged."""
+    r = _merge_tree(root, ours, theirs)
     first = sb.text(r).splitlines()[:1]
     if r.returncode in (0, 1) and first and re.fullmatch("[0-9a-f]{40,64}", first[0]):
         return first[0] if r.returncode == 0 else None
@@ -1811,6 +1840,73 @@ def submodules_named_after(specs, call):
         if line and line not in (out.get("print") or []):
             out["print"] = (out.get("print") or []) + [line]
     return out
+
+
+def asked_once(a, call):
+    """<call>'s JSON, that of a subcommand that can ask origin for the run --command and --started name, or, for a start, that
+    it opens: specs-repo-git §3.2's *One login question a run*. Where the run's record says that a call of the run to origin
+    came back without a login, no question is asked in this one; else its calls may ask until one does
+    (session-branch.py's one_question), which the record then keeps (login_unanswered), and the line that says so ends the
+    call's print, or its question's, which is all a run prints of a call that asks: once a run. A call with no record of the
+    run, as a locate before its start, shuts off its own later questions alone, and says nothing of the run."""
+    if getattr(a, "command", None) is None:  # handoff with no call of its own, which it refuses
+        return call()
+    state, lines = _flow()
+    try:
+        session = state.session_id()
+        main = state.path(session, a.command)
+    except (state.NoSession, ValueError):  # nothing to keep it by, or a value the subcommand itself refuses
+        session = None
+
+    def record(stamp):  # (its path, the record) of the run, the second None where it has none
+        if session is None:
+            return None, None
+        try:
+            if stamp is not None:
+                return state.find(session, a.command, stamp)
+        except ValueError:  # no stamp: the subcommand refuses it
+            return main, None
+        ours = a.cmd == "replay" or a.cmd == "end" and not a.no_preflight  # these read <command>.json as their run's own
+        return main, state.load(session, a.command) if ours else None
+
+    first = record(a.started)[1]
+    held, out, kept = bool((first or {}).get("login_unanswered")), None, False
+    with sb.one_question(held) as came:
+        try:
+            out = call()
+        finally:
+            if came:
+                at, rec = record((out or {}).get("started") if a.cmd == "start" else a.started)
+                kept = first is not None  # an end that has removed its record was the run's last call
+                if rec is not None and not rec.get("login_unanswered"):
+                    try:
+                        state.save(session, a.command, dict(rec, login_unanswered=True), at=at)
+                        kept = True
+                    except OSError:  # the next call asks once more
+                        kept = False
+    if kept and not held:
+        shown = out["ask"] if out.get("ask") else out
+        shown["print"] = (shown.get("print") or []) + [lines.fill("origin.no-login", {
+            lines.placeholder("origin.no-login", "<asked for"): 0 if came[0] == "none" else 1})]
+    return out
+
+
+class _Forge:
+    """forge.py as a handoff calls it: what it asks origin by itself goes by the run's one login question too
+    (session-branch.py's under_the_rule)."""
+
+    def __init__(self, module):
+        self.module = module
+
+    def __getattr__(self, name):
+        found = getattr(self.module, name)
+        if isinstance(found, type) or not callable(found):
+            return found
+
+        def made(*args, **kw):
+            with sb.under_the_rule():
+                return found(*args, **kw)
+        return made
 
 
 def _switch_refused(root, r):
@@ -3765,6 +3861,10 @@ class _Budget:
             raise _Stop()
         self.made = True
 
+    def spent(self):
+        """Whether the call's time is up, for work with no capped call in it."""
+        return time.monotonic() - self.t0 > self.seconds
+
 
 def _emit(run, line):
     run["print"].append(line)
@@ -4266,7 +4366,7 @@ def _stderr(e):
     return "specs-git: not run (%s)" % " ".join(str(e).split())
 
 
-def _merged(run, ref, branch):
+def _merged(run, ref, branch, landed=None):
     """branch_merged of <ref>, the branch <branch> or HEAD standing on it, against the record's default ref. Where it
     cannot answer -- a default ref that does not resolve among the causes, as on an origin that holds no default
     branch yet -- specs-repo-git §3.5's report, pre.merged-unknown, once for <branch> in a run; the branch is then
@@ -4276,7 +4376,7 @@ def _merged(run, ref, branch):
     try:
         if not rec["default_ref"]:
             raise NotRun("the default branch has no ref to test against")
-        return dict(branch_merged(run["specs"], ref, rec["default_ref"]), tip=tip)
+        return dict(branch_merged(run["specs"], ref, rec["default_ref"], landed), tip=tip)
     except NotRun as e:
         _once(run, "pre.merged-unknown " + branch, "pre.merged-unknown",
               {"<branch>": branch, "<the first line of its stderr>": _stderr(e)})
@@ -4963,36 +5063,220 @@ def _flush_session(run, sess, unit):
     _advance(run, "settle")
 
 
+def _entries(root, lines):
+    """What `diff-tree --stdin --raw` lists for each of <lines>, a commit, compared with its parent, or a commit and the
+    one to compare it with: {the first commit of the line: [(path, as it was, as it is)]}, each of the two a (mode, blob
+    id), None where no file stood. A commit that changes nothing is not in it."""
+    if not lines:
+        return {}
+    out, at, fields = {}, None, iter(sb.nul_list(sb.git(
+        root, "diff-tree", "--stdin", "-r", "-z", "--raw", "--no-abbrev", "--no-renames", "--root", data="".join(x + "\n" for x in lines).encode())))
+    for field in fields:
+        if field.startswith(":"):
+            mode, now, blob, new = field[1:].split(" ")[:4]
+            out[at].append((next(fields), None if mode == "000000" else (mode, blob), None if now == "000000" else (now, new)))
+        else:
+            at = field
+            out[at] = []
+    return out
+
+
+def _nets(root, lines):
+    """For each of <lines>, as _entries takes them, how often it adds each line of text more than it removes it, white space
+    left out: {the first commit of the line: frozenset of (line, count)}. Any two diffs of the same two versions agree on
+    that, whatever algorithm, context or function lines they were made with, so two changes that differ in it have
+    neither of git's patch ids in common."""
+    out, net, old, new = {}, {}, 0, 0
+    for line in sb.git(root, "diff-tree", "--stdin", "-r", "-p", "-U0", "--no-renames", "--root",
+                       data="".join(x + "\n" for x in lines).encode()).stdout.split(b"\n") if lines else ():
+        if (old or new) and line[:1] in (b"+", b"-", b" "):
+            old, new = old - (line[:1] != b"+"), new - (line[:1] != b"-")
+            if line[:1] != b" ":
+                text = b"".join(line[1:].split())
+                net[text] = net.get(text, 0) + (1 if line[:1] == b"+" else -1)
+        elif line.startswith(b"@@ -"):
+            old, new = (int(x.partition(b",")[2] or 1) for x in line.split(b" ")[1:3])
+        elif re.fullmatch(rb"[0-9a-f]{40}|[0-9a-f]{64}", line):
+            net = out[line.decode()] = {}
+    return {c: frozenset((text, n) for text, n in found.items() if n) for c, found in out.items()}
+
+
+def _settle_look(root, names, default_ref):
+    """(those of the local plugin branches <names> that _settle_branch has nothing to do on; the _Landed the others are asked
+    with): one look over all of them, in a few git calls however many they are, where that function makes some fifteen for
+    each. A branch is passed over where a push of it from here would take nothing -- origin's copy holds all of it, or this
+    clone knows of none and it was never pushed, a branch push_check holds back -- and none of branch_merged's four tests can
+    hold: the look only ever rules one out, by something the test needs, and never finds a branch merged. The second and
+    the third need a commit of the default branch's that changes the same files, and the same lines in them (_nets); the
+    fourth, a merge that leaves the default branch as it is (merge-tree --stdin, one call), and none does where the branch
+    changed a file the default branch still has as it was at the fork, or added one it has not, in a folder it has not
+    moved away. Whatever is not so plain goes to _settle_branch: a branch with a commit that has no
+    parent, as an unrelated or a shallow history has, one with several merge bases, one that changes a submodule, and every
+    one a call here fails on."""
+    at, tips, copies, ups = _commit(root, default_ref), {}, {}, {}
+    for line in sb.text(sb.git(root, "for-each-ref", "--format=%(objectname)%00%(refname)%00%(upstream)", "refs/heads/",
+                               "refs/remotes/origin/")).split("\n"):
+        oid, ref, up = line.split("\0")
+        own = ref.startswith("refs/heads/")
+        (tips if own else copies)[ref[len("refs/heads/" if own else "refs/remotes/origin/"):]] = oid
+        ups[ref] = up
+    asked = {b: tips[b] for b in names if b in tips and (b in copies or ups["refs/heads/" + b] != "refs/remotes/origin/" + b)}
+    parents = {}
+    if asked:
+        for line in sb.text(sb.git(root, "rev-list", "--parents", "--stdin", data="".join(x + "\n" for x in (
+                "^" + at, *asked.values(), *(copies[b] for b in asked if b in copies))).encode())).splitlines():
+            commit, *of = line.split(" ")
+            parents[commit] = of
+
+    def held(tip):  # the commits of <tip>'s the default branch lacks, and those of its own they stand on
+        mine, stand, todo = set(), set(), [tip]
+        while todo:
+            c = todo.pop()
+            if c not in parents:
+                stand.add(c)
+            elif c not in mine:
+                mine.add(c)
+                todo += parents[c]
+        return mine, stand
+
+    looks, bases, shared = {}, set(), {}
+    for b, tip in asked.items():
+        mine, stand = held(tip)
+        if not mine or not all(parents[c] for c in mine) or b in copies and copies[b] != tip and tip not in held(copies[b])[0]:
+            continue
+        if len(stand) > 1:  # the default branch was merged into it
+            key = frozenset(stand)
+            if key not in shared:
+                shared[key] = set(sb.text(sb.git(root, "merge-base", "--all", tip, at)).split())
+            stand = shared[key]
+            if len(stand) > 1:
+                continue
+        base = min(stand)
+        bases.add(base)
+        looks[b] = types.SimpleNamespace(tip=tip, base=base, pair="%s %s" % (tip, base), mine=[c for c in mine if len(parents[c]) == 1],
+                                         merges=any(len(parents[c]) > 1 for c in mine))
+    if not looks:
+        return set(), _Landed(root, default_ref)
+    oldest = sb.git(root, "merge-base", "--octopus", *sorted(bases), check=False)
+    oldest = sb.text(oldest) if oldest.returncode == 0 else None
+    theirs = sb.text(sb.git(root, "rev-list", "--no-merges", at, *(["--not", oldest] if oldest else []))).splitlines()
+    changed = _entries(root, theirs + sorted({c for x in looks.values() for c in x.mine}))
+    whole = _entries(root, sorted({x.pair for x in looks.values()}))
+
+    def modules(entries):
+        return any(side and side[0] == "160000" for _, was, now in entries for side in (was, now))
+
+    def paths(entries):  # as git's patch ids take a name, white space left out; no submodule, which a setting can hide from them
+        return frozenset("".join(p.split()) for p, was, now in entries if not modules([(p, was, now)]))
+
+    looks = {b: x for b, x in looks.items() if not modules(whole.get(x.tip, ())) and not any(modules(changed.get(c, ())) for c in x.mine)}
+    names_of = {c: paths(changed.get(c, ())) for c in {*theirs, *(c for x in looks.values() for c in x.mine)}}
+    ours = {names_of[c] for x in looks.values() for c in x.mine} | {paths(whole.get(x.tip, ())) for x in looks.values()}
+    alike = {names_of[c] for c in theirs} & ours
+    nets = _nets(root, sorted(c for c, of in names_of.items() if of in alike))
+    pairs = _nets(root, sorted({x.pair for x in looks.values() if paths(whole.get(x.tip, ())) in alike}))
+    landed = {(names_of[c], None if modules(changed.get(c, ())) else nets.get(c, frozenset())) for c in theirs if names_of[c] in alike}
+
+    def matched(of, net):  # whether a commit of the default branch's can have the patch id of such a change
+        return (of, net) in landed or (of, None) in landed
+
+    tree, folders = {}, set()
+    for line in sb.nul_list(sb.git(root, "ls-tree", "-r", "-z", at)):
+        head, _, p = line.partition("\t")
+        tree[p] = (head.split(" ")[0], head.split(" ")[2])
+        while posixpath.dirname(p) and posixpath.dirname(p) not in folders:
+            p = posixpath.dirname(p)
+            folders.add(p)
+    over, open_, moved = set(), {}, {}
+    for b, x in looks.items():
+        x.diff = whole.get(x.tip, [])
+        if not x.merges and all(matched(names_of[c], nets.get(c, frozenset())) for c in x.mine) or x.diff and matched(
+                paths(x.diff), pairs.get(x.tip, frozenset())):
+            continue
+        x.new = []  # the files it added that the default branch has not, each with the folders above it that branch has not either
+        for p, was, now in x.diff:
+            if was is not None and tree.get(p) == was:
+                break
+            if was is None and p not in tree:
+                above, d = [], posixpath.dirname(p)
+                while d:
+                    above += [d] if d not in folders else []
+                    d = posixpath.dirname(d)
+                if not above:
+                    break
+                x.new.append(["%s:%s" % (x.base, d) for d in above])
+        else:
+            if x.diff:
+                open_[b] = x
+                moved.update((q, None) for of in x.new for q in of)
+                continue
+        over.add(b)
+    if moved:  # one the fork has not either is a folder of the branch's own, which nobody moved
+        plain = [q for q in moved if "\n" not in q]
+        said = sb.git(root, "cat-file", "--batch-check", data="".join(q + "\n" for q in plain).encode("utf-8", "surrogateescape"))
+        none = {q for q, line in zip(plain, said.stdout.split(b"\n")) if line.endswith(b" missing")}
+        over |= {b for b, x in open_.items() if any(none.issuperset(of) for of in x.new)}
+    left = [b for b in open_ if b not in over]
+    if left:
+        r = _merge_tree(root, "--stdin", "-z", "--no-messages", data="".join("%s %s\n" % (at, open_[b].tip) for b in left).encode())
+        fields = iter(r.stdout.decode("utf-8", "surrogateescape").split("\0") if r.returncode == 0 else ())
+        want = sb.text(sb.git(root, "rev-parse", at + "^{tree}"))
+        for b, clean, got in zip(left, fields, fields):
+            if clean not in ("0", "1") or not re.fullmatch("[0-9a-f]{40,64}", got):
+                break
+            for entry in fields:  # each file in conflict, then an empty one
+                if not entry:
+                    break
+            if clean == "0" or got != want:
+                over.add(b)
+    return over, _Landed(root, default_ref, oldest)
+
+
 def _settle(run):
     """Stage settle, specs-repo-git §3.4's loop over every other local plugin branch, less the current one and the one
     the merged-branch leave reported, computed on entering it -- past the current branch's replay, if any, so -d's
-    test reads the HEAD that replay moved. A branch whose push origin rejects as non-fast-forward is queued in
+    test reads the HEAD that replay moved. Those _settle_look finds nothing to do on leave settle_todo at once; where it
+    cannot be made, none does. A branch whose push origin rejects as non-fast-forward is queued in
     pending, {branch, set_upstream, standing}, and replayed after the loop, each replay in a call of its own: where
     any is queued, the stage moves to settle-done and next names the first. Each branch leaves settle_todo, and the
-    record is saved, once it is settled, so a resume goes on from the next."""
+    record is saved, once it is settled, so a resume goes on from the next: a call whose budget is spent stops before
+    one, and next is that resume."""
     rec, specs = run["rec"], run["specs"]
     if rec["settle_todo"] is None:
         head = _head_branch(specs)
         names = sb.text(sb.git(specs, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/")).splitlines()
         rec["settle_todo"] = [b for b in names if b and branch_key(b, [])["plugin_branch"] and b not in (head, rec["b2_left"])]
         _save(run)
+    landed = None
+    if rec["settle_todo"] and rec["default_ref"]:
+        try:
+            over, landed = _settle_look(specs, rec["settle_todo"], rec["default_ref"])
+        except (NotRun, OSError, ValueError):  # each branch is then asked by itself, and says what it cannot tell
+            over = ()
+        rec["settle_todo"] = [b for b in rec["settle_todo"] if b not in over]
+        _save(run)
+    settled = False  # a call settles one branch at least, so each resume gets on
     while rec["settle_todo"]:
-        _settle_branch(run, rec["settle_todo"][0])
+        if settled and run["budget"].spent():
+            raise _Stop()
+        _settle_branch(run, rec["settle_todo"][0], landed)
         rec["settle_todo"] = rec["settle_todo"][1:]
         _save(run)
+        settled = True
     if rec["pending"]:
         _advance(run, "settle-done")
         return _queued_next(run, rec)
     _advance(run, "disposition")
 
 
-def _settle_branch(run, branch):
+def _settle_branch(run, branch, landed=None):
     """One branch of §3.4's loop: merged by ancestry -d can see, deleted as B2 deletes; merged otherwise, the -D
-    advisory, once a run; unmerged, its commits a push would publish pushed where step 5's conditions hold."""
+    advisory, once a run; unmerged, its commits a push would publish pushed where step 5's conditions hold. <landed>:
+    branch_merged's."""
     rec, specs, lines = run["rec"], run["specs"], run["lines"]
     if sb.rev(specs, "refs/heads/" + branch) is None:  # gone since the loop listed it
         return
-    merged = _merged(run, "refs/heads/" + branch, branch)
+    merged = _merged(run, "refs/heads/" + branch, branch, landed)
     if merged["merged"]:
         if merged["test"] == 1 and _d_sees(specs, branch):
             _delete(run, branch, merged)
@@ -6797,7 +7081,7 @@ def _handoff_host():
                                  reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
                                  key_re=KEY_RE, carrier_fields=carrier_fields, record_opened=_record_opened, handoff_diff=handoff_diff,
                                  handoff_stage=handoff_stage, handoff_commit=handoff_commit, refuse_links=refuse_links,
-                                 forge=lambda: _load_module("forge"),
+                                 forge=lambda: _Forge(_load_module("forge")),
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 
 
@@ -7402,9 +7686,9 @@ def main():
         if a.cmd == "start":  # the --specs exception, as specs-root-check's
             if a.specs is None:
                 raise NotRun("usage: start needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(submodules_named_after(a.specs, lambda: start(
+            print(json.dumps(asked_once(a, lambda: submodules_named_after(a.specs, lambda: start(
                 a.specs, a.command, a.key, a.commit_key, a.register_rebuild, a.rerun, a.resume, a.budget, a.started,
-                a.ended)), indent=2, ensure_ascii=False))
+                a.ended))), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "end":  # the --specs exception, as specs-root-check's
             if a.specs is None:
@@ -7415,19 +7699,19 @@ def main():
                           if line.strip()]  # redacted whole, so a credential a line break splits is stripped
             unread = []
             declined_paths = _declared(a.declined, a.declined_from, unread)
-            print(json.dumps(submodules_named_after(a.specs, lambda: end(
+            print(json.dumps(asked_once(a, lambda: submodules_named_after(a.specs, lambda: end(
                 a.specs, a.command, a.commit_key, a.register_rebuild, a.no_preflight, notice, a.session_branch_created,
-                declined_paths, a.resume, a.started, a.superseded, unread, a.profile)), indent=2, ensure_ascii=False))
+                declined_paths, a.resume, a.started, a.superseded, unread, a.profile))), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "require-on-main":  # the --specs exception, as start's: SPECS_PATH as set, row H where no repository
             if a.specs is None:
                 raise NotRun("usage: require-on-main needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(submodules_named_after(a.specs, lambda: require_on_main_cli(a)), indent=2, ensure_ascii=False))
+            print(json.dumps(asked_once(a, lambda: submodules_named_after(a.specs, lambda: require_on_main_cli(a))), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "branch-check":  # the --specs exception, as require-on-main's: SPECS_PATH as set
             if a.specs is None:
                 raise NotRun("usage: branch-check needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(submodules_named_after(a.specs, lambda: branch_check_cli(a)), indent=2, ensure_ascii=False))
+            print(json.dumps(asked_once(a, lambda: submodules_named_after(a.specs, lambda: branch_check_cli(a))), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "open-runs":  # the --specs exception, as branch-check's: SPECS_PATH as set
             if a.specs is None:
@@ -7437,17 +7721,17 @@ def main():
         if a.cmd == "ask-origin":  # the --specs exception, as branch-check's: SPECS_PATH as set
             if a.specs is None:
                 raise NotRun("usage: ask-origin needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(ask_origin_cli(a), indent=2, ensure_ascii=False))
+            print(json.dumps(asked_once(a, lambda: ask_origin_cli(a)), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "locate":  # the --specs exception, as branch-check's: SPECS_PATH as set
             if a.specs is None:
                 raise NotRun("usage: locate needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(locate_cli(a), indent=2, ensure_ascii=False))
+            print(json.dumps(asked_once(a, lambda: locate_cli(a)), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "handoff":  # the --specs exception, as branch-check's: SPECS_PATH as set
             if a.specs is None:
                 raise NotRun("usage: handoff needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(submodules_named_after(a.specs, lambda: handoff_cli(a)), indent=2, ensure_ascii=False))
+            print(json.dumps(asked_once(a, lambda: submodules_named_after(a.specs, lambda: handoff_cli(a))), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "tail":  # the --specs exception, as start's and end's
             if a.specs is None:
@@ -7492,8 +7776,8 @@ def dispatch(a):
     if a.cmd == "mode":
         return sb.mode(a.specs, a.default)
     if a.cmd == "replay":
-        return submodules_named_after(a.specs, lambda: replay(
-            a.specs, a.for_, a.command, a.branch, a.set_upstream, a.timed_out, a.started))
+        return asked_once(a, lambda: submodules_named_after(a.specs, lambda: replay(
+            a.specs, a.for_, a.command, a.branch, a.set_upstream, a.timed_out, a.started)))
     if a.cmd == "land":
         return land_cli(a)
     if a.cmd == "snapshot":

@@ -3057,7 +3057,8 @@ def ask_origin(host, root, command, prefixes, started=None, misrooted_notice=Non
     and a later gate asks no more), and each branch of <prefixes> is written to its remote-tracking ref, whatever the
     clone's refspecs bring, so that the scan sees it. Returns {gone, print}: gone, the full refs the scan leaves out --
     the remote-tracking ref of a branch origin has no longer, and this clone's own branch of that name where that ref
-    holds all of it -- [] where origin did not say; print, loc.scan.unasked where it was not asked or did not answer,
+    holds all of it -- [] where origin did not say. The run's record keeps the same of every prefix, and of none, as its
+    origin_gone, null where origin did not say (specs_git_state.py). print, loc.scan.unasked where it was not asked or did not answer,
     loc.scan.unfetched where it has a branch of <prefixes> this clone could not fetch. Nothing is asked, and nothing
     said, where the tree is no git repository or has no origin; nothing is asked on a read-only mount, under misrooted
     from any source, or where the run's start could not fetch. It needs no session id."""
@@ -3089,6 +3090,7 @@ def ask_origin(host, root, command, prefixes, started=None, misrooted_notice=Non
     else:
         asked, why = _ask_marked(ctx, named), 1
     if asked is None:
+        _mark(ctx, origin_gone=None)
         out["print"] = [lines.fill("loc.scan.unasked", {lines.placeholder("loc.scan.unasked", "<could not be"): why})]
         return out
     short = [n if host.branch_key(n, [])["plugin_branch"] else None for n in asked.unfetched if named(n)]
@@ -3096,11 +3098,13 @@ def ask_origin(host, root, command, prefixes, started=None, misrooted_notice=Non
         shown = [n for n in short if n] + (["%d whose name is outside the safe class" % short.count(None)] if None in short else [])
         out["print"] = [lines.fill("loc.scan.unfetched", {"<branch list>": lines.Shown(", ".join(shown))})]
     with _no_lazy_fetch():
-        for name, commit, where, full in _branches(host, root, d["default"], asked):
+        gone = {full: (name, commit) for name, commit, where, full in _branches(host, root, d["default"], asked) if where == "gone"}
+        for full, (name, commit) in list(gone.items()):
             theirs = "refs/remotes/origin/" + name
-            if where == "gone" and named(name) and (full == theirs or host.sb.is_ancestor(root, commit, theirs)):
-                out["gone"].append(full)
-    out["gone"].sort()
+            if not (full == theirs or commit == gone[theirs][1] or host.sb.is_ancestor(root, commit, theirs)):
+                del gone[full]
+    _mark(ctx, origin_gone=sorted(gone))
+    out["gone"] = sorted(full for full, (name, _) in gone.items() if named(name))
     return out
 
 
@@ -4264,6 +4268,9 @@ def _ha_finish(ctx, done, created, refused):
         else:
             outcome, reason = _ha_push(ctx, name)
         if outcome == "pushed":
+            gone = (ctx.rec or {}).get("origin_gone")
+            if gone:  # origin has it again
+                _mark(ctx, origin_gone=[ref for ref in gone if ref not in ("refs/heads/" + name, "refs/remotes/origin/" + name)])
             return end("pushed", None, clauses_for("pushed", name), paths, sha=sha, committed=committed, pushed=True, asked=asked,
                        next=_ha_pr_call(ctx, name, "new"))
         if outcome == "refused":

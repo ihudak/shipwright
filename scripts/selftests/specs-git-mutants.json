@@ -139,7 +139,7 @@
     "id": "branch_merged_squash",
     "group": "branch_merged",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    if whole:",
+    "old": "    if whole and (landed or _Landed(root, default_ref)).holds(whole, base):",
     "new": "    if not whole:",
     "fails": "branch-merged: a squash merge is test 3"
   },
@@ -6227,24 +6227,24 @@
     "id": "locate_ask_origin_prefix",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            if where == \"gone\" and named(name) and (full == theirs or host.sb.is_ancestor(root, commit, theirs)):",
-    "new": "            if where == \"gone\" and (full == theirs or host.sb.is_ancestor(root, commit, theirs)):",
+    "old": "    out[\"gone\"] = sorted(full for full, (name, _) in gone.items() if named(name))",
+    "new": "    out[\"gone\"] = sorted(gone)",
     "fails": "ask_origin_gone: plain"
   },
   {
     "id": "locate_ask_origin_own",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            if where == \"gone\" and named(name) and (full == theirs or host.sb.is_ancestor(root, commit, theirs)):",
-    "new": "            if where == \"gone\" and named(name):",
+    "old": "            if not (full == theirs or commit == gone[theirs][1] or host.sb.is_ancestor(root, commit, theirs)):",
+    "new": "            if False:",
     "fails": "ask_origin_gone: plain"
   },
   {
     "id": "locate_ask_origin_own_all",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            if where == \"gone\" and named(name) and (full == theirs or host.sb.is_ancestor(root, commit, theirs)):",
-    "new": "            if where == \"gone\" and named(name) and full == theirs:",
+    "old": "            if not (full == theirs or commit == gone[theirs][1] or host.sb.is_ancestor(root, commit, theirs)):",
+    "new": "            if full != theirs:",
     "fails": "ask_origin_gone: plain"
   },
   {
@@ -6851,8 +6851,8 @@
     "id": "t_switch_submodule_said",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            print(json.dumps(submodules_named_after(a.specs, lambda: start(",
-    "new": "            print(json.dumps((lambda _, f: f())(a.specs, lambda: start(",
+    "old": "            print(json.dumps(asked_once(a, lambda: submodules_named_after(a.specs, lambda: start(",
+    "new": "            print(json.dumps(asked_once(a, lambda: (lambda _, f: f())(a.specs, lambda: start(",
     "fails": "t_switch_submodule: B4"
   },
   {
@@ -6867,16 +6867,16 @@
     "id": "r_submodule_said",
     "group": "replay",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        return submodules_named_after(a.specs, lambda: replay(",
-    "new": "        return (lambda _, f: f())(a.specs, lambda: replay(",
+    "old": "        return asked_once(a, lambda: submodules_named_after(a.specs, lambda: replay(",
+    "new": "        return asked_once(a, lambda: (lambda _, f: f())(a.specs, lambda: replay(",
     "fails": "r_submodule:"
   },
   {
     "id": "e_submodule",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            print(json.dumps(submodules_named_after(a.specs, lambda: end(",
-    "new": "            print(json.dumps((lambda _, f: f())(a.specs, lambda: end(",
+    "old": "            print(json.dumps(asked_once(a, lambda: submodules_named_after(a.specs, lambda: end(",
+    "new": "            print(json.dumps(asked_once(a, lambda: (lambda _, f: f())(a.specs, lambda: end(",
     "fails": "e_submodule:"
   },
   {
@@ -8302,5 +8302,277 @@
     "old": "r\"\\A((?:(?!: ).)*: )(.*)(?= died of signal \\d+)\"",
     "new": "r\"(?<=: )()(.*)(?= died of signal \\d+)\"",
     "fails": "leak_long_line:"
+  },
+  {
+    "id": "settle_landed_fork",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        return any(not sb.is_ancestor(self.root, c, base) for c in self._since(self.oldest).get(patch, ()))",
+    "new": "        return any(self._since(self.oldest).get(patch, ()))",
+    "fails": "settle_landed:"
+  },
+  {
+    "id": "settle_look_nets",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        return (of, net) in landed or (of, None) in landed",
+    "new": "        return any(of == names for names, _ in landed)",
+    "fails": "settle_look:"
+  },
+  {
+    "id": "settle_look_folder",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                if not above:",
+    "new": "                if True:",
+    "fails": "settle_look:"
+  },
+  {
+    "id": "settle_look_kept",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if was is not None and tree.get(p) == was:",
+    "new": "            if was is not None and tree.get(p) != was:",
+    "fails": "settle_look:"
+  },
+  {
+    "id": "settle_look_pruned",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "if b in tips and (b in copies or ups[\"refs/heads/\" + b] != \"refs/remotes/origin/\" + b)}",
+    "new": "if b in tips}",
+    "fails": "settle_look:"
+  },
+  {
+    "id": "settle_look_unpushed",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": " or b in copies and copies[b] != tip and tip not in held(copies[b])[0]:",
+    "new": ":",
+    "fails": "settle_look:"
+  },
+  {
+    "id": "settle_look_module",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    looks = {b: x for b, x in looks.items() if not modules(whole.get(x.tip, ()))",
+    "new": "    looks = {b: x for b, x in looks.items() if True or not modules(whole.get(x.tip, ()))",
+    "fails": "settle_look:"
+  },
+  {
+    "id": "settle_look_merge",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if clean == \"0\" or got != want:",
+    "new": "            if True:",
+    "fails": "settle_look:"
+  },
+  {
+    "id": "settle_look_space",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            text = b\"\".join(line[1:].split())",
+    "new": "            text = line[1:]",
+    "fails": "settle_look:"
+  },
+  {
+    "id": "settle_budget",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if settled and run[\"budget\"].spent():",
+    "new": "        if False:",
+    "fails": "settle_budget:"
+  },
+  {
+    "id": "settle_progress",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if settled and run[\"budget\"].spent():",
+    "new": "        if run[\"budget\"].spent():",
+    "fails": "settle_budget:"
+  },
+  {
+    "id": "login_kept",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    held, out, kept = bool((first or {}).get(\"login_unanswered\")), None, False",
+    "new": "    held, out, kept = False, None, False",
+    "fails": "login_unanswered: one question"
+  },
+  {
+    "id": "login_line_once",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if kept and not held:",
+    "new": "    if kept:",
+    "fails": "login_unanswered: one question"
+  },
+  {
+    "id": "login_saved",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "dict(rec, login_unanswered=True)",
+    "new": "dict(rec)",
+    "fails": "login_unanswered: one question"
+  },
+  {
+    "id": "login_answered",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        waits = {what for what, code in ran.logins if code is None} - ({\"ssh\"} if ran.answered else set()) if ran else {\"unknown\"}",
+    "new": "        waits = {what for what, code in ran.logins if code is None} if ran else {\"unknown\"}",
+    "fails": "login_told: the cap, a slow transfer"
+  },
+  {
+    "id": "login_answered_read",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "any(e[\"event\"] == \"data\" and e.get(\"key\") == \"negotiated-version\" for e in events))",
+    "new": "False)",
+    "fails": "login_version:"
+  },
+  {
+    "id": "login_refused_stale",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "_LOGIN_REFUSED.search(r.stderr) and ran and any(what == \"askpass\" for what, _ in ran.logins)",
+    "new": "_LOGIN_REFUSED.search(r.stderr)",
+    "fails": "login_stale:"
+  },
+  {
+    "id": "login_cap_open",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        waits = {what for what, code in ran.logins if code is None} - ({\"ssh\"} if ran.answered else set()) if ran else {\"unknown\"}",
+    "new": "        waits = {\"unknown\"}",
+    "fails": "login_told: the cap, the question answered"
+  },
+  {
+    "id": "login_cap_read",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return \"cap\" if waits and seconds >= WAITED and not bring else None",
+    "new": "        return \"cap\" if waits and seconds >= WAITED else None",
+    "fails": "login_told: the cap on what a read fetches"
+  },
+  {
+    "id": "login_server_words",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "rb\"|^(?!remote: )(?:",
+    "new": "rb\"|^(?:",
+    "fails": "login_told: the same words from the server"
+  },
+  {
+    "id": "login_askpass_off",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    env = dict(os.environ if env is None else env, GIT_TERMINAL_PROMPT=\"0\", GIT_ASKPASS=\"\", SSH_ASKPASS_REQUIRE=\"never\")",
+    "new": "    env = dict(os.environ if env is None else env, GIT_TERMINAL_PROMPT=\"0\", SSH_ASKPASS_REQUIRE=\"never\")",
+    "fails": "login_settings:"
+  },
+  {
+    "id": "login_environment",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            os.environ.pop(k, None) if k not in was else os.environ.update({k: was[k]})",
+    "new": "            pass",
+    "fails": "login_settings:"
+  },
+  {
+    "id": "ask_origin_record_prefix",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    _mark(ctx, origin_gone=sorted(gone))",
+    "new": "    _mark(ctx, origin_gone=sorted(full for full, (name, _) in gone.items() if named(name)))",
+    "fails": "ask_origin_record: plain: the record holds"
+  },
+  {
+    "id": "ask_origin_record_null",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        _mark(ctx, origin_gone=None)",
+    "new": "        pass",
+    "fails": "ask_origin_record: a question that got no answer"
+  },
+  {
+    "id": "mode_used",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                        (\"used\", lambda: used_identity(root)), (\"inferred\", lambda: inferred_identity(root))):",
+    "new": "                        (\"inferred\", lambda: inferred_identity(root))):",
+    "fails": "m_used:"
+  },
+  {
+    "id": "ask_origin_own_later",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if not (full == theirs or commit == gone[theirs][1] or host.sb.is_ancestor(root, commit, theirs)):",
+    "new": "            if not (full == theirs or commit == gone[theirs][1]):",
+    "fails": "ask_origin_record: plain: the record holds"
+  },
+  {
+    "id": "login_cap_rest",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return \"cap\" if waits and seconds >= WAITED and not bring else None",
+    "new": "        return \"cap\" if waits and not bring else None",
+    "fails": "login_told: the rest of another call's cap"
+  },
+  {
+    "id": "login_hook_words",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if ran and ran.hooks:",
+    "new": "    if False:",
+    "fails": "login_told: what a hook's own git says"
+  },
+  {
+    "id": "login_ask_print",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        shown = out[\"ask\"] if out.get(\"ask\") else out",
+    "new": "        shown = out",
+    "fails": "login_ask:"
+  },
+  {
+    "id": "login_end_plain",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        ours = a.cmd == \"replay\" or a.cmd == \"end\" and not a.no_preflight  # these read <command>.json as their run's own",
+    "new": "        ours = a.cmd == \"replay\"",
+    "fails": "login_end_plain:"
+  },
+  {
+    "id": "login_pushed",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                _mark(ctx, origin_gone=[ref for ref in gone if ref not in (\"refs/heads/\" + name, \"refs/remotes/origin/\" + name)])",
+    "new": "                pass",
+    "fails": "login_pushed:"
+  },
+  {
+    "id": "settle_look_bases",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                shared[key] = set(sb.text(sb.git(root, \"merge-base\", \"--all\", tip, at)).split())",
+    "new": "                shared[key] = set(sb.text(sb.git(root, \"merge-base\", tip, at)).split())",
+    "fails": "settle_look:"
+  },
+  {
+    "id": "settle_landed_earlier",
+    "group": "settle",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if self.oldest is None or not sb.is_ancestor(self.root, self.oldest, base):",
+    "new": "        if self.oldest is None:",
+    "fails": "settle_landed:"
+  },
+  {
+    "id": "login_unkept",
+    "group": "login",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                kept = first is not None  # an end that has removed its record was the run's last call",
+    "new": "                kept = True",
+    "fails": "login_unrecorded:"
   }
 ]

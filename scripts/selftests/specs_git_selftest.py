@@ -351,6 +351,559 @@ def selftest(groups=None):
             check(got["_rc"] == 0 and got.get("merged") is False,
                   "branch-merged: a git whose merge-tree has no --write-tree reads unmerged (%s: %r)" % (name, got))
 
+    def scenarios_settle(tmp):
+        """§3.4's settle loop over many branches (group settle): _settle_look passes over only a branch that branch_merged,
+        asked by itself, finds unmerged and from which nothing would be pushed, over each way a branch can have landed or not;
+        its git calls do not grow with the branches; and branch_merged answers the same with one read of the default branch's
+        patch ids for all of them (_Landed) as with a read of its own."""
+        lines, SUB = _flow()[1], "specifications/PRD-A-1-x/"
+
+        def branch(r, name, files, base="main", origin="same", commits=1, mode=None):
+            """<name>, cut from <base>, each of <files> written on it, or removed where None, over <commits> commits, and what
+            origin has of it: the same, one commit less (behind), a commit more (ahead), or none, with its upstream still
+            named (pruned) or not; main checked out again."""
+            r.git("switch", "-q", "-c", name, base)
+            for n, (path, body) in enumerate(files.items()):
+                r.git("rm", "-q", "--", path) if body is None else r.write(path, body)
+                if mode:
+                    os.chmod(os.path.join(r.path, path), mode)
+                if n < commits - 1:
+                    r.commit_all("%s, part %d" % (name, n))
+            r.git("add", "-A")
+            r.git("commit", "-q", "--allow-empty", "-m", "work on " + name)
+            ref = "refs/remotes/origin/" + name
+            if origin in ("same", "behind"):
+                r.git("update-ref", ref, name if origin == "same" else name + "~1")
+            elif origin == "ahead":
+                r.git("update-ref", ref, r.git("commit-tree", name + "^{tree}", "-p", name, "-m", "a teammate's"))
+            elif origin == "pruned":
+                r.git("config", "branch.%s.remote" % name, "origin")
+                r.git("config", "branch.%s.merge" % name, "refs/heads/" + name)
+            r.git("switch", "-q", "main")
+
+        def text(name, changes=None):
+            return "".join((changes or {}).get(n, "%s %02d\n" % (name, n)) for n in range(1, 31))
+
+        def merged(r, name, ref="main", *more):
+            try:
+                got = branch_merged(r.path, "refs/heads/" + name, ref, *more)
+                return got["test"] if got["merged"] else False
+            except NotRun:
+                return "not run"
+
+        def squash(r, name, back=False):
+            r.git("merge", "-q", "--squash", name)
+            r.git("commit", "-q", "-m", "squash of " + name)
+            if back:
+                r.git("revert", "--no-edit", "HEAD")
+
+        def history(config=()):
+            r = new_repo(tmp, "settle-%d" % len(config))
+            for k, v in config:
+                r.git("config", k, v)
+            for f in ("prd.md", "ard.md", "a b.md", "old/one.md", "old/two.md"):
+                r.write(SUB + f, text(f))
+            r.commit_all("start")
+            r.git("config", "remote.origin.url", tmp)
+            r.git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+            prd = lambda n, by: {SUB + "prd.md": text("prd.md", {n: by + "\n"})}
+            branch(r, "prd/A-1-commit", prd(3, "merged by a commit"))
+            branch(r, "prd/A-1-squash", {SUB + "ard.md": text("ard.md", {5: "squashed\n"}), SUB + "new.md": "new\n"}, commits=2)
+            branch(r, "prd/A-1-one", {SUB + "single.md": "one commit\n"})
+            branch(r, "prd/A-1-rebase", {SUB + "r1.md": "r1\n", SUB + "r2.md": "r2\n"}, commits=2)
+            branch(r, "prd/A-1-undone", {SUB + "undone.md": "undone\n", SUB + "undone-2.md": "too\n"}, commits=2)
+            branch(r, "prd/A-1-content", {SUB + "c1.md": "c1\n", SUB + "c2.md": "c2\n"})
+            branch(r, "prd/A-1-mode", {SUB + "ard.md": text("ard.md", {20: "and a mode\n"})}, mode=0o755)
+            branch(r, "prd/A-1-folder", {SUB + "old/three.md": text("three.md")})
+            branch(r, "prd/A-1-both", {SUB + "a b.md": text("a b.md", {12: "in both\n"})})
+            r.write(SUB + "a b.md", text("a b.md", {12: "in both\n", 25: "and more\n"}))
+            r.commit_all("the same edit beside another")
+            branch(r, "prd/A-1-spaces", prd(17, "two words"))
+            r.write(SUB + "prd.md", text("prd.md", {17: "two  words\n"}))
+            r.commit_all("the same edit, but for a space, which git's patch ids leave out")
+            r.git("merge", "-q", "--no-ff", "-m", "merge", "prd/A-1-commit")
+            squash(r, "prd/A-1-squash"), squash(r, "prd/A-1-one")
+            r.git("cherry-pick", "main..prd/A-1-rebase")
+            squash(r, "prd/A-1-undone", back=True)
+            for f in ("c1", "c2"):  # what the branch did in one commit, in two, and one file more
+                r.write(SUB + f + ".md", f + "\n")
+                r.write(SUB + f + "-more.md", f + "\n")
+                r.commit_all("part of its content")
+            r.write(SUB + "ard.md", text("ard.md", {5: "squashed\n", 20: "and a mode\n"}))
+            os.chmod(os.path.join(r.path, SUB + "ard.md"), 0o755)
+            r.commit_all("the same change and mode")
+            branch(r, "prd/A-1-again", {SUB + "undone.md": "undone\n", SUB + "undone-2.md": "too\n"}, base="main~3", commits=2)  # cut once main had undone it
+            branch(r, "prd/A-1-stacked", {SUB + "stacked.md": "mine\n"}, base="prd/A-1-squash")
+            branch(r, "prd/A-1-edit", {SUB + "ard.md": text("ard.md", {9: "never landed\n"})}, base="prd/A-1-squash~2")
+            branch(r, "prd/A-1-also", prd(28, "beside main's own edit"), base="main~4")
+            branch(r, "prd/A-1-blank", {SUB + "ab.md": text("a b.md", {4: "x\n"})}, base="main~4")
+            branch(r, "prd/A-1-alike", {SUB + "single.md": "one commit, another text\n"}, base="main~8")
+            branch(r, "prd/A-1-added", {SUB + "mine/deep/new.md": "new\n"})
+            branch(r, "prd/A-1-gone", {SUB + "a b.md": None})
+            branch(r, "prd/A-1-empty", {})
+            branch(r, "prd/A-1-behind", {SUB + "b1.md": "1\n", SUB + "b2.md": "2\n"}, commits=2, origin="behind")
+            branch(r, "prd/A-1-ahead", {SUB + "ah.md": "1\n"}, origin="ahead")
+            branch(r, "prd/A-1-local", {SUB + "local.md": "1\n"}, origin="none")
+            branch(r, "prd/A-1-pruned", {SUB + "pruned.md": "1\n"}, origin="pruned")
+            branch(r, "prd/A-1-main-in", {SUB + "mi.md": "1\n"}, base="main~5")
+            r.git("switch", "-q", "prd/A-1-main-in")
+            r.git("merge", "-q", "--no-edit", "main~2")
+            r.git("update-ref", "refs/remotes/origin/prd/A-1-main-in", "HEAD")
+            r.git("switch", "-q", "main")
+            # it and main merged into each other, so that they share two commits none of which holds the other, main's the newer;
+            # main's merge then reverted
+            branch(r, "prd/A-1-cross", {SUB + "x1.md": "1\n", SUB + "x2.md": "2\n"}, commits=2)
+            with in_env({"GIT_COMMITTER_DATE": "@%d +0000" % (time.time() + 60)}):
+                for f in ("m1.md", "m2.md"):
+                    r.write(SUB + f, f)
+                    r.commit_all("main goes on")
+            was = r.git("rev-parse", "main")
+            r.git("merge", "-q", "--no-edit", "prd/A-1-cross")
+            r.git("switch", "-q", "prd/A-1-cross")
+            r.git("merge", "-q", "--no-edit", was)
+            r.git("update-ref", "refs/remotes/origin/prd/A-1-cross", "HEAD")
+            r.git("switch", "-q", "main")
+            r.git("revert", "--no-edit", "-m", "1", "HEAD")
+            r.write(SUB + "prd.md", text("prd.md", {3: "merged by a commit\n", 15: "main's own\n"}))
+            r.commit_all("main edits the PRD")
+            r.git("mv", SUB + "old", SUB + "moved")
+            r.write(SUB + "moved/three.md", text("three.md"))
+            r.commit_all("the folder renamed, with the branch's file in it")
+            r.git("switch", "-q", "--orphan", "prd/A-1-alone")
+            r.write("alone.md", "alone\n")
+            r.commit_all("no commit in common")
+            r.git("update-ref", "refs/remotes/origin/prd/A-1-alone", "HEAD")
+            r.git("switch", "-q", "main")
+            r.git("update-index", "--add", "--cacheinfo", "160000,%s,sub" % r.git("rev-parse", "HEAD"))
+            r.git("commit", "-q", "-m", "a submodule")
+            branch(r, "prd/A-1-sub", {SUB + "s.md": "1\n"})
+            r.git("switch", "-q", "prd/A-1-sub")
+            r.git("update-index", "--add", "--cacheinfo", "160000,%s,sub" % r.git("rev-parse", "HEAD~1"))
+            r.git("commit", "-q", "-m", "another commit of it")
+            r.git("update-ref", "refs/remotes/origin/prd/A-1-sub", "HEAD")
+            r.git("switch", "-q", "-f", "main")
+            return r
+
+        WANT = {"commit": 1, "squash": 3, "one": 2, "rebase": 2, "undone": 3, "content": 4, "mode": 2, "folder": 4, "cross": 4, "both": 4, "spaces": 2, "alone": "not run"}
+        OVER = {"stacked", "edit", "also", "blank", "alike", "added", "gone", "ahead", "local", "main-in"}
+        for config in ((("merge.directoryRenames", "true"),), (("merge.directoryRenames", "true"), ("diff.algorithm", "histogram"), ("diff.noprefix", "true"),
+                                                                ("diff.context", "1"))):
+            r = history(config)
+            label = "settle_look: %s" % ", ".join("=".join(x) for x in config)
+            names = r.git("for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/prd/").split("\n")
+            alone = {b[8:]: merged(r, b) for b in names}
+            check({b: n for b, n in alone.items() if n} == WANT, "%s: branch-merged, each asked by itself (%r)" % (label, alone))
+            over, landed = _settle_look(r.path, names, "main")
+            check(over == {"prd/A-1-" + b for b in OVER}, "%s: those it passes over (%r)" % (label, sorted(over)))
+            check({b: merged(r, "prd/A-1-" + b, "main", landed) for b in alone} == alone and list(landed.read) == [landed.oldest],
+                  "settle_landed: %s: the same answers from one read since the oldest fork (%r)" % (label[13:], list(landed.read)))
+            late = _Landed(r.path, "main", r.git("rev-parse", "main~1"))
+            check(merged(r, "prd/A-1-squash", "main", late) == 3 and len(late.read) == 1 and late.oldest not in late.read,
+                  "settle_landed: %s: a branch forked before the shared read's first commit has a read of its own" % label[13:])
+        r.git("config", "--unset", "merge.directoryRenames")
+
+        # settle_calls: the look's calls do not grow with the branches, of which each differs from the default branch otherwise
+        def calls(k):
+            q = new_repo(tmp, "settle-calls-%d" % k)
+            q.write(SUB + "prd.md", text("prd.md"))
+            q.commit_all("start")
+            for n in range(k):
+                branch(q, "prd/A-1-%d" % n, {SUB + ("prd.md" if n % 2 else "n%d.md" % n): text("prd.md", {n % 30 + 1: "%d\n" % n})})
+                q.write(SUB + "prd.md", text("prd.md", {30 - n % 30: "main's %d\n" % n}))
+                q.commit_all("main %d" % n)
+            made, real = [], sb.git
+            sb.git = lambda root, *a, **kw: (made.append(a[0]), real(root, *a, **kw))[1]
+            try:
+                over, _ = _settle_look(q.path, ["prd/A-1-%d" % n for n in range(k)], "main")
+            finally:
+                sb.git = real
+            return len(over), made
+
+        few, many = calls(4), calls(24)
+        check(few[0] == 4 and many[0] == 24 and few[1] == many[1] and len(many[1]) < 25,
+              "settle_calls: as many git calls for 24 branches as for 4 (%d, %d: %r)" % (len(few[1]), len(many[1]), many))
+
+        # settle_shallow: in a clone whose history is cut short each branch is asked by itself
+        cut = os.path.join(tmp, "settle-shallow")
+        subprocess.run(["git", "clone", "-q", "--no-local", "--depth", "1", "--no-single-branch", "file://" + r.path, cut], check=True, stderr=subprocess.DEVNULL)
+        c = Repo(cut)
+        for b in ("prd/A-1-edit", "prd/A-1-stacked"):
+            c.git("branch", "-q", b, "origin/" + b)
+        check(_settle_look(cut, ["prd/A-1-edit", "prd/A-1-stacked"], "origin/main")[0] == set()
+              and merged(c, "prd/A-1-edit", "origin/main") == "not run", "settle_shallow: no branch is passed over in a shallow clone")
+
+        # settle_start: a start prints and deletes the same whether the look was made or could not be, in one call and, its budget
+        # spent, in a call for each branch the look leaves
+        said = {}
+        for how in ("look", "none", "budget"):
+            r, env = world(tmp, "settle-start-" + how)
+            for n in range(6):
+                branch(r, "prd/B-%d-open" % n, {"specifications/PRD-B-%d-x/prd.md" % n: "%d\n" % n}, origin=("same", "none")[n % 2])
+            for n in range(2):
+                branch(r, "prd/C-%d-done" % n, {"specifications/PRD-C-%d-x/prd.md" % n: "%d\n" % n}, origin="none")
+                squash(r, "prd/C-%d-done" % n)
+            branch(r, "prd/D-1-merged", {}, origin="none")
+            r.git("merge", "-q", "prd/D-1-merged")
+            r.git("push", "-q", "origin", "main")
+            args = ("start", "--command", "/feedback", *(("--budget", "0") if how == "budget" else ()))
+            real, made = globals()["_settle_look"], []
+
+            def look(*a):
+                made.append(a[1])
+                if how == "none":
+                    raise NotRun("no look")
+                return real(*a)
+
+            if how == "budget":
+                got = [cli("--specs", r.path, *args, env=env)]
+                while (got[-1].get("next") or {}).get("run") and len(got) < 12:
+                    got.append(shell(got[-1]["next"]["run"], env))
+                printed, n = [x for g in got for x in g.get("print") or []], len(got)
+            else:
+                globals()["_settle_look"] = look
+                try:
+                    with in_env(env):
+                        got, n = start(r.path, "/feedback"), 1
+                finally:
+                    globals()["_settle_look"] = real
+                printed = got["print"]
+            left = r.git("for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/")
+            said[how] = [re.sub(r"[0-9a-f]{40}", "<tip>", x).replace(r.path, "<specs>") for x in printed[1:]], left, n
+        check(said["look"][:2] == said["none"][:2] and len(said["look"][0]) == 3 and "D-1" not in said["look"][1] and "B-5" in said["look"][1],
+              "settle_start: the same lines and branches with the look and without it (%r)" % said)
+        check(said["budget"][:2] == said["look"][:2] and said["budget"][2] > 2,
+              "settle_budget: a start whose budget is spent goes on with the next branch in another call (%r)" % (said["budget"],))
+
+    def scenarios_login(tmp):
+        """specs-repo-git §3.2's *one login question a run* (group login), against a server of this test's own that wants a login,
+        with a script for the askpass program and one for ssh, each of which writes down what it is asked: no window opens."""
+        import base64
+        import http.server
+        import threading
+        lines, state = _flow()[1], _flow()[0]
+        base = os.path.join(tmp, "login")
+        os.makedirs(base)
+        right = "Basic " + base64.b64encode(b"u:p").decode()
+
+        class Asks(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                if self.headers.get("Authorization") != right and not ("open" in self.path and (self.command == "GET" or "upload-pack" in self.path)):  # lets anybody read
+                    self.send_response(401)
+                    self.send_header("WWW-Authenticate", 'Basic realm="x"')
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                path, _, query = self.path.partition("?")
+                keep = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_TRACE", "GIT_ASKPASS"))}
+                r = subprocess.run(["git", "-c", "http.receivepack=true", "http-backend"], input=body, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=dict(
+                    keep, GIT_PROJECT_ROOT=base, GIT_HTTP_EXPORT_ALL="1", REMOTE_USER="u", PATH_INFO=path, QUERY_STRING=query, REQUEST_METHOD=self.command,
+                    CONTENT_TYPE=self.headers.get("Content-Type") or "", HTTP_CONTENT_ENCODING=self.headers.get("Content-Encoding") or "", GIT_PROTOCOL=self.headers.get("Git-Protocol") or ""))
+                head, _, body = r.stdout.partition(b"\r\n\r\n")
+                fields = [x.split(": ", 1) for x in head.decode("ascii").split("\r\n")]
+                self.send_response(next((int(v.split()[0]) for k, v in fields if k == "Status"), 200))
+                for k, v in fields:
+                    if k != "Status":
+                        self.send_header(k, v)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            do_POST = do_GET
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Asks)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+        def asked_program(name, body):
+            path = os.path.join(base, name + ".sh")
+            hook(path, 'echo "$1" >> "$ASKED"\n' + body)
+            return path
+
+        cancel, silent, wrong = (asked_program(n, b) for n, b in (("cancel", "exit 1\n"), ("silent", 'case "$1" in User*) echo u;; *) echo p;; esac\n'),
+                                                                  ("wrong", "echo no\n")))
+        ssh = asked_program("ssh", 'case "$1" in -G) exit 0;; esac\n[ "$SSH_ASKPASS_REQUIRE" = never ] || echo "ssh asks for \'" >> "$ASKED"\n'
+                                   'echo "t@h.invalid: Permission denied (publickey,password)." >&2\nexit 255\n')
+        FOLDER, SPEC = "specifications/PRD-ACME-1-shop", "specifications/PRD-ACME-1-shop/specification.md"
+
+        def lworld(name, url=None, **env):
+            r = new_repo(base, name)
+            r.write(FOLDER + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n")
+            r.commit_all("ACME-1 Add the PRD")
+            r.bare = r.path + ".git"
+            subprocess.run(["git", "clone", "-q", "--bare", r.path, r.bare], check=True)
+            r.git("remote", "add", "origin", r.bare)
+            r.git("fetch", "-q", "origin")
+            r.git("remote", "set-head", "origin", "main")
+            r.git("remote", "set-url", "origin", url or "http://127.0.0.1:%d/%s.git" % (server.server_port, name))
+            home = os.path.join(base, "home-" + name)
+            os.makedirs(home)
+            return r, dict({"HOME": home, "CLAUDE_CODE_SESSION_ID": name, "SPECS_PATH": r.path, "ASKED": os.path.join(home, "asked"),
+                            "SSH_ASKPASS": cancel, "GIT_ASKPASS": cancel}, **env)
+
+        def stored(r, user="u:p"):
+            """A login git has stored for origin, as a credential helper gives it."""
+            path = os.path.join(base, "creds-" + os.path.basename(r.path))
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("http://%s@127.0.0.1:%d\n" % (user, server.server_port))
+            r.git("config", "credential.helper", "store --file=" + shlex.quote(path))
+
+        def asked(env):
+            """How often a login was asked for since the last look: each call of git's or ssh's that put a question, once."""
+            try:
+                with open(env["ASKED"], encoding="utf-8") as fh:
+                    said = [x for x in fh.read().splitlines() if x.startswith(("Username for '", "ssh asks for '"))]
+                os.remove(env["ASKED"])
+            except FileNotFoundError:
+                said = []
+            return len(said)
+
+        def step(r, env, started, *what):
+            return cli("--specs", r.path, *what, "--command", "/specify", *(["--started", started] if started else []), env=env)
+
+        def whole(r, env, *only):
+            """A run from its start to its end, its specification handed off, or, with <only>, the calls of it so named:
+            [(what, its JSON, how often it asked)]."""
+            out, started = [], None
+            with open(os.path.join(base, "message"), "w", encoding="utf-8") as fh:
+                fh.write("a spec\n")
+            hand = ("--prefix", "spec", "--folder=" + FOLDER)
+            for what in (("start", "--key", "ACME-1"), ("ask-origin", "--prefix", "spec"), ("branch-check", "--folder=" + FOLDER, "--prefix", "spec"),
+                         ("handoff", "prepare", "--class", "gated-stopping", *hand, "--path=" + SPEC), ("handoff", "answer", "--option", "1", "--path=" + SPEC),
+                         ("handoff", "act", *hand, "--path=" + SPEC, "--message-file", os.path.join(base, "message")), ("end",)):
+                if only and what[what[0] == "handoff"] not in only:
+                    continue
+                if what[1:2] == ("prepare",):
+                    r.write(SPEC, "# spec\n")
+                if what[0] == "end":
+                    r.write("dev-workflows-feedback/2026-12-25.md", "a line\n")
+                got = step(r, env, started, *what)
+                started = started or got.get("started")
+                out.append((what[1] if what[0] == "handoff" else what[0], got, asked(env)))
+                if what[0] == "handoff" and what[1] == "act":
+                    env["RECORD"] = json.dumps(record(env, "/specify"))
+            return out
+
+        def line(n):
+            return lines.fill("origin.no-login", {lines.placeholder("origin.no-login", "<asked for"): n})
+
+        def told(steps):  # in which steps the line was printed
+            return [what for what, got, _ in steps for x in got.get("print") or [] if x.startswith("Login: ")]
+
+        def shape(steps):
+            return [(what, got.get("_rc"), n) for what, got, n in steps]
+
+        run = lambda steps, what: next(got for name, got, _ in steps if name == what)
+
+        # login_unanswered: a window somebody closes is asked for once in the whole run, and the run says so once
+        r, env = lworld("closed")
+        steps = whole(r, env)
+        kept = json.loads(env.pop("RECORD"))
+        check([n for _, _, n in steps] == [1, 0, 0, 0, 0, 0, 0] and told(steps) == ["start"] and run(steps, "start")["print"][-1] == line(0)
+              and run(steps, "start")["offline"] is True and kept["login_unanswered"] is True,
+              "login_unanswered: one question in the whole run, and the line once (%r)" % ((shape(steps), told(steps), run(steps, "start").get("print")),))
+        check(run(steps, "act").get("row") == "unreachable" and "push -u origin refs/heads/spec/ACME-1-shop" in run(steps, "act")["print"][0]
+              and all(g.get("_rc") == 0 for _, g, _ in steps), "login_unanswered: the handoff commits, and names the push to run by hand (%r)" % run(steps, "act"))
+        # login_rerun: a re-run of a run that met it asks no more; a new run asks again; a stored login works all the while
+        r, env = lworld("again")
+        first = step(r, env, None, "start", "--key", "ACME-1")
+        again = step(r, env, first["started"], "start", "--key", "ACME-1", "--rerun")
+        check((asked(env), told([("rerun", again, 0)])) == (1, []) and again["offline"] is True
+              and (record(env, "/specify") or {}).get("login_unanswered") is True, "login_rerun: a re-run asks no more, and keeps it (%r)" % again)
+        stored(r)
+        got = step(r, env, again["started"], "start", "--key", "ACME-1", "--rerun")
+        check(asked(env) == 0 and got["offline"] is False, "login_stored: a login stored since works in the same run (%r)" % got)
+        r.git("config", "--unset", "credential.helper")
+        got = step(r, dict(env, CLAUDE_CODE_SESSION_ID="another"), None, "start", "--key", "ACME-1")
+        check(asked(env) == 1 and told([("start", got, 0)]) == ["start"], "login_new_run: a new run may ask again (%r)" % got)
+        # login_end: with a start that needed none, the first push asks, unanswered, and nothing asks after it
+        r, env = lworld("later")
+        stored(r)
+        first = step(r, env, None, "start", "--key", "ACME-1")
+        r.git("config", "--unset", "credential.helper")
+        r.write("dev-workflows-feedback/2026-12-25.md", "a line\n")
+        got = step(r, env, first["started"], "end")
+        check(asked(env) == 1 and got.get("row") == "failed" and got["print"][-1] == line(0) and told([("end", got, 0)]) == ["end"],
+              "login_end: an end's first question alone, its line after the outcome's (%r)" % got)
+
+        # login_answered: where the program answers from its own login, each call asks as ever, and all is pushed; a stored
+        # login asks nothing; neither says a word or keeps anything
+        for name, env_of, stores, want in (("silent", dict(GIT_ASKPASS=silent), None, [1, 1, 0, 1, 0, 2, 2]), ("stored", {}, "u:p", [0] * 7)):
+            r, env = lworld(name, **env_of)
+            if stores:
+                stored(r, stores)
+            steps = whole(r, env)
+            check([n for _, _, n in steps] == want and told(steps) == [] and run(steps, "act").get("row") == "pushed" and run(steps, "end").get("row") == "pushed-plugin"
+                  and json.loads(env.pop("RECORD"))["login_unanswered"] is False,
+                  "login_answered: %s: as ever, and handed off (%r)" % (name, [(shape(steps), run(steps, "act").get("print"))]))
+        # login_stale: a stored login origin refuses is no question, so the first one is still to come
+        r, env = lworld("stale", GIT_ASKPASS=silent)
+        stored(r, "u:old")
+        steps = whole(r, env, "start", "prepare", "answer", "act")
+        check([n for _, _, n in steps][:2] == [0, 1] and told(steps) == [] and run(steps, "act").get("row") == "pushed",
+              "login_stale: a refused stored login shuts nothing off (%r)" % shape(steps))
+        # login_wrong: a login that was just asked for and that origin refuses counts as none
+        FEW = "start", "ask-origin", "prepare"
+        r, env = lworld("wrong", GIT_ASKPASS=wrong)
+        steps = whole(r, env, *FEW)
+        check([n for _, _, n in steps] == [1, 0, 0] and told(steps) == ["start"], "login_wrong: asked once (%r)" % shape(steps))
+        # login_ssh: ssh's refusal, and ssh is told to ask no more
+        r, env = lworld("ssh", url="ssh://h.invalid/o.git", GIT_SSH=ssh, GIT_SSH_VARIANT="ssh")
+        steps = whole(r, env, *FEW)
+        check([n for _, _, n in steps] == [1, 0, 0] and told(steps) == ["start"], "login_ssh: asked once (%r)" % shape(steps))
+        # login_no_question: no network, and a repository that is not there, shut nothing off
+        for name, url in (("network", "http://127.0.0.1:1/o.git"), ("missing", "http://127.0.0.1:%d/none.git" % server.server_port)):
+            r, env = lworld(name, url=url, GIT_ASKPASS=silent)
+            steps = whole(r, env, *FEW)
+            check(told(steps) == [] and run(steps, "start")["offline"] is True and record(env, "/specify")["login_unanswered"] is False,
+                  "login_no_question: %s: nothing is shut off (%r)" % (name, shape(steps)))
+        # login_cap: a window nobody touches, until the call's cap
+        r, env = lworld("cap", GIT_ASKPASS=asked_program("hang", "exec sleep 60\n"))
+        parsed_args = types.SimpleNamespace(cmd="start", command="/specify", started=None)
+        global CAP
+        before, was = dict(os.environ), (CAP, sb.WAITED)
+        CAP, sb.WAITED = 2, 1
+        try:
+            with in_env(env):
+                r.git("remote", "set-head", "origin", "main")
+                got = asked_once(parsed_args, lambda: start(r.path, "/specify", ["ACME-1"]))
+                inside = record(env, "/specify")
+        finally:
+            CAP, sb.WAITED = was
+        check(asked(env) == 1 and got["print"][-1] == line(1) and got["offline"] is True and inside["login_unanswered"] is True,
+              "login_cap: one question, and the line says that the run stopped waiting (%r)" % got)
+        check(dict(os.environ) == before, "login_environment: the call puts the environment back")
+
+        # login_version: what git's log tells of the login: each program asked, and that origin let this machine in
+        got = {}
+        for name, env_of, url in (("in", dict(GIT_ASKPASS=silent), None), ("out", {}, None), ("by-ssh", dict(GIT_SSH=ssh, GIT_SSH_VARIANT="ssh"), "ssh://h.invalid/o.git")):
+            r, env = lworld("v-" + name, url=url, **env_of)
+            with in_env(env):
+                ran = sb.git_bounded(r.path, 30, "ls-remote", "origin").ran
+            got[name] = (ran.logins, ran.answered)
+        check(got == {"in": ([("askpass", 0)] * 2, True), "out": ([("askpass", 1)], False), "by-ssh": ([("ssh", None)], False)}, "login_version: %r" % got)
+
+        # login_told: how a call to origin tells of it, for each way one ends
+        def ended(code, said="", logins=None, answered=False, bring=False, hooks=(), seconds=30):
+            r = subprocess.CompletedProcess(["git", "fetch"], code, b"", said.encode())
+            r.ran = None if logins is None else sb.Ran({}, [], set(), set(hooks), False, code != 0, (), set(), logins, answered)
+            return sb._without_login(r, seconds, bring)
+
+        NONE, REFUSED = "fatal: could not read Username for 'https://h.invalid': %s\n", "fatal: Authentication failed for 'https://h.invalid/o.git/'\n"
+        KEY = "git@h.invalid: Permission denied (publickey).\r\nfatal: Could not read from remote repository.\n"
+        for what, got, want in (
+                ("a call that went through", ended(0, NONE, [("askpass", 1)]), None),
+                ("no terminal", ended(128, NONE % "No such device or address", []), "none"),
+                ("questions off", ended(128, NONE % "terminal prompts disabled", None), "none"),
+                ("credential.interactive false", ended(128, "fatal: unable to get password from user\n", []), "none"),
+                ("a password", ended(128, "fatal: could not read Password for 'https://u@h.invalid': x\n", []), "none"),
+                ("a login refused, asked for", ended(128, REFUSED, [("askpass", 0), ("askpass", 0)]), "none"),
+                ("a stored one refused", ended(128, REFUSED, [("helper", 0)]), None),
+                ("one refused, git's log lost", ended(128, REFUSED, None), None),
+                ("ssh's refusal", ended(128, KEY, [("ssh", 255)]), "none"),
+                ("the same words from the server", ended(128, "remote: Permission denied (publickey).\n", [("ssh", 0)]), None),
+                ("what a hook's own git says", ended(1, KEY + NONE % "x", [("ssh", None)], answered=True, hooks=["pre-push"]), None),
+                ("a question behind the first answer", ended(128, NONE % "x", [("askpass", 1)], answered=True), "none"),
+                ("a helper that ends it", ended(128, "fatal: credential helper 'x' told us to quit\n", [("helper", 0)]), "none"),
+                ("a host key nobody confirmed", ended(128, "Host key verification failed.\r\nfatal: Could not read from remote repository.\n", [("ssh", None)]), None),
+                ("no right to push", ended(128, "remote: Permission to a/b.git denied to c.\nfatal: unable to access 'https://h.invalid/': The requested URL returned error: 403\n",
+                                           [("askpass", 0), ("askpass", 0)]), None),
+                ("an unknown host", ended(128, "ssh: Could not resolve hostname h.invalid: Name or service not known\n", [("ssh", 255)]), None),
+                ("the cap, a window open", ended(124, "", [("askpass", None)]), "cap"),
+                ("the cap, a helper waiting", ended(124, "", [("helper", None)]), "cap"),
+                ("the cap, an ssh waiting", ended(124, "", [("ssh", None)]), "cap"),
+                ("the cap, git's log lost", ended(124, ""), "cap"),
+                ("the cap, a slow transfer", ended(124, "", [("ssh", None)], answered=True), None),
+                ("the cap, a window open behind the first answer", ended(124, "", [("askpass", None)], answered=True), "cap"),
+                ("the rest of another call's cap", ended(124, "", [("askpass", None)], seconds=12), None),
+                ("the cap, the question answered", ended(124, "", [("askpass", 0), ("askpass", 0)]), None),
+                ("the cap, a dead network", ended(124, "", []), None),
+                ("the cap on what a read fetches", ended(124, "", None, bring=True), None),
+                ("a read that could fetch nothing for want of a login", ended(128, NONE % "x", None, bring=True), "none")):
+            check(got == want, "login_told: %s: %r, not %r" % (what, want, got))
+
+        # login_settings: the four settings, over a configuration the environment holds already, go to a call to origin and to
+        # what forge.py asks, and to nothing else: a commit that is signed asks for its key's passphrase as ever
+        seen = os.path.join(base, "seen")
+        tell = 'printf "%%s|%%s|%%s\\n" "$GIT_TERMINAL_PROMPT" "${GIT_ASKPASS-unset}" "$SSH_ASKPASS_REQUIRE" >> %s\n' % shlex.quote(seen)
+        hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), tell)
+        hook(os.path.join(base, "ssh-tells"), tell + "exit 255\n")
+        with in_env({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "x.y", "GIT_CONFIG_VALUE_0": "z", "GIT_ASKPASS": "mine", "GIT_SSH": os.path.join(base, "ssh-tells"),
+                     "GIT_SSH_VARIANT": "simple"}):
+            before = dict(os.environ)
+            with sb.one_question(True) as came:
+                r.git("remote", "set-url", "origin", "ssh://h.invalid/o.git")
+                sb.git_bounded(r.path, 30, "ls-remote", "origin")
+                sb.git(r.path, "commit", "-q", "--allow-empty", "-m", "x")
+                quiet = _Forge(types.SimpleNamespace(find=lambda: (os.environ["GIT_ASKPASS"], os.environ["GIT_CONFIG_COUNT"]), Stop=NotRun, WORD="w"))
+                through = quiet.find(), quiet.Stop, quiet.WORD
+            kept = subprocess.run(["git", "-C", r.path, "config", "--get-regexp", "^(x.y|credential.interactive)$"], env=sb._unasked(None), stdout=subprocess.PIPE).stdout
+            told_ = open(seen, encoding="utf-8").read().split()
+            check(told_ == ["0||never", "|mine|"] and kept == b"x.y z\ncredential.interactive false\n" and through == (("", "2"), NotRun, "w")
+                  and came == ["before"] and dict(os.environ) == before,
+                  "login_settings: off for a call to origin, and forge.py's, and as it was for a commit (%r, %r, %r)" % (told_, kept, through))
+
+        # login_after_answer: a server that lets anybody read and asks at the push itself
+        r, env = lworld("open")
+        steps = whole(r, env)
+        check([n for _, _, n in steps] == [0, 0, 0, 0, 0, 1, 0] and told(steps) == ["act"], "login_after_answer: asked once, at the push (%r)" % shape(steps))
+        # login_ask: a call that asks something itself says it above its question, since a run prints nothing else of it
+        r, env = lworld("asks")
+        stored(r)
+        first = step(r, env, None, "start", "--key", "ACME-1")
+        r.git("switch", "-q", "-c", "spec/ACME-1-shop")
+        r.write(SPEC, "# mine\n")
+        r.commit_all("a specification")
+        r.git("switch", "-q", "main")
+        r.git("config", "--unset", "credential.helper")
+        got = step(r, env, first["started"], "branch-check", "--folder=" + FOLDER, "--prefix", "spec")
+        check((got.get("ask") or {}).get("kind") == "reuse" and got["ask"]["print"][-1] == line(0) and line(0) not in got["print"] and asked(env) == 1,
+              "login_ask: the line stands above the question (%r)" % got)
+        # login_unrecorded: a call with no record of the run, a locate before the start or an end with none, asks by itself and says
+        # nothing of the run; the start then asks once for the run it opens
+        r, env = lworld("early")
+        gone_, last = (step(r, env, None, *what) for what in (("locate", "--key", "ACME-9"), ("end", "--no-preflight")))
+        check(told([("locate", gone_, 0), ("end", last, 0)]) == [] and asked(env) == 1, "login_unrecorded: a stop (%r, %r)" % (gone_, last))
+        gone_, first = (step(r, env, None, *what) for what in (("locate", "--key", "ACME-1"), ("start", "--key", "ACME-1")))
+        check((asked(env), told([("locate", gone_, 0), ("start", first, 0)])) == (2, ["start"]) and record(env, "/specify")["login_unanswered"] is True,
+              "login_unrecorded: a locate, then the start (%r, %r)" % (gone_, first))
+        # login_end_plain: an end that names no start reads its command's record
+        r.write("dev-workflows-feedback/2026-12-25.md", "a line\n")
+        got = step(r, env, None, "end")
+        check(asked(env) == 0 and got.get("row") == "failed" and told([("end", got, 0)]) == [], "login_end_plain: %r" % got)
+        # login_pushed: a push of the run's that lands takes its branch out of what origin has no longer
+        r, env = lworld("again-there", GIT_ASKPASS=silent)
+        steps = whole(r, env, "start", "prepare", "answer")
+        started = run(steps, "start")["started"]
+        MINE, OTHER = "refs/remotes/origin/spec/ACME-1-shop", "refs/remotes/origin/kb/old"
+        with in_env(env):
+            at, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/specify", started)
+            state.save(env["CLAUDE_CODE_SESSION_ID"], "/specify", dict(rec, origin_gone=["refs/heads/spec/ACME-1-shop", OTHER, MINE]), at=at)
+        got = step(r, env, started, "handoff", "act", "--prefix", "spec", "--folder=" + FOLDER, "--path=" + SPEC, "--message-file", os.path.join(base, "message"))
+        check(got.get("row") == "pushed" and record(env, "/specify")["origin_gone"] == [OTHER], "login_pushed: %r" % (record(env, "/specify"),))
+        # login_one_place: no script of the family calls origin but through _git_bounded, where the rule stands; forge.py's own
+        # probes and after-merge.py's calls are theirs
+        for name in ("specs-git.py", "specs_git_handoff.py", "specs_git_tail.py", "session-branch.py"):
+            with open(os.path.join(HERE, name), encoding="utf-8") as fh:
+                text = fh.read().split("\ndef selftest():")[0]
+            found = re.findall(r'(?<![\w.])(?:sb\.|host\.sb\.|ctx\.sb\.)?git\([\w.]+, "(?:fetch|push|ls-remote)"', text)
+            check(not found, "login_one_place: %s calls origin outside git_bounded: %r" % (name, found))
+        server.shutdown()
+
+        # login_old_record: a record an earlier version wrote, without the two fields: it may ask, and origin was not asked
+        r, env = world(tmp, "login-old")
+        seed(env, "/specify")
+        with in_env(env):
+            at = state.path("login-old", "/specify")
+            rec = json.load(open(at, encoding="utf-8"))
+            for k in ("origin_gone", "login_unanswered"):
+                del rec[k]
+            json.dump(rec, open(at, "w", encoding="utf-8"))
+        rec = record(env, "/specify")
+        check(rec["origin_gone"] is None and rec["login_unanswered"] is False, "login_old_record: not asked, and may ask (%r)" % rec)
+
     def scenarios_branch_key(tmp):
         cases = [
             ("spec/PRODUCT-1234-2fa-rollout", ["PRODUCT-1234"], "PRODUCT-1234"),
@@ -1395,6 +1948,23 @@ def selftest(groups=None):
         def untracked(r, path):
             return "?? " + path in r.git("status", "--porcelain", "--untracked-files=all")
 
+        def m_used():
+            """No initials set, and the guess comes out otherwise once others have made branches: the runs go on with the session
+            branch in use, and each file they wrote is on it."""
+            r, env = mode_world("m-used", initials=None)
+            env["GIT_USER_INITIALS"] = ""
+            names = []
+            for n, prefix in enumerate(("ig", "bk")):
+                for i in range(6 + 20 * n):
+                    r.git("update-ref", "refs/remotes/origin/%s/%d" % (prefix, i), "HEAD")
+                got = run_start(env)
+                names.append(got.get("session_branch"))
+                r.write(FEED + prefix + ".md", prefix + "\n")
+                end_of(env, "--started", got.get("started") or "")
+            held = r.git("ls-tree", "-r", "--name-only", "session/ig", "--", FEED).split("\n")
+            check(names == ["session/ig"] * 2 and held == [FEED + "bk.md", FEED + "ig.md"] and ref(r, "session/bk") is None,
+                  "m_used: the session branch in use goes on, with every file (%r, %r)" % (names, held))
+
         def overlay(r, branch=S):
             """The session paths where <branch> differs from HEAD, and whether the working tree holds <branch>'s version
             of each, or none where <branch> lacks it: specs-repo-git §8.3's overlay in place."""
@@ -1522,6 +2092,7 @@ def selftest(groups=None):
                   "a path that git writes nowhere is looked at (%r)" % (left,))
 
         m_paths()
+        m_used()
 
         def wrapped_world(name):
             """w.md tracked on main as v0 and on B as vB; session/ab holds v1, the overlay over B: git refuses B's
@@ -24740,6 +25311,7 @@ exec '%s' "$@"
                     r.git("branch", "-q", "--no-track", b, X + b)
                     r.git("push", "-q", "origin", "--delete", b)
                     r.git("update-ref", X + b, b)  # as another clone's deletion leaves it here
+                r.git("branch", "-q", "-f", "spec/closed", "spec/closed~1")  # and one this clone never brought up to it
                 r.git("switch", "-q", "kb/ahead")
                 r.write(KB, "a commit origin never had\n")
                 r.commit_all("mine")
@@ -24755,12 +25327,15 @@ exec '%s' "$@"
                     (r.git("show", X + "kb/new:" + KB, check=False) == "a teammate's"
                      and all(r.git("rev-parse", "-q", "--verify", X + b, check=False) for b in ("kb/closed", "kb/ahead", "spec/closed")),
                      r.git("for-each-ref", "--format=%(refname)")))
-                say("ask_origin_once: %s: the run's record holds what came of it" % name,
-                    ((record(env, "/harvest-decisions") or {}).get("origin_asked") == "answered",
-                     repr((record(env, "/harvest-decisions") or {}).get("origin_asked"))))
+                rec = record(env, "/harvest-decisions") or {}
+                say("ask_origin_once: %s: the run's record holds what came of it" % name, (rec.get("origin_asked") == "answered", repr(rec.get("origin_asked"))))
+                say("ask_origin_record: %s: the record holds the refs gone of every prefix" % name,
+                    (rec.get("origin_gone") == ["refs/heads/kb/closed", "refs/heads/spec/closed", X + "kb/ahead", X + "kb/closed", X + "spec/closed"], repr(rec.get("origin_gone"))))
             seed(env, "/harvest-decisions", keys=[], default="main", default_ref="origin/main", remote="origin", offline=True)
             got = ask(env, "--started", (record(env, "/harvest-decisions") or {}).get("started"))
             say("ask_origin_unasked: a run whose start could not fetch asks nothing", (says(got, printed=[unasked(0)]), repr(got)))
+            say("ask_origin_record: not asked is null, never an empty list", ("origin_gone" in (record(env, "/harvest-decisions") or {})
+                and record(env, "/harvest-decisions")["origin_gone"] is None, repr(record(env, "/harvest-decisions"))))
             got = ask(env, "--misrooted-stdin", stdin=b"a notice\n")
             say("ask_origin_unasked: under misrooted nothing is asked", (says(got, printed=[unasked(3)]), repr(got)))
             if not root_user:
@@ -24778,10 +25353,13 @@ exec '%s' "$@"
             say("ask_origin_unfetched: a branch origin has and this clone cannot fetch is named, and what origin said still counts",
                 (says(got, ["refs/heads/kb/closed", X + "kb/ahead", X + "kb/closed"], [lines.fill(
                     PT.get("loc.scan.unfetched", "-"), {"<branch list>": "kb/lost"})]), repr(got)))
+            seed(env, "/harvest-decisions", keys=[], default="main", default_ref="origin/main", remote="origin", origin_gone=[X + "kb/closed"])
             os.rename(real, real + ".gone")
-            got = ask(env)
+            got = ask(env, "--started", (record(env, "/harvest-decisions") or {}).get("started"))
             say("ask_origin_unasked: origin does not answer: nothing is gone, and the line says so",
                 (says(got, printed=[unasked(1)]), repr(got)))
+            say("ask_origin_record: a question that got no answer leaves null, whatever an earlier one found",
+                (record(env, "/harvest-decisions")["origin_gone"] is None, repr(record(env, "/harvest-decisions")["origin_gone"])))
             # a clone that records no default branch: one with no record of a start asks origin for it, and one whose start
             # asked in vain goes by that
             r, env = lworld("ask-default")
@@ -29041,6 +29619,8 @@ exit 3
             r.git("remote", "set-url", "origin", url)
             seed(env, "/create-prd", keys=["ACME-1"])
             env = dict(env, GIT_TERMINAL_PROMPT="0")
+            if url.startswith("https:"):  # a read of origin's fails here, as one that cannot be reached, and asks no server
+                env["GIT_ALLOW_PROTOCOL"] = "file"
             s = (record(env, "/create-prd") or {}).get("started")
             consent(env, s, cls, noted)
             return r, env, s
@@ -38735,7 +39315,7 @@ exit 3
               "s_ci_runs_all: CI runs the whole selftest, with no --group (%r)" % runs)
 
     # The groups, in run order: --selftest --group <name> runs only the named ones, still in this order.
-    GROUPS = (("status", scenarios_status), ("branch_merged", scenarios_branch_merged),
+    GROUPS = (("status", scenarios_status), ("branch_merged", scenarios_branch_merged), ("settle", scenarios_settle), ("login", scenarios_login),
               ("branch_key", scenarios_branch_key), ("push_scope", scenarios_push_scope),
               ("owner_repo", scenarios_owner_repo), ("handoff", scenarios_handoff), ("mode", scenarios_mode),
               ("state", scenarios_state),
