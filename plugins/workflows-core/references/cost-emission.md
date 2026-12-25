@@ -911,7 +911,7 @@ defect:
   `/exit` followed by `/resume`, `/compact` and their like set or show something of the
   session and ask the model for nothing, so one typed during a grill leaves the grill's
   segment whole. The script holds the list by name (`NON_CUTTING_BUILTINS`); every other
-  built-in cuts, `/init` and `/review` among them, since it can put the model to work of its own.
+  built-in cuts, `/init` and `/review` among them, since one the list does not name may put the model to work of its own.
 - **Matched by name, never by position.** See §13.3.
 - **Both invocation shapes are read, because only one leaves an envelope.** The
   envelope above is emitted when the user **types** the slash command. When the model

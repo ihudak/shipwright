@@ -328,15 +328,18 @@ def load_namespace_map(path):
 # well-formed envelope cuts" by itself -- the exceptions are named here rather
 # than inferred from shape. Bare-vs-namespaced is explicitly NOT the test: a
 # bare `/upgrade` built-in DOES cut (see command_envelope), as does every
-# built-in not named here -- `/review`, `/init` or one a later Claude Code adds
-# can put the model to work of its own, and a cut too many costs a claim part of
-# its spend, where a cut too few hands it another command's.
+# built-in not named here -- one the list does not name, `/init`, `/review` or
+# what a later Claude Code adds, may put the model to work of its own, and a cut
+# too many costs a claim part of its spend, where a cut too few hands it another
+# command's.
 # A held set, tested by membership, not parsed -- the same discipline every
 # other name test in this file uses.
 NON_CUTTING_BUILTINS = frozenset({
-    "compact", "config", "context", "cost", "effort", "exit", "fast", "login",
-    "logout", "mcp", "model", "permissions", "plugin", "reload-plugins",
-    "resume", "status", "usage"})
+    "add-dir", "autocompact", "color", "compact", "config", "context", "copy",
+    "cost", "effort", "exit", "export", "fast", "help", "hooks", "login",
+    "logout", "mcp", "memory", "model", "permissions", "plugin",
+    "reload-plugins", "remote-control", "rename", "resume", "status", "theme",
+    "usage"})
 
 
 def _skill_invocation(obj, ns_map):
@@ -1719,7 +1722,7 @@ def _selftest_body(tmp):
                         _st_plugin_cmd("2026-09-01T10:04:00.000Z", "/dev-workflows:implement"),
                         _st_asst("2026-09-01T10:04:30.000Z", 7000))
     got = _split(_controls(_typed))
-    check(got == ([51000], 7300) and {"model", "effort", "context", "login", "plugin", "exit", "resume"} <= NON_CUTTING_BUILTINS,
+    check(got == ([51000], 7300) and {"model", "effort", "context", "login", "plugin", "exit", "resume", "rename", "help", "autocompact"} <= NON_CUTTING_BUILTINS,
           "/model, /effort, /login, /exit and their like leave a grill's segment whole, and "
           "/init ends it (got %r)" % (got,))
 
