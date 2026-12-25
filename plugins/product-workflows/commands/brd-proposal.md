@@ -1643,8 +1643,8 @@ taken over from the prior revision apart, or that none was found; peak concurren
 found nothing in disagreement on its last run, and each figure it had put right before; every
 inclusion taken against the walk's recommendation, each slice kept though no requirement of it counts
 as priced, and every note a line carries; **what the
-container-level defect sweep found** — every candidate confirmed and every one rejected, those taken
-over from the prior revision apart, or that it found nothing, which is the ordinary outcome; **the seven coverage counts**, each row counted *not
+container-level defect sweep found** — every candidate confirmed and every one rejected, and, listed
+separately, those taken over from the prior revision, or that it found nothing, which is the ordinary outcome; **the seven coverage counts**, each row counted *not
 priced* with its reason, each row the script left open and how it was settled, each slice whose notes
 could not all be told, and each row whose slice's ledger and PRD disagree; every slice left out,
 with what it needs first — for one that has not landed, the merge of its split; whether the resolved

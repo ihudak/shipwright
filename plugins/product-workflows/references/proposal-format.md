@@ -499,18 +499,21 @@ source is identical downstream — same package, same exclusion from the lever t
 
 `[CG#n]` stands for the finding's own id, and `<its place>` is the `file:line`, or the screen, it
 records. The customer reads the line and *Reject* gives no reason, so it holds true whichever of the
-three was meant: `<what it is about>` names what the code or the screen does there, and never says or
-hints that it is wrong, whose fault or whose work it is, that it was or will be repaired, or why no work
-is priced.
+three was meant. `<what it is about>` names the behaviour as a subject and never states it — `what the
+export writes for an empty list`, not `the export writes an empty file` — since code repaired since then
+no longer does what the finding says. It never says or hints that something is wrong there, whose fault
+or whose work it is, that it was or will be repaired, or why no work is priced.
 
 **A re-run takes the line over from the anchor (§2) and does not ask again**, while the finding stands
 under the same id at the same place and reads as it did: the file that holds it is the version the
-anchor's record names (§15.2), or its entry there is, word for word, the one in that version, which
+anchor's record names (§15.2), or its entry there is, word for word, its `consumed_by` aside, the one in that version, which
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" cat-file blob "<id>" 2>/dev/null`
 prints. Where the entry differs, or that version cannot be read, the run asks again, and so it does
 about each under `--redo`. The line of a finding that is gone, or that is no candidate any more, goes
 with it. One confirmed at a later run is a package like any other, and its hours are a re-estimate
-(§12), since the line said what that revision priced and no more.
+(§12), since the line said what that revision priced and no more. One the anchor priced and the operator
+rejects now takes the line too, and its package is marked `Withdrawn` (§4.1), its cause `<the vendor> no
+longer proposes this work`; the question names that package.
 
 **A defect-remediation package never renders into the scope-lever table or the priced-options table.**
 Where it cannot fit the delivery window, that is disclosed as a schedule fact, not tendered as an
@@ -726,6 +729,8 @@ diffing against the anchor, under `--redo` too.
   its band, and a total that moves by such alone, or because it was rounded from the exact sum and not
   added from the figures as printed, are one row together: a re-estimate whose cause is *rounding*,
   giving each figure before and after and saying that no hours changed;
+- **a *Looked at* line (§7) that is new or gone**, no figure with it: all of them are one row, after the
+  figures, and neither of the two;
 - **a change of form or of wording alone**, no figure and no statement with it, is one row at the end,
   `The tables were brought into a fixed form and some sentences reworded; no figure and no statement changed by it.`,
   and neither of the two.

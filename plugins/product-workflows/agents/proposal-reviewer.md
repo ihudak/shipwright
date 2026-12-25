@@ -192,11 +192,13 @@ fixes, and check every row of section 18 against that set by `[WP#n]`. A defect-
 appearing there is a **BLOCKER** — §7 states this is never a scope lever, and a customer offered one
 is being asked to authorise deferring a defect the vendor's own policy has already answered.
 
-**A finding named in a line of section 5 that opens `Looked at, with no work of its own priced for it:`
-(§7) is one the operator ruled out as a defect to repair here**: that it has no package is no finding, whatever
-the record says of it. The line itself takes §7's form, and one that says or hints that the point is
-wrong, whose fault or whose work it is, that it was or will be repaired, or why no work is priced, is a
-**MAJOR**: the operator gave no reason, so the customer would be told something nobody decided.
+**A `[CG#n]`, `[DG#n]` or `[SR#n]` named in a line of section 5 that opens `Looked at, with no work of its
+own priced for it:` (§7) is one the operator ruled out as a defect to repair here**: that it has no
+package is no finding, whatever the record says of it. The line itself takes §7's form, and one that
+states what the code does there, or says or hints that something is wrong, whose fault or whose work it
+is, that it was or will be repaired, or why no work is priced, is a **MAJOR**: the operator gave no
+reason, so the customer would be told something nobody decided. A `[CDF#n]` in such a line is a
+**BLOCKER**: §7 packages it, and nobody is asked.
 
 ## 5. Money
 

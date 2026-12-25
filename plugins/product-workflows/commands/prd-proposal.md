@@ -789,8 +789,8 @@ what can be built, tested and accepted independently.
    priced-options table (§7). Where it cannot fit the delivery window, that is disclosed in §4's
    section 11 as a schedule fact, not tendered as an option.
 
-Report the `[WP#n]` set, each with its seam, and name every defect candidate the operator rejected, those
-taken over from the anchor apart — a rejection is a decision, and a reader of the final report is
+Report the `[WP#n]` set, each with its seam, and name every defect candidate the operator rejected and,
+listed separately, those taken over from the anchor — a rejection is a decision, and a reader of the final report is
 entitled to see which ones were taken.
 
 ---
@@ -1426,7 +1426,7 @@ which QA sizing basis was used (authored test-case count, or a stated ratio);
 every package whose hours the operator set, in this run or an earlier one, from what to what and why, or that the hours were used as shown;
 that `figures` found nothing in disagreement on its last run, and each figure the run put right on an
 earlier one; every defect candidate
-confirmed and every one rejected, by source, those taken over from the prior revision apart; whether a naive baseline was computed (it always is) and
+confirmed and every one rejected, by source, and, listed separately, those taken over from the prior revision; whether a naive baseline was computed (it always is) and
 what it came to; every live requirement section 20 names as not priced, with its reason, and each the operator had priced, with its hours and package; **whether a rationale brief was rendered and, when it was not, which of the two
 reasons applied** — the tier, or `--no-brief` — and, where a prior brief is left standing beside a
 newly written proposal, that it describes an earlier proposal and not this one; whether this run was
