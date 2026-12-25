@@ -1005,6 +1005,13 @@ before a docs repository is resolved, and `/docs-workflows:document` for a direc
    nothing where none is left. Never over the commit's whole list: a path the
    commit deleted is in neither `HEAD` nor the index, and one pathspec that
    matches nothing fails the whole `restore`, which then restores nothing.
+   **Where `specs-git.py` makes it, what somebody stages meanwhile stays.** The
+   two lists are read after the commit, so a `git add` made since would be on
+   both. The script takes an entry for the commit's leftover only where the
+   commit carries that path otherwise than the index held it as the commit
+   began. It brings those entries over, as step 1's here form does its own,
+   with one `read-tree -m -i`, which changes an entry only while the index
+   still holds what the script read; one that has changed is left as it is.
 
    Nothing in this commit-and-restore form is particular to the specs
    repository: `phase-handoff.md` §2.4 runs it against its own, and the

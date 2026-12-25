@@ -5344,6 +5344,70 @@
     "fails": "mw_redact_undo:"
   },
   {
+    "id": "mw_staged_ours",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if held == handed or p in named and new != handed and not _copy_is(root, p, held and held[1]):",
+    "new": "        if True:",
+    "fails": "mw_staged_handoff: staged right after the commit:"
+  },
+  {
+    "id": "mw_staged_file",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if held == handed or p in named and new != handed and not _copy_is(root, p, held and held[1]):",
+    "new": "        if held == handed or p in named and new != handed:",
+    "fails": "mw_staged_handoff: staged right after a commit whose hook changes that file:"
+  },
+  {
+    "id": "mw_staged_written_on",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if held == handed or p in named and new != handed and not _copy_is(root, p, held and held[1]):",
+    "new": "        if held == handed:",
+    "fails": "mw_staged_handoff: written on before git takes it, and a hook changes it:"
+  },
+  {
+    "id": "mw_staged_before",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if p not in now or p in before and p not in named:",
+    "new": "        if p not in now:",
+    "fails": "mw_staged_handoff: staged beforehand, a file the hook takes along:"
+  },
+  {
+    "id": "mw_staged_kept",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if still == held:",
+    "new": "        if True:",
+    "fails": "mw_staged_handoff: staged between the look and the restore:"
+  },
+  {
+    "id": "mw_staged_other",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if still == held:",
+    "new": "        if False:",
+    "fails": "mw_staged_handoff: another path left unmerged:"
+  },
+  {
+    "id": "mw_staged_name",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        still = {p: now[p] for p, e in held.items() if now[p] == e or e is None and now[p][1] in EMPTY}",
+    "new": "        still = {p: now[p] for p, e in held.items() if now[p] == e}",
+    "fails": "mw_staged_handoff: a name without its content"
+  },
+  {
+    "id": "mw_staged_here",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "if before[p] == sb.blob(root, entry[\"old\"], p) and (now[p] and now[p][1]) == before[p]})",
+    "new": "if before[p] == sb.blob(root, entry[\"old\"], p)})",
+    "fails": "mw_staged_here: staged since the move:"
+  },
+  {
     "id": "mw_followups",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
@@ -7467,8 +7531,8 @@
     "id": "paths_look",
     "group": "mode",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if ordinary(p):",
-    "new": "        if True:",
+    "old": "    both = {p: two for p, two in both_sides(git(root, \"diff-tree\", \"-r\", *RAW, a, b)).items() if ordinary(p)}",
+    "new": "    both = both_sides(git(root, \"diff-tree\", \"-r\", *RAW, a, b))",
     "fails": "m_paths_look:"
   },
   {

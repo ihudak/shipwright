@@ -38911,6 +38911,100 @@ exit 3
                       "lost, or back; or nobody saved it, and it is not as HEAD has it (%r: %r, %r)" % (step, holds(r, "s.md"), said))
         case("mw_redact_undo", redact_undo)
 
+        def staged():
+            """The index brought into step with a commit that a hook changed: what somebody stages since stays, and the rest comes."""
+            CHANGES, ADDS = "echo hook >> %s; git add %s\n" % (COST, COST), "echo n > n.md; git add n.md\n"
+            AFTER = lambda a, k: a[1] == "commit"  # noqa: E731
+            AHEAD = lambda a, k: a[1:3] == ("restore", "--staged") or a[1:4] == ("read-tree", "-m", "-i")  # noqa: E731
+
+            def stage(r, rel, text=MINE):
+                save(r, rel, text)
+                r.git("add", "-f", "--", rel)
+
+            def unmerged(r):
+                b = r.git("rev-parse", ":b.md")
+                subprocess.run(["git", "-C", r.path, "update-index", "-z", "--index-info"], check=True, input=(
+                    "0 %s\tb.md\0" % sb.ZERO + "".join("100644 %s %d\tb.md\0" % (b, n) for n in (1, 2, 3))).encode())
+
+            def both(r):  # the file, and one the hook brought: the first is staged ahead of the first try, the other before the next
+                stage(r, "n.md" if r.git("show", ":" + COST) == "somebody's" else COST)
+
+            def in_index(r):
+                """{path: the text the index holds, None for none, "unmerged"} where that is not HEAD's."""
+                held = {x.partition("\t")[2]: x.split()[2] for x in r.git("ls-files", "-s").split("\n")}
+                return {p: "unmerged" if held.get(p, "0") != "0" else r.git("show", ":" + p) + "\n" if p in held else None
+                        for p in r.git("diff", "--cached", "--name-only", "--no-renames").split("\n") if p}
+            ROWS = (  # what happens, the hook, (what somebody does, when, before that call or after it, how often), the index then where it is not HEAD's
+                ("nobody stages, and no hook runs", "", None, {}),
+                ("nobody stages, and a hook changes the file", CHANGES, None, {}),
+                ("nobody stages, and a hook adds one", ADDS, None, {}),
+                ("nobody stages, and a hook removes one", "git rm -q b.md\n", None, {}),
+                ("nobody stages, and a hook makes a folder of a file", "rm b.md; mkdir b.md; echo x > b.md/x; git add -A b.md\n", None, {}),
+                ("nobody stages, and a hook makes a file of a folder", "rm -r s; echo x > s; git add -A s\n", None, {}),
+                ("staged right after the commit", "", (lambda r: stage(r, COST), AFTER, False, 1), {COST: MINE}),
+                ("staged right after a commit whose hook changes that file", CHANGES, (lambda r: stage(r, COST), AFTER, False, 1), {COST: MINE}),
+                ("staged right after a commit whose hook adds another", ADDS, (lambda r: stage(r, COST), AFTER, False, 1), {COST: MINE}),
+                ("the file a hook added, staged right after", ADDS, (lambda r: stage(r, "n.md"), AFTER, False, 1), {"n.md": MINE}),
+                ("taken out of the index right after", "", (lambda r: r.git("rm", "-q", "--cached", COST), AFTER, False, 1), {COST: None}),
+                ("staged between the look and the restore", CHANGES, (lambda r: stage(r, COST), AHEAD, True, 1), {COST: MINE}),
+                ("the file a hook added, staged between the look and the restore", ADDS + CHANGES, (lambda r: stage(r, "n.md"), AHEAD, True, 1), {"n.md": MINE}),
+                ("one staged ahead of each try", ADDS + CHANGES, (both, AHEAD, True, 2), {COST: MINE, "n.md": MINE}),
+                ("staged beforehand, a file the hook takes along", "echo hook >> b.md; git add b.md\n", (lambda r: stage(r, "b.md"), lambda a, k: a[1] == "diff", True, 1), {"b.md": MINE}),
+                ("written on before git takes it", "", (lambda r: save(r, COST), AFTER, True, 1), {}),
+                ("written on before git takes it, and a hook changes it", CHANGES, (lambda r: save(r, COST), AFTER, True, 1), {}),
+                ("a name without its content (git add -N), a file the hook adds", ADDS, (
+                    lambda r: (r.write("n.md", "mine\n"), r.git("add", "-N", "n.md")), lambda a, k: a[1] == "diff", True, 1), {}),
+                ("another path left unmerged", CHANGES, (unmerged, AHEAD, True, 1), {"b.md": "unmerged"}))
+            for how in ("handoff", "session"):
+                for what, body, act, want in ROWS:
+                    r = repo({COST: "one\n", "b.md": "b\n", "s/c.md": "c\n"})
+                    if body:
+                        hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), body)
+                    r.write(COST, "two\n")
+                    if how == "handoff":
+                        r.git("add", COST)
+                    message = os.path.join(base, "message")
+                    with open(message, "w", encoding="utf-8") as fh:
+                        fh.write("m\n")
+                    call = (lambda: handoff_commit(r.path, [COST], message)) if how == "handoff" else (lambda: commit_session_files(r.path, "m"))
+                    step, when, before, times = act or (None, None, False, 0)
+                    try:
+                        with between(sb, "git", lambda: step(r), when, before, times) if act else contextlib.nullcontext():
+                            got, said = asked(call)
+                    except AssertionError as e:  # not tried again
+                        got, said = None, str(e)
+                    check(got is not None and got["status"] == "committed" and in_index(r) == want, "mw_staged_%s: %s: what somebody staged is lost, or "
+                          "the index is not in step with the commit (%r, %r, %r)" % (how, what, in_index(r), got, said))
+            r = repo({COST: "one\n", "b.md": "b\n"})
+            r.git("update-index", "--skip-worktree", "b.md")
+            hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), "git update-index --add --cacheinfo 100644,$(echo z | git hash-object -w --stdin),b.md\n")
+            r.write(COST, "two\n")
+            commit_session_files(r.path, "m")
+            check(in_index(r) == {} and r.git("ls-files", "-v", "b.md") == "S b.md", "mw_staged_mark: a file's skip-worktree mark is gone (%r, %r)" % (
+                in_index(r), r.git("ls-files", "-v", "b.md")))
+        case("mw_staged", staged)
+
+        def staged_here():
+            """The same at the here form's last step, whose commit moves the branch alone."""
+            for what, act, when, want in (("nobody stages", None, None, {}), ("staged since the move", 1, "at once", {COST: MINE}),
+                                          ("staged between the look and the restore", 1, "late", {COST: MINE})):
+                r = repo({COST: "one\n"})
+                old, before = head(r), _index_blobs(r.path, [COST, "n.md"])
+                line = ["100644 %s\t%s" % (sb.text(sb.git(r.path, "hash-object", "-w", "--stdin", data=text)), rel) for rel, text in ((COST, b"two\n"), ("n.md", b"n\n"))]
+                r.git("update-ref", "refs/heads/main", sb.commit_tree(r.path, sb.tree_with(r.path, old, line), [old], "on"))
+
+                def stage():
+                    save(r, COST)
+                    r.git("add", COST)
+                if when == "at once":
+                    stage()
+                with between(sb, "git", stage, lambda a, k: a[1:3] == ("restore", "--staged") or a[1:4] == ("read-tree", "-m", "-i"), before=True) \
+                        if when == "late" else contextlib.nullcontext():
+                    _restore_index(r.path, {"old": old, "index_before": before})
+                index = {p: r.git("show", ":" + p) + "\n" for p in r.git("diff", "--cached", "--name-only").split()}
+                check(index == want, "mw_staged_here: %s: what somebody staged is lost, or the index does not follow the branch (%r)" % (what, index))
+        case("mw_staged_here", staged_here)
+
         tail = _load_module("specs_git_tail")
 
         def member(r, env, call, data):

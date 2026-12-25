@@ -629,30 +629,77 @@ def handoff_commit(root, declared, message_file):
     that git still lists as staged -- each declared path equal, whole, to a path the index lists as staged, so a declared directory matches
     nothing under it and a path outside the repository reaches no command, save one the working tree holds as a folder
     (_folder), whose staged removal the files under it carry -- committed by :(literal) pathspec with the
-    message read from <message_file> (-F), then the index restore specs-repo-git §4 step 4 gives: the paths the commit
-    carries whose index entry differs from the new HEAD, less a change somebody else had staged that the commit's
-    pathspecs do not name. status: committed, nothing, or failed with git's or the hook's first line."""
+    message read from <message_file> (-F), then the index restore specs-repo-git §4 step 4 gives (_after_commit).
+    status: committed, nothing, or failed with git's or the hook's first line."""
     if not declared:
         raise NotRun("usage: handoff-commit needs at least one --path or --paths-from entry")
     if not os.path.isfile(message_file):
         raise NotRun("usage: --message-file names no file: %s" % message_file)
     out = {"status": "nothing", "sha": None, "paths": [], "hook_paths": [], "error": None}
-    before = sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames"))
-    staged_now = set(before)
-    listed = [p for p in declared if p in staged_now and not _folder(root, p)]
+    before = sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW))
+    listed = [p for p in declared if p in before and not _folder(root, p)]
     if not listed:
         return out
     r = sb.git(root, "commit", "-q", "-F", message_file, "--", *_literal(listed), check=False)
     if r.returncode != 0:
         return dict(out, status="failed", error=_first_line(r))
+    return dict(out, status="committed", **_after_commit(root, listed, before))
+
+
+def _after_commit(root, listed, before):
+    """What git has just committed of <listed>, its pathspecs: {sha, paths, those of them a hook put there}; and the index
+    brought into step with it (_into_step). <before> is sb.both_sides of what was staged ahead of it.
+    git makes such a commit in an index of its own, which is the one a hook changes, and holds the real index's lock until
+    it is done; the real one then has, of each of <listed>, what the working copy held as git began, and of every other path
+    what it had. So an entry that is not the new HEAD's is the commit's own leftover only where a hook, or a filter that never
+    makes the same version twice, made the commit carry something else than was handed to it, and where the entry is still
+    what was handed over. Any other is somebody's, staged since, by a post-commit hook say, and stays; so does what somebody
+    had staged before at a path that <listed> does not name.
+    One case is not told by that: a file written on after it was staged and before git took it, in a commit that a hook
+    changed there too, leaves an entry nobody has seen. It is taken for the leftover, unless the file holds that very
+    version now, as after a git add."""
     sha = sb.text(sb.git(root, "rev-parse", "HEAD"))
-    carried = _commit_paths(root, "HEAD")
-    differ = set(sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames")))
-    theirs = set(before) - set(listed)
-    back = [p for p in carried if p in differ and p not in theirs]
-    if back:
-        sb.git(root, "restore", "--staged", "--", *_literal(back))
-    return dict(out, status="committed", sha=sha, paths=carried, hook_paths=[p for p in carried if p not in set(listed)])
+    made = sb.both_sides(sb.git(root, "diff-tree", "--no-commit-id", "-r", "--root", *sb.RAW, sha))
+    now, named, left = sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW)), set(listed), {}
+    for p, (was, new) in made.items():
+        if p not in now or p in before and p not in named:
+            continue
+        handed, held = before[p][1] if p in before else was, now[p][1]
+        if held == handed or p in named and new != handed and not _copy_is(root, p, held and held[1]):
+            left[p] = held
+    _into_step(root, left)
+    return {"sha": sha, "paths": list(made), "hook_paths": [p for p in made if p not in named]}
+
+
+# The object id of an empty file, by SHA-1 and by SHA-256, which `ls-files -s` shows for an entry of git add -N, one that
+# holds the name alone.
+EMPTY = ("e69de29bb2d1d6434b8b29ae775ad8c2e48c5391", "473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813")
+
+
+def _into_step(root, held):
+    """The index entries at the paths of <held>, {path: (mode, object id) as read there, None for none}, brought to HEAD's as
+    `restore --staged` brings them, but each only while the index still holds what was read: whatever somebody stages
+    meanwhile stays. One read-tree does it, from the tree that has those entries to HEAD's: it takes the index's lock before
+    it reads the index, leaves every entry in which the two trees agree, and writes nothing where one of the others is
+    neither tree's. Then what has changed is left out and the rest tried again, sb.TRIES times in all, and after that left
+    as it is. Where nothing has changed git refused for another reason, for an unmerged path or a tree that a partial clone
+    lacks, say, and `restore --staged` does it. A skip-worktree mark stays, which that would take off."""
+    for _ in range(sb.TRIES):
+        if not held:
+            return
+        try:
+            head = _tree(root, "HEAD")
+            read = sb.tree_with(root, head, ["%s %s\t%s" % (*(e or ("0", sb.ZERO)), p) for p, e in held.items()])
+            if sb.git(root, "read-tree", "-m", "-i", read, head, check=False).returncode == 0:
+                return
+        except NotRun:
+            pass
+        now = _index_entries(root, held)
+        still = {p: now[p] for p, e in held.items() if now[p] == e or e is None and now[p][1] in EMPTY}
+        if still == held:
+            sb.git(root, "restore", "--staged", "--", *_literal(held))
+            return
+        held = still
 
 
 def handoff_diff(root, declared, base, fork=False):
@@ -1948,7 +1995,8 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
     takes a path whose removal is already staged as nothing to do, where add -A refused it, and stages a folder become
     a file and a file become a folder, then commit, by pathspec,
     those git still lists as staged, and bring the index back in step with the new HEAD where a pre-commit hook
-    changed what the commit carries, leaving a change somebody else had staged as they staged it. locked where
+    changed what the commit carries, leaving a change somebody else staged, before it or since, as they staged it
+    (_after_commit). locked where
     index.lock exists, tested before staging; failed where git or a hook refuses (error: the first line of git's error
     or the hook's output). paths: what the commit carries; hook_paths: those of them its pathspecs did not name.
     in-progress, naming the marker or unmerged path as error, where a rebase, merge, cherry-pick or revert, or an
@@ -1980,7 +2028,7 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
                                             *_literal(paths))) if not _folder(root, p)]
     if not listed:
         return out
-    before = sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames"))
+    before = sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW))
     if on_staged:
         index = {}
         for entry in sb.nul_list(sb.git(root, "ls-files", "-s", "-z", "--", *_literal(listed))):
@@ -1990,14 +2038,7 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
     r = sb.git(root, "commit", "-q", "-m", message, "--", *_literal(listed), check=False)
     if r.returncode != 0:
         return dict(out, status="failed", error=_first_line(r))
-    sha = sb.text(sb.git(root, "rev-parse", "HEAD"))
-    carried = _commit_paths(root, "HEAD")
-    differ = set(sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames")))
-    theirs = set(before) - set(listed)
-    restore = [p for p in carried if p in differ and p not in theirs]
-    if restore:
-        sb.git(root, "restore", "--staged", "--", *_literal(restore))
-    return dict(out, status="committed", sha=sha, paths=carried, hook_paths=[p for p in carried if p not in set(listed)])
+    return dict(out, status="committed", **_after_commit(root, listed, before))
 
 
 def push_check(root, branch, default, session_branch=None, measure=None, default_ref=None):
@@ -6512,28 +6553,30 @@ def _on(root, branch):
     return head == ("refs/heads/" + branch).encode("utf-8", "surrogateescape")
 
 
-def _index_blobs(root, paths):
-    """path -> the blob the index holds for it at stage 0, None where it holds none."""
+def _index_entries(root, paths):
+    """path -> (mode, object id) as the index holds it at stage 0, None where it holds none."""
     out = dict.fromkeys(paths)
     if paths:
         for rec in sb.nul_list(sb.git(root, "ls-files", "-s", "-z", "--", *_literal(paths))):
             meta, _, p = rec.partition("\t")
             fields = meta.split()
             if len(fields) == 3 and fields[2] == "0" and p in out:
-                out[p] = fields[1]
+                out[p] = (fields[0], fields[1])
     return out
 
 
+def _index_blobs(root, paths):
+    """path -> the blob the index holds for it at stage 0, None where it holds none."""
+    return {p: e and e[1] for p, e in _index_entries(root, paths).items()}
+
+
 def _restore_index(root, entry):
-    """The here form's last step: `restore --staged` over each path the move's tip carries whose index entry before
+    """The here form's last step: over each path the move's tip carries whose index entry before
     the move was the old tip's (both absent counting as equal) and still is -- one staged since is the user's, and
-    stays -- so the index follows HEAD there. The paths restored."""
+    stays -- the index follows HEAD (_into_step)."""
     before = entry.get("index_before") or {}
-    now = _index_blobs(root, sorted(before))
-    paths = [p for p in sorted(before) if before[p] == sb.blob(root, entry["old"], p) and now[p] == before[p]]
-    if paths:
-        sb.git(root, "restore", "--staged", "--", *_literal(paths))
-    return paths
+    now = _index_entries(root, sorted(before))
+    _into_step(root, {p: now[p] for p in sorted(before) if before[p] == sb.blob(root, entry["old"], p) and (now[p] and now[p][1]) == before[p]})
 
 
 def _here_move(root, e, in_record, register_rebuild, on_move, own=True):

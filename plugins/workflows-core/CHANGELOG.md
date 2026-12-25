@@ -18,6 +18,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **Session files of a branch a run stays on.** Once its change is on the default branch, a run takes it out of your checkout. A file you save at that moment stays.
 - **Where `origin` has moved on, and a run puts its own commits on top**, it carries your checkout along. A file that your repository ignores, made in that moment at a place the new state needs, was written over or removed. Now nothing moves, and the line names the file. Where the run has to take the move back, such a file stays too: the message names it, and says that your files and git's index are still at the new state, as it did already for a file that git does not ignore.
 - **A session file or a docs profile whose recorded address is rid of a password** keeps a line you add meanwhile. So does a file that is put back as it was.
+- **What you stage right after a run's commit stays staged.** A commit hook of your repository can change what a commit carries, and a run then brings git's index into step with it. A file of that commit which you had just added with `git add` was unstaged by this, also where no hook had run; the file itself kept what you wrote. This is so for session files and for a document that is handed off. It no longer ends with git's error, after the commit, where the hook put a file in a folder's place.
 - `specs-git.py`'s calls that write follow-ups and move a waiting cost file, which no command uses yet, work the same way.
 
 ## [1.162.0] — 2026-12-25

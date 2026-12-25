@@ -1084,17 +1084,24 @@ def _rewritten(name, read, make, write):
                  "again" % (name, TRIES))
 
 
+RAW = ("-z", "--raw", "--no-renames", "--no-abbrev")  # a diff in the form both_sides reads
+
+
+def both_sides(r):
+    """{path: (its entry on the one side, on the other)}, in git's order, of a diff made with RAW: each (mode, object id), or
+    None where that side has none."""
+    out, fields = {}, iter(nul_list(r))
+    for meta in fields:  # :<mode> <mode> <id> <id> <letter>, then the path
+        mode, mode_to, sha, sha_to, _letter = meta[1:].split()
+        out[next(fields)] = tuple((m, s) if int(m, 8) else None for m, s in ((mode, sha), (mode_to, sha_to)))
+    return out
+
+
 def _sides(root, a, b):
     """({path: (mode, object id) at <a>, None where it has none}, the same at <b>) for the paths the two commits hold
     otherwise, but for one git writes nowhere (ordinary): what stands there is none of its doing."""
-    had, goes = {}, {}
-    fields = iter(nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", a, b)))
-    for meta in fields:  # :<mode> <mode> <id> <id> <letter>, then the path
-        mode, mode_to, sha, sha_to, _letter = meta[1:].split()
-        p = next(fields)
-        if ordinary(p):
-            had[p], goes[p] = ((m, s) if int(m, 8) else None for m, s in ((mode, sha), (mode_to, sha_to)))
-    return had, goes
+    both = {p: two for p, two in both_sides(git(root, "diff-tree", "-r", *RAW, a, b)).items() if ordinary(p)}
+    return {p: was for p, (was, _) in both.items()}, {p: now for p, (_, now) in both.items()}
 
 
 def _index_moved(root, had, goes):
