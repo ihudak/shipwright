@@ -20,8 +20,8 @@ Local branches and origin's are read as this clone holds them, less those whose 
 longer: nothing is fetched and no remote is asked. A local branch that was pushed, is on origin no longer and was pruned here
 is passed over: its pull request was closed.
 
-product-workflows' waiting-versions.py asks the same of the documents a run builds on, and branch-copies.py of a document
-that stands nowhere here yet. The three say one state in one sentence, and hold a name to one class: change it in all.
+waiting-versions.py asks the same of the documents a run builds on, and of a first document that another branch holds. The two
+say one state in one sentence, and hold a name to one class: change it in both.
 
 reach prints the commands and the name below alone, for a branch known to hold <path>, a file or a folder this checkout lacks.
 

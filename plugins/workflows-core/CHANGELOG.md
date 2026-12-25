@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.169.1] — 2026-12-25
+## [1.172.1] — 2026-12-25
 
 **What you saved in the very moment a run wrote or removed the same file could be lost, without a word.** Nothing has to be done but to update the plugin and restart Claude Code; there is nothing to look for or to repair. On its own; nothing breaks where one side lags. None of it has been run live.
 
@@ -23,6 +23,43 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **A session file or a docs profile whose recorded address is rid of a password** keeps a line you add meanwhile. So does a file that is put back as it was.
 - **What you stage right after a run's commit stays staged.** A commit hook of your repository can change what a commit carries, and a run then brings git's index into step with it. A file of that commit which you had just added with `git add` was unstaged by this, also where no hook had run; the file itself kept what you wrote. This is so for session files and for a document that is handed off. One case is left: where the hook changed that very file and you, in the few hundredths of a second after the commit, stage it and save it again, stage a part of it, or take it out of the index, that is undone. It no longer ends with git's error, after the commit, where the hook put a file in a folder's place, or where a `git add` of yours is still running: it waits for that, three seconds at most.
 - `specs-git.py`'s calls that write follow-ups and move a waiting cost file, which no command uses yet, work the same way.
+
+## [1.172.0] — 2026-12-25
+
+**One new question and one new line on your screen.** A run now asks before it builds on a document whose newer version waits on a branch that nobody has merged. And after a compaction, a long command finds its own instructions again. If you merge each pull request before the next step, the question never comes.
+
+**Update `workflows-core`, `product-workflows` and `dev-workflows` together, then restart Claude Code.** Beside an older `workflows-core`, the commands print one line saying that they did not look, and go on.
+
+**Run live once**, on 25 December 2026, with Claude Code 2.1.358 and Opus 5.6, on a small made-up project, with one command, `/dev-workflows:design`. It was started on the branch of a revised specification: the question came once, the answer was *Go on without it*, and the checkout was switched. The conversation was then compacted twice, once by itself and once by `/compact`. Each time the line came, the run read its instructions again at the right place, and it put the open question again. No other command was run live.
+
+### Added
+
+- **A run tells you when a newer version of a document it builds on waits on a branch that is not merged.** It names the branch, the day it was last changed and, where the document numbers its items, which ones it changes, and asks once: stop and merge it first (recommended), or go on without it. Going on is written into the final report and the pull request, so that a reviewer sees it. The changelogs of `product-workflows` and `dev-workflows` say which commands ask.
+  - *Stop* says what to do, in order, for a branch that is pushed, one that is not, and one you no longer want.
+  - Where going on moves your checkout to the default branch, the question says so and why, you are not asked again, and a line says from where it moved.
+  - Nothing is asked about a branch that only added notes to a document the run reads, or that was merged, however it was merged, save a squash or a rebase whose conflict was settled by hand: delete that branch.
+  - With `/workflows-core:answer-recommended` on, this question still reaches you, since what it recommends is to stop.
+  - Of more than 25 such branches it names 25 at most and counts the rest. Where the look takes longer than 90 seconds, the run says that it did not look, and goes on. Then look at the open pull requests yourself.
+- **A long command finds its instructions again after a compaction.** Claude Code keeps only the start of a typed command's text when it compacts a conversation, sometimes nothing, so a long run could skip a gate, a question or its handoff. After a compaction Claude is now told which file holds the command's text and on which lines each part stands, and reads the part it needs. One line on your screen says so. You have nothing to do. It needs `python3` and Claude Code 2.1.347 or later; without them everything stays as it was. It brings back the command's rules, not what was said: an answer of yours can still be lost.
+
+## [1.171.0] — 2026-12-25
+
+**Setting or changing your initials no longer takes files out of your checkout.** This is about session-branch mode: the specifications repository takes no push to its default branch, so your feedback, cost and follow-up files wait on a branch of your own, `session/<initials>`, until its pull request has merged. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run on scratch repositories, not in a live session.
+
+### Fixed
+
+- **A run goes on with the session branch you used so far until everything on it is on the default branch**, and your new initials take effect after that. Until now the next run started a second branch at once, and the files on the first one left your checkout until you had merged it too. It does not matter whether you merge by a merge commit, a squash or a rebase, nor what others have added to the same files since.
+- Each run in between says so in one line, with the command that opens the pull request. Where you do not want the files on the old branch at all, delete that branch in your clone, and the next run takes the new name.
+- If somebody else commits to that branch too, as when the plugin had guessed a colleague's name before you set yours, your initials take effect at once, as before. So they do in a clone where no run has committed session files since 1.161.0.
+
+## [1.170.0] — 2026-12-25
+
+**A run's end no longer calls files uncommitted that the run has committed.** Update the plugin, then restart Claude Code. It stands alone: nothing breaks beside an older plugin of the family. The scripts were run, a session was not.
+
+### Fixed
+
+- **The notice on uncommitted files, which a run gives at its start and repeats at its end, lists at the end only the files that are still uncommitted**, and does not come where none is left. `/frames` could name the picture list it had just committed, with a sentence behind it that said so; that sentence is gone.
+- Two sentences about a document no command waits on are true for every such document now. Where you decline a handoff: `Nothing stops on this; whatever reads it next reads your working copy, so it still sees this run's result.` After one: `No command waits on this.`
 
 ## [1.169.0] — 2026-12-25
 

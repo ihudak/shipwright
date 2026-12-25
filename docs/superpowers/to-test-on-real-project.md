@@ -1240,6 +1240,35 @@ Install the two together. Not run live: the scripts were run, and what a command
 - **BRANCH-ASCII — a folder whose name holds `ö`.** Decline the handoff of `/product-workflows:create-prd` in it, then run the command a later stop prints: expect a branch name in ASCII that the next run knows.
 - **What a miss looks like**: a customer asked about something you have decided; a refused wish they are never told about; a question nobody caused; a folder of your machine in a package or in the specs repository. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## A newer version that waits on a branch — `workflows-core` 1.172.0, `product-workflows` 3.124.0, `dev-workflows` 4.86.0
+
+Install the three together. **Seen live, once** (2026-12-25, Claude Code 2.1.358, Opus 5.6, a small made-up project): `/dev-workflows:design <EPIC>`, started on the branch of a revised specification, asked once; *Go on without it* switched the checkout to the default branch, and nobody asked a second time. The run was left in its interview, before a handoff. Everything below was played with the scripts alone. Make each on a throwaway specs repository with an `origin`.
+
+- **WAIT-NOTHING — everything merged.** Any of the commands, each earlier pull request merged by a squash and its branch gone: expect no question and no line of the look.
+- **WAIT-STOP — merge first.** `/dev-workflows:design <EPIC>` while a revised specification waits; *Stop*. Do what the stop says, then run it again: expect no question, and no offer to resume the first run.
+- **WAIT-REPORT — what the run went without.** *Go on without it*, on to the handoff, with one compaction between: expect `Not read:` with the branch in the final report and in the pull request.
+- **WAIT-IMPLEMENT — code on an older design.** `/dev-workflows:implement <EPIC>` while a refined design waits, then the same line again after you stopped it in the middle: expect the question in each session, and none about the branch of notes that `/implement` or `/conformance` left.
+- **WAIT-READY — a line, and no question.** `/dev-workflows:ready <EPIC>` in the same state: expect the branch named once, and the checkout left as you answer its own question.
+- **WAIT-FIRST-ARD — the first architecture document in review.** `/product-workflows:specify <EPIC>` and `/product-workflows:epics <PRD>` from `main`: expect the question. From the branch of that document: expect a stop that says that from `main` it asks. While it is unfinished: one line.
+- **WAIT-TWO-EPICS — two Epics in one run.** `/dev-workflows:design <PRD>`, then *Next Epic*, with one branch that both Epics build on: expect one question about it in the run.
+- **WAIT-PACKAGE — an assumption that waits.** `/product-workflows:brd-package <SLICE>` while the last `/product-workflows:create-prd` run's branch, with a new assumption in `decisions.md`, is not merged: expect the question. With a branch that only stamped the register: none.
+- **WAIT-RECOMMENDED — with the recommended answers on.** `/workflows-core:answer-recommended on`, then WAIT-STOP's start: expect the question to reach you.
+- **What a miss looks like**: a document built on an older version with no word on it; two questions about one branch in one run; a question about a branch that is merged; a line that begins `waiting-versions: not run` or `waiting-versions: did not finish`. A miss is a defect for `docs/superpowers/to-fix.md`.
+
+## A command's text after a compaction — `workflows-core` 1.172.0
+
+**Seen live, once** (2026-12-25, Claude Code 2.1.358, Opus 5.6, permission mode `auto`, a small made-up project): `/dev-workflows:design`, compacted once by itself and once by `/compact`, both in one run. Each time the line came, once; Claude read the command's file from the right lines on; and the question that had stood open was put again. Before that, throwaway plugins and made-up runs were tried. The items below are open, and each needs a person at the terminal. A small window brings a compaction soon: `claude --autocompact 100k`; `/compact` makes one at once.
+
+- **BARE-NAME — a command typed without its plugin.** Not `/design`: Claude Code 2.1.358 sent that to a command of its own. `/specify <EPIC>`, go on to the first question, answer it, then `/compact`: expect the line `workflows-core: this conversation was compacted. Claude was told where the full text of /specify stands …`, and the run going on in the right phase. No line means that Claude Code records a bare name in a form the hook does not know: see what the session's transcript holds where you typed it.
+- **READ-ASKED — permission mode `default`.** With no rule that allows it, expect Claude to ask at most once before it reads the command's file.
+- **LONG-RUN — two compactions in one run.** `/dev-workflows:implement <EPIC>` with a window of 100k: expect each phase read again from the file before it is worked, the handoff's question with the command's own options, and the `Specs repo:` line at the end. The same with a prompt and no address on `/docs-workflows:document`, whose second mode repeats the names of the first one's phases. Note each answer of yours and each temporary file the run asks about again or loses.
+- **MODES — a command of two modes.** `/docs-workflows:document <PRD>`, then `/compact` before it cuts its branch: expect it to follow Mode A's *Invariants*: the branch is made, the review runs, the handoff asks. The same with a prompt and no address: no branch, no commit.
+- **TYPED-AGAIN — a run stopped, typed again and finished.** `/dev-workflows:design <EPIC>`, Esc, the same line again, *Finished or abandoned* where it asks, on to its end, then `/compact`: expect no line.
+- **CALLED — a command that calls another.** `/product-workflows:brd-split` with *Ground now*, compacted while `/product-workflows:prd-ground` works: expect the line to name `/product-workflows:prd-ground`.
+- **GIVEN-UP — a run you stopped.** Press Esc in the middle of a run, do other work, then `/compact`: expect the line, and Claude not taking the run up again.
+- **UPDATED — a new version in the middle.** Update the plugin from another terminal, then `/compact`: expect Claude to read the version the run began with. And once with a marketplace added from a local folder: no line there means that the registry does not name that folder.
+- **What a miss looks like**: a phase worked from memory; a question with other options than the command's; a run that ends with no `Specs repo:` line; a stopped run taken up; a subagent that speaks of the command. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

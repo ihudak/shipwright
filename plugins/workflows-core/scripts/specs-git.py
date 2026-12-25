@@ -2358,13 +2358,22 @@ def _append_facts(specs, rec, branch, session=None):
                 **(session or {}))
 
 
+def _waiting(lines, specs, m, d):
+    """The values of session.waiting, specs-repo-git §8.1's line, printed where the mode <m>, sb.mode's, goes on with the session
+    branch used so far though the initials name another, which waits until that one has landed on <d>'s default branch -- with the
+    files it holds itself, where it stands here with some."""
+    return {"<identity>": _identity(m["branch"]), "<initials>": _identity(m["waiting"]), "<default>": d["default"],
+            "<that branch>": m["waiting"] if sb.unlanded(specs, m["waiting"], d["default"]) else None,
+            lines.placeholder("session.waiting", "<merge session"): 0 if d["remote"] == "origin" else 1}
+
+
 def _mode_on_facts(specs, mode, branch, default):
     """The facts a push refused on <branch> needs for specs-repo-git §6's mode-on remedy: where <branch> is the default
     branch and the mode is off, the refusal's record turns it on from the next run (§8.1), under the identity §8.1
     resolves; else none. Read only where a push was refused."""
     if branch is None or branch != default or mode not in (None, "off"):
         return {}
-    return {"mode_on": True, "identity": sb.identity(specs)[0]}
+    return {"mode_on": True, "identity": sb.identity(specs, default)[0]}
 
 
 def _specs_half(line):
@@ -2640,7 +2649,8 @@ def _end_view(lines, rec, view, default, specs, stay, committed):
     """<view> with the G1 block the run's end repeats in the form specs-repo-git §5 gives the end (_g1_landing): the
     landing form where <stay>, the stay the end's landing ran on, stands; the plain block where none does; under a run
     typed mid-run, the mid-run form; its Not done by <committed>, whether the end committed the run's whole change. A
-    G2 block in its mid-run form under a run typed mid-run (_g2_midrun), else as it is; none, as it is. A G1 or G2
+    G2 block in its mid-run form under a run typed mid-run (_g2_midrun), else as it is; none, as it is. G1's is made over
+    the start's paths that are still uncommitted, none where none is, and the view keeps the start's list. A G1 or G2
     block's Fix switch to <default> is judged again (_make_default_fix)."""
     rec = rec or {}
     top = rec.get("specs") or specs
@@ -2650,9 +2660,19 @@ def _end_view(lines, rec, view, default, specs, stay, committed):
         return dict(view, guard_block=_make_default_fix(lines, top, default, rec.get("default_ref"), view["guard_block"]))
     if not view.get("guard_block") or rec.get("guard") != "G1":
         return view
+    block, paths, marker, unread = view["guard_block"], view["guard_paths"], rec.get("guard_in_progress"), rec.get("guard_unread") or []
+    try:
+        now = status(top)
+        left = [p for p in paths if p in now["other"]]
+    except NotRun:
+        left = paths  # git cannot tell what is left, so the block stands as the start made it
+    if not left:
+        return dict(view, guard_block=None)
+    if left != paths:
+        paths, marker, unread = left, _g1_in_progress(top), [p for p in now["unread"] if p in left]
+        block = _g1_block(lines, top, paths, marker, unread)
     return dict(view, guard_block=_make_default_fix(lines, top, default, rec.get("default_ref"), _g1_landing(
-        lines, view["guard_block"], (stay or {}).get("branch"), default, top, view["guard_paths"], stay,
-        rec.get("midrun"), committed, rec.get("guard_in_progress"), rec.get("guard_unread") or [])))
+        lines, block, (stay or {}).get("branch"), default, top, paths, stay, rec.get("midrun"), committed, marker, unread)))
 
 
 def _land_clause(lines, refused, default, onto=None):
@@ -3003,6 +3023,8 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
     elif d["default"]:
         m = sb.mode(specs, d["default"])
         mode, session_branch = m["mode"], m["branch"] if m["mode"] == "on" else None
+        if m["mode"] == "on" and m["waiting"]:
+            run["pre"].append(lines.fill("session.waiting", _waiting(lines, specs, m, d)))
     else:
         mode, session_branch = "off", None
     if branch is None:
@@ -4859,6 +4881,8 @@ def _fetch(run):
     if not misrooted:
         m = sb.mode(specs, rec["default"])
         rec["mode"], rec["session_branch"] = m["mode"], m["branch"] if m["mode"] == "on" else None
+        if rec["session_branch"] and m["waiting"]:
+            _once(run, "session.waiting", "session.waiting", _waiting(run["lines"], specs, m, rec))
         if rec["session_branch"] and rec["remote"] == "origin":  # one fetch naming both would fail whole while origin lacks it
             mine, theirs = "refs/heads/" + rec["session_branch"], "refs/remotes/origin/" + rec["session_branch"]
             sb.fetch(specs, CAP, "origin", "+%s:%s" % (mine, theirs), refs=(mine, theirs, rec["default_ref"]))

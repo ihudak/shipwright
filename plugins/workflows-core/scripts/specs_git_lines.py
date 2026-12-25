@@ -443,6 +443,8 @@ T = {
     "pre.rerun-failed": "Specs preflight: could not switch back to <branch> (<git's first error line>); this run goes on from <current>",
     # The re-run's switch back left undone where status could not run earlier in the run (specs-repo-git §3.5).
     "pre.rerun-stay": "Specs preflight: staying on <current> — the uncommitted paths could not be listed, so no branch is switched (it would have switched back to <branch>, as a key of this run names it)",
+    # §8.1's, once in a run, by its start, or by the end of a run that ran no preflight.
+    "session.waiting": "Session branch: your initials name session/<initials>, and this run still goes on with session/<identity>, the one used so far, so that none of its files is left behind; the first run that finds them all on <default> takes the new name[, and until then the files <that branch> holds are not in this checkout]. To get there, <merge session/<identity>'s pull request, or open one with gh pr create --head session/<identity> --base <default> | merge session/<identity> into <default>, once its files are lifted out of this checkout, since git refuses to write over them>",
     "pre.session-not-run": "Specs preflight: session-branch.py could not run (<the first line of its stderr>)",
     "pre.stopped": "Specs preflight: stopped early (<the error>) — what it did is above, and the next run's preflight goes on from where this one stands",
     # §8: commit-artifacts' report of a lift or put-back around step 2, or a step 4 commit after a lift's commit made the
@@ -943,7 +945,7 @@ PH_T = {
     "hand.pr.not-recorded": "⚠ the pull request was not recorded for /workflows-core:after-merge (<reason>)",
     "hand.downstream.gated": "The next phase runs once it is merged.",
     "hand.downstream.gated.not-opened": "The next phase will stop until it is merged.",
-    "hand.downstream.advisory": "No command waits on this; what reads it reads it as advice.",
+    "hand.downstream.advisory": "No command waits on this.",
     "hand.downstream.unread": "Nothing downstream reads it, so no command waits on this.",
     "hand.nogh.lead": "The branch is pushed but no pull request was opened (<reason>).",
     "hand.nogh.no-default": "Origin held no <default> when this run probed it: where it still holds none, run git -C \"<SPECS_PATH>\" push -u origin refs/heads/<default> first.",
@@ -959,7 +961,7 @@ PH_T = {
     "hand.declined": "Phase handoff: skipped at your request — this run's deliverable (<artifacts>) is written but not on <default>. <next-phase-clause>",
     "hand.next.gated-stopping": "The next phase will stop until it is.",
     "hand.next.gated-fallback": "The next phase does not stop on that: it falls back to what it does when the deliverable is missing, and that might not read your copy.",
-    "hand.next.advisory": "Nothing stops on this; the phase that reads it reads your working copy, so it still sees this run's result.",
+    "hand.next.advisory": "Nothing stops on this; whatever reads it next reads your working copy, so it still sees this run's result.",
     "hand.next.unread": "Nothing downstream reads it, so no command stops on this.",
     "hand.not-acted": "Phase handoff: NOT handed off — the run stopped before its handoff ran; it left <artifacts> written and uncommitted.",
     # §2.2's *Where the script runs the handoff*: where the disk refuses the record of the branch the handoff stands on

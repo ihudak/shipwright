@@ -2096,8 +2096,9 @@ def inferred_identity(root, first=None):
 
 
 def _address(root):
-    """The address this clone commits with, "" where none is set."""
-    return os.environ.get("GIT_COMMITTER_EMAIL") or config(root, "user.email") or ""
+    """The address this clone commits with, by git's own order, "" where none is set."""
+    return (os.environ.get("GIT_COMMITTER_EMAIL") or config(root, "committer.email") or config(root, "user.email")
+            or os.environ.get("EMAIL") or "")
 
 
 def _used_file(root):
@@ -2146,7 +2147,68 @@ def used_identity(root):
     return None
 
 
-def identity(root):
+def unlanded(root, branch, default):
+    """Whether the local session branch <branch> holds a change to a session file, made since it last shared a commit with the
+    default branch, that the default branch lacks -- origin's, as last fetched, where there is an origin. It lacks none it holds
+    as the branch does, nor one to an appended file of which it has every entry, or task, the branch added and none it removed
+    (_change_kept): so a squash and a rebase count as a merge does, whatever others have added to that file since. What cannot be
+    told counts as lacking: a read that fails, a default branch this clone does not hold, a file a filter covers, any other file
+    the default branch has in another version."""
+    try:
+        tip, onto = rev(root, "refs/heads/" + branch), _default_tip(root, default)
+        if tip is None or not onto:
+            return tip is not None
+        was = ahead_files(root, onto, tip)
+        ours, theirs = blobs(root, tip, was), blobs(root, onto, was)
+        left = [p for p in was if ours[p] != theirs[p]]
+        if any(merge_class(p) not in SETTLED for p in left):
+            return True
+
+        def content(sha):
+            return None if sha is None else git(root, "cat-file", "blob", sha).stdout
+
+        return bool(left) and (bool(filter_named(root, left, tip, onto)) or not all(
+            _change_kept(p, content(was[p]), content(ours[p]), content(theirs[p])) for p in left))
+    except NotRun:
+        return True
+
+
+def _default_tip(root, default):
+    """The commit <default> stands at on origin, as last fetched, or here where there is no origin; None where there is none."""
+    origin = git(root, "remote", "get-url", "origin", check=False)
+    return default and rev(root, ("refs/remotes/origin/" if origin.returncode == 0 and text(origin) else "refs/heads/") + default)
+
+
+def _own(root, branch, default):
+    """Whether each commit of <branch>, here and as last fetched from origin, that <default> lacks was made or committed by this
+    clone's address, merges left out. One another address made says that somebody else uses the branch too: a colleague's, which
+    a run guessed before the initials were set. So too where no default branch is known, and nothing is committed at all; not so
+    where a read fails."""
+    onto, there = _default_tip(root, default), "refs/remotes/origin/" + branch
+    if not onto:
+        return True
+    try:
+        said = text(git(root, "log", "--no-merges", "--format=%ae%x00%ce", "refs/heads/" + branch, *([there] if rev(root, there) else []),
+                        "--not", onto, "--")).splitlines()
+        return all(_address(root) in line.split("\0") for line in said)
+    except NotRun:
+        return False
+
+
+def identity(root, default=None):
+    """(the identity, its rung, the one that waits): _named's, save where the initials name another branch than the one this
+    clone's address used last (note_used), and that one holds what <default> lacks (unlanded) and no other address's work
+    (_own). That one then stays, or its files would leave the checkout: the rung is unlanded, and the name the initials
+    give waits until it has landed."""
+    value, rung = _named(root)
+    used = _read_used(root).get(_address(root)) if value and rung in ("env", "config") else None
+    if isinstance(used, str) and used != value and valid_identity(root, used) and _own(root, "session/" + used, default) \
+            and unlanded(root, "session/" + used, default):
+        return used, "unlanded", value
+    return value, rung, None
+
+
+def _named(root):
     """branch-naming §2's first three rungs, in order; the first non-empty one decides, never the prompt. Ahead of the third,
     which guesses, the session branch in use here (used_identity)."""
     for rung, value in (("env", lambda: os.environ.get("GIT_USER_INITIALS", "")), ("config", lambda: config(root, "user.initials")),
@@ -2189,12 +2251,12 @@ def mode(root, default):
     on = config(root, "workflows.sessionBranch", as_bool=True) == "true"
     refused = refusal_record(root, default)
     source = "config" if on else ("refused" if refused else None)
-    ident, rung = identity(root)
+    ident, rung, waits = identity(root, default) if source else (*_named(root), None)  # off, no run uses a session branch
     state = "off"
     if source:
         state = "on" if merge_tree_ok(root) else "unsupported"
     return {"mode": state, "source": source, "identity": ident, "identity_rung": rung,
-            "branch": ("session/" + ident) if ident else None}
+            "branch": ("session/" + ident) if ident else None, "waiting": ("session/" + waits) if waits else None}
 
 
 def ensure_attributes(root):
@@ -2679,11 +2741,12 @@ def settle_copy(root, path, tip, theirs):
     return settle(root, path, base, worktree_form(root, tip, path), theirs)
 
 
-def ahead_files(root, default_ref):
-    """{path: its blob where HEAD left <default-ref>, None where it was not there}: each session file that commits of HEAD
-    which <default-ref> lacks changed -- one origin refused, one nobody pushed, one of a deliverable's branch."""
-    head = rev(root, "HEAD")
-    r = git(root, "merge-base", "HEAD", default_ref, check=False)
+def ahead_files(root, default_ref, head="HEAD"):
+    """{path: its blob where <head> left <default-ref>, None where it was not there}: each session file that commits of <head>
+    which <default-ref> lacks changed -- one origin refused, one nobody pushed, one of a deliverable's branch, one of a session
+    branch (unlanded)."""
+    head = rev(root, head)
+    r = git(root, "merge-base", head or "HEAD", default_ref, check=False)
     base = text(r) if r.returncode == 0 and text(r) else None
     if head is None or head == base:
         return {}

@@ -615,7 +615,7 @@ the absence of a truncation notice is only informative once the run is known to 
 
 Also report: the resolved model routing (with any degradation), including `Model routing: bypassed — enforced <id> (flag|env)` in place of the degradation line wherever `run_flags.enforced_model` is set; the `Run flags: …` line, repeated, whenever Phase 0 printed one during this run (`workflows-core:run-flags` §6); the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line); the cost path (or
 the report-only notice, or, under `--skip-costs`, the `Session cost: …` line); the `Specs repo:` outcome line from `commit-artifacts`
-(`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §6), with any guard notice repeated in full — where the handoff committed and an *uncommitted files* notice is repeated, followed by `That notice is from this run's start: the files it lists that this handoff carried are committed now.`;
+(`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §6), with any guard notice repeated in full;
 and the `Phase handoff:` outcome line for whichever of the two outcomes Phase 3's offer reached —
 `handoff-to-main`'s own line on the first option, and §4.1's *Declined by the user* line on either
 other, that one already saying the deliverable is written and not on the default branch
