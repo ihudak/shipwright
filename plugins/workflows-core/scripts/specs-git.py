@@ -710,9 +710,9 @@ def _into_step(root, held):
     lock, a git add still running say, it is waited for, LOCK_WAIT seconds in all, and tried again. A lock that stands
     longer, as one that a killed git left does, leaves the entries as they are, without a word, since the commit is made:
     a session file's comes into step as the next run stages it, a file's that a hook added stays as a removal that is
-    staged. Where nothing has changed and no lock stood, git refused for another reason, for an unmerged path or a tree
-    that a partial clone lacks, say, and `restore --staged` does it, which asks nobody: what is staged in that very moment
-    is undone.
+    staged. What is left of <held> is then returned, and else None. Where nothing has changed and no lock stood, git
+    refused for another reason, for an unmerged path or a tree that a partial clone lacks, say, and `restore --staged`
+    does it, which asks nobody: what is staged in that very moment is undone.
     Otherwise than that command, read-tree keeps a skip-worktree mark, and an entry of somebody's in whose folder's place HEAD
     has a file, so that HEAD's shows as removed (one in whose own place HEAD has a folder goes, with either command); and it
     drops git's record of the conflicts that were resolved, from which `git checkout -m` makes one again."""
@@ -742,7 +742,7 @@ def _into_step(root, held):
             continue
         until = until or time.monotonic() + LOCK_WAIT
         if time.monotonic() >= until:
-            return
+            return held
         time.sleep(.05)
 
 
@@ -6643,10 +6643,10 @@ def _index_blobs(root, paths):
 def _restore_index(root, entry):
     """The here form's last step: over each path the move's tip carries whose index entry before
     the move was the old tip's (both absent counting as equal) and still is -- one staged since is the user's, and
-    stays -- the index follows HEAD (_into_step)."""
+    stays -- the index follows HEAD (_into_step). False where a lock stood too long for that, else True."""
     before = entry.get("index_before") or {}
     now = _index_entries(root, sorted(before))
-    _into_step(root, {p: now[p] for p in sorted(before) if before[p] == sb.blob(root, entry["old"], p) and (now[p] and now[p][1]) == before[p]})
+    return not _into_step(root, {p: now[p] for p in sorted(before) if before[p] == sb.blob(root, entry["old"], p) and (now[p] and now[p][1]) == before[p]})
 
 
 def _here_move(root, e, in_record, register_rebuild, on_move, own=True):
@@ -6691,11 +6691,11 @@ def _here_move(root, e, in_record, register_rebuild, on_move, own=True):
     if moved.returncode != 0:
         _held_remove(root, [journal["c2"]])
         raise LandStopped("%s did not move to %s (%s); nothing moved" % (branch, tip[:7], _first_line(moved, error=True)))
-    if not _on(root, branch) or os.path.lexists(lock):
+    on = _on(root, branch)
+    if not on or os.path.lexists(lock) or not _restore_index(root, journal):
         raise LandStopped("%s moved to %s, but %s before its index was restored; end --resume or the next preflight "
-                          "restores it" % (branch, tip[:7], "%s stands" % shown if os.path.lexists(lock)
+                          "restores it" % (branch, tip[:7], "%s stands" % shown if on or os.path.lexists(lock)
                                            else "HEAD left it"), pending if own else None)
-    _restore_index(root, journal)
     _held_remove(root, [journal["c2"]])
     return {"status": "landed", "sha": tip, "files": len(paths), "paths": paths, "pending": pending}
 
@@ -6711,7 +6711,8 @@ def _finish_here(root, e, register_rebuild, on_move=None, own=False):
         return "locked", None
     at, on = sb.rev(root, "refs/heads/" + branch), _on(root, branch)
     if on and at is not None and e.get("tip") and (at == e["tip"] or sb.is_ancestor(root, e["tip"], at)):
-        _restore_index(root, e)
+        if not _restore_index(root, e):
+            return "locked", None
         _held_remove(root, [e["c2"]])
         paths = _commit_paths(root, e["tip"])
         return "finished", {"status": "landed", "sha": e["tip"], "files": len(paths), "paths": paths}

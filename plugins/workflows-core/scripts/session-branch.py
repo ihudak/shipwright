@@ -1065,7 +1065,8 @@ TRIES = 3  # how often _rewritten reads a file that something else keeps writing
 
 
 class KeptOn(NotRun):
-    """_rewritten's: a file that something else wrote each time it was to be written."""
+    """A file that something else is writing: another one each time it was to be written (_rewritten), or gone, or another one
+    by the end, as git read it (worktree_blob, _filter_stores)."""
 
 
 def _rewritten(name, read, make, write):
@@ -1494,12 +1495,12 @@ def blob(root, commit, path):
 
 def blobs(root, commit, paths):
     """{path: what blob() answers for it at the commit id <commit>, but None too where the commit holds a folder there, of
-    which blob() gives the tree}, read by one call for every 500 of <paths>. In a partial
-    clone, where a tree can be missing, blob() answers for each."""
-    paths = list(paths)
-    if commit is None or partial(root):
-        return {p: blob(root, commit, p) for p in paths}
+    which blob() gives the tree}, read by one call for every 500 of <paths>. In a partial clone, where a tree can be
+    missing, blob() is asked for each first: it says so, and the trees on the way to what it finds are there."""
     out = dict.fromkeys(paths)
+    if commit is None:
+        return out
+    paths = [p for p in out if blob(root, commit, p) is not None] if partial(root) else list(out)
     for i in range(0, len(paths), 500):
         out.update((p, sha) for p, (mode, sha) in _tree_entries(root, commit, paths[i:i + 500]).items() if mode != "040000")
     return out
@@ -1977,8 +1978,16 @@ def _filter_stores(root, path):
     as it stands where one that is not required fails or is missing, and this copy is then committed and pushed with
     nobody looking. What it stored is recorded (_known), so that a later read knows the copy without the filter.
     NotRun where git add fails, the filter among the causes, where the copy is git-lfs's pointer with text after it
-    (refuse_pointer), or where the file changed meanwhile: nothing but objects is
+    (refuse_pointer), or, KeptOn, where the file changed or went meanwhile: nothing but objects is
     then written, no record either."""
+    def refuse_changed():
+        try:
+            same = _bytes_of(root, path) == data
+        except OSError:
+            same = False
+        if not same:
+            raise KeptOn("%s changed while it was stored for the commit" % path)
+
     data, spec, read = _bytes_of(root, path), ":(literal)" + path, _inert(root)
     refuse_pointer(path, data)
     must = ["filter.%s.required" % name for name in sorted(_filters(root)[0])]
@@ -2007,13 +2016,15 @@ def _filter_stores(root, path):
                      dict(env, GIT_INDEX_FILE=scratch), root)
         _act_on_signal()
         if r.returncode != 0:
+            refuse_changed()
             ours = getattr(r, "ran", None) and r.ran.ours or ()  # that a program was not found, say; then git's last word
             said = [line for line in streams(r)[0].splitlines() if line.startswith("fatal: ") and line not in ours]
             raise _refused(r, "%s: git add, which runs the filter that applies to it, could not store it: " % path,
                            said=quoted("; ".join((*ours, *said[-1:])), ()) or "exit %d" % r.returncode)
         entries = nul_list(git(root, "ls-files", "-s", "-z", "--", spec, env={"GIT_INDEX_FILE": scratch}))
     fields = entries[0].split("\t", 1)[0].split() if len(entries) == 1 else []
-    if len(fields) != 3 or fields[2] != "0" or _bytes_of(root, path) != data:
+    refuse_changed()
+    if len(fields) != 3 or fields[2] != "0":
         raise NotRun("%s changed while it was stored for the commit" % path)
     _known(root, path, fields[1], data, made)
     return fields[1]
@@ -2031,7 +2042,8 @@ def worktree_blob(root, path, write=False):
     <path> that is a symbolic link raises NotRun (_refuse_folder_link), before anything is read: what
     it points at lies outside the repository, and a commit would carry it onto a branch that is
     pushed. Where <path> itself is one, the blob is its link text's, as git stores a link: nothing is read of what it
-    points to, whether that is there or not."""
+    points to, whether that is there or not. KeptOn where the file is gone as git reads it, as one is for a moment that an
+    editor saves; one that is back by then is read again."""
     _refuse_folder_link(root, path)
     full = os.path.join(root, path)
     if os.path.islink(full):
@@ -2050,7 +2062,14 @@ def worktree_blob(root, path, write=False):
         if known is None:
             raise
         return known
-    return text(git(root, "hash-object", *(["-w"] if write else []), "--path", path, "--", path))
+    for last in (False, True):
+        try:
+            return text(git(root, "hash-object", *(["-w"] if write else []), "--path", path, "--", path))
+        except NotRun:
+            if not os.path.isfile(full):
+                raise KeptOn("%s was gone as git read it" % path) from None
+            if last:
+                raise
 
 
 def linked(root, path):
@@ -2878,8 +2897,8 @@ def align(root, old_tip, new_tip):
         look.note([p])
         try:
             w = worktree_blob(root, p)
-        except NotRun:
-            if p not in filtered:
+        except NotRun as e:
+            if not (p in filtered or isinstance(e, KeptOn)):
                 raise
             continue
         if w == before[p] or (w is not None and w == placed.get(p)):
@@ -3107,8 +3126,9 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     version of, any other shape, and a deletion are committed as they are. A copy a filter driver applies
     to is stored through it before anything else is done (store_blob); one whose attributes name a filter is
     never settled: it goes as it is where nothing of the tip's version can be lost by it, else it is in unsettled
-    and in filtered. A file that something else is writing as this runs -- saved each time it is to be written (_rewritten), or
-    gone since it was judged, as an editor's own save has it for a moment -- is in unsettled and in busy, and is no removal;
+    and in filtered. A file that something else is writing as this runs -- saved each time it is to be written (_rewritten),
+    saved or gone as git or a filter reads it, or gone since it was judged, as an editor's own save has it for a moment -- is
+    in unsettled and in busy, and is no removal;
     the others are committed. With <include_ahead>, the files of the commits HEAD holds and <default-ref> lacks go too, where each
     of those is one of session files alone: as the working copy has them, unless the tip has a version of its own that
     copy was not made from (_ours_to_take). ahead lists those commits, oldest first, where the branch, as it stands when
@@ -3131,8 +3151,12 @@ def commit(root, branch, default_ref, message, include_ahead=False):
         raise NotRun("%s: %s puts it through a filter that this checkout's attributes do not name, so it would be stored "
                      "without it; bring the checkout up to date first" % (min(crossed), default_ref))
     refuse_undefined(root, files)
-    for p in filtered_paths(root, dirty):
-        store_blob(root, p)
+    stored, busy = filtered_paths(root, dirty), []
+    for p in stored:
+        try:
+            store_blob(root, p)
+        except (KeptOn, FileNotFoundError):
+            busy.append(p)
     if tip is None:
         tip = create_at(root, branch, default_ref)
         created = True
@@ -3141,14 +3165,20 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     placed = read_placed(root)
     judged, links, at_tip, at_head = {}, [p for p in paths if linked(root, p)], blobs(root, tip, paths), blobs(root, rev(root, "HEAD"), paths)
     for p in paths:
-        if p in links:
+        if p in links or p in busy:
             continue
-        w, t, h = worktree_blob(root, p), at_tip[p], at_head[p]
+        try:
+            w, t, h = worktree_blob(root, p), at_tip[p], at_head[p]
+        except (KeptOn, Filtered, FileNotFoundError) as e:
+            if isinstance(e, Filtered) and p not in stored:  # nobody has saved it since: no read here can tell it
+                raise
+            busy.append(p)
+            continue
         if (_ours_to_take(root, tip, p, w, t, h, was.get(p), placed) if p in extra else
                 w != t and not not_in_place(w, h, p, placed.get(p))):
             judged[p] = w
     paths = list(judged)
-    added, dropped, unsettled, through, busy = {}, [], [], [], []
+    added, dropped, unsettled, through = {}, [], list(busy), []
     committed, changed = None, []
     named = filter_named(root, [p for p in paths if merge_class(p) in SETTLED], tip)
     told = dict(_read_stored(root)["told"]) if named else {}
@@ -3226,7 +3256,7 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     stay = sorted(lost - {*unsettled, *links})
     note_used(root, branch)
     return {"committed": committed, "files": len(changed), "paths": changed, "created": created,
-            "ahead": [] if lost else ahead, "stays": {"commits": ahead, "paths": stay} if stay else None, "ahead_not_session": not_session, "unsettled": unsettled, "filtered": through, "busy": busy, "sync": synced}
+            "ahead": [] if lost else ahead, "stays": {"commits": ahead, "paths": stay} if stay else None, "ahead_not_session": not_session, "unsettled": sorted(unsettled), "filtered": through, "busy": sorted(busy), "sync": synced}
 
 
 def lift(root, branch):
@@ -3288,7 +3318,7 @@ def put_back(root, branch, default_ref):
     one this worktree was last given. Any other working copy holds entries of its own: a block-shaped
     file or follow-ups.md is settled with the branch's (settle_copy) and listed in merged; where that
     refuses, and for any other shape, it is left as it is and listed in skipped. So is a file a filter
-    driver applies to whose working copy cannot be read, and one that somebody saves after it was read (_Look). One such a
+    driver applies to whose working copy cannot be read, and one that somebody saves as it is read or after it (_Look). One such a
     driver applies to is written through it (write_through); where the filter fails, where a file that is settled is saved
     again and again (_rewritten), or where a folder stands in a file's place, that is left as it
     stood, the others are put back all the same, and NotRun then names it. A file that stands as HEAD has it is not
@@ -3320,8 +3350,8 @@ def put_back(root, branch, default_ref):
         look.note([p])
         try:
             have = worktree_blob(root, p)
-        except NotRun:
-            if p not in filtered:
+        except NotRun as e:
+            if p not in filtered and not isinstance(e, KeptOn):
                 raise
             skipped.append(p)
             continue

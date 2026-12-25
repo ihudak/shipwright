@@ -39200,6 +39200,15 @@ exit 3
             r.git("worktree", "add", "-q", "-b", "other", other.path)
             _, said = asked(lambda: sb.put_back(other.path, S, "main"))
             check(holds(other, COST + "/x.md") == MINE and said == "", "mw_folder_there: git's own list of a folder is written as a file (%r, %r)" % (holds(other, COST), said))
+            real, tip, main = sb.partial, r.git("rev-parse", S), r.git("rev-parse", "main")
+            for part in (False, True):  # as in a clone that can lack a tree
+                sb.partial = lambda root, part=part: part
+                try:
+                    got = [sb.blobs(r.path, c, [COST, COST + "/x.md", "none.md"]) for c in (tip, main, None)]
+                finally:
+                    sb.partial = real
+                check([[k for k, sha in g.items() if sha] for g in got] == [[COST + "/x.md"], [COST], []] and all(len(g) == 3 for g in got),
+                      "mw_folder_partial: a folder counts as a file of the commit's, or a file does not (partial clone %s: %r)" % (part, got))
         case("mw_folder", folder)
 
         def drop():
@@ -39300,9 +39309,70 @@ exit 3
                 check(got["unsettled"] == (got.get("busy") or []) == left and (on(r, rel) == TITLE + ONE + TWO if left else on(r, rel) is None) and on(r, FU) == "- [ ] a\n- [ ] b\n",
                       "mw_gone: %s, gone for a moment, is committed as removed, or keeps the others back; or a moved cost file is not removed (%r, %r)" % (
                           rel, got, on(r, rel)))
+
+            @contextlib.contextmanager
+            def away(r, rel, nth, back):
+                """<rel> is gone as git comes to hash it for the <nth> time, and, where not <back>, from then on. Yields the count."""
+                real, count, full, aside = sb.git, [0], os.path.join(r.path, rel), os.path.join(base, "aside")
+
+                def fn(root, *a, **k):
+                    count[0] += a[0] == "hash-object" and a[-1] == rel
+                    if count[0] != nth or os.path.exists(aside):
+                        return real(root, *a, **k)
+                    os.rename(full, aside)
+                    try:
+                        return real(root, *a, **k)
+                    finally:
+                        if back:
+                            os.rename(aside, full)
+                sb.git = fn
+                try:
+                    yield count
+                finally:
+                    sb.git = real
+                    if os.path.exists(aside):
+                        os.rename(aside, full)
+            for back in (True, False):
+                for nth in (1, 2, 3):  # as it is judged, as it is settled, and as it is stored
+                    r = overlay()
+                    mine = TITLE + ONE + TWO + THREE
+                    r.write(IMPL, mine)
+                    r.write(FU, "- [ ] a\n- [ ] b\n")
+                    with away(r, IMPL, nth, back) as count:
+                        got, said = asked(lambda: sb.commit(r.path, S, "main", "m"))
+                    check(count[0] >= nth and said == "" and got["unsettled"] == got["busy"] == ([] if back else [IMPL]) and holds(r, IMPL) == mine
+                          and on(r, IMPL) == (mine if back else TITLE + ONE + TWO) and on(r, FU) == "- [ ] a\n- [ ] b\n",
+                          "mw_gone_read: %s, gone as git reads it, stops the commit, or is committed as removed (%d, %s: %r, %r, %r)" % (IMPL, nth, back, count, got, said))
+                    check(sb.commit(r.path, S, "main", "m")["busy"] == [] and on(r, IMPL) == mine, "mw_gone_read: and the next run does not commit it (%d, %s)" % (nth, back))
+            r = overlay()
+            sb.lift(r.path, S)
+            r.write(FU, "- [ ] mine\n")
+            with away(r, FU, 1, False):
+                got, said = asked(lambda: sb.put_back(r.path, S, "main"))
+            check(said == "" and got["skipped"] == [FU] and holds(r, FU) == "- [ ] mine\n" and holds(r, COST) == "cost\n",
+                  "mw_gone_put_back: a file gone as git reads it keeps the others from being put back (%r, %r)" % (got, said))
+            r = overlay()
+            tip, new = moved_on(r, COST, "cost 9\n")
+            tip, new = tip, sb.commit_tree(r.path, sb.tree_with(r.path, new, ["0 %s\t%s" % (sb.ZERO, FU)]), [tip], "on")
+            with away(r, COST, 1, False):
+                got, said = asked(lambda: sb.align(r.path, tip, new))
+            check(said == "" and got == [FU] and holds(r, COST) == "cost\n", "mw_gone_align: a file gone as git reads it stops the step (%r, %r)" % (got, said))
+            # a filter that takes its time: the file is saved, or gone, as it is stored; one that fails stops the commit as ever
+            for what, clean, step in (("saved", "cat; echo saved > %s" % COST, None), ("gone", "cat; rm %s" % COST, None), ("gone, and git fails", "rm %s; exit 1" % COST, None),
+                                      ("saved after", "cat", "save"), ("failed", "exit 1", None)):
+                r = covered()
+                r.write(COST, "cost 3\n")
+                r.write(IMPL, TITLE + ONE + THREE)
+                filtered(r, "cat", clean)
+                with between(sb, "store_blob", lambda: save(r, COST)) if step else contextlib.nullcontext():
+                    got, said = asked(lambda: sb.commit(r.path, S, "main", "m"))
+                check(got is None and "could not store it" in said and on(r, IMPL) == TITLE + ONE if what == "failed" else
+                      said == "" and got["unsettled"] == got["busy"] == [COST] and on(r, COST) == "cost 2\n" and on(r, IMPL) == TITLE + ONE + THREE,
+                      "mw_gone_filtered: %s: a file under a filter that is saved or gone as it is stored keeps the others back, or is committed "
+                      "(%r, %r, %r)" % (what, got, said, on(r, COST)))
             said = _appends(lines, {"specs": r.path, "session_branch": S, "default": "main", "unsettled": [IMPL, FU], "busy": [IMPL, FU]})
-            check(said == "; something else was writing %s, %s as this commit was made, so nothing of that is in it, and it is as it stands in your "
-                  "working tree: the next run commits it" % (IMPL, FU), "mw_gone_said: the end's words on such files (%r)" % said)
+            check(said == "; not in this commit, since something else was writing it just then: %s, %s — your working copy is untouched, "
+                  "and the next run commits it" % (IMPL, FU), "mw_gone_said: the end's words on such files (%r)" % said)
         case("mw_gone", gone)
 
         def full():
@@ -39636,6 +39706,29 @@ exit 3
                     _restore_index(r.path, {"old": old, "index_before": before})
                 index = {p: r.git("show", ":" + p) + "\n" for p in r.git("diff", "--cached", "--name-only").split()}
                 check(index == want, "mw_staged_here: %s: what somebody staged is lost, or the index does not follow the branch (%r)" % (what, index))
+            # a lock that stays: the call stops and keeps its journal, so does the one that finishes it, and one after that is done
+            r, wait = repo({IMPL: TITLE + ONE}), globals().get("LOCK_WAIT")
+            r.write(IMPL, TITLE + ONE + TWO)
+            lock, got = os.path.join(r.path, ".git", "index.lock"), []
+            pending = None
+            for locked in (True, True, False):
+                globals()["LOCK_WAIT"] = .2
+                try:
+                    with between(sb, "git", lambda: open(lock, "w").close(), lambda a, k: a[1:4] == ("read-tree", "-m", "-i"), before=True) \
+                            if locked else contextlib.nullcontext():
+                        out = land(r.path, "main", "main", "main", "m", {}, here=True, resume=pending)
+                    got.append(out["status"])
+                    pending = out["pending"] or pending
+                except LandStopped as e:
+                    got.append(str(e).split("; ")[-1])
+                    pending = e.pending
+                finally:
+                    globals()["LOCK_WAIT"] = wait
+                    if locked:
+                        os.unlink(lock)
+                got.append((len(held_entries(r.path)), r.git("status", "--porcelain")))
+            check(got == ["end --resume or the next preflight restores it", (1, "MM " + IMPL), "locked", (1, "MM " + IMPL), "landed", (0, "")]
+                  and on(r, IMPL, "main") == TITLE + ONE + TWO, "mw_staged_here_lock: an index that a lock kept from following the branch is forgotten (%r)" % got)
         case("mw_staged_here", staged_here)
 
         tail = _load_module("specs_git_tail")
@@ -39656,7 +39749,7 @@ exit 3
                 full = (start or "") + "".join(texts)
                 check(holds(r, FU) == (full + "- [ ] b\n" if len(texts) < 3 else full)
                       and (got["error"] is None and len(got["print"]) == 1 if len(texts) < 3 else "something else has written it" in got["error"]
-                           and [f["path"] for f in got["failed"]] == [os.path.join(os.path.realpath(r.path), FU)] and got["files"] == []),
+                           and [os.path.realpath(f["path"]) for f in got["failed"]] == [os.path.join(os.path.realpath(r.path), FU)] and got["files"] == []),
                       "mw_followups: a line added while the follow-ups are worked out is lost, or they are not written (%r, %r: %r, %r)"
                       % (texts, start, holds(r, FU), got))
         case("mw_followups", followups)

@@ -3963,7 +3963,7 @@
     "id": "i_commit_branch_first",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    for p in filtered_paths(root, dirty):",
+    "old": "    for p in stored:",
     "new": "    for p in []:",
     "fails": "i_commit_no_branch:"
   },
@@ -5622,6 +5622,94 @@
     "old": "            if f in changed:",
     "new": "            if False:",
     "fails": "mw_relocate_changed:"
+  },
+  {
+    "id": "mw_folder_partial",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "paths[i:i + 500]).items() if mode != \"040000\")",
+    "new": "paths[i:i + 500]).items() if mode != \"040000\" or partial(root))",
+    "fails": "mw_folder_partial: a folder counts as a file"
+  },
+  {
+    "id": "mw_gone_read",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                raise KeptOn(\"%s was gone as git read it\" % path) from None",
+    "new": "                raise NotRun(\"%s was gone as git read it\" % path) from None",
+    "fails": "mw_gone_read: specifications"
+  },
+  {
+    "id": "mw_gone_read_again",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    for last in (False, True):",
+    "new": "    for last in (True,):",
+    "fails": "mw_gone_read: specifications"
+  },
+  {
+    "id": "mw_gone_judged",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        except (KeptOn, Filtered, FileNotFoundError) as e:",
+    "new": "        except FileNotFoundError as e:",
+    "fails": "mw_gone_read: specifications"
+  },
+  {
+    "id": "mw_gone_put_back",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if p not in filtered and not isinstance(e, KeptOn):",
+    "new": "            if p not in filtered:",
+    "fails": "mw_gone_put_back:"
+  },
+  {
+    "id": "mw_gone_align",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if not (p in filtered or isinstance(e, KeptOn)):",
+    "new": "            if p not in filtered:",
+    "fails": "mw_gone_align:"
+  },
+  {
+    "id": "mw_gone_filtered",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        except (KeptOn, FileNotFoundError):",
+    "new": "        except FileNotFoundError:",
+    "fails": "mw_gone_filtered: saved:"
+  },
+  {
+    "id": "mw_gone_filtered_failed",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            refuse_changed()",
+    "new": "            pass",
+    "fails": "mw_gone_filtered: gone, and git fails:"
+  },
+  {
+    "id": "mw_gone_filtered_after",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if isinstance(e, Filtered) and p not in stored:",
+    "new": "            if isinstance(e, Filtered):",
+    "fails": "mw_gone_filtered: saved after:"
+  },
+  {
+    "id": "mw_staged_here_lock",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            return held",
+    "new": "            return None",
+    "fails": "mw_staged_here_lock:"
+  },
+  {
+    "id": "mw_staged_here_lock_finish",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if not _restore_index(root, e):",
+    "new": "        if _restore_index(root, e) is None:",
+    "fails": "mw_staged_here_lock:"
   },
   {
     "id": "start_t_merged_ignored",
@@ -7915,8 +8003,8 @@
     "id": "links_files_commit",
     "group": "links",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if p in links:",
-    "new": "        if False:",
+    "old": "        if p in links or p in busy:",
+    "new": "        if p in busy:",
     "fails": "links_files: a live link, mode"
   },
   {
