@@ -38495,7 +38495,7 @@ exit 3
             full = os.path.join(r.path, rel)
             if not os.path.isfile(full):
                 return "a folder" if os.path.isdir(full) else None
-            with open(full, encoding="utf-8", newline="") as fh:
+            with open(full, encoding="utf-8", errors="surrogateescape", newline="") as fh:
                 return fh.read()
 
         def adding(r, rel, *texts):
@@ -38684,11 +38684,12 @@ exit 3
             with between(sb, "mark", lambda: os.unlink(os.path.join(r.path, FU)), dropping(FU), before=True):
                 got = sb.lift(r.path, S)
             check(got == {"lifted": sorted(OVER), "unpreserved": []}, "mw_lift_gone: a file that is gone by now stops the lift (%r)" % got)
-            r = overlay()
-            new_repo(os.path.join(r.path, "dev-workflows-cost"), "sub")
-            got = sb.lift(r.path, S)
-            check(got == {"lifted": sorted(OVER), "unpreserved": []} and holds(r, "dev-workflows-cost/sub/README.md") == "specs\n",
-                  "mw_lift_nested: a repository of its own in a session folder stops the lift, or is taken away (%r)" % got)
+            for r, want in ((overlay(), sorted(OVER)), (repo({"a.txt": "a\n"}), [])):  # the other has no session branch yet
+                os.makedirs(os.path.join(r.path, "dev-workflows-cost"), exist_ok=True)
+                new_repo(os.path.join(r.path, "dev-workflows-cost"), "sub")
+                got = sb.lift(r.path, S)
+                check(got == {"lifted": want, "unpreserved": []} and holds(r, "dev-workflows-cost/sub/README.md") == "specs\n",
+                      "mw_lift_nested: a repository of its own in a session folder stops the lift, or is taken away (%r)" % got)
         case("mw_lift", lift)
 
         def wrap():
