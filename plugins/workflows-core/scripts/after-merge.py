@@ -238,6 +238,7 @@ import shlex
 import shutil
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -897,7 +898,8 @@ def _all_units(sg, specs):
     with contextlib.suppress(Exception):  # the checkout alone, then
         tip = sg.sb.rev(specs, _full(_default(sg, specs)["default_ref"]))
         paths = [path for path in sg.sb.nul_list(sg.sb.git(specs, "ls-tree", "-r", "-z", "--name-only", tip, "--",
-                                                           "specifications/")) if path.endswith(".md")]
+                                                           "specifications/")) if path.endswith(".md")
+                 and sg.sb.ordinary(path)]  # for one that is not, git would answer for none of them
         with _laid_out(sg, specs, tip, paths) as tree:
             more = _units(sg, tree)
         return keys | more[0], records + more[1], unread
@@ -1554,16 +1556,35 @@ def _on_the_way_off(sg, root, at):
                 "save what you need in its submodules"]
 
 
+def _in_doubt(sg, root):
+    """The files at <root> of which the times in git's index cannot tell whether they were written since git looked: such a time
+    is not older than the index. The disk's clock goes in ticks, of some milliseconds on Linux, and a file written again
+    within one has the time it had, so git looks into it."""
+    try:  # ahead of the read: where another git writes the index in between, that names too many and never too few
+        written = os.stat(os.path.join(root, sg.sb.text(sg.sb.git(root, "rev-parse", "--git-path", "index")))).st_mtime_ns
+    except FileNotFoundError:  # no index yet, and no file in it
+        return set()
+    return {os.fsdecode(m[2]) for m in sg.sb._DEBUG_RE.finditer(sg.sb.git(root, "ls-files", "--stage", "--debug", "-z").stdout)
+            if int(m[5]) * 10 ** 9 + int(m[6]) >= written}
+
+
 def _changes(sg, root, untracked):
     """({path: what git status says of it} for the uncommitted changes at <root>, staged or not, with <untracked> as git's
-    --untracked-files takes it; those of the paths of which it is not told whether they changed). They are a file written
-    since git last looked at it that a filter driver covers, as git-lfs's does, since no read here runs one, and a submodule
-    in which only such files stand so. Each is a change to whoever asks. A submodule is listed as the repository's settings
-    have it."""
+    --untracked-files takes it; those of the paths of which it is not told whether they changed). They are a file that a
+    filter driver covers, as git-lfs's does, since no read here runs one, where it was written since git last looked at it
+    or can have been (_in_doubt), and a submodule in which only files so written stand so. Each is a change to whoever asks. A
+    submodule is listed as the repository's settings have it."""
     records, out = sg.sb.status_records(root, untracked=untracked), {}
     for r in records:  # one in a form that is not git's own is a change all the same
         out.update(dict.fromkeys(filter(None, (r.path or r.raw, r.original)), r.xy))
-    return dict(sorted(out.items())), {r.path for r in records if r.unread}
+    untold = {r.path for r in records if r.unread}
+    if sg.sb._inert(root).drivers:
+        more = set(sg.sb.filtered_paths(root, sorted(_in_doubt(sg, root) - set(out))))
+        if more:  # but for one that a mark hides, which git status passes over: _marked's
+            more &= {path for tag, _, _, path in _index(sg, root) if tag == "H"}
+        out.update(dict.fromkeys(more, " M"))
+        untold |= more
+    return dict(sorted(out.items())), untold
 
 
 def _marked(sg, root, index=None):
@@ -1576,7 +1597,8 @@ def _marked(sg, root, index=None):
         if marks and os.path.lexists(os.path.join(full, ".git") if mode == "160000" else full):
             there[path] = marks, mode, oid
     # One look at all, since there can be thousands, with core.ignoreStat by git's own hand; then a read of the others.
-    as_seen = sg.sb._stat_equal(root, [path for path, (_, mode, _) in there.items() if mode != "160000"]) if there else ()
+    as_seen = sg.sb._stat_equal(root, [path for path, (_, mode, _) in there.items() if mode != "160000"]) - _in_doubt(
+        sg, root) if there else ()
     for path in (path for path in there if path not in as_seen):
         marks, mode, oid = there[path]
         try:
@@ -1921,7 +1943,9 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
             return False
     before = set()  # where the user has changes, those a mark hides among them
     if to and to != was:
-        before.update(found if switch else _changes(sg, root, "no")[0], *_marked(sg, root).values())
+        found, untold = (found, untold) if switch else _changes(sg, root, "no")
+        # Not one of which that is not told: git looks into it, and where it changed refuses before it writes anything.
+        before.update(set(found) - untold, *_marked(sg, root).values())
     mode = sg.sb.mode(root, at["default"]) if specs else {"mode": "off"}
     if mode["mode"] == "on" and mode["branch"]:
         session = sg._Session(
@@ -3883,6 +3907,13 @@ def group_check_folders(tmp):
             os.unlink(os.path.join(out, name))
         check(wrote == [], "%s in a unit's folder: no file is written outside the run's own" % what)
         check(got.get("PRD-12") == orders, "%s is left out alone, and the unit's folder is found all the same" % what)
+    units = [tree([(b"100644", b"prd.md", blob(b"---\nkind: prd\nkey: %s\n---\n" % key))]) for key in (b"PRD-12", b"PRD-13")]
+    root = tree([(b"40000", b"specifications", tree([(b"40000", b"PRD-PRD-12-orders", units[0]), (
+        b"40000", b"PRD-PRD-13-bills", units[1]), (b"100644", b"../../victim/planted.md", theirs)]))])
+    _git(tmp, specs, "push", "-qf", "origin", _out(tmp, specs, "commit-tree", root, "-m", "crafted") + ":refs/heads/main")
+    with _environment(_env(tmp)):
+        keys = _all_units(_sg(), specs)[0]
+    check(keys == {"PRD-12", "PRD-13"}, "nor does one such name keep the units of that commit from being read: %s" % sorted(keys))
 
 
 def group_check_specs(tmp):
@@ -5349,7 +5380,30 @@ def _filtered(tmp, name):
         _write(os.path.join(repo, "a.txt"), "x\n")
         _commit(tmp, repo, "big.bin", "abc\n")
 
-    return _merged(tmp, name, work=work)
+    repo, head = _merged(tmp, name, work=work)
+    _seen(tmp, repo, "big.bin")
+    return repo, head
+
+
+def _seen(tmp, repo, path):
+    """git looks at <path> once more, at a time when it was written long before, as it is where nobody was in a hurry."""
+    os.utime(os.path.join(repo, path), ns=(10 ** 18 - 10 ** 10 + 1,) * 2)
+    _git(tmp, repo, "status")
+
+
+def _in_one_tick(repo, path):
+    """Have git's index at <repo> hold <path>'s time and size as they are, and be as old as the file itself: so it stands
+    where a file is written again within the tick of the disk's clock in which git wrote it and its index."""
+    full, at = os.path.join(repo, path), os.path.join(repo, ".git", "index")
+    os.utime(full, ns=(10 ** 18 + 1,) * 2)
+    seen = os.lstat(full)
+    with open(at, "rb") as fh:
+        held = bytearray(fh.read()[:-20])  # the rest is the sum of it all
+    entry = re.search(b"[\0\x80]" + re.escape(b"%c%s\0" % (len(path), path.encode())), held).start() + 2 - 62  # x80: assume-unchanged
+    held[entry:entry + 16] = struct.pack(">4I", *divmod(seen.st_ctime_ns, 10 ** 9), *divmod(seen.st_mtime_ns, 10 ** 9))
+    with open(at, "wb") as fh:
+        fh.write(bytes(held) + hashlib.sha1(held).digest())
+    os.utime(at, ns=(10 ** 18 + 1,) * 2)
 
 
 def _driver(tmp, repo):
@@ -5403,11 +5457,38 @@ def group_settle_unread(tmp):
                                          "put them aside, or commit them on another branch"), "beside a file that changed for "
           "certain it is named with it")
 
+    # Written within one tick of the disk's clock after git: its time and size are those git holds, whether it changed or not.
+    for name, text, after in (("tick", "new\n", held), ("tock", "abc\n", done)):
+        repo, head = _filtered(tmp, name)
+        _write(os.path.join(repo, "big.bin"), text)
+        _in_one_tick(repo, "big.bin")
+        s, now, runs = settle(repo, head)
+        _same((now, runs, s["stayed"], s["way"]), (held, 0, told[0], told[1] % name), "a covered file whose time is not older than "
+              "git's index stops the clean-up, %r in it" % text)
+        _git(tmp, repo, "status")
+        _same((settle(repo, head)[1], _read(repo, "big.bin")), (after, text), "and the command it names tells which it is")
+
+    # On main, which brings a version of its own: git looks into the file, refuses, and has begun nothing.
+    repo, head = _filtered(tmp, "onmain")
+    theirs = repo + "-theirs"
+    _git(tmp, tmp, "clone", "-q", os.path.join(tmp, "remote", "acme", "onmain.git"), theirs)
+    _driver(tmp, theirs)
+    _commit(tmp, theirs, "big.bin", "xyz\n")
+    _git(tmp, theirs, "push", "-q", "origin", "main")
+    _git(tmp, repo, "checkout", "-q", "main")
+    _git(tmp, repo, "merge", "-q", "--ff-only", "origin/main")
+    _write(os.path.join(repo, "big.bin"), "new\n")
+    _in_one_tick(repo, "big.bin")
+    s, now, _ = settle(repo, head)
+    _same((now[0], "big.bin" in s["pull_error"], s["notes"], _read(repo, "big.bin")), ("main", True, [], "new\n"), "one that did "
+          "change is never written over: " + s["pull_error"])
+
     # In a linked worktree, which no run can switch to main: the way on is that one first.
     repo, head = _filtered(tmp, "side")
     _git(tmp, repo, "checkout", "-q", "main")
     tree = os.path.join(tmp, "side-3")
     _git(tmp, repo, "worktree", "add", "-q", tree, FEAT)
+    _seen(tmp, tree, "big.bin")
     way = "take %s off ~/side-3, or remove that worktree" % FEAT
     check(settle(tree, head, slug="acme/side")[0]["way"].startswith(way), "a worktree whose covered files are as git left them")
     _write(os.path.join(tree, "big.bin"), "abc\n")
@@ -5421,6 +5502,10 @@ def group_settle_unread(tmp):
         _same(marked(), {}, mark + ": a file that holds what it did is none")
         _write(os.path.join(repo, "a.txt"), "mine\n")
         _same(marked(), {mark: ["a.txt"]}, "one that holds other lines is")
+        if mark == "assume-unchanged":
+            _write(os.path.join(repo, "a.txt"), "y\n")
+            _in_one_tick(repo, "a.txt")
+            _same(marked(), {mark: ["a.txt"]}, "also where it was written within one tick after git, at the same size")
         _git(tmp, repo, "update-index", "--no-" + mark, "a.txt")
         _git(tmp, repo, "checkout", "-q", "--", "a.txt")
     for mark in ("assume-unchanged", "skip-worktree"):
@@ -6312,6 +6397,7 @@ def said(call, *args):
         for names in re.findall(r"left new files of main's there: (.*?)\. git ", report):
             for file in names.split(", "):
                 os.unlink(os.path.join(repo, file))
+        _seen(tmp, repo, "mid.bin")
         return _out(tmp, repo, "status", "--porcelain"), run(repo, head)[0]
 
     # git writes every file and its index, and then cannot move HEAD: session-branch.py's git takes that back
@@ -6890,9 +6976,10 @@ def group_settle_broken(tmp):
           "refused: " + entry["pull_error"])
     os.unlink(os.path.join(repo, fresh[0]))
     _git(tmp, repo, "config", "filter.turn.smudge", breaks)
+    _in_one_tick(repo, "z.bin")  # as the restore above leaves it on a fast machine
     entry, notes = settle(repo, head)
     check(len(notes) == 1 and "changed or missing: z.bin. Once" in notes[0], "where git's work can be taken back, all but the one "
-          "file is: %s" % notes)
+          "file is, also where it was not told before the move whether that had changed: %s" % notes)
     follow(repo, notes)
     settle(repo, head)
     _same((_read(repo, "z.bin"), _read(repo, fresh[0])), ("two\n", "two\n"), "and is made once none does")
@@ -6973,6 +7060,7 @@ def group_settle_broken(tmp):
               in notes and len(notes) == 1 + bool(patch), "%s: what git staged is named though no file of it is here: %s" % (
                   on, notes))
         follow(repo, notes)
+        _seen(tmp, repo, "z.bin")
         status = _out(tmp, repo, "status", "--porcelain")
         entry, notes = settle(repo, head)
         _same((status, notes, _read(repo, "a*.txt"), os.path.exists(os.path.join(repo, "f0.txt"))), ("", [], "two\n", False),

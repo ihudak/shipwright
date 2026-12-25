@@ -1021,13 +1021,14 @@ class _Look:
 
 def _sides(root, a, b):
     """({path: (mode, object id) at <a>, None where it has none}, the same at <b>) for the paths the two commits hold
-    otherwise."""
+    otherwise, but for one git writes nowhere (ordinary): what stands there is none of its doing."""
     had, goes = {}, {}
     fields = iter(nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", a, b)))
     for meta in fields:  # :<mode> <mode> <id> <id> <letter>, then the path
         mode, mode_to, sha, sha_to, _letter = meta[1:].split()
         p = next(fields)
-        had[p], goes[p] = ((m, s) if int(m, 8) else None for m, s in ((mode, sha), (mode_to, sha_to)))
+        if ordinary(p):
+            had[p], goes[p] = ((m, s) if int(m, 8) else None for m, s in ((mode, sha), (mode_to, sha_to)))
     return had, goes
 
 
@@ -1206,12 +1207,20 @@ def nul_list(r):
     return [x for x in r.stdout.decode("utf-8", "surrogateescape").split("\0") if x]
 
 
+# The names a disk can take for ".git", as git's own verify_path tells them: HFS+ passes over the first set, exFAT over the
+# last of it; a Windows disk drops the dots and blanks at a name's end, ends it at a colon, splits it at a backslash, and has
+# git~1 for it.
+_UNSEEN = re.compile("[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]")
+_DOT_GIT = re.compile(r"(?:\.git|git~1)[. ]*(?::.*)?", re.IGNORECASE | re.ASCII | re.DOTALL)
+
+
 def ordinary(path):
     """Whether every part of <path> is an ordinary name: none is empty, "." or "..", so it is no absolute path either, none
-    is ".git" in any case of its letters, and there is no NUL. git checks out no other path, but a commit can hold one, and
-    ls-tree and diff print it as it stands. So a path out of a commit is asked this ahead of every join to a folder in which
-    something is written or removed; one that is not ordinary is left out, as if the commit did not have it."""
-    return "\0" not in path and not {"", ".", "..", ".git"}.intersection(path.lower().split("/"))
+    is ".git" as any disk reads it (_DOT_GIT), and there is no NUL. git checks out no other path, but a commit can hold one,
+    and ls-tree and diff print it as it stands. So a path out of a commit is asked this ahead of every join to a folder in
+    which something is written or removed; one that is not ordinary is left out, as if the commit did not have it."""
+    return ("\0" not in path and not {"", ".", ".."}.intersection(path.split("/"))
+            and not any(map(_DOT_GIT.fullmatch, re.split(r"[/\\]", _UNSEEN.sub("", path)))))
 
 
 def classify(path):
