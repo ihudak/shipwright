@@ -20,7 +20,7 @@ part rule-6 helper
 part surface helper
 part routing-graph helper
 part remaining-epics helper
-alias contract "A next-step offer that names a downstream command must also name the merge" "Where a run emitted more than one" "resolution table" "merge-clause rule" "Epic fan-out" "rule 7" "Resolving this placeholder is not a rewording" "Where the placeholder sits in the text"
+alias contract "A next-step offer that names a downstream command must also name the merge" "Where a run emitted more than one" "resolution table" "merge-clause rule" "Epic fan-out" "rule 7" "Resolving this placeholder is not a rewording" "Where the placeholder sits in the text" "A specification that is there is revised"
 alias remaining-epics "The remaining Epics are named"
 alias rule-1 "rule 1" "Guidance-only"
 alias rule-3 "rule 3" "Adaptive to outcome"
@@ -97,6 +97,8 @@ commands so the routing graph and the offer rules live in ONE place (the same sh
    prefix of the folder the address resolves to is what sets the altitude, and a folder with none is
    placed by what it holds (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §4.1), so the offer
    never has to say it twice.
+
+**A specification that is there is revised, never authored again.** Where an offer, an option or a line of a lane below would name `/product-workflows:specify <KEY>` and the default branch holds that unit's `specification.md`, it names `/product-workflows:update-spec <KEY>` in its place: the lead-in reads `Revise` for `Author`, and the address, the role, the marker and the `<merge-clause>` stay. `/product-workflows:specify` would hold the whole interview again and write the specification over, under ids its design, its code and its conformance record do not know; `/product-workflows:update-spec` takes what changed above it as its change list and keeps the ids. The test is `git -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<the unit's folder>/specification.md" 2>/dev/null` printing the path. It is the default branch's copy alone, since `/product-workflows:update-spec` stops without one: a specification only in its folder or on an unmerged branch, any on a specs tree that is no git repository, and one git could not look for keep `/product-workflows:specify`, which goes on from what it finds. `/product-workflows:update-spec` applies no slice's ledger tests, so the line on them that follows an offer on a BRD-route slice speaks of the other runs it names. No other document needs the test: `/product-workflows:create-ard <KEY>`, `/product-workflows:epics <EPIC>` and `/dev-workflows:design <KEY>` each revise the one they find.
 <!-- /part -->
 
 <!-- part: remaining-epics -->
@@ -430,7 +432,9 @@ array carries every option.
   gate stops with `DESIGN_NO_SPEC` neither the default branch nor a branch this plugin hands off carries the Epic's `specification.md` (none written,
   or written and never handed off), and with `require-on-main`'s stop naming the branch or pull
   request where a plugin branch carries it.
-- `/product-workflows:epics <PRD>` → `/product-workflows:specify <EPIC>` (per Epic); optional PA → `/product-workflows:create-ard <EPIC>`.
+- `/product-workflows:epics <PRD>` → `/product-workflows:specify <EPIC>` (per Epic), or, for an Epic whose
+  `specification.md` the default branch holds, as after a refine, `/product-workflows:update-spec <EPIC>`
+  (*A specification that is there is revised*, in the offer contract); optional PA → `/product-workflows:create-ard <EPIC>`.
   Both stop on the PRD folder until its `prd.md` is on the default branch, wherever the specs tree
   is a git repository, and `/product-workflows:epics` now stops on that file first (its Phase 0,
   *Gate the PRD*), so on such a tree a run that reaches these offers has found that file on the

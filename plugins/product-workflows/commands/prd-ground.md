@@ -3976,6 +3976,8 @@ At least one requirement claim `CONFIRMED`:
 choices: ["Revise the PRD first — /product-workflows:update-prd <KEY> (PM) (Recommended — <N> requirement claim(s) came back CONFIRMED)", "Specify it anyway — /product-workflows:specify <KEY> (PE) <merge-clause>", "Architect it anyway — /product-workflows:create-ard <KEY> (PA, optional) <merge-clause>", "Stop here"]
 ```
 
+**Where the default branch holds the folder's `specification.md`**, either array names `Revise its specification — /product-workflows:update-spec <KEY> (PE) <merge-clause>` in place of its option on `/product-workflows:specify` (`workflows-core:next-phase-offer`, *A specification that is there is revised*).
+
 **On `route: brd`, this run always stands on a slice** — step 5a refused a root, and *The
 no-`parent:` stop* every `route: brd` folder whose `brd-link.md` names no `parent:`, whatever step
 6's gates returned — so there is no level branch to take here. **Which of the ten arrays below is presented** is settled by the three

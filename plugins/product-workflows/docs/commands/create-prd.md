@@ -178,7 +178,7 @@ After the handoff, Phase 6 asks where to go next and runs nothing itself. Every 
 
 - **Draft the release note** (PM, recommended) → `/docs-workflows:release-notes <ADDRESS>`, from the companion `docs-workflows` plugin. It waits on no merge: it reads the PRD from the branch this run's handoff committed it on, where your specs checkout stays, whatever `-2`, `-3` suffix that branch's name carries. After a handoff that committed nothing — you declined it, or its gate, its switch or its commit failed — it reads no uncommitted PRD, and the run says so beside the options.
 - **Hand to a Product Architect** (PA, optional) → [`/create-ard <ADDRESS>`](create-ard.md). It gates this PRD on the specs repo's default branch — and on the BRD route the `decisions.md` this run hands off too — so the offer says what has to reach the default branch first, worded for how this run's handoff ended.
-- **Hand to a Product Engineer** (PE) → [`/epics <ADDRESS>`](epics.md), or [`/specify <ADDRESS>`](specify.md) for a PRD-level specification. Each gates this PRD on the specs repo's default branch, as `/create-ard` does, so each is named with what has to reach the default branch first.
+- **Hand to a Product Engineer** (PE) → [`/epics <ADDRESS>`](epics.md), or [`/specify <ADDRESS>`](specify.md) for a PRD-level specification — [`/update-spec <ADDRESS>`](update-spec.md) where you overwrote a PRD that has a merged one. Each gates this PRD on the specs repo's default branch, as `/create-ard` does, so each is named with what has to reach the default branch first.
 - **Stop here.**
 
 ## See also

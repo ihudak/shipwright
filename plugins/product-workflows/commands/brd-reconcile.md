@@ -4966,6 +4966,11 @@ Present:
 choices: ["Update this slice's PRD — /product-workflows:update-prd <SLICE-KEY> (PM) (Recommended) <merge-clause>, which takes into it what was decided since it was written", "Stop here — the decisions are frozen and both sweeps are recorded", "Author this slice's architecture — /product-workflows:create-ard <SLICE-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <SLICE-KEY> (PE) <merge-clause>"]
 ```
 
+**Where the default branch holds the slice's `specification.md`**, the prose line, and the option of
+either array, on the specification reads `Revise this slice's specification —
+/product-workflows:update-spec <SLICE-KEY>`, its role and clause kept (the lane's *A specification
+that is there is revised*).
+
 **Where it fails them, or they cannot be read, or *The landed condition* does not hold, put no
 question.** All three advance options are dropped, so `Stop here` is all the array would hold — and
 no picker holds *Stop here* alone (`workflows-core:escalation-rules` §0), the rule this phase also

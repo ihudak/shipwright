@@ -265,6 +265,7 @@ Phase 7 adapts the offer to the ARD's level and runs nothing itself. An offer ma
   - `/epics <SLICE-KEY>` (after the merge) where the slice holds an authored `prd.md` and no Epic yet;
   - `/create-prd <SLICE-KEY>` (after the merge) where it holds no `prd.md` — the slice passed its ledger tests before the run began authoring;
   - no second option where the slice's `prd.md` asserts no `kind: prd`, the offer saying that adding the `kind: prd` and `key:` its format carries is what lets `/epics` read the file, once that edit is merged.
+- **A specification already merged for what the ARD covers** → [`/update-spec`](update-spec.md) takes `/specify`'s place in each of these offers, on the same address: it takes the ARD's change into the specification and keeps its ids, where `/specify` would write it over.
 - **Every run** → a closing line naming [`/harvest-decisions`](harvest-decisions.md), to add this ARD's decisions to the team knowledge base, after the merge: the harvest reads only the default branch.
 - **Where the PRD folder holds a `prd.md`** → [`/prd-proposal <PRD>`](prd-proposal.md), optional and waiting on nothing this run wrote: it gates `prd.md`, which this run does not write. On a PRD-level run on the BRD route this ARD takes the folder to tier 3 and a re-run narrows the range; on the idea route the folder stays at tier 1. Without a `prd.md`, the offer says a proposal becomes available once `/create-prd` has written one and, wherever the specs tree is a git repository, its handoff is merged.
 
