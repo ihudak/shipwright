@@ -9617,6 +9617,10 @@ def group_report_next(tmp):
               + item["state"])
     _same(end(plan(i("open"), pointers=[pointer(ahead="/security-workflows:scan PRD-12-3 --effort high", **late)]))[-1], "Next: merge "
           "#97" + merging, "a flag that makes no other run of it is none")
+    verify = "/security-workflows:scan PRD-12-3 --verify-fixes"
+    _same([end(plan(item, pointers=[pointer(ahead=verify, items=verify + " (waiting since x)", **late)]))[-1].split("\n")[0]
+           for item in (i("open"), i())], ["Next: merge #97" + merging, "Next: " + verify + day[:-2] + "23"], "a look at the default branch "
+          "for what was fixed comes after the merge")
     # A run on anything else of that PRD took the unit's own pointer over, and carries what it asked for as a note.
     asks, wait = "/dev-workflows:fix PRD-12-3 (Dev)", " (waiting since 2026-12-22T11:00:00Z)"
     theirs = lambda note, **kw: dict(pointers=[pointer("PRD-12 / PRD-12-4 (pe)", "/dev-workflows:design PRD-12-4", items=note, **dict(

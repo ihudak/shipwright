@@ -42,6 +42,7 @@ ROLES.update({"/product-workflows:" + name: ("brd", "PM") for name in (
 ROLES.update({"/product-workflows:" + name: ("proposals", "PM") for name in ("prd-proposal", "brd-proposal")})
 ROLES.update({name: ("dev", "Dev") for name in (
     *BUILT_BY, "/dev-workflows:design", "/dev-workflows:ready", "/docs-workflows:document", CONFORM, SCAN, NOTES)})
+VERIFY = "--verify-fixes"  # the mode of a scan that reads the default branch, so that it comes after the merge
 WITHOUT = " (without the security-workflows plugin, pass over it)"  # behind a scan: which plugins there are, nobody here sees
 UNKNOWN = "cannot be told: no record names the command this work came from"
 TITLED = {"pm": "PM", "pa": "PA", "pe": "PE", "dev": "Dev"}  # the lane a pointer's title ends on, as a role
@@ -765,7 +766,7 @@ def _noted(plan, key, items):
     out, folder = [], plan["looked"]["folders"].get(_folder(plan, key), {"pointers": []})
     for pointer in sorted(folder["pointers"], key=lambda p: p["at"] or "", reverse=True):
         for name, on, mode, waits in pointer["carried"]:
-            if on != key or not (name in BUILT_BY or name == SCAN and mode) or _overtaken(pointer, items) or (
+            if on != key or not (name in BUILT_BY or name == SCAN and mode not in (None, VERIFY)) or _overtaken(pointer, items) or (
                     not mode and _ran(plan, name, key, pointer["at"])):
                 continue
             command, sure = (name, None if mode else key), waits and name != BUILT_BY[0]
@@ -818,7 +819,8 @@ def _steps(plan):
         check, since = lead and lead[0] in (CONFORM, SCAN) and not mode, lead and not mode and _ran(plan, *lead, pointer["at"])
         got["role"] = got["role"] or pointer and TITLED.get(pointer["role"]) or (
             _role(plan, to_merge[0]["command"], key) if to_merge else None)
-        work = lead and lead[1] == key and not check and lead[0] != COMMAND and not since and not _overtaken(pointer, to_merge)
+        work = lead and lead[1] == key and not check and lead[0] != COMMAND and mode != VERIFY and not since \
+            and not _overtaken(pointer, to_merge)
         if to_merge and not work:
             got["text"], got["commands"] = _to_merge(plan, key, to_merge[0], waiting)
             got["step"] = got["text"]
