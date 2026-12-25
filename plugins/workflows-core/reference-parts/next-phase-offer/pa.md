@@ -20,6 +20,7 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `rule 7` → `contract`
 - `Resolving this placeholder is not a rewording` → `contract`
 - `Where the placeholder sits in the text` → `contract`
+- `A specification that is there is revised` → `contract`
 - `PM — ideation & framing` → `pm`
 - `PM — the BRD-to-PRD route` → `brd`
 - `The landed condition` → `brd`
@@ -91,6 +92,8 @@ commands so the routing graph and the offer rules live in ONE place (the same sh
    prefix of the folder the address resolves to is what sets the altitude, and a folder with none is
    placed by what it holds (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §4.1), so the offer
    never has to say it twice.
+
+**A specification that is there is revised, never authored again.** Where an offer, an option or a line of a lane below would name `/product-workflows:specify <KEY>` and the default branch holds that unit's `specification.md`, it names `/product-workflows:update-spec <KEY>` in its place: the lead-in reads `Revise` for `Author`, and the address, the role, the marker and the `<merge-clause>` stay. `/product-workflows:specify` would hold the whole interview again and write the specification over, under ids its design, its code and its conformance record do not know; `/product-workflows:update-spec` takes what changed above it as its change list and keeps the ids. The test is `git -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- './<unit folder>/specification.md' 2>/dev/null` printing the path. It is the default branch's copy alone, since `/product-workflows:update-spec` stops without one: a specification only in its folder or on an unmerged branch, any on a specs tree that is no git repository, and one git could not look for keep `/product-workflows:specify`, which goes on from what it finds. `/product-workflows:update-spec` applies no slice's ledger tests, so the line on them that follows an offer on a BRD-route slice speaks of the other runs it names. No other document needs the test: `/product-workflows:create-ard <KEY>`, `/product-workflows:epics <EPIC>` and `/dev-workflows:design <KEY>` each revise the one they find.
 
 **A next-step offer that names a downstream command must also name the merge.** The downstream command executes `require-on-main` (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3) and stops while this phase's pull request is open, so an offer that reads "next: `/product-workflows:create-ard <KEY>`" without "once the pull request is merged" sends the user into a stop they were not warned about.
 
@@ -171,7 +174,7 @@ array carries every option.
 holding an authored `prd.md`** (`kind: prd`): `/epics` accepts a PRD folder or an `EPIC-` folder
 under one and refuses everything else (`/product-workflows:epics` Phase 0 step 1b). `/epics` also
 stops while that `prd.md` is on no branch this plugin hands off or only on an unmerged branch, and after a revision it stops
-on the difference or reads the default branch's earlier copy, without the revision, until that
+on the difference, or asks before it reads the default branch's earlier copy, without the revision, until that
 revision is merged (its Phase 0, *Gate the PRD*), so an offer of it by a run that has just written
 or edited the PRD carries `<merge-clause>`. Where the
 caller's PRD folder — the resolved folder itself on a PRD-level run, its parent on an Epic-level

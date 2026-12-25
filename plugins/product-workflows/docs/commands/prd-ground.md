@@ -720,7 +720,7 @@ Phase 10's offer depends on the route, and nothing is run for you. An offer mark
 
 **On the idea route:**
 
-- [`/specify <KEY>`](specify.md) (PE) and [`/create-ard <KEY>`](create-ard.md) (PA, optional), side by side and both after the merge; neither is recommended over the other.
+- [`/specify <KEY>`](specify.md) (PE) — [`/update-spec <KEY>`](update-spec.md) where the folder has a merged specification — and [`/create-ard <KEY>`](create-ard.md) (PA, optional), side by side and both after the merge; neither is recommended over the other.
 - **Where any requirement claim came back `CONFIRMED`** → [`/update-prd <KEY>`](update-prd.md) (PM) first, recommended, with the count of distinct claims; it waits for nothing. The baseline finding does not count.
 
 **On the BRD route** (always a slice):

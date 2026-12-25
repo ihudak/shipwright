@@ -5,6 +5,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.156.0] — 2026-12-25
+
+Install with `product-workflows` 3.118.0, `dev-workflows` 4.84.0, `docs-workflows` 1.66.4 and `security-workflows` 0.15.8, **then restart Claude Code once**: the old status line may be too slow to update itself. None of this has been run live.
+
+### Changed
+
+- **`/statusline` asks before it writes anything**, so *Cancel* leaves nothing behind. It keeps a `settings.json` that is a link, as into a dotfiles repository, and changes the file it leads to.
+- **The offer to move a pending cost entry comes once, and for your own session alone.** Other people's pending files are counted in one line. Before, every run of everybody offered to move them all.
+- The offer rules say when a specification is revised and not written again. The shared rules name the newer cases of `product-workflows` and `dev-workflows`.
+
+### Fixed
+
+- **`/after-merge` no longer tells you to merge an Epic's code before its checks.** With only the code's pull request open it said `Next: merge #<n>`, though the conformance run, the security scan or a queued fix was still owed, and after that merge the scan of the Epic's own change is refused for good. It now names the first of them, with or without a key, and for each Epic whose code is open. That holds too where the fix a scan queued was taken over, as a note, by a run on another Epic, and where a scan has to look again at a fix that did not hold (`--triage`). Where it cannot tell or could not look, it says so. Without the `security-workflows` plugin, pass over the scan it names: the line says so.
+- **`/after-merge` cleans up with a `git` older than 2.36**, Ubuntu 22.04's among them. Before, it cleaned up nothing there.
+- `/after-merge`: a pull request opened as a draft reads `OPEN, a draft`, and is no longer named as the one to merge. A next step that has run since is not named again. After a clean-up, later reports no longer send you to the code's checkout for nothing. Where your default branch has grown apart from `origin`'s, the line counts your commits and names the way on. A branch name that 100 or more pull requests have is no longer read as one with none. The question before a clean-up names merged branches alone. Where two containers share `~/.claude`, the record of a branch that is not in this clone is kept, save after a merge commit or a fast-forward, which brings its commit into every clone. A linked worktree that holds the default branch from then on is named.
+- **The status line no longer reads the whole transcript at every render.** In a long session it kept one processor core busy: 22 seconds a render at 300 MB, now about half a second.
+- The status line shows the right cost and percentages where your locale writes a decimal comma.
+- After an update, a `/clear` in a running session no longer keeps the new status line away.
+- **A grill you stopped and typed again, or in which you typed `/model`, is charged to the right command.**
+- `/statusline`, the cost entries and `/diagnose-session` look where `CLAUDE_CONFIG_DIR` points.
+- Where no desktop notifier exists, Claude Code is asked to ring the terminal's bell (2.1.141 and later).
+- The maintenance agent at the end of a run is told where the running command's plugin is, so its suggestions can cite that command.
+- Changed ids of a register are listed in the order of their numbers: `[CD#9]`, `[CD#10]`, `[CD#11]`.
+
 ## [1.155.2] — 2026-12-25
 
 **A security release of seven plugins**: with `product-workflows` 3.117.2, `dev-workflows` 4.83.3, `docs-workflows` 1.66.3, `security-workflows` 0.15.7, `prose-style` 0.10.4 and `guideline-reviewers` 1.3.3. Update all of them on every machine, then restart Claude Code. None of it has been run live; some 350 of the lines it changes were run old and new, each with six to nine kinds of name.

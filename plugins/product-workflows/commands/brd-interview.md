@@ -4705,6 +4705,11 @@ The re-ground pass is then in the prose alone, as where all three authoring rout
 choices: ["Update this slice's PRD — /product-workflows:update-prd <BRD-KEY> (PM) (Recommended) <merge-clause>, which takes into it what was decided since it was written", "Stop here — every question was settled from the findings and this BRD needs no customer review", "Author this slice's architecture — /product-workflows:create-ard <BRD-KEY> (PA, optional) <merge-clause>", "Author this slice's specification — /product-workflows:specify <BRD-KEY> (PE) <merge-clause>"]
 ```
 
+**Where the default branch holds the slice's `specification.md`**, the prose line, and the option of
+either array, on the specification reads `Revise this slice's specification —
+/product-workflows:update-spec <BRD-KEY>`, its role and clause kept (that lane's *A specification
+that is there is revised*).
+
 Where it is PRD-eligible and *The landed condition* does not hold — the slice's `prd.md` written and
 not on the default branch, its landing printed beside the list as that lane words it —
 `/product-workflows:create-prd` is dropped with the other two: that run counts the file as found and
@@ -4845,7 +4850,7 @@ by an interrupted `/brd-split` on the parent, or written and since lost), unveri
 this command reports correctly, not a capability it lacks. `BRD_INTERVIEW_RUN_TAKEN_OVER` takes no
 tail at all (Phase 0 step 8c), so nothing fires there. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
 
-**Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing — save as *Guarded* (below) has `workflows-core:feedback-emission` loaded for the report's kind. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
+**Whichever maintenance agent runs, its handoff ends on the line `Plugin root: ${CLAUDE_PLUGIN_ROOT}`.** **Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff, and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing — save as *Guarded* (below) has `workflows-core:feedback-emission` loaded for the report's kind. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
 
 **Guarded, where the run folder is open** (Phase 0 step 8c), on a run that finishes — the tail
 before `close-run`, never a stop's. Step 1 — `impl-maintenance`, or under `--skip-feedback`

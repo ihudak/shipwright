@@ -52,9 +52,13 @@ worked by 23 teams) and **no dedup / no prose** (pure measurement, append-only).
 No dedup or cross-reference between the three. This subsystem does NOT use the
 `impl-maintenance` agent.
 
-**Cost runs unless the user skipped it.** Unlike feedback (which writes nothing when there is no plugin signal), the cost phase always computes and always advances the checkpoint (§3) — even when it can only report-only — except where §1 finds no transcript holding this run's invocation, which it names in one line and measures nothing, except under `--skip-costs`, where `workflows-core:run-flags` `skip-cost` advances the checkpoint without loading this file and writes no entry, except on a run resumed through its run folder that finds its cost step begun or made by an earlier session (§11, *Guarded*), and except on a stop `workflows-core:specs-repo-git` §4 names as taking no tail: `/product-workflows:prd-ground`'s `PRD_GROUND_TYPED_ONLY`, the one stop where no run started at all; a start `python3` cannot run; a run whose run folder another session took over; and the others that section names. A silent write with no interaction is the norm; the sole interactive moment is pending reconciliation (§9), and only when pending files exist.
+**Cost runs unless the user skipped it.** Unlike feedback (which writes nothing when there is no plugin signal), the cost phase always computes and always advances the checkpoint (§3) — even when it can only report-only — except where §1 finds no transcript holding this run's invocation, which it names in one line and measures nothing, except under `--skip-costs`, where `workflows-core:run-flags` `skip-cost` advances the checkpoint without loading this file and writes no entry, except on a run resumed through its run folder that finds its cost step begun or made by an earlier session (§11, *Guarded*), and except on a stop `workflows-core:specs-repo-git` §4 names as taking no tail: `/product-workflows:prd-ground`'s `PRD_GROUND_TYPED_ONLY`, the one stop where no run started at all; a start `python3` cannot run; a run whose run folder another session took over; and the others that section names. A silent write with no interaction is the norm; the sole interactive moment is pending reconciliation (§9), and only when this session itself left an entry pending.
 
 ## 1. Session-artifact resolution
+
+**Claude Code's own folder is the one the `CLAUDE_CONFIG_DIR` variable names where it is set, and
+`~/.claude` otherwise.** The transcripts stand in its `projects/`: wherever this section, or the line
+the cost phase prints, says `~/.claude/projects/`, use that folder's `projects/`. The plugin family's own files, under `~/.claude/dev-workflows/`, never move with it.
 
 Derive from `cwd` and the current session (Claude Code's project-slug rule):
 
@@ -95,7 +99,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/session-cost.py" \
   --checkpoint    ~/.claude/dev-workflows/cost-state/<session_id>.json \
   --snapshot      ~/.claude/dev-workflows/cost-snapshots/<session_id>.json \
   --now-ts        <current UTC ISO8601> \
-  --claim         </command per §13.1 deferred record, oldest first; repeatable>
+  --claim         '</command>@<ceded_at>'   # one for each §13.1 deferred record, oldest first
 ```
 
 **Nothing here names a `commands/` directory, and that absence is the fix rather than an omission.** Command boundaries resolve in **two** steps that used to be one, and the distinction is load-bearing: a window is **cut** at any well-formed command envelope, whatever marketplace it came from, while an invocation is **claimable** only when it resolves against `scripts/command-namespaces.json`, the manifest shipped beside the helper — namespace → that plugin's own command names, one entry per plugin of this marketplace that ships commands — read with no flag and no path assumption. The invocation used to carry `--commands-dir "${CLAUDE_PLUGIN_ROOT}/commands"`, and that flag was wrong twice over. **This file is read through the loader skill**, so `${CLAUDE_PLUGIN_ROOT}` resolves to the plugin that *ships this reference* and its handful of family-meta commands, while the run emitting the entry is routinely a sibling's — the path resolved, just to the wrong files, which is why no assertion ever saw it. And one plugin's set is the wrong set regardless: §13.2's boundary rule spans every plugin here, so a caller-supplied per-plugin path could only ever narrow it back. `--namespaces <path>` overrides the manifest and exists to be pointed at a fixture; where it resolves to nothing, **boundary detection is off** — every claim comes back unmatched and §13.4 discards the attribution. `--claim` is absent on the ordinary run, which is every run with no §13.1 file.
@@ -135,6 +139,9 @@ claims, **the top-level block is the remainder** — this run's own spend — an
 `compactions`, which is what §13.3 builds a replayed §6 entry from. `command_boundaries` is
 reported whenever the §2 manifest resolves, claim or no claim, and `namespaces`
 lists the plugin namespaces it was resolved against.
+
+A record Claude Code writes itself where the API gave no answer, its model `<synthetic>`, was
+billed nothing and gets no row.
 
 An unknown model (absent from the table) is recorded with its tokens,
 `cost_usd: null`, and `note: unpriced-model` — the run never fails. `emit-cost`
@@ -616,7 +623,7 @@ subdir. Walk top-down; stop at the first tier that applies:
    Documentation work frequently has no PRD and never will, and a repository scan
    never has one, so a pending entry from either awaits a reconciliation that is
    never coming and accumulates forever — or, worse, §9 offers it to whatever PRD
-   the next keyed run in that session resolves, pre-selected. §9's opportunistic
+   the next keyed run in that session resolves. §9's opportunistic
    reconciliation is built for a *keyless* run that will later acquire a key; these
    will not.
 
@@ -665,27 +672,32 @@ no folder at all and that neither of §8 tier 2's named branches settles — amo
 direct mode, and every `/diagnose-session`, which never resolves one. Derive the set from §8 tier 2's `Otherwise` branch rather than from any list,
 here or elsewhere.
 
-**Opportunistic suggest-and-confirm reconciliation.** Whenever any command
-resolves a PRD key **and** pending files exist, the cost phase lists them (each
-summarized by date / session / commands / total) and offers to relocate their
-entries into `<PRD-dir>/dev-workflows/cost/<sid8>.md`:
+**Reconciliation: this session's own file is offered, once.** Pending files are
+committed to a specs repository the whole team shares, so most of those a run finds
+are somebody else's, or another day's. Whenever a command resolves a PRD key, the cost phase
+looks for the pending files **of this session** — `<sid8>` its own — none of whose entries is
+charged to `plugin-feedback`: that is spend on the plugin itself, which a later keyed run in the
+same session does not make that PRD's. Where there is one, print it, by date, commands and total
+(several, from several days, one line each and one question for all), and ask, unless this
+session was asked already:
 
-- **Same-session `<sid8>` match is pre-selected** as the likely one -> the
-  create-in-markdown -> keyed-command flow becomes
-  effectively one tap. **An entry charged to `plugin-feedback` is listed but never
-  pre-selected:** it is spend on the plugin itself, which a later keyed run in the
-  same session does not make that PRD's.
-- New-session pending files are listed for the user to pick.
-- No match -> leave for manual relocation, or accept the partial loss.
-- **Relocation moves, then DELETES.** On a confirmed relocation the pending
-  file's entries are appended into `<PRD-dir>/dev-workflows/cost/<sid8>.md` and the
+```text
+choices: ["Move it to <KEY> (Recommended)", "Leave it pending"]
+```
+
+- **Move it.** The file's entries are appended into
+  `<PRD-dir>/dev-workflows/cost/<sid8>.md` and the
   **pending file is deleted** (move, not copy) so it never re-surfaces. Each
   pending file is relocated atomically; a failed/partial move leaves the file in
-  place for a safe retry. Pending files the user *declines* are left in place and
-  may be offered again next time (expected — the user chose not to file them).
+  place for a safe retry.
+- **Leave it pending.** Nothing moves, and no later run of this session asks again.
+- **Every other pending file is named and never offered**: where any stands, print one line,
+  `Pending cost files not moved: <n> in <SPECS_PATH>/dev-workflows-cost/ — where you know the PRD of one, move its entries by hand into that PRD folder's dev-workflows/cost/.`
+  An offer made for them would come back at the end of every keyed run of everyone on the
+  team, about files none of them can place.
 
 This is the **only** interactive moment in the cost subsystem, and only when
-pending files exist; the cost write itself is always silent.
+this session left a file pending; the cost write itself is always silent.
 
 ## 10. Privacy
 
@@ -763,7 +775,7 @@ Behavior:
    checkpoint write included.
 2. Read the §13.1 deferred file, if any. Run `session-cost.py` (§2) with the
    checkpoint (§3), the snapshot (§5) when present, and **one `--claim` per
-   deferred record, oldest first**. With no deferred file this is the call it has
+   deferred record, oldest first**, as `'</command>@<the record's ceded_at>'` (§13.3). With no deferred file this is the call it has
    always been and every step below is unchanged.
 3. If `unmatched_claims` comes back non-empty, take §13.4 before writing
    anything.
@@ -868,7 +880,8 @@ complete §11 input rather than one the replay must patch. `key`, `epic` and
 resolved kind is `epic`, `null` otherwise, so a replayed entry is keyed exactly
 as a self-measured one. `ceded_at` becomes the replayed entry's `date` and the
 timestamp in its `id`, which is what keeps two records replayed by one run from
-colliding on §6's uniqueness rule.
+colliding on §6's uniqueness rule; and it tells the replay which of two runs of the same
+command ceded (§13.3).
 
 `skip: true` is written by a ceding run under `--skip-costs`. The replay (§13.3) still passes the `--claim`, so the segment is carved out of the replaying run's remainder exactly as before; it then writes **no entry** for that claim. An absent field means `false`.
 
@@ -882,7 +895,7 @@ of the transcript, which records every command invocation — a typed one as a
 `<command-name>` envelope, a model-invoked one (on a prose request, or one command
 running another) as a Skill `tool_use` block.
 `session-cost.py` reports them as `command_boundaries`, resolved against the §2
-manifest. Four disciplines make that safe, and each exists because its absence was a live
+manifest. Five disciplines make that safe, and each exists because its absence was a live
 defect:
 
 - **Anchored to the envelope, not to one tag.** Claude Code writes the envelope
@@ -894,6 +907,11 @@ defect:
   or a pasted file is not an invocation.
 - **Namespaced, and both halves resolved against the §2 manifest.** A boundary is accepted only as `<a plugin of this marketplace>:<that plugin's own command>` — the namespace must be a key of the manifest and the name must be in *that key's* list. Two facts force the namespace requirement. Claude Code's built-ins are written **bare**, and several of them — `/upgrade`, `/feedback`, `/statusline` and `/release-notes` — collide with commands plugins here also ship, so accepting a bare name mints a boundary from a built-in nothing here ever ran. And another marketplace's `/superpowers:implement` must not read as this family's `/implement`, which is what discarding the namespace would do. This is `specs-repo-git.md` §3.5's `branch-key` discipline applied to a transcript: resolve against the set you hold, never parse.
   **Since PS3 the manifest governs claiming only; cutting needs no manifest at all.** A command from a marketplace outside this one now ends the open window — its spend is its own — while remaining unclaimable, because a claim may only match a manifest name. Before that split a foreign invocation between a cede and its replay minted nothing and its spend was absorbed into the claim, which is the same conflation described just below, one marketplace further out. **What widened at the split is which namespaces are accepted, and a namespace *list* would not have been enough.** The rule used to be `<this plugin>:<this plugin's command>`, resolved against whichever single plugin supplied the command set — so once the family spanned several plugins, a **sibling's** invocation between a cede and its replay was invisible, and §13.3 gives a claim the segment up to the next boundary *of any kind*. The claim then swallowed the sibling's run whole: reproduced at 9000 tokens claimed where 5000 was correct, taken silently out of the replaying run's own remainder. Both halves are resolved at once, which is why widening only the namespaces still rejects `/dev-workflows:vuln` and still mis-measures; the manifest widens both, and the two safety properties above are asserted against it rather than argued. It errs safe either way — an invocation missed becomes an unmatched claim, reported and dropped (§13.4), where a phantom one would silently file one command's spend under another's phase.
+- **The session's own controls cut nothing.** `/model`, `/effort`, `/login`, `/plugin`, `/context`,
+  `/exit` followed by `/resume`, `/compact` and their like set or show something of the
+  session and ask the model for nothing, so one typed during a grill leaves the grill's
+  segment whole. The script holds the list by name (`NON_CUTTING_BUILTINS`); every other
+  built-in cuts, `/init` and `/review` among them, since one the list does not name may put the model to work of its own.
 - **Matched by name, never by position.** See §13.3.
 - **Both invocation shapes are read, because only one leaves an envelope.** The
   envelope above is emitted when the user **types** the slash command. When the model
@@ -924,10 +942,15 @@ exists to catch.
 `emit-cost` step 2 (§11). **No deferred file ⇒ nothing changes**; the thirty-four
 commands that measure themselves (§7) never take this path.
 
-Otherwise the run passes one `--claim <command>` per deferred record, oldest
-first, and the script partitions the window:
+Otherwise the run passes one `--claim '<command>@<ceded_at>'` per deferred record, oldest
+first, both read off the record, and the script partitions the window:
 
-- Each claim is matched to a boundary **by name**, scanning forward. It gets
+- Each claim is matched to a boundary **by name**, scanning forward, and takes the
+  **last one of its name at or before its `ceded_at`**: a command typed, stopped and
+  typed again leaves two boundaries and one record, and the first of them is the run that was
+  stopped. A claim passed with no `@<ceded_at>`, or one no boundary of its name
+  precedes, takes the first; and none takes a boundary a later record of the same
+  name needs. It gets
   exactly the segment from its own boundary to the **next boundary of any kind**.
 - Everything else — including whole segments belonging to commands that emit no
   cost entry — stays in the **remainder**, which is this run's own spend, exactly

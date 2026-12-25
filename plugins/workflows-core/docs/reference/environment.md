@@ -11,7 +11,12 @@ The eleven are what the whole family needs. Nine are read by a reference this pl
 
 All four, and this plugin's own commands that commit session files, also read `$GIT_USER_INITIALS` to name your session branch where your specs repository is in session-branch mode (*Session branch*, under `$GIT_USER_INITIALS` below) — `security-workflows` there and nowhere else.
 
-Not among the eleven are two variables of Claude Code's own, which the [`skill-listing` hook](hooks.md) reads to name what sets the limit on your machine: `SLASH_COMMAND_TOOL_CHAR_BUDGET` and `CLAUDE_CONFIG_DIR`.
+Not among the eleven are two variables of Claude Code's own:
+
+- `CLAUDE_CONFIG_DIR` is the folder Claude Code keeps its settings, its transcripts, its plugin registry and its login in, `~/.claude` where it is unset. The [status line](../commands/statusline.md), the command that installs it, the [`skill-listing` hook](hooks.md), the cost steps and `/diagnose-session` look for Claude Code's files there. What this family writes for itself stays under `~/.claude/`, wherever the variable points.
+- `SLASH_COMMAND_TOOL_CHAR_BUDGET` is read by the `skill-listing` hook, to name what sets the limit on your machine.
+
+Nor are two that only the [status line](../commands/statusline.md) reads: `WORKFLOWS_STATUSLINE_PLAN_USAGE`, which at `1` has it read your Claude Code login token and ask your account's usage endpoint, at most once every five minutes, and with any other value or none reads no token and calls nothing ([*Usage limits*](../commands/statusline.md#usage-limits)); and `AI_MACHINE_NAME`, the machine name its first line shows ([*Identity line*](../commands/statusline.md#identity-line)).
 
 ## `$SPECS_PATH`
 

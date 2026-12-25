@@ -9,7 +9,7 @@ So a json.py at the top of a cloned repository would run at a prompt or after a 
 Each hook every plugin's hooks.json names is run as Claude Code runs it, in a folder that holds a module of each name in
 the standard library, fed an event of its kind that takes it past its first test. A module that runs notes its name. The
 test first sees plain `python3 -c` run one there, so a folder that holds nothing fails. Programs that notify are stood
-in for, and HOME is a throwaway folder, so nothing reaches the desktop or the operator's settings.
+in for, and HOME is a throwaway folder, so nothing reaches the desktop or the operator's settings. Where none of them works, the hooks ask Claude Code for the bell.
 
 The folder is a repository whose configuration names a file-system monitor, a filter, a hook, an external diff, a textconv
 and gpg, each a program that notes its name; its page is tracked and changed, and its last commit signed. Plain git, asked
@@ -228,6 +228,28 @@ def reminded(tmp, env, check):
         check("docs reminder, %s" % name, r.returncode == 0 and (b"changelog: newest" in r.stdout, b"owners: add" in r.stdout) == (entry, owner), r.stdout)
 
 
+def bells(tmp, env, check):
+    """The two hooks that notify: where no notifier works, their output is the JSON that has Claude Code ring the terminal's
+    bell, and nothing else; where one works, whatever it prints, there is none."""
+    folder = os.path.join(ROOT, "plugins", "workflows-core")
+    for works in (False, True):
+        stubs = os.path.join(tmp, "notifiers-%s" % works)
+        os.mkdir(stubs)
+        for name in NOTIFIERS:
+            with open(os.path.join(stubs, name), "w") as fh:
+                fh.write("#!/bin/sh\necho sent\necho sent >&2\nexit %d\n" % (not works))
+            os.chmod(os.path.join(stubs, name), 0o755)
+        for script, event in (("notify-done.sh", {}), ("test-notify.sh", TESTS)):
+            # OSTYPE: macOS's own branch has no fallback, and bash keeps the caller's value
+            r = subprocess.run(["bash", os.path.join(folder, "hooks", script)], input=json.dumps(event).encode(), cwd=tmp, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, env={**env, "PATH": stubs + os.pathsep + env["PATH"], "OSTYPE": "linux-gnu", "CLAUDE_PLUGIN_ROOT": folder})
+            try:
+                said = json.loads(r.stdout) if r.stdout else None
+            except ValueError:
+                said = r.stdout
+            check("%s, a notifier that %s" % (script, "works" if works else "fails"), r.returncode == 0 and said == (None if works else {"terminalSequence": "\a"}), r.stdout)
+
+
 def main():
     failed, ran, asked, told = 0, 0, False, False
 
@@ -301,6 +323,7 @@ def main():
                         told = told or b"2 of 2 skill descriptions" in r.stdout
                         check("%s %s: %s" % (plugin, script, case.get("prompt") or case.get("tool_name") or event), r.returncode == 0 and not found,
                               "exit %d, ran %s\n%s" % (r.returncode, found, r.stdout.decode("utf-8", "replace")[:600]))
+        bells(tmp, env, check)
         reminded(tmp, env, check)
         check("the changelog reminder asked git about the page", asked, "it said nothing of it")
         check("the skill list hook read the transcript", told, "it said nothing of it")

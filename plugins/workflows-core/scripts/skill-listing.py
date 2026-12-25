@@ -50,7 +50,7 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
 
 SHORTENED = "This list is shortened to save room"
 HEAD_LINES = 200                # the first list stood in lines 14 to 28 of the transcripts looked at
-LINE_BYTES = 16 * 1024 * 1024
+HEAD_BYTES = 16 * 1024 * 1024   # of all of them together: a transcript can grow to hundreds of megabytes, and this runs every turn
 FRACTION = 0.1                  # 300,000 characters on a 1M window, 60,000 on 200K: a list of 99 skills took 39,756
 CHARS = 80000
 
@@ -67,9 +67,13 @@ def listing(path):
     """The record of the first full list among the transcript's first lines, or None."""
     if not isinstance(path, str) or not os.path.isfile(path):
         return None
+    left = HEAD_BYTES
     with open(path, "rb") as fh:
         for _ in range(HEAD_LINES):
-            line = fh.readline(LINE_BYTES)
+            line = fh.readline(left)
+            left -= len(line)
+            if left <= 0:
+                break
             if b'"skill_listing"' not in line:
                 continue
             try:
@@ -250,7 +254,8 @@ def selftest():
         for name, lines in (("a missing transcript", os.path.join(tmp, "none")), ("a folder", tmp), ("no list", ["{}"]),
                             ("a damaged line", ['{"skill_listing"', "[1]", '"skill_listing"']),
                             ("a list of another shape", ['{"type":"attachment","attachment":{"type":"skill_listing","isInitial":true}}']),
-                            ("a list far down", ["{}"] * HEAD_LINES + [record(CUT, note=True)])):
+                            ("a list far down", ["{}"] * HEAD_LINES + [record(CUT, note=True)]),
+                            ("a list behind more bytes than are read", ['"%s"' % ("x" * HEAD_BYTES), record(CUT, note=True)])):
             check(name + " says nothing", say(lines) is None)
         for payload in ({}, [], None, {"transcript_path": 3}, {"transcript_path": ""}):
             check("a hook input of another shape, %r" % (payload,), notice(payload, {}, home(), now) is None)

@@ -1015,11 +1015,18 @@ with neither `--ref` nor that option.
    release stay there. **A discovery-and-design package is present here as it is in every proposal**
    (§7), and rendering §4 section 6 without one is the defect this step exists to prevent.
 3. **The defect sweep, over the container and no further** (§14, §7). Sweep §7's three sources as
-   they exist at *this* level — the container's own records, each from its landed copy — and confirm each candidate §7 marks as
+   they exist at *this* level — the container's own records, each from its landed copy. **What the
+   anchor's section 5 lists as looked at comes first**: take over the line of each candidate that still
+   reads as it did, as §7 says, and print it, saying that `--redo` asks about it again. Then confirm each
+   other candidate §7 marks as
    needing it, one at a time, quoting the record's own text so the operator rules on it rather than
-   on a summary:
-   `choices: ["Confirm — an unrepaired code defect this engagement would repair", "Reject — already repaired, or not the vendor's to repair"]`
-   A confirmed defect takes its own `[WP#n]` and never renders in §4's section 18 (§7). **A slice's
+   on a summary, the question's own text saying too what *Reject* leaves behind: one line in the
+   umbrella, which the customer reads, saying that this was looked at and no work of its own is priced
+   for it, and not why; and that a later run does not ask again while the finding reads as it does now.
+   Where a copy that is not the anchor holds that line, it says so, with the date of that copy:
+   `choices: ["Confirm — an unrepaired code defect this engagement would repair", "Reject — already repaired, not the vendor's to repair, or no defect"]`
+   A confirmed defect takes its own `[WP#n]` and never renders in §4's section 18 (§7). Phase 8 writes
+   the line of each one rejected, and of each taken over, in §7's form. **A slice's
    sources are not swept again** — §14 says why, and each slice's confirmed defects are already
    priced inside its line. **Report what the sweep found either way**, including that it found
    nothing, which is the ordinary outcome: a container normally holds no `grounding/`, no
@@ -1080,7 +1087,8 @@ with neither `--ref` nor that option.
    changelog then names the cause of every figure that moved — including a figure that moved only
    because a slice was re-priced beneath it, which is a cause and is named as one, in the class the
    slice's own changelog gives it. **`--redo`
-   frees every figure this phase works out and the rulings on shared work, and nothing else**: the ids,
+   frees every figure this phase works out, the rulings on shared work and the defect candidates an earlier
+   run rejected (step 3), and nothing else**: the ids,
    the archive and the changelog stand,
    and each figure that moved for no other cause is listed as
    `worked out again by <the vendor>, which held the earlier figure to be wrong`.
@@ -1545,7 +1553,7 @@ gap, `emit-block` (per `workflows-core:feedback-emission`) fires at that halt **
 argument list, tree or environment — not a capability this plugin lacks. **`BRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: where the script's stderr, or the shell's, names the operator's tree or environment — a file it cannot read or a name it cannot record, a folder the commit holds named outside `workflows-core:addressing` §2's class, a `<default-ref>` that names no commit, a missing `git` (the last the image exception below) — it is one of these; where it names something this run produced — a record file that no longer parses, an argument the run built — it is a plugin defect, and `emit-block` fires before the stop. A review BLOCK is not one
 either: that is the gate working. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
 
-**Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
+**Whichever maintenance agent runs, its handoff ends on the line `Plugin root: ${CLAUDE_PLUGIN_ROOT}`.** **Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff, and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
 
 1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model:
    `<detection_model — §2.1 Sonnet chain>`) with a compact handoff: command `/brd-proposal`; what was
@@ -1636,8 +1644,8 @@ taken over from the prior revision apart, or that none was found; peak concurren
 found nothing in disagreement on its last run, and each figure it had put right before; every
 inclusion taken against the walk's recommendation, each slice kept though no requirement of it counts
 as priced, and every note a line carries; **what the
-container-level defect sweep found** — every candidate confirmed and every one rejected, or that it
-found nothing, which is the ordinary outcome; **the seven coverage counts**, each row counted *not
+container-level defect sweep found** — every candidate confirmed and every one rejected, and, listed
+separately, those taken over from the prior revision, or that it found nothing, which is the ordinary outcome; **the seven coverage counts**, each row counted *not
 priced* with its reason, each row the script left open and how it was settled, each slice whose notes
 could not all be told, and each row whose slice's ledger and PRD disagree; every slice left out,
 with what it needs first — for one that has not landed, the merge of its split; whether the resolved

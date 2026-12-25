@@ -5,6 +5,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.118.0] — 2026-12-25
+
+Install with `workflows-core` 1.156.0. **None of this has been run live**: the scripts and the git commands were run on scratch repositories, and what a run then asks and prints was read.
+
+**No command builds on an older document without saying so.** While the pull request of your customer's last review was open, `/create-prd` wrote the PRD without it and said nothing. It now names the branch that holds the newer version and asks. So do `/update-prd`, `/create-ard`, `/specify`, `/update-spec` and `/epics`, for each document they build on.
+
+### Added
+
+- **The question on a newer version that waits on a branch.** *Stop*, recommended, names what to merge or push, and the command to type again. *Go on without it* says in the report and in the pull request what the document was written without. A branch whose change has merged asks nothing, however it was merged. One you have given up asks on each run until you delete it.
+- **The next `/brd-package` shows your customer each requirement they added**, in their own words, beside the sentence you took it in as, and asks for one word on it. Before, it said nothing of them, so they could add one again. One you had recorded for a person is named to them as waiting for your answer.
+- **The review in `/specify` and `/update-spec` reports a requirement the Epic covers and the specification leaves out**, unless it stands under *Out of scope* with a reason. Before, nothing noticed until `/ready` (SPEC-FORGETS-COVERS).
+
+### Changed
+
+- **`/create-ard` and `/specify` stop where another branch holds the ARD or the specification already** (ABSENT-BESIDE-BRANCH). A second one would conflict with it once both are merged. They name the branch, also one cut before the folder was renamed. For an unfinished one they say to go on with it there and not to merge it, and `/create-prd` now does the same.
+- **`/create-ard` keeps a copy of the ARD a fresh start writes over**, in the folder's `revisions/`, where the default branch does not hold it. The threat model is not kept, and the question says so.
+- **A suspected defect you reject in `/prd-proposal` or `/brd-proposal` keeps one neutral line in the proposal**, and is not asked about again while the finding reads the same (PROPOSAL-REJECTED-DEFECT). The line says that it was looked at and has no work of its own priced. `--redo` asks again. A proposal of an earlier release has no such line, so its candidates are asked about once more.
+- **You can turn down a requirement your customer added.** The *Reject* option of `/brd-reconcile` says so now. No package tells them: tell them yourself.
+- Where a later review speaks of a requirement you had recorded for a person, `/brd-reconcile` shows you their first words beside the new ones. Your answer settles both.
+- `/create-prd` and `/update-prd`, where you leave out a requirement the customer added, say that the next package still tells them it is in scope.
+
+### Fixed
+
+- **After `/epics` refines an Epic whose specification has merged, the next step is `/update-spec`**, which keeps its ids, and no longer `/specify`, which would have written it afresh. `/create-ard`, `/create-prd`, `/prd-ground`, `/brd-interview` and `/brd-reconcile` offer by the same rule.
+- **The notes `/dev-workflows:conformance` leaves where a document is to change are taken up**: by `/update-prd`, by a refine of `/create-ard`, and by `/epics` on the Epic's own key. Each note is ticked with what became of it. Before, no command looked for them, and `/update-prd` said that it had nothing new.
+- The rule by which `/brd-reconcile` tells a review in our form from free text did not name a decisions section that says `none`, though our prompt asks the customer to write that where no question was put. It does now. This was a gap in the wording: no review is known to have been misread for it.
+
 ## [3.117.2] — 2026-12-25
 
 **A security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what the release is about and how to look in a repository for the names it concerns. None of it has been run live.
