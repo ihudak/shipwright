@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.154.2] — 2026-12-25
+## [1.155.1] — 2026-12-25
 
 On its own; nothing breaks where one side lags.
 
@@ -14,6 +14,30 @@ On its own; nothing breaks where one side lags.
 - **SECURITY: a name made on purpose could still put a file into a `.git` folder below a session folder, where your specifications repository lies on a disk in the old Mac format HFS+ or on exFAT.** It took somebody who can push to that repository, and session-branch mode; since 1.25.0. A commit's names are held to git's own rule for this now, on every kind of disk. One such name also no longer keeps `/workflows-core:after-merge` from reading the other units of the commit that holds it.
 - **`/workflows-core:after-merge` no longer takes a file that git-lfs or another filter covers for unchanged where a program wrote it in the same instant as git.** On Linux the disk's clock goes in ticks of some milliseconds, so such a file, at the same size, still had the time git had noted. The run then switched the checkout to your default branch with that change uncommitted in it, and did not say so. The change was not lost: the file kept its content, and where the default branch changed that file too, git refused the switch. The run now counts such a file as one it cannot tell of, and names the `git status` that tells. Right after git has written a file, it can say so of one that nobody changed, too.
 - The command's self-test no longer fails now and then on a fast Linux machine.
+
+## [1.155.0] — 2026-12-25
+
+Known defects, batch K9. Install with `product-workflows` 3.117.1, `dev-workflows` 4.83.2 and `docs-workflows` 1.66.2; nothing breaks where one side lags. None of it has been run live.
+
+### Security
+
+- **No stop tells you to commit a file your repository ignores, save the document it is about.** Where a merge, a switch or a pull would write over an ignored file of yours, the stop named `git add -f` and a commit for it, at every path the other branch holds. A branch that holds a `.env` or a key file could so have you commit your own, and the handoff then pushed it. Now the stop names the file and the rule that hides it, says to commit it nowhere, and gives a command that moves it into a new folder in your home folder. It also sees a file that stands where the other branch has a folder, or in a folder where that branch has a file, which git takes away without a word. The branch check and the line on a folder that stands elsewhere (`locate`) have named that commit since 1.115.0, and the stop on files a switch would not carry since 1.141.0, `git stash push -a` beside it. **If you followed such a line, look in the branch it was on for a file that should not be there, and change any secret it holds.** The document a gate checks keeps its commit, since your command names it, not another branch.
+- **A pull request from a fork is never taken for the branch's own.** `gh` finds a pull request by the name of its branch, and a fork can have a branch of the same name, so in a repository others can fork, a gate could say that a stranger's pull request was open for your document, and a handoff could call it its own and open none. Now only a pull request from the repository itself counts, at a gate, in `locate`'s line, in a handoff and in the two searches `/promote-decisions` makes. Each asks for 100. A list that full can lack one, so unless the branch's own open pull request, or the one for the commit just pushed, is in it, the run says that it could not check, and opens none. On GitLab the search passes over a fork's merge request too; the look for a branch's own did already.
+
+### Changed
+
+- **Where several branches hold a PRD you are looking for, the stop names the PRD's own branch**, one under `prd/`, before one that was cut from it, whose merge would land its architecture decision with the PRD. The gate and `locate` both do. Where two branches are equally good, `locate`'s line names both.
+
+### Fixed
+
+- **A folder of ignored files that stands where the other branch has a file is named once**, to be moved away whole.
+- **No switch and no replay a run makes moves a submodule**, though you set `submodule.recurse`: git writes over an ignored file inside one. One line at the end of the call names each submodule left behind, with the command that brings it up, and another each one the new branch does not hold, whose folder stays until you move it: a later start lists it as uncommitted. A submodule that only stands at another commit no longer stops the handoff gate. A pull has left them alone since 1.147.0. A switch you run yourself, a printed one too, does what your own setting says.
+- **A stop that names a merge says which ignored files the merge would write over, at every path it brings.** Three stops of the handoff gate looked at the checked document alone, and the line on a push `origin` rejected at none. Where this clone has not fetched the branch since, that line says so in place of a list.
+- **The notice on uncommitted files no longer commits half of a submodule's move.** Where you moved or added one by hand, its command took `.gitmodules` and the old path and left the new path. All three now stay for you to commit, and `git status` shows them together.
+- **A tag or a local branch named `origin/<default branch>` no longer takes the place of `origin`'s own.** A start then gives its `default_ref` in full, and the scripts cut a branch from `origin`'s by its full name. In every other clone nothing changes.
+- The free name a stop gives for a rescue branch is one `origin` does not hold either, as this clone last saw it.
+- **A session file that a run commits by hand is named at its end**, in session-branch mode, where the script runs that end and said that there was nothing to commit.
+- `adr-drafter` says what becomes of a link or an `[AD#n]` inside a team Rule it copies into an organisation ADR: the link's words alone, and in place of the number what that decision requires, or a gap for the architect to fill where the number can mean another ARD's decision.
 
 ## [1.154.1] — 2026-12-25
 

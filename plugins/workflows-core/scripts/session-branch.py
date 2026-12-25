@@ -808,6 +808,8 @@ def _command(root, args, env, settings):
     if (scratch or sub in READS) and os.path.isdir(root):
         read = _inert(root)
         return git_read.argv(read, sub, *args[1:], settings=settings), {**read.env, **(env or {})}
+    if sub in ("switch", "read-tree"):  # under submodule.recurse git would check each submodule out too, over a file ignored in it
+        settings = (*settings, "-c", "submodule.recurse=false")
     if sub == "switch":  # git would write over a file the repository ignores without a word: it refuses, and names it
         args = (sub, "--no-overwrite-ignore", *args[1:])
     if sub == "fetch":  # under submodule.recurse git would fetch in each submodule too, and fail with one it cannot reach
@@ -853,6 +855,21 @@ def _fetch_command(root):
     return ('python3 "%s" fetch --specs %s --folder . fetches every version%s, and the command can be run again'
             % (os.path.join(HERE, "lineage.py"), shlex.quote(root) if here else '"<writable path>"',
                "" if here else " where this clone can be written, since nothing can be stored here"))
+
+
+MOVED = None  # while specs-git.py's submodules_named_after waits for a call: {root: _about_to_move's}
+
+
+def _about_to_move(root, args, env=None):
+    """Right before the first switch, merge, pull or read-tree of the checkout at <root>, where MOVED is kept: HEAD's commit,
+    or None where submodule.recurse is not set or git cannot say. So a call that moves nothing asks git for neither. A
+    read-tree on an index of the caller's own moves nothing."""
+    if MOVED is None or root in MOVED or args[0] not in ("switch", "merge", "pull", "read-tree") or env and "GIT_INDEX_FILE" in env:
+        return
+    try:
+        MOVED[root] = rev(root, "HEAD") if config(root, "submodule.recurse", as_bool=True) == "true" else None
+    except (NotRun, OSError):
+        MOVED[root] = None
 
 
 def _move_from(root, args):
@@ -1163,6 +1180,7 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
     composes a path ls-tree and cat-file are given: a tree can hold it decomposed, and a disk one the tree holds composed. So
     such a path is asked for as spelled, and where that finds nothing as the clone's own setting has it. What a
     switch that failed left is put back (_move_ended)."""
+    _about_to_move(root, args, env)
     before = _move_from(root, args)
     twice = args[:1] in (("ls-tree",), ("cat-file",)) and not all(a.isascii() for a in args)
     try:
@@ -3490,6 +3508,7 @@ def bring_changed(root, seconds, refs):
 def git_bounded(root, seconds, *args, bring=False, settings=()):
     """_git_bounded's call, or, for `pull --ff-only --no-rebase origin <branch>`, the pull's two halves (_pulled); what a
     pull or a merge that ended other than 0 left, at the cap or by a signal too, is put back (_move_ended)."""
+    _about_to_move(root, args)
     before = _move_from(root, args)
     try:
         r = (_pulled(root, seconds, args[-1]) if args[0] == "pull"
@@ -3507,8 +3526,8 @@ def _pulled(root, seconds, name):
     leave its conflict in the file, exit 0; the setting, which an older git ignores where it refuses --no-autostash, has it
     refuse that as well. A <name> in full is fetched into the ref it is then merged from, so no other fetch of this clone can
     come between the two; a plain one is merged as FETCH_HEAD has it. No tag comes along, as none comes with `git pull origin
-    <name>`: one named like the branch would stand here from then on. No submodule comes along either: the caller names
-    each it leaves behind (submodules_behind). The CompletedProcess of the half that ended it."""
+    <name>`: one named like the branch would stand here from then on. No submodule comes along either (submodules_named).
+    The CompletedProcess of the half that ended it."""
     ref = re.sub("^refs/heads/", "refs/remotes/origin/", name)
     until = time.monotonic() + seconds
     try:
@@ -3524,24 +3543,23 @@ def _pulled(root, seconds, name):
 def submodules_named(root, old, new):
     """What submodules_behind reads after a move of the checkout from commit <old> to <new>, or one that ends so: for each
     submodule <new> names otherwise than <old> does, whatever its `ignore` setting, (its path from the top level, where it
-    stands on disk, <new>'s commit of it, whether <old> names one there). [] unless submodule.recurse is set: git's own
-    pull brings them along then. No pull or merge here does, and the caller names them (specs-git.py's submodules_line):
-    `submodule update` writes over a file an ignore rule hides in one, and takes no option that keeps it."""
-    if not old or config(root, "submodule.recurse", as_bool=True) != "true":
-        return []
+    stands on disk, <new>'s commit of it, None where <new> holds none, whether <old> names one there). Where submodule.recurse is set, git's own switch
+    and pull bring them along. No switch, pull, merge or replay here does, and specs-git.py names them then
+    (submodules_named_after): git writes over a file an ignore rule hides in one, and takes no option that keeps it."""
     raw = nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", "--ignore-submodules=none", old, new))
     top, out = text(git(root, "rev-parse", "--show-toplevel")), []
     for entry, p in zip(raw[::2], raw[1::2]):
         before, after, _, wanted = entry.split(" ")[:4]
-        if after == "160000":
-            out.append((p, os.path.join(top, p), wanted, before == ":160000"))
+        if "160000" in (before[1:], after):
+            out.append((p, os.path.join(top, p), wanted if after == "160000" else None, before == ":160000"))
     return out
 
 
 def submodules_behind(named):
-    """The paths of those of <named>, submodules_named's, that do not stand at the commit named for them, one whose own
-    cannot be read among them; not one <old> names too that nobody has checked out here. It raises nothing."""
-    out = []
+    """Two lists of paths of <named>, submodules_named's: those that do not stand at the commit named for them, one whose own
+    cannot be read among them, and not one <old> names too that nobody has checked out here; and those that still stand
+    where <new> holds none. It raises nothing."""
+    out, gone = [], []
     for p, there, wanted, known in named:
         if not os.path.lexists(os.path.join(there, ".git")):
             if not known:
@@ -3551,9 +3569,11 @@ def submodules_behind(named):
                 stands = rev(there, "HEAD")
             except NotRun:
                 stands = None
-            if stands != wanted:
+            if wanted is None:
+                gone.append(p)
+            elif stands != wanted:
                 out.append(p)
-    return out
+    return out, gone
 
 
 def _git_bounded(root, seconds, *args, bring=False, settings=()):
