@@ -1006,7 +1006,8 @@ def _followups(ctx, data):
     folder, else in unit_folder, else in folder, each as it stands (§2) -- an item with none of the three is kept in
     the report, and fu.no-folder printed for them -- and each withdrawal in its own folder's. Each file is read,
     edited (_edit) and written once through _write_entry, created where no file stands and replaced whole where one
-    does, in its own line ends; an item skipped as the repeat of an open line prints fu.skip. A file an item names
+    does, in its own line ends, and read and edited again where something else wrote it meanwhile (TRIES); an item
+    skipped as the repeat of an open line prints fu.skip. A file an item names
     whose folder is not there, and any file that is a link or cannot be read or written, fails alone, its folder
     never made and the file left as it stood, and the call goes on to the next; a folder that is not there and that
     only withdrawals name holds no line, so each of them is not found. Where any item was written, it prints, last,
@@ -1041,23 +1042,18 @@ def _followups(ctx, data):
         rel = os.path.relpath(os.path.join(folder, FOLLOW_UPS), root)
         path = _target(ctx, rel)[0]
         standing = os.path.isdir(folder)
-        why = None if standing else "no folder there: %s" % folder
-        text = None
-        if why is None:
-            text, why = _read(ctx, rel)
+        why, did, wrote = _edited(ctx, rel, its, ws) if standing else ("no folder there: %s" % folder, None, None)
         if why is not None:
             if not standing:  # a folder that is not there holds no line: each withdrawal is not found
                 out["not_found"].extend(ws)
             if its or standing:
                 out["failed"].append({"path": path, "error": why})
             continue
-        new, placed, skipped, ticked, missing = _edit(text or "", its, ws)
+        placed, skipped, ticked, missing = did
         ctx["print"].extend(host.lines.fill("fu.skip", {}) for _ in skipped)
         out["not_found"].extend(missing)
         entry = {"path": path, "written": len(placed), "skipped": skipped, "withdrawn": [w["line"] for w in ticked]}
-        if placed or ticked:
-            ids = tuple(OPEN + it["line"] for it in placed) + tuple(_ticked(w) for w in ticked)
-            wrote = _write_entry(ctx, rel, ids, new, "create" if text is None else "replace")
+        if wrote is not None:
             if not wrote["ok"]:
                 out["failed"].append({"path": wrote["path"], "error": wrote["error"]})
                 continue
@@ -1070,6 +1066,25 @@ def _followups(ctx, data):
     if out["failed"]:
         out["error"] = "; ".join(f["error"] for f in out["failed"])
     return out
+
+
+def _edited(ctx, rel, items, withdrawals):
+    """The follow-ups.md <rel> read, edited (_edit) and written, all of it again where something else wrote it after it was
+    read, TRIES times in all: (why it could not be read, else None; what _edit did, without the text; _write_entry's answer,
+    None where there was nothing to write)."""
+    for _ in range(TRIES):
+        text, why = _read(ctx, rel)
+        if why is not None:
+            return why, None, None
+        new, *did = _edit(text or "", items, withdrawals)
+        placed, _skipped, ticked, _missing = did
+        if not placed and not ticked:
+            return None, did, None
+        ids = tuple(OPEN + it["line"] for it in placed) + tuple(_ticked(w) for w in ticked)
+        wrote = _write_entry(ctx, rel, ids, new, "create" if text is None else "replace", held=text)
+        if not wrote.get("taken"):
+            break
+    return None, did, wrote
 
 
 def _ticked(w):
@@ -2078,7 +2093,8 @@ def _cost_relocate(ctx, data):
     <PRD-dir>/dev-workflows/cost/<its session>.md, its session the one its frontmatter names -- the files bound for
     one cost file in one write, created where none stands with §6's frontmatter, its prd the PRD directory's key
     (_prd_key) -- and each file is then deleted, through _write_entry: moved, never copied. An entry whose id the cost
-    file holds already is not appended again, so a retry after a delete that failed moves nothing twice. A file that
+    file holds already is not appended again, so a retry after a delete that failed moves nothing twice. An entry added
+    to a file while it is moved goes with the rest (_relocate_group). A file that
     does not stand, that is a link or cannot be read, that holds no entry or no session, or whose cost file cannot be
     read or written, is kept, as one that could not be deleted is, and the others relocate all the same; report-only,
     every file is kept and nothing written. It records no member. Returns relocated ({file, path, entries, skipped} of
@@ -2095,7 +2111,7 @@ def _cost_relocate(ctx, data):
         out["kept"] = [{"file": f, "error": why} for f, _ in files]
     else:
         root, prd_key = os.path.realpath(ctx["specs"]), _prd_key(host, prd, data["key"], data["level"])
-        groups = {}  # (cost file, session) -> [(file, rel, entries)]
+        groups = {}  # (cost file, session) -> [(file, rel, entries, text)]
         for f, rel in files:
             text, why = _read(ctx, rel)
             if why is None and text is None:  # moved by an earlier call, or never there
@@ -2107,7 +2123,7 @@ def _cost_relocate(ctx, data):
                 out["kept"].append({"file": f, "error": why})
                 continue
             target = os.path.relpath(os.path.join(prd, "dev-workflows", "cost", session + ".md"), root)
-            groups.setdefault((target, session), []).append((f, rel, entries))
+            groups.setdefault((target, session), []).append((f, rel, entries, text))
         for (target, session), members in groups.items():
             _relocate_group(ctx, out, target, session, prd_key, members)
     if out["kept"]:
@@ -2116,44 +2132,66 @@ def _cost_relocate(ctx, data):
 
 
 def _relocate_group(ctx, out, target, session, prd_key, members):
-    """The pending files <members> ([(file, rel, entries)]), every one bound for cost file <target> of <session>,
-    relocated as _cost_relocate says, into <out>."""
+    """The pending files <members> ([(file, rel, entries, text)]), every one bound for cost file <target> of <session>,
+    relocated as _cost_relocate says, into <out>. One that something else wrote since its <text> was read is not deleted:
+    it is read again, the entries it has gained are appended too, and it is compared once more, TRIES times in all."""
     path = _target(ctx, target)[0]
-    cur, why = _read(ctx, target)
-    moved = []  # (file, rel, its ids, appended, skipped)
-    if why is None:
-        held = {e.get("id") for e in _cost_entries(cur or "")}
-        new, ids = [], []
-        for f, rel, entries in members:
-            mine, skipped, n = tuple(eid for _, eid in entries), [], 0
-            for text, eid in entries:
-                if eid is not None and eid in held:  # appended already, by a move whose delete failed
-                    skipped.append(eid)
-                    continue
-                if eid is not None:
-                    held.add(eid)
-                new.append(text)
-                ids.append(eid)
-                n += 1
-            moved.append((f, rel, mine, n, skipped))
-        if new:
-            wrote = _write_entry(ctx, target, tuple(ids), _cost_body(cur, new, prd_key, session),
-                                 "create" if cur is None else "append")
-            if wrote["ok"]:
-                out["paths"].append(wrote["path"])
+    met = {f: (set(), [], []) for f, _, _, _ in members}  # file -> its entries met so far, those appended, the ids skipped
+    for again in range(TRIES):
+        cur, why = _read(ctx, target)
+        changed = set()  # the files in which an entry that was appended reads otherwise by now
+        if why is None:
+            held = {e.get("id") for e in _cost_entries(cur or "")}
+            new, ids = [], []
+            for f, _, entries, _ in members:
+                seen, appended, skipped = met[f]
+                for text, eid in entries:
+                    if again and text in seen:
+                        continue
+                    seen.add(text)
+                    if eid is not None and eid in held:
+                        if again:
+                            changed.add(f)
+                        else:  # appended already, by a move whose delete failed
+                            skipped.append(eid)
+                        continue
+                    if eid is not None:
+                        held.add(eid)
+                    new.append(text)
+                    ids.append(eid)
+                    appended.append(eid)
+            if new:
+                wrote = _write_entry(ctx, target, tuple(ids), _cost_body(cur, new, prd_key, session),
+                                     "create" if cur is None else "append")
+                if not wrote["ok"]:
+                    path, why = wrote["path"], wrote["error"]
+                elif wrote["path"] not in out["paths"]:
+                    out["paths"].append(wrote["path"])
+        if why is not None:
+            out["kept"].extend({"file": f, "error": "its cost file %s failed: %s" % (path, why)} for f, _, _, _ in members)
+            return
+        left, members = members, []
+        for f, rel, entries, text in left:
+            if f in changed:
+                gone = {"ok": False, "error": "an entry of it was changed meanwhile: %s" % f}
             else:
-                path, why = wrote["path"], wrote["error"]
-    if why is not None:
-        out["kept"].extend({"file": f, "error": "its cost file %s failed: %s" % (path, why)} for f, _, _ in members)
-        return
-    for f, rel, mine, n, skipped in moved:
-        gone = _write_entry(ctx, rel, mine, "", "delete")
-        if gone["ok"]:
-            out["relocated"].append({"file": f, "path": path, "entries": n, "skipped": skipped})
-            out["paths"].append(gone["path"])
-        else:
-            out["kept"].append({"file": f, "error": "its entries are in %s, and it could not be deleted: %s"
-                                                    % (path, gone["error"])})
+                gone = _write_entry(ctx, rel, tuple(eid for _, eid in entries), "", "delete", held=text)
+            if gone.get("taken") and again + 1 < TRIES:
+                text, why = _read(ctx, rel)
+                named, entries = _pending_entries(text, f) if text is not None else (None, why or "no file there: %s" % f)
+                if named == session:
+                    members.append((f, rel, entries, text))
+                    continue
+                gone = {"ok": False, "error": "it names another session by now: %s" % f if named else entries}
+            if gone["ok"]:
+                _, appended, skipped = met[f]
+                out["relocated"].append({"file": f, "path": path, "entries": len(appended), "skipped": skipped})
+                out["paths"].append(gone["path"])
+            else:
+                out["kept"].append({"file": f, "error": "its entries are in %s, and it could not be deleted: %s"
+                                                        % (path, gone["error"])})
+        if not members:
+            return
 
 
 def _pending_entries(text, name):
@@ -2200,9 +2238,10 @@ NO_HARD_LINK = frozenset(getattr(errno, name) for name in ("EPERM", "ENOTSUP", "
 # The name of every temporary file _apply writes beside its target: specs-repo-git §2.1 step 1 passes such a name over
 # (session-branch.py's transient), so one a killed process leaves is never staged and never G1's.
 TMP_PREFIX = ".tmp-"
+TRIES = 3  # how often a file is read, changed and written before it is left to whatever else keeps writing it
 
 
-def _apply(target, text, mode):
+def _apply(target, text, mode, held=None):
     """The one place this module writes a file, called by _write_entry and _write_local alone: <text> appended to
     <target> (append); written whole to a temporary file beside <target>, then published at <target> by os.link,
     which never replaces a file standing there, and the temporary file removed (create), so a write cut off part way
@@ -2215,8 +2254,20 @@ def _apply(target, text, mode):
     TMP_PREFIX and random characters: nothing removes it, and specs-repo-git §2.1 step 1 passes the name over, so it
     is never staged, nor named among G1's paths. The text is written as UTF-8, a surrogate-escaped byte as the byte it
     stands for, and its line ends as it holds them; a text UTF-8 cannot write, a lone surrogate in it, is refused
-    before anything is made or opened. {ok, path, error, taken}, error the OSError's reason and <target>, taken true
-    only where create found a file standing at <target>; a replace that fails leaves the file as it stood."""
+    before anything is made or opened. <held>, where given, is the text <target> was read as: a replace or a delete is made
+    only where it holds that still, right before (session-branch.py's _Look says what is left of the window). {ok, path,
+    error, taken}, error the OSError's reason and <target>, taken true
+    only where create found a file standing at <target>, or another text than <held> stands there; a replace that fails
+    leaves the file as it stood."""
+    def written():  # by something else, since <held> was read
+        if held is None:
+            return False
+        try:
+            with open(target, encoding="utf-8", errors="surrogateescape", newline="") as fh:
+                return fh.read() != held
+        except FileNotFoundError:
+            return True
+    other = {"ok": False, "path": target, "error": "something else has written it since it was read: %s" % target, "taken": True}
     if mode != "delete":
         try:
             text.encode("utf-8", "surrogateescape")
@@ -2225,6 +2276,8 @@ def _apply(target, text, mode):
     taken = False
     try:
         if mode == "delete":
+            if written():
+                return other
             os.remove(target)
         else:
             directory = os.path.dirname(target)
@@ -2240,6 +2293,8 @@ def _apply(target, text, mode):
                         fh.write(text)
                     os.chmod(tmp, _kept_mode(target))
                     if mode == "replace":
+                        if written():
+                            return other
                         os.replace(tmp, target)
                         moved = True
                     else:
@@ -2289,9 +2344,9 @@ def _kept_mode(target):
         return 0o666 & ~umask
 
 
-def _write_entry(ctx, path, entry_id, text, mode):
+def _write_entry(ctx, path, entry_id, text, mode, held=None):
     """The seam (TAIL-G1 §6.7): every write into the specs repository. <path>, absolute or relative to ctx's specs,
-    is written by <mode>, as _apply takes it; <entry_id> names the entry written, a tuple of ids where it writes
+    is written by <mode>, as _apply takes it and <held>; <entry_id> names the entry written, a tuple of ids where it writes
     several entries -- tail followups' are the lines it placed or ticked, as the file now holds them, even where it
     replaces the file whole to put them in; tail cost's, the ids of the entries it appends to one file; tail
     cost-relocate's, the ids it appends, and on a delete the ids the pending file held -- and None for a whole file
@@ -2315,7 +2370,7 @@ def _write_entry(ctx, path, entry_id, text, mode):
     if os.path.islink(target):  # the file's own place: a write there lands in the file the link names, or nowhere
         return {"ok": False, "path": target, "error": "a link, not a file: %s" % target}
     try:
-        return _apply(target, text, mode)
+        return _apply(target, text, mode, held)
     finally:
         ctx["host"].forget()  # a configuration can include the file written or removed
 

@@ -1307,8 +1307,8 @@
     "id": "tc_relocate_dedupe",
     "group": "tail_cost",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "                if eid is not None and eid in held:  # appended already, by a move whose delete failed",
-    "new": "                if False:  # appended already, by a move whose delete failed",
+    "old": "                    if eid is not None and eid in held:",
+    "new": "                    if False:",
     "fails": "tc_relocate: a pending file that could not be deleted is kept, and a retry"
   },
   {
@@ -5342,6 +5342,30 @@
     "old": "        _put_in(target, head.stdout, lambda: sb._bytes_of(\"\", target) == now)",
     "new": "        _put_in(target, head.stdout, lambda: True)",
     "fails": "mw_redact_undo:"
+  },
+  {
+    "id": "mw_followups",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        wrote = _write_entry(ctx, rel, ids, new, \"create\" if text is None else \"replace\", held=text)",
+    "new": "        wrote = _write_entry(ctx, rel, ids, new, \"create\" if text is None else \"replace\")",
+    "fails": "mw_followups:"
+  },
+  {
+    "id": "mw_relocate",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                gone = _write_entry(ctx, rel, tuple(eid for _, eid in entries), \"\", \"delete\", held=text)",
+    "new": "                gone = _write_entry(ctx, rel, tuple(eid for _, eid in entries), \"\", \"delete\")",
+    "fails": "mw_relocate:"
+  },
+  {
+    "id": "mw_relocate_changed",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if f in changed:",
+    "new": "            if False:",
+    "fails": "mw_relocate_changed:"
   },
   {
     "id": "start_t_merged_ignored",

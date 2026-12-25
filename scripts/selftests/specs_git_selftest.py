@@ -37868,6 +37868,60 @@ exit 3
                       "lost, or back; or nobody saved it, and it is not as HEAD has it (%r: %r, %r)" % (step, holds(r, "s.md"), said))
         case("mw_redact_undo", redact_undo)
 
+        tail = _load_module("specs_git_tail")
+
+        def member(r, env, call, data):
+            with in_env(env):
+                return tail.member(_tail_host(), call, r.path, "/implement", None, dict({"key": "ACME-1", "folder": DIR.rstrip("/"), "level": "prd"}, **data))
+
+        def followups():
+            def follow(texts, start):
+                r, env = world(tmp, "mw-follow-%d-%d" % (len(texts), start is None))
+                if start is not None:
+                    r.write(FU, start)
+                with between(tail, "_edit", adding(r, FU, *texts), times=len(texts)):
+                    return r, member(r, env, "followups", {"items": [{"line": "b"}], "source": "specs", "plugin_version": "1.0.0"})
+            for texts, start in (((), "- [ ] a\n"), (("- [ ] mine\n",), "- [ ] a\n"), (("- [ ] mine\n",), None), (("x\n", "y\n", "z\n"), "- [ ] a\n")):
+                r, got = follow(texts, start)
+                full = (start or "") + "".join(texts)
+                check(holds(r, FU) == (full + "- [ ] b\n" if len(texts) < 3 else full)
+                      and (got["error"] is None and len(got["print"]) == 1 if len(texts) < 3 else "something else has written it" in got["error"]
+                           and [f["path"] for f in got["failed"]] == [os.path.join(os.path.realpath(r.path), FU)] and got["files"] == []),
+                      "mw_followups: a line added while the follow-ups are worked out is lost, or they are not written (%r, %r: %r, %r)"
+                      % (texts, start, holds(r, FU), got))
+        case("mw_followups", followups)
+
+        def relocate():
+            def spent(n, cost="1"):
+                at = "2026-12-10T10:0%d:00Z" % n
+                return "\n## %s — /idea — planning\n\n```yaml\nid: NOKEY-idea-%d\ndate: %s\ncost_computed_usd: %s\n```\n" % (at, n, at, cost)
+            FRONT = "---\ntype: dev-workflows-cost\nprd: n/a\nsession: aaaaaaaa\n---\n"
+            PEND, KEPT = "dev-workflows-cost/pending-2026-12-10-aaaaaaaa.md", DIR + "dev-workflows/cost/aaaaaaaa.md"
+
+            def entries(r, rel):
+                return re.findall(r"id: NOKEY-idea-(\d)[\s\S]*?usd: (\S+)", holds(r, rel) or "")
+            for what, texts, moved, left in (("nobody", (), "1", False), ("one", (spent(2),), "12", False), ("two", (spent(2), spent(3)), "123", False),
+                                             ("each time", (spent(2), spent(3), spent(4)), "123", True)):
+                r, env = world(tmp, "mw-relocate-" + what.replace(" ", "-"))
+                r.write(PEND, FRONT + spent(1))
+                with between(tail, "_write_entry", adding(r, PEND, *texts), lambda a, k: texts and a[4] != "delete", times=len(texts)):
+                    got = member(r, env, "cost-relocate", {"files": [PEND]})
+                check("".join(n for n, _ in entries(r, KEPT)) == moved and holds(r, PEND) == (
+                    FRONT + spent(1) + "".join(texts) if left else None) and [x["entries"] for x in got["relocated"]] == ([] if left else [len(moved)])
+                    and ("something else has written it" in (got["error"] or "")) == left,
+                    "mw_relocate: an entry added while the file is moved is lost, or what is moved is not said (%s: %r, %r, %r)"
+                    % (what, entries(r, KEPT), holds(r, PEND), got))
+            for what, text, why in (("an entry", FRONT + spent(1, "7"), "an entry of it was changed"),
+                                    ("the session", FRONT.replace("aaaaaaaa", "bbbbbbbb") + spent(1), "names another session"),
+                                    ("the form", FRONT + "\nwords\n" + spent(1), "holds text before its first entry")):
+                r, env = world(tmp, "mw-relocate-changed-" + what.replace(" ", "-"))
+                r.write(PEND, FRONT + spent(1))
+                with between(tail, "_write_entry", lambda: save(r, PEND, text), lambda a, k: a[4] != "delete"):
+                    got = member(r, env, "cost-relocate", {"files": [PEND]})
+                check(holds(r, PEND) == text and entries(r, KEPT) == [("1", "1")] and why in (got["error"] or "") and got["relocated"] == [],
+                      "mw_relocate_changed: a file in which %s is changed while it is moved is deleted, or not named (%r, %r)" % (what, holds(r, PEND), got))
+        case("mw_relocate", relocate)
+
     def scenarios_leak(tmp, table=False):
         # What of a git call's output is shown: git's own words, and a hook's; never those of another program the
         # configuration names, nor its command line, since either can hold a password. Two tables, each growing by a row:
