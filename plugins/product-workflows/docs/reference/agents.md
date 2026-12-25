@@ -14,7 +14,7 @@ Opus-gated quality gates, plus the verifier that re-derives evidence rather than
 | `grounding-verifier` | opus | Read, Glob, Grep, Bash, Skill | Re-derives `[CG#n]`/`[DG#n]` findings blind (`mode: derive`), then against the original (`mode: compare`), listing false blind evidence. Writes only its return, at a `result_path` if given, receipted. | `/prd-ground` |
 | `prd-reviewer` | opus | Read, Glob, Grep, Skill | Reviews a PRD: goal crispness, testable stories/criteria, consistency, measurable metrics, no implementation detail; on a BRD slice, that every requirement row is delivered or named. | `/create-prd`, `/update-prd` |
 | `proposal-reviewer` | opus | Read, Glob, Grep, Skill | Attacks an effort proposal before a customer sees it — re-adds the hours, resolves driver citations, checks the tier and brief against the evidence; returns PASS / PASS WITH RECOMMENDATIONS / BLOCK. | `/prd-proposal`, `/brd-proposal` |
-| `spec-reviewer` | opus | Read, Glob, Grep | Reviews a specification for per-stage quality, cross-stage consistency, coverage, and identifier integrity — and, for a revision, the change against its base. | `/specify`, `/update-spec` |
+| `spec-reviewer` | opus | Read, Glob, Grep | Reviews a specification for per-stage quality, cross-stage consistency, coverage, and identifier integrity — for an Epic's, whether each requirement the Epic covers is delivered or accounted for, and, for a revision, the change against its base. | `/specify`, `/update-spec` |
 | `threat-modeler` | opus | Glob (never called) | Proposes up to 25 ranked threats against the architecture `/create-ard` hands it — element, attacker action, asset, one proposed disposition; reads nothing. | `/create-ard` |
 
 ## Readers and scanners

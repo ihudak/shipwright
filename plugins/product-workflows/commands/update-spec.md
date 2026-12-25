@@ -136,7 +136,7 @@ As `/specify` Phase 5.5, over the revised file: `Skill(skill: "workflows-core:re
 
 **Before each dispatch of `spec-reviewer`, the re-review's included, check that the revision's inputs still stand**: execute `Skill(skill: "workflows-core:reference", args: "document-lineage inputs-check")` §8 with `captures` = Phase 0 step 7's capture and `doc` = the feature folder's `specification.md`. On *Take the change in now*, the input is read by its blob as *A whole document read at a ref* says, and each item the change bears on joins the change list with the source `upstream`, as Phase 2 lists one, and is revised by Phase 4's rules, which give its kind; and the file captured again takes the old one's place.
 
-Dispatch `spec-reviewer` as `/specify` Phase 6 step 1 does, its brief carrying two more lines:
+Dispatch `spec-reviewer` as `/specify` Phase 6 step 1 does, its brief carrying two more lines, `Base` and `Change list`:
 
 → Agent (subagent_type: "product-workflows:spec-reviewer", model: `<review_model — §2 Opus chain, equal to spec-reviewer's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
   > "Review the specification for this brief:
@@ -145,6 +145,7 @@ Dispatch `spec-reviewer` as `/specify` Phase 6 step 1 does, its brief carrying t
   > Detected maturity: test
   > applicable_ard: [as /specify Phase 6 passes it, or omit]
   > contracts: [as /specify Phase 6 passes it, or omit]
+  > covers: [as /specify Phase 6 passes it, from the `epic.md` and the `prd.md` as Phase 0 step 6's gates passed them, and the PRD-level specification at `<default-ref>`, each read whole here where this run has read no more than its diff; or omit]
   > Base: [absolute path to the archive Phase 4 wrote]
   > Change list: [each confirmed item — its ID before and after (one ID for `wording` and `withdrawn`, the old and the new for `meaning`, the new for `new`), its kind (wording | meaning | withdrawn | new; none for a line with no ID) and its source (upstream <input> | correction | note | review)]"
 

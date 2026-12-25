@@ -67,7 +67,8 @@ insufficient; why solving it matters now (business/user impact). Validation:
   (no SDK classes/internal APIs/DB tables/code paths unless the problem statement requires them as
   constraints); ordered by contribution to the problem.
 - Out of scope: only meaningful, confusable exclusions; ordered by confusability. Don't invent
-  exclusions to fill the list.
+  exclusions to fill the list. A requirement its Epic covers and this specification does not deliver is
+  one, named with its reason (*What an Epic covers*, below).
 - Coverage scan (drafting aid): configuration lifecycle; runtime lifecycle; failure states;
   paired-state transitions (every state-changing behaviour needs an inverse/recovery, an explicit
   exclusion, or an open question); cardinality; sensitive data; customer visibility.
@@ -208,6 +209,38 @@ renumbering it top to bottom, rather than patching IDs one by one across a long 
 structural pre-lint's ID checks (`/specify` Phase 5.5) over the whole file. Never renumber an ID a
 published specification carries. **It never applies to an update run**: `/update-spec` revises a
 merged specification, whose IDs it supersedes or withdraws and never renumbers.
+
+## What an Epic covers
+
+An Epic's `## Covers` names the requirements it is there to satisfy, and its specification accounts for
+each: `spec-reviewer` reports one it leaves out. `/specify` and `/update-spec` hand it the list on every
+review of an Epic's specification, on either route; a PRD-level specification has no Epic and no list.
+
+**The list has one entry for each requirement, its id and its text** as the run read it: `prd.md`'s, and
+for a `[Uxx]` or `[Uxx/ACxx]` the PRD-level specification's.
+
+- A story named beside none of its criteria brings each live criterion under it, the story and they one
+  entry; one named beside some of them is carried by those.
+- A superseded id is read as the live one that replaced it, along the chain. A withdrawn one, and one its
+  document does not hold, or whose document the run did not read, has no entry.
+- `[SM#N]` and `[SMC#N]` have no entry: a metric is measured over the product, and no story delivers it.
+
+After the entries stand the Epic's `### In scope` and `### Out of scope`, word for word: several Epics can
+cover one requirement, each for a part. An Epic with no `epic.md`, or none of whose ids has an entry, has no
+list.
+
+**A requirement is left out** where no live story, criterion or in-scope line of the specification
+delivers it, or a part of it the text states. What counts is the behaviour, in whatever words, never
+whether the id is cited. **It is accounted for, and not left out**, where one of these holds of what is
+missing:
+
+- it is a part the Epic does not take: its `### Out of scope` names it, or its `### In scope` takes
+  another part of the requirement and not this one — a requirement the Epic's own scope says nothing of
+  at all is still owed;
+- the specification's **Out of scope** list names it with the reason, by its id or in its words — a line
+  that gives no reason does not account for it;
+- a `- [ ]` question of the specification asks whether, or how, it is delivered;
+- the item that delivered it is marked `Withdrawn`, whose reason gives it up.
 
 ## Notes other commands write
 

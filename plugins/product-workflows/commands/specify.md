@@ -1374,7 +1374,8 @@ the grill/author. **Advisory** — never blocks; proceed to Phase 6 once finding
   > Specification path: [absolute path to specification.md]
   > Detected maturity: test
   > applicable_ard: [the ARD invariants resolved in Phase 2.5, or omit if none]
-  > contracts: [the `contracts` rows and `components` Phase 2.5 returned, on a PRD-level spec (`focus_key` null) of a multi-component PRD (`workflows-core:components` §3) — the run Phase 5's crossing-criterion rule binds; omit otherwise]"
+  > contracts: [the `contracts` rows and `components` Phase 2.5 returned, on a PRD-level spec (`focus_key` null) of a multi-component PRD (`workflows-core:components` §3) — the run Phase 5's crossing-criterion rule binds; omit otherwise]
+  > covers: [on an Epic's specification (`focus_key` set), the list `${CLAUDE_PLUGIN_ROOT}/references/specification-format.md` § What an Epic covers gives, built from the `epic.md`, the `prd.md` and the PRD-level specification Phase 2 Step B read, as a change taken in above left them; omit where it gives none]"
 
 2. **Act on the verdict:**
    - **`BLOCK`** — where the `BLOCK` review also leaves open at least one `MAJOR`, `MINOR` or `NIT`
