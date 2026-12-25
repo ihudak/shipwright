@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.174.1] — 2026-12-25
+
+**On a Mac, a run no longer overlooks a version that waits on a branch where the folder's name has an accented letter.** Everybody else will see no difference. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, on a Mac too; no whole command was run.
+
+### Fixed
+
+- **A folder such as `PRD-Z-3-auslösung` is found in either spelling of its `ö`.** That letter can be one character or two, `o` and its dots. On a Mac, git keeps the one, while the folder on disk can have the other. The look for a newer version of a document that waits on a branch then found nothing and said nothing, and so did the one for a folder's first PRD, ARD or specification. A correction you typed could go to the copy in front of you while another branch held the open one.
+- Two tests that failed on a Mac since 1.169.0 and 1.172.0 pass, and each spelling is now tested on Linux as well.
+
 ## [1.174.0] — 2026-12-25
 
 **Small fixes; most people will see no difference.** One concerns everybody whose repository has a branch named `fix`, `docs` or the like. The scripts were run, a session was not.
