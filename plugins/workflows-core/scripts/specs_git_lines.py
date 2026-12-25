@@ -441,6 +441,8 @@ T = {
     "pre.rerun-failed": "Specs preflight: could not switch back to <branch> (<git's first error line>); this run goes on from <current>",
     # The re-run's switch back left undone where status could not run earlier in the run (specs-repo-git §3.5).
     "pre.rerun-stay": "Specs preflight: staying on <current> — the uncommitted paths could not be listed, so no branch is switched (it would have switched back to <branch>, as a key of this run names it)",
+    # §8.1's, once in a run, by its start, or by the end of a run that ran no preflight.
+    "session.waiting": "Session branch: your initials name session/<initials>, and this run still goes on with session/<identity>, the one used so far, so that none of its files is left behind; the first run that finds them all on <default> takes the new name[, and until then the files <that branch> holds are not in this checkout]. To get there, <merge session/<identity>'s pull request, or open one with gh pr create --head session/<identity> --base <default> | merge session/<identity> into <default>, once its files are lifted out of this checkout, since git refuses to write over them>",
     "pre.session-not-run": "Specs preflight: session-branch.py could not run (<the first line of its stderr>)",
     "pre.stopped": "Specs preflight: stopped early (<the error>) — what it did is above, and the next run's preflight goes on from where this one stands",
     # §8: commit-artifacts' report of a lift or put-back around step 2, or a step 4 commit after a lift's commit made the

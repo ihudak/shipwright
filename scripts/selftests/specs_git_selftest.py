@@ -1965,6 +1965,294 @@ def selftest(groups=None):
             check(names == ["session/ig"] * 2 and held == [FEED + "bk.md", FEED + "ig.md"] and ref(r, "session/bk") is None,
                   "m_used: the session branch in use goes on, with every file (%r, %r)" % (names, held))
 
+        def m_unlanded():
+            """What is left to land on the session branch an address used last (session-branch.py's unlanded), read by each
+            way its pull request can be merged, and what each state of the initials then names (identity, mode)."""
+            STAYS, MOVES = (S, "unlanded", "session/cd"), ("session/cd", "config", None)
+            FB, TASKS, PEND = FEED + "all.md", "specifications/PRD-ACME-1-x/follow-ups.md", "dev-workflows-cost/pending-1.md"
+
+            def entry(body):
+                return "\n## 2026-10-28 — /implement — docs-ux\n\n**Friction:** %s\n" % body
+
+            def told(r, **env):
+                got = cli("--specs", r.path, "mode", "--default", "main", env=env)
+                return got.get("branch"), got.get("identity_rung"), got.get("waiting")
+
+            def add(r, path, text):
+                with open(os.path.join(r.path, path), "a", encoding="utf-8") as fh:
+                    fh.write(text)
+
+            def used(r, body, ref="origin/main"):
+                add(r, FB, entry(body))
+                add(r, TASKS, "- [ ] %s\n" % body)
+                sb.commit(r.path, S, ref, SUBJECT)
+
+            def made(name):
+                r, _ = mode_world(name)
+                r.write(FB, "# Feedback\n")
+                r.write(TASKS, "")
+                r.commit_all("NOISSUE the files")
+                r.git("push", "-q", "origin", "main")
+                r.git("config", "user.initials", "ab")
+                return r
+
+            def appended(o):
+                add(o, FB, entry("another's own"))
+                add(o, TASKS, "- [ ] another's own\n")
+
+            def rewrote(o):
+                with open(os.path.join(o.path, FB), encoding="utf-8") as fh:
+                    text = fh.read()
+                o.write(FB, text.replace("**Friction:** two", "**Friction:** 2"))
+
+            def filtered(o):
+                o.write(".gitattributes", "*.md filter=lock\n")
+                appended(o)
+
+            for n, (name, how, then, more, want) in enumerate((
+                    ("nothing merged", None, None, False, STAYS), ("another's commit alone", None, appended, False, STAYS),
+                    ("a merge commit", "merge", None, False, MOVES), ("a squash", "squash", None, False, MOVES),
+                    ("a rebase", "rebase", None, False, MOVES), ("a squash, then another's entries", "squash", appended, False, MOVES),
+                    ("a merge commit, then another's entries", "merge", appended, False, MOVES),
+                    ("a squash, then a commit of its own", "squash", None, True, STAYS),
+                    ("a squash, then an entry of it rewritten there", "squash", rewrote, False, STAYS),
+                    ("a squash, then a filter over the files", "squash", filtered, False, STAYS))):
+                r = made("m-unlanded-%d" % n)
+                for body in ("one", "two"):
+                    used(r, body)
+                r.git("config", "user.initials", "cd")
+                r.git("push", "-q", "origin", S)
+                o = clone(r, "m-unlanded-%d-host" % n)
+                if how == "rebase":
+                    o.git("cherry-pick", "main..origin/" + S)
+                elif how:
+                    o.git("merge", "-q", *(["--squash"] if how == "squash" else ["--no-ff", "-m", "merged"]), "origin/" + S)
+                    o.git("commit", "-q", "-m", "squashed", check=how == "squash")
+                if then:
+                    then(o)
+                    o.commit_all("another's")
+                o.git("push", "-q", "origin", "main")
+                r.git("fetch", "-q", "origin")
+                if more:
+                    used(r, "three")
+                check(told(r) == want, "m_unlanded: %s: %r, not %r" % (name, told(r), want))
+
+            r = made("m-unlanded-names")
+            r.git("config", "--unset", "user.initials")
+            check(told(r, GIT_USER_INITIALS="cd") == ("session/cd", "env", None), "m_unlanded: with nothing noted the initials count")
+            r.write(PEND, "cost\n")
+            used(r, "one")
+            r.git("config", "user.initials", "cd")
+            check(told(r) == STAYS and told(r, GIT_USER_INITIALS="ef") == (S, "unlanded", "session/ef"),
+                  "m_unlanded: initials set for the first time, by either of the two (%r)" % (told(r),))
+            check(told(r, GIT_USER_INITIALS="ab") == (S, "env", None), "m_unlanded: changed back, nothing waits")
+            check(told(r, GIT_USER_INITIALS="IG") == (None, "env", None), "m_unlanded: a value that names no branch stays that")
+            check(told(r, GIT_COMMITTER_EMAIL="other@example.invalid") == MOVES, "m_unlanded: the note of one address is not another's")
+            for n in "123":
+                r.git("branch", "--no-track", "ab/" + n, "main")
+            note = os.path.join(r.path, ".git", "workflows", "session-branch.json")
+            os.rename(note, note + ".away")
+            check(told(r) == MOVES, "m_unlanded: a branch a guess alone names is not gone on with (%r)" % (told(r),))
+            os.rename(note + ".away", note)
+            check(sb.identity(r.path) == ("ab", "unlanded", "cd") and sb.unlanded(r.path, S, "nowhere"),
+                  "m_unlanded: with no default branch to compare with, the files count as left")
+            r.git("config", "--unset", "user.initials")
+            check(told(r) == (S, "used", None), "m_unlanded: taken away, the branch in use goes on (%r)" % (told(r),))
+            r.git("config", "user.initials", "cd")
+            r.git("update-ref", "refs/heads/main", S)
+            check(told(r) == STAYS, "m_unlanded: this clone's own main is not origin's (%r)" % (told(r),))
+            r.git("remote", "remove", "origin")
+            check(told(r) == MOVES, "m_unlanded: with no origin it is this clone's own (%r)" % (told(r),))
+            os.remove(os.path.join(r.path, PEND))
+            sb.commit(r.path, S, "main", SUBJECT)
+            check(told(r) == STAYS, "m_unlanded: a file removed on the branch is left too (%r)" % (told(r),))
+            r.git("branch", "-D", S)
+            check(told(r) == MOVES, "m_unlanded: a branch that is gone holds nothing (%r)" % (told(r),))
+
+        def m_waiting():
+            """Initials changed while the session branch still holds files main lacks (specs-repo-git §8.1): each run goes on
+            with that branch, says so once, and every file stays in the checkout; once the branch has merged, the next run
+            takes the new name, with every file in place still."""
+            NEW = "session/cd"
+            OLD_, NEW_ = {"GIT_USER_INITIALS": "ab"}, {"GIT_USER_INITIALS": "cd"}
+
+            def line(*, origin=True, old="ab", new="cd", held=False):
+                return ("Session branch: your initials name session/%s, and this run still goes on with session/%s, the one used so "
+                        "far, so that none of its files is left behind; the first run that finds them all on main takes the new "
+                        "name%s. To get there, %s" % (
+                            new, old, ", and until then the files session/%s holds are not in this checkout" % new if held else "",
+                            "merge session/%s's pull request, or open one with gh pr create --head session/%s --base main" % (old, old) if origin else
+                            "merge session/%s into main, once its files are lifted out of this checkout, since git refuses to write "
+                            "over them" % old))
+
+            def a_run(r, env, name, *args):
+                """One run that writes <name>.md: its start and its end, each with what it printed of the line."""
+                got = run_start(env, *args)
+                r.write(FEED + name + ".md", name + "\n")
+                end = end_of(env, "--started", got.get("started") or "")
+                return got, end, [x for x in (got.get("print") or []) + (end.get("print") or []) if x.startswith("Session branch: ")]
+
+            def here(r, *names):
+                return all(os.path.isfile(os.path.join(r.path, FEED + n + ".md")) for n in names)
+
+            def lands(r, how="--squash", branch=S):
+                """<branch> merged into main on origin, which then deletes it, as a host does."""
+                o = clone(r, os.path.basename(r.path) + "-host-" + branch[-2:])
+                o.git("merge", "-q", how, "origin/" + branch, check=False)
+                if how == "--squash":
+                    o.git("commit", "-q", "-m", "squashed")
+                o.git("push", "-q", "origin", "main")
+                o.git("push", "-q", "origin", "--delete", branch)
+
+            for how in ("--squash", "--no-ff"):
+                r, env = mode_world("m-waiting" + how)
+                a_run(r, dict(env, **OLD_), "one")
+                env.update(NEW_)
+                got, end, said = a_run(r, env, "two")
+                check(got.get("session_branch") == S and said == [line()] and got.get("print")[1:] == said and here(r, "one", "two")
+                      and ref(r, NEW) is None and on_origin(r, S) == ref(r, S) and any(
+                          x.startswith("Specs repo: committed ") and " on session/ab — pushed" in x for x in end.get("print") or []),
+                      "m_waiting: %s: the run goes on with the branch used so far, says so once, and pushes it (%r, %r)" % (
+                          how, got.get("print"), end.get("print")))
+                got = run_start(env)
+                again = run_start(env, "--rerun", "--started", got.get("started") or "")
+                check(line() in (got.get("print") or []) and again.get("session_branch") == S and line() not in (again.get("print") or []),
+                      "m_waiting: %s: a re-run of the start does not say it twice (%r)" % (how, again.get("print")))
+                got, end, said = a_run(r, env, "three")
+                check(said == [line()] and here(r, "one", "two", "three"), "m_waiting: %s: and so does the next (%r)" % (how, said))
+                lands(r, how)
+                got, end, said = a_run(r, env, "four")
+                paths, ok = overlay(r, NEW)
+                check(got.get("session_branch") == NEW and said == [] and here(r, "one", "two", "three", "four") and ok
+                      and paths == [FEED + "four.md"] and on_origin(r, NEW) == ref(r, NEW) and on_origin(r, S) is None
+                      and r.git("status", "--porcelain", "-uall") == "?? " + FEED + "four.md",
+                      "m_waiting: %s: once it has merged the new name counts, and no file leaves the checkout (%r, %r, %r)" % (
+                          how, got.get("print"), paths, r.git("status", "--porcelain", "-uall")))
+                got, end, said = a_run(r, dict(env, **OLD_), "five")
+                check(got.get("session_branch") == NEW and said == [line(old="cd", new="ab")] and here(r, "four", "five"),
+                      "m_waiting: %s: changed back, the second branch goes on in its turn (%r)" % (how, said))
+
+            # HEAD on a branch of the user's own, which takes no merge from main: the files come from the new session branch
+            r, env = mode_world("m-waiting-elsewhere")
+            a_run(r, dict(env, **OLD_), "one")
+            env.update(NEW_)
+            r.git("switch", "-q", "-c", "mine")
+            r.write("mine.md", "x\n")
+            r.commit_all("mine")
+            lands(r)
+            got, end, said = a_run(r, env, "two")
+            check(got.get("session_branch") == NEW and said == [] and here(r, "one", "two") and overlay(r, NEW)[1],
+                  "m_waiting: on a branch of the user's own too every landed file stays in the checkout (%r)" % (got.get("print"),))
+
+            # the new name's branch is there already, with a file of its own, as an older version's run leaves it
+            r, env = mode_world("m-waiting-both")
+            a_run(r, dict(env, **OLD_), "one")
+            r.git("branch", "--no-track", NEW, "main")
+            env.update(NEW_)
+            r.git("switch", "-q", NEW)
+            r.write(FEED + "older.md", "older\n")
+            r.git("add", "--", FEED + "older.md")
+            r.git("commit", "-q", "-m", SUBJECT)
+            r.git("push", "-q", "-u", "origin", NEW)
+            r.git("switch", "-q", "main")
+            got, end, said = a_run(r, env, "two")
+            check(got.get("session_branch") == S and said == [line(held=True)] and here(r, "one", "two")
+                  and FEED + "older.md" in r.git("ls-tree", "-r", "--name-only", NEW),
+                  "m_waiting: a branch the new name has already waits, as it stands (%r)" % (said,))
+            lands(r)
+            got, end, said = a_run(r, env, "three")
+            check(got.get("session_branch") == NEW and here(r, "one", "two", "three", "older") and overlay(r, NEW)[1],
+                  "m_waiting: and comes with its files once the first has landed (%r)" % (got.get("print"),))
+
+            # another worktree holds the branch used so far: nothing is committed, and the run says where it stands
+            r, env = mode_world("m-waiting-worktree")
+            a_run(r, dict(env, **OLD_), "one")
+            env.update(NEW_)
+            r.git("worktree", "add", "-q", os.path.join(tmp, "m-waiting-worktree-2"), S)
+            tip = ref(r, S)
+            got, end, said = a_run(r, env, "two")
+            check(said == [line()] and not_run(checked_out(r)) in (got.get("print") or []) and ref(r, S) == tip and ref(r, NEW) is None
+                  and here(r, "one", "two"), "m_waiting: a branch another worktree holds is waited for too (%r)" % (got.get("print"),))
+
+            # a push origin refuses: the branch goes on, and the run says what cures it
+            r, env = mode_world("m-waiting-refused")
+            a_run(r, dict(env, **OLD_), "one")
+            env.update(NEW_)
+            hook(os.path.join(r.bare, "hooks", "pre-receive"), "echo no such name >&2\nexit 1\n")
+            got, end, said = a_run(r, env, "two")
+            check(said == [line()] and here(r, "one", "two") and any("on session/ab — push REFUSED by origin" in x for x in end.get("print") or []),
+                  "m_waiting: a push of it that origin refuses is told as ever (%r)" % (end.get("print"),))
+
+            # two addresses in one clone, each with a branch of its own: neither waits for the other's
+            r, env = mode_world("m-waiting-two")
+            env["GIT_COMMITTER_EMAIL"] = "one@example.invalid"
+            a_run(r, dict(env, **OLD_), "one")
+            other = dict(env, GIT_COMMITTER_EMAIL="two@example.invalid", **{"GIT_USER_INITIALS": "ef"})
+            for name in ("zz/1", "zz/2", "zz/3", "session/zz"):  # a colleague's, which a guess would name
+                r.git("branch", "--no-track", name, S)
+            tip = ref(r, S)
+            got, end, said = a_run(r, other, "two")
+            check(got.get("session_branch") == "session/ef" and said == [] and ref(r, S) == tip,
+                  "m_waiting: a branch another address used is never gone on with (%r)" % (got.get("print"),))
+            got, end, said = a_run(r, dict(env, **NEW_), "three")
+            check(got.get("session_branch") == S and said == [line()], "m_waiting: its own is (%r)" % (said,))
+            got = cli("--specs", r.path, "mode", "--default", "main", env=dict(other, **NEW_))
+            check((got.get("branch"), got.get("waiting")) == ("session/ef", NEW), "m_waiting: each goes on with its own (%r)" % got)
+
+            # no address in git's configuration, each person's own in EMAIL: a note is that person's
+            r, env = mode_world("m-waiting-email")
+            r.git("config", "--unset", "user.email")
+            ann, bob = dict(env, EMAIL="ann@example.invalid"), dict(env, EMAIL="bob@example.invalid", GIT_USER_INITIALS="ef")
+            a_run(r, dict(ann, **OLD_), "one")
+            check(cli("--specs", r.path, "mode", "--default", "main", env=bob).get("branch") == "session/ef",
+                  "m_waiting: who has an address in EMAIL alone keeps to their own branch")
+            got = cli("--specs", r.path, "mode", "--default", "main", env=dict(ann, **NEW_))
+            check((got.get("branch"), got.get("waiting")) == (S, NEW), "m_waiting: and goes on with it (%r)" % got)
+
+            # a wrong guess: the runs before the initials were set went to a colleague's branch
+            r, env = mode_world("m-waiting-guess", initials=None)
+            env["GIT_USER_INITIALS"] = ""
+            o = clone(r, "m-waiting-guess-colleague")
+            for name in ("zz/1", "zz/2", "zz/3"):
+                o.git("push", "-q", "origin", "main:refs/heads/" + name)
+            o.git("switch", "-q", "-c", "session/zz")
+            o.write(FEED + "theirs.md", "theirs\n")
+            o.commit_all(SUBJECT)
+            o.git("push", "-q", "origin", "session/zz")
+            r.git("fetch", "-q", "origin")
+            guessed = a_run(r, env, "one")[0].get("session_branch")
+            tip = on_origin(r, "session/zz")
+            got, end, said = a_run(r, dict(env, **NEW_), "two")
+            check(guessed == "session/zz" and got.get("session_branch") == NEW and said == [] and on_origin(r, "session/zz") == tip,
+                  "m_waiting: a colleague's branch that was guessed is left at once (%r, %r)" % (guessed, got.get("print")))
+
+            # the mode off: nothing is asked of the branch, and a refused push names the branch the next run takes
+            r, env = mode_world("m-waiting-off")
+            a_run(r, dict(env, **OLD_), "one")
+            env.update(NEW_)
+            r.git("config", "--unset", "workflows.sessionBranch")
+            got = cli("--specs", r.path, "mode", "--default", "main", env=env)
+            check((got.get("mode"), got.get("branch"), got.get("waiting")) == ("off", NEW, None), "m_waiting: off, the initials stand (%r)" % got)
+            lands(r)
+            os.remove(os.path.join(r.path, FEED + "one.md"))  # as the user does who leaves the mode, or no pull goes over it
+            r.git("pull", "-q", "origin", "main")
+            hook(os.path.join(r.bare, "hooks", "pre-receive"), "exit 1\n")
+            r.write(FEED + "two.md", "two\n")
+            end = end_of(env)
+            check(any("from the next run on, session files go to session/cd," in x for x in end.get("print") or []),
+                  "m_waiting: a push refused once it has landed names the new branch (%r)" % (end.get("print"),))
+
+            # no origin, and an end whose run made no preflight: the line stands there
+            r, env = mode_world("m-waiting-local")
+            r.git("remote", "remove", "origin")
+            a_run(r, dict(env, **OLD_), "one")
+            env.update(NEW_)
+            r.write(FEED + "two.md", "two\n")
+            end = end_of(env, "--no-preflight")
+            check(end.get("print", [])[:1] == [line(origin=False)] and here(r, "one", "two")
+                  and FEED + "two.md" in r.git("ls-tree", "-r", "--name-only", S),
+                  "m_waiting: an end with no preflight says it too, and with no origin names no pull request (%r)" % end)
+
         def overlay(r, branch=S):
             """The session paths where <branch> differs from HEAD, and whether the working tree holds <branch>'s version
             of each, or none where <branch> lacks it: specs-repo-git §8.3's overlay in place."""
@@ -2093,6 +2381,8 @@ def selftest(groups=None):
 
         m_paths()
         m_used()
+        m_unlanded()
+        m_waiting()
 
         def wrapped_world(name):
             """w.md tracked on main as v0 and on B as vB; session/ab holds v1, the overlay over B: git refuses B's

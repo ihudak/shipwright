@@ -8654,5 +8654,173 @@
     "old": "        left = paths  # git cannot tell",
     "new": "        left = []  # git cannot tell",
     "fails": "e_notice_unread:"
+  },
+  {
+    "id": "wait_rule",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    used = _read_used(root).get(_address(root)) if value and rung in (\"env\", \"config\") else None",
+    "new": "    used = None",
+    "fails": "m_unlanded: nothing merged"
+  },
+  {
+    "id": "wait_guess",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    used = _read_used(root).get(_address(root)) if value and rung in (\"env\", \"config\") else None",
+    "new": "    used = used_identity(root) if value and rung in (\"env\", \"config\") else None",
+    "fails": "m_unlanded: a branch a guess alone names"
+  },
+  {
+    "id": "wait_address",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    used = _read_used(root).get(_address(root)) if value and rung in (\"env\", \"config\") else None",
+    "new": "    used = next(iter(_read_used(root).values()), None) if value and rung in (\"env\", \"config\") else None",
+    "fails": "m_waiting: each goes on with its own"
+  },
+  {
+    "id": "wait_invalid",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    used = _read_used(root).get(_address(root)) if value and rung in (\"env\", \"config\") else None",
+    "new": "    used = _read_used(root).get(_address(root)) if rung in (\"env\", \"config\") else None",
+    "fails": "m_unlanded: a value that names no branch stays that"
+  },
+  {
+    "id": "wait_never_ends",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if tip is None or not onto:",
+    "new": "        if tip is None or onto:",
+    "fails": "m_unlanded: a merge commit"
+  },
+  {
+    "id": "wait_unknown",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            return tip is not None",
+    "new": "            return False",
+    "fails": "m_unlanded: with no default branch to compare with"
+  },
+  {
+    "id": "wait_gone",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            return tip is not None",
+    "new": "            return True",
+    "fails": "m_waiting: --squash: the run goes on with the branch used so far"
+  },
+  {
+    "id": "wait_own_main",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(\"refs/remotes/origin/\" if origin.returncode == 0 and text(origin) else \"refs/heads/\") + default)",
+    "new": "\"refs/heads/\" + default)",
+    "fails": "m_unlanded: a merge commit"
+  },
+  {
+    "id": "wait_no_origin",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(\"refs/remotes/origin/\" if origin.returncode == 0 and text(origin) else \"refs/heads/\") + default)",
+    "new": "\"refs/remotes/origin/\" + default)",
+    "fails": "m_unlanded: with no origin it is this clone's own"
+  },
+  {
+    "id": "wait_same_file",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if any(merge_class(p) not in SETTLED for p in left):",
+    "new": "        if left:",
+    "fails": "m_unlanded: a squash, then another's entries"
+  },
+  {
+    "id": "wait_filter",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return bool(left) and (bool(filter_named(root, left, tip, onto)) or not all(",
+    "new": "        return bool(left) and (not all(",
+    "fails": "m_unlanded: a squash, then a filter over the files"
+  },
+  {
+    "id": "wait_kept",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            _change_kept(p, content(was[p]), content(ours[p]), content(theirs[p])) for p in left))",
+    "new": "            True for p in left))",
+    "fails": "m_unlanded: a squash, then an entry of it rewritten there"
+  },
+  {
+    "id": "wait_line",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if rec[\"session_branch\"] and m[\"waiting\"]:",
+    "new": "        if False:",
+    "fails": "m_waiting: --squash: the run goes on with the branch used so far"
+  },
+  {
+    "id": "wait_line_once",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            _once(run, \"session.waiting\", \"session.waiting\", _waiting(run[\"lines\"], specs, m, rec))",
+    "new": "            _emit(run, run[\"lines\"].fill(\"session.waiting\", _waiting(run[\"lines\"], specs, m, rec)))",
+    "fails": "m_waiting: --squash: a re-run"
+  },
+  {
+    "id": "wait_line_end",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if m[\"mode\"] == \"on\" and m[\"waiting\"]:",
+    "new": "        if False:",
+    "fails": "m_waiting: an end with no preflight says it too"
+  },
+  {
+    "id": "wait_line_origin",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            lines.placeholder(\"session.waiting\", \"<merge session\"): 0 if d[\"remote\"] == \"origin\" else 1}",
+    "new": "            lines.placeholder(\"session.waiting\", \"<merge session\"): 0}",
+    "fails": "m_waiting: an end with no preflight says it too"
+  },
+  {
+    "id": "wait_own",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return all(_address(root) in line.split(\"\\0\") for line in said)",
+    "new": "        return True",
+    "fails": "m_waiting: a colleague's branch that was guessed is left at once"
+  },
+  {
+    "id": "wait_email",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            or os.environ.get(\"EMAIL\") or \"\")",
+    "new": "            or \"\")",
+    "fails": "m_waiting: and goes on with it"
+  },
+  {
+    "id": "wait_off",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    ident, rung, waits = identity(root, default) if source else (*_named(root), None)  # off, no run uses a session branch",
+    "new": "    ident, rung, waits = identity(root, default)",
+    "fails": "m_waiting: off, the initials stand"
+  },
+  {
+    "id": "wait_mode_on",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return {\"mode_on\": True, \"identity\": sb.identity(specs, default)[0]}",
+    "new": "    return {\"mode_on\": True, \"identity\": sb.identity(specs)[0]}",
+    "fails": "m_waiting: a push refused once it has landed names the new branch"
+  },
+  {
+    "id": "wait_held",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            \"<that branch>\": m[\"waiting\"] if sb.unlanded(specs, m[\"waiting\"], d[\"default\"]) else None,",
+    "new": "            \"<that branch>\": None,",
+    "fails": "m_waiting: a branch the new name has already waits"
   }
 ]

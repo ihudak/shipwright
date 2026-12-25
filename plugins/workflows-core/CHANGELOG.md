@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.171.0] — 2026-12-25
+
+**Setting or changing your initials no longer takes files out of your checkout.** This is about session-branch mode: the specifications repository takes no push to its default branch, so your feedback, cost and follow-up files wait on a branch of your own, `session/<initials>`, until its pull request has merged. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run on scratch repositories, not in a live session.
+
+### Fixed
+
+- **A run goes on with the session branch you used so far until everything on it is on the default branch**, and your new initials take effect after that. Until now the next run started a second branch at once, and the files on the first one left your checkout until you had merged it too. It does not matter whether you merge by a merge commit, a squash or a rebase, nor what others have added to the same files since.
+- Each run in between says so in one line, with the command that opens the pull request. Where you do not want the files on the old branch at all, delete that branch in your clone, and the next run takes the new name.
+- If somebody else commits to that branch too, as when the plugin had guessed a colleague's name before you set yours, your initials take effect at once, as before. So they do in a clone where no run has committed session files since 1.161.0.
+
 ## [1.170.0] — 2026-12-25
 
 **A run's end no longer calls files uncommitted that the run has committed.** Update the plugin, then restart Claude Code. It stands alone: nothing breaks beside an older plugin of the family. The scripts were run, a session was not.
