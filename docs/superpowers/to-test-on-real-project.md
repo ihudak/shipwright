@@ -1282,7 +1282,7 @@ Not run live: the scripts and the git commands were run, and what a run then wri
 - **MAC-CASE — on a Mac.** `SPECS_PATH` set in another case than the folder has, then `/docs-workflows:release-notes <PRD>`: expect no commit of the specs repository in the code it reads.
 - **What a miss looks like**: a requirement you put off that a package calls in scope; a question about something settled; a name git refuses; a comma or a bracket copied with a command. A miss is a defect for `docs/superpowers/to-fix.md`.
 
-## An address resolved by a script — `workflows-core` 1.177.0
+## An address resolved by a script — `workflows-core` 1.178.0
 
 Tried with Claude Haiku 5.5 on the address step alone, 36 times, on a small made-up specs repository (2026-12-25). No whole command was run, and nothing on Opus. A session's transcript says which files Claude opened: search it for `references/addressing.md`.
 
