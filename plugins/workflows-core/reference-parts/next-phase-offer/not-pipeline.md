@@ -72,9 +72,9 @@ not required.
 
 ## Not pipeline nodes
 
-`/dev-workflows:vuln`, `/dev-workflows:upgrade`, `/workflows-core:feedback`, `/workflows-core:prompt*`, `/docs-workflows:docs-profile`, `/workflows-core:statusline`, `/workflows-core:frames`, `/workflows-core:after-merge`, and the reviewer
+`/dev-workflows:vuln`, `/dev-workflows:upgrade`, `/workflows-core:feedback`, `/workflows-core:prompt*`, `/docs-workflows:docs-profile`, `/workflows-core:statusline`, `/workflows-core:frames`, `/workflows-core:after-merge`, `/workflows-core:epic-report`, `/workflows-core:answer-recommended`, and the reviewer
 commands are NOT part of the linear PRD→docs pipeline and carry no next-phase offer of their own — `/workflows-core:after-merge` prints the one
-that follows the work it found merged, by *After the merge*. `/workflows-core:frames`
+that follows the work it found merged, by *After the merge*, and `/workflows-core:epic-report` names the next command of each Epic, which its script finds. `/workflows-core:frames`
 repairs a folder's frame-set indexes and advances no phase; it makes the `phase-handoff.md` §4.3 handoff offer its
 deliverables require and no next-phase offer at all, so no `<merge-clause>` arises — nothing runs
 `require-on-main` on a frame-set index.

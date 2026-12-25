@@ -11,7 +11,7 @@ Open-source Claude Code plugin marketplace, **Shipwright**: plugins that take wo
 | [dev-workflows](plugins/dev-workflows/) | Seven slash commands: design → implementation → `/conformance`, readiness, upgrade, bug and vuln fixing, with Opus review gates. Needs `workflows-core`. [Docs](plugins/dev-workflows/docs/README.md) |
 | [product-workflows](plugins/product-workflows/) | Nineteen commands: idea → PRD → ARD → spec, BRD-to-PRD route, effort proposals, architecture decisions. Needs `workflows-core`, `prose-style`. [Docs](plugins/product-workflows/docs/README.md) |
 | [guideline-reviewers](plugins/guideline-reviewers/) | Two standalone review commands: OpenAPI specs against bundled REST/IAM guidance, and code or UI against bundled design-system and a11y standards. [Docs](plugins/guideline-reviewers/docs/README.md) |
-| [workflows-core](plugins/workflows-core/) | Shared foundation for the workflow plugin family — addressing, git handoff, model routing, emission — plus eight utility commands. [Docs](plugins/workflows-core/docs/README.md) |
+| [workflows-core](plugins/workflows-core/) | Shared foundation for the workflow plugin family — addressing, git handoff, model routing, emission — plus ten utility commands. [Docs](plugins/workflows-core/docs/README.md) |
 | [docs-workflows](plugins/docs-workflows/) | Eleven commands: scaffold, brand, serve, audit docs; capture, write, verify, recheck pages; profile; release notes. Needs `workflows-core`, `prose-style`. [Docs](plugins/docs-workflows/docs/README.md) |
 | [security-workflows](plugins/security-workflows/) | One command: a Claude Security audit of an Epic before it merges, or of a repository, kept in the specs repo. Needs `workflows-core`, Claude Security. [Docs](plugins/security-workflows/docs/README.md) |
 | [prose-style](plugins/prose-style/) | Prose style checks: review a PR or docs, refresh your overlay; the checker the docs and product plugins run. Overridable baseline. [Docs](plugins/prose-style/docs/README.md) |
@@ -28,6 +28,11 @@ Open-source Claude Code plugin marketplace, **Shipwright**: plugins that take wo
 - **A documentation portal for a project that has none** — `/docs-init` (`docs-workflows`); an existing documentation repository is profiled with `/docs-profile` instead.
 
 **After you merge** a pull request that a workflow command opened, run `/workflows-core:after-merge`. It checks that the pull request really merged, brings each repository back to its default branch, deletes the merged branches on your machine, and names the next command. [Its page](plugins/workflows-core/docs/commands/after-merge.md) says what it never touches.
+
+**With many Epics**, two more commands help:
+
+- **`/workflows-core:epic-report <PRD-KEY>`** shows where every Epic of a PRD stands, whose it is, which can start now and which wait for what, with the next command for each. It is for you, for another person or for the team, reads git alone, and changes nothing. [Its page](plugins/workflows-core/docs/commands/epic-report.md) says how an Epic gets an owner.
+- **`/workflows-core:answer-recommended`** has the session take the recommended option of each question by itself, so that `/specify`, `/design` and the like run with few interruptions. Type it first in a session, then the command. Approvals, and whatever throws work away, still reach you, but a run then also pushes its branch and opens its pull request without asking. [Its page](plugins/workflows-core/docs/commands/answer-recommended.md) lists what it takes and what it leaves to you.
 
 What the authoring commands ground on, and how to turn each source off, is on the [Grounding sources](plugins/workflows-core/docs/reference/grounding.md) page.
 

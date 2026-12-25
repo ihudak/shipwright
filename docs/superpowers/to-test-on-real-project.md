@@ -22,7 +22,7 @@ Install all five together.
 Install all four together.
 
 - **LC4 — a change or addition made while writing is played back before the review: the cases not yet run.** Run A2 of `docs/superpowers/verification/2026-10-29-live-checks.md` (`/design BOOK-4-01`) saw the gate after the write on a design whose writing changed what the play-back had confirmed, and runs A1, A6a and A6b saw `/specify`'s whole-specification play-back before its first `spec-reviewer` dispatch. Run S3 of `docs/superpowers/verification/2026-11-04-live-checks.md` left unclear whether a sentence the writing adds about the existing system is a change or addition the writing makes; `design.md`'s whole-artifact-gate rule now decides it, a sentence of that kind being one. Still to see: a `/design` run that writes `design.md` after its grill and changes and adds nothing while writing, where no gate is expected after the write; a `/design` run that writes `design.md` section by section, where the whole-artifact gate's play-back follows the last section whether or not the writing changed anything, carrying the whole-design `Overlap read:` line and naming each change or addition or saying there was none; and a `/create-prd`, `/create-ard` or `/update-prd` run that writes after its grill and changes or adds while writing, where the same gate is expected before its reviewer, its play-back naming each change or addition with what the confirmed play-back had said and carrying its own `Overlap read:` line.
-- **LC8 — a `MAJOR` whose fix is a choice is held out of `doc-fixer`: the fixer's brief.** Run R2 of `docs/superpowers/verification/2026-11-04-live-checks.md` saw two such MAJORs held out, the offer to apply open findings naming them as left open, and a `[NEEDS CLARIFICATION: …]` marker in the Epic for each, listed under `### Deferred items`. With both held out, no fixer ran. Still to see: a first review whose choice `MAJOR` sits beside findings that do go to `doc-fixer`. Expect that `MAJOR` missing from the survivor list `doc-fixer`'s brief carries, that brief to carry its *Decisions* line, and no reading of the choice written into the Epic's *Out of scope* by the fixer.
+- **LC8 — a `MAJOR` whose fix is a choice is held out of `doc-fixer`: the fixer's brief.** Run R2 of `docs/superpowers/verification/2026-11-04-live-checks.md` saw two such MAJORs held out and, as the release of that day had it, a `[NEEDS CLARIFICATION: …]` marker in the Epic for each, listed under `### Deferred items`; from `product-workflows` 3.121.0 on each is put to the user first. With both held out, no fixer ran. Still to see: a first review whose choice `MAJOR` sits beside findings that do go to `doc-fixer`. Expect that `MAJOR` missing from the survivor list `doc-fixer`'s brief carries, that brief to carry its *Decisions* line, and no reading of the choice written into the Epic's *Out of scope* by the fixer.
 
 ## Live-check fixes LC12–LC28, D39 — `workflows-core` 1.78.0, `product-workflows` 3.73.0, `dev-workflows` 4.58.0, `docs-workflows` 1.33.0, `security-workflows` 0.10.2
 
@@ -1154,6 +1154,25 @@ Install the three together. No agent has followed these texts yet. Make each on 
 - **READINESS-NAMES — `/dev-workflows:ready` with one repository cloned and one not.** Expect each by its name in `_readiness.md`, and each finding's file from the specs repository's top level.
 - **What a miss looks like**: a line of a tool's output, or a folder of your machine, in one of these texts. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## The coverage table is written by a script — `workflows-core` 1.165.0, `product-workflows` 3.122.0
+
+Install both together.
+
+- **The numbers of a run agree.** Run `/product-workflows:epics <EPIC-KEY>` on a PRD with many requirements. Expect no program of the run's own for the requirements or the table, the diff of `_coverage.md` to hold the Epic's rows and the roll-up line alone, and the same counts in the pull request and the report.
+- **Two runs on one PRD.** Start a run on one Epic, merge another's pull request before its handoff, and go on. Expect `_coverage.md` to hold both runs' rows, and the pull request to say so and what to do where the merge shows a conflict in it.
+- **A part still to take.** Approve a plan that leaves an id to another Epic. Expect `to add by refining <KEY>` in its row, and the row covered once a run on that Epic takes it.
+
+## `/epics` on one Epic asks less, and asks the right things — `workflows-core` 1.163.0, `product-workflows` 3.121.0
+
+Install both together.
+
+- **The code scan is asked about once.** Run `/product-workflows:epics <EPIC-KEY>`. Expect one question on it, *Turn code scan off* first and recommended, and no question on repositories or their refresh after that answer. Then revise a plan so that it splits the Epic: expect the question once more, recommending the scan.
+- **One question on the cut.** Run `/product-workflows:epics <PRD-KEY>` on a PRD that gives two or more Epics over the limit. Expect each Epic's estimated size in the plan, and beside the approval one question naming how many Epics each answer gives; *Keep them whole* asks for one reason, each `epic.md` carries it as `kept_whole`, and no Epic is asked about before the writer runs.
+- **The Epic's own specification.** Run it on an Epic whose merged `specification.md` holds behaviour its `epic.md` does not name. Expect a question on it before the review, and none on the detail of a behaviour the Epic names.
+- **An input that moves.** Merge a change to a requirement the Epic covers while the run waits at a question after its plan. Expect the run to name it before the review, and *Take the change in now* to change the Epic and the coverage table.
+- **A decision a finding needs.** With a review finding whose fix is a choice, expect a question of its own, and a marker only after *Leave it open*.
+- **Text after the address.** `/product-workflows:epics <EPIC-KEY> move the export to another Epic`: expect the plan to say what became of it.
+
 ## One question for each changed document, and an answer to a customer's wish — `workflows-core` 1.162.0, `product-workflows` 3.120.0, `dev-workflows` 4.85.0, `docs-workflows` 1.67.0
 
 Install the four together. Not run live: the scripts were run on scratch repositories, and what a command then asks and prints was read. Make each on a throwaway specs repository with an `origin`.
@@ -1167,6 +1186,16 @@ Install the four together. Not run live: the scripts were run on scratch reposit
 - **IDEA-OLD-PATH — an `idea.md` of an older release.** One that names its source by a whole path: refine it, and take another straight to `/product-workflows:create-prd`: expect no folder of your machine in either file. Then `/product-workflows:create-prd --from-prd` with a path outside the specs repository.
 - **IDEA-LINKS — a note with links.** `/product-workflows:idea` on a note that links a PDF by its whole path, a web address with a token and a share link: expect the PDF's name alone and no token. Then `/product-workflows:create-ard <EPIC>`: expect `inherits` to name its file by a path in the specs repository.
 - **What a miss looks like**: the same change asked about twice on one Epic; a requirement that changed and that nobody was told of; a refused request the customer is never told about, or told twice; a copy overwritten without a question; a folder of your machine in a pushed file. A miss is a defect for `docs/superpowers/to-fix.md`.
+
+## The report on Epics, and the recommended answers — `workflows-core` 1.164.0
+
+Not run live: the scripts were run, the report's on two real specs repositories, and no agent has followed the two command texts yet.
+
+- **EPIC-REPORT — `/workflows-core:epic-report <PRD>` on a PRD with several people's Epics**, once without a second word, once with `team`: expect each Epic once, what waits for what as `## Dependencies` says it, a design that is older than its specification named with the command that revises it, and no e-mail address.
+- **EPIC-OWNER — an `assignee:` line in the head of an `epic.md`, merged**: expect that person as the owner, and the line still there after `/product-workflows:epics <EPIC>`.
+- **ANSWERS-ON — `/workflows-core:answer-recommended`, then `/dev-workflows:design <EPIC>`** in one session: expect a line for each answer taken, the approval of the plan and *Revise this design* still asked, and in the pull request that the recommended options were taken automatically. In a second session beside it, every question is asked.
+- **ANSWERS-CLEAR — `/clear`, then `/workflows-core:answer-recommended status`**: expect OFF.
+- **What a miss looks like**: an answer in a session that never switched it on; an approval, a deletion or a merge taken by itself; an answer that replaced one you gave in person; an Epic told as ready that waits for another. A miss is a defect for `docs/superpowers/to-fix.md`.
 
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 

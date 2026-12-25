@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.85.1] — 2026-12-25
+
+### Changed
+
+- The [Workflow overview](docs/workflow.md) names two new commands of `workflows-core` 1.164.0: `/workflows-core:epic-report`, which shows where the Epics of a PRD stand and which command comes next, and `/workflows-core:answer-recommended`, which has a session take the recommended answers by itself.
+
 ## [4.85.0] — 2026-12-25
 
 **What you accepted about a changed document is not asked again.** Update it with `workflows-core` 1.162.0, which holds the rule, then restart Claude Code. Not run live.

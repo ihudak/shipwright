@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.162.1] — 2026-12-25
+## [1.165.1] — 2026-12-25
 
 **What you saved in the very moment a run wrote or removed the same file could be lost, without a word.** Nothing has to be done but to update the plugin and restart Claude Code; there is nothing to look for or to repair. On its own; nothing breaks where one side lags. None of it has been run live.
 
@@ -22,6 +22,44 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **A session file or a docs profile whose recorded address is rid of a password** keeps a line you add meanwhile. So does a file that is put back as it was.
 - **What you stage right after a run's commit stays staged.** A commit hook of your repository can change what a commit carries, and a run then brings git's index into step with it. A file of that commit which you had just added with `git add` was unstaged by this, also where no hook had run; the file itself kept what you wrote. This is so for session files and for a document that is handed off. It no longer ends with git's error, after the commit, where the hook put a file in a folder's place.
 - `specs-git.py`'s calls that write follow-ups and move a waiting cost file, which no command uses yet, work the same way.
+
+## [1.165.0] — 2026-12-25
+
+Install with `product-workflows` 3.122.0, which needs it.
+
+### Added
+
+- `epic-coverage`, a reference, and `scripts/epic-coverage.py`: the requirements a PRD and its specification hold, which Epic takes each, and `_coverage.md`, for `/product-workflows:epics`. On a PRD of 449 requirements and 59 Epics it gives the counts the runs had worked out by hand, and finds five rows that named an Epic which does not list the requirement.
+
+### Changed
+
+- `phase-handoff` lists `_coverage.md` among the files a later run of the same command reads.
+
+## [1.164.0] — 2026-12-25
+
+**Two commands for a PRD with many Epics: one shows where each of them stands, the other lets a long run go on without you.** Update it with `dev-workflows` 4.85.1 and `product-workflows` 3.121.1, which only name them, then restart Claude Code.
+
+### Added
+
+- **`/workflows-core:epic-report <PRD-KEY> [me|team|unassigned|<name>]`** shows where every Epic of a PRD stands, whose it is, which can start now and which wait for what, with the next command for each, and the requirements that no Epic covers. A design that is older than its specification is named, and the command that revises it comes first. It reads the default branches with git, asks no hosting service and no tracker, and changes nothing. Tried on two real specs repositories, one with 59 Epics.
+- **An Epic's owner** is the person an `assignee:` line in the head of its `epic.md` names. Write it by hand and merge it. Without one, the report takes whoever wrote the Epic's documents, and says so.
+- **`/workflows-core:answer-recommended [on|off|status]`** has the session take the option marked `(Recommended)` of each question by itself. You are still asked to approve a plan, to start the next Epic, before anything is thrown away or merged, where the answer needs a text or says that you did something, and when one question comes back for the third time. It is off until you type it, and holds for that session alone. **With it, a run also commits, pushes and opens its pull request without asking**, where that is recommended. Every answer it took is listed in a file on your machine.
+- A fifth hook, `answer-recommended`, which does the answering. It does nothing in a session that did not switch it on. An earlier version of it, on the maintainer's machine, gave about 140 answers in three long runs; this version was run by its self-test, not yet in a live session.
+
+## [1.163.0] — 2026-12-25
+
+Update it with `product-workflows` 3.121.0; nothing breaks where one of the two lags.
+
+### Changed
+
+- `escalation-rules`: `/epics` puts a decision a review finding needs to the user, as the other commands that write a PRD, an ARD, a specification or a design do.
+- `document-lineage`: `/epics` checks its inputs again before each review.
+
+### Fixed
+
+- **The question about a changed document no longer recommends *Stop* only because an Epic holds a link.** The dots of a relative address, as in `[ARD](../ard.md)`, between two requirement ids were read as a range of them, and nothing could then be told about that Epic. In one live PRD this held for 12 of 59 Epics.
+- `code-scanner` gives each path in full, and says beside a piece of evidence what it is no model for.
+- `doc-fixer` checks before it reports that each change stands where its finding asked for it.
 
 ## [1.162.0] — 2026-12-25
 

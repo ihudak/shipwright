@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""answer-recommended.py — takes the option marked "(Recommended)" for the user, in a session where the user switched that on.
+
+  answer-recommended.py on | off | status    for /workflows-core:answer-recommended; prints one line
+  answer-recommended.py answer               a PreToolUse hook's JSON on stdin; prints the hook's JSON, or nothing
+  answer-recommended.py --selftest
+
+The switch holds for one session: a file named after the session's id, in ~/.claude/dev-workflows/answer-recommended/. It is
+no environment variable, since all background sessions share the environment of the one that started their service: a
+variable set for one switched it on in the others (seen on 2026-12-25). /clear starts a session with an id of its own, so
+the switch is off there.
+
+It answers a call only where every question in it has exactly one recommended option, that option is none of USERS_OWN, and
+the question has not been answered here LIMIT times already: an answer that brings the same question back would go round for
+ever. Everything else is asked as usual, and so is everything where something goes wrong here. Each answer is noted first,
+beside the switch, in <session id>.md; what cannot be noted is not answered. Notes and switches older than KEEP days go when
+a session switches it on.
+
+It cannot know what the user answered in person before, so it tells Claude that such an answer wins (on 2026-12-25 it had
+replaced two of them in a design run).
+
+Exit 0 always for answer; for the others 0, or 2 with one line on stderr. Python standard library only, 3.9 on.
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
+RECOMMENDED = re.compile(r"\(Recommended\b")
+# Recommended options that stay with the user, by how the label opens: approving a plan, starting the next Epic, ending the
+# run, whatever throws away, hides, replaces or hands out work, and what says that a person did or found something.
+# Anywhere in it: a text to give, something the user does, an acceptance recorded in the user's name, a large download.
+USERS_OWN = re.compile(
+    r"^(?:Approve|Next Epic|Stop|Cancel|Stash|Delete|Discard|Remove|Revert|Restore|Clean|Override|Merge|Start (?:fresh|again)|Archive|Ship|Both have|It is|They)\b"
+    r"|you'll (?:be prompted|pick)|\bI'll\b|\bI accepted\b|\bdownloads\b", re.I)
+SESSION = re.compile(r"[A-Za-z0-9-]{8,64}")
+LIMIT = 2
+KEEP = 30
+
+
+def folder(home):
+    return os.path.join(home, ".claude", "dev-workflows", "answer-recommended")
+
+
+def files(home, session):
+    """(the switch, the notes) of a session, or None for an id that is none."""
+    if not isinstance(session, str) or not SESSION.fullmatch(session):
+        return None
+    return tuple(os.path.join(folder(home), session + end) for end in (".on", ".md"))
+
+
+def line(text):
+    return " ".join(text.split())
+
+
+def choose(questions):
+    """The answers by question, or None where the user has to be asked."""
+    answers = {}
+    for q in questions:
+        labels = [o["label"] for o in q["options"] if RECOMMENDED.search(o["label"])]
+        if len(labels) != 1 or q.get("multiSelect") or USERS_OWN.search(labels[0].replace("\u2019", "'")) or q["question"] in answers:
+            return None
+        answers[q["question"]] = labels[0]
+    return answers or None
+
+
+def noted(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    except FileNotFoundError:
+        return ""
+
+
+def answer(call, home):
+    """The hook's answer to one tool call, or None."""
+    if call.get("tool_name") != "AskUserQuestion":
+        return None
+    held = files(home, call.get("session_id"))
+    if not held or not os.path.exists(held[0]):
+        return None
+    asked = call["tool_input"]
+    answers = choose(asked["questions"])
+    if not answers:
+        return None
+    before = noted(held[1])
+    entries = ["%s\n  - **%s**\n" % (line(q), label) for q, label in answers.items()]
+    if any(before.count("] " + e) >= LIMIT for e in entries):
+        return None
+    now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    with open(held[1], "a", encoding="utf-8") as fh:
+        fh.write("".join("- [%s] %s" % (now, e) for e in entries))
+    return {
+        "systemMessage": "answer-recommended took: " + "; ".join(line(label) for label in answers.values()),
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "allow",
+            "updatedInput": {**asked, "answers": answers},
+            "additionalContext": "These answers were given by the answer-recommended hook, not by the user in person: it takes "
+                                 "the recommended option. The user switched it on for this session. Go on with them, and where "
+                                 "a report or a record says who decided, say that the recommended option was taken "
+                                 "automatically. An answer that the user gave in person wins: where one of these answers would "
+                                 "replace, narrow, or contradict one, do not use it. Go on with the user's own answer, or, "
+                                 "where it cannot stand, ask the user again at once: quote that answer, say what speaks "
+                                 "against it, and mark no option as recommended, since only such a question reaches the user.",
+        }}
+
+
+def switch(verb, session, home):
+    """What on, off or status did, in one line; ValueError where it could do nothing."""
+    held = files(home, session)
+    if not held:
+        raise ValueError("this Claude Code tells its commands no session id (CLAUDE_CODE_SESSION_ID), so there is nothing to switch: update Claude Code")
+    if verb == "on":
+        os.makedirs(folder(home), exist_ok=True)
+        for name in os.listdir(folder(home)):  # its own files alone
+            path = os.path.join(folder(home), name)
+            stem, end = os.path.splitext(name)
+            if end in (".on", ".md") and SESSION.fullmatch(stem) and stem != session and time.time() - os.path.getmtime(path) > KEEP * 86400:
+                os.remove(path)
+        with open(held[0], "a"):
+            pass
+    elif verb == "off" and os.path.exists(held[0]):
+        os.remove(held[0])
+    n = len(re.findall(r"(?m)^- \[", noted(held[1])))
+    return "answer-recommended is %s in this session. Answers taken so far: %d%s" % (
+        "ON" if os.path.exists(held[0]) else "OFF", n, ", listed in %s" % held[1].replace(home, "~", 1) if n else "")
+
+
+def selftest():
+    failed, ran = [], [0]
+
+    def check(what, ok, got=None):
+        ran[0] += 1
+        if not ok:
+            failed.append("%s: %r" % (what, got))
+
+    def q(text, *labels, multi=False):
+        return {"question": text, "header": "H", "multiSelect": multi, "options": [{"label": x, "description": "d"} for x in labels]}
+
+    ONE, TWO = "11111111-aaaa", "22222222-bbbb"
+    with tempfile.TemporaryDirectory() as tmp:
+        homes = [0]
+
+        def home(on=(ONE,)):
+            homes[0] += 1
+            path = os.path.join(tmp, str(homes[0]))
+            os.mkdir(path)
+            for s in on:
+                switch("on", s, path)
+            return path
+
+        def call(questions, session=ONE, tool="AskUserQuestion"):
+            return {"session_id": session, "tool_name": tool, "tool_input": {"questions": questions}}
+
+        def taken(*questions, where=None, **kw):
+            said = answer(call(list(questions), **kw), where or home())
+            return said and said["hookSpecificOutput"]["updatedInput"]["answers"]
+
+        plain = q("Q?", "A", "B (Recommended)")
+        out = answer(call([plain]), home())
+        spec = out["hookSpecificOutput"]
+        check("the recommended option is taken", spec["updatedInput"] == {"questions": [plain], "answers": {"Q?": "B (Recommended)"}} and spec["permissionDecision"] == "allow" and spec["hookEventName"] == "PreToolUse", out)
+        check("the user is told", out["systemMessage"] == "answer-recommended took: B (Recommended)", out["systemMessage"])
+        for words in ("not by the user in person", "An answer that the user gave in person wins", "mark no option as recommended"):
+            check("Claude is told: " + words, words in spec["additionalContext"])
+        check("a marker with a reason", taken(q("Q?", "A (Recommended — why)", "B")) == {"Q?": "A (Recommended — why)"})
+        check("several questions", taken(q("1?", "A (Recommended)", "B"), q("2?", "C", "D (Recommended)")) == {"1?": "A (Recommended)", "2?": "D (Recommended)"})
+
+        # the switch: one session's
+        for name, where, session in (("a session that did not switch it on", home(on=()), ONE), ("another session", home(), TWO), ("no session id", home(), None), ("an id that is a path", home(), "../" + ONE)):
+            check(name + " is asked", taken(plain, where=where, session=session) is None)
+        where = home(on=(ONE, TWO))
+        said = switch("off", ONE, where)
+        check("off", said == "answer-recommended is OFF in this session. Answers taken so far: 0" and taken(plain, where=where) is None, said)
+        check("and not in another session", taken(plain, where=where, session=TWO))
+        said = switch("status", TWO, where)
+        check("status counts and names the notes", said == "answer-recommended is ON in this session. Answers taken so far: 1, listed in ~/.claude/dev-workflows/answer-recommended/%s.md" % TWO, said)
+        check("on twice is on", switch("on", TWO, where) == said and switch("off", ONE, where).startswith("answer-recommended is OFF"))
+        old = os.path.join(folder(where), "33333333-cccc.md"), os.path.join(folder(where), "mine.txt")
+        for path in old:
+            with open(path, "w"):
+                pass
+            os.utime(path, (1, 1))
+        switch("on", TWO, where)
+        check("old notes go, and nothing that is not its own", [os.path.exists(p) for p in old] == [False, True], os.listdir(folder(where)))
+
+        # what is left to the user
+        for name, questions in (("no recommendation", [q("Q?", "A", "B")]), ("two of them", [q("Q?", "A (Recommended)", "B (Recommended)")]), ("several choices", [q("Q?", "A (Recommended)", "B", multi=True)]),
+                                ("one question of two", [plain, q("2?", "C", "D")]), ("one text twice", [q("S?", "A (Recommended)", "B"), q("S?", "C (Recommended)", "D")]), ("no question", [])):
+            check(name + " is asked", taken(*questions) is None)
+        for label in ("Approve & continue (Recommended)", "Next Epic (Recommended)", "Stop — revise prd.md first (Recommended)", "Cancel — rerun after /model opus (Recommended)", "Stash changes and continue (Recommended)",
+                      "Delete them (Recommended)", "Remove them (Recommended)", "Revert the changes (Recommended)", "Restore the files to how they were before and write again (Recommended)", "Clean these up (Recommended)",
+                      "Override and accept the finding (Recommended)", "Merge it now (Recommended)", "Start fresh — discard the prior session (Recommended)", "Start again — archive this file and author the PRD afresh (Recommended)",
+                      "Archive the existing design and continue (Recommended)", "Ship anyway — name them in the Final report (Recommended)", "Both have run — look again (Recommended)", "It is out of the folder — check again (Recommended)",
+                      "They hold no obligation — record that (Recommended)", "Revise this design (you'll be prompted for the change) (Recommended)", "Yes — I have new screenshots to add (you\u2019ll pick the sources in Phase 5.6) (Recommended)",
+                      "I'll relaunch /dev-workflows:design on Opus (Recommended)", "Mount the missing repo(s) now — I'll wait, then re-scan (Recommended)", "Proceed — record that I accepted these documents as they stand (Recommended)",
+                      "Build the docs index now — one-time, 90 markdown files, downloads a ~1.3 GB model on first use (Recommended — faster)"):
+            check("left to the user: " + label, taken(q("Q?", label, "Other way")) is None)
+        for label in ("Re-review the edited <artifact> once (Recommended)", "Apply them (Recommended)", "Branch + commit + push + open PR to main (Recommended)", "Resume — skip settled stages (Recommended)", "Defer to design (Recommended)",
+                      "Leave them out of the commit (Recommended)", "Keep the Rule (Recommended)", "Confirm — write it (Recommended)", "Install them now (Recommended)", "fetch + pull default branch (Recommended)", "It no longer applies — withdraw it (Recommended)"):
+            check("taken: " + label, taken(q("Q?", label, "Other way")) == {"Q?": label})
+
+        # a question that comes back
+        where = home()
+        check("the same question is answered twice, then asked", [bool(taken(plain, where=where)) for _ in range(4)] == [True, True, False, False])
+        check("another one is answered still", taken(q("Q2?", "A", "B (Recommended)"), where=where) and taken(q("Q?", "A", "C (Recommended)"), where=where))
+        notes = noted(files(where, ONE)[1])
+        check("each answer is noted, and nothing else", notes.count("\n- [") + 1 == 4 and "Q2?\n  - **B (Recommended)**\n" in notes, notes)
+        os.remove(files(where, ONE)[1])
+        os.mkdir(files(where, ONE)[1])
+        try:
+            got = answer(call([plain]), where)
+        except OSError:
+            got = "nothing is answered"  # main says nothing on it
+        check("what cannot be noted is not answered", got == "nothing is answered", got)
+
+        # the hook and the command's calls, as Claude Code runs them
+        plugin = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        where = home(on=())
+        env = dict(os.environ, HOME=where, CLAUDE_PLUGIN_ROOT=plugin, CLAUDE_CODE_SESSION_ID=ONE)
+
+        def hook(given):
+            return subprocess.run(["bash", os.path.join(plugin, "hooks", "answer-recommended.sh")], input=given.encode(), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        def script(*args, **more):
+            return subprocess.run([sys.executable, os.path.abspath(__file__), *args], env=dict(env, **more), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        r = hook(json.dumps(call([plain])))
+        check("the hook is silent until it is switched on", (r.returncode, r.stdout, r.stderr) == (0, b"", b""), r)
+        r = script("on")
+        check("the command's call", r.returncode == 0 and r.stdout.decode() == "answer-recommended is ON in this session. Answers taken so far: 0\n", r)
+        r = hook(json.dumps(call([plain])))
+        check("then it answers", r.returncode == 0 and json.loads(r.stdout)["hookSpecificOutput"]["updatedInput"]["answers"] == {"Q?": "B (Recommended)"}, r)
+        for given in ("", "x", "[]", "{}", json.dumps(call([{}])), json.dumps(call(None)), json.dumps(call([plain], tool="Bash"))):
+            r = hook(given)
+            check("nothing stands in a question's way: %r" % given[:40], (r.returncode, r.stdout, r.stderr) == (0, b"", b""), r)
+        for args, more in ((("on",), {"CLAUDE_CODE_SESSION_ID": ""}), (("maybe",), {}), ((), {})):
+            r = script(*args, **more)
+            check("a call that can do nothing says why: %r" % (args,), r.returncode == 2 and r.stdout == b"" and r.stderr.count(b"\n") == 1, r)
+
+    for f in failed:
+        print("FAIL " + f)
+    print("answer-recommended selftest: %d/%d passed" % (ran[0] - len(failed), ran[0]))
+    return 1 if failed else 0
+
+
+def main(argv):
+    home = os.path.expanduser("~")
+    if argv == ["--selftest"]:
+        return selftest()
+    if argv == ["answer"]:
+        try:
+            said = answer(json.load(sys.stdin), home)
+        except Exception:  # never stand in the way of a question: with no output it is asked as usual
+            said = None
+        if said:
+            print(json.dumps(said))
+        return 0
+    if len(argv) != 1 or argv[0] not in ("on", "off", "status"):
+        print("answer-recommended: usage: answer-recommended.py on | off | status | answer | --selftest", file=sys.stderr)
+        return 2
+    try:
+        print(switch(argv[0], os.environ.get("CLAUDE_CODE_SESSION_ID"), home))
+    except (OSError, ValueError) as e:
+        print("answer-recommended: nothing was switched: %s" % (e.strerror if isinstance(e, OSError) and e.strerror else e), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
