@@ -1410,7 +1410,8 @@ def selftest(groups=None):
                     ("a name with slashes", [b"dev-workflows-cost", b"../../victim%d/planted"]),
                     ("folders named ..", [b"dev-workflows-cost", b"..", b"..", b"victim%d", b"planted"]),
                     ("folders named .., further down", [b"specifications", b"..", b"..", b"victim%d", b"dev-workflows", b"planted"]),
-                    ("a folder named .git", [b"dev-workflows-cost", b".git", b"planted"]))):
+                    ("a folder named .git", [b"dev-workflows-cost", b".git", b"planted"]),
+                    ("a folder that HFS+ takes for .git", [b"dev-workflows-cost", ".g\u200cit".encode(), b"planted"]))):
                 r, env = mode_world("mode-paths-%d" % n)
                 victim, good = os.path.join(os.path.dirname(r.path), "victim%d" % n), FEED + "theirs.md"
                 os.makedirs(victim)
@@ -1418,8 +1419,8 @@ def selftest(groups=None):
                         ([x.encode() for x in good.split("/")], b"theirs\n")]
                 r.git("push", "-q", "-f", "origin", crafted(r.path, "origin/main", rows) + ":refs/heads/main")
                 got = run_start(env)
-                wrote = [f for top in (victim, os.path.join(r.path, "dev-workflows-cost", ".git"))
-                         for _, _, files in os.walk(top) for f in files]
+                wrote = [f for top in (victim, os.path.join(r.path, "dev-workflows-cost"))
+                         for _, _, files in os.walk(top) for f in files if f == "planted"]
                 check(got["_rc"] == 0 and wrote == [], "m_paths_out: %s: a start writes a file outside the repository, or in "
                       "a .git (%r)" % (label, wrote))
                 held = None
@@ -1447,6 +1448,25 @@ def selftest(groups=None):
                             kept = fh.read()
                     check(told and "no path inside the repository" in told and kept == "mine\n",
                           "m_paths_wall: %s is %s (%r)" % (path, how, told))
+
+            # git's own verdict on a name, both of its protections on, is ours; and no name a repository can have is refused
+            for name in (".git", ".GIT", ".git.", ".git .", ".git::$DATA", ".git\\config", "a\\.git", "git~1", "GIT~1 ", ".g\u200cit",
+                         ".git\u200d", "\ufeff.git", ".\u202egit", ".gi\u206ft", ".gitignore", ".gitattributes", ".github", ".gitlab",
+                         "x.git", "git", "git~2", "git~10", ".g\u0131t", ".g\u200bit", ".git\n", "...", "..x", "a.", "a:b", "a\\b"):
+                path = "dev-workflows-cost/%s/x.md" % name
+                said = subprocess.run(["git", "-C", r.path, "-c", "core.protectHFS=true", "-c", "core.protectNTFS=true", "update-index",
+                                       "--add", "--cacheinfo", "100644,%s,%s" % ("1" * 40, path)], stderr=subprocess.PIPE,
+                                      env=dict(os.environ, GIT_INDEX_FILE=os.path.join(base, "names")))
+                check(sb.ordinary(path) == (said.returncode == 0), "m_paths_names: %r: git %s it, and ordinary does not (%r)" % (
+                    name, "takes" if said.returncode == 0 else "refuses", said.stderr))
+            # an empty folder outside, at a path that the commit HEAD stands on holds: no doing of git's
+            head = r.git("rev-parse", "HEAD")
+            os.makedirs(os.path.join(base, "empty"))
+            made = crafted(r.path, head, [([b"dev-workflows-cost", b"..", b"..", b"empty"], b"x\n")])
+            r.git("update-ref", "refs/heads/main", made)
+            left = sb._took_back(r.path, made, head, set(), time.monotonic() + 20)
+            check(os.path.isdir(os.path.join(base, "empty")) and left == [], "m_paths_look: an empty folder outside is removed, or "
+                  "a path that git writes nowhere is looked at (%r)" % (left,))
 
         m_paths()
 
