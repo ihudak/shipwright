@@ -717,6 +717,30 @@ check "tr: its first 256 KB are read, once, and nothing else of it"         '[ "
 render_raw "$TIN"
 check "tr: a first time past them draws no duration"                        '! has "⏱" && [ -z "$ERR" ]'
 
+# Under a locale with a decimal comma bash's printf refuses 12.8765 and prints 12.0000. Where this
+# system has no such locale, one is built, if localedef has its sources.
+# comma <locale>: 0 where it takes a decimal comma; bash falls back to C, silently, on one it lacks
+comma() { LC_ALL=$1 bash -c 'printf %.1f 1,5' >/dev/null 2>&1; }
+cloc=""
+for loc in $(locale -a 2>/dev/null | grep -E '^(de_DE|fr_FR|it_IT)\.'); do comma "$loc" && { cloc=$loc; break; }; done
+if [ -z "$cloc" ] && mkdir -p "$work/loc" && localedef -i de_DE -f UTF-8 "$work/loc/de_DE.utf8" >/dev/null 2>&1; then
+  export LOCPATH="$work/loc"; comma de_DE.utf8 && cloc=de_DE.utf8
+fi
+if [ -n "$cloc" ]; then
+  CIN='{"session_id":"comma","context_window":{"used_percentage":45.6,"total_input_tokens":1500},"cost":{"total_cost_usd":12.8765},"rate_limits":{"five_hour":{"used_percentage":8.6}}}'
+  for var in LC_ALL LANG LC_NUMERIC; do
+    h=$(mktemp -d "$work/home.XXXXXX")
+    OUT=$(printf '%s' "$CIN" | env -u LC_ALL -u LC_NUMERIC -u CLAUDE_CONFIG_DIR "$var=$cloc" PATH="$work/bin:$PATH" HOME="$h" bash "$SCRIPT" 2>"$h/stderr" \
+          | sed "s/${esc}\[[0-9;]*m//g"); ERR=$(cat "$h/stderr")
+    SNAP=$(sed 's/.*"cost_usd"://' "$h/.claude/dev-workflows/cost-snapshots/comma.json" 2>/dev/null); rm -rf "$h"
+    check "loc: with $var=$cloc the cost and the percentages are whole"     '[ -z "$ERR" ] && has "[$]12[.]8765" && has " 46%" && has "5h [^ ]+ 9%" && has "in:1[.]5k"'
+    check "loc: and the cost saved for the cost entry is"                   '[ "$SNAP" = "12.8765}" ]'
+  done
+else
+  echo "note no locale with a decimal comma here, and none could be built: its cases are not run"
+fi
+unset LOCPATH
+
 check "no case ran curl or security" '! ls "$work"/called-* >/dev/null 2>&1'
 
 echo "statusline selftest: $pass passed, $fail failed"

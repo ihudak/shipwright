@@ -10,6 +10,12 @@
 #         status-line input does not carry: a monthly usage budget and per-model
 #         windows, read from the account's usage endpoint (see "plan usage" below)
 
+# Every number below is written with a decimal point: jq prints it so, and the cost snapshot is
+# JSON. Under a locale with a decimal comma (de_DE, fr_FR) bash's printf refuses 12.8765 and
+# prints 12.0000, so the script and all it starts run under C. Names are passed on as bytes.
+# Both variables: bash 5.3 still prints a comma where LC_NUMERIC asks for one beside LC_ALL=C.
+export LC_ALL=C LC_NUMERIC=C
+
 input=$(cat)
 
 # ── helpers ─────────────────────────────────────────────────────────────────
