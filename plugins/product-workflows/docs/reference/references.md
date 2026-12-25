@@ -1,6 +1,6 @@
 # References reference
 
-`product-workflows` bundles 13 files under `references/`, all top-level markdown, no bundled subtrees. This page enumerates every one, grouped by concern below.
+`product-workflows` bundles 14 files under `references/`, all top-level markdown, no bundled subtrees. This page enumerates every one, grouped by concern below.
 
 The shared corpus every plugin in this family reads — the addressing grammar, the git and phase-handoff entry points, model routing, escalation and triage, cost/feedback/follow-up emission, the grounding and grilling conventions, and the PRD format — ships in the companion `workflows-core` plugin and is enumerated on its own references page; a command here reaches it through that plugin's loader skill rather than by path. Some of those references load by part, as that page says: where a command here cites one rule of such a reference, it loads only the part holding that rule, and it loads the whole reference where it cites no particular rule or asks for all of it. What is listed here is what `product-workflows` itself carries.
 
@@ -18,9 +18,10 @@ The canonical structure each BRD-route artifact is authored and reviewed against
 
 ## Shared by both routes
 
-The one rule the BRD route and the idea ladder both execute.
+The rules the BRD route and the idea ladder both execute.
 
 - `linked-sources.md` — how a markdown document's links are found, resolved and walked, once for `/brd-intake` and `/idea`: the four link forms (the `[[wikilink]]` among them), the vault-aware resolution that reports an ambiguous wikilink rather than guessing between two files, the read-only breadth-first walk and the record it produces, and the rule that a file is taken only where a chain of taken markdown reaches it.
+- `waiting-versions.md` — the look `/create-prd` on a slice, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` and `/epics` make for a newer version of a document they build on that waits on a branch no merge has carried: when each asks `origin`, which documents and branches each looks at, the question, and what *Stop* and *Go on without it* do. `scripts/waiting-versions.py` makes the look.
 
 ## PRD-ladder formats
 

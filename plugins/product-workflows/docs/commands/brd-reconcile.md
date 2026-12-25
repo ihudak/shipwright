@@ -1092,8 +1092,9 @@ Each takes **one** address: a second positional token is refused (`CREATE_ARD_ON
 so neither `/create-ard` nor `/specify` is ever offered with an Epic beside it. The three are **alternatives,
 not a sequence** — neither `/create-ard` nor `/specify` waits on an unauthored PRD, though either stops on a `prd.md` written and never handed off — on an unmerged branch, or in the slice and on no branch this plugin hands off — a state this command reads before it offers any of the three, dropping all three there — and **all three carry a merge
 clause** — a note of what must reach the default branch first, worded for how this run's handoff ended — because each runs `require-on-main` on the slice's `decisions.md`
-before it reads the register, and the register is one of the files this command hands off: each
-would stop on a register this run wrote and has not merged. The
+before it reads the register, and the register is one of the files this command hands off: until that
+merge each stops where the default branch holds no register yet, and otherwise asks whether to go on
+without this review, naming the branch it waits on. The
 clause names that wait and no other — `/create-prd`'s gate on `idea.md` and the other two's on
 `prd.md` target files this command does not write. No option in either of
 Phase 14's choice lists but the update of a PRD that is already there carries `(Recommended)`: which of the others is right depends entirely on what the reconciliation left behind.

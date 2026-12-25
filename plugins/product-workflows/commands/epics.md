@@ -198,6 +198,8 @@ Usage: `/epics <ADDRESS> [--no-docs] [--docs <path>] [--skip-costs] [--skip-feed
      must be re-taken, and a `rejected` row must be re-cited against its `[DEF#n]`. Name those
      decisions — saying only that the dispositions are replaced is not the disclosure.
 
+**A newer version of a document this run builds on, waiting on a branch.** Read `${CLAUDE_PLUGIN_ROOT}/references/waiting-versions.md` and follow its line for this command: its step 1 right before the branch check below, and its steps 2 and 3 right after it, before *Gate the PRD* — which passes on the version the default branch holds and does not say that another one waits. An Epic address is one whose folder step 1's run key set reads at Epic level.
+
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the PRD folder — the resolved folder, or its parent on an Epic address, which its handoff names as `prd_dir`, with `prefix: epics`; a stop it makes ends the run here.
 
 **First, a draft PRD — tested before the gate below is executed.** On a specs tree that is a git repository whose `<default-ref>` exists, where the PRD folder the branch check ran on is inside that work tree and holds a `prd.md` that asserts `kind: prd` and carries no `upstreams:` in its frontmatter, read it by `workflows-core:epic-picker`'s *Finished, or a draft* test (`Skill(skill: "workflows-core:reference", args: "epic-picker")`). Where it is a draft, do not execute the gate, whose stops name the commands that land the file, and stop with neither form of *Stop on a PRD never handed off*, below, but this one, its slots filled as that stop fills them:

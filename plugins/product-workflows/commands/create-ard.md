@@ -240,6 +240,8 @@ this stage). Zero external calls.
    `no folder at <path> (given as a path)` — because "every level addressing.md §3 bounds" would
    describe a search a verbatim path never performs.
 
+**A newer version of a document this run builds on, waiting on a branch.** Read `${CLAUDE_PLUGIN_ROOT}/references/waiting-versions.md` and follow its line for this command: its step 1 right before the branch check below, and its steps 2 and 3 right after it, before *The slice's ledger tests* and every gate — which pass on the version the default branch holds and do not say that another one waits.
+
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: ard`; a stop it makes ends the run here.
 
 4. **Prior ARD.** If the target `ard.md` exists — or, on an Epic-level run, any per-area `ard-<area>.md` (Phase 4's *Per-area split*, an Epic-level split only; `ard-seed.md` is a seed, never an ARD) — Phase 1 offers refine-vs-fresh, and every one of those files is a prior ARD file Phase 1 step 2 copies. Where the feature folder holds `threat-model.md`, the threat model an ARD may carry (`workflows-core:threat-model-format`), note it: Phase 1 step 2 copies it as `threat_model.prior`, and Phase 4.3 checks it and offers to refine it — save where *Start fresh* discards it (Phase 1 step 2) or no component set resolves (Phase 4.3 step 1). The target ARD file is in the feature folder step 3 resolved, on every route — a `PRD-` slice folder is that folder on the BRD route, and the test is the same glob in the same place with no route branch.

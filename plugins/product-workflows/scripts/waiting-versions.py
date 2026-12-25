@@ -1,0 +1,477 @@
+#!/usr/bin/env python3
+"""waiting-versions.py -- the plugin branches on which a newer version of a document waits, one no merge has carried yet.
+
+  waiting-versions.py look --specs <SPECS_PATH> --ref <default-ref> --own <prefix>
+                      [--doc=<path>]... [--landed=<path>]... [--base=<path>]...
+  waiting-versions.py --selftest
+
+A command that builds on a document reads it as the default branch holds it, so it reads the version before the last where
+that one stands on a branch whose pull request is not merged. look finds those branches; the rule, and what a run does with
+the answer, is the plugin's waiting-versions reference.
+
+Each document is a path relative to --specs whose file name is a key of WRITERS, given by how the run reads it: --doc in the
+checkout, once a gate has compared it with the default branch's copy; --landed as the default branch holds it, whatever the
+checkout holds; --base in the checkout, to write a new version of it. ard.md stands for each ARD of its folder. One the
+default branch does not hold is passed over: the gate that reads it says so. The branches read are those of the prefixes
+WRITERS names for a document, and for a --base the conformance/ ones too, whose notes ask for a change to it; local and
+origin's, as this clone holds them, since nothing is fetched and no remote is asked.
+
+A version waits on a branch where the branch changed the document since it left the default branch, and no version the default
+branch has held since then, its present one included, holds that change: merging the branch's version into it would change
+it. So one that merged is passed over however it merged -- a squash, a rebase, another branch's pull request -- and whatever
+has been written over it since; one whose conflict a person settled by hand is not. What HEAD holds counts as held too where the
+run reads it there: a --base, and a --doc where HEAD stands on a branch of --own, the prefix the run hands its own work off
+on, whose copy the gate passes. A branch that deleted the document holds no version of it.
+
+Prints one JSON object. waiting and unread are lists of {"branch", "refs", "docs", "line"}: a branch on which a version waits,
+and one of which that could not be told, as in a shallow clone that holds no commit the two share; refs are its full refs
+here that hold the version, line the sentence to show. unnamed is null, or the sentence for branches of either kind whose names
+no command may hold (SAFE_BRANCH): they are counted, never shown.
+
+Exit 0: it looked. Exit 2: it could not, with one line on stderr; that says nothing of what waits. Nothing is written but in a
+temporary folder. git is read through git-read.py, the copy beside this file. Python standard library only.
+"""
+
+import argparse
+import functools
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+# Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
+# the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
+if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
+    try:
+        with open("/proc/self/cmdline", "rb") as _words:
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass  # the script runs as it is
+
+# A document's file name: the prefixes of the branches whose runs write a new version of it.
+WRITERS = {"decisions.md": ("brd",), "coverage-ledger.md": ("brd",), "prd.md": ("prd",), "ard.md": ("ard",),
+           "epic.md": ("epics",), "specification.md": ("spec",)}
+NOTES = "conformance"
+SAFE_BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z")  # workflows-core:specs-repo-git section 3.2's safe class
+LOCAL, ORIGIN = "refs/heads/", "refs/remotes/origin/"
+SETTINGS = ("--literal-pathspecs", "-c", "core.quotePath=false", "-c", "core.precomposeunicode=false", "-c", "log.follow=false")
+VERSIONS = 200  # of a document on the default branch since a branch left it, the newest first
+
+
+class NotRun(Exception):
+    """The look cannot be made: exit 2."""
+
+
+class Unread(Exception):
+    """git did not make a read of one branch."""
+
+
+def _load(name):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class Repo:
+    """The reads of one repository, each made from <specs>, which can lie below its top level."""
+
+    def __init__(self, specs, docs):
+        self.gr, self.docs = _load("git-read"), docs
+        try:
+            self.read = self.gr.inert(specs)
+        except self.gr.NotRun as e:
+            raise NotRun("git is not run at SPECS_PATH: %s" % " ".join(re.sub(r"\S*(?:://|@)\S*", "<an address>", str(e)).split()))
+
+    def git(self, *args, codes=(0,)):
+        r = self.gr.run(self.read, *args, settings=SETTINGS, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if r.returncode not in codes:
+            raise Unread()
+        return r
+
+    def words(self, *args, codes=(0,)):
+        return self.git(*args, codes=codes).stdout.decode("utf-8", "surrogateescape").split()
+
+    def listed(self, rev, *paths):
+        """{path: blob} of each file <rev> holds at one of <paths>, a folder's ending in a slash."""
+        out = self.git("ls-tree", "-z", rev, "--", *("./" + p for p in paths)).stdout.decode("utf-8", "surrogateescape")
+        rows = (row.partition("\t") for row in out.split("\0") if row)
+        return {path: what.split()[2] for what, _, path in rows if what.startswith("100")}
+
+    @functools.cache
+    def held(self, rev):
+        return self.listed(rev, *self.docs)
+
+    @functools.cache
+    def blob(self, oid):
+        return self.git("cat-file", "blob", oid).stdout if oid else b""
+
+    @functools.cache
+    def fork(self, a, b):
+        found = self.words("merge-base", a, b, codes=(0, 1))
+        return found[0] if found else None
+
+    @functools.cache
+    def versions(self, since, rev, path):
+        """The blobs of <path> on <rev>, the newest first: its own, then each a commit since <since> left there."""
+        commits = self.words("rev-list", "--max-count=%d" % VERSIONS, rev, *(["^" + since] if since else []), "--", "./" + path)
+        return list(dict.fromkeys(b for b in (self.held(c).get(path) for c in [rev, *commits]) if b))
+
+    @functools.cache
+    def holds(self, version, base, theirs):
+        """Whether <version> holds the change that made <theirs> of <base>: merging it in changes nothing."""
+        with tempfile.TemporaryDirectory(prefix="waiting-versions-") as tmp:
+            names = [os.path.join(tmp, n) for n in ("ours", "base", "theirs")]
+            for name, oid in zip(names, (version, base, theirs)):
+                with open(name, "wb") as fh:
+                    fh.write(self.blob(oid))
+            r = self.git("merge-file", "-p", *names, codes=range(128))
+        return r.returncode == 0 and r.stdout == self.blob(version)
+
+    def waits(self, tip, path, readers):
+        """Whether <tip> holds a version of <path> that none of <readers> has taken in. Unread where it cannot be told."""
+        theirs, unread = self.held(tip).get(path), False
+        for reader in readers if theirs else ():
+            if theirs == self.held(reader).get(path):
+                return False
+            since = self.fork(reader, tip)
+            base = self.held(since).get(path) if since else None
+            versions = self.versions(since, reader, path)
+            if since and theirs == base or theirs in versions or since and any(self.holds(v, base, theirs) for v in versions):
+                return False
+            unread = unread or not since
+        if unread:
+            raise Unread()
+        return bool(theirs)
+
+
+def _named(paths, among):
+    """The documents as a sentence names them: by file name, with its folder's where two of <among> share one."""
+    base = os.path.basename
+    names = [base(p) if sum(base(q) == base(p) for q in among) == 1 else "/".join(p.split("/")[-2:]) for p in paths]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def look(specs, ref, own, docs=(), landed=(), bases=()):
+    repo = Repo(specs, ())
+    try:
+        full = "refs/remotes/" + ref if ref.startswith("origin/") else ref  # a tag or a branch here can have that name too
+        tip = repo.words("rev-parse", "--verify", "--quiet", "--end-of-options", full + "^{commit}")[0]
+        here = repo.words("rev-parse", "--verify", "--quiet", "HEAD^{commit}", codes=(0, 1))
+        head = repo.words("symbolic-ref", "-q", "HEAD", codes=(0, 1))
+    except (Unread, IndexError):
+        raise NotRun("SPECS_PATH is no git repository, or it holds no such ref")
+    mine = here if head and head[0].startswith("%s%s/" % (LOCAL, own)) else []
+    writers, readers = {}, {}
+    try:
+        for path, read in [(p, [tip]) for p in landed] + [(p, [tip] + mine) for p in docs] + [(p, [tip] + here) for p in bases]:
+            folder, _, name = path.rpartition("/")
+            prefixes = set(WRITERS[name]) | ({NOTES} if path in bases else set())
+            files = repo.listed(tip, folder + "/" if name == "ard.md" else path)
+            for file in files:
+                other = file.rpartition("/")[2]
+                if file == path or name == "ard.md" and re.fullmatch(r"ard-.*\.md", other) and other != "ard-seed.md":
+                    writers.setdefault(file, set()).update(prefixes)
+                    readers[file] = read
+        out = {"waiting": [], "unread": [], "unnamed": None}
+        if not writers:
+            return out
+        at = ["%s%s/" % (side, p) for p in sorted(set().union(*writers.values())) for side in (LOCAL, ORIGIN)]
+        listed = repo.git("for-each-ref", "--format=%(objectname) %(refname)", *at)
+    except Unread:
+        raise NotRun("git could not read the default branch, or this clone's branches")
+    if listed.stderr:
+        raise NotRun("git could not read one of this clone's branches")
+    repo = Repo(specs, tuple(sorted(writers)))
+    refs = [row.split(" ", 1) for row in listed.stdout.decode("utf-8", "surrogateescape").splitlines()]
+    found = {}
+    for oid, full in refs:
+        name = full.removeprefix(LOCAL).removeprefix(ORIGIN)
+        for path in sorted(p for p in writers if name.partition("/")[0] in writers[p]):
+            try:
+                kind = "waiting" if repo.waits(oid, path, readers[path]) else None
+            except Unread:
+                kind = "unread"
+            if kind:
+                entry = found.setdefault((kind, name), {"refs": [], "docs": []})
+                for key, value in (("refs", full), ("docs", path)):
+                    if value not in entry[key]:
+                        entry[key].append(value)
+    into = re.sub(r"\A(?:refs/heads/|refs/remotes/origin/|origin/)", "", ref)
+    pushed = {full.removeprefix(ORIGIN) for _, full in refs if full.startswith(ORIGIN)}
+    origin = repo.git("config", "--get-regexp", r"^remote\.origin\.", codes=(0, 1)).stdout
+    unnamed = 0
+    for (kind, name), entry in found.items():
+        if not SAFE_BRANCH.match(name):
+            unnamed += 1
+            continue
+        what = _named(entry["docs"], writers)
+        if kind == "unread":
+            line = "Whether branch %s holds a newer %s that no merge has carried into %s could not be read here." % (name, what, into)
+        else:
+            where = ", in this clone only," if origin and name not in pushed else ""
+            stands = " This checkout stands on it." if head == [LOCAL + name] else ""
+            line = "Branch %s%s holds a newer %s, last changed there on %s, that no merge has carried into %s.%s" % (
+                name, where, what, _when(repo, entry), into, stands)
+        out[kind].append({"branch": name, **entry, "line": line})
+    if unnamed:
+        out["unnamed"] = ("%d branch%s whose name%s outside the class a command may hold may carry a newer version of a document "
+                          "this run reads: look at %s by hand." % ((unnamed, "", " is", "it") if unnamed == 1 else (unnamed, "es", "s are", "them")))
+    return out
+
+
+def _when(repo, entry):
+    try:
+        days = [repo.words("log", "-1", "--format=%cs", ref, "--", "./" + doc) for ref in entry["refs"] for doc in entry["docs"]]
+        return max(d[0] for d in days if d)
+    except (Unread, ValueError):
+        return "a date git could not read"
+
+
+def _path(value):
+    if not value or value.startswith("/") or not value.isprintable() or {"", ".", ".."} & set(value.split("/")):
+        raise argparse.ArgumentTypeError("not a path relative to SPECS_PATH")
+    if value.rpartition("/")[2] not in WRITERS:
+        raise argparse.ArgumentTypeError("not one of %s" % ", ".join(WRITERS))
+    return value
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="waiting-versions.py", allow_abbrev=False)
+    ap.add_argument("--selftest", action="store_true")
+    sub = ap.add_subparsers(dest="cmd")
+    p = sub.add_parser("look", allow_abbrev=False)
+    for flag in ("--specs", "--ref", "--own"):
+        p.add_argument(flag, required=True)
+    for flag in ("--doc", "--landed", "--base"):
+        p.add_argument(flag, action="append", default=[], type=_path)
+    a = ap.parse_args(argv)
+    if a.selftest:
+        return selftest()
+    if a.cmd != "look" or not a.doc + a.landed + a.base:
+        ap.error("look takes one document at the least")
+    try:
+        print(json.dumps(look(a.specs, a.ref, a.own, tuple(a.doc), tuple(a.landed), tuple(a.base)), indent=2, ensure_ascii=False))
+    except NotRun as e:
+        print("waiting-versions: not run (%s)" % e, file=sys.stderr)
+        return 2
+    return 0
+
+
+class _Lab:
+    """A repository of the self-test's own, with a bare origin beside it unless told otherwise."""
+    F, G = "specifications/PRD-A-1-x", "specifications/PRD-A-2-y"
+
+    def __init__(self, tmp, origin=True, below=""):
+        self.top, self.specs = os.path.join(tmp, "s"), os.path.join(tmp, "s", below)
+        self.origin = os.path.join(tmp, "o.git") if origin else None
+        self.env = {**os.environ, "HOME": tmp, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull, "GIT_TERMINAL_PROMPT": "0",
+                    **{"GIT_%s_%s" % (who, what): "t@example.invalid" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}}
+        for made in filter(None, (self.origin, self.top)):
+            subprocess.run(["git", "init", "-q", "-b", "main", *(["--bare"] if made == self.origin else []), made], env=self.env, check=True)
+            subprocess.run(["git", "-C", made, "config", "maintenance.auto", "false"], env=self.env, check=True)
+        for folder in (self.F, self.G):
+            for name in ("decisions.md", "coverage-ledger.md", "prd.md", "ard.md", "ard-pay.md", "ard-seed.md"):
+                self.put(folder + "/" + name, self.lines())
+        self.commit("start")
+        if origin:
+            self("remote", "add", "origin", self.origin)
+            self("push", "-q", "origin", "main")
+
+    @staticmethod
+    def lines(**changed):
+        return "".join(changed.get("l%d" % n, "line %d" % n) + "\n" for n in range(1, 31))
+
+    def __call__(self, *args):
+        return subprocess.run(["git", "-C", self.top, "-c", "protocol.file.allow=always", *args], env=self.env, check=True, capture_output=True, text=True).stdout
+
+    def put(self, path, text):
+        path = os.path.join(self.specs, path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(text)
+
+    def commit(self, message="work"):
+        self("add", "-A")
+        self("commit", "-q", "-m", message)
+
+    def branch(self, name, *writes, push=True):
+        """A branch cut from main, one commit for each {path: text} of <writes>; HEAD goes back to main."""
+        self("switch", "-q", "-c", name, "main")
+        for files in writes:
+            for path, text in files.items():
+                self.put(path, text)
+            self.commit()
+        if push and self.origin:
+            self("push", "-q", "origin", name)
+        self("switch", "-q", "main")
+
+    def land(self, *merge, then=None):
+        """<merge> run on main and committed, then <then> written and committed there, and main pushed."""
+        self("merge", "-q", *merge)
+        if "--squash" in merge:
+            self("commit", "-q", "-m", "squash")
+        if then:
+            for path, text in then.items():
+                self.put(path, text)
+            self.commit()
+        if self.origin:
+            self("push", "-q", "origin", "main")
+
+    def look(self, own="prd", ref=None, docs=("decisions.md",), landed=("coverage-ledger.md",), bases=(), specs=None):
+        ref = ref or ("origin/main" if self.origin else "refs/heads/main")
+        return look(specs or self.specs, ref, own, *(tuple(self.F + "/" + n for n in names) for names in (docs, landed, bases)))
+
+
+def selftest():
+    failed, ran = [], 0
+
+    def check(ok, what, seen=""):
+        nonlocal ran
+        ran += 1
+        if not ok:
+            failed.append(what)
+            print("FAIL %s: %s" % (what, seen))
+
+    def waits(out):
+        return [(w["branch"], [d.rpartition("/")[2] for d in w["docs"]]) for w in out["waiting"]]
+
+    F, G, lines = _Lab.F, _Lab.G, _Lab.lines
+    dec, led, theirs = F + "/decisions.md", F + "/coverage-ledger.md", {F + "/decisions.md": lines(l10="theirs")}
+    both, quiet = {**theirs, led: lines(l3="theirs")}, {"waiting": [], "unread": [], "unnamed": None}
+
+    def lab(tmp, name, **kw):
+        os.makedirs(os.path.join(tmp, name))
+        return _Lab(os.path.join(tmp, name), **kw)
+
+    with tempfile.TemporaryDirectory(prefix="waiting-versions-") as tmp:
+        r = lab(tmp, "open")
+        r.branch("brd/A-1-x", both)
+        r.branch("brd/A-2-y", {G + "/decisions.md": lines(l10="another slice")})
+        r.branch("session/abc", theirs)
+        out = r.look()
+        check(waits(out) == [("brd/A-1-x", ["coverage-ledger.md", "decisions.md"])] and not out["unread"] and not out["unnamed"], "a pushed branch", out)
+        w = out["waiting"][0] if out["waiting"] else {"refs": [], "line": ""}
+        check(w["refs"] == ["refs/heads/brd/A-1-x", "refs/remotes/origin/brd/A-1-x"], "its refs, local and origin's", w)
+        check(re.fullmatch(r"Branch brd/A-1-x holds a newer coverage-ledger\.md and decisions\.md, last changed there on \d{4}-\d\d-\d\d, "
+                           r"that no merge has carried into main\.", w["line"]), "its line", w)
+        r("branch", "-q", "-D", "brd/A-1-x")
+        check(waits(r.look()) == [("brd/A-1-x", ["coverage-ledger.md", "decisions.md"])], "a teammate's branch, on origin's ref alone")
+        r("switch", "-q", "--no-track", "-c", "brd/A-1-x", "origin/brd/A-1-x")
+        out = r.look()
+        check(waits(out) == [("brd/A-1-x", ["coverage-ledger.md", "decisions.md"])] and out["waiting"][0]["line"].endswith(" This checkout stands on it."),
+              "the branch HEAD stands on, another command's", out)
+        check(waits(r.look(own="brd")) == [("brd/A-1-x", ["coverage-ledger.md"])], "HEAD's own branch holds a --doc, and no --landed one", r.look(own="brd"))
+        check(r.look(docs=(), landed=(), bases=("decisions.md",)) == quiet, "whatever branch HEAD stands on holds a --base")
+        r("switch", "-q", "-c", "prd/A-1-x")
+        check(waits(r.look()) == [("brd/A-1-x", ["coverage-ledger.md"])], "an own branch cut from the one that waits", r.look())
+
+        r = lab(tmp, "notes")
+        r.branch("conformance/A-1-x", {F + "/prd.md": lines(l30="- [ ] a note")})
+        r.branch("ard/A-1-x", {F + "/ard-pay.md": lines(l1="pay"), F + "/ard-seed.md": lines(l1="seed")})
+        check(r.look(docs=("prd.md",)) == quiet, "a note counts for no --doc")
+        check(waits(r.look(docs=(), bases=("prd.md",))) == [("conformance/A-1-x", ["prd.md"])], "a note counts for a --base")
+        check(waits(r.look(docs=("ard.md",))) == [("ard/A-1-x", ["ard-pay.md"])], "ard.md stands for each ARD, never the seed", r.look(docs=("ard.md",)))
+
+        for name, how in (("squash", ["--squash"]), ("commit", ["--no-ff", "-m", "m"]), ("forward", ["--ff-only"])):
+            r = lab(tmp, name)
+            r.branch("brd/A-1-x", theirs, both)
+            r.land(*how, "brd/A-1-x")
+            check(r.look() == quiet, "merged: " + name, r.look())
+            r.land("main", then={dec: lines(l10="ours again"), led: lines(l3="ours again")})
+            check(r.look() == quiet, "merged and written over since: " + name, r.look())
+        r("switch", "-q", "brd/A-1-x")
+        r.put(dec, lines(l10="theirs", l20="one more"))
+        r.commit()
+        r("switch", "-q", "main")
+        check(waits(r.look()) == [("brd/A-1-x", ["decisions.md"])], "a commit made after the merge", r.look())
+
+        r = lab(tmp, "moved")
+        r.branch("brd/A-1-x", both)
+        r.land("main", then={dec: lines(l12="ours")})
+        r.land("--squash", "brd/A-1-x", then={dec: lines(l10="written over", l12="ours")})
+        check(r.look() == quiet, "a squash after the default branch moved within the change's lines, then written over", r.look())
+
+        r = lab(tmp, "rebase")
+        r.branch("brd/A-1-x", theirs, both)
+        r.land("main", then={dec: lines(l25="ours")})
+        r("cherry-pick", "main~1..brd/A-1-x")
+        r("push", "-q", "origin", "main")
+        check(r.look() == quiet, "a rebase merge", r.look())
+
+        r = lab(tmp, "part")
+        r.branch("brd/A-1-x", both)
+        r.land("main", then=theirs)
+        check(waits(r.look()) == [("brd/A-1-x", ["coverage-ledger.md"])], "one of two documents landed by another branch", r.look())
+
+        r = lab(tmp, "hand")
+        r.branch("brd/A-1-x", theirs)
+        r.land("main", then={dec: lines(l10="ours")})
+        r.land("main", then={dec: lines(l10="settled by hand")})
+        check(waits(r.look()) == [("brd/A-1-x", ["decisions.md"])], "a conflict settled by hand cannot be told from one that is not", r.look())
+
+        r = lab(tmp, "gone")
+        r.branch("brd/A-1-x", {"other.md": "x\n"})
+        r("switch", "-q", "brd/A-1-x")
+        r("rm", "-q", dec)
+        r.commit()
+        r("switch", "-q", "main")
+        r.land("main", then={dec: lines(l5="ours")})
+        check(r.look() == quiet, "a branch that deleted the document, or holds the copy it was cut with", r.look())
+        r("rm", "-q", dec, led)
+        r.commit()
+        check(r.look(ref="refs/heads/main") == quiet, "a document the default branch does not hold")
+
+        r = lab(tmp, "own", origin=False)
+        r.branch("brd/A-1-x", theirs)
+        out = r.look()
+        check(waits(out) == [("brd/A-1-x", ["decisions.md"])] and "in this clone only" not in out["waiting"][0]["line"], "no origin", out)
+        r = lab(tmp, "unpushed", below="deep")
+        r.branch("brd/A-1-x", theirs, push=False)
+        r.branch("brd/A-1-x$(id)", theirs)
+        out = r.look()
+        check(waits(out) == [("brd/A-1-x", ["decisions.md"])] and "brd/A-1-x, in this clone only, holds" in out["waiting"][0]["line"], "never pushed, below the top level", out)
+        check(out["unnamed"] and out["unnamed"].startswith("1 branch whose name is outside") and "id" not in json.dumps(out["waiting"]), "a name no command may hold", out)
+        check(r.look(docs=("prd.md",), landed=()) == quiet, "a document no branch changed")
+
+        r = lab(tmp, "far")
+        r.branch("brd/A-1-x", theirs)
+        r.land("main", then={"other.md": "x\n"})
+        r.land("--squash", "brd/A-1-x", then={dec: lines(l10="written over")})
+        at = os.path.join(tmp, "shallow")
+        subprocess.run(["git", "clone", "-q", "--no-single-branch", "--depth=2", "file://" + r.origin, at], env=r.env, check=True, capture_output=True)
+        check(r.look(specs=at) == quiet, "a shallow clone whose default branch held the version", r.look(specs=at))
+
+        r = lab(tmp, "deep")
+        r.branch("brd/A-1-x", theirs)
+        r.branch("brd/A-2-y", {G + "/decisions.md": lines(l1="another slice")})
+        r.land("main", then={"other.md": "x\n"})
+        for depth, seen in ((1, []), (9, [("brd/A-1-x", ["decisions.md"])])):
+            at = os.path.join(tmp, "shallow%d" % depth)
+            subprocess.run(["git", "clone", "-q", "--no-single-branch", "--depth=%d" % depth, "file://" + r.origin, at], env=r.env, check=True, capture_output=True)
+            out = r.look(specs=at)
+            check(waits(out) == seen and [u["branch"] for u in out["unread"]] == ([] if seen else ["brd/A-1-x"]), "a clone of depth %d" % depth, out)
+
+        me = os.path.abspath(__file__)
+
+        def run(*args):
+            return subprocess.run([sys.executable, "-I", "-B", me, *args], env=r.env, capture_output=True, text=True)
+
+        base = ("look", "--specs", r.specs, "--ref", "origin/main", "--own", "prd")
+        done = run(*base, "--doc=" + dec)
+        check(done.returncode == 0 and json.loads(done.stdout)["waiting"][0]["branch"] == "brd/A-1-x", "the command line", done)
+        for args in (base, (*base, "--doc=/x/prd.md"), (*base, "--doc=../prd.md"), (*base, "--doc=" + F + "/notes.md")):
+            check(run(*args).returncode == 2, "a usage error: " + args[-1])
+        for args in (("--specs", tmp), ("--ref", "origin/none"), ("--specs", os.path.join(tmp, "none"))):
+            done = run(*base, "--doc=" + dec, *args)
+            check(done.returncode == 2 and re.fullmatch(r"waiting-versions: not run \([^\n]+\)\n", done.stderr) and not done.stdout, "not run: " + args[-1], done)
+    print("selftest: %d/%d passed" % (ran - len(failed), ran))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

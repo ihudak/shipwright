@@ -5179,14 +5179,16 @@ here.
 `/product-workflows:create-prd`, `/product-workflows:create-ard` and `/product-workflows:specify`
 runs `require-on-main` on this slice's `decisions.md` before it reads the register on the BRD route
 (`workflows-core:phase-handoff` §3.4's rows for them), and `decisions.md` is one of the files this
-run's *Handoff* phase lands — so each would stop on a register this run wrote and has not merged,
-and an offer that did not say so would send the operator into that stop unwarned. This run emits two
+run's *Handoff* phase lands — so until that merge each stops where the default branch holds no
+register yet, and otherwise asks whether to go on without this review, naming the branch it waits on
+(`${CLAUDE_PLUGIN_ROOT}/references/waiting-versions.md`); an offer that did not name the merge would
+send the operator into either one unwarned. This run emits two
 `Phase handoff:` lines, and the clause resolves from the *Handoff* phase's — the one reporting the
 artifact those gates target — never from the canonicalised review's
 (`workflows-core:next-phase-offer`, *where a run emitted more than one*). **The option and the line that name
-`/product-workflows:update-prd` carry it too**: that run stops on neither file, and reads the register
-and the ledger as the default branch holds them, so before the merge it takes in nothing of this
-review. **So does *Work another round***: `/product-workflows:brd-interview` reads this slice's register and records where the checkout holds them, so from one that lacks this run's handoff it sees neither a flag nor a reopened record. **What the clause does not cover** is each command's other gate: `/create-prd`'s on `idea.md`, a file no `/brd-*` command writes
+`/product-workflows:update-prd` carry it too**: that run gates neither file and reads the register
+and the ledger as the default branch holds them, so before the merge it asks the same question,
+and, where it goes on, takes in nothing of this review. **So does *Work another round***: `/product-workflows:brd-interview` reads this slice's register and records where the checkout holds them, so from one that lacks this run's handoff it sees neither a flag nor a reopened record. **What the clause does not cover** is each command's other gate: `/create-prd`'s on `idea.md`, a file no `/brd-*` command writes
 and one the BRD route resolves no ladder for, and `/create-ard`'s and `/specify`'s on `prd.md`, a
 file this run does not write either — the same derivation this phase applies to
 `/product-workflows:prd-proposal`'s offer — so neither of those adds a wait the clause could name.
