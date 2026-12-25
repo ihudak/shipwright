@@ -29,9 +29,10 @@ nothing places it, with carries, what the folder holds; parent, the unit folder 
 this folder carries in its key's place; and for @<path> directory and tree, whether the path is a directory and whether it
 lies in the tree. specs_git is misrooted beside that status.
 
-children lists the folders, or with --files the files, right under a folder of the tree, in the checkout and, with --ref, at
-that ref of the specs repository: those whose name is in the class, each folder with its carrier's kind and key and its level,
-and, in refused, each other one by its position and its remedy, never by its name.
+children lists the folders, or with --files the files, right under a folder, in the checkout and, with --ref, at that ref of the
+specs repository: those whose name is in the class, each folder with its carrier's kind and key and its level; in refused, each
+other one by its position and its remedy, never by its name; in links, each symbolic link that stands for one, which nothing is
+read through; and in there whether the folder is there at all. A path in it is below SPECS_PATH, or whole outside it.
 
 specs-git.py loads this module for the same rules, and this one loads that script for specs-root-check, which needs git. The
 lines are templates of specs_git_lines.py. Nothing here writes, fetches or asks. Python 3.9 or newer, standard library only.
@@ -318,9 +319,15 @@ def by_key(specs, key, kind=""):
     its_name = re.compile(r"(?:(?:BRD|PRD|EPIC)-)?%s(?!-[0-9]+(?:[-_]|$))(?:[-_]|$)" % re.escape(key))
     hop = next((rel for rel, name in links if its_name.match(name)), None)
     if hop:
-        return linked(specs, hop, named)
-    hop = next((rel + "/" + name for rel, folder, _ in walk if its_name.match(folder) for name in links_in(os.path.join(specs, rel))), None)
-    return linked(specs, hop, ("The document of a folder the search for %s matched" % key, named[1])) if hop else {"status": "absent"}
+        return at_link(specs, hop, named)
+    hop = next((rel + "/" + name for rel, folder, _ in walk if "-%s-" % key in folder and its_name.match(folder)
+                for name in links_in(os.path.join(specs, rel))), None)
+    return at_link(specs, hop, ("The document of a folder the search for %s matched" % key, named[1])) if hop else {"status": "absent"}
+
+
+def at_link(specs, hop, subjects):
+    """The record of the link a listing showed at <hop>, or, where nothing may look at it, of a folder that cannot be read."""
+    return linked(specs, hop, subjects) or misnamed(specs, hop, subjects, "unreadable")
 
 
 def links_in(folder):
@@ -357,7 +364,7 @@ def by_name(specs, token):
         return misnamed(specs, blind[0], ("A folder the search for the name %s had to look inside" % token,
                                           "A folder above one the search for the name %s had to look inside" % token), "unreadable")
     hop = next((rel for rel, name in links if composed(name) == composed(token)), None)
-    return hop and linked(specs, hop, typed) or {"status": "absent"}
+    return at_link(specs, hop, typed) if hop else {"status": "absent"}
 
 
 def same(a, b):
@@ -415,7 +422,7 @@ def by_path(specs, path):
     except OSError:
         here = os.getcwd()
     base = os.path.normpath(os.path.join(here, specs)) if specs else ""
-    real = os.path.realpath(base) if specs else ""
+    real = os.path.realpath(specs) if specs else ""
 
     def forms(p):  # the path in each form it lies below SPECS_PATH in: (SPECS_PATH in that form, the rest)
         return [(b, q[len(b) + 1:]) for b, q in ((base, p), (real, os.path.realpath(p))) if b and q.startswith(b + "/")]
@@ -443,14 +450,14 @@ def by_path(specs, path):
         record = linked(b, folder[len(b) + 1:], named) if folder.startswith(b + "/") else None
         if record:
             return record
-    rel = below(base, folder) if specs else None
+    rel = below(specs, folder) if specs else None
     if specs and rel is None and os.path.realpath(folder).startswith(real + "/"):  # by a link of the operator's own, from outside
         rel = os.path.realpath(folder)[len(real) + 1:]
     try:
         c = carrier(folder)
     except OSError:
-        return misnamed(base, rel, named, "unreadable") if rel else {"status": "misnamed", "reason": "unreadable", "subject": named[0]}
-    record = found(base, rel, c, "") if rel else dict(found("", "", c, ""), path=folder, rel=None)
+        return misnamed(specs, rel, named, "unreadable") if rel else {"status": "misnamed", "reason": "unreadable", "subject": named[0]}
+    record = found(specs, rel, c, "") if rel else dict(found("", "", c, ""), path=folder, rel=None)
     return dict(record, directory=folder == target, tree=bool(rel) and rel.startswith(TREE + "/"))
 
 
@@ -544,11 +551,12 @@ def branch_of(specs):
     return sb.text(r) if r.returncode == 0 else None
 
 
-def recall(call, specs, arg, by_branch=True, **flags):
-    """The call that resolves an address again once the run's start is done; None where the start can move nothing, the specs
-    tree being no git repository, and what the token named, <by_branch>, is to be told by the branch it was read on."""
-    if by_branch:
-        flags["read_on"] = branch_of(specs)
+def recall(call, specs, arg, typed=None, **flags):
+    """The call that resolves an address again once the run's start is done: <arg>, a key or the folder's own path, with the token
+    <typed> that named that folder and the branch it was read on; None where the start can move nothing, the specs tree being
+    no git repository."""
+    if typed:
+        flags = {"typed": typed, "read_on": branch_of(specs)}
         if flags["read_on"] is None:
             return None
     words = ["--%s=%s" % (k.replace("_", "-"), v) for k, v in flags.items()]
@@ -570,14 +578,14 @@ def read_key(call, specs, token):
             if not prefix and not re.match(re.escape(key) + "[-_]", name):
                 return dict(out, status="key-disagrees", stop=fill("addr.disagrees", path=record["path"], KEY=key))
             out["print"].append(fill("addr.read.name", TOKEN=token, key=key, **{"path below specifications/": record["rel"].split("/", 1)[1]}))
-            return dict(out, key=key, prefix=prefix or "none", again=recall(call, specs, key, whole=token))
+            return dict(out, key=key, prefix=prefix or "none", again=recall(call, specs, key, token), named=record)
         stop = stop_of(record, specs, True, None, token)
         if stop:
             return dict(out, status=record["status"], stop=stop, **{k: record[k] for k in ("matches",) if k in record})
     if KEY.fullmatch(rest):
         prefix = token[:len(token) - len(rest) - 1]
         out["print"].append(fill("addr.read.prefix", TOKEN=token, key=rest, prefix=prefix))
-        return dict(out, key=rest, prefix=prefix, again=recall(call, specs, rest, False, behind=token) if CREATES.get(call.command, prefix) != prefix else None)
+        return dict(out, key=rest, prefix=prefix, again=recall(call, specs, rest, behind=token) if CREATES.get(call.command, prefix) != prefix else None)
     return dict(out, status="invalid" if specs else "needs-tree")
 
 
@@ -604,17 +612,23 @@ def about(record, specs):
 
 
 def resolve(call):
-    """Section 3.1's resolve-address, or, with <call>'s only_key, section 1's read-key."""
+    """Section 3.1's resolve-address, or, with <call>'s only_key, section 1's read-key, which makes no check of SPECS_PATH: the
+    first word of a sentence may be what it reads."""
     specs, token = call.specs.rstrip("/") or call.specs[:1], call.arg
     out = {"status": None, "stop": None, "print": [], "form": "path" if token.startswith("@") else "key", "key": None, "prefix": "none", "token": token, "again": None}
-    if specs and not os.path.isdir(specs):
-        out["print"].append(fill("addr.no-directory", value=lines().shown_path(specs)))
+    try:
+        if specs and not (there(specs) and os.path.isdir(specs)):
+            out["print"].append(fill("addr.no-directory", value=lines().shown_path(specs)))
+            specs = ""
+    except OSError:
+        if not call.only_key:
+            return dict(out, status="misnamed", stop=fill("addr.unreadable", where="The tree the address is looked up in"))
         specs = ""
     if specs and not os.path.isabs(specs):
-        specs = os.path.abspath(specs)
+        specs = os.path.join(os.getcwd(), specs)
     if specs and not printable(specs):
         return dict(out, status="misnamed", stop=fill("addr.control", subject="The tree the address is looked up in"))
-    if specs:
+    if specs and not call.only_key:
         root = specs_git().specs_root_check(specs)["lines"]
         if root:
             return dict(out, status="misrooted", stop="\n".join(root), specs_git="misrooted")
@@ -624,17 +638,20 @@ def resolve(call):
         record, searched, key = by_path(specs, token[1:]), False, None
         if record["status"] == "found" and call.kind and record["kind"] and record["kind"] != call.kind:
             record = {"status": "kind-mismatch", "stop": fill("addr.kind", path=record["path"], kind=record["kind"], KIND=call.kind)}
-        elif record["status"] == "found" and record["tree"]:
-            out["again"] = recall(call, specs, token)
+        elif record["status"] == "found" and record["tree"] and not call.typed:
+            out["again"] = recall(call, specs, "@" + record["path"], token)
     else:
         read = read_key(call, specs, token)
+        named = read.pop("named", None)
         if read["status"] != "key" or call.only_key:
             return dict(read, print=out["print"] + read["print"])
         key = read["key"]
         out.update({k: read[k] for k in ("key", "prefix", "again")}, print=out["print"] + read["print"])
         if not specs:
             return dict(out, status="needs-tree")
-        record, searched = by_key(specs, key, call.kind), True
+        if call.typed:
+            named = by_name(specs, call.typed)
+        record, searched = by_name_too(by_key(specs, key, call.kind), named, key), True
     if record["status"] == "found":
         try:
             place = about(record, specs)
@@ -643,14 +660,14 @@ def resolve(call):
         else:
             if place["legacy"]:
                 out["print"].append(fill("addr.legacy", folder=place["path"]))
-            typed = place["key"] if out["form"] == "key" else as_address(token[1:])
+            typed = place["key"] if out["form"] == "key" else as_address((call.typed or token)[1:])
             return dict(out, **place, **{k: record[k] for k in ("directory", "tree") if k in record}, status="found", address=typed)
     out["status"] = record["status"]
     out["stop"] = record.get("stop") or stop_of(record, specs, searched, key, token)
     if "matches" in record:
         out["matches"] = record["matches"]
     if record["status"] == "absent":
-        gone = call.whole or (token if out["form"] == "path" and call.read_on is not None else None)
+        gone = call.typed
         prefix = next((k for k in KINDS.values() if (call.behind or "").startswith(k + "-")), out["prefix"])
         if gone:
             now = branch_of(specs)
@@ -659,6 +676,18 @@ def resolve(call):
         elif prefix != "none" and CREATES.get(call.command, prefix) != prefix:
             out["stop"] = fill("addr.prefix", TOKEN=call.behind or token, prefix=prefix, its_kind=CREATES[call.command], key=key)
     return out
+
+
+def by_name_too(record, named, key):
+    """The record of the search for <key>, held against the folder a whole name typed names: where the search found none, that
+    folder; where it found another, both, since each asserts the key and one was named."""
+    if not named or named["status"] != "found" or named["key"] != key:
+        return record
+    if record["status"] == "absent":
+        return dict(named, legacy=not prefix_of(os.path.basename(named["path"]), key))
+    if record["status"] == "found" and record["path"] != named["path"]:
+        return {"status": "ambiguous", "matches": sorted([record["path"], named["path"]], key=os.fsencode)}
+    return record
 
 
 def shown(value):
@@ -683,47 +712,54 @@ def answer(call):
 
 def children(call):
     specs = call.specs.rstrip("/") or call.specs[:1]
-    if not specs or not os.path.isdir(specs):
-        raise NotRun("SPECS_PATH is unset, or names no directory")
-    at = call.under if os.path.isabs(call.under) else os.path.join(specs, call.under)
-    rel = below(specs, os.path.normpath(at))
-    if rel is None or outside(rel) or not printable(specs):
-        raise NotRun("usage: --under takes the path of a folder below SPECS_PATH, each name on it in the class")
-    if linked(specs, rel, ("", "")):
+    at = os.path.normpath(os.path.join(specs or os.getcwd(), call.under))
+    rel = below(specs, at) if specs else None
+    if rel is not None and outside(rel) or rel is None and (call.ref or not os.path.isabs(call.under)) or not printable(at):
+        raise NotRun("usage: --under takes a folder's path, below SPECS_PATH with each name on it in the class, or whole outside it, where --ref has nothing to read")
+    if rel is not None and linked(specs, rel, ("", "")):
         raise NotRun("a name on --under's path is a symbolic link, and nothing is read through one")
-    kind = "files" if call.files else "folders"
-    out = {"under": rel, kind: [], "refused": [], "unread": [], "print": []}
-    seen = {}
+    kind, under = "files" if call.files else "folders", at if rel is None else rel
+    out = {"under": under, "there": False, kind: [], "refused": [], "links": [], "unread": [], "print": []}
+    seen, refused = {}, set()
 
     def take(names, where, held):
         for n, name in enumerate(names, 1):
-            if not call.files and reserved(name):
+            if not call.files and reserved(name) or name in refused:
                 continue
             if not in_class(name):
-                spot = fill("addr.position", [("checkout", int(where != "checkout")), ("folders", int(call.files))], n=n, P=rel)
-                one = {"position": spot, "remedy": fill("addr.remedy", P=rel)}
+                refused.add(name)
+                spot = fill("addr.position", [("checkout", int(where != "checkout")), ("folders", int(call.files))], n=n, P=under)
+                one = {"position": spot, "remedy": fill("addr.remedy", P=under)}
                 if not call.files:
                     one.update(may_be_epic=held(name, "epic.md"), may_be_slice=held(name, "brd-link.md"))
                 out["refused"].append(one)
             elif name in seen:
                 seen[name]["on"].append(where)
             else:
-                seen[name] = {"name": name, "path": rel + "/" + name, "on": [where]}
+                seen[name] = {"name": name, "path": under + "/" + name, "on": [where]}
                 out[kind].append(seen[name])
 
-    here = os.path.join(specs, rel)
+    def link(name):
+        name = name if in_class(name) else "<a name outside the class>"
+        if name not in out["links"] and not reserved(name):
+            out["links"].append(name)
+
+    def leads_here(name):  # a link that stands for one of what is listed: to a folder, or with --files to none; or to nothing
+        to = os.path.join(at, name)
+        return not os.path.exists(to) or os.path.isdir(to) != call.files
+
     try:
-        with os.scandir(here) as entries:
-            names = sorted((e.name for e in entries if (e.is_file if call.files else e.is_dir)(follow_symlinks=False)), key=os.fsencode)
-    except FileNotFoundError:
-        names = []
-        if not call.ref:
-            raise NotRun("--under names nothing in this checkout")
+        out["there"] = there(at) and os.path.isdir(at)
+        if out["there"]:
+            with os.scandir(at) as entries:
+                here = sorted(((e.name, e.is_symlink(), (e.is_file if call.files else e.is_dir)(follow_symlinks=False)) for e in entries), key=lambda e: os.fsencode(e[0]))
+            take([name for name, _, one in here if one], "checkout", lambda name, doc: os.path.isfile(os.path.join(at, name, doc)))
+            for name in (name for name, is_link, _ in here if is_link and leads_here(name)):
+                link(name)
     except OSError:
-        names = []
+        out["there"] = True
         out["unread"].append("checkout")
-        out["print"].append(fill("addr.unlisted", P=rel, kind=kind))
-    take(names, "checkout", lambda name, doc: os.path.isfile(os.path.join(here, name, doc)))
+        out["print"].append(fill("addr.unlisted", P=under, kind=kind))
     if call.ref:
         sg = specs_git()
         r = sg.sb.git(specs, "ls-tree", "-r", "-t", "-z", call.ref, "--", "./%s/" % rel, check=False)
@@ -732,8 +768,11 @@ def children(call):
             out["print"].append(fill("addr.unlisted.ref", P=rel, kind=kind, ref=call.ref))
         else:
             entries = [(m.split(" ")[0], m.split(" ")[1], p[len(rel) + 1:]) for m, _, p in (x.partition("\t") for x in sg.sb.nul_list(r)) if p.startswith(rel + "/")]
+            out["there"] = out["there"] or bool(entries)
             files = {p for m, t, p in entries if t == "blob" and m != "120000"}
             take([p for m, t, p in entries if "/" not in p and (p in files if call.files else t == "tree")], "ref", lambda name, doc: "%s/%s" % (name, doc) in files)
+            for name in (p for m, t, p in entries if "/" not in p and m == "120000"):
+                link(name)
             commit = sg.sb.rev(specs, call.ref)
             for one in (o for o in out[kind] if not call.files and o["on"] == ["ref"]):
                 try:
@@ -742,10 +781,10 @@ def children(call):
                 except sg.NotRun:
                     one["unread"] = True
     for one in (o for o in out[kind] if not call.files and "checkout" in o["on"]):
-        folder = os.path.join(specs, one["path"])
+        folder = os.path.join(at, one["name"])
         try:
             c = carrier(folder)
-            one.update(kind=c[0] if c else "", key=c[1] if c else "", level=level(folder, one["path"], *(c or ("", ""))))
+            one.update(kind=c[0] if c else "", key=c[1] if c else "", level=level(folder, rel and one["path"], *(c or ("", ""))))
         except OSError:
             one["unread"] = True
     return shown(out)
@@ -801,10 +840,10 @@ def call_of(argv):
         s = sub.add_parser(mode, add_help=False, allow_abbrev=False)
         for flag in ("--specs", "--command", "--arg"):
             s.add_argument(flag, required=True)
-        s.set_defaults(kind="", whole=None, read_on=None, behind=None, only_key=mode == "read-key")
+        s.set_defaults(kind="", typed=None, read_on=None, behind=None, only_key=mode == "read-key")
         if mode == "resolve":
             s.add_argument("--kind", choices=list(KINDS))
-            for flag in ("--whole", "--read-on", "--behind"):  # what `again` carries
+            for flag in ("--typed", "--read-on", "--behind"):  # what `again` carries
                 s.add_argument(flag)
     s = sub.add_parser("children", add_help=False, allow_abbrev=False)
     s.add_argument("--specs", required=True)

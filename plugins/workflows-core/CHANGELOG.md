@@ -20,8 +20,9 @@ A section headed `— Unreleased` has not been published yet; where more than on
   - its name, or a path to it, typed with an accent as one letter where the folder holds a letter and an accent, or the other way round;
   - a folder you have no right to open on the way to the one you name;
   - a folder whose document is a symbolic link. The run reads nothing through a link, and says so.
-- Where `SPECS_PATH` is not set, or names no directory, a run says that, and no longer that there is no such folder.
-- **A folder named by its whole name or by its path, and gone once the run has changed branches**: the run says on which branch it was and which one you stand on now.
+- Where `SPECS_PATH` names no directory, a run says so, and no longer that there is no such folder.
+- **A folder you name by its whole name is that folder.** Where another one had the same key, a run could take that other one without a word. It names both now and stops.
+- **A folder named by its whole name or by its path that is gone once the run has changed branches**: the run says on which branch it was and which one you stand on now.
 - A folder's whole name with an underscore behind the key, `ACME-40_ledger`, is read as that folder.
 
 ### Fixed

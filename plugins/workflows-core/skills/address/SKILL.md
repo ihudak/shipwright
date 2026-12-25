@@ -32,7 +32,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/address.py" resolve --specs "${SPECS_PATH
 The answer is one JSON object. Act on it in this order:
 
 1. **Print each entry of `print`**, verbatim, once a run; a step that only tells whether a token is an address prints none.
-2. **Where `stop` is not null, print it whole and stop as your command stops, whatever `status` says.** It is the message your text calls §3's `SPECS_PATH_INSIDE_TREE` or `ADDRESS_FOLDER_NAME`, the `ambiguous` stop, or §1's stop on a whole name; it takes the place of any other. On `misrooted` the run carries `specs_git: misrooted` and writes nothing under `$SPECS_PATH`. Only a text saying that a resolution never stops its run prints none of it, and takes every status but `found` as no match.
+2. **Where `stop` is not null, print it whole and stop as your command stops, whatever `status` says.** It is the message your text calls §3's `SPECS_PATH_INSIDE_TREE` or `ADDRESS_FOLDER_NAME`, the `ambiguous` stop, or §1's stop on a whole name; it takes the place of any other. On `misrooted` the run carries `specs_git: misrooted` and writes nothing under `$SPECS_PATH`. Two texts go before this: one that names the stops it takes from a call takes those alone, and one saying that a resolution never stops its run prints none and takes every status but `found` as no match.
 3. Otherwise go by `status`:
 
 | `status` | Do |
@@ -41,7 +41,7 @@ The answer is one JSON object. Act on it in this order:
 | `key` | `read-key` alone: `key` is the key read. |
 | `absent` | No folder of this checkout has the key: what your text says of `absent`, its `locate` first. |
 | `invalid` | The token is no address: your command's own stop, naming `token`. |
-| `needs-tree` | `$SPECS_PATH` is unset or no directory: your command's stop on that; without one, the token is no address. |
+| `needs-tree` | `$SPECS_PATH` is unset or no directory: your command's stop on that. Where it has none, a `key` is kept and goes on as your text says of `absent`, with no `locate`; without a `key`, the token is no address. |
 
 **What `found` gives:**
 
@@ -57,7 +57,7 @@ The answer is one JSON object. Act on it in this order:
 
 The same script, one Bash call each, every name, title and path in single quotes as above:
 
-- `children --specs "${SPECS_PATH-}" --under='<folder>' [--ref '<default-ref>'] [--files]` lists what stands right under a folder, `--ref` adding what the default branch holds. `folders` (or `files`) are the names in the class: `name`, `path` below `$SPECS_PATH`, `on`, and a folder's `kind`, `key` and `level`. `refused` are the others, each by the `position` and the `remedy` your text names it by, never by its name; where you list Epics or slices, one whose `may_be_epic` or `may_be_slice` is false is passed over. What `unread` names, or a folder with `unread`, could not be read: never take it as empty.
+- `children --specs "${SPECS_PATH-}" --under='<folder>' [--ref '<default-ref>'] [--files]` lists what stands right under a folder, `--ref` adding what the default branch holds; one outside `$SPECS_PATH` takes its whole path and no `--ref`. `there` is false where there is no such folder. `folders` (or `files`) are the names in the class: `name`, `path` as `--under` counts it, `on`, and a folder's `kind`, `key` and `level`. `refused` are the others, each by the `position` and the `remedy` your text names it by, never by its name; where you list Epics or slices, one whose `may_be_epic` or `may_be_slice` is false is passed over. `links` are symbolic links, which nothing is read through. What `unread` names, or a folder with `unread`, could not be read: never take it as empty.
 - `class '<name>' ['<name>'…]` is §2's program, wherever a text names it: exit 0, every name is in the class; 1, the number printed is the place of the first outside it; any other exit shows none in it.
 - `slug '<title>' ['<title>'…]` prints the slug of the first title that leaves one; exit 1, none does.
 
@@ -78,4 +78,4 @@ A bare §3 is §3.1, its step 5 §3.3's, and a look on the refs §3.6. The whole
 
 ## Where a call fails
 
-A line `address: not run (usage: …` is a wrong call: correct it and make it again. On any other exit but the ones above, or without the JSON, nothing was resolved: never look for the folder by hand, print `ADDRESS_FOLDER_NAME: the folder the address names could not be resolved — address.py, which needs python3, exited <exit> — so this run reads nothing under it and stops. Re-run where python3 runs.`, and stop.
+A line `address: not run (usage: …` is a wrong call: correct it and make it again. On any other exit but the ones above, or without the JSON, `children` has listed nothing, which is no empty folder, and `class` has shown no name in the class: say so with the line it wrote. After `resolve` or `read-key` nothing was resolved: never look for the folder by hand, print `ADDRESS_FOLDER_NAME: the folder the address names could not be resolved — address.py, which needs python3, exited <exit> — so this run reads nothing under it and stops. Re-run where python3 runs.`, and stop.

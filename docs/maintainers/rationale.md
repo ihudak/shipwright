@@ -708,7 +708,7 @@ Run on 2.1.347 to 2.1.358 with haiku: after `/compact` a skill of 47,000 charact
 
 **Tried with the final text**: nine cases, each through the request the commands make today and through a call of the skill, with Haiku 5.5: 18 right of 18, `addressing.md` opened in none. The six cases of the first trial put 3,700 to 5,600 tokens into the conversation where the old text put 66,000; a folder nothing places, whose stop needs *The rename*, 8,000 to 12,500. $0.11 in all.
 
-**Old program and new played side by side** over one tree of 40 folders, each difference meant: a whole name or a path that writes an accent the other way finds its folder; a path as `SPECS_PATH` leads to it, whatever route was typed; no `SPECS_PATH`, or none that is a directory, is `needs-tree` and not `absent`; a tree or a path that cannot be looked into, and a document behind a symbolic link, is a stop and not an absence.
+**Old program and new played side by side** over one tree of 40 folders, each difference meant: a whole name or a path that writes an accent the other way finds its folder; a path as `SPECS_PATH` leads to it, whatever route was typed; no `SPECS_PATH`, or none that is a directory, is `needs-tree` and not `absent`; a tree or a path that cannot be looked into, and a document behind a symbolic link, is a stop and not an absence; and a folder named by its whole name is never another one of its key. Over 150 random trees, 2,085 questions by key, name and path, no other answer differed.
 
 **Refused:** a direct call of the skill in the other plugins' commands. It would save the loader's 3,700 characters once or twice a run and fail beside a `workflows-core` that has no such skill.
 

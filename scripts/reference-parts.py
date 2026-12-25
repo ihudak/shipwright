@@ -280,7 +280,8 @@ region, naming the first -- save a heading with nothing under it but the next on
 read. The line under such a file's title gives the lines of each section, as an entry-point file's does. check-citations fails a
 loader without LOADER_SERVED for it; a skill that is missing, holds more than SERVED_MAX characters, does not name an entry
 point of the reference, or lacks a declared file's row, `| <the sections it holds> | `<file>` |`; a file of the core plugin's
-commands/, agents/ or references/ that names the reference by its path, since a run opens what a path names; and a call of that
+commands/, agents/ or references/, or under skills/ but in that skill's own folder, that names the reference by its file, its path
+before it or not, since a run opens what a path names; and a call of that
 skill that has no `args: ""`, or whose sentence names no entry point or call the skill has, as `Skill(skill:
 "workflows-core:<skill>", args: "")` for `<name>`. It prints the census `served reference <ref>: N request(s) through the
 loader, M call(s) of its skill, K file(s)`.
@@ -1850,6 +1851,8 @@ def served_problems(root, entries):
         asked = calls = 0
         call = re.compile(r'Skill\(skill:\s*"%s:%s"' % (re.escape(CORE_NAME), re.escape(ref.served)))
         right = re.compile(call.pattern + r',\s*args:\s*""\)`?\s+for\s+`([^`\s]+)[^`]*`')
+        by_file = re.compile(r"(?<![A-Za-z0-9_-])%s\.md\b" % re.escape(name))
+        own = "%s/%s/%s/" % (CORE_PLUGIN_REL, SKILLS_DIR, ref.served)
         core = set(scan_files(root, [CORE_PLUGIN_REL]))
         for path in sorted(core | set(scan_files(root, DEPENDENT_PLUGIN_RELS))):
             body, where = path.read_text(encoding="utf-8"), path.relative_to(root).as_posix()
@@ -1861,10 +1864,11 @@ def served_problems(root, entries):
                 if of is None or of.group(1) not in has:
                     problems.append("%s: calls the %s skill for nothing it has -- write the name right after the call, `Skill(skill: "
                                     "\"%s:%s\", args: \"\")` for `<name>`" % (line(m), ref.served, CORE_NAME, ref.served))
-            for m in WHOLE_PATH.finditer(body) if path in core and where != ref.rel else ():
-                if m.group(1) == name:
-                    problems.append("%s: names %s by its path, which a run opens whole -- cite `%s:%s`, or call the %s skill"
-                                    % (line(m), name, CORE_NAME, name, ref.served))
+        for path in sorted(core | set(scan_files(root, [CORE_PLUGIN_REL], (SKILLS_DIR,)))):
+            where, body = path.relative_to(root).as_posix(), path.read_text(encoding="utf-8")
+            for m in by_file.finditer(body) if where != ref.rel and not where.startswith(own) else ():
+                problems.append("%s:%d: names %s by its file, which a run opens whole -- cite `%s:%s`, or call the %s skill"
+                                % (where, body.count("\n", 0, m.start()) + 1, name, CORE_NAME, name, ref.served))
         print("served reference %s: %d request(s) through the loader, %d call(s) of its skill, %d file(s)"
               % (name, asked, calls, len(ref.skills)))
     return problems
@@ -3888,10 +3892,14 @@ CASES = [
              pre=_variant(ZK, 'served_green', ('`find-it` looks', 'This looks'))),
         Step(['check-citations'], 1, [ZK + ': holds ', 'more than 8000'], errors=1, on_copy=True,
              pre=_variant(ZK, 'served_green', ('make the call.', 'make the call. ' + 'x' * 8000))),
-        Step(['check-citations'], 1, ['eta.md:4: names zeta by its path, which a run opens whole'], errors=1, on_copy=True,
+        Step(['check-citations'], 1, ['eta.md:4: names zeta by its file, which a run opens whole'], errors=1, on_copy=True,
              pre=_both(_variant(ZK, 'served_green'), _variant(ETA, 'served_green', ('to its class.', 'to its class (`references/zeta.md`).')))),
+        Step(['check-citations'], 1, ['eta.md:4: names zeta by its file, which a run opens whole'], errors=1, on_copy=True,
+             pre=_variant(ETA, 'served_green', ('to its class.', 'to its class (`zeta.md` §1).'))),
+        Step(['check-citations'], 1, ['skills/reference/SKILL.md:25: names zeta by its file, which a run opens whole'], errors=1, on_copy=True,
+             pre=_both(_variant(ETA, 'served_green'), lambda root: (root / SK).write_text((root / SK).read_text(encoding='utf-8') + '\n\nSee `zeta.md`.\n', encoding='utf-8') and None)),
         Step(['check-citations'], 1, ['eta.md:3: calls the zeta skill for nothing it has'], errors=1, on_copy=True,
-             pre=_variant(ETA, 'served_green', (', args: "")` for `find-it`', ')` for `find-it`'))),
+             pre=_both(_variant(SK, 'served_green'), _variant(ETA, 'served_green', (', args: "")` for `find-it`', ')` for `find-it`')))),
         Step(['check-citations'], 1, ['eta.md:3: calls the zeta skill for nothing it has'], errors=1, on_copy=True,
              pre=_variant(ETA, 'served_green', ('for `find-it`', 'for `lose-it`'))),
         Step(['check-citations'], 1, [ZK + ': missing -- plugins/workflows-core/references/zeta.md says that it serves the reference'], errors=1, on_copy=True,

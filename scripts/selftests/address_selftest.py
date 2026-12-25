@@ -155,9 +155,14 @@ def case_legacy(m, tmp):
     same((got["status"], got["key"], got["kind"], got["level"], got["carries"]), ("found", "ACME-41", "", None, ["idea.md", "attachments/"]),
          "legacy: a folder no document places is found by its name, and says what it holds")
     same([t.ask(k)["level"] for k in ("ACME-42", "ACME-42-01", "EPIC-008-01")], ["container", "prd", "epic"], "legacy: a container, a slice and an Epic by positive evidence")
+    t.doc("a/b/ACME-44_deep/prd.md", "prd", "ACME-44")
+    got = t.ask("ACME-44_deep")
+    same((t.ask("ACME-44")["status"], got["status"], got["path"], got["legacy"]), ("absent", "found", t.at("a/b/ACME-44_deep"), True), "legacy: a whole name finds its folder where the key alone does not")
     t.doc("PRD-ACME-40-new/prd.md", "prd", "ACME-40")
     got = t.ask("ACME-40")
     same((got["path"], got["legacy"]), (t.at("PRD-ACME-40-new"), False), "legacy: tried only where no prefixed folder has the key")
+    got = t.ask("ACME-40-ledger")
+    same((got["status"], got["matches"]), ("ambiguous", [t.at("ACME-40-ledger"), t.at("PRD-ACME-40-new")]), "legacy: named by its whole name, it is never another folder of its key")
     t.doc("ACME-43-01-child/idea.md")
     got = t.ask("ACME-43")
     same((got["status"], got["matches"]), ("ambiguous", [t.at("ACME-43-01-child")]), "legacy: a name that may be a longer key's is not taken")
@@ -218,7 +223,7 @@ def case_again(m, tmp):
         words = subprocess.run(["bash", "-c", "printf '%s\\0' " + line], stdout=subprocess.PIPE, env=dict(os.environ, SPECS_PATH=t.specs)).stdout.decode().split("\0")[:-1]
         check(words[:2] == ["python3", SCRIPT], "again: the script, by its path", words[:2])
         return m.answer(m.call_of(words[2:]))
-    whole, path, plain = t.ask("PRD-ACME-1-shop"), t.ask("@" + t.at("PRD-ACME-1-shop")), t.ask("ACME-1")
+    whole, path, plain, file = t.ask("PRD-ACME-1-shop"), t.ask("@" + t.at("PRD-ACME-1-shop")), t.ask("ACME-1"), t.ask("@" + t.at("PRD-ACME-1-shop/prd.md"))
     same(plain["again"], None, "again: a bare key names no folder, so it needs none")
     same((shell(whole["again"])["path"], shell(whole["again"])["print"]), (t.at("PRD-ACME-1-shop"), []), "again: the folder is still there, and nothing is said twice")
     t.git("switch", "-q", "main")
@@ -227,6 +232,10 @@ def case_again(m, tmp):
     for first, typed in ((whole, "PRD-ACME-1-shop"), (path, "@" + t.at("PRD-ACME-1-shop"))):
         got = shell(first["again"])
         same((got["status"], got["stop"]), ("absent", want % typed), "again: the folder went with the branch, whatever the command")
+    t.doc("PRD-ACME-1-shop/idea.md", "prd", "ACME-1")
+    got = shell(file["again"])
+    same((got["status"], got["path"], got["address"], got["again"]), ("found", t.at("PRD-ACME-1-shop"), '@"%s"' % t.at("PRD-ACME-1-shop/prd.md"), None), "again: a file that went with the branch, its folder still there")
+    shutil.rmtree(t.at("PRD-ACME-1-shop"))
     t.git("switch", "-q", "--detach", "prd/ACME-1-shop")
     first = t.ask("PRD-ACME-1-shop")
     t.git("switch", "-q", "--detach", "main")
@@ -249,6 +258,7 @@ def case_misrooted(m, tmp):
         got = t.ask(arg, specs=t.at())
         check(got["status"] == got.get("specs_git") == "misrooted" and got["stop"].startswith("SPECS_PATH_INSIDE_TREE: SPECS_PATH is %s, which is itself a specifications/ directory" % t.at())
               and "Set SPECS_PATH to %s where it is set" % t.specs in got["stop"], "misrooted: %s" % arg, got)
+    same([t.ask(w, mode="read-key", command="/fix", specs=t.at())["status"] for w in ("the", "ACME-1")], ["invalid", "key"], "misrooted: read-key stops no run whose first word is no address")
     loose = os.path.join(t.specs, "PRD-ACME-60-loose")
     os.makedirs(loose)
     with open(os.path.join(loose, "prd.md"), "w") as fh:
@@ -319,6 +329,15 @@ def case_refused(m, tmp):
     for path in (t.at(), t.specs):
         with closed(path):
             same(t.ask("ACME-1")["status"], "misnamed", "refused: a tree that cannot be looked into (%s) is never empty" % os.path.basename(path))
+    os.makedirs(os.path.join(tmp, "shut", "specs"))
+    with closed(os.path.join(tmp, "shut")):
+        got = [t.ask(*w, specs=os.path.join(tmp, "shut", "specs")) for w in (("ACME-1",), ("@" + t.at("PRD-ACME-1-shop"),))]
+        same([(g["status"], g["stop"]) for g in got], [("misnamed", "ADDRESS_FOLDER_NAME: The tree the address is looked up in could not be read, so this run cannot tell what it holds and stops before reading anything under it. "
+                                                        "Make it readable, then re-run.")] * 2, "refused: a SPECS_PATH nobody may look at is not one that is no directory")
+    os.symlink(tmp, os.path.join(t.doc("PRD-ACME-1-shop/holder/x.md"), "PRD-SHUT-4-z"))
+    os.makedirs(t.at("a/b/SHUT-5-foo"))
+    with closed(t.at("PRD-ACME-1-shop/holder"), 0o400), closed(t.at("a/b/SHUT-5-foo")):
+        same([t.ask(k)["status"] for k in ("SHUT-4", "SHUT-5")], ["misnamed", "absent"], "refused: a link nothing may look at; and a folder too deep for a key to find it by its name alone")
     odd = Tree(m, tmp, "a\nb")
     odd.doc("PRD-ACME-1-x/prd.md", "prd", "ACME-1")
     got = odd.ask("ACME-1")
@@ -368,6 +387,15 @@ def case_path(m, tmp):
     try:
         os.chdir(tmp)
         same(t.ask("ACME-1", specs="my specs")["path"], t.at("PRD-ACME-1-shop"), "path: absolute, whatever SPECS_PATH is")
+        os.makedirs(os.path.join(tmp, "x", "y"))
+        os.makedirs(os.path.join(tmp, "z"))
+        os.symlink(os.path.join(tmp, "x", "y"), os.path.join(tmp, "z", "link"))
+        os.symlink(t.specs, os.path.join(tmp, "x", "specs"))
+        for specs in ("z/link/../specs", os.path.join(tmp, "z/link/../specs")):  # what .. leaves behind a link is no text's to say
+            got = [t.ask(a, specs=specs) for a in ("ACME-1", "@" + t.at("PRD-ACME-1-shop"))]
+            same([g["path"] for g in got], [os.path.join(tmp, "z/link/../specs/specifications/PRD-ACME-1-shop")] * 2, "path: by SPECS_PATH as it is set, .. behind a link in it (%s)" % specs[:1])
+            same(t.ask("@" + t.doc("PRD-ACME-71-a b/prd.md", "prd", "ACME-71"), specs=specs)["status"], "misnamed", "path: and a name is held to the class there too")
+        shutil.rmtree(t.at("PRD-ACME-71-a b"))
     finally:
         os.chdir(here)
     if not AS_ROOT:
@@ -407,14 +435,30 @@ def case_children(m, tmp):
     got = t.children(prd)
     cart = {"name": "EPIC-ACME-1-01-cart", "path": prd + "/EPIC-ACME-1-01-cart", "on": ["checkout"], "kind": "epic", "key": "ACME-1-01", "level": "epic"}
     remedy = "rename it into workflows-core:addressing §2's class — letters, digits and combining marks of any script and . _ @ + -, first a letter, a digit or _, no .. — or move it out of " + prd
-    same(got, {"under": prd, "folders": [cart], "unread": [], "print": [], "refused": [
+    same(got, {"under": prd, "there": True, "folders": [cart], "links": [], "unread": [], "print": [], "refused": [
         {"position": "entry 2 of the checkout's listing of %s's folders" % prd, "remedy": remedy, "may_be_epic": True, "may_be_slice": False},
         {"position": "entry 4 of the checkout's listing of %s's folders" % prd, "remedy": remedy, "may_be_epic": False, "may_be_slice": False}]}, "children: each folder with its key and place, the others by their position")
     got = t.children(t.at("PRD-ACME-1-shop"), "--ref=epics")
     same([(f["name"], f["on"], f["key"], f["level"]) for f in got["folders"]], [("EPIC-ACME-1-01-cart", ["checkout", "ref"], "ACME-1-01", "epic"), ("EPIC-ACME-1-03-tax", ["ref"], "ACME-1-03", "epic")],
          "children: with a ref, what it alone holds too")
-    same([(r["position"], r["may_be_epic"]) for r in got["refused"] if "default branch's" in r["position"]], [("entry 2 of the default branch's listing of %s's folders" % prd, True), (
-        "entry 5 of the default branch's listing of %s's folders" % prd, False)], "children: a refused one of the ref's, by its place there")
+    same([r["position"].split(" listing")[0] for r in got["refused"]], ["entry 2 of the checkout's", "entry 4 of the checkout's"], "children: one that both hold is refused once")
+    os.rename(t.at("PRD-ACME-1-shop/EPIC-ACME-1-02-a b"), t.at("PRD-ACME-1-shop/EPIC-ACME-1-02-tax"))
+    got = t.children(prd, "--ref=epics")
+    same([(r["position"], r["may_be_epic"]) for r in got["refused"]], [("entry 4 of the checkout's listing of %s's folders" % prd, False), (
+        "entry 2 of the default branch's listing of %s's folders" % prd, True)], "children: a refused one of the ref's alone, by its place there")
+    os.rename(t.at("PRD-ACME-1-shop/EPIC-ACME-1-02-tax"), t.at("PRD-ACME-1-shop/EPIC-ACME-1-02-a b"))
+    os.makedirs(t.at("PRD-ACME-10-other/design/flow"))
+    for name, to in (("linked", tmp), ("gone", "/nonexistent"), ("a b", tmp), ("a.png", t.at("PRD-ACME-10-other/prd.md"))):
+        os.symlink(to, t.at("PRD-ACME-10-other/design/" + name))
+    got = [t.children("specifications/PRD-ACME-10-other/design", *more) for more in ((), ("--files",))]
+    same([(got[0]["folders"][0]["name"], got[0]["links"]), (got[1]["files"], got[1]["links"])], [("flow", ["<a name outside the class>", "gone", "linked"]), ([], ["a.png", "gone"])], "children: a link is named, and is no folder")
+    got = t.children("specifications/BRD-ACME-90-billing/design")
+    same((got["there"], got["folders"], got["unread"]), (False, [], []), "children: a folder that is not there, as design/ is not in most, is no failure")
+    far = Tree(m, tmp, "far", git=False)
+    far.doc("PRD-FAR-1-x/EPIC-FAR-1-01-y/epic.md", "epic", "FAR-1-01")
+    os.makedirs(far.at("PRD-FAR-1-x/a b"))
+    got = t.children(far.at("PRD-FAR-1-x"))
+    same(([(f["path"], f["key"], f["level"]) for f in got["folders"]], got["refused"][0]["position"]), ([(far.at("PRD-FAR-1-x/EPIC-FAR-1-01-y"), "FAR-1-01", "epic")], "entry 2 of the checkout's listing of %s's folders" % far.at("PRD-FAR-1-x")), "children: of a folder outside SPECS_PATH")
     got = t.children("specifications/BRD-ACME-90-billing")
     same([(f["name"], f["kind"], f["level"]) for f in got["folders"]], [("PRD-ACME-90-01-invoicing", "brd", "prd")], "children: a container's slices, its brd/ passed over")
     t.doc("PRD-ACME-1-shop/ard-two words.md")
@@ -422,9 +466,9 @@ def case_children(m, tmp):
     same(([f["name"] for f in got["files"]], [r["position"] for r in got["refused"]]), (["prd.md"], ["entry 1 of the checkout's listing of %s's files" % prd]), "children: files")
     got = t.children(prd, "--ref=no-such")
     same((got["unread"], got["print"]), (["no-such"], ["%s, on no-such, could not be listed, so which folders it holds there is not known: it is never read as holding none." % prd]), "children: a ref that cannot be read is no empty one")
-    for under in ("specifications/none", "specifications/PRD-ACME-1-shop/no unit", "/", ".."):
+    for under, more in (("specifications/PRD-ACME-1-shop/no unit", ()), ("..", ()), (far.at("PRD-FAR-1-x"), ("--ref=epics",)), ("specifications/PRD-ACME-10-other/design/linked", ())):
         try:
-            got = t.children(under)
+            got = t.children(under, *more)
         except m.NotRun:
             got = None
         same(got, None, "children: no answer about %r" % under)
@@ -556,9 +600,16 @@ MUTANTS = (  # a name; the case that must catch it; the text, found once; what s
     ("the root check left out", "misrooted", '        root = specs_git().specs_root_check(specs)["lines"]', '        root = []'),
     ("no tree is an absence", "tokens", '        if not specs:\n            return dict(out, status="needs-tree")', '        if not specs:\n            return dict(out, status="absent")'),
     ("a key read out of a name", "tokens", '            if not prefix and not re.match(re.escape(key) + "[-_]", name):', '            if False:'),
+    ("a first word stops a run", "misrooted", '    if specs and not call.only_key:\n', '    if specs:\n'),
+    ("the key's folder for the one named", "legacy", '    if record["status"] == "found" and record["path"] != named["path"]:', '    if False:'),
+    ("a named folder said to be absent", "legacy", '    if record["status"] == "absent":\n        return dict(named', '    if False:\n        return dict(named'),
+    ("SPECS_PATH read as text", "path", '    real = os.path.realpath(specs) if specs else ""', '    real = os.path.realpath(base) if specs else ""'),
+    ("a file for its folder", "again", '"@" + record["path"], token)', 'token, token)'),
+    ("a link left out", "children", '                link(name)\n    except OSError:', '                pass\n    except OSError:'),
+    ("refused twice", "children", '                refused.add(name)', '                pass'),
     ("a folder gone is an absence", "again", '        if gone:', '        if False:'),
     ("any prefix creates", "again", '        elif prefix != "none" and CREATES.get(call.command, prefix) != prefix:', '        elif False:'),
-    ("the path as typed", "path", '    record = found(base, rel, c, "") if rel else', '    record = dict(found(base, rel, c, ""), path=folder) if rel else'),
+    ("the path as typed", "path", '    record = found(specs, rel, c, "") if rel else', '    record = dict(found(specs, rel, c, ""), path=folder) if rel else'),
     ("a frame set placed", "path", '    if any(reserved(c) for c in (rel or "").split("/")[1:]):', '    if False:'),
     ("one accent alone", "accent", 'or [rel for rel, name, _ in walk if composed(name) == composed(token)]', 'or []'),
     ("a path's accent", "accent", 'or [n for n in names if composed(n) == composed(name)]', 'or []'),

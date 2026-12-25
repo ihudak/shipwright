@@ -2,7 +2,7 @@
 
 # Addressing — Shared Reference — skill file keys
 
-This file holds the text before §1, §1, §6 and §7 of `addressing`. The `address` skill names the file of any other section. A lookup of one section reads its lines alone: §1 24-138, §6 140-178 and §7 180-239. This file is 239 lines long.
+This file holds the text before §1, §1, §6 and §7 of `addressing`. The `address` skill names the file of any other section. A lookup of one section reads its lines alone: §1 24-142, §6 144-182 and §7 184-243. This file is 243 lines long.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 
@@ -61,7 +61,9 @@ in this order, the first that holds winning:
    `$SPECS_PATH/specifications/` bears it — §2's reserved names never counted, nor anything under them; where none bears it
    exactly, one whose name writes an accent the other way, as one letter or as a letter and a mark — its carrier (§4) is read,
    and the name begins `<KIND>-<key>-` (§4.1, `<KIND>` one of §2's three, `<key>` the key the carrier asserts) or, a legacy
-   name (§5), `<key>-` or `<key>_`: `key:` that key and `prefix:` that kind, or `none` for a legacy name. A name that begins
+   name (§5), `<key>-` or `<key>_`: `key:` that key and `prefix:` that kind, or `none` for a legacy name. `resolve-address`
+   holds the search for that key against the folder so named: where the search finds none, it is that folder, and where it
+   finds another, both assert the key and the record is `ambiguous`. A name that begins
    with neither is §4's hard stop on a key that disagrees with its folder name; a folder with no carrier yields nothing
    here, and its key or an `@<path>` still reaches it (§5). Where more than one directory bears that name, `read-key`
    returns **`ambiguous`**, with every match. It returns **`misnamed`** where a component of the folder's path is outside
@@ -75,6 +77,8 @@ in this order, the first that holds winning:
 Where `$SPECS_PATH` is unset, or names no directory, the second reading cannot be tried, and a token neither of the others takes returns **`needs-tree`** rather than `invalid` — as `resolve-address` returns it there for a key too, since a key whose folder nothing can look up is not `absent`; a value that names no directory is said, `SPECS_PATH is <value>, which is no directory, so no folder can be looked up in it.`: a caller whose address is required takes its own `$SPECS_PATH` stop on it, wherever in its order that check stands, rather than a key-grammar stop the token may never have been meant to meet, and — that stop answered with a path — reads the token again with `read-key`, from the top of the step that first read it, its own `invalid` stop applying to the result; a caller with a direct mode reads it as no address, since with no tree to look in a whole name cannot be told from prose. Anything else is `invalid` — a `$SPECS_PATH` holding no `specifications/` included, where no name can match.
 
 **`misnamed` and `ambiguous` are `resolve-address`'s stops of those names (§3.1, §3.3), wherever the token is read**: `resolve-address` returns that status on it, and a caller that reads its address with `read-key` before resolving takes that stop at the step that read it, never its own `invalid` stop, and a mode test (`workflows-core:run-flags` §3) reads the token as an address — the token named a folder, and what the stop is about is the folder's name, or one above it, or that two folders bear it.
+
+**`read-key` makes no check of `$SPECS_PATH`** (§3.2), since what it reads may be the first word of a sentence: `resolve-address` makes it.
 
 **The line.** A reading other than the first prints one line —
 `Read '<TOKEN>' as the key <key> — <prefix>- is a folder kind prefix, not part of a key.` for the
@@ -99,7 +103,7 @@ to the whole grammar above — so nothing is extracted by pattern.
 its address before its preflight reads the checkout as it stands, as its resolution does anyway. A
 caller that reads its key before the preflight — its run key set being that key (§3.2 of
 `workflows-core:specs-repo-git`) — reads a whole name on the checkout the preflight may then switch
-away from; it resolves the key read after the preflight as always. **A whole name that then resolves `absent` stops the run, whatever the command**: the folder it named was on the checkout before the preflight moved it, and creating one for its key would make a second. So does an `@<path>` whose directory the preflight has switched away. The stop names the token, the branch it was read on and the branch the run now stands on, and stands in place of a caller's own `absent` stop, and in place of going on keyless (`/dev-workflows:vuln`): `ADDRESS_FOLDER_GONE: '<TOKEN>' named a folder when this run read it, on <the branch <branch> | a detached HEAD>, and <this checkout now stands on the branch <branch> | HEAD, detached now>, where that folder is not. Nothing was created. Merge the branch it was read on, then re-run; do not create the folder a second time.` **`address.py` words it.** The call that reads a whole name or an `@<path>` returns `again`, the call that resolves the same folder once the preflight is done, with what was typed and the branch it was read on; made in place of a call of the caller's own, it returns this stop where the folder is gone.
+away from; it resolves the key read after the preflight as always. **A whole name that then resolves `absent` stops the run, whatever the command**: the folder it named was on the checkout before the preflight moved it, and creating one for its key would make a second. So does an `@<path>` whose directory the preflight has switched away. The stop names the token, the branch it was read on and the branch the run now stands on, and stands in place of a caller's own `absent` stop, and in place of going on keyless (`/dev-workflows:vuln`): `ADDRESS_FOLDER_GONE: '<TOKEN>' named a folder when this run read it, on <the branch <branch> | a detached HEAD>, and <this checkout now stands on the branch <branch> | HEAD, detached now>, where that folder is not. Nothing was created. Merge the branch it was read on, then re-run; do not create the folder a second time.` **`address.py` words it.** The call that reads a whole name or an `@<path>` returns `again`, the call that resolves the same folder once the preflight is done, with what was typed and the branch it was read on; made in place of a call of the caller's own, it returns this stop where the folder is gone — the folder, so an `@<path>` to a file that went while its folder stayed still resolves.
 
 **From a reading that is not the first, the run's key is `key`, never the token typed** — in every
 later step and in everything the run prints or writes — so neither a prefix nor a slug reaches a
