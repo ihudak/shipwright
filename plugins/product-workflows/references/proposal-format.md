@@ -82,7 +82,10 @@ convention `commands/update-prd.md` Phase 3 already establishes: the prior `prop
 written over it. **Where that name is already taken by any file in `revisions/`**, whoever wrote it, the
 archive takes the first name not taken of `<KEY>_proposal_<YYYYMMDD>-2.md`, `-3`, and so on (the brief
 likewise), the suffix going before `.md`. The new canonical records `revision_of: revisions/<name>`, the
-archived snapshot as actually written, suffix included.
+archived snapshot as actually written, suffix included. **A name counts as taken where `test -e` or
+`test -L` succeeds on it**, and neither `revisions` nor the file archived is a symbolic link, which
+both commands test before they ask anything and again at the copy (`workflows-core:read-only-repos`
+§10, which needs no load).
 
 **Where `revisions/` holds those very bytes already**, as after a run that was cut off, that file is the
 archive, and no second one stands beside it. Once an archive is written, ask which files there hold the
@@ -93,6 +96,17 @@ find "<folder>/revisions" -type f -name '*.md' -exec cmp -s "<the archive just w
 ```
 
 Where that prints another, remove the one just written, and `revision_of:` names the other.
+
+**Another version may wait on another branch**, and `branch-check` meets the run's own branch alone. So on
+a git tree a run that goes on to write looks for one, whatever the folder holds: `/prd-proposal` before it
+settles the predecessor, `/brd-proposal` before its walk. It asks `origin` and makes the two reads as
+`commands/brd-proposal.md` Phase 3 does under *Then look for a newer version on a branch*, read there,
+with this proposal's path in place of the slice's, on the branches of the run's own prefix, `prd/` or
+`brd/`, save HEAD's branch, `origin`'s copy of it, and a branch whose copy is HEAD's own. For each branch where a version waits it prints the
+line below, and says it again in the question's own text, where one is put on which copy the customer
+has, and in the final report. Nothing stops for it.
+
+`Another version of this proposal waits on <branch>, and this run does not go on from it. Where your customer has that one, or it is the one you want, stop this run, merge that branch, and run this command again. Where it was given up, close its pull request and delete the branch.`
 
 **The predecessor is the copy the customer has**, and only that one is owed a changelog (§12): the
 file on disk may be that copy, the draft of a run that was cut off (§4), or a hand edit. Both commands

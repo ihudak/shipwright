@@ -326,6 +326,8 @@ Any other failure — any non-zero exit — stops the run with `BRD_PROPOSAL_REC
 Phase 5's `land` and `record` settle the walk's two sets again, at the commit they read, for a
 default branch that moved while the run asked.
 
+**First, a symbolic link where this run writes.** Where `test -L` succeeds on `proposal.md`, `proposal-brief.md` or `revisions` in the resolved folder, or, where no profile stands (`test -e` fails on it), on `$SPECS_PATH/.dev-workflows` or `$SPECS_PATH/.dev-workflows/proposal-profile.yml`, stop here, before anything more is asked, with `BRD_PROPOSAL_RECORD_FAILED`, below, its cause `<that path, below SPECS_PATH> is a symbolic link, and git keeps a link and never what it points to: put the file or the folder itself in its place`. Nothing is removed, and nothing is written through it.
+
 **Bring in the proposal profile, where this checkout holds none.** The runs that priced the slices wrote
 it, and a second grill would write a second file that conflicts with it; and each `check` below reads the
 profile where it stands, so that without it every slice would read as stale. So on a git tree where no
@@ -344,13 +346,13 @@ has such a site print, and take `<ref>` by the return's `row`:
 Then write that copy's bytes to the file:
 
 ```bash
-command mkdir -p -- "$SPECS_PATH/.dev-workflows" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null >| "$SPECS_PATH/.dev-workflows/proposal-profile.yml"
+[ ! -L "$SPECS_PATH/.dev-workflows" ] && [ ! -L "$SPECS_PATH/.dev-workflows/proposal-profile.yml" ] && command mkdir -p -- "$SPECS_PATH/.dev-workflows" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null >| "$SPECS_PATH/.dev-workflows/proposal-profile.yml"
 ```
 
 Where it exits 0, print `Proposal profile: read from <branch>, where it waits to be merged.`, or, for
 `<default-ref>`, `Proposal profile: read from the default branch, since this checkout holds none.` Phase
 5 shows it back as any profile that was there, and the handoff adds the same bytes that branch adds, so
-the two merge in either order. Where it exits otherwise, remove the file it opened, print
+the two merge in either order. Where it exits otherwise, remove the file it opened, never a symbolic link standing there, print
 `Proposal profile: <branch, or the default branch> holds one that could not be read here. A new one is asked for, and git will stop on the file when both are merged.`,
 and go on without one. **An end of the run before the handoff removes a profile brought in here**, and so
 does a handoff that was declined or committed nothing, unless it was corrected or grilled again: the
@@ -516,6 +518,10 @@ Any non-zero exit stops the run with `BRD_PROPOSAL_RECORD_FAILED`, as above.
 
 **This check decides only whether the run goes on**: every slice still gets its own row and
 recommendation in the walk below.
+
+**A run that goes on makes one look before the walk**: for another version of this umbrella, as
+`${CLAUDE_PLUGIN_ROOT}/references/proposal-format.md` §2 says (*Another version may wait on another
+branch*).
 
 ---
 
@@ -1150,11 +1156,13 @@ Phase 11 hands off the paths it produced. Where the anchor is the default branch
 disk is another, or gone, the archive is that copy's bytes, `revisions/` made first where it is missing:
 
 ```bash
+python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" "<the resolved folder's absolute path>/revisions/<the name §2 gives>" &&
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 5's land printed>:./<path>/proposal.md" 2>/dev/null >| "<the resolved folder's absolute path>/revisions/<the name §2 gives>"
 ```
 
-The file on disk is then overwritten and archived nowhere. Where that `show` fails, remove the file it
-opened and stop with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Whichever copy was archived, see then
+The file on disk is then overwritten and archived nowhere. Where the first line prints `stopped at '<name>'`, a
+symbolic link stands there, and nothing was written; where that `show` fails, remove the file it
+opened. Either way stop with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2). Whichever copy was archived, see then
 whether `revisions/` held its bytes already, as §2 says. Where there is no anchor, or it is a copy an
 earlier run archived, nothing is archived.
 
@@ -1639,6 +1647,7 @@ and, when it was not, which of the two reasons applied** — the tier, or `--no-
 prior brief is left standing beside a newly written umbrella, that it describes an earlier umbrella
 and not this one; whether this run was a revision, the archived paths, which copy was the anchor and
 whether the operator named it, each file earlier runs left in `revisions/` that no run hands off (§2),
+each branch another version of this umbrella waits on (§2),
 and whether `--redo` was given; the `priced-against` record — stamped, with every input Phase 8's `check` found moved
 during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the profile's `engagement_model`, whether the profile was read back, corrected,
 re-grilled, or grilled because there was none, where Phase 2 brought it in from, where it did, and any correction that moved a field the included slices were priced under, with the

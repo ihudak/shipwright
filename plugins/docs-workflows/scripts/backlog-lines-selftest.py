@@ -3316,6 +3316,10 @@ def case_export_name_out_of_class(tmp):
     out2, man2 = os.path.join(d, "out2"), os.path.join(d, "out2.files")
     obj, _ = _export_ok(top, crafted, out2, man2, "--whole")
     _eq((obj["skipped"], sorted(os.listdir(out2))), (_skipped(name=1), ["ok.txt"]), "a .GIT segment, in any case")
+    for name in (".g\u200cit", ".gi\u206ft/config", "\ufeff.git", "a/.Git./b", ".git ", "GIT~1/hooks", ".git::$INDEX_ALLOCATION/config"):
+        _eq(_name_in_class(name.encode("utf-8")), False, "a name HFS+ or NTFS reads as .git: %r" % name)
+    for name in (".github/x.yml", ".gitignore", "git~10", "a.git", "x.git/readme", "digit~1", "\u200c.txt"):
+        _eq(_name_in_class(name.encode("utf-8")), True, "a name that is none: %r" % name)
     _eq((_name_in_class(b"a/" * 2047 + b"bc"), _name_in_class(b"a/" * 2048 + b"b")), (True, False),
         "the name class: 4,096 bytes and no more")
     child = _fx_in(top, b"100644 blob %s\t%s\n" % (blob.encode(), b"f" * 60), "mktree").strip()

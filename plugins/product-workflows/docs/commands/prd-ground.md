@@ -490,7 +490,7 @@ name counts as such naming too — `claude-sonnet-4-6` in a requirement or a con
 is quoted as given, beside the requirement or the path it comes from; only a model your own tooling
 ran on — this run's, a pass's or a tool's — and the record of a tier are kept out. Where a plugin token — a command name, say — sits inside such naming,
 the final report names it, because on the BRD route `/brd-package` will still stop on it, and a section sign
-quoted from your requirement or a file of yours, which it puts to you to rule on — save a
+quoted from your requirement or a file of yours, or in the name of a file it cites, which it puts to you to rule on — save a
 route that bears one of this family's one-word command names, `/ready`, and a path through a
 `references/` directory of yours, which it puts to you to rule on as your own: one after a folder of
 yours, `src/main/resources/references/…` — never after one of this family's plugin folders or a
@@ -766,6 +766,8 @@ A session can end in the middle of a run — a crash, a container restart, usage
 **Blind verification.** Each blind `mode: derive` result is saved apart from every grounder's result, and in that mode the verifier reads nothing else in the folder but the claim-list files its dispatch attaches, which hold the requirements' ids and text and no finding's answer. A resumed run reuses this run's own verification and never an earlier run's: *Start over* deletes the folder, and a run that finishes removes it.
 
 **When it stops, and when it finishes.** A stop the run takes once its folder is open keeps the folder and prints, after its own message, `Run folder kept: <folder> — run /product-workflows:prd-ground <the arguments> again to resume.`, with the arguments you typed, less `--from-split`, and with any change the stop asks for — save `PRD_GROUND_RUN_TAKEN_OVER`, and Phase 0's held ledger stop (an uncommitted change to `coverage-ledger.md` on your default branch) on a run that has only just made its folder, which removes the folder, since it holds nothing yet. After `PRD_GROUND_WRITE_RECORD_LOST`, which resuming would only meet again, the line says so and names *Start over* instead. A stop earlier in Phase 0 prints no such line: the run has not opened its folder yet, and one an earlier session kept stays as it was. A run that finishes removes its folder just before its terminal commit, or says in a `NOTE:` why it could not, in which case a later run removes it with the other old folders below; where another session took the run over at that point, it prints a `NOTE:` and ends there, with no terminal commit and no last part of the final report. A folder no session has written for 30 days is removed by the next run of any command that keeps one.
+
+**It writes through no symbolic link.** Where a file under the folder's `grounding/`, that folder itself or, on the BRD route, `coverage-ledger.md` is a link, the run stops with `PRD_GROUND_WRITE_LINK`, naming it, and writes nothing there: git keeps a link and never what it points to, and one somebody committed can point anywhere on your machine. Put the file or the folder itself there and run the command again: it takes up what the run had saved.
 
 ## See also
 

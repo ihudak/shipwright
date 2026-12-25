@@ -423,7 +423,7 @@ first each path under an --omit, whatever its mode, counting it under each --omi
 compares a root -- so ./docs/ omits as docs does, docs-extra/x.py lies under no --omit docs, and a path equal to an
 --omit naming a file is under it. Then it leaves out, counting each and printing none: a symbolic link (link); a
 submodule (submodule); any other mode but 100644 and 100755 (other); a name not strict UTF-8, holding an empty, . or ..
-segment, a segment .git in any case, a control
+segment, a segment a file system reads as .git (in any case, or in HFS+'s or NTFS's spelling of it), a control
 character, U+2028, U+2029 or a bidirectional control, or above 4,096 bytes, or whose written path under --out reaches
 the file system's PATH_MAX, so that no reader could open it by its absolute path (name); and a blob above 1 MiB (large).
 Where the clone lacks a blob it would write -- a partial clone's, which the listing sizes BAD, or, on a git before 2.45,
@@ -3816,16 +3816,23 @@ def _same_place(a, b):
     return ba == bb and os.path.samefile(ha, hb)
 
 
+def _reads_as_git(seg):
+    """Whether a file system reads the segment as .git: in any case; with the characters HFS+ passes over; or, on NTFS, by
+    its short name, with dots or spaces after it, or with a stream's name behind a colon. git refuses the same ones."""
+    plain = re.sub("[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]", "", seg).lower()
+    return plain.split(":")[0].rstrip(" .") in (".git", "git~1")
+
+
 def _name_in_class(raw):
     """A tree name export writes: strict UTF-8, at most EXPORT_NAME_CAP bytes, no empty, . or .. segment, no segment
-    .git in any case, and no character X_RE names."""
+    a file system reads as .git (_reads_as_git), and no character X_RE names."""
     if len(raw) > EXPORT_NAME_CAP:
         return False
     try:
         name = raw.decode("utf-8")
     except UnicodeDecodeError:
         return False
-    return X_RE.search(name) is None and all(s not in ("", ".", "..") and s.lower() != ".git"
+    return X_RE.search(name) is None and all(s not in ("", ".", "..") and not _reads_as_git(s)
                                              for s in name.split("/"))
 
 
