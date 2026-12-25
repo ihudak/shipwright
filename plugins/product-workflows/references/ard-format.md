@@ -48,6 +48,11 @@ accepted:                    # where /create-ard's upstream-check was answered P
 
 **`grounded_repos:` entries are slugs** (`workflows-core:components` §1). An ARD of an earlier release holds `<repo-slug> @ <absolute path>`: a reader takes the text before ` @ `, and the next run that writes the file writes the slug alone.
 
+**`inherits` and `derived_from` name a file by its path from the top of the specs repository**
+(`$SPECS_PATH`), and by its file name alone where the PRD folder lies outside it (`/create-ard` Phase 0) —
+never by a folder of somebody's machine. An ARD of an earlier release can hold a whole path: it is read as
+before, and the next run that writes the file writes this form.
+
 **Unknown frontmatter keys are preserved.** Every command that rewrites this file keeps fields it does not recognise, in place and unmodified — the same rule `workflows-core:prd-format` states for a PRD, and for the same reason: a user's own field must survive a run that did not author it. `workitem_key` is the documented example, and it is reserved rather than special-cased.
 
 **`prd`, `epic` and `derived_from` are widened for the BRD route, and the widening is confined to

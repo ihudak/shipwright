@@ -375,16 +375,17 @@ Where neither the folder nor `own_commit` holds one, stop:
 §6 by its step 6 — the caller that never asks, with no gate — over this run's scope, which is Phase
 3's: the focus Epic alone where `focus_key` is set; otherwise each `EPIC-` folder directly under the
 PRD folder — a listing of the working tree and of `<default-ref>` together, each name held to `workflows-core:addressing` §2's class as the records
-above hold it — and the PRD folder itself. Each unit's `docs`, and each of its
-`--accepted-from`, are its `specification.md` and `design.md` where present, in the working tree or on
-`<default-ref>`, with no `--output`; a unit holding neither is skipped, and where none of these checks
+above hold it — and the PRD folder itself. Each unit's `docs` are its `specification.md` and
+`design.md` where present, in the working tree or on `<default-ref>`, and its `--accepted-from` each
+document of the unit §6 step 1 names, an Epic's `epic.md` and the unit's own ARD files among them, with no `--output`; a unit holding neither is skipped, and where none of these checks
 reached the PRD folder's `prd.md`, as §6 step 6 tells it — nothing is specified yet, what is specified
 stands only in the working tree, or a chain ended at a document with no lineage record — one check more
-takes that `prd.md` as both. **Print what it finds before Phase 1 asks anything**, so its diff-grounding question
+takes that `prd.md` as its `docs` and the `--accepted-from` §6 step 6 gives it. **Print what it finds before Phase 1 asks anything**, so its diff-grounding question
 is answered knowing it: each stale link that is no note (`workflows-core:document-lineage` §6 step 6) `⚠ stale lineage: <downstream> ← <upstream> <recorded> → <current>: changed <keys>; new <keys>; withdrawn <keys>; revise <highest> with <reviser>`,
 worded as §6 step 3 words it, its ending on what the Epic cites included — each (downstream, upstream) pair once across the units, as §6 step 6
-lists them — a link accepted in its own unit marked so, each stale link that does not concern its Epic, each missing record, each
-`absent` entry, each acceptance note and the own-branch note a note line as §6 step 6 words it, its
+lists them — a link accepted in its own unit marked so, each stale link that does not concern its Epic, each missing record, each document that
+came after one built without it, each architecture decision with no ARD to take it in, each
+`absent` entry, each acceptance note and the own-branch note a note line as §6 steps 3 and 6 word it, its
 `own_branch` and `own_commit` the two *Settle the PRD's own branch* gave, and a non-zero exit of the script
 a ⚠ line naming its first stderr line — after which the run goes on. A stale link means the PRD may carry a
 requirement added after its specification or design was written, which the code may not have: with
@@ -1068,7 +1069,7 @@ Nothing is asked here, and no option replaces the file. NEVER write into a docs 
    - Stashed: <each stash this run took: its repository, its message, and the commands that restore it, as `workflows-core:escalation-rules` § *Stashing the user's changes*, step 4, gives them> — only where there is one; omit the line otherwise
    - Conformance: <per record Phase 0 found: <the folder's key> checked <date> (<Epic | PRD> run) — <repo> @ <commit>, …; then each open entry by `<KEY>/[DD#n]` and what the draft did with it — left out, the fix still pending (once it lands, re-run /dev-workflows:conformance on the key whose record holds the entry — the PRD's, for an entry its record stands in for — then this command) | left out, its entries disagreeing on what shipped | worded as shipped (<amend-document | accept>) | not claimed — with `(a Dev's proposal, not yet ruled on)` where its `status:` was `proposed`; then <n> unverified and <m> not-checkable requirements the record did not settle; then each ⚠ line Phase 5 printed for it | no record taken>
    - Landed copies: <each `Landed copy:` line Phase 3 printed, as printed there, and, where Phase 3 read no `prd.md` because neither `<default-ref>` nor `own_commit` holds one, `<the PRD folder>/prd.md is not on the default branch<, nor in the commit of <own_branch> this run read>, so this run did not read it: this draft was written without its requirements — commit it on the PRD's own branch, or merge it, then re-run to draft against it.`; then each `Stage:` and `Scan tokens:` line this run printed | none — every document Phase 3 read is on the default branch, or there is no other copy>
-   - Lineage: <the `Lineage:` line (`workflows-core:document-lineage` §7) for Phase 0's check, then each stale link ⚠ with its remedy, each link accepted in its unit marked so, each stale link that does not concern its Epic, each missing record, each document not on `<default-ref>`, and each one read from this checkout or the PRD's branch (the two notes `workflows-core:document-lineage` §6 step 6 words), as a note>
+   - Lineage: <the `Lineage:` line (`workflows-core:document-lineage` §7) for Phase 0's check, then each stale link ⚠ with its remedy, each link accepted in its unit marked so, each stale link that does not concern its Epic, each missing record, each document that came after one built without it, each architecture decision with no ARD to take it in, each document not on `<default-ref>`, and each one read from this checkout or the PRD's branch (the two notes `workflows-core:document-lineage` §6 step 6 words), as a note>
    - Blocks used: <each block by its record and heading date | none>; dropped by §4's date fallback: <each block by its record and heading date, and each commit the date rule dropped by its own date, by SHA, date and subject — a commit dropped with a block recording it is accounted for by that block's listing | none> — on a run with diff grounding on
    - Commit scan: <per repository the scan read: `<repo>: <scanned> commits< that touch a path outside the paths taken as documentation> scanned, <matched> matched` | not run — <why>> — on a run with diff grounding on
    - Unrecorded work: <each commit found beyond the recorded blocks, by repository, SHA, date and subject | none> — on a run with diff grounding on

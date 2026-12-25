@@ -690,8 +690,8 @@ behaviour, not the behaviour.
     below the grounding in the chain (`workflows-core:document-lineage` §4). **On `route: idea`,
     then check `prd.md`**: execute `Skill(skill: "workflows-core:reference", args: "document-lineage upstream-check")`
     §6 with `docs` = `<PRD-dir>/prd.md` where step 6i returned `pass` or `pass_amending`, `output`
-    = `grounding/code-grounding.md` where it is on disk, and `--accepted-from`
-    `grounding/design-grounding.md` where it is — a PRD behind its idea would have this run verify
+    = `grounding/code-grounding.md` where it is on disk, and `--accepted-from` each other document of
+    the unit §6 step 1 names — a PRD behind its idea would have this run verify
     claims the next `/product-workflows:update-prd` rewrites. Where `docs` is empty — step 6i
     returned `unmanaged` — nothing is checked, and the Final report says
     `Lineage: not checked — no specs repository`.

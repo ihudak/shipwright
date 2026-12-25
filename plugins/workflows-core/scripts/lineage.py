@@ -17,6 +17,7 @@ empty or without a record, and never a recorded copy the clone "does not hold".
 """
 
 import collections
+import functools
 import importlib.util
 import json
 import os
@@ -38,7 +39,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 KINDS_FILE = os.path.join(HERE, "lineage-kinds.json")
 
 WITHDRAWN = "<withdrawn>"
-NOT_LIVE = re.compile(r" — (?:Superseded by|Withdrawn)\b")
 HEADING = re.compile(r"^(#{1,6})\s")
 RULE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")  # a rule between two sections, no part of either
 FENCE_RE = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}|~{3,})(.*)$")  # a code block's first line, as architecture-harvest.py reads one
@@ -62,13 +62,87 @@ def kind_of(path, text=None):
     return None
 
 
-def _strip_frontmatter(text):
+def _parted(text):
+    """(the frontmatter's lines, the text after it), its byte order mark and its CRs taken off."""
     text = text.removeprefix("\ufeff").replace("\r\n", "\n")
     if text.startswith("---\n"):
         end = text.find("\n---\n", 4)
         if end != -1:
-            return text[end + 5:]
-    return text
+            return text[4:end].split("\n"), text[end + 5:]
+    return [], text
+
+
+def _strip_frontmatter(text):
+    return _parted(text)[1]
+
+
+_FIELD = re.compile(r"([A-Za-z_][\w-]*):(?:\s+(.*)|\s*)$")
+
+
+def _scalar(value):
+    """A frontmatter value as its text, its quotes and a comment taken off; "" for null."""
+    m = re.match(r"\s*([\"'])(.*?)\1\s*(?:#.*)?$", value or "")
+    value = m.group(2) if m else re.sub(r"(?:^|\s+)#.*$", "", value or "").strip()
+    return "" if value in ("null", "~") else value
+
+
+def _entries(lines):
+    """{id: what else its entry says} of a frontmatter list whose entries each carry an id, as components: does
+    (workflows-core:components §5): its kind, code where it names none, and its paths, in no order, the id's own where it names
+    none. None where it is written in a form this does not read."""
+    out, entry, key = {}, None, None
+    for line in lines:
+        said, dash = line.strip(), re.match(r"\s*-\s+", line)
+        if not said or said.startswith("#"):
+            continue
+        col = len(line) - len(line.lstrip())
+        if dash and (entry is None or col <= entry[0]):
+            entry = (col, {})
+            out[len(out)] = entry[1]
+            said = line[dash.end():].strip()
+        elif entry is None:
+            return None
+        elif dash and key is not None:
+            entry[1][key].append(_scalar(line[dash.end():]))
+            continue
+        m = _FIELD.match(said)
+        if not m:
+            return None
+        key, value = m.group(1), m.group(2) or ""
+        flow = re.match(r"\s*\[(.*)\]\s*(?:#.*)?$", value)
+        entry[1][key] = [_scalar(v) for v in flow.group(1).split(",") if v.strip()] if flow else [v for v in [_scalar(value)] if v]
+    named = {}
+    for fields in out.values():
+        ident = " ".join(fields.pop("id", []))
+        if not ident:
+            return None
+        own = ident.partition(":")[2]
+        said = {"kind": fields.pop("kind", None) or ["code"], "paths": sorted(fields.pop("paths", None) or [own]), **fields}
+        named[ident] = "; ".join("%s: %s" % (k, ", ".join(v)) for k, v in said.items())
+    return named
+
+
+def _front(kind, text):
+    """§<key> -> its value, of each frontmatter key the kind row counts (front), one with no value left out; of a list of
+    entries, §<key>/<id> -> what each says, or the whole of it where its entries cannot be read apart."""
+    held, key, out = {}, None, {}
+    want = kinds()[kind].get("front") or {}
+    for line in _parted(text)[0] if want else ():
+        m = _FIELD.match(line)
+        if m:
+            key = m.group(1)
+            held[key] = [m.group(2) or ""]
+        elif key is not None:
+            held[key].append(line)
+    for key, shape in want.items():
+        first, *rest = held.get(key) or [""]
+        whole = _norm([_scalar(first)] + rest)
+        entries = _entries(rest) if shape == "entries" and not _scalar(first) else None
+        if entries is not None:
+            out.update((f"§{key}/{ident}", said) for ident, said in entries.items())
+        elif whole and whole not in ("[]", "none"):
+            out["§" + key] = whole
+    return out
 
 
 def _norm(lines):
@@ -121,12 +195,29 @@ def _key_col(line):
     return len(line) - len(line.lstrip(" -"))
 
 
+_TICK = re.compile(r"^(\s*[-*]\s+)\[[ xX]\]\s+")
+_LINK = re.compile(r"\[[^\[\]]*\]\(([^()\s]*)\)")
+_MARKS = r"\0(?:\s*(?:[,;/&]|and\b)?\s*\0)*"  # one link left out, or several and what joins them
+
+
+def _without_links(line, rx):
+    """A line less each link whose address rx matches, and less what joins it to its sentence: `x ([CWE-89](…)).` is `x.`"""
+    line = _LINK.sub(lambda m: "\0" if rx.search(m.group(1)) else m.group(0), line)
+    if "\0" not in line:
+        return line
+    line = re.sub(r"\s*\((?:\s*(?:see(?: also)?|cf\.?))?\s*%s\s*\)" % _MARKS, "", line)
+    line = re.sub(r"(:\*\*\s*)%s\s*[,;:\u2014\u2013-]?\s*" % _MARKS, r"\1", line)
+    return re.sub(r"\s*(?:[,;:\u2014\u2013-]|\band\b)?(?:\s*\b(?:see(?: also)?|cf\.?))?\s*%s" % _MARKS, "", line)
+
+
 def _items(kind, text):
     """items() and, for a kind whose row carries item_altitude, item key -> its altitude ('' for a
     live item carrying none), and the keys of the items every regex of the row's item_quiet matches.
     Both are read only at the column of the item's own id key, so a block-scalar line inside another
-    field is never taken for one."""
+    field is never taken for one. The frontmatter keys the row counts stand among the items (_front)."""
     row = kinds()[kind]
+    not_live = re.compile(row["not_live"]) if row.get("not_live") else None  # a marker on an item's own opening line
+    unlinked = re.compile(row["ignore_links"]) if row.get("ignore_links") else None
     alt_rx = re.compile(row["item_altitude"]) if row.get("item_altitude") else None
     alts = {}
     quiet_rx = [re.compile(p) for p in row.get("item_quiet") or []]
@@ -156,8 +247,8 @@ def _items(kind, text):
         if key not in buckets:
             buckets[key] = []
             order.append(key)
-        if line is not None:
-            buckets[key].append(line)
+        if line is not None and buckets[key] != WITHDRAWN:  # an item marked so stays so where its id opens a line again
+            buckets[key].append(_without_links(line, unlinked) if unlinked and key.startswith("[") else line)
 
     lines = _strip_frontmatter(text).split("\n")
     named = notes + drop + [re.compile("^%s$" % re.escape(name)) for name in sec_alt]
@@ -199,7 +290,7 @@ def _items(kind, text):
             dead_level = None
             stack = [s for s in stack if s[0] < level] + [(level, ident)]
             current = "/".join(f"[{s[1]}]" for s in stack)
-            if NOT_LIVE.search(line):
+            if not_live and not_live.search(line):
                 buckets[current] = WITHDRAWN
                 order.append(current)
                 dead_level = level
@@ -240,12 +331,12 @@ def _items(kind, text):
             met.setdefault(current, set()).update(n for n, rx in enumerate(quiet_rx) if rx.search(line))
         if any(i.search(line) for i in ignore):
             continue
-        put(current, line)
+        put(current, _TICK.sub(r"\1", line) if row.get("ticks") else line)
     out = {}
     for key in order:
         val = buckets[key]
         out[key] = val if val == WITHDRAWN else _norm(val) + (f"\0{under[key]}" if key in under else "")
-    return {k: v for k, v in out.items() if v != ""}, alts, {k for k, n in met.items() if quiet_rx and len(n) == len(quiet_rx)}
+    return {**{k: v for k, v in out.items() if v != ""}, **_front(kind, text)}, alts, {k for k, n in met.items() if quiet_rx and len(n) == len(quiet_rx)}
 
 
 def _in_order(keys):
@@ -278,6 +369,11 @@ def compare(kind, old_text, new_text, altitude=None, skip=frozenset()):
         left_out = {k for k in old.keys() | new.keys() if other(k)}
         old = {k: v for k, v in old.items() if k not in left_out}
         new = {k: v for k, v in new.items() if k not in left_out}
+    return _moved_items(old, new)
+
+
+def _moved_items(old, new):
+    """Which keys were added, changed or withdrawn from one items() to another."""
     added, changed, withdrawn = [], [], []
     for key, val in new.items():
         if key not in old:
@@ -352,7 +448,19 @@ _AS_SPELLED = ("-c", "core.precomposeunicode=false")  # git on macOS takes a pat
 def _blob_at(specs, ref, path):
     """The blob ref holds at path, or None. git on macOS composes a path it is given, and a tree can hold it decomposed,
     or the reverse: a path is asked for as it stands, then in the other forms, the setting that composes it off.
-    LineageError where the clone lacks a folder on the way to it, which rev-parse answers as it does an absent path."""
+    LineageError where the clone lacks a folder on the way to it, which rev-parse answers as it does an absent path.
+    Where ref is a commit's own id the answer never changes, and is kept."""
+    if not _BLOB.match(ref):
+        return _look_up(specs, ref, path)
+    if (specs, ref, path) not in _LOOKED_UP:
+        _LOOKED_UP[specs, ref, path] = _look_up(specs, ref, path)
+    return _LOOKED_UP[specs, ref, path]
+
+
+_LOOKED_UP = {}
+
+
+def _look_up(specs, ref, path):
     for form in _forms(path):
         rc, out = _git(specs, "rev-parse", "--verify", "-q", f"{ref}:./{form}", settings=_AS_SPELLED)  # ./: from $SPECS_PATH, not the top level
         if rc == 0:
@@ -461,13 +569,97 @@ def _partial_clone(specs):
     return any(k == b"extensions.partialclone" or k.startswith(b"remote.") and k.endswith((b".promisor", b".partialclonefilter")) for k in keys)
 
 
-def _recorded(specs, ref, path, blob):
+def _recorded(specs, ref, path, blob, was=()):
     """The text of a copy of path recorded earlier, or None where no commit of ref's holds it, as working-tree bytes never
-    committed or a history this clone was not given; LineageError where one does and the clone has not fetched it."""
+    committed or a history this clone was not given; LineageError where one does and the clone has not fetched it. was: the
+    paths the document stood at before its folder was renamed (_where_now)."""
     text = _cat_blob(specs, blob)
-    if text is None and _partial_clone(specs) and blob in _held(specs, ref, path):
+    if text is None and _partial_clone(specs) and blob in _held(specs, ref, path, was=was):
         raise LineageError(_unfetched(specs, path))
     return text
+
+
+_ROOT = re.compile(r"[A-Z][A-Z0-9_]*-[0-9]+")  # what every key opens with (addressing §1)
+_RESERVED = {"brd", "grounding", "interview", "dev-workflows", "design", "attachments", "revisions", "Doc screenshots"}  # addressing §2
+_KEY = r"[A-Z][A-Z0-9_]*(?:-[0-9]+)+"  # addressing §1
+
+
+def _folder_key(specs, ref, folder):
+    """The key a folder's carrier asserts at ref (addressing §4): its first document, by name, that says a folder's kind and a
+    key; else brd/brd-inventory.md; None where none does."""
+    rc, out = _git(specs, "ls-tree", "-z", "--name-only", ref, "--", "./" + folder + "/", settings=("--literal-pathspecs", *_AS_SPELLED))
+    names = sorted(posixpath.basename(n) for n in os.fsdecode(out).split("\0") if n) if rc == 0 else []
+    for name in [n for n in names if n.endswith(".md")] + ["brd/brd-inventory.md"]:
+        blob = _blob_at(specs, ref, f"{folder}/{name}")
+        said = {}
+        for line in _parted(_text_at(specs, blob, f"{folder}/{name}"))[0] if blob else ():
+            m = _FIELD.match(line)
+            if m and m.group(1) in ("kind", "key"):
+                said[m.group(1)] = _scalar(m.group(2))
+        if said.get("kind") in ("brd", "prd", "epic") and re.fullmatch(_KEY, said.get("key", "")):
+            return said["key"]
+    return None
+
+
+def _where_now(specs, ref, path, homes=None):
+    """Where ref holds the document a record names by this path, in its class: the path itself where ref holds it, or where
+    nothing shows another; else its place in the one folder that asserts the key of the folder it stood in, renamed or moved
+    since (_home). homes: what one run has found of folders already."""
+    names = path.split("/")
+    depth = next((n for n, name in enumerate(names) if n and name in _RESERVED), len(names) - 1)  # the folder a key names
+    if names[0] != "specifications" or depth < 2 or _blob_at(specs, ref, path):
+        return path
+    homes, folder = {} if homes is None else homes, "/".join(names[:depth])
+    if folder not in homes:
+        homes[folder] = _home(specs, ref, folder, homes)
+    return "/".join([homes[folder] or folder, *names[depth:]])
+
+
+def _home(specs, ref, folder, homes):
+    """The one folder that asserts at ref the key this one asserted when ref last held it, or None. Where history does not hold
+    it, as in a shallow clone, its name has to tell: no key is read out of a name, whose slug can open with a number, so the keys
+    the folders assert are held against it, an Epic's against an Epic's, and the longest it opens with is taken, save where a
+    number follows that key, since a longer key could have stood there."""
+    if None not in homes:  # every folder that can stand for a key (addressing §3), listed once
+        rc, out = _git(specs, "ls-tree", "-r", "-d", "-z", "--name-only", ref, "--", "./specifications/", settings=_AS_SPELLED)
+        below = [n.split("/")[n.split("/").index("specifications") + 1:] for n in os.fsdecode(out).split("\0") if "specifications" in n.split("/")] if rc == 0 else []
+        homes[None] = ["/".join(["specifications", *b]) for b in below if 0 < len(b) <= 3 and not _RESERVED & set(b)]
+    old, key, fits = _from_key(posixpath.basename(folder)) or "", _key_then(specs, ref, folder), {}  # fits: a key -> who asserts it
+    root, epic = _ROOT.match(old), folder.count("/EPIC-")
+    for other in homes[None]:
+        name = posixpath.basename(other)
+        here = _ROOT.match(_from_key(name) or "")
+        near = re.search("(?:^|[-_])%s(?:[-_]|$)" % re.escape(key), name) if key else root and here and root.group() == here.group() and other.count("/EPIC-") == epic
+        said = _folder_key(specs, ref, other) if near and _path_in_class(other) else None
+        if said and (said == key if key else re.match(re.escape(said) + "(?=[-_]|$)", old)):
+            fits.setdefault(said, []).append(other)
+    if key is None:
+        key = max(fits, key=len, default="")
+        if _NUMBERED.match(old[len(key):]):
+            return None
+    found = fits.get(key, ())
+    return found[0] if len(found) == 1 else None
+
+
+_NUMBERED = re.compile("[-_][0-9]+(?=[-_]|$)")
+
+
+def _key_then(specs, ref, folder):
+    """The key a folder asserted when ref last held a document in it that says one, or None. The ten newest commits of ref's line
+    that touch its documents are asked, each as it left them."""
+    rc, out = _git(specs, "log", "-10", "--first-parent", "--format=%H", ref, "--",
+                   *(f":(glob){f}/{n}" for f in _forms(folder) for n in ("*.md", "brd/brd-inventory.md")), settings=_AS_SPELLED)
+    for commit in out.decode().split() if rc == 0 else ():
+        key = _folder_key(specs, commit, folder)
+        if key:
+            return key
+    return None
+
+
+def _from_key(name):
+    """A folder's name from its key on, its kind's prefix taken off; None where no key can stand there."""
+    m = re.match("(?:(?:BRD|PRD|EPIC)-)?(?=%s)" % _ROOT.pattern, name)
+    return name[m.end():] if m else None
 
 
 def _hash_bytes(specs, data, path=None):
@@ -701,8 +893,19 @@ def _read(specs, doc):
 
 
 def _write(specs, doc, text):
-    with open(_no_link(specs, os.path.abspath(doc)), "w", encoding="utf-8", newline="") as fh:
-        fh.write(text)
+    """Beside the document, then over it in one step, its mode kept: a write cut short leaves it as it was."""
+    full = _no_link(specs, os.path.abspath(doc))
+    part = os.path.join(os.path.dirname(full), ".%s.%s.part" % (os.path.basename(full), os.urandom(4).hex()))
+    fh = open(part, "x", encoding="utf-8", newline="")
+    try:
+        with fh:
+            fh.write(text)
+        if os.path.exists(full):
+            os.chmod(part, os.stat(full).st_mode & 0o7777)
+        os.replace(part, full)
+    except BaseException:
+        os.unlink(part)
+        raise
 
 
 def _write_record(specs, doc, upstreams=None, accepted=None):
@@ -768,26 +971,46 @@ def _version_any(path, text):
 
 
 def stamp(specs, ref, doc, captured):
-    """Write upstreams: from a capture; carry forward each accepted entry still current at ref."""
+    """Write upstreams: from a capture; carry forward each accepted entry still current at ref, under the path its document
+    stands at now."""
     found, _ = read_record(_read(specs, doc))
     carried, dropped = [], []
     for e in found["accepted"]:  # a path outside its class is dropped unread (document-lineage §1)
-        (carried if e.get("blob") and _path_in_class(e["path"]) and _blob_at(specs, ref, e["path"]) == e["blob"] else dropped).append(e)
+        here = _where_now(specs, ref, e["path"]) if e.get("blob") and _path_in_class(e["path"]) else None
+        (carried if here and _blob_at(specs, ref, here) == e["blob"] else dropped).append(dict(e, path=here or e["path"]))
     _write_record(specs, doc, upstreams=[{"path": c["path"], "blob": c["blob"], "version": c.get("version")} for c in captured],
                   accepted=carried)
     return {"stamped": doc, "carried": carried, "dropped": dropped}
 
 
-def _above(specs, ref, text):
+_NAMED = {"implementation.md": ("specification.md", "design.md"), "_conformance.md": ("prd.md", "epic.md", "specification.md", "design.md"),
+          "decisions.md": ("grounding/code-grounding.md", "grounding/design-grounding.md")}  # a document that can record no upstreams -> those beside it its run's check names
+_UNNAMED = {"design.md": ("epic", "threat-model")}  # a document -> the kinds it records that its run's check does not name (/dev-workflows:design)
+
+
+def _looked_at(specs, ref, rel):
+    """The documents beside rel, which records no upstreams, that its run's check names (_NAMED). A PRD's own design is one of a
+    _conformance.md's only where the PRD's threat model stands (/dev-workflows:conformance Phase 0 step 4)."""
+    folder, name = posixpath.split(rel)
+    names = () if rel.startswith("../") else _NAMED.get(name, ())
+    if name == "_conformance.md" and names and not _in_epic(specs, ref, folder) and not _blob_at(specs, ref, folder + "/threat-model.md"):
+        names = [n for n in names if n != "design.md"]
+    return [posixpath.join(folder, n) for n in names]
+
+
+def _above(specs, ref, text, now, unnamed=()):
     """The documents a document of this text was built on, up its record's chain at ref -- what an acceptance it holds is
-    about -- or None where it carries no record, as _conformance.md does, whose acceptances are about all it read."""
+    about -- or None where it carries no record, as implementation.md and _conformance.md, whose acceptances are about the
+    documents beside them their run's check names and what those were built on (_looked_at). Each stands under the path ref holds it
+    at now. One of a kind in unnamed counts only where another of them was built on it."""
     found, has = read_record(text)
     if not has:
         return None
-    seen, todo = set(), [e["path"] for e in found["upstreams"]]
+    seen, todo = set(), [e["path"] for e in found["upstreams"] if not unnamed or kind_of(e["path"] or "") not in unnamed]
     while todo:
         path = todo.pop()
-        if path in seen or not _path_in_class(path):
+        path = now(path) if _path_in_class(path) else None
+        if path is None or path in seen:
             continue
         seen.add(path)
         kind = kind_of(path)
@@ -802,18 +1025,63 @@ def _need_ref(specs, ref):
         raise LineageError(f"no {ref} in {specs} to read the documents at")
 
 
+HOWS = ("added", "changed", "withdrawn")
+_NEW = object()  # in place of a recorded copy: the document has none
+
+
 def check(specs, ref, docs, output=None, accepted_from=()):
-    """Walk from docs (paths relative to specs) up recorded upstreams through covered kinds. A link
-    counts as accepted where output, or a document in accepted_from built on the link's downstream (_above),
-    records it accepted — read from disk, or at ref where it is not on disk — and one whose upstream moved again since is
-    judged by what moved after the newest copy accepted (_since). A ref that does not resolve is an error. walked lists
+    """Walk from docs (paths relative to specs) up recorded upstreams through covered kinds. An upstream whose folder was
+    renamed since is read where it stands now (_where_now), and named so. A link
+    counts as accepted where a document in accepted_from built on the link's downstream (_above), or kept beside one that is
+    (_looked_at), or output (speaks), records it accepted — read from disk, or at ref where it is not on disk — and one whose upstream moved again since is
+    judged by what moved after the newest copy accepted. An acceptance speaks for the Epic it was given for, as that Epic then
+    read (_epic_then): an item that moved before it and concerns the Epic only as the Epic now reads is listed again, and
+    `taken` names it. A ref that does not resolve is an error. walked lists
     every document the walk reached: each of docs, and each upstream a record it read names, wherever
-    the ref holds that upstream. Each stale link carries `touches` and `unsure` (_judge). recommend is "stop" where any
+    the ref holds that upstream. Each stale link carries `touches` and `unsure` (_Judge). recommend is "stop" where any
     link's touches is not empty or cannot be told (None), else "neither" where any's unsure is not empty, else "proceed",
     and None with nothing stale. highest is the topmost document among the links that decided it, or among them all where
-    it is "proceed"."""
+    it is "proceed", and top_missing the topmost of missing and arrived (_topmost).
+    absent lists each document ref does not hold: one of docs (downstream null), or an upstream a record names. An ARD file
+    that is gone where its folder holds others is no such upstream: it was split, or two were joined, and its decisions are
+    compared with what the others hold (_parts), `now_in` naming them, and an acceptance of any of them with the state of them all it
+    was given in (accepted_ards).
+    arrived lists each document a document's record does not name and it would have been built from, that came after it (_arrived),
+    with the items it holds. One accepted answers for the copy it had then: changed since, it is a stale link like any other, `arrived` in it.
+    A key an upstream's frontmatter gained, whose recorded copy carried nothing under it, is no move here while it holds its first value (_first_said).
+    no_ard lists what a specification's record says it read of a decision register and that moved at architecture altitude,
+    where no ARD stands above it to take that in: no question, since nothing built from the register at that altitude exists.
+    epics names each Epic whose ids a link was read by, at the copy read, for accept to record beside what was accepted."""
     _need_ref(specs, ref)
-    acc = []  # (the documents the acceptance is about -- None: every one --, path, blob)
+    ref = _commit(specs, ref)
+    places, homes = {}, {}  # a recorded path -> where ref holds that document now; what _where_now found of folders
+
+    def now(path):
+        if path not in places:
+            places[path] = _where_now(specs, ref, path, homes)
+        return places[path]
+
+    def was(path):
+        return tuple(p for p, here in places.items() if here == path != p)
+
+    landed = {}  # an answer of the document the run rewrites -> the commit that brought it
+
+    def speaks(about, own, doc):
+        """Whether an answer speaks for doc: where it is among the documents the answer's own was built on; and, of the document
+        the run rewrites where that one records no upstreams (own), where doc stood as it stands now when the answer landed, since
+        that run read it then."""
+        if doc in about or own is None:
+            return doc in about
+        key = id(own[2]), own[3]["path"], own[3]["blob"]
+        if key not in landed:
+            landed[key] = _brought(specs, ref, own)
+        if landed[key] is None:  # it stands in this checkout alone
+            return True
+        blob = next((b for b in (_blob_at(specs, landed[key], p) for p in (doc, *was(doc))) if b), None)
+        cur = _blob_at(specs, ref, doc)
+        return blob == cur or bool(blob and cur) and read_record(_text_at(specs, blob, doc))[0]["upstreams"] == read_record(_text_at(specs, cur, doc))[0]["upstreams"]
+
+    acc = []  # (whether the answer speaks for a document, path, blob, what _epic_then reads)
     for src in ([output] if output else []) + list(accepted_from):
         rel = os.path.relpath(src, specs).replace(os.sep, "/")
         if os.path.lexists(src):
@@ -823,32 +1091,78 @@ def check(specs, ref, docs, output=None, accepted_from=()):
             text = _text_at(specs, blob, rel) if blob else None
         if text is None:
             continue
-        about = None if src == output or _is_impl(src) else _above(specs, ref, text)
-        acc += [(about, a["path"], a["blob"]) for a in _accepted_of_text(rel, text) if a.get("path") and a.get("blob")]
+        about, own = _above(specs, ref, text, now, _UNNAMED.get(posixpath.basename(rel), ())), False
+        if about is None:
+            about, own = set(), src == output  # only such a document cannot say itself what its run met
+            for beside in _looked_at(specs, ref, rel):
+                blob = _blob_at(specs, ref, beside)
+                about |= {beside} | (_above(specs, ref, _text_at(specs, blob, beside), now) or set()) if blob else set()
+        for run in _accepted_runs(rel, text):
+            for a in run:
+                if _path_in_class(a.get("path")) and a.get("blob"):
+                    giver = rel, text, run, a
+                    acc.append((functools.partial(speaks, frozenset(about), giver if own else None), now(a["path"]), a["blob"], giver))
 
     def accepted(downstream, path, blob, recorded=None):
         """The copy of path accepted for downstream: blob where it is one, else the newest of those that first stood on ref after
         recorded, the copy downstream was built from -- an older one was accepted for an earlier text of downstream, and says
-        nothing of this one -- or None. The order is ref's own line of commits, its first parents: a pull request's copy stands
+        nothing of this one -- or None; and what _epic_then reads of each acceptance of that copy. The order is ref's own line of
+        commits, its first parents: a pull request's copy stands
         where it was merged, by a merge commit, a squash or a rebase, not where its commits were written."""
-        blobs = {b for about, p, b in acc if p == path and (about is None or downstream in about)}
-        if not blobs or blob in blobs:
-            return blob if blobs else None
-        held = _held(specs, ref, path, "--first-parent")
-        since = {b: n for n, b in enumerate(dict.fromkeys(reversed(held)))}  # by first appearance
-        return next((b for b in held if b in blobs and recorded in since and since[b] > since[recorded]), None)
+        mine = [(b, giver) for for_, p, b, giver in acc if p == path and for_(downstream)]
+        base = blob if any(b == blob for b, _ in mine) else None
+        if mine and base is None:
+            held = _held(specs, ref, path, "--first-parent", was=was(path))
+            since = {b: n for n, b in enumerate(dict.fromkeys(reversed(held)))}  # by first appearance
+            after = -1 if recorded is _NEW else since.get(recorded, len(since))
+            base = next((b for b in held if any(b == m for m, _ in mine) and since[b] > after), None)
+        return base, [giver for b, giver in mine if b == base]
 
-    res = {"stale": [], "missing": [], "absent": [], "accepted": [], "highest": None, "top_missing": None,
-           "recommend": None}
-    best = None  # (depth, document) of the topmost missing record
-    at = []  # the depth of each stale link, beside res["stale"]
-    seen = set()
+    res = {"stale": [], "missing": [], "absent": [], "accepted": [], "arrived": [], "no_ard": [], "epics": [], "highest": None,
+           "top_missing": None, "recommend": None}
 
-    def walk(doc, depth):
-        nonlocal best
-        if doc in seen:
+    def accepted_ards(doc, folder, gone=()):
+        """What an acceptance for doc answers for of a folder's ARD files taken together, since a decision can move from one to
+        another: (the commit of ref's line, its decisions, what _epic_then reads of each acceptance), or (None, {}, ()). It is the
+        state of the first commit at which the copies written last stood together -- one list can hold several runs', the later
+        below, and a copy that never stood beside them is an earlier answer -- and it is newer than the copies doc records of files
+        gone since, as accepted has it; of several lists, the newest state counts."""
+        runs = {}
+        for for_, p, b, giver in acc:
+            if kind_of(p) == "ard" and posixpath.dirname(p) == folder and for_(doc):
+                runs.setdefault(id(giver[2]), []).append((p, b, giver))
+        if not runs:
+            return None, {}, ()
+        paths = {q for p in [p for run in runs.values() for p, _, _ in run] + [e["path"] for e in gone] for q in (p, *was(p))}
+        folders = {folder} | {posixpath.dirname(q) for q in paths}
+        rc, out = _git(specs, "log", "--first-parent", "--reverse", "--format=%H", ref, "--", *(f for d in sorted(folders) for f in _forms(d)), settings=_AS_SPELLED)
+        line = out.decode().split() if rc == 0 else []
+
+        def first(copies):
+            return next((n for n, c in enumerate(line) if all(any(_blob_at(specs, c, q) == b for q in (p, *was(p))) for p, b in copies)), None)
+        after = first([(e["path"], e["blob"]) for e in gone]) if gone else -1
+        at = {}
+        for key, run in runs.items():
+            held = {}
+            for p, b, _ in reversed(run):
+                if p not in held and first([*held.items(), (p, b)]) is not None:
+                    held[p] = b
+            at[key] = first(held.items()) if held else None
+        best = max((n for n in at.values() if n is not None and after is not None and n > after), default=None)
+        if best is None:
+            return None, {}, ()
+        state = {}
+        for path, blob in (pair for d in sorted(folders) for pair in _ards(specs, line[best], d).items()):
+            state.update(_decisions(_text_at(specs, blob, path)))
+        return line[best], state, [giver for key, n in at.items() if n == best for _, _, giver in runs[key]]
+
+    found = []  # each link that moved, in the walk's order: (link, the copy accepted, who accepted it, its keys that moved after it)
+    ways, seen = {}, {}  # each document the walk reached -> those above it; what _first_said read of each upstream
+
+    def walk(doc):
+        if doc in ways:
             return
-        seen.add(doc)
+        ways[doc] = []
         kind = kind_of(doc)
         if kind is None or not kinds()[kind]["covered"]:
             return
@@ -856,53 +1170,229 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         if blob is None:
             res["absent"].append({"downstream": None, "upstream": doc})
             return
-        found, has = read_record(_text_at(specs, blob, doc))
+        record, has = read_record(_text_at(specs, blob, doc))
         if not has:
-            if accepted(doc, doc, blob) == blob:
+            if accepted(doc, doc, blob)[0] == blob:
                 res["accepted"].append({"missing": doc, "blob": blob})
             else:
                 res["missing"].append({"doc": doc, "blob": blob})
-                if best is None or depth > best[0]:
-                    best = (depth, doc)
             return
-        for n, e in enumerate(found["upstreams"], 1):
+        altitude, read, gone = kinds()[kind].get("altitude"), set(), {}
+        for n, e in enumerate(record["upstreams"], 1):
             up = e["path"]
             if not _path_in_class(up):  # never read, walked or printed: not checkable, by its place (§6 step 3)
-                res["stale"].append({"downstream": doc, "upstream": None, "entry": n, "unchecked": "path",
-                                     "recorded": {"blob": e.get("blob"), "version": e.get("version")}, "current": None,
-                                     "added": [], "changed": [], "withdrawn": [], "unavailable": True, "accepted_copy": None})
-                at.append(depth)
+                found.append(({"downstream": doc, "upstream": None, "entry": n, "unchecked": "path",
+                               "recorded": {"blob": e.get("blob"), "version": e.get("version")}, "current": None,
+                               "added": [], "changed": [], "withdrawn": [], "unavailable": True}, None, (), None))
                 continue
+            up = now(up)
+            read.add(up)
             cur = _blob_at(specs, ref, up)
             if cur is None:
-                res["absent"].append({"downstream": doc, "upstream": up})
+                if kind_of(up) == "ard" and _ards(specs, ref, posixpath.dirname(up)):
+                    gone.setdefault(posixpath.dirname(up), []).append(dict(e, path=up))
+                else:
+                    res["absent"].append({"downstream": doc, "upstream": up})
                 continue
             if cur != e["blob"]:
-                how = kinds()[kind].get("altitude"), _skip_set(specs, ref, up)
-                link = _link(specs, ref, doc, e, up, cur, *how)
+                how = altitude, _skip_set(specs, ref, up)
+                link = _first_said(specs, ref, _link(specs, ref, doc, e, up, cur, *how, was=was(up)), was(up), seen)
                 if link is not None:
-                    if not _since(specs, ref, link, accepted(doc, up, cur, e["blob"]), *how):
-                        res["accepted"].append({"downstream": doc, "upstream": up, "blob": cur})
-                    else:
-                        res["stale"].append(link)
-                        at.append(depth)
-            walk(up, depth + 1)
+                    base, givers = accepted(doc, up, cur, e["blob"])
+                    after = _since(specs, ref, link, base, how, was(up)) if base else None
+                    found.append((link, _copy(specs, up, base) if after is not None else None, givers, after))
+                if kind == "specification" and kind_of(up) == "decisions":
+                    res["no_ard"] += _unheld(specs, ref, doc, e, up, cur, link, was(up))
+            ways[doc].append(up)
+            walk(up)
+        for folder, entries in gone.items():
+            parts, link = _parts(specs, ref, doc, folder, entries, read, was)
+            if link is not None:
+                commit, state, givers = accepted_ards(doc, folder, entries) if not link["unavailable"] else (None, {}, ())
+                here = {k: v for path, blob in _ards(specs, ref, folder).items() for k, v in _decisions(_text_at(specs, blob, path)).items()}
+                after = {k for keys in _moved_items(state, here).values() for k in keys} if commit else None
+                found.append((link, {"commit": commit} if commit else None, givers, after))
+            for p in parts:
+                read.add(p["path"])
+                ways[doc].append(p["path"])
+                walk(p["path"])
+        for up, cur, holds in _arrived(specs, ref, doc, record["upstreams"], read):
+            base, _ = accepted(doc, up, cur, _NEW)
+            commit, state, _ = accepted_ards(doc, posixpath.dirname(up)) if base is None and kind_of(up) == "ard" else (None, {}, ())
+            if base is None and not (commit and any(k in state for k in _decisions(_text_at(specs, cur, up)))):
+                res["arrived"].append({"downstream": doc, "upstream": up, "blob": cur, "holds": holds})
+                continue
+            if commit:  # it stood in another file of the folder when it was accepted
+                held = _decisions(_text_at(specs, cur, up))
+                link = {"downstream": doc, "upstream": up, "recorded": {"blob": None, "version": None}, "current": {"blob": cur, "version": None},
+                        **_moved_items({k: v for k, v in state.items() if k in held}, held), "unavailable": False}
+            else:
+                link = _first_said(specs, ref, _link(specs, ref, doc, {"blob": base}, up, cur, altitude, _skip_set(specs, ref, up)), (), seen) if base != cur else None
+            if link is None or not link["unavailable"] and not any(link[h] for h in HOWS):
+                res["accepted"].append({"downstream": doc, "upstream": up, "blob": cur, "arrived": True})
+            else:
+                found.append((dict(link, arrived=True, accepted_copy={"commit": commit} if commit else _copy(specs, up, base)), None, (), None))
 
     for d in docs:
-        walk(d, 0)
-    res["walked"] = sorted(seen)
-    _judge(specs, ref, res, os.path.relpath(output, specs).replace(os.sep, "/") if output else None)
+        walk(d)
+    res["walked"] = sorted(ways)
+    judge = _Judge(specs, ref, res["walked"], os.path.relpath(output, specs).replace(os.sep, "/") if output else None, now, was)
+    for link, copy, givers, after in found:
+        _settle(res, judge, link, copy, givers, after)
+    res["epics"] = [{"path": path, "blob": _blob_at(specs, ref, path)} for path in sorted(judge.read)]
+
+    def top(names):
+        """The topmost of these documents, and the command that revises it."""
+        d = _topmost(names, ways)
+        return d, kinds()[kind_of(d)]["reviser"]
     if res["stale"]:
-        matter = [i for i, s in enumerate(res["stale"]) if s["touches"] != []]
+        matter = [s for s in res["stale"] if s["touches"] != []]
         res["recommend"] = "stop" if matter else "neither" if any(s["unsure"] for s in res["stale"]) else "proceed"
-        matter = matter or [i for i, s in enumerate(res["stale"]) if s["unsure"]]
-        top = max(matter or range(len(at)), key=lambda i: at[i])  # the first of the topmost
-        d = res["stale"][top]["downstream"]
-        res["highest"] = {"downstream": d, "reviser": kinds()[kind_of(d)]["reviser"]}
-    if best is not None:
-        d = best[1]
-        res["top_missing"] = {"doc": d, "reviser": kinds()[kind_of(d)]["reviser"]}
+        matter = matter or [s for s in res["stale"] if s["unsure"]] or res["stale"]
+        res["highest"] = dict(zip(("downstream", "reviser"), top([s["downstream"] for s in matter])))
+    lacks = [m["doc"] for m in res["missing"]] + [a["downstream"] for a in res["arrived"]]
+    if lacks:
+        d, reviser = top(lacks)
+        res["top_missing"] = {"doc": d, "reviser": reviser, **next(({"without": a["upstream"]} for a in res["arrived"] if a["downstream"] == d), {})}
     return res
+
+
+# the kinds from the top of the chain down (document-lineage §4), for two documents of which neither records the other
+_CHAIN = ("idea", "inventory", "grounding", "decisions", "prd", "ard", "threat-model", "specification", "epic", "design")
+
+
+def _chain(path):
+    """How high a document stands by its place alone: an outer folder's above an inner one's, then its kind's place in _CHAIN."""
+    folder = posixpath.dirname(path)
+    return -len(folder.removesuffix("/grounding").split("/")), -_CHAIN.index(kind_of(path)) if kind_of(path) in _CHAIN else 0
+
+
+def _topmost(names, ways):
+    """Of these documents, the one to revise first: none of the others stands above it by the records the walk read (ways), and of
+    several such, _chain puts it first."""
+    def above(doc):
+        seen, todo = set(), list(ways.get(doc, ()))
+        while todo:
+            up = todo.pop()
+            if up not in seen:
+                seen.add(up)
+                todo += ways.get(up, ())
+        return seen - {doc}
+    free = [d for d in names if not above(d) & set(names)]
+    return max(free or names, key=_chain)
+
+
+def _copy(specs, up, blob):
+    """A copy of an upstream as the JSON names one."""
+    return {"blob": blob, "version": _version_any(up, _cat_blob(specs, blob) or "")}
+
+
+def _since(specs, ref, link, base, how, was):
+    """The keys of an upstream that moved between base, a copy accepted, and the one that stands, or None where a copy cannot be
+    read, and which they are cannot be told."""
+    if base == link["current"]["blob"]:
+        return set()
+    since = _link(specs, ref, link["downstream"], {"blob": base}, link["upstream"], link["current"]["blob"], *how, was=was)
+    if link["unavailable"] or since and since["unavailable"]:
+        return None
+    return {k for h in HOWS for k in since[h]} if since else set()
+
+
+def _settle(res, judge, link, copy, givers, after):
+    """File a link that moved: under accepted where an acceptance answers for all of it, else under stale, its lists read and
+    narrowed to what is asked now. copy: the copy of its upstream that acceptance names, or None, and the link then stands as it
+    is. after: the keys that moved since. A key is left out where it did not, save one that concerns the Epic only as the Epic
+    reads since the acceptance (`taken`); one put back as the recorded copy held it is none of the link's to begin with."""
+    link.setdefault("accepted_copy", None)
+    link["taken"] = []
+    link["touches"], link["unsure"] = judge.lists(link)
+    taken = judge.taken(link, givers) if copy else None
+    if taken is not None:
+        keep = (after | taken) & {k for h in HOWS for k in link[h]}
+        if not keep:
+            res["accepted"].append({"downstream": link["downstream"], "upstream": link["upstream"], "blob": link["current"]["blob"],
+                                    **({"now_in": link["now_in"]} if "now_in" in link else {})})
+            return
+        for field in (*HOWS, "touches", "unsure"):
+            link[field] = [k for k in link[field] if k in keep] if link[field] is not None else None
+        link["taken"], link["accepted_copy"] = _in_order((taken - after) & keep), copy
+    res["stale"].append(link)
+
+
+def _epic_then(specs, ref, giver, epic, now, was):
+    """The text of an Epic as the run read it that gave an acceptance, or None where nothing tells, as where that run's document is
+    in this checkout alone. giver: the document that holds it, by its path and its text; the acceptances written together there;
+    and the one. In this order: the copy of the Epic they name, which every run writes beside them; the copy the document's own record says it was built
+    on; the copy ref held at the commit that brought ref the acceptance -- an Epic just drafted, which no run had read, among them."""
+    rel, text, run, entry = giver
+    named = [e["blob"] for e in read_record(text)[0]["upstreams"] + run
+             if _path_in_class(e.get("path")) and e.get("blob") and now(e["path"]) == epic]
+    if named:
+        return _recorded(specs, ref, epic, named[-1], was(epic))
+    brought = _brought(specs, ref, giver)
+    blob = _blob_at(specs, brought, epic) if brought else None
+    return _text_at(specs, blob, epic) if blob else None
+
+
+def _brought(specs, ref, giver):
+    """The commit of ref's own line that brought it an acceptance (_epic_then), or None where ref does not hold it."""
+    (rel, _, _, entry), brought = giver, None
+    if rel.startswith("../"):
+        return None
+    rc, out = _git(specs, "log", "--first-parent", "--format=%H", ref, "--", *_forms(rel), settings=_AS_SPELLED)
+    for commit in out.decode().split() if rc == 0 else ():
+        blob = _blob_at(specs, commit, rel)
+        held = [(a.get("path"), a.get("blob")) for r in _accepted_runs(rel, _text_at(specs, blob, rel)) for a in r] if blob else []
+        if (entry["path"], entry["blob"]) not in held:
+            break
+        brought = commit
+    return brought
+
+
+def _ards(specs, ref, folder):
+    """{path: blob} of the ARD files ref holds in a folder."""
+    names = _names_at(specs, ref, folder)
+    return {p: _blob_at(specs, ref, p) for p in sorted(f"{folder}/{n}" for n in names if kind_of(n) == "ard")}
+
+
+def _parts(specs, ref, doc, folder, gone, read, was):
+    """An ARD a document was built on and whose file is gone from its folder, against the ARD files there: ([{path, blob}] of those
+    doc's record names none of, the link, or None where no decision moved). Decision by decision, whichever file holds it now:
+    a file split in areas, or two joined, or one renamed, changes none; the text outside them is each file's own and is not
+    compared."""
+    held = _ards(specs, ref, folder)
+    parts = [{"path": p, "blob": b} for p, b in held.items() if p not in read]
+    olds = [_recorded(specs, ref, e["path"], e["blob"], was(e["path"])) for e in gone]
+    link = {"downstream": doc, "upstream": gone[0]["path"], "recorded": {"blob": gone[0]["blob"], "version": None},
+            "current": {"blob": None, "version": None}, "added": [], "changed": [], "withdrawn": [], "unavailable": None in olds,
+            "now_in": parts or [{"path": p, "blob": b} for p, b in held.items()]}
+    if None in olds:
+        return link["now_in"], link
+    old, new, kept = {}, {}, {}
+    for text in olds:
+        old.update(_decisions(text))
+    for path, blob in held.items():
+        (kept if path in read else new).update(_decisions(_text_at(specs, blob, path)))
+    link.update(_moved_items(old, {**{k: v for k, v in kept.items() if k in old}, **new}))
+    return link["now_in"], link if any(link[h] for h in HOWS) else None
+
+
+def _decisions(text):
+    return {k: v for k, v in items("ard", text).items() if k.startswith("[")}
+
+
+def _unheld(specs, ref, doc, entry, up, cur, link, was):
+    """What moved in a decision register at architecture altitude since the copy a specification read of it, where neither its
+    folder nor the register's holds an ARD, the one document such a decision is taken up in: [] or one entry, its reviser the
+    command that writes one. What the specification's own link lists is left out."""
+    if _ards(specs, ref, posixpath.dirname(up)) or _ards(specs, ref, posixpath.dirname(doc)):
+        return []
+    other = _link(specs, ref, doc, entry, up, cur, "architecture", was=was)
+    if other is None or other["unavailable"]:
+        return []
+    asked = {k for h in HOWS for k in link[h]} if link else set()
+    lists = {h: [k for k in other[h] if k.startswith("[") and k not in asked] for h in HOWS}
+    return [{"downstream": doc, "upstream": up, **lists, "reviser": kinds()["ard"]["reviser"]}] if any(lists.values()) else []
 
 
 def _skip_set(specs, ref, up):
@@ -920,10 +1410,61 @@ def _skip_set(specs, ref, up):
     return frozenset(f"[{m}]" for m in rx.findall(text))
 
 
-def _link(specs, ref, doc, entry, up, cur, altitude=None, skip=frozenset(), cur_text=None):
+def _epic_of(specs, ref, doc):
+    """The epic.md beside doc, or doc itself, as ref holds it, or None."""
+    if doc is None:
+        return None
+    path = posixpath.join(posixpath.dirname(os.path.relpath(os.path.join(specs, doc), specs).replace(os.sep, "/")), "epic.md")
+    blob = _blob_at(specs, ref, path) if not path.startswith("../") else None
+    return _text_at(specs, blob, path) if blob else None
+
+
+def _builds_in(epic):
+    """The ids of the components an epic.md builds in (workflows-core:components §4): its target:, and each one it says it also
+    touches; None where it names no target, and which they are cannot be told."""
+    target = _front("epic", epic).get("§target") if epic else None
+    return target and {target} | {t.strip("`*_[],;.") for t in re.findall(r"(?m)^\s*[-*]\s+Also touches:\s*(\S+)", epic)}
+
+
+def _first_said(specs, ref, link, was, seen):
+    """A link less what its upstream's frontmatter says under a key its recorded copy did not carry at all, while it says what ref
+    first held there: the document that copy was read for is older than the key, and no word of it changed. Another value since
+    is a move. A run under way is told all the same (moved), since it can still take it in. seen: what one run has read of each
+    upstream: one log of the file, and its copies up to the first that has the key."""
+    kind = kind_of(link["upstream"]) if link else None
+    if kind is None or link["unavailable"]:
+        return link
+    up, old, cur = link["upstream"], link["recorded"]["blob"], link["current"]["blob"]
+    of = lambda key, said: {k: v for k, v in said.items() if k == "§" + key or k.startswith("§%s/" % key)}
+    held, now = _front(kind, _recorded(specs, ref, up, old, was) or ""), _front(kind, _text_at(specs, cur, up))
+    for key in kinds()[kind].get("front") or {}:
+        new = [k for k in link["added"] if k in of(key, now)]
+        if not new or of(key, held):
+            continue
+        if up not in seen:
+            seen[up] = [b for b in dict.fromkeys(reversed(_held(specs, ref, up, "--first-parent", was=was))) if b.strip("0")]
+        if (up, key) not in seen:
+            copies = (of(key, _front(kind, _recorded(specs, ref, up, b, was) or "")) for b in seen[up])
+            seen[up, key] = next((said for said in copies if said), of(key, now))
+        link["added"] = [k for k in link["added"] if k not in new or now[k] != seen[up, key].get(k)]
+    return link if any(link[h] for h in HOWS) else None
+
+
+def _asked_of(specs, ref, doc, keys):
+    """The keys of an upstream that ask something of doc: not a frontmatter key its kind leaves aside (not_from), and, for a
+    document of an Epic, no component the Epic builds nothing in."""
+    aside = tuple("§" + key for key in kinds()[kind_of(doc)].get("not_from") or ()) if doc and kind_of(doc) else ()
+    keys = [k for k in keys if not (aside and k.startswith(aside))]
+    if not any(k.startswith("§components/") for k in keys):
+        return keys
+    mine = _builds_in(_epic_of(specs, ref, doc))
+    return [k for k in keys if not (mine and k.startswith("§components/") and k.partition("/")[2] not in mine)]
+
+
+def _link(specs, ref, doc, entry, up, cur, altitude=None, skip=frozenset(), cur_text=None, was=()):
     kind = kind_of(up)
     cur_text = _text_at(specs, cur, up) if cur_text is None else cur_text
-    old_text = _recorded(specs, ref, up, entry["blob"])
+    old_text = _recorded(specs, ref, up, entry["blob"], was)
     link = {"downstream": doc, "upstream": up,
             "recorded": {"blob": entry["blob"], "version": entry.get("version")},
             "current": {"blob": cur, "version": _version_any(up, cur_text)},
@@ -931,28 +1472,11 @@ def _link(specs, ref, doc, entry, up, cur, altitude=None, skip=frozenset(), cur_
     if old_text is None:
         return link
     diff = compare(kind, old_text, cur_text, altitude, skip) if kind else _compare_plain(old_text, cur_text)
+    diff = {how: _asked_of(specs, ref, doc, keys) for how, keys in diff.items()}
     if not any(diff.values()):
         return None
     link.update(diff)
     return link
-
-
-def _since(specs, ref, link, base, altitude, skip):
-    """Narrow a stale link to what moved after base, the copy of its upstream an acceptance names, and whether anything did.
-    An item is left out where that copy and the current one agree on it, and one put back as the recorded copy held it is
-    none of the link's to begin with. With no base, or a copy the clone does not hold, the link stands as it is."""
-    link["accepted_copy"] = None
-    up, cur = link["upstream"], link["current"]["blob"]
-    if base == cur:
-        return False
-    since = _link(specs, ref, link["downstream"], {"blob": base}, up, cur, altitude, skip) if base else None
-    if link["unavailable"] or base is None or since and since["unavailable"]:
-        return True
-    after = {key for how in ("added", "changed", "withdrawn") for key in since[how]} if since else set()
-    for how in ("added", "changed", "withdrawn"):
-        link[how] = [key for key in link[how] if key in after]
-    link["accepted_copy"] = {"blob": base, "version": _version_any(up, _cat_blob(specs, base) or "")}
-    return any(link[how] for how in ("added", "changed", "withdrawn"))
 
 
 _CITED = re.compile(r"\[[A-Z]+#?\d+(?:/[A-Z]+\d+)*\](?:/\[[A-Z]+\d+(?:/[A-Z]+\d+)*\])*")
@@ -1027,6 +1551,23 @@ def _line_ids(line, covers=False):
     return [p for ids in found for p in ids]
 
 
+# A line of Covers takes a whole set where, in English, it says a quantifier — *all*, *every*, *each*, *any*, *both*, *whole*,
+# *entire*, *full*, *complete*, *remaining*, *remainder*, *other*, *the rest*, *everything* — and, at most three words on,
+# *stories*, *requirements*, *criteria* or *PRD*; where, before its first id, it names *the PRD* itself, and not as *of*, *in*
+# or *from the PRD*; where it says *everything else*, *all others*, *the others* or *the rest*; where *everything*, *anything*
+# or *whatever* stands at most three words before an id, or before a comma, a bracket or the list it opens; or where it says
+# *all but*, *all except* or the like. A line that names no id and opens a list takes one only where it also words an
+# exception — *but*, *except*, *other than*, *without*, *not* or the like; else the list is the set it speaks of, as under
+# *All PRD requirements this Epic satisfies:*. So `all stories, [US#1] deferred`, `[US#1] and the rest of the PRD`,
+# `everything except [US#1]` and *Every story except:* each take one. It takes none where it says whose the set is — `all
+# criteria of [US#1]`, a list of ids and nothing else after it, `all stories: [US#1], [US#2]` — or speaks of the story just
+# named, `[US#1] (all criteria)`.
+#
+# It is a rule of thumb about prose, and errs both ways. A line that takes more than it names in words the rule does not know
+# — `Except: [US#1]`, `all features but [US#1]`, `[US#1] and whatever is left`, any other language — is read as its ids alone,
+# so a change to an item it does not name can still be recommended as *proceed*. A title that happens to hold such words —
+# `Undo everything ([US#1])` — is taken for a set, so a change to the story it names, or to another, is left undecided. An
+# Epic's Covers says what it takes by listing ids, as `/product-workflows:epics` writes it.
 def _takes_a_set(line):
     """Before which of its ids, by number, a line of Covers takes a whole set of what the PRD holds: `all stories, [US#1]
     deferred`, `[US#1] and the rest of the PRD`, `everything except [US#1]`; None where it takes none, or says whose set it is:
@@ -1182,6 +1723,38 @@ def _vague(story, epic, stories):
     return bool(its & (epic.loose if (story,) in its else epic.wide))
 
 
+# Which list of a stale link a moved item is in (document-lineage §6 step 3).
+#
+# `touches` holds each moved item that is cited, lies beneath a cited one or holds one, and each PRD criterion of a story the
+# Epic covers whole: one its `## Covers` cites beside none of that story's criteria there, and not after a whole set its line
+# takes (_takes_a_set), whatever the rest of its text names. A PRD story holds each criterion, or other item, listed under its
+# `**For [US#N]**` label.
+#
+# `unsure` holds what moved that nothing written settles, silence being no evidence: text outside every item; a decision not
+# cited, since a decision binds a requirement that does not name it; a PRD item in no story whose text names no story, such as
+# a metric or a requirement on the whole product; an item new in a PRD story the Epic cites, or in any story it cites a
+# criterion of, or moved into one, since no Epic can cite an id made after it — a criterion new in a specification story the
+# Epic cites by the story's own id lies beneath a cited one, and is in `touches`; an item whose text names something the Epic
+# takes or the story of it, such as a requirement that *Implements* its story — or, where a use case or a requirement it names
+# leads only to stories it does not name itself, the text of that one; a story or a use case that a requirement the Epic cites
+# names, and, where its Covers cites no story or criterion at all, that story's criteria too; a criterion of a story that the
+# Epic's text or its own documents name and its Covers does not; a criterion that its Covers takes with the whole story and
+# its Out of scope gives away; a criterion the Epic does not cite, of a story its Covers takes in part, unless every line of
+# Covers that names that story or a criterion of it holds ids and separators alone — where only criteria of it are named,
+# unless such a line says *all*, *rest*, *story* or the like, or goes on after its last id with *and*, *plus*, *through* or
+# *up to* — since `[US#1], [AC#2] deferred` and `[US#1], all but [AC#2]` take the rest of the story; where a line of Covers
+# takes a whole set of what the PRD holds, every item no id of the Epic names, and each uncited criterion of a story the line
+# names after that set, or in the list it opens, since how the line words what it leaves out is not read — save a PRD item its
+# Out of scope names, or all of whose stories that names; every item of an upstream of whose ids the Epic, read as above,
+# cites none; and, where the Epic cites both PRD and specification items, a PRD item the specification names nowhere, any PRD
+# item but a new story where an item the Epic cites names no PRD id at all, a specification item that names no PRD id, and any
+# specification item where a criterion or requirement the Epic takes is named nowhere there.
+#
+# What is left out of both lists is another Epic's by something written down: a story the Epic's Covers does not take, by its
+# own id; an item its Out of scope names; an item the PRD lists under, or whose text names only, stories that its Covers takes
+# in part, without it, or not at all; or, for an Epic that cites specification items too, an item the specification gives to a
+# story the Epic does not cite — a specification that names some of the criteria an item serves and leaves one out is taken at
+# its word.
 def _bears(key, added, epic, up, also=frozenset()):
     """How a moved item bears on an Epic (_Epic), <also> the ids a document of its folder cites: "yes" where they, or the
     specification items the Epic cites, name the item, one above it or one beneath it -- a PRD story being above each of
@@ -1313,42 +1886,78 @@ def _same_folder(a, b):
     return a == b
 
 
-def _judge(specs, ref, res, output=None):
-    """Give each stale link `touches` and `unsure` (document-lineage §6 step 3), read by the ids of the Epic it bears on:
+class _Judge:
+    """What a stale link says to the Epic it bears on (document-lineage §6 step 3), by the ids that Epic cites:
     its own downstream where that is an epic.md, else the one Epic the walk reached, a document of whose own folder adds
     the PRD and ARD ids its text cites, or, where the walk reached none, output, the epic.md the run rewrites. touches: the
-    moved items _bears says yes to; unsure: those it cannot say, and text moved outside every item. Both are None where no Epic's ids can be read against the link: no Epic or several, an Epic
+    moved items _bears says yes to; unsure: those it cannot say, and text moved outside every item; a component the Epic builds in is
+    among touches, or among unsure where its entry is new (_asked_of leaves every other component out of the link). Both are None where no Epic's ids can be read against the link: no Epic or several, an Epic
     whose ids _epic_ids cannot tell, a copy not comparable, an upstream whose kind row has no `epic_ids`, or one in the
     Epic's own folder, whose ids are its own series, which the Epic does not name."""
-    def text_of(path):
-        blob = _blob_at(specs, ref, path)
-        return _text_at(specs, blob, path) if blob else ""
 
-    epics = [d for d in res["walked"] if kind_of(d) == "epic"] or [d for d in [output] if d and kind_of(d) == "epic"]
-    cites = {}
-    for link in res["stale"]:
-        link["touches"] = link["unsure"] = None
+    def __init__(self, specs, ref, walked, output, now, was):
+        self.specs, self.ref, self.now, self.was = specs, ref, now, was
+        self.epics = [d for d in walked if kind_of(d) == "epic"] or [d for d in [output] if d and kind_of(d) == "epic"]
+        self.read, self.ids = set(), {}  # the Epics a link was read by; an epic.md's text -> its _Epic
+
+    def text_of(self, path):
+        blob = _blob_at(self.specs, self.ref, path)
+        return _text_at(self.specs, blob, path) if blob else ""
+
+    def epic_of(self, link):
+        """The Epic a link can be read by, or None."""
         down, up = link["downstream"], link["upstream"]
         kind = kind_of(up) if up else None
-        doc = down if kind_of(down) == "epic" else epics[0] if len(epics) == 1 else None
-        if kind is None or not kinds()[kind].get("epic_ids") or doc is None or link["unavailable"] \
-                or _same_folder(up, doc):
-            continue
-        if doc not in cites:
-            cites[doc] = _epic_ids(text_of(doc))
-        epic = cites[doc]
+        doc = down if kind_of(down) == "epic" else self.epics[0] if len(self.epics) == 1 else None
+        if kind is None or not kinds()[kind].get("epic_ids") or doc is None or link["unavailable"] or _same_folder(up, doc):
+            return None
+        return doc
+
+    def lists(self, link, epic_text=None):
+        """(touches, unsure) of a link, by its Epic as ref holds it or as epic_text has it, or (None, None)."""
+        doc = self.epic_of(link)
+        if doc is None:
+            return None, None
+        self.read.add(doc)
+        text = self.text_of(doc) if epic_text is None else epic_text
+        if text not in self.ids:
+            self.ids[text] = _epic_ids(text)
+        epic = self.ids[text]
         if epic is None:
-            continue
-        own = down != doc and _same_folder(down, doc)
-        also = frozenset(_named(text_of(down))) if own else frozenset()
-        copies = _cat_blob(specs, link["recorded"]["blob"]) or "", text_of(up)
+            return None, None
+        down, up = link["downstream"], link["upstream"]
+        also = frozenset(_named(self.text_of(down))) if down != doc and _same_folder(down, doc) else frozenset()
+        copies = _cat_blob(self.specs, link["recorded"]["blob"]) or "", self.text_of(up)
         beside = posixpath.dirname(up)
-        says = _says(kind, copies, text_of(posixpath.join(beside, "prd.md")), text_of(posixpath.join(beside, "specification.md")), epic)
-        link["touches"], link["unsure"] = [], []
+        says = _says(kind_of(up), copies, self.text_of(posixpath.join(beside, "prd.md")), self.text_of(posixpath.join(beside, "specification.md")), epic)
+        touches, unsure, mine = [], [], _builds_in(text) or ()
         for key in _in_order(link["added"] + link["changed"] + link["withdrawn"]):
-            how = _bears(key, key in link["added"], epic, says, also) if key.startswith("[") else "unsure"
+            part = key.startswith("§components/") and key.partition("/")[2] in mine and key not in link["added"]
+            how = _bears(key, key in link["added"], epic, says, also) if key.startswith("[") else "yes" if part else "unsure"
             if how != "no":
-                link["touches" if how == "yes" else "unsure"].append(key)
+                (touches if how == "yes" else unsure).append(key)
+        return touches, unsure
+
+    def taken(self, link, givers):
+        """The keys of a link accepted already that concern its Epic only as the Epic reads since: those each acceptance was given
+        without, its lists holding them now and not then. None where the Epic's ids can no longer be told and its text is another,
+        so that which they are cannot be told either."""
+        doc = self.epic_of(link)
+        if doc is None or link["touches"] == [] and link["unsure"] == []:
+            return set()
+        text, out = self.text_of(doc), None
+        for giver in givers:
+            then = _epic_then(self.specs, self.ref, giver, doc, self.now, self.was)
+            if then is None or items("epic", then) == items("epic", text):
+                return set()
+            touches, unsure = self.lists(link, then)
+            if touches is None:
+                return set()  # its ids could not be told then either: all that moved was shown, and accepted
+            if link["touches"] is None:
+                continue
+            new = {k for k in link["touches"] if k not in touches} | {k for k in link["unsure"] if k not in touches and k not in unsure}
+            out = new if out is None else out & new
+        return out
 
 
 def _compare_plain(old, new):
@@ -1365,13 +1974,14 @@ def _is_impl(path):
 
 
 def _impl_accepted(text):
-    """Every accepted entry recorded inside implementation.md's blocks: an entry's `accepted:` field
-    and the `- path:` / `blob:` lines indented under it."""
+    """The accepted entries recorded inside implementation.md's blocks, one list for each `accepted:` field: an entry's
+    `- path:` / `blob:` lines are indented under it."""
     out, indent = [], None
     for line in text.splitlines():
         m = re.match(r"^(\s+)accepted:\s*$", line)
         if m:
             indent = len(m.group(1))
+            out.append([])
             continue
         if indent is None:
             continue
@@ -1382,32 +1992,44 @@ def _impl_accepted(text):
         if not e or e.group(1) == "version":
             raise LineageError(f"unreadable accepted line: {line!r}")
         if line.lstrip().startswith("-"):
-            out.append({})
-        if not out:
+            out[-1].append({})
+        if not out[-1]:
             raise LineageError(f"accepted entry without '-': {line!r}")
-        out[-1][e.group(1)] = e.group(2)
+        out[-1][-1][e.group(1)] = e.group(2)
     return out
 
 
-def _accepted_of_text(path, text):
-    """The accepted entries a document of this text records: its frontmatter's, or implementation.md's blocks'."""
-    return _impl_accepted(text) if _is_impl(path) else read_record(text)[0]["accepted"]
+def _accepted_runs(path, text):
+    """The accepted entries a document of this text records, those written together in one list: its frontmatter's, or one for
+    each of implementation.md's blocks."""
+    return _impl_accepted(text) if _is_impl(path) else [read_record(text)[0]["accepted"]]
+
+
+def _accepting(checked, again=True):
+    """(path, blob) of everything a check's JSON has the run go on past: each stale link's upstream at its current blob, or each
+    file it stands in now; each document with no record, and each that came after one built without it; each link an earlier run
+    accepted, which the check did not ask about, where again; and, beside any of them, each Epic whose ids they were read by, as
+    it then read, which says whom the acceptance speaks for (document-lineage §6 step 1). A link not checkable names no path,
+    and is never accepted (§5 step 2)."""
+    out = []
+    for s in checked.get("stale", []) + (checked.get("accepted", []) if again else []):
+        if s.get("missing"):
+            out.append((s["missing"], s["blob"]))
+        elif s.get("upstream") is not None:
+            out += [(p["path"], p["blob"]) for p in s["now_in"]] if s.get("now_in") else [(s["upstream"], s.get("blob") or s["current"]["blob"])]
+    out += [(m["doc"], m["blob"]) for m in checked.get("missing", [])]
+    out += [(a["upstream"], a["blob"]) for a in checked.get("arrived", [])]
+    return list(dict.fromkeys(out + ([(e["path"], e["blob"]) for e in checked.get("epics", [])] if out else [])))
 
 
 def _accept_into_block(specs, doc, checked):
     """implementation.md: the run's own block -- the last one, written just before -- gains an
-    `accepted:` field listing each stale link and missing record this run went on past. Links an
+    `accepted:` field listing what this run went on past (_accepting). Links an
     earlier run accepted stay in that run's block, which check reads too."""
     text = _read(specs, doc)
     if not _IMPL_BLOCK.search(text):
         raise LineageError(f"{doc} holds no /implement block to record the acceptance in")
-    new = [(s["upstream"], s["current"]["blob"]) for s in checked.get("stale", []) if s.get("upstream") is not None]
-    new += [(m["doc"], m["blob"]) for m in checked.get("missing", [])]
-    added, seen = [], set()
-    for path, blob in new:
-        if (path, blob) not in seen:
-            seen.add((path, blob))
-            added.append({"path": path, "blob": blob})
+    added = [{"path": path, "blob": blob} for path, blob in _accepting(checked, again=False)]
     if added:
         lines = ["  accepted:"] + [l for a in added for l in (f"    - path: {a['path']}", f"      blob: {a['blob']}")]
         i = text.rstrip("\r\n").rfind("\n")  # the line ending of the file's last line decides
@@ -1417,26 +2039,17 @@ def _accept_into_block(specs, doc, checked):
 
 
 def accept(specs, doc, checked):
-    """Append accepted entries for each stale link (its upstream at its current blob), each missing
-    record (that document at its blob) and each link the check found already accepted, de-duplicated.
-    implementation.md records them in its last block instead (_accept_into_block)."""
+    """Append accepted entries for what the run went on past and what an earlier one had, which the check did not ask about, kept
+    so across a rewrite of the document (_accepting), none twice, and all of them last: of two entries for one document the later
+    is the newer answer. implementation.md records them in its last block instead (_accept_into_block)."""
     if _is_impl(doc):
         return _accept_into_block(specs, doc, checked)
     found, _ = read_record(_read(specs, doc))
-    entries = list(found["accepted"])
-    keys = {(e["path"], e["blob"]) for e in entries}
-    # a link not checkable names no path, and is never accepted (document-lineage §5 step 2)
-    new = [(s["upstream"], s["current"]["blob"]) for s in checked.get("stale", []) if s.get("upstream") is not None]
-    new += [(m["doc"], m["blob"]) for m in checked.get("missing", [])]
-    # links an earlier run accepted, which the check suppressed: kept across a rewrite of the document
-    new += [(a.get("upstream") or a.get("missing"), a["blob"]) for a in checked.get("accepted", [])]
-    added = []
-    for path, blob in new:
-        if (path, blob) not in keys:
-            keys.add((path, blob))
-            entries.append({"path": path, "blob": blob})
-            added.append({"path": path, "blob": blob})
-    _write_record(specs, doc, accepted=entries)
+    new = _accepting(checked)
+    held = {(e["path"], e["blob"]) for e in found["accepted"]}
+    added = [{"path": path, "blob": blob} for path, blob in new if (path, blob) not in held]
+    earlier = [e for e in found["accepted"] if (e["path"], e["blob"]) not in new]
+    _write_record(specs, doc, accepted=earlier + [{"path": path, "blob": blob} for path, blob in new])
     return {"accepted": doc, "added": added}
 
 
@@ -1445,12 +2058,12 @@ def _at_ref(entry):
     return entry.get("at_ref", entry["blob"])
 
 
-def _held(specs, ref, path, *flags):
-    """The blobs ref's history holds at <path>, newest first, one put back standing at each of its places, on whichever side of a
+def _held(specs, ref, path, *flags, was=()):
+    """The blobs ref's history holds at <path>, or at one of <was>, the paths it had before, newest first, one put back standing at each of its places, on whichever side of a
     merge: git leaves out by default the side a merge did not take, and what a merge commit alone wrote. -m shows the second
     and, on git 2.54, the first too, so no test fails there without --full-history; it stays because it is the flag git
     documents for the first, and an older git was not tried."""
-    rc, out = _git(specs, "log", "--format=", "--raw", "-m", "--full-history", *flags, "--no-abbrev", "--no-renames", ref, "--", *_forms(path), settings=(*_AS_SPELLED, *_EACH_PARENT))
+    rc, out = _git(specs, "log", "--format=", "--raw", "-m", "--full-history", *flags, "--no-abbrev", "--no-renames", ref, "--", *(f for p in (path, *was) for f in _forms(p)), settings=(*_AS_SPELLED, *_EACH_PARENT))
     if rc != 0 and ".." not in path.split("/") and _commit(specs, ref):  # a folder of the history this clone lacks
         raise LineageError(_unfetched(specs, path))
     lines = [line.split() for line in out.decode("utf-8", "replace").splitlines() if line.startswith(":")] if rc == 0 else []
@@ -1462,33 +2075,98 @@ def _was_at(specs, ref, path, blob):
     return blob in _held(specs, ref, path)
 
 
+def _names_at(specs, at, folder):
+    """The names a folder holds at a commit or a ref. --full-tree: without it, git lists of a tree named by its id only what stands
+    below the folder it runs in, and in a specs tree below its repository's top level that is nothing."""
+    import unicodedata
+    tree = _blob_at(specs, at, folder)
+    rc, text = _git(specs, "ls-tree", "--full-tree", "-z", "--name-only", tree) if tree else (1, b"")
+    return {unicodedata.normalize("NFC", n) for n in text.decode("utf-8", "replace").split("\0") if n}
+
+
+def _in_epic(specs, ref, folder):
+    return bool(posixpath.basename(folder).startswith("EPIC-") or _blob_at(specs, ref, folder + "/epic.md"))
+
+
+def _beside(specs, at, doc, folders):
+    """The documents <at> holds in these folders, and in the grounding/ of each, of a kind <doc> is built from (its row's takes).
+    One of doc's own kind beside it is none."""
+    kind, own = kind_of(doc), posixpath.dirname(doc)
+    return {f"{folder}/{name}" for folder in folders | {f + "/grounding" for f in folders} for name in _names_at(specs, at, folder)
+            if kind_of(name) in kinds()[kind]["takes"] and (kind_of(name), folder) != (kind, own)}
+
+
 def _landed(specs, ref, captured, doc):
-    """The documents ref gained since the capture that <doc> would have been built from: of a kind its kind takes, in a folder
+    """The documents ref gained since the capture that <doc> would have been built from (_beside): in a folder
     the run reads an input in, its own, the PRD folder above it where its own is an Epic's, or one's grounding/, and none the
-    run read. One of doc's own kind beside it is none. Where the clone lacks the capture's commit, nothing can be told."""
+    run read. Where the clone lacks the capture's commit, nothing can be told."""
     import unicodedata
     takes = kinds()[kind_of(doc)].get("takes") if doc and kind_of(doc) else None
     then = next((e["ref_commit"] for e in captured if e.get("ref_commit")), None)
     if not takes or then is None or _git(specs, "cat-file", "-e", then + "^{commit}")[0] != 0:
         return []
-    doc = os.path.relpath(os.path.join(specs, doc), specs).replace(os.sep, "/")
+    doc = unicodedata.normalize("NFC", os.path.relpath(os.path.join(specs, doc), specs).replace(os.sep, "/"))
     own = posixpath.dirname(doc)
-    epics = posixpath.basename(own).startswith("EPIC-") or _blob_at(specs, ref, own + "/epic.md")
     read = {unicodedata.normalize("NFC", p) for p in [doc] + [e["path"] for e in captured]}
-    folders = {posixpath.dirname(p).removesuffix("/grounding") for p in read | ({own} if epics else set())} - {""}
-    out = []
+    folders = {posixpath.dirname(p).removesuffix("/grounding") for p in read | ({own} if _in_epic(specs, ref, own) else set())} - {""}
+    return sorted(_beside(specs, ref, doc, folders) - _beside(specs, then, doc, folders) - read)
 
-    def names(at, folder):
-        tree = _blob_at(specs, at, folder)
-        rc, text = _git(specs, "ls-tree", "-z", "--name-only", tree) if tree else (1, b"")
-        return {unicodedata.normalize("NFC", n) for n in text.decode("utf-8", "replace").split("\0") if n}
 
-    for folder in folders | {f + "/grounding" for f in folders}:
-        for name in names(ref, folder) - names(then, folder):
-            path = f"{folder}/{name}"
-            if kind_of(name) in takes and path not in read and (kind_of(name), folder) != (kind_of(doc), own):
-                out.append(path)
-    return sorted(out)
+def _arrived(specs, ref, doc, upstreams, read):
+    """[(path, blob, the items it holds, none that stands under another)] of the documents <doc> would have been built from, that its
+    record does not name and that came after it: in its
+    own folder, in the PRD folder above an Epic's, or in the grounding/ of either, holding something at the altitude doc takes. One came after
+    where a commit of ref's history, on any side of a merge, holds doc with the record and the Version it has now and not that document, or
+    where ref did not hold it as the run that wrote doc read its inputs (_read_at), which a squash or a rebase leaves standing. So one
+    the run saw and left out, or that an early release read and did not record, is none."""
+    import unicodedata
+    row, own = kinds()[kind_of(doc)], posixpath.dirname(doc)
+    if not row.get("takes") or doc.startswith("../"):
+        return []
+    folders = {own} | ({posixpath.dirname(own)} if _in_epic(specs, ref, own) else set())
+    late = _beside(specs, ref, doc, folders) - {unicodedata.normalize("NFC", p) for p in read}
+    out, commits, starts, same = [], None, None, {None: False}
+    version = _version_any(doc, _text_at(specs, _blob_at(specs, ref, doc), doc)) if late else None
+
+    def recorded_so(commit):
+        blob = _blob_at(specs, commit, doc)
+        if blob not in same:
+            text = _text_at(specs, blob, doc)
+            same[blob] = read_record(text)[0]["upstreams"] == upstreams and _version_any(doc, text) == version
+        return same[blob]
+    for path in sorted(late):
+        blob, kind = _blob_at(specs, ref, path), kind_of(path)
+        held = compare(kind, "", _text_at(specs, blob, path), row.get("altitude"), _skip_set(specs, ref, path))["added"]
+        if not any(k.startswith("[") for k in held) if kinds()[kind]["items"] else not held:
+            continue
+        if commits is None:
+            rc, text = _git(specs, "log", "--full-history", "--format=%H", ref, "--", *_forms(doc), settings=_AS_SPELLED)
+            commits = text.decode().split() if rc == 0 else []
+            starts = _read_at(specs, ref, doc, upstreams, read)
+        if any(_blob_at(specs, c, path) is None and recorded_so(c) for c in commits) or starts and all(_blob_at(specs, c, path) is None for c in starts):
+            out.append((path, blob, _in_order(k for k in held if k.startswith("[") and "/" not in k)))
+    return out
+
+
+_SESSIONS = {"specification": "_session.md", "design": "_design-session.md"}  # handed off beside the document (document-lineage §9)
+
+
+def _read_at(specs, ref, doc, upstreams, read):
+    """The commits the default branch stood at as the run that wrote doc captured the inputs its record names, off the session file
+    that run handed off beside it; [] where none stands there, where it keeps another run's inputs, where a folder was renamed
+    since, whose documents stood elsewhere then, and where this clone lacks one of the commits."""
+    path = posixpath.join(posixpath.dirname(doc), _SESSIONS.get(kind_of(doc), "."))
+    blob = _blob_at(specs, ref, path) if kind_of(doc) in _SESSIONS else None
+    text = _text_at(specs, blob, path) if blob else ""
+    try:
+        kept_ = _kept_in(text, path) or []
+    except LineageError:
+        return []
+    held = {(e["path"], e["blob"]) for e in kept_}
+    if not upstreams or not all((e["path"], e["blob"]) in held and e["path"] in read for e in upstreams):
+        return []
+    commits = {e.get("ref_commit") for e in kept_}
+    return sorted(commits) if all(c and _commit(specs, c) for c in commits) else []
 
 
 def moved(specs, ref, captured, doc=None):
@@ -1550,7 +2228,11 @@ _KEPT_NOTE = "The version of each input this session's settled stages were built
 def kept(specs, session):
     """The capture entries a session file keeps (keep), or None where it keeps none. They are committed data: an entry whose
     path or blob is outside its class (document-lineage §1) is an error, and only the fields a capture has are read."""
-    m = _KEPT.search(_read(specs, session))
+    return _kept_in(_read(specs, session), session)
+
+
+def _kept_in(text, session):
+    m = _KEPT.search(text)
     if m is None:
         return None
     try:
@@ -1596,7 +2278,8 @@ def resume(specs, ref, session, captured, doc=None, refined=None):
     each this checkout holds in an older copy of ref's than the kept one, whose kept entry stands, `taken`, to be read by its
     blob. recorded is false where the file keeps none.
     With refined, a document the run rewrites, in place of the session file, the inputs are those its own record names (§10),
-    doc is that document, and unchecked holds what built names by its place."""
+    doc is that document, and unchecked holds what built names by its place. An input whose folder was renamed since is the one
+    captured where it stands now (_where_now)."""
     if refined is None:
         was, res = kept(specs, session), {}
     else:
@@ -1605,25 +2288,28 @@ def resume(specs, ref, session, captured, doc=None, refined=None):
     res = {"recorded": was is not None, "changed": [], "new": [], "gone": [], "behind": [], **res}
     if was is None:
         return res, captured
-    was, out = {e["path"]: e for e in was}, []
+    read, out, before = {e["path"] for e in captured}, [], {}
+    for e in was:
+        here = e["path"] if e["path"] in read else _where_now(specs, ref, e["path"])
+        before[here] = (dict(e, path=here), () if here == e["path"] else (e["path"],))
     altitude = kinds()[kind_of(doc)].get("altitude") if doc and kind_of(doc) else None
     for e in captured:
-        path, old = e["path"], was.pop(e["path"], None)
+        path, (old, stood) = e["path"], before.pop(e["path"], (None, ()))
         out.append(e)
         if old is None:
             res["new"].append(path)
         elif old["blob"] != e["blob"]:
-            held = _held(specs, ref, path)
+            held = _held(specs, ref, path, was=stood)
             if e["blob"] in held and old["blob"] in held[:held.index(e["blob"])]:
                 res["behind"].append(path)
                 out[-1] = {**e, **old, "taken": True}  # a document's record holds no at_ref and no ref_commit: this capture's stand
                 continue
             text = _cat_blob(specs, e["blob"])
             link = _link(specs, ref, doc, old, path, e["blob"], altitude, _skip_set(specs, ref, path),
-                         _read_input(specs, path).decode("utf-8", "replace") if text is None else text)
+                         _read_input(specs, path).decode("utf-8", "replace") if text is None else text, was=stood)
             if link is not None:
                 res["changed"].append(dict({k: link[k] for k in ("current", "added", "changed", "withdrawn", "unavailable")}, path=path, read=link["recorded"]))
-    res["gone"] = list(was)
+    res["gone"] = list(before)
     return res, out
 
 
@@ -2501,8 +3187,9 @@ def test_nothing_is_read_or_written_through_a_link():
 
 
 def test_specs_below_the_top_level():
-    """A specs tree below its repository's top level: capture --from-ref reads the path from $SPECS_PATH, and a
-    check finds the downstream stale when its upstream moves, never absent."""
+    """A specs tree below its repository's top level: capture --from-ref reads the path from $SPECS_PATH, a
+    check finds the downstream stale when its upstream moves, never absent, a document that lands or came after is named, and a
+    renamed folder is found."""
     def body(r):
         specs = os.path.join(r.root, "specs")
         sub = "specifications/PRD-1-checkout"
@@ -2521,6 +3208,17 @@ def test_specs_below_the_top_level():
         r.commit()
         res = check(specs, "main", [f"{sub}/specification.md"])
         _check("subdir: stale, not absent", res["absent"] == [] and [s["upstream"] for s in res["stale"]] == [f"{sub}/prd.md"], json.dumps(res))
+        captured = capture(specs, "main", [f"{sub}/prd.md"], [])
+        _put(os.path.join(specs, sub, "ard.md"), ARD)
+        r.commit()
+        got = moved(specs, "main", captured, os.path.join(specs, sub, "specification.md"))["landed"]
+        _check("subdir: a document that lands", got == [f"{sub}/ard.md"], str(got))
+        got = [a["upstream"] for a in check(specs, "main", [f"{sub}/specification.md"])["arrived"]]
+        _check("subdir: one that came after", got == [f"{sub}/ard.md"], str(got))
+        r.run("mv", f"specs/{sub}", "specs/specifications/PRD-1-pay")
+        r.commit()
+        res = check(specs, "main", ["specifications/PRD-1-pay/specification.md"])
+        _check("subdir: a renamed folder", res["absent"] == [] and [s["upstream"] for s in res["stale"]] == ["specifications/PRD-1-pay/prd.md"], json.dumps(res))
     _with_repo(body)
 
 
@@ -2728,6 +3426,188 @@ def test_refinement_notes_not_a_change():
         _check(f"test_refinement_notes_not_a_change {kind} the section after", r == {"added": [], "changed": ["§Risks"], "withdrawn": []}, str(r))
 
 
+def test_frontmatter_keys_that_count():
+    """An Epic's target: and each component of an ARD's components: are compared, however they are written; a component asks
+    nothing of a specification, nor of an Epic that builds nothing in it."""
+    head = "---\nkind: ard\nkey: PRD-1\n%s---\n# ARD\n"
+    web = "components:\n  - id: shop:web\n    paths: [web, ui]\n  - id: shop:api\n"
+    same = ("components:\n- id: \"shop:api\"  # the service\n  kind: code\n  paths: [api]\n- id: shop:web\n  paths:\n    - ui\n    - web\n",
+            "components:\n  # both\n  - paths: [ui, web]\n    id: shop:web\n  - id: shop:api\n    paths:\n    - api\n")
+    for text in same:
+        r = compare("ard", head % web, head % text)
+        _check("front: one set written two ways", not any(r.values()), str(r))
+    for old, new, want in (
+            ("paths: [web, ui]", "paths: [web]", ([], ["§components/shop:web"], [])),
+            ("  - id: shop:api\n", "", ([], [], ["§components/shop:api"])),
+            ("  - id: shop:api\n", "  - id: shop:api\n    kind: deploy\n", ([], ["§components/shop:api"], [])),
+            ("  - id: shop:api\n", "  - id: shop:api\n  - id: ops\n", (["§components/ops"], [], []))):
+        r = compare("ard", head % web, head % web.replace(old, new))
+        _check(f"front: {new!r}", tuple(r[h] for h in HOWS) == want, str(r))
+    r = compare("ard", head % web, head % "components: [{id: shop:web}]\n")  # a form it does not read apart
+    _check("front: a form not read is one item", r["added"] == ["§components"], str(r))
+    r = compare("ard", head % "title: a\n", head % "title: b\nworkitem_key: X-1\n")
+    _check("front: no other key counts", not any(r.values()), str(r))
+    for a, b, moved_ in (("target: shop:web", "target: 'shop:web'  # the page", False), ("target: shop:web", "target: billing:api", True),
+                         ("kept_whole: \"a\"", "kept_whole: \"b\"", False), ("target:", "target: null", False)):
+        r = compare("epic", "---\nkind: epic\n%s\n---\n# E\n" % a, "---\nkind: epic\n%s\n---\n# E\n" % b)
+        _check(f"front: {a} to {b}", r["changed"] == (["§target"] if moved_ else []) and not r["added"], str(r))
+
+    def body(r):
+        epic, ard = _epic_chain(r, EPIC.replace("key: PRD-1-01\n", "key: PRD-1-01\ntarget: shop:web\n").replace("### Out", "- Also touches: shop:k8s — its manifest\n\n### Out"))
+        r.write(ard, ARD.replace("upstreams: []\n", web + "  - id: shop:k8s\n    kind: deploy\nupstreams: []\n"))
+        r.commit()
+        folder = os.path.dirname(epic)
+        own, design = folder + "/specification.md", folder + "/design.md"
+        for doc, text, ups in ((epic, r.read(epic), [r.prd, r.spec, ard]), (own, SPEC, [r.prd, ard, epic]), (design, "# D\n", [ard, epic]), (r.spec, SPEC, [r.prd, ard])):
+            r.write(doc, text)
+            stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", ups, []))
+            r.commit()
+        captured = capture(r.root, "main", [ard, epic], [])
+
+        def links():
+            res = check(r.root, "main", [own, design])
+            return [(s["downstream"], s["upstream"], *(s[h] for h in HOWS), s["touches"], s["unsure"]) for s in res["stale"]], res["recommend"]
+        _edit(r, epic, "target: shop:web\n", "")
+        for doc in (own, design):
+            stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", [e["path"] for e in read_record(r.read(doc))[0]["upstreams"]], []))
+        r.commit()
+        first = capture(r.root, "main", [epic], [])
+        _edit(r, epic, "key: PRD-1-01\n", "key: PRD-1-01\ntarget: shop:web\n")
+        _check("front: a first target is no move", links() == ([], None), str(links()))
+        got = [(m["path"], m["added"]) for m in moved(r.root, "main", first, os.path.join(r.root, design))["moved"]]
+        _check("front: save to a run it arrives in", got == [(epic, ["§target"])], str(got))
+        for doc in (own, design):
+            stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", [e["path"] for e in read_record(r.read(doc))[0]["upstreams"]], []))
+        r.commit()
+        _edit(r, ard, "  - id: shop:api\n", "  - id: shop:api\n    paths: [server]\n  - id: ops\n")
+        _check("front: another Epic's component asks nothing", links() == ([], None), str(links()))
+        _edit(r, ard, "paths: [web, ui]", "paths: [web]")
+        what = ([], ["§components/shop:web"], [], ["§components/shop:web"], [])
+        _check("front: its own does, of the Epic and its design", links() == ([(epic, ard, *what), (design, ard, *what)], "stop"), str(links()))
+        got = [(m["path"], m["changed"]) for m in moved(r.root, "main", captured, os.path.join(r.root, design))["moved"]]
+        _check("front: while a design is written too", got == [(ard, ["§components/shop:web"])], str(got))
+        got = moved(r.root, "main", captured, os.path.join(r.root, own))["moved"]
+        _check("front: a specification is asked nothing by it", got == [], json.dumps(got))
+        _edit(r, ard, "id: shop:k8s\n    kind: deploy", "id: shop:k8s\n    kind: deploy\n    paths: [ops/k8s]")
+        _check("front: one it also touches", links()[0][0][3] == ["§components/shop:k8s", "§components/shop:web"], str(links()))
+        _edit(r, epic, "target: shop:web", "target: billing:api")
+        got = [(s[0], s[3]) for s in links()[0] if s[1] == epic]
+        _check("front: an Epic given another component", got == [(own, ["§target"]), (design, ["§target"])], str(links()))
+    _with_repo(body)
+
+    def bare(r):
+        """An ARD of a release before components: gets its first ones; the next change to one of them is a move for whoever read them."""
+        epic, ard = _epic_chain(r, EPIC.replace("key: PRD-1-01\n", "key: PRD-1-01\ntarget: shop:web\n"))
+        ask = lambda: [(s["added"], s["changed"], s["withdrawn"]) for s in check(r.root, "main", [epic])["stale"]]
+        _edit(r, ard, "key: PRD-1\n", "key: PRD-1\n" + web)
+        _check("front: the first components are no move", ask() == [], str(ask()))
+        _edit(r, ard, "one gateway.", "two gateways.")
+        _check("front: and hide no other", ask() == [([], ["[AD#1]"], [])], str(ask()))
+        stamp(r.root, "main", os.path.join(r.root, epic), capture(r.root, "main", [r.prd, r.spec, ard], []))
+        r.commit()
+        _edit(r, ard, "paths: [web, ui]", "paths: [web]")
+        _check("front: a component read before", ask() == [([], ["§components/shop:web"], [])], str(ask()))
+    _with_repo(bare)
+
+    def later(r):
+        """What changes once a first value stands is told of a document older than both, by a log of the upstream alone."""
+        epic, ard = _epic_chain(r)
+        own = os.path.dirname(epic) + "/specification.md"
+        design = os.path.dirname(epic) + "/design.md"
+        _stamped(r, own, SPEC, epic)
+        _stamped(r, design, "# D\n", ard)
+        ask = lambda *more: [(s["downstream"], s["added"], s["changed"]) for s in check(r.root, "main", [own, *more])["stale"]]
+        _edit(r, epic, "key: PRD-1-01\n", "key: PRD-1-01\ntarget: shop:web\n")
+        _edit(r, ard, "key: PRD-1\n", "key: PRD-1\n" + web)
+        _check("front: a first target and first components", ask() == [], str(ask()))
+        _edit(r, ard, "  - id: shop:api\n", "  - id: shop:api\n    paths: [server]\n")
+        _check("front: another Epic's component since", ask() == [], str(ask()))
+        _edit(r, ard, "paths: [web, ui]", "paths: [web]")
+        _check("front: its own since", ask() == [(epic, ["§components/shop:web"], [])], str(ask()))
+        _edit(r, epic, "target: shop:web", "target: shop:api")
+        _check("front: another target since", (own, ["§target"], []) in ask(), str(ask()))
+        _edit(r, epic, "target: shop:api", "target: shop:web")
+        _check("front: and the first again", [d for d, *_ in ask()] == [epic], str(ask()))
+        logs, real = [], globals()["_git"]
+        globals()["_git"] = lambda specs, *a, **k: (logs.append(a[-1]) if a[0] == "log" and "--raw" in a else None, real(specs, *a, **k))[1]
+        try:
+            told = ask(design)
+        finally:
+            globals()["_git"] = real
+        _check("front: one log of the file for all built on it", len(told) == 2 and len([p for p in logs if p.endswith("ard.md")]) == 1, str(logs) + str(told))
+    _with_repo(later)
+
+
+def test_published_changes_no_item():
+    """A person sets it once the ids are contracts (specification-format, Header), and changes no requirement by it."""
+    r = compare("specification", SPEC, SPEC.replace("- **Published**: no", "- **Published**: yes"))
+    _check("published", not any(r.values()), str(r))
+
+
+def test_a_marker_in_a_requirement_s_own_words():
+    """Only a specification marks an item superseded or withdrawn on its own opening line; anywhere else the words are the item's, and
+    a marked id that opens a second line is no crash."""
+    for kind, line, new in (("prd", "- [AC#1] A consent reads Given — Withdrawn — Expired.", "- [AC#1] A consent reads Given — Withdrawn — Lapsed."),
+                            ("inventory", "| [BR#1] | Closed — Superseded by the new form | p. 1 |", "| [BR#1] | Closed — Superseded by the old form | p. 1 |")):
+        r = compare(kind, line + "\n", new + "\n")
+        _check(f"marker: {kind}", r["changed"] == [line.split()[1]], str(r))
+    twice = "# P\n\n## A\n\n### [US#2]: Pay — Withdrawn\n\n## C\n\n- [US#2] again\n  more\n"
+    r = compare("prd", "# P\n\n## A\n\n### [US#2]: Pay\n", twice)
+    _check("marker: an id that opens two lines", r["changed"] == ["[US#2]"], str(r))
+    twice = SPEC.replace("### [U02]: Pay by invoice", "### [U02]: Pay by invoice — Withdrawn 2026-11-03: gone") + "\n### [U02]: Pay by invoice\n\nAgain.\n"
+    r = compare("specification", SPEC, twice)
+    _check("marker: and in a specification", r["withdrawn"] == ["[U02]"] and not r["changed"], str(r))
+
+
+def test_a_cwe_link_is_no_part_of_a_decision():
+    """ard-format, Architecture governance: adding the link to a decision's Prevents is no change to it."""
+    base = "# A\n\n## Architecture decisions\n\n### [AD#1]: Bind\n\n**Prevents:** injected SQL.\n**Rule:** bind it, [as OWASP says](https://owasp.org/x).\n"
+    one, two = ("[CWE-%d](https://cwe.mitre.org/data/definitions/%d.html)" % (n, n) for n in (89, 564))
+    for new in (f"injected SQL ({one}).", f"injected SQL — {one}.", f"injected SQL, {one} and {two}.", f"injected SQL ({one}, {two}).", f"{one} — injected SQL.", f"injected SQL {one}.", f"injected SQL (see {one}).", f"injected SQL, cf. {one}."):
+        text = base.replace("injected SQL.", new)
+        for a, b in ((base, text), (text, base)):
+            r = compare("ard", a, b)
+            _check(f"cwe: {new}", not any(r.values()), str((r, items("ard", text))))
+    for new in (f"injected SQL and drift ({one}).", "injected SQL (CWE-89)."):
+        r = compare("ard", base, base.replace("injected SQL.", new))
+        _check(f"cwe: {new} is a change", r["changed"] == ["[AD#1]"], str(r))
+    r = compare("ard", base, base.replace("owasp.org/x", "owasp.org/y"))
+    _check("cwe: another link is the decision's", r["changed"] == ["[AD#1]"], str(r))
+
+
+def test_an_epic_s_checklist_is_its_text():
+    """A criterion people write as a checklist line counts, and its tick does not; a question or a known weakness is a note."""
+    epic = "---\nkind: epic\n---\n# E\n\n## Acceptance criteria\n- [ ] Given a cart, when it is paid, then it is empty.\n\n## Covers\n- [US#1]\n"
+    for old, new, want in (("then it is empty.", "then it is kept.", ["§Acceptance criteria"]), ("- [ ] Given", "- [x] Given", []), ("- [ ] Given", "- Given", []),
+                           ("## Covers", "- [ ] Known weakness: CWE-89 — see the register\n\n## Covers", []), ("## Covers", "## Open questions\n\n- [ ] Which cart?\n\n## Covers", [])):
+        r = compare("epic", epic, epic.replace(old, new))
+        _check(f"checklist: {new!r}", r["changed"] == want and not r["added"] and not r["withdrawn"], str(r))
+
+
+def test_a_write_cut_short_leaves_the_document():
+    """A stamp is one step: cut short, the document is as it was, and nothing is left beside it; whole, its mode is kept."""
+    def body(r):
+        r.chain()
+        doc = os.path.join(r.root, r.spec)
+        os.chmod(doc, 0o640)
+        before, names, real = _see(doc), sorted(os.listdir(os.path.dirname(doc))), os.replace
+
+        def cut_short(src, dst):
+            raise KeyboardInterrupt
+        os.replace = cut_short
+        try:
+            stamp(r.root, "main", doc, [])
+            _check("a write cut short is passed on", False)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            os.replace = real
+        _check("a write cut short", (_see(doc), sorted(os.listdir(os.path.dirname(doc)))) == (before, names), str(os.listdir(os.path.dirname(doc))))
+        stamp(r.root, "main", doc, [])
+        _check("a whole one", "upstreams: []" in _see(doc) and os.stat(doc).st_mode & 0o777 == 0o640, oct(os.stat(doc).st_mode))
+    _with_repo(body)
+
+
 def test_missing_only_has_no_stale_highest():
     def body(r):
         r.write(r.prd, PRD)
@@ -2817,8 +3697,8 @@ def test_accept_after_at_field():
         text = r.read(rel)
         _check("earlier text unchanged", text.startswith(IMPL + at), text)
         _check("accepted after at:", text[len(IMPL):] == at + f"  accepted:\n    - path: {r.prd}\n      blob: {'c' * 40}\n", text)
-        got = _accepted_of_text(doc, _see(doc))
-        _check("read back past at:", got == [{"path": r.prd, "blob": "c" * 40}], json.dumps(got))
+        got = _accepted_runs(doc, _see(doc))
+        _check("read back past at:", got == [[{"path": r.prd, "blob": "c" * 40}]], json.dumps(got))
     _with_repo(body)
 
 
@@ -3549,7 +4429,8 @@ def test_epics_own_upstreams_cannot_be_told():
 
 def test_accepted_from_covers_only_what_it_was_built_on():
     """An acceptance a document records is about the chain above that document: a specification rebuilt past a stale Epic
-    says nothing of a design built on the old decision. A record of acceptances alone (_conformance.md) covers all."""
+    says nothing of a design built on the old decision. A record of acceptances alone (_conformance.md) is about the unit's
+    specification and design, and the chain above those."""
     def body(r):
         epic, ard = _epic_chain(r)
         folder = os.path.dirname(epic)
@@ -3564,12 +4445,313 @@ def test_accepted_from_covers_only_what_it_was_built_on():
         r.commit()
         res = check(r.root, "main", [own, design], accepted_from=[os.path.join(r.root, own), os.path.join(r.root, design)])
         _check("the Epic's link is accepted, the design's asked",
-               [a["downstream"] for a in res["accepted"]] == [epic] and [x["downstream"] for x in res["stale"]] == [design],
+               [a["downstream"] for a in res["accepted"] if not a.get("arrived")] == [epic] and [x["downstream"] for x in res["stale"]] == [design],
                json.dumps(res))
         r.write(f"{folder}/_conformance.md", "---\nkind: conformance\n---\n# C\n")
         accept(r.root, os.path.join(r.root, folder, "_conformance.md"), check(r.root, "main", [design]))
         res = check(r.root, "main", [own, design], accepted_from=[os.path.join(r.root, folder, "_conformance.md")])
         _check("a record of acceptances alone", res["stale"] == [], json.dumps(res))
+    _with_repo(body)
+
+
+def _unit(r, with_ard=True):
+    """An Epic's unit under PRD2, each document stamped against what its command reads: (the unit's folder, the PRD folder's
+    ard.md, a function of the documents that asks as a command of the unit does)."""
+    folder, ard = f"{r.dir}/EPIC-PRD-1-01-cards", f"{r.dir}/ard.md"
+    r.write(r.prd, PRD2)
+    r.commit()
+    above = [ard] if with_ard else []
+    if with_ard:
+        _stamped(r, ard, ARD, r.prd)
+    _stamped(r, folder + "/epic.md", _epic2("- [US#1], [AC#1], [AC#2]"), r.prd, *above)
+    _stamped(r, folder + "/specification.md", SPEC, r.prd, folder + "/epic.md", *above)
+    _stamped(r, folder + "/design.md", "# D\n\n## Approach\n\nCards.\n", folder + "/specification.md", folder + "/epic.md", *above)
+
+    def ask(docs, giver, how="accepted_from"):
+        there = os.path.join(r.root, giver)
+        return check(r.root, "main", docs, **({"output": there} if how == "output" else {"accepted_from": [there]}))
+    return folder, ard, ask
+
+
+def _asked(res):
+    """(the links a check asks about, as (downstream, upstream); the documents it names as come after, likewise)."""
+    return sorted((s["downstream"], s["upstream"]) for s in res["stale"]), sorted((a["downstream"], a["upstream"]) for a in res["arrived"])
+
+
+def test_an_answer_kept_beside_a_unit_s_documents():
+    """An answer in implementation.md or _conformance.md, which record nothing they were built on, speaks for the unit's
+    specification and design and for what those two were built on: a document that is not among them is asked about, once."""
+    for name, text in (("implementation.md", "# I\n\n## 2026-01-01 \u2014 /implement\n- repo:    a\n"), ("_conformance.md", "---\nkind: x\n---\n")):
+        def late(r):
+            folder, ard, ask = _unit(r, with_ard=False)
+            spec, design, epic, giver = (f"{folder}/{n}" for n in ("specification.md", "design.md", "epic.md", name))
+            _stamped(r, ard, ARD, r.prd)
+            _edit(r, r.prd, "shows the reason", "shows why")
+            r.write(giver, text)
+            res = check(r.root, "main", [spec, design], output=os.path.join(r.root, giver))
+            _check(f"answer in {name}: asked", _asked(res) == ([(epic, r.prd), (spec, r.prd)], [(design, ard), (spec, ard)]), json.dumps(res))
+            accept(r.root, os.path.join(r.root, giver), res)
+            r.commit()
+            for how in ("output", "accepted_from"):
+                _check(f"answer in {name}: holds, {how}", _asked(ask([spec, design], giver, how)) == ([], []), json.dumps(ask([spec, design], giver, how)))
+            res = ask([spec, design, ard], giver)
+            _check(f"answer in {name}: a late ARD behind its PRD", _asked(res) == ([(ard, r.prd)], []), json.dumps(res))
+            r.write(design, r.read(design) + "\nMore.\n")
+            stamp(r.root, "main", os.path.join(r.root, design), capture(r.root, "main", [spec, epic, ard], []))
+            accept(r.root, os.path.join(r.root, design), res)
+            r.commit()
+            _check(f"answer in {name}: and once", _asked(ask([spec, design, ard], giver)) == ([], []), json.dumps(ask([spec, design, ard], giver)))
+        _with_repo(late)
+
+    def whole(r):
+        """What a PRD's own _conformance.md accepted of an Epic holds for its next run, until that Epic's document is built on others."""
+        folder, ard, ask = _unit(r)
+        spec, giver = folder + "/specification.md", f"{r.dir}/_conformance.md"
+        _edit(r, r.prd, "shows the reason", "shows why")
+        r.write(giver, "---\nkind: x\n---\n")
+        accept(r.root, os.path.join(r.root, giver), check(r.root, "main", [spec]))
+        _check("answer of a PRD's run: before it lands", _asked(ask([spec], giver, "output")) == ([], []), json.dumps(ask([spec], giver, "output")))
+        r.commit()
+        _check("answer of a PRD's run: holds for its next", _asked(ask([spec], giver, "output")) == ([], []), json.dumps(ask([spec], giver, "output")))
+        _check("answer of a PRD's run: and for no other", _asked(ask([spec], giver))[0] != [], json.dumps(ask([spec], giver)))
+        _edit(r, spec, "- **Open questions**: 0", "- **Open questions**: 1")
+        _check("answer of a PRD's run: a document edited since", _asked(ask([spec], giver, "output")) == ([], []), json.dumps(ask([spec], giver, "output")))
+        area = f"{r.dir}/ard-web.md"
+        r.write(area, ARD.replace("[AD#", "[AD#3"))
+        stamp(r.root, "main", os.path.join(r.root, area), [{"path": r.prd, "blob": r.run("rev-parse", "main~3:" + r.prd)}])
+        r.commit()
+        _check("answer of a PRD's run: a document that came since", (area, r.prd) in _asked(ask([spec, area], giver, "output"))[0], json.dumps(ask([spec, area], giver, "output")))
+    _with_repo(whole)
+
+
+def test_an_answer_in_an_epic_or_an_ard():
+    """An answer /product-workflows:epics or /product-workflows:create-ard took stands in epic.md or in an ARD file, and holds for
+    the unit's other commands: the same link is asked about once, one of a document that was not among its inputs, or that moved
+    again, is asked about."""
+    def epic(r):
+        folder, ard, ask = _unit(r)
+        doc, spec = folder + "/epic.md", folder + "/specification.md"
+        _edit(r, r.prd, "shows the reason", "shows why")
+        res = check(r.root, "main", [r.prd, ard], output=os.path.join(r.root, doc))
+        _check("answer in epic.md: asked", _asked(res)[0] == [(ard, r.prd)], json.dumps(res))
+        stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", [r.prd, ard], []))
+        accept(r.root, os.path.join(r.root, doc), res)
+        r.commit()
+        docs = [r.prd, ard, doc]
+        _check("answer in epic.md: asked again where it is not passed", _asked(check(r.root, "main", docs))[0] == [(ard, r.prd)])
+        _check("answer in epic.md: and not where it is", _asked(ask(docs, doc))[0] == [], json.dumps(ask(docs, doc)))
+        _check("answer in epic.md: nothing of the specification", _asked(ask([spec], doc))[0] == [(spec, r.prd)], json.dumps(ask([spec], doc)))
+        _edit(r, r.prd, "shows why", "shows the cause")
+        _check("answer in epic.md: another change since", {(ard, r.prd), (doc, r.prd)} == set(_asked(ask(docs, doc))[0]), json.dumps(ask(docs, doc)))
+    _with_repo(epic)
+
+    def own_ard(r):
+        folder, ard, ask = _unit(r)
+        doc, own = folder + "/epic.md", folder + "/ard.md"
+        _stamped(r, r.spec, SPEC2, r.prd)
+        _edit(r, r.prd, "shows the reason", "shows why")
+        res = check(r.root, "main", [r.prd, doc, ard])
+        _check("answer in an ARD: asked", _asked(res)[0] == sorted([(doc, r.prd), (ard, r.prd)]), json.dumps(res))
+        r.write(own, ARD.replace("[AD#", "[AD#4"))
+        stamp(r.root, "main", os.path.join(r.root, own), capture(r.root, "main", [r.prd, doc, ard], []))
+        accept(r.root, os.path.join(r.root, own), res)
+        r.commit()
+        _check("answer in an ARD: holds for what it was built on", _asked(ask([r.prd, doc, ard, own], own))[0] == [], json.dumps(ask([r.prd, doc, ard, own], own)))
+        _check("answer in an ARD: and for nothing else", _asked(ask([r.prd, ard, r.spec], own))[0] == [(r.spec, r.prd)], json.dumps(ask([r.prd, ard, r.spec], own)))
+    _with_repo(own_ard)
+
+
+def test_an_answer_in_the_document_a_run_rewrites():
+    """A document that records what it was built on speaks for that alone also in the run that rewrites it: one that landed while
+    its answer waited in a pull request, or was still on its branch, was met by no run and is asked about, once."""
+    def body(r, name, landed):
+        folder, ard, _ = _unit(r)
+        doc, own, epic = (f"{folder}/{n}" for n in (name, "ard.md", "epic.md"))
+        older = capture(r.root, "main", [r.prd, ard, epic], [])
+        docs = [r.prd, ard, epic] if name == "specification.md" else [folder + "/specification.md", ard]
+        _edit(r, r.prd, "shows the reason", "shows why")
+        there = os.path.join(r.root, doc)
+
+        def go_on():
+            res = check(r.root, "main", docs, output=there)
+            stamp(r.root, "main", there, capture(r.root, "main", docs + [epic] * (epic not in docs), []))
+            accept(r.root, there, res)
+            if r.run("status", "--porcelain"):
+                r.commit()
+            return _asked(res)
+        r.run("switch", "-q", "-c", "waits")
+        first = go_on()
+        r.run("switch", "-q", "main")
+        r.write(own, ARD.replace("[AD#", "[AD#4"))
+        stamp(r.root, "main", os.path.join(r.root, own), older)
+        r.commit()
+        if landed:
+            r.run("merge", "-q", "--no-ff", "-m", "m", "waits")
+        else:
+            r.run("switch", "-q", "waits")
+        docs.append(own)
+        res = go_on()
+        what = f"answer in its own {name}, {'landed' if landed else 'on its branch'}"
+        _check(what + ": asked first", (ard, r.prd) in first[0], str(first))
+        _check(what + ": an ARD that landed meanwhile", res == ([(own, r.prd)], [(folder + "/specification.md", own)] if name == "design.md" else []), str(res))
+        _check(what + ": and once", go_on() == ([], []))
+    for name in ("specification.md", "design.md"):
+        for landed in (True, False):
+            _with_repo(lambda r: body(r, name, landed))
+
+
+def test_an_answer_of_a_register_and_a_conformance_record():
+    """The register, as /product-workflows:brd-reconcile creates it, records no upstreams: its answer is about the grounding its run
+    named. A _conformance.md's is about the prd.md or the epic.md its run named too, recorded by no specification."""
+    def register(r):
+        inv, ground, reg = (f"{r.dir}/{n}" for n in ("brd/brd-inventory.md", "grounding/code-grounding.md", "decisions.md"))
+        os.makedirs(os.path.join(r.root, r.dir, "brd"))
+        r.write(inv, "| [BR#1] | one |\n")
+        r.commit()
+        _stamped(r, ground, "- id: [CG#1]\n  claim: a\n", inv)
+        _edit(r, inv, "one", "two")
+        res = check(r.root, "main", [ground])
+        r.write(reg, "- id: [CD#1]\n  chosen: A\n")
+        accept(r.root, os.path.join(r.root, reg), res)
+        r.write(r.prd, PRD)
+        r.commit()
+        ask = lambda *givers: _asked(check(r.root, "main", [r.prd, ground], accepted_from=[os.path.join(r.root, g) for g in givers]))[0]
+        _check("answer in a register with no record", (ask(), ask(reg)) == ([(ground, inv)], []), str(ask(reg)))
+    _with_repo(register)
+
+    def conformance(r, name):
+        folder, ard, _ = _unit(r)
+        folder, doc = (r.dir, r.prd) if name == "prd.md" else (folder, folder + "/epic.md")
+        spec, giver = folder + "/specification.md", os.path.join(r.root, folder, "_conformance.md")
+        for d, text in ((doc, r.read(doc)), (spec, SPEC)):
+            r.write(d, re.sub(r"(?m)^upstreams:.*\n(?:  .*\n)*", "", text, count=1))
+        r.write(os.path.relpath(giver, r.root), "---\nkind: x\n---\n")
+        r.run("rm", "-q", "-f", "--ignore-unmatch", folder + "/design.md")
+        r.commit()
+        accept(r.root, giver, check(r.root, "main", [doc, spec]))
+        r.commit()
+        ask = lambda **kw: [m["doc"] for m in check(r.root, "main", [doc, ard], **kw)["missing"]]
+        _check(f"answer in _conformance.md: {name} with no record", (ask(), ask(accepted_from=[giver])) == ([doc], []), str(ask(accepted_from=[giver])))
+    for name in ("prd.md", "epic.md"):
+        _with_repo(lambda r: conformance(r, name))
+
+
+def test_an_answer_speaks_for_what_its_run_looked_at():
+    """A PRD's own design is named to /dev-workflows:conformance only where the PRD's threat model stands, and an Epic's epic.md or
+    a threat model to /dev-workflows:design never: what the answer's run was not shown is asked about by the next command, once."""
+    def own_design(r, case):
+        r.write(r.prd, PRD2)
+        r.commit()
+        ard, epic, giver = (f"{r.dir}/{n}" for n in ("ard.md", "EPIC-PRD-1-01-cards/epic.md", "_conformance.md"))
+        _stamped(r, ard, ARD, r.prd)
+        _stamped(r, r.spec, SPEC, r.prd, ard)
+        _stamped(r, epic, _epic2("- [US#1], [AC#1]"), r.prd, ard, r.spec)
+        if case == "a threat model":
+            _stamped(r, f"{r.dir}/threat-model.md", "---\nkind: threat-model\nkey: PRD-1\n---\n# T\n", ard)
+        _stamped(r, r.design, "# D\n\n## Approach\n\nCards.\n", r.spec, ard)
+        if case == "an older specification":
+            _edit(r, r.spec, "Card accepted", "A card is accepted")
+        else:
+            _edit(r, ard, "one gateway.", "two gateways.")
+        up = r.spec if case == "an older specification" else ard
+        r.write(giver, "---\nkind: x\n---\n")
+        there = os.path.join(r.root, giver)
+        res = check(r.root, "main", [r.prd, r.spec, epic] + [r.design] * (case == "a threat model"), output=there)
+        accept(r.root, there, res)
+        r.commit()
+        _check(f"a PRD's design, {case}: the check record's run", up in {u for _, u in _asked(res)[0]} and ((r.design, up) in _asked(res)[0]) == (case == "a threat model"), str(_asked(res)))
+        got = _asked(check(r.root, "main", [r.spec, r.design], accepted_from=[there]))[0]
+        _check(f"a PRD's design, {case}: the next command", [x for x in got if x[0] == r.design] == ([] if case == "a threat model" else [(r.design, up)]) and not [x for x in got if x[0] == r.spec], str(got))
+    for case in ("no threat model", "an older specification", "a threat model"):
+        _with_repo(lambda r: own_design(r, case))
+
+    def epic(r):
+        """A specification of an early release records nothing, so no check of the design's run reaches the Epic."""
+        folder, ard, ask = _unit(r)
+        doc, spec, design = (f"{folder}/{n}" for n in ("epic.md", "specification.md", "design.md"))
+        r.write(spec, SPEC)
+        r.commit()
+        _edit(r, r.prd, "shows the reason", "shows why")
+        res = check(r.root, "main", [spec, ard], output=os.path.join(r.root, design))
+        accept(r.root, os.path.join(r.root, design), res)
+        r.commit()
+        _check("a design's epic.md: its run", _asked(res)[0] == [(ard, r.prd)] and [m["doc"] for m in res["missing"]] == [spec], json.dumps(res))
+        _check("a design's epic.md: the next command", _asked(ask([doc, spec, design], design))[0] == [(doc, r.prd)], str(_asked(ask([doc, spec, design], design))))
+        _stamped(r, spec, SPEC, r.prd, doc, ard)
+        _edit(r, r.prd, "shows why", "shows the cause")
+        accept(r.root, os.path.join(r.root, design), check(r.root, "main", [spec, ard]))
+        r.commit()
+        _check("a design's epic.md: one its specification was built on", (doc, r.prd) not in _asked(ask([doc, spec, design], design))[0], str(_asked(ask([doc, spec, design], design))))
+    _with_repo(epic)
+
+    def threats(r):
+        folder, ard, ask = _unit(r)
+        model, spec, design, giver = (f"{folder}/{n}" for n in ("threat-model.md", "specification.md", "design.md", "implementation.md"))
+        _stamped(r, model, "---\nkind: threat-model\nkey: PRD-1-01\n---\n# T\n", ard)
+        _stamped(r, design, r.read(design), spec, folder + "/epic.md", ard, model)
+        _edit(r, ard, "one gateway.", "two gateways.")
+        res = check(r.root, "main", [spec, ard], output=os.path.join(r.root, design))
+        stamp(r.root, "main", os.path.join(r.root, design), capture(r.root, "main", [spec, folder + "/epic.md", ard, model], []))
+        accept(r.root, os.path.join(r.root, design), res)
+        r.commit()
+        got = ask([spec, design], design)
+        _check("a design's threat model: the next command", (model, ard) not in _asked(res)[0] and _asked(got)[0] == [(model, ard)], str(_asked(got)))
+        r.write(giver, "# I\n\n## 2026-01-01 \u2014 /implement\n- repo:    a\n")
+        accept(r.root, os.path.join(r.root, giver), got)
+        r.commit()
+        _check("a design's threat model: once", _asked(ask([spec, design], giver))[0] == [], str(_asked(ask([spec, design], giver))))
+    _with_repo(threats)
+
+
+def test_an_answer_in_a_prd():
+    """What /product-workflows:create-prd went on past stands in prd.md and holds for the PRD's own later documents, for what the PRD
+    was built on alone: a source that changed again is asked about, and so is another slice's document behind the same source."""
+    def slices(r):
+        inv = "specifications/BRD-7-shop/brd/brd-inventory.md"
+        os.makedirs(os.path.join(r.root, os.path.dirname(inv)))
+        r.write(inv, "| [BR#1] | one |\n")
+        r.commit()
+        made = []
+        for n, area in (("1", "pay"), ("2", "ship")):
+            d = f"specifications/BRD-7-shop/PRD-7-0{n}-{area}"
+            reg, ground, prd = (f"{d}/{x}" for x in ("decisions.md", "grounding/code-grounding.md", "prd.md"))
+            _stamped(r, ground, "- id: [CG#1]\n  altitude: product\n  claim: a\n- id: [CG#2]\n  altitude: product\n  claim: a\n", inv)
+            _stamped(r, reg, "- id: [CD#1]\n  altitude: product\n  chosen: A\n", ground, inv)
+            made.append((reg, ground, prd))
+        first = capture(r.root, "main", [inv], [])
+        _edit(r, inv, "one", "two")
+        return inv, first, made
+
+    def create(r, reg, prd):
+        """As /product-workflows:create-prd, *Proceed*: what it asked about."""
+        res = check(r.root, "main", [reg])
+        r.write(prd, PRD)
+        stamp(r.root, "main", os.path.join(r.root, prd), capture(r.root, "main", [reg], []))
+        accept(r.root, os.path.join(r.root, prd), res)
+        r.commit()
+        return _asked(res)[0]
+
+    def body(r):
+        inv, first, ((reg, ground, prd), (reg2, ground2, prd2)) = slices(r)
+        ard = os.path.dirname(prd) + "/ard.md"
+        ask = lambda docs, *givers: check(r.root, "main", docs, accepted_from=[os.path.join(r.root, g) for g in givers])
+        links = sorted([(ground, inv), (reg, inv)])
+        _check("answer in a PRD: asked", create(r, reg, prd) == links)
+        _check("answer in a PRD: asked again where it is not passed", _asked(ask([prd, reg]))[0] == links)
+        _check("answer in a PRD: and not where it is", _asked(ask([prd, reg], prd)) == ([], []), json.dumps(ask([prd, reg], prd)))
+        others = sorted([(ground2, inv), (reg2, inv)])
+        _check("answer in a PRD: nothing of another slice", _asked(ask([reg2], prd))[0] == others and create(r, reg2, prd2) == others, json.dumps(ask([reg2], prd)))
+        r.write(ard, ARD)
+        stamp(r.root, "main", os.path.join(r.root, ard), first + capture(r.root, "main", [prd], []))
+        r.commit()
+        _check("answer in a PRD: nor of an ARD it was not built on", _asked(ask([prd, reg, ard], prd))[0] == [(ard, inv)], json.dumps(ask([prd, reg, ard], prd)))
+        _edit(r, ground, "[CG#2]\n  altitude: product\n  claim: a", "[CG#2]\n  altitude: product\n  claim: b")
+        res = ask([prd, reg], prd)
+        _check("answer in a PRD: a source it did not answer for", [(s["downstream"], s["upstream"], s["changed"]) for s in res["stale"]] == [(reg, ground, ["[CG#2]"])], json.dumps(res["stale"]))
+        _edit(r, inv, "two", "three")
+        res = ask([prd, reg], prd)
+        _check("answer in a PRD: its source changed again", {(ground, inv), (reg, inv), (reg, ground)} == set(_asked(res)[0])
+               and all(s["accepted_copy"] for s in res["stale"] if s["upstream"] == inv), json.dumps(res["stale"]))
     _with_repo(body)
 
 
@@ -3660,7 +4842,7 @@ def test_the_newest_of_several_acceptances():
         docs = [f"{folder}/specification.md", f"{folder}/design.md"]
         for n, doc in enumerate(docs):
             r.write(doc, "---\nkind: x\n---\n# X\n")
-            stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", [epic], []))
+            stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", [*docs[:n], epic], []))
             _edit(r, r.prd, "within one minute" if not n else "within 2 minutes", f"within {n + 2} minutes")
             accept(r.root, os.path.join(r.root, doc), check(r.root, "main", [epic]))
             r.commit()
@@ -3741,6 +4923,608 @@ def test_the_order_in_which_copies_stood_on_the_default_branch():
     for way in ways:
         _check(f"{way}: accepted, then outrun", world(way, True) == (["[AC#1]", "[AC#3]"], "stop", False), str(world(way, True)))
         _check(f"{way}: accepted after the Epic was revised", world(way, False) == (["[AC#1]"], "proceed", True), str(world(way, False)))
+
+
+def _stamped(r, doc, text, *ups):
+    """doc written with this text, stamped against ups as main holds them, and committed."""
+    os.makedirs(os.path.dirname(os.path.join(r.root, doc)), exist_ok=True)
+    r.write(doc, text)
+    stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", list(ups), []))
+    r.commit()
+
+
+def test_an_acceptance_speaks_for_the_epic_as_it_then_read():
+    """An acceptance answers for the Epic it was given for while that Epic holds what it then held: an item that moved before
+    it, and that the Epic takes only afterwards, is asked about, alone and once. Whichever document holds the acceptance, and
+    whichever release wrote it: a record that does not name the Epic is read by the copy the document was built on, or by the
+    one that stood beside it where it landed."""
+    STORY = ("## Acceptance Criteria\n", "### [US#3]: Pay by gift card\n\nAs a buyer, I pay by gift card.\n\n## Acceptance Criteria\n\n**For [US#3] — Gift card**\n\n- [AC#9] A card is taken once.\n\n")
+    COVERS, MORE, LESS = "- [US#2], [AC#3], [AC#4]", "- [US#2], [AC#3], [AC#4]\n- [US#3]", "- [US#2], [AC#3]"
+
+    def world(name, how, old):
+        def body(r):
+            folder = f"{r.dir}/EPIC-PRD-1-01-payments"
+            epic, ard, giver = f"{folder}/epic.md", f"{r.dir}/ard.md", f"{folder}/{name}"
+            here = {d: os.path.join(r.root, d) for d in (epic, giver)}
+            r.write(r.prd, PRD2)
+            r.commit()
+            _stamped(r, ard, ARD, r.prd)
+            if name != "epic.md" or how != "drafted":
+                _stamped(r, epic, _epic2(COVERS), r.prd, ard)
+            _edit(r, r.prd, *STORY)
+
+            def ask():
+                kw = {"output": here[giver]} if name in ("epic.md", "implementation.md", "_conformance.md") else {"accepted_from": [here[giver]]}
+                return check(r.root, "main", [r.prd, ard] if name == "epic.md" else [epic, ard], **kw)
+
+            def go_on(res):
+                """The run writes its document past what the check found, by this release or by the one before it."""
+                if not os.path.exists(here[epic]):  # a run on the PRD drafts it, and read no Epic
+                    res = dict(res, epics=[])
+                if old:
+                    res = {k: v for k, v in res.items() if k != "epics"}
+                if name == "implementation.md":
+                    r.write(giver, (r.read(giver) if os.path.exists(here[giver]) else "# Implementation\n") + "\n## 2026-01-01 — /implement\n- repo:    orders\n  commit:  a3f91c2\n  pushed:  true\n")
+                elif name == "_conformance.md":
+                    r.write(giver, "---\nkind: conformance\n---\n# C\n")
+                else:
+                    if not os.path.exists(here[giver]):
+                        os.makedirs(os.path.join(r.root, folder), exist_ok=True)
+                        r.write(giver, _epic2(COVERS) if name == "epic.md" else "---\nkind: x\n---\n# X\n")
+                    stamp(r.root, "main", here[giver], capture(r.root, "main", [r.prd, ard] + ([epic] if name != "epic.md" else []), []))
+                accept(r.root, here[giver], res)
+                r.commit()
+            asked = [(s["downstream"], s["touches"], s["unsure"], s["taken"]) for s in ask()["stale"] if s["upstream"] == r.prd]
+            _check(f"for its Epic: {name} {how}: asked first", asked and all(not t and not u and not k for _, t, u, k in asked), str(asked))
+            go_on(ask())
+            _check(f"for its Epic: {name} {how}: accepted", ask()["stale"] == [], json.dumps(ask()))
+            _edit(r, epic, "# [[PRD-1-01]]: Payments", "# [[PRD-1-01]]: Payments, reworded")
+            _check(f"for its Epic: {name} {how}: an edit that takes nothing", ask()["stale"] == [], json.dumps(ask()))
+            _edit(r, epic, COVERS, LESS)
+            _check(f"for its Epic: {name} {how}: an Epic that takes less", ask()["stale"] == [], json.dumps(ask()))
+            _edit(r, epic, LESS, MORE)
+            res = ask()
+            asked = [s for s in res["stale"] if s["upstream"] == r.prd]
+            _check(f"for its Epic: {name} {how}: an Epic that takes it since", asked and res["recommend"] == "stop" and all(
+                (s["added"], s["changed"], s["taken"]) == (["[AC#9]", "[US#3]"], [], ["[AC#9]", "[US#3]"]) and "[US#3]" in s["touches"]
+                and s["accepted_copy"]["blob"] == s["current"]["blob"] for s in asked), json.dumps(asked))
+            go_on(res)
+            _check(f"for its Epic: {name} {how}: accepted again, and settled", ask()["stale"] == [], json.dumps(ask()))
+            _edit(r, r.prd, "A card is taken once.", "A card is taken twice.")
+            res = ask()
+            _check(f"for its Epic: {name} {how}: a later move of it alone", [(s["added"], s["changed"], s["taken"]) for s in res["stale"] if s["upstream"] == r.prd][:1] == [(["[AC#9]"], [], [])], json.dumps(res["stale"]))
+        _with_repo(body)
+    for name in ("epic.md", "specification.md", "implementation.md"):
+        world(name, "refined", False)
+    world("specification.md", "refined", True)  # an earlier release's second acceptance leaves no trace in the other two
+    world("epic.md", "drafted", False)
+
+
+def test_an_acceptance_of_an_earlier_release():
+    """A record with no word of the Epic: silent where the Epic stands, and where it took nothing that moved; asked about what the
+    Epic took since the acceptance landed; and silent where the acceptance stands in this checkout alone."""
+    for name in ("implementation.md", "_conformance.md", "epic.md"):
+        def body(r):
+            folder = f"{r.dir}/EPIC-PRD-1-01-payments"
+            epic, ard, giver = f"{folder}/epic.md", f"{r.dir}/ard.md", f"{folder}/{name}"
+            r.write(r.prd, PRD2)
+            r.commit()
+            _stamped(r, ard, ARD, r.prd)
+            _stamped(r, epic, _epic2("- [US#1], [AC#1]"), r.prd, ard)
+            _edit(r, r.prd, "within one minute", "within two minutes")
+            res = {k: v for k, v in check(r.root, "main", [ard]).items() if k != "epics"}
+            if name == "implementation.md":
+                r.write(giver, "# I\n\n## 2026-01-01 — /implement\n- repo:    a\n")
+            elif name != "epic.md":
+                r.write(giver, "---\nkind: x\n---\n")
+            accept(r.root, os.path.join(r.root, giver), res)
+            asked = lambda: [(s["changed"], s["taken"]) for s in check(r.root, "main", [ard], output=os.path.join(r.root, giver))["stale"]]
+            if name != "epic.md":
+                was = r.read(epic)
+                r.write(epic, was.replace("- [US#1], [AC#1]", "- [US#1], [AC#1], [AC#3]"))
+                r.run("add", epic)
+                r.run("commit", "-q", "-m", "c")
+                _check(f"earlier release: {name}, not landed", asked() == [], str(asked()))
+                r.write(epic, was)
+            r.commit()
+            _check(f"earlier release: {name}", asked() == [], str(asked()))
+            _edit(r, epic, "- [US#1], [AC#1]", "- [US#1], [AC#1], [AC#2]")
+            _check(f"earlier release: {name}, an item that never moved", asked() == [], str(asked()))
+            _edit(r, epic, "[AC#2]", "[AC#3]")
+        _with_repo(body)
+
+        def later(r):
+            body(r)
+            folder = f"{r.dir}/EPIC-PRD-1-01-payments"
+            res = check(r.root, "main", [f"{folder}/epic.md"] if name != "epic.md" else [f"{r.dir}/ard.md"], output=os.path.join(r.root, folder, name))
+            got = [(s["changed"], s["taken"]) for s in res["stale"] if s["downstream"].endswith("ard.md")]
+            _check(f"earlier release: {name}, one that did", got == [(["[AC#3]"], ["[AC#3]"])], json.dumps(res["stale"]))
+        _with_repo(later)
+
+
+def test_a_renamed_folder_is_found_by_its_key():
+    """A recorded path whose folder was renamed, moved, or stands in one renamed, is read where the one folder that asserts its key
+    stands now: a note asks nothing, a change is listed, an acceptance under the old path holds, and a stamp writes the new
+    one. The name alone settles nothing: no folder that asserts another key, or two that assert one, is taken."""
+    def body(r):
+        epic, ard = _epic_chain(r)
+        folder = os.path.dirname(epic)
+        own, ground = folder + "/specification.md", f"{r.dir}/grounding/code-grounding.md"
+        _stamped(r, ground, "- id: [CG#1]\n  altitude: implementation\n  claim: a\n", r.prd)
+        _stamped(r, own, SPEC, r.prd, epic, ard, ground)
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        accept(r.root, os.path.join(r.root, own), check(r.root, "main", [epic]))
+        r.commit()
+        before = check(r.root, "main", [own], accepted_from=[os.path.join(r.root, own)])
+        r.run("mv", folder, f"{r.dir}/EPIC-PRD-1-01-paying")
+        r.run("mv", r.dir, "specifications/PRD-1-shop-2")
+        r.commit()
+        new = lambda path: path.replace("EPIC-PRD-1-01-cards", "EPIC-PRD-1-01-paying").replace(r.dir, "specifications/PRD-1-shop-2")
+        res = check(r.root, "main", [new(own)], accepted_from=[os.path.join(r.root, new(own))])
+        same = lambda res: {k: [a for a in v if not a.get("arrived")] if k == "accepted" else v for k, v in res.items() if k != "epics"}
+        _check("renamed: it reads as it did", same(json.loads(new(json.dumps(before)))) == same(res) and res["absent"] == [] and same(res)["accepted"], json.dumps([before, res]))
+        _edit(r, new(ground), "claim: a", "claim: b")
+        _edit(r, new(r.prd), "within two minutes", "within three minutes")
+        res = check(r.root, "main", [new(own)], accepted_from=[os.path.join(r.root, new(own))])
+        got = {(s["downstream"], s["upstream"]): (s["changed"], bool(s["accepted_copy"])) for s in res["stale"]}
+        _check("renamed: what moved since", got[new(own), new(ground)] == (["[CG#1]"], False) and got[new(epic), new(r.prd)] == (["[AC#4]"], True), json.dumps(res["stale"]))
+        doc = os.path.join(r.root, new(own))
+        out = os.path.join(r.root, "c.json")
+        got, _ = resume(r.root, "main", None, capture(r.root, "main", [], [new(r.prd), new(ground)]), refined=doc)
+        _check("renamed: a refine compares it", ([c["path"] for c in got["changed"]], got["new"], got["gone"]) == ([new(r.prd), new(ground)], [], [new(epic), new(ard)]), json.dumps(got))
+        r.write(new(own), re.sub(r"(accepted:\n  - path: .*\n    blob: ).*", r"\g<1>" + r.run("rev-parse", "main:" + new(r.prd)), r.read(new(own))))
+        got = stamp(r.root, "main", doc, capture(r.root, "main", [new(epic)], []))
+        _check("renamed: a stamp writes the new path", [e["path"] for e in got["carried"]][:1] == [new(r.prd)] and r.dir not in _see(doc).split("\n---\n")[0], json.dumps(got) + out)
+    _with_repo(body)
+
+    def none(r, *steps):
+        r.chain()
+        old = r.dir
+        r.run("mv", old, "specifications/PRD-1-pay")
+        for step in steps:
+            step(r)
+        r.commit()
+        _edit(r, "specifications/PRD-1-pay/prd.md", "within one minute", "within two minutes")
+        return check(r.root, "main", ["specifications/PRD-1-pay/specification.md"])
+
+    def beside(name, key):
+        def step(r):
+            os.makedirs(os.path.join(r.root, "specifications", name))
+            r.write(f"specifications/{name}/prd.md", PRD.replace("key: PRD-1", "key: " + key))
+        return step
+
+    def another_key(r):
+        r.write("specifications/PRD-1-pay/prd.md", PRD.replace("key: PRD-1", "key: PRD-2"))
+        r.write("specifications/PRD-1-pay/specification.md", r.read("specifications/PRD-1-pay/specification.md"))
+    def numbered(r, *folders):
+        """A slug that opens with a number, ACME-1's `2024-checkout`: its name alone could hold the key ACME-1-2024."""
+        d = "specifications/PRD-ACME-1-2024-checkout"
+        r.run("mv", r.dir, d) if os.path.exists(os.path.join(r.root, r.prd)) else os.makedirs(os.path.join(r.root, d))
+        for name, key in folders:
+            os.makedirs(os.path.join(r.root, "specifications", name), exist_ok=True)
+            r.write(f"specifications/{name}/prd.md", PRD.replace("key: PRD-1", "key: " + key))
+        r.commit()
+        _stamped(r, d + "/specification.md", SPEC, d + "/prd.md")
+        return d
+    for what, key, others, found in (("and another key extends it", "ACME-1", (("PRD-ACME-1-02-x", "ACME-1-02"),), True), ("whose key was the longer one", "ACME-1-2024", (("PRD-ACME-1-x", "ACME-1"),), False)):
+        def body(r):
+            d = numbered(r, ("PRD-ACME-1-2024-checkout", key), *others)
+            r.write("specifications/x.md", r.read(d + "/specification.md"))
+            r.run("rm", "-q", "-r", "-f", d)
+            if found:
+                os.makedirs(os.path.join(r.root, "specifications/PRD-ACME-1-checkout"))
+                r.write("specifications/PRD-ACME-1-checkout/prd.md", PRD.replace("key: PRD-1", "key: ACME-1").replace("one minute", "two minutes"))
+            here = "specifications/PRD-ACME-1-%s/specification.md" % ("checkout" if found else "x")
+            os.replace(os.path.join(r.root, "specifications/x.md"), os.path.join(r.root, here))
+            r.commit()
+            res = check(r.root, "main", [here])
+            _check(f"renamed: a slug that opens with a number, {what}", ([s["changed"] for s in res["stale"]], len(res["absent"])) == (([["[AC#4]"]], 0) if found else ([], 1)), json.dumps(res))
+        _with_repo(body)
+    for what, steps, found in (("alone", (), True), ("beside a longer key", (beside("PRD-1-02-pay", "PRD-1-02"),), True), ("beside a folder of its name", (beside("PRD-3-PRD-1-x", "PRD-3"),), True),
+                               ("two that assert it", (beside("PRD-1-other", "PRD-1"),), False), ("one that asserts another", (another_key,), False)):
+        def body(r):
+            res = none(r, *steps)
+            _check(f"renamed: {what}", ([s["changed"] for s in res["stale"]], len(res["absent"])) == (([["[AC#4]"]], 0) if found else ([], 1)), json.dumps(res))
+        _with_repo(body)
+
+    def in_history(r, other, key, shallow):
+        """A folder of the key ACME-7 whose slug opens with a number, renamed, where another folder asserts the longer key that number
+        makes: what the folder asserted when the branch last held it tells, and in a clone without that history nothing does."""
+        import tempfile
+        old, new, spec = "specifications/PRD-ACME-7-01-orders", "specifications/PRD-ACME-7-shop", "specifications/PRD-ZED-9-x/specification.md"
+        os.makedirs(os.path.join(r.root, old))
+        r.write(old + "/prd.md", PRD.replace("key: PRD-1", "key: ACME-7"))
+        r.commit()
+        _stamped(r, spec, SPEC, old + "/prd.md")
+        r.run("mv", old, new)
+        os.makedirs(os.path.join(r.root, other))
+        r.write(other + "/epic.md", EPIC.replace("key: PRD-1-01", "key: " + key))
+        r.commit()
+        _edit(r, new + "/prd.md", "within one minute", "within two minutes")
+        with tempfile.TemporaryDirectory() as tmp:
+            clone = os.path.join(tmp, "c")
+            r.run("clone", "-q", "-c", "maintenance.auto=false", *(["--depth=1"] if shallow else []), "file://" + r.root, clone)
+            res = check(clone, "origin/main", [spec])
+        return [s["upstream"] for s in res["stale"]], [a["upstream"] for a in res["absent"]], new + "/prd.md", old + "/prd.md"
+    for other, key in (("specifications/PRD-ACME-7-shop/EPIC-ACME-7-01-pay", "ACME-7-01"), ("specifications/PRD-ACME-7-shop/EPIC-ACME-7-02-pay", "ACME-7-02")):
+        for shallow in (False, True):
+            def body(r):
+                stale, absent, new, old = in_history(r, other, key, shallow)
+                _check(f"renamed: a number in the slug, beside {key}, {'a shallow clone' if shallow else 'the whole'}", (stale, absent) == (([], [old]) if shallow else ([new], [])), json.dumps([stale, absent]))
+            _with_repo(body)
+
+
+def test_an_ard_split_or_joined():
+    """An ARD whose file is gone from its folder is read decision by decision in the files that hold them now, so a split, a
+    joining or another name asks nothing, and a decision that changed is listed, `now_in` naming the files; one accepted is
+    accepted in each."""
+    heads = "---\nkind: ard\nkey: PRD-1\nupstreams: []\n---\n# ARD %s\n\n## Architecture decisions\n\n"
+    one, two, nine = ("### [AD#1]" + ARD.split("### [AD#1]")[1].split("### [AD#2]")[0], "### [AD#2]" + ARD.split("### [AD#2]")[1].split("### [AD#9]")[0], "### [AD#9]" + ARD.split("### [AD#9]")[1])
+
+    def body(r):
+        epic, ard = _epic_chain(r)
+        api, web, both = (f"{r.dir}/ard{n}.md" for n in ("-api", "-web", "-both"))
+        _stamped(r, r.spec, SPEC, r.prd, ard)
+        _stamped(r, epic, EPIC, r.prd, r.spec, ard)
+        ask = lambda **kw: check(r.root, "main", [epic], **kw)
+        links = lambda res: [(s["downstream"], s["upstream"], [p["path"] for p in s["now_in"]], *(s[h] for h in HOWS)) for s in res["stale"]]
+        r.run("mv", ard, both)
+        r.commit()
+        _check("ard: another name", links(ask()) == [] and ask()["absent"] == ask()["arrived"] == [] and both in ask()["walked"], json.dumps(ask()))
+        r.run("rm", "-q", both)
+        r.write(api, heads % "API" + one)
+        r.write(web, heads % "web" + two + "\n" + nine)
+        r.commit()
+        _check("ard: split", links(ask()) == [] and ask()["absent"] == ask()["arrived"] == [], json.dumps(ask()))
+        _edit(r, web, "invoices are mailed", "invoices are posted")
+        _edit(r, api, "one gateway.\n", "one gateway.\n\n### [AD#10]: Retries\n\n**Rule:** retry twice.\n")
+        want = [(d, ard, [api, web], ["[AD#10]"], ["[AD#9]"], []) for d in (epic, r.spec)]
+        _check("ard: split, and changed", sorted(links(ask())) == sorted(want) and ask()["recommend"] == "neither", json.dumps(ask()))
+        r.write(f"{r.dir}/_conformance.md", "---\nkind: x\n---\n")
+        doc = os.path.join(r.root, r.dir, "_conformance.md")
+        accept(r.root, doc, ask())
+        _check("ard: accepted in each file", links(ask(output=doc)) == [] and f"path: {api}" in _see(doc) and f"path: {web}" in _see(doc), _see(doc))
+        r.commit()
+        for old, new in (("posted", "couriered"), ("couriered", "posted")):  # there and back: the last answer is the one that holds
+            _edit(r, web, f"invoices are {old}", f"invoices are {new}")
+            _check(f"ard: {new}, asked", [s["changed"] for s in ask(output=doc)["stale"]] == [["[AD#9]"]] * 2, json.dumps(ask(output=doc)))
+            accept(r.root, doc, ask(output=doc))
+            r.commit()
+            _check(f"ard: {new}, accepted", links(ask(output=doc)) == [], json.dumps(ask(output=doc)))
+        for path in (web, api):
+            r.write(path, r.read(path) + "\n## Engineering review\n\n- [ ] a note\n")
+            r.commit()
+            _check("ard: a note in one file since", links(ask(output=doc)) == [] and len(ask(output=doc)["accepted"]) == 2, json.dumps(ask(output=doc)))
+        _edit(r, web, "no card number is stored", "a card number is stored")
+        res = ask(output=doc)
+        _check("ard: another decision since, alone", sorted(links(res)) == sorted((d, ard, [api, web], [], ["[AD#2]"], []) for d in (epic, r.spec))
+               and all(s["accepted_copy"]["commit"] and s["taken"] == [] for s in res["stale"]) and res["recommend"] == "stop", json.dumps(res))
+        accept(r.root, doc, res)
+        r.commit()
+        _edit(r, epic, "- [US#1], [AC#1] (page side)", "- [US#1], [AC#1] (page side), [AD#9]")
+        res = ask(output=doc)
+        _check("ard: one the Epic takes since, alone", sorted((s["downstream"], s["changed"], s["taken"], s["touches"]) for s in res["stale"]) == sorted((d, ["[AD#9]"], ["[AD#9]"], ["[AD#9]"]) for d in (epic, r.spec)), json.dumps(res))
+        accept(r.root, doc, res)
+        r.commit()
+        _check("ard: and that accepted", links(ask(output=doc)) == [], json.dumps(ask(output=doc)))
+        _stamped(r, r.spec, SPEC, r.prd, api, web)
+        _stamped(r, epic, EPIC, r.prd, r.spec, api, web)
+        r.write(ard, heads % "" + "\n".join(r.read(p).split("decisions\n\n")[1].split("## Engineering review")[0] for p in (api, web)))
+        r.run("rm", "-q", "-f", api, web)
+        r.commit()
+        _check("ard: joined", links(ask()) == [] and ask()["arrived"] == [], json.dumps(ask()))
+        r.run("rm", "-q", ard)
+        r.commit()
+        res = ask()
+        _check("ard: gone, with none in its place", res["stale"] == [] and [a["upstream"] for a in res["absent"]] == [api, web, api, web], json.dumps(res))
+    _with_repo(body)
+
+    def before(r, how):
+        """What one ARD's change was answered with, once the ARD is split: an acceptance of the copy the Epic was then revised at says nothing."""
+        epic, ard = _epic_chain(r)
+        _stamped(r, epic, EPIC, r.prd, ard)
+        doc = os.path.join(r.root, r.dir, "_conformance.md")
+        r.write(f"{r.dir}/_conformance.md", "---\nkind: x\n---\n")
+        ask = lambda: check(r.root, "main", [epic], output=doc)
+        _edit(r, ard, "one gateway.", "two gateways.")
+        accept(r.root, doc, ask())
+        r.commit()
+        if how == "outrun":
+            _edit(r, ard, "two gateways.", "three gateways.")
+            _stamped(r, epic, EPIC, r.prd, ard)
+            _edit(r, ard, "three gateways.", "two gateways.")
+        text = r.read(ard)
+        r.run("rm", "-q", ard)
+        r.write(f"{r.dir}/ard-api.md", text.split("### [AD#2]")[0])
+        r.write(f"{r.dir}/ard-web.md", heads % "" + "### [AD#2]" + text.split("### [AD#2]")[1])
+        r.commit()
+        return links_of(ask())
+    links_of = lambda res: [s["changed"] for s in res["stale"]]
+    for how, want in (("accepted", []), ("outrun", [["[AD#1]"]])):
+        _with_repo(lambda r: _check(f"ard: split after its change was {how}", before(r, how) == want, how))
+
+
+def test_a_document_that_came_after():
+    """A document that one would have been built from, that stands in no record of it and came after it, is named, accepted at
+    its copy, and named again only where that copy changes; one the run saw and left out, one with nothing at the altitude its
+    reader takes, and one of a record a later run stamped with it, are not."""
+    GROUND = "- id: [CG#1]\n  altitude: %s\n  claim: a\n"
+    TM = "# T\n\n## Threats\n\n### [TH#1]: A\n\n- **Threat:** a\n"
+    CD = "- id: [CD#1]\n  altitude: implementation\n  chosen: A\n"
+
+    def world(late, text, docs=("specification.md", "design.md"), first=False, up=False):
+        """What a check of an Epic's specification and design says of <late>, which lands after them, or first; up: in the PRD folder."""
+        out = {}
+
+        def body(r):
+            folder = f"{r.dir}/EPIC-PRD-1-01-cards"
+            epic, own, design = (f"{folder}/{n}" for n in ("epic.md", "specification.md", "design.md"))
+            path = f"{r.dir if up else folder}/{late}"
+            r.write(r.prd, PRD)
+            r.commit()
+
+            def lands():
+                _stamped(r, path, text, r.prd)
+            _stamped(r, epic, EPIC, r.prd)
+            if first:
+                lands()
+            _stamped(r, own, SPEC, r.prd, epic)
+            _stamped(r, design, "# D\n", own, epic)
+            if not first:
+                lands()
+            _edit(r, own, "- **Open questions**: 0", "- **Open questions**: 1")  # a note, after it landed
+            here = os.path.join(r.root, folder, "_conformance.md")
+            r.write(f"{folder}/_conformance.md", "---\nkind: x\n---\n")
+            ask = lambda: check(r.root, "main", [own, design], output=here)
+            res = ask()
+            out["said"] = sorted(posixpath.basename(a["downstream"]) for a in res["arrived"] if a["upstream"] == path)
+            out["rest"] = (res["stale"], res["missing"], res["absent"])
+            if not out["said"]:
+                return
+            _check(f"came after: {late}: what it holds", [a["holds"] for a in res["arrived"]] == [{"ard": ["[AD#1]", "[AD#2]", "[AD#9]"], "threat-model": ["[TH#1]"], "specification": ["[U01]", "[U02]"],
+                   "decisions": ["[CD#1]"], "grounding": ["[CG#1]"]}[kind_of(path)]] * len(out["said"]), json.dumps(res["arrived"]))
+            _check(f"came after: {late}: the reviser", res["top_missing"]["without"] == path and res["top_missing"]["doc"] == f"{folder}/{out['said'][-1]}" and res["recommend"] is None, json.dumps(res["top_missing"]))
+            accept(r.root, here, res)
+            res = ask()
+            _check(f"came after: {late}: accepted", res["arrived"] == [] and [a["upstream"] for a in res["accepted"]] == [path] * len(out["said"]), json.dumps(res))
+            r.commit()
+            r.write(path, r.read(path) + "\n## Engineering review\n\n- [ ] a note\n")
+            r.commit()
+            _check(f"came after: {late}: a note in it", ask()["arrived"] == [] or not late.startswith(("ard", "threat")), json.dumps(ask()))
+            r.write(path, r.read(path).replace("one gateway.", "two gateways.").replace("claim: a", "claim: b").replace("**Threat:** a", "**Threat:** b").replace("chosen: A", "chosen: B").replace("record the payment", "refuse it"))
+            r.commit()
+            res = ask()
+            _check(f"came after: {late}: changed since, a move like any other", res["arrived"] == [] and [posixpath.basename(s["downstream"]) for s in sorted(res["stale"], key=lambda s: s["downstream"])] == out["said"]
+                   and all(s["arrived"] and s["changed"] and s["accepted_copy"] for s in res["stale"]) and res["recommend"] and res["highest"], json.dumps(res))
+            doc = {"specification.md": own, "design.md": design}[out["said"][-1]]
+            stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", [e["path"] for e in read_record(r.read(doc))[0]["upstreams"]] + [path], []))
+            r.commit()
+            _check(f"came after: {late}: taken in", doc not in [a["downstream"] for a in ask()["arrived"] + ask()["stale"]], json.dumps(ask()))
+        _with_repo(body)
+        _check(f"came after: {late}: nothing else", out["rest"] == ([], [], []), str(out["rest"]))
+        return out["said"]
+    both, spec, design = ["design.md", "specification.md"], ["specification.md"], ["design.md"]
+    for late, text, up, want in (
+            ("ard.md", ARD, True, both), ("ard-web.md", ARD, False, both), ("threat-model.md", TM, True, design),
+            ("specification.md", SPEC, True, spec), ("decisions.md", CD, True, spec), ("grounding/code-grounding.md", GROUND % "implementation", True, spec),
+            ("grounding/code-grounding.md", GROUND % "product", True, []), ("ard.md", ARD.split("### [AD#1]")[0], True, []), ("idea.md", "# I\n", True, []), ("ard-seed.md", ARD, True, [])):
+        got = world(late, text, up=up)
+        _check(f"came after: {late}, {'PRD' if up else 'Epic'} folder", got == want, str(got))
+        if up and want:
+            got = world(late, text, up=up, first=True)
+            _check(f"came after: {late}, there before and left out", got == [], str(got))
+
+    def sides(r, way):
+        """The ARD lands while the specification's pull request waits."""
+        r.write(r.prd, PRD)
+        r.commit()
+        r.run("switch", "-q", "-c", "spec")
+        _stamped(r, r.spec, SPEC, r.prd)
+        r.run("switch", "-q", "main")
+        _stamped(r, f"{r.dir}/ard.md", ARD, r.prd)
+        for step in way:
+            r.run(*step)
+        return [a["upstream"] for a in check(r.root, "main", [r.spec])["arrived"]]
+    for name, way, want in (("merge", [("merge", "-q", "--no-ff", "-m", "m", "spec")], 1), ("squash", [("merge", "-q", "--squash", "spec"), ("commit", "-q", "-m", "m")], 0)):
+        def body(r):
+            got = sides(r, way)
+            _check(f"came after: merged first, the other by a {name}", got == [f"{r.dir}/ard.md"] * want, str(got))
+        _with_repo(body)
+
+    def revised(r):
+        """Built before it, then again after it by a run that recorded other copies, and not that document."""
+        r.chain()
+        _stamped(r, f"{r.dir}/ard.md", ARD, r.prd)
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        _stamped(r, r.spec, SPEC, r.prd)
+        res = check(r.root, "main", [r.spec])
+        _check("came after: a later run left it out", res["arrived"] == res["stale"] == [], json.dumps(res))
+    _with_repo(revised)
+
+    def reread(r):
+        """/design run again on the same inputs, its review of a late threat model declined: only its Version says that it ran."""
+        r.chain()
+        model, text = f"{r.dir}/threat-model.md", r.read(r.design)
+        _stamped(r, model, TM, r.prd)
+        ask = lambda: [a["upstream"] for a in check(r.root, "main", [r.design])["arrived"]]
+        _check("came after: a threat model below a finished design", ask() == [model], str(ask()))
+        r.write(r.design, text.replace("- **Version**: 1", "- **Version**: 2"))
+        r.commit()
+        _check("came after: a run that saw the model and records none", ask() == [], str(ask()))
+    _with_repo(reread)
+
+    def session(r, how):
+        """The ARD lands between a specification's read of its inputs and its squash onto the default branch: no commit shows the
+        one without the other, and the session file handed off beside it does."""
+        ard, file, here = f"{r.dir}/ard.md", f"{r.dir}/_session.md", lambda p: os.path.join(r.root, p)
+        r.write(r.prd, PRD)
+        r.commit()
+        if how == "seen and left out":
+            _stamped(r, ard, ARD, r.prd)
+        captured = capture(r.root, "main", [r.prd], [])
+        if how != "seen and left out":
+            _stamped(r, ard, ARD, r.prd)
+        r.write(file, "# Session\n")
+        keep(r.root, here(file), captured if how != "another run's" else [dict(captured[0], blob="e" * 40)])
+        if how == "a commit the clone lacks":
+            r.write(file, r.read(file).replace(captured[0]["ref_commit"], "d" * 40))
+        r.write(r.spec, SPEC)
+        stamp(r.root, "main", here(r.spec), captured)
+        r.commit()
+        spec = r.spec
+        if how == "a folder renamed since":
+            r.run("mv", r.dir, "specifications/PRD-1-pay")
+            r.commit()
+            spec = "specifications/PRD-1-pay/specification.md"
+        return [a["upstream"] for a in check(r.root, "main", [spec])["arrived"]] == ([ard] if how == "landed meanwhile" else [])
+    for how in ("landed meanwhile", "seen and left out", "another run's", "a commit the clone lacks", "a folder renamed since"):
+        _with_repo(lambda r: _check(f"came after: by the session file, {how}", session(r, how), how))
+
+    def later_split(r):
+        """A late ARD accepted, then split: what was accepted holds in whichever file it stands, and a decision changed since is asked about."""
+        r.chain()
+        ard, api, web = (f"{r.dir}/ard{n}.md" for n in ("", "-api", "-web"))
+        head = ARD.split("### [AD#1]")[0]
+        _stamped(r, ard, ARD, r.prd)
+        r.write(f"{r.dir}/_conformance.md", "---\nkind: x\n---\n")
+        doc = os.path.join(r.root, r.dir, "_conformance.md")
+        ask = lambda: check(r.root, "main", [r.spec], output=doc)
+        accept(r.root, doc, ask())
+        r.run("rm", "-q", "-f", ard)
+        r.write(api, ARD.split("### [AD#2]")[0])
+        r.write(web, head + "### [AD#2]" + ARD.split("### [AD#2]")[1])
+        r.commit()
+        res = ask()
+        _check("came after: accepted, then split", res["arrived"] == res["stale"] == [] and sorted(a["upstream"] for a in res["accepted"]) == [api, web], json.dumps(res))
+        _edit(r, api, "one gateway.", "two gateways.")
+        res = ask()
+        _check("came after: accepted, split, then changed", res["arrived"] == [] and [(s["upstream"], s["changed"], "commit" in s["accepted_copy"]) for s in res["stale"]] == [(api, ["[AD#1]"], True)], json.dumps(res))
+        accept(r.root, doc, res)
+        _check("came after: and accepted again", ask()["stale"] == ask()["arrived"] == [], json.dumps(ask()))
+    _with_repo(later_split)
+
+    def another_area(r):
+        """A first file of another area, after an answer about the folder's ARD: it came after, and no decision of it changed."""
+        r.chain()
+        ard, area, doc = f"{r.dir}/ard.md", f"{r.dir}/ard-refund.md", os.path.join(r.root, r.dir, "_conformance.md")
+        _stamped(r, ard, ARD, r.prd)
+        _stamped(r, r.spec, SPEC, r.prd, ard)
+        r.write(f"{r.dir}/_conformance.md", "---\nkind: x\n---\n")
+        _edit(r, ard, "one gateway.", "two gateways.")
+        accept(r.root, doc, check(r.root, "main", [r.spec], output=doc))
+        r.commit()
+        _stamped(r, area, ARD.split("### [AD#1]")[0] + "### [AD#30]: Refunds\n\n**Rule:** one refund.\n", r.prd)
+        res = check(r.root, "main", [r.spec], output=doc)
+        _check("came after: a file of another area", _asked(res) == ([], [(r.spec, area)]) and res["recommend"] is None, json.dumps(res))
+    _with_repo(another_area)
+
+    def renamed(r):
+        r.chain()
+        _stamped(r, f"{r.dir}/ard.md", ARD, r.prd)
+        _stamped(r, r.spec, SPEC, r.prd, f"{r.dir}/ard.md")
+        r.run("mv", r.dir, "specifications/PRD-1-pay")
+        r.commit()
+        res = check(r.root, "main", ["specifications/PRD-1-pay/specification.md"])
+        _check("came after: a folder renamed makes none", res["arrived"] == res["absent"] == res["stale"] == [], json.dumps(res))
+    _with_repo(renamed)
+
+
+def test_an_older_copy_the_check_needs_and_a_clone_lacks():
+    """Whether a document came after another, and what an Epic held when an acceptance was given, are read off older copies; one a
+    partial clone never fetched is an error naming the command, never an answer, and one a shallow clone was not given leaves
+    the question unasked."""
+    import tempfile
+
+    def body(r):
+        epic, ard, giver = (f"{r.dir}/{n}" for n in ("EPIC-PRD-1-01-pay/epic.md", "ard.md", "_conformance.md"))
+        r.write(r.prd, PRD2)
+        r.commit()
+        _stamped(r, epic, _epic2("- [US#1], [AC#1]"), r.prd)
+        _stamped(r, r.spec, SPEC, r.prd)
+        _stamped(r, ard, ARD, r.prd)
+        _edit(r, r.spec, "- **Open questions**: 0", "- **Open questions**: 1")
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        r.write(giver, "---\nkind: x\n---\n")
+        accept(r.root, os.path.join(r.root, giver), check(r.root, "main", [epic]))
+        r.commit()
+        _edit(r, epic, "- [US#1], [AC#1]", "- [US#1], [AC#1], [AC#3]")
+        with tempfile.TemporaryDirectory() as tmp:
+            part, shallow, whole = _partial(r, tmp, "partial", "blob:none"), os.path.join(tmp, "shallow"), os.path.join(tmp, "whole")
+            for clone, how in ((shallow, ["--depth=1"]), (whole, [])):
+                r.run("clone", "-q", "-c", "maintenance.auto=false", *how, "file://" + r.root, clone)
+            asks = {r.spec: lambda c: check(c, "origin/main", [r.spec])["arrived"], epic: lambda c: check(c, "origin/main", [epic], output=os.path.join(c, giver))["stale"]}
+            for doc, ask in asks.items():
+                _refused(f"an older copy: {doc}", lambda: ask(part), "this clone has not fetched it", "lineage.py fetch")
+                _check(f"an older copy: {doc}, a shallow clone", ask(shallow) == [], json.dumps(ask(shallow)))
+                _check(f"an older copy: {doc}, the whole", len(ask(whole)) == 1, json.dumps(ask(whole)))
+    _with_repo(body)
+
+
+def test_an_architecture_decision_no_ard_takes_in():
+    """What moves in the register at architecture altitude asks nothing of a specification, and is named where no ARD stands above
+    it to take it in."""
+    reg = "# Decisions\n\n- id: [CD#1]\n  altitude: architecture\n  chosen: A\n- id: [CD#2]\n  altitude: implementation\n  chosen: A\n- id: [CD#3]\n  altitude: product\n  chosen: A\n"
+
+    def body(r):
+        dec = f"{r.dir}/decisions.md"
+        r.write(r.prd, PRD)
+        r.commit()
+        _stamped(r, dec, reg)
+        _stamped(r, r.spec, SPEC, r.prd, dec)
+        _check("no ARD: nothing moved", check(r.root, "main", [r.spec])["no_ard"] == [])
+        r.write(dec, r.read(dec).replace("chosen: A", "chosen: B") + "- id: [VD#4]\n  altitude: architecture\n  chosen: C\n")
+        r.commit()
+        res = check(r.root, "main", [r.spec])
+        _check("no ARD: named, and not asked", [(n["downstream"], n["upstream"], n["added"], n["changed"], n["withdrawn"], n["reviser"]) for n in res["no_ard"]]
+               == [(r.spec, dec, ["[VD#4]"], ["[CD#1]"], [], "/product-workflows:create-ard <KEY>")] and [s["changed"] for s in res["stale"]] == [["[CD#2]"]], json.dumps(res))
+        own = f"{r.dir}/EPIC-PRD-1-01-pay/specification.md"
+        _stamped(r, own, SPEC, dec)
+        _edit(r, dec, "altitude: architecture\n  chosen: C", "altitude: architecture\n  chosen: D")
+        _check("no ARD: for an Epic too", [n["changed"] for n in check(r.root, "main", [own])["no_ard"]] == [["[VD#4]"]])
+        r.write(os.path.dirname(own) + "/ard.md", ARD)
+        r.commit()
+        _check("no ARD: one stands in the Epic's own folder", check(r.root, "main", [own])["no_ard"] == [] and check(r.root, "main", [r.spec])["no_ard"] != [])
+        r.write(f"{r.dir}/ard.md", ARD)
+        r.commit()
+        _check("no ARD: one stands", check(r.root, "main", [r.spec])["no_ard"] == [])
+    _with_repo(body)
+
+
+def test_the_topmost_document_is_the_highest_in_the_chain():
+    """highest and top_missing name a document none of the others listed stands above by any record, and, of several, the one the
+    chain puts first."""
+    def body(r):
+        inv, ground, dec = f"{r.dir}/brd/brd-inventory.md", f"{r.dir}/grounding/code-grounding.md", f"{r.dir}/decisions.md"
+        os.makedirs(os.path.join(r.root, r.dir, "brd"))
+        r.write(inv, "| [BR#1] | one |\n")
+        r.commit()
+        _stamped(r, ground, "- id: [CG#1]\n  claim: x\n", inv)
+        _stamped(r, dec, "- id: [CD#1]\n  chosen: A\n", ground, inv)
+        _stamped(r, r.prd, PRD, dec)
+        _stamped(r, r.spec, SPEC, ground, r.prd)
+        _edit(r, inv, "one", "two")
+        res = check(r.root, "main", [r.spec])
+        _check("highest: whichever way is shorter", len(res["stale"]) == 2 and res["highest"] == {"downstream": ground, "reviser": "/product-workflows:prd-ground <KEY>"}, json.dumps(res))
+        for doc in (ground, dec):
+            r.write(doc, r.read(doc).replace("upstreams:", "notes:"))
+        r.commit()
+        _check("highest: of those with no record", check(r.root, "main", [dec, ground])["top_missing"]["doc"] == ground)
+    _with_repo(body)
+
+    def tie(r):
+        """An Epic that records no ARD, both behind the PRD: neither stands above the other by a record."""
+        epic, ard = _epic_chain(r)
+        _stamped(r, ard, ARD, r.prd)
+        _stamped(r, epic, EPIC, r.prd)
+        _edit(r, r.prd, "to pay by card, so", "to use a card, so")
+        for docs in ([epic, ard], [ard, epic]):
+            res = check(r.root, "main", docs)
+            _check("highest: two as high", len(res["stale"]) == 2 and res["highest"]["downstream"] == ard, json.dumps(res["highest"]))
+        own = os.path.dirname(epic) + "/specification.md"
+        _stamped(r, own, SPEC, epic, ard)
+        res = check(r.root, "main", [own])
+        _check("highest: an Epic further up than the ARD it does not record", len(res["stale"]) == 2 and res["highest"]["downstream"] == ard, json.dumps(res["highest"]))
+    _with_repo(tie)
 
 
 def test_specification_behind_a_decision():
@@ -4504,7 +6288,7 @@ def test_accept_impl_crlf():
         with open(doc, encoding="utf-8", newline="") as fh:
             text = fh.read()
         _check("CRLF kept in the appended field", text.startswith(crlf) and "\n" not in text.replace("\r\n", ""), repr(text[-160:]))
-        _check("CRLF field read back", _accepted_of_text(doc, _see(doc)) == [{"path": r.prd, "blob": "c" * 40}], str(_accepted_of_text(doc, _see(doc))))
+        _check("CRLF field read back", _accepted_runs(doc, _see(doc)) == [[{"path": r.prd, "blob": "c" * 40}]], str(_accepted_runs(doc, _see(doc))))
     _with_repo(body)
 
 

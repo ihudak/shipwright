@@ -293,17 +293,19 @@ Echo the detected mode, then proceed to that mode's phases. The two modes share 
    inline profiling can dispatch agents, and this check comes before any dispatch. The units are this
    run's scope (Phase 3): the focus Epic alone where `focus_key` is set; otherwise each `EPIC-` folder
    directly under the PRD folder — a listing of the working tree and of `<default-ref>` together — and
-   the PRD folder itself. **Each name a listing of the PRD folder's folders prints is held to `workflows-core:addressing` §2's class before any command is built from it** — checked as text for a `'`, then with that section's program — and a folder outside it that may be an Epic folder is named once, by its position, with its remedy, as §2's *A folder refused by its name* says, `<P>` the PRD folder's path; it is no Epic folder of this run's scope anywhere below — its record, its conformance record, its documents and its keys are read nowhere. Each unit's `docs`, and
-   each of its `--accepted-from`, are its `specification.md` and `design.md` where present, in the
-   working tree or on `<default-ref>`, with no `--output`; a unit holding neither is skipped, and where
+   the PRD folder itself. **Each name a listing of the PRD folder's folders prints is held to `workflows-core:addressing` §2's class before any command is built from it** — checked as text for a `'`, then with that section's program — and a folder outside it that may be an Epic folder is named once, by its position, with its remedy, as §2's *A folder refused by its name* says, `<P>` the PRD folder's path; it is no Epic folder of this run's scope anywhere below — its record, its conformance record, its documents and its keys are read nowhere. Each unit's `docs`
+   are its `specification.md` and `design.md` where present, in the working tree or on
+   `<default-ref>`, and its `--accepted-from` each document of the unit §6 step 1 names, an Epic's
+   `epic.md` and the unit's own ARD files among them, with no `--output`; a unit holding neither is skipped, and where
    none of these checks reached the PRD folder's `prd.md`, as §6 step 6 tells it — nothing is specified yet,
    what is specified stands only in the working tree, or a chain ended at a document with no lineage
-   record — one check more takes that `prd.md` as both. **Print what it finds now**, and
+   record — one check more takes that `prd.md` as its `docs` and the `--accepted-from` §6 step 6 gives it. **Print what it finds now**, and
    carry it to the Readiness table's `Lineage` row and to the Phase 9 report's `### Lineage`: each
    stale link that is no note (`workflows-core:document-lineage` §6 step 6) `⚠ stale lineage: <downstream> ← <upstream> <recorded> → <current>: changed <keys>; new <keys>; withdrawn <keys>; revise <highest> with <reviser>`,
    worded as §6 step 3 words it, its ending on what the Epic cites included — each (downstream, upstream) pair once across the units, as §6 step 6
    lists them — a link accepted in its own unit marked so, each stale link that does not concern its Epic, each missing record,
-   each `absent` entry and each acceptance note a note line as §6 step 6 words it — this command
+   each document that came after one built without it, each architecture decision with no ARD to take
+   it in, each `absent` entry and each acceptance note a note line as §6 steps 3 and 6 word it — this command
    settles no `own_commit`, so it prints no own-branch note — and a non-zero exit of the script a ⚠ line
    naming its first stderr line — after which the run goes on. A stale link is the cause of what Phase
    5.8 may later find claim by claim — a requirement the PRD gained after its specification or design
@@ -500,7 +502,7 @@ Before clarification, show a readiness table summarizing what Phase 0 resolved:
 | Profile | `profile_source`: `<in-repo \| built-in \| generated>` |
 | Toolchain | `<all required tools present>` OR `<N missing: vale, pnpm — user chose to continue>`; writing into `<docs_repo_path>`[ (cwd is `<cwd>`)] |
 | Specs | `<specs_dir>` or `none` |
-| Lineage | `current`, or the step 1 lineage lines — `<n> stale, <c> not concerning its Epic, <m> unrecorded, <k> not on <default-ref>, <j> read from this checkout or the PRD's branch`, each listed — or `not checked — <reason>` |
+| Lineage | `current`, or the step 1 lineage lines — `<n> stale, <c> not concerning its Epic, <m> unrecorded, <w> written without a later document, <k> not on <default-ref>, <j> read from this checkout or the PRD's branch`, each listed — or `not checked — <reason>` |
 | Implementation record | `<n> implementation.md block(s) in scope — the commit scan runs in Phase 3`, or `no block in scope` and what step 3a found: `the commit scan found <n> commit(s)`, `the commit scan found none — <m> repositories read[, <k> not read]` where it read at least one, or `the commit scan did not look — <reason>` where it read none — it was not run, ran with no clone left to read, or read none of the clones it was given; where the result's `docs.docs_only` is not empty, `; <j> commit(s) left out as documentation only`; where the scan read some repository and left the documentation-holding repository out whole (`docs.rule` `left-out`), `; <docs.repo> left out whole — <reason>`, `<reason>` the text Phase 9's `Left out as never code:` line puts in parentheses after it; where the scan read some repository and the result's `docs.rule` is `paths` with `docs.clones` empty — the case of step 3a's `not read — no clone of the documentation-holding repository …` line — `; <docs.repo> not read — no clone of it is among the clones scanned`; and, where the nothing-built question was answered, `Go on — documenting from the PRD alone` |
 | Code repos | resolved later in Phase 4 (slug→clone match under `$REPOS_PATH`) |
 
@@ -2322,7 +2324,7 @@ SIGNIFICANT — keyed feature documentation has large blast radius if wrong
 - ...
 
 ### Lineage
-[The `Lineage:` line (`workflows-core:document-lineage` §7) for Phase 0 step 1's check, then each stale link ⚠ with its remedy, each link accepted in its unit marked so, each stale link that does not concern its Epic, each missing record, each document not on `<default-ref>`, and each one read from this checkout or the PRD's branch (the two notes `workflows-core:document-lineage` §6 step 6 words), as a note — or nothing more where it reads `current`.]
+[The `Lineage:` line (`workflows-core:document-lineage` §7) for Phase 0 step 1's check, then each stale link ⚠ with its remedy, each link accepted in its unit marked so, each stale link that does not concern its Epic, each missing record, each document that came after one built without it, each architecture decision with no ARD to take it in, each document not on `<default-ref>`, and each one read from this checkout or the PRD's branch (the two notes `workflows-core:document-lineage` §6 step 6 words), as a note — or nothing more where it reads `current`.]
 
 ### Branch-name probe
 [Phase 3's *Report the scan's own reach* step, one line per repository the whole-key commit scan left at zero matches — the only repositories it runs on — for the scan's latest result: the one Phase 3 ran or took from Phase 0 step 3a, or the re-run Phase 4 made over a clone mounted or chosen mid-run, whose result replaces it (`key-discovery.md` §1, *A clone mounted mid-run*), listed here even where the lines above the nothing-built question printed it. Omit the section entirely when it fired nowhere.]

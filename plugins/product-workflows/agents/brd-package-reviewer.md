@@ -52,7 +52,7 @@ package:
   defects:          <path to code-defect-log.md, when the folder holds one>
   questions:        <path to the [C] question set held for the customer>
   prior_reviews:    <paths to earlier self-review-<date>.md, when this is a re-package>
-settled:    <each requirement the prompt lists as settled by the customer, or puts as they corrected it, as "[BR#n] — dropped | put off | agreed | corrected — [CD#n]", the record left out where none reads `decided`; each requirement they added in a review, as "[CD#n] — added | dropped | put off", which is its only id; or none>
+settled:    <each requirement the prompt lists as settled by the customer, or puts as they corrected it, as "[BR#n] — dropped | put off | agreed | corrected — [CD#n]", the record left out where none reads `decided`; each requirement they added in a review, as "[CD#n] — added | dropped | put off", which is its only id; each of theirs we turned down, as "turned down — <their words> — <our reason>"; or none>
 reword:     <the file holding your findings' words, and each hit found in it, when they cannot ship as they stand>
 ```
 
@@ -112,7 +112,9 @@ deliberately, in this order, and record the class on every finding.
    no record. An entry of `settled` whose record does not say what the entry claims is a finding.
    **One `settled` names as added** stands in no inventory row, no ledger row and no grounding finding, by
    design, and that is no finding: the prompt shows the customer our sentence for it beside their words, and
-   asks for theirs on it.
+   asks for theirs on it. **One it names as turned down** is told to them once, with our reason, and asks nothing:
+   that we will not build it, and that nothing else in the package speaks of it, is no finding; a reason that does not
+   answer what they wrote is one, of class 5.
 
 3. **An assumption presented as a fact.** Two shapes. An `[AS#n]` whose `statement` reads like a
    settled finding, or whose `evidence` field does not actually account for why no evidence exists

@@ -26,10 +26,12 @@ priority: <e.g. Major>
 labels: [ ... ]
 sources:                     # PROPAGATED from idea.md's recorded provenance — not the literal idea.md; on the BRD route, one entry /create-prd writes from the slice inventory (below)
   - provenance: prd | community-post | prompt | markdown
-    ref: <as idea.md recorded it; absent on a prompt entry; on the BRD route, the slice inventory's source: value>
+    ref: <as idea.md recorded it, a path of a machine aside (below); absent on a prompt entry; on the BRD route, the slice inventory's source: value>
+    where: <as idea.md recorded it; present only on a file outside the specs repository>
+    title: <as idea.md recorded it, beside where>
     vendored: <as idea.md recorded it; present only where idea.md's entry carries one and that idea.md is the one in this PRD's folder — the path is relative to it; never on the BRD route>
-derived_from: <path of the idea.md this PRD was built from, relative to $SPECS_PATH where it lies under it>
-seeded_from_prd: <PRD key or path when this PRD was seeded from another PRD via `/create-prd --from-prd`; omit otherwise>
+derived_from: <the idea.md this PRD was built from: its path from the top of the specs repository where it lies in it, else its file name>
+seeded_from_prd: <the PRD this one was seeded from via `/create-prd --from-prd`: its key where the run was given a key; where it was given a path, the PRD file's path from the top of the specs repository where it lies in it, else its file name; omit otherwise>
 brd_key: <the BRD key this PRD was authored from via `/create-prd` on the BRD route; omit otherwise>
 brd_parent: <that slice's parent BRD key, from its brd-link.md; always present on the BRD route, since /brd-split writes a parent: into every slice's brd-link.md and /create-prd stops on a slice whose brd-link.md names none; omit outside the BRD route>
 depends_on: [ ... ]           # prerequisite BRD keys, from that brd-link.md's depends-on; omit when empty or outside the BRD route
@@ -44,6 +46,17 @@ workitem_key: <optional — your own tracker's identity for this work; the plugi
 ```
 
 **`relevant_for_release_notes` is retired and is not to be reintroduced.** It asked a question with one answer — every PRD is relevant for release notes — so the only value it could carry that changed anything was one nobody should write. `/release-notes` gated on it and `/create-prd` asked to confirm a `no`; neither does now, and a value left in an existing PRD is read by nothing. What replaced it is not another field: whether a note is drafted is the decision of the person running `/release-notes`, taken at that moment, and the PRD says nothing about it.
+
+**No path in this frontmatter names a folder of anybody's machine.** In `ref`, `derived_from` and
+`seeded_from_prd` a file of the specs repository stands by its path from the top of the specs repository
+(`$SPECS_PATH`), and any other by its name alone — a `ref` with `where` and `title` beside it, as `/idea` writes them.
+On the BRD route a `ref` is relative to the parent's folder instead, below.
+An `idea.md` or a `prd.md` an earlier release wrote can hold the whole path as somebody typed it:
+absolute, opening with `~/` or `../`, or, off the BRD route, relative and leading to no file from the top
+of the specs repository. It is read as before, and nothing is asked about it; the
+`prd.md` that `/create-prd` or `/update-prd` then writes holds the form above in its place, a `ref` so
+shortened to a name with `where: place not recorded`. A link or a citation the text of such a file hands
+on is written by the same rule.
 
 **On the BRD route `sources` is written, not propagated.** There is no `idea.md` on that route, so
 `/create-prd` writes one entry naming the customer's own document — `provenance: markdown`, `ref:` the

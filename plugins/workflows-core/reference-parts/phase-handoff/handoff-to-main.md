@@ -96,7 +96,7 @@ reported path against the declaration, so a directory in the list would leave ev
 ambiguous — matched by a reader who expands it, OTHER by one who does not. A caller whose phase writes
 a set of files rather than one (`/idea` vendors its sources into `attachments/` and
 `design/<frame-set>/` — `product-workflows:idea-format`, *Vendored sources*;
-`/frames` writes one `index.md` per `design/*/` set of the folder it resolved —
+`/frames` writes one `index.md` per `design/*/` set of the folder it resolved, and hands off with it the pictures of those sets that its script lists in a `deliverable_paths_file` (§2.9) —
 `${CLAUDE_PLUGIN_ROOT}/references/grounding-format.md` §6.2) enumerates every one of them literally. The consequence of leaving one out is silent and total: it is
 classified OTHER, never staged, and never reaches the default branch, while the deliverable that links
 it lands there pointing at a path on no ref.

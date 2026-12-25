@@ -94,28 +94,37 @@ through a folder that is one, is copied nowhere and reported, and so is one name
   nobody transcribed carries no description and this command will not invent one.
   `/workflows-core:frames` is what fills those rows: it looks at the frames themselves.
 - **Nothing else, ever.** No PDF, no archive, no other binary. A linked file nothing opens — not
-  markdown, not an image — keeps its link exactly as written and is named in the final report, with its
-  extension, so a `.txt` is reported as a file nothing read rather than as a file of the wrong kind.
+  markdown, not an image — is named in the brief and, with its extension, in the final report, so a
+  `.txt` is reported as a file nothing read rather than as a file of the wrong kind.
 - **Only what was read.** A page or image you chose not to read, a broken or ambiguous link in a
   page that was read, an image that would not open — none of them is copied, each of them is
   reported, and none of them is fatal.
 - **Names never collide silently.** A second file with the same basename becomes `notes_01.md`, a
   third `notes_02.md`, and a suffix is never appended to a suffix. A copy whose content is already
   there byte-for-byte is reused rather than duplicated, so a re-run does not grow the folder.
-- **An edited file refreshes its own copy.** Edit your note and re-run, and its copy is **refreshed in
-  place**. So is the copy of an edited page or image, as long as the brief has had that one source, the
-  same link still leads to it, and it is the only file of that name. A copy that two files share is never
-  refreshed. Otherwise nothing tells whose copy it is, so the new text lands beside it under the next
-  number, and the report names the older copy as possibly stale. The same relative path given from
-  another folder looks the same as an edit, so the report names the file each refreshed copy now holds.
+- **A file whose name the folder already holds.** Where the copy has the same text, it is used again and
+  nothing is written. Where the text differs, only you know whether it is that file, edited since, or
+  another one. So the run asks: one question for all such files, notes and images alike, after the
+  interview and before it writes anything. It names each by its name, its title and the day of the copy.
+  *Another note: keep both* puts the new one beside the copy, as `notes_01.md`. *The same note, edited
+  since: replace its copy* writes it over the copy. Type `cancel`, and the run ends with nothing written:
+  the interview's answers are lost with it. What stood uncommitted in the folder before stays so, and
+  the stop names it. Where nobody can be asked, it keeps both. No copy is ever overwritten without
+  your word, and the report names each one replaced and each file kept beside.
 - **A repointed link comes out as standard markdown, never a wikilink.** The specs repo is browsed on a
   forge and in editors, where `[[wikilink]]` is literal text that resolves to nothing — so a link
   repointed into the repo but left in wikilink syntax still would not open anywhere the record is
   actually read. Display text is kept; a bare image embed takes its alt from the original filename. An
   `![[note]]` embed of a markdown page becomes a plain link rather than an embed — transclusion has no
   standard equivalent and renders nowhere in a git repo, so a link that opens the copy is worth more than
-  syntax that does not. A link **nothing copied** keeps its original syntax untouched, on purpose: a
-  surviving `[[wikilink]]` is how you see that nothing was copied for it.
+  syntax that does not. A `[[wikilink]]` to a file **nothing copied** stays one, on purpose: that is how
+  you see that nothing was copied for it.
+- **No folder of your machine, and no password.** `idea.md` is committed and pushed, so it names a file
+  of the specs repository by its path there, and any other by its name: the source with its title and
+  the day it was read, a linked file nothing copied with the name of the file that links it. A web
+  address stands without a user name, a password or an access token, and a share link that lets anyone
+  in is left out. The final report, on your screen only, gives the whole paths. The copies are your
+  files as they stand: what a note's own text holds is committed with it.
 - **Links are repointed by the target as written, not by its filename.** Two mockups called
   `toggle-01.png` in different directories become two copies, and the link that named each one goes to
   its own. Where two links are written *identically* and reached different files, neither is rewritten —
@@ -136,6 +145,7 @@ What a rewrite looks like, in `idea.md`:
 ![alt](/abs/toggle-01.png)         →  ![alt](design/idea-sources/toggle-01.png)
 [[notes#Rollout]]                  →  [notes#Rollout](attachments/notes.md#Rollout)
 [[left-out-note]]                  →  [[left-out-note]]                  (not copied — untouched)
+[the figures](/abs/figures.pdf)    →  the figures (figures.pdf, linked from dark-mode.md — outside the specs repository, not copied)
 ```
 
 The copies and the index are handed to the handoff alongside `idea.md`, so they reach the default
@@ -182,7 +192,7 @@ makes that later pass possible; it is not that pass itself.
   - **A checkout the default branch has moved past.** Where the key already names a folder, the run then checks the branch the specs checkout stands on. Where it is a plugin branch the default branch has moved past under that folder — a document there added, changed or removed since that branch was cut, session files aside — it stops before the source is read, naming the paths and what to run: merge the default branch in, where this run builds on that branch — its own `idea/` branch, or an earlier phase's open branch it stacks on, with a deepening of the clone first where a shallow clone holds no commit the two share, and the switch to the default branch in its place where a complete clone holds none, since git will not merge them — or switch to the default branch, where it does not.
   - **An open `idea/` branch.** Where the `idea/` branch this run's handoff would reuse is open and has changed something under that folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted. A folder the run is about to create has nothing to compare.
 
-**A stop ends the run short, not silently.** Every stop above, *Stop* at the link-walk question, and each *Cancel* that ends the run — at an existing `idea.md`, a path that names no markdown file, a source the reader cannot open or the `--ground-code` repository question — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance or follow-ups (no run of this command writes a resume pointer); *Cancel* at Phase 5's handoff choice only declines the handoff, and the run goes on. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+**A stop ends the run short, not silently.** Every stop above, *Stop* at the link-walk question, each *Cancel* that ends the run — at an existing `idea.md`, a path that names no markdown file, a source the reader cannot open or the `--ground-code` repository question — and a typed `cancel` at the question about a copy of the same name still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance or follow-ups (no run of this command writes a resume pointer); *Cancel* at Phase 5's handoff choice only declines the handoff, and the run goes on. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 ## What it produces
 
@@ -191,6 +201,10 @@ makes that later pass possible; it is not that pass itself.
 Beside it, where the source had anything to vendor: `attachments/<name>` for each markdown source
 that was read, `design/idea-sources/<name>` for each image that was transcribed, and
 `design/idea-sources/index.md` naming what each frame shows. See [What it vendors](#what-it-vendors).
+
+An `idea.md` an earlier release wrote keeps working. Where it holds a whole path of your machine, the
+next run that writes it takes the folder out, asks nothing, and says so in its report; git's history
+still holds the path where that file was pushed.
 
 **Nothing relocates it, at any point.** The key is a mandatory argument precisely so the brief lands in its final folder on the first write, and [`/create-prd <KEY>`](create-prd.md) finds `idea.md` at that path afterward and never moves it either — an explicit `@<path>` argument to [`/create-prd`](create-prd.md) is a separate, out-of-contract read that is likewise never relocated.
 
