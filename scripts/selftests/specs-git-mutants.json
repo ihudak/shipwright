@@ -7934,5 +7934,133 @@
     "old": "                            for v in {files[p], *(blob(root, c, p) for c in commits)} - {at_head[p]}))",
     "new": "                            for v in {files[p]}))",
     "fails": "ah_tasks: nor is"
+  },
+  {
+    "id": "leak_there_repeats",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(?:%s|url contains |",
+    "new": "(?:url contains |%.0s",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_subprocess",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": " was not filtered properly|subprocess '|",
+    "new": " was not filtered properly|",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_packet",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(?:flush )?packet write |",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_start",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "cannot (?:run|exec|spawn|fork|start|create (?:standard|pipe|async))|",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_login",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "could not read (?:User|Pass)|Authentication failed|credential |",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_signature",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "gpg failed |ssh-keygen |failed to (?:write commit object|sign |get the ssh fingerprint)",
+    "new": "gpg failed ",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_own",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "unable to |cannot (?:run",
+    "new": "unable to |could not |cannot (?:run",
+    "fails": "leak_there_own:"
+  },
+  {
+    "id": "leak_there_connection",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "malformed response in ref list|",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_textconv",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "|textconv command '",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_repeats_on",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    (_TELLS, _SAID_ON + \"| unexpectedly said\"),",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_capability",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    (_TELLS + \"subprocess \", \" unsupported capability\"),",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_signaled",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    (_TELLS + \"external filter \", \" signaled that\"),",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_received",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    (_FAILS + \"expected '\", \"', received \"),",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_further",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "then.search(line, at.end())",
+    "new": "then.match(line, at.end())",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_long_there",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(_FAILS, r\"(?:external|clean|smudge) filter | was",
+    "new": "(_FAILS, r\".*(?:external|clean|smudge) filter | was",
+    "fails": "leak_long_line:"
+  },
+  {
+    "id": "leak_long_signal",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "r\"\\A((?:(?!: ).)*: )(.*)(?= died of signal \\d+)\"",
+    "new": "r\"(?<=: )()(.*)(?= died of signal \\d+)\"",
+    "fails": "leak_long_line:"
   }
 ]

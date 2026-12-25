@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.159.1] — 2026-12-25
+
+On its own; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a password in a command line of your git configuration could still be shown beside a hook of yours. Update, and change such a password where a run has shown it to you**, since the session's transcript holds it. Three things had to meet: a hook of the repository a run commits in or pushes from runs a git of its own; it starts that git without git's environment, with `env -i`, say, or by a hook manager that takes git's variables away; and a program that git is configured with fails there, or cannot be started: a filter with `filter.<name>.process`, a credential helper, `core.sshCommand`, `gpg.program`, `gpg.ssh.program` or `gpg.ssh.defaultKeyCommand`. The run then showed the hook's text whole, with the command line git quoted in it, or with what the program had said of its key. That is so from 1.148.1 on, which says that such text is left out. It was, for a few of git's messages alone; for a `process` filter that cannot be started it was not on Linux, where the shell is `dash`, as on Debian and Ubuntu. Now it is left out for every kind of message by which git tells, in English, of a program that failed or did not start, taken from the source of git 2.56.1. **What stays possible** is as 1.148.1 lists it; a git that says nothing of the failure, as with a merge driver or `core.fsmonitor`, is among it.
+- A run no longer stands still over a hook that prints its report as one long line, JSON say, where git keeps no record, before 2.22 or with no temporary folder to write to. That took up to 18 seconds for a line of 140 KB, and four times as long for each doubling, from 1.148.1 on.
+
 ## [1.159.0] — 2026-12-25
 
 **Part of a security release: update every plugin of the family on every machine**, with `product-workflows` 3.119.0, `dev-workflows` 4.84.3, `docs-workflows` 1.66.6, `security-workflows` 0.15.9 and `prose-style` 0.10.5, then restart Claude Code. None of this has been run live: the scripts and the git commands were run on scratch repositories, and what a run then asks and prints was read.
