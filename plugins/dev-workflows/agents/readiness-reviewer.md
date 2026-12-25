@@ -48,7 +48,7 @@ Read these, and nothing else — and never the PRD folder's `_conformance.md`, w
 
 - every artifact path the brief names, and the rubric it names;
 - every artifact `derived_phase` names, each in-scope `implementation.md` included, save one the status-expectation table gives as behind a symbolic link: that one is read nowhere, since the link can name any file on this machine;
-- the `dev-workflows/` bookkeeping of the unit folder — the folder `/ready` resolved, the PRD folder on a PRD-level run and the Epic's folder on an Epic-level one — and of the PRD folder.
+- the `dev-workflows/` bookkeeping of the unit folder — the folder `/ready` resolved, the PRD folder on a PRD-level run and the Epic's folder on an Epic-level one — and of the PRD folder, save each path the brief's `read_scope` names as one where a symbolic link stands: nothing is read there, nor below it, for the same reason.
 
 Read no file of a code repository outside the specs repository the brief's artifact paths lie in — no other clone, and no path a `design.md`, an `implementation.md` or the repo-availability result names in one. A fact you cannot see in what this scope lets you read — one only a code repository would show, that a file, an interface, a branch or a commit exists there, or one only a specs file outside this scope would, such as a sibling Epic's specification or design that two Epics' contract coverage turns on — is reported as unverified, with what would settle it, never as present or absent.
 

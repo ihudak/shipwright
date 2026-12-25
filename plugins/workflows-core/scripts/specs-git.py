@@ -59,6 +59,7 @@ it could not tell was changed, and handoff-diff lists such a path under unread a
                [--snapshot <file> | --snapshot -] [--register-rebuild <path>] [--here]
   specs-git.py --specs <root> land --default-ref <ref> --retry-held [--register-rebuild <path>]
   specs-git.py --specs <root> land --default-ref <ref> --drop-held <sha7>
+  specs-git.py --specs <root> drop-ahead --default <name> --branch session/<identity>
   specs-git.py --specs <root> snapshot
   specs-git.py --specs "<value>" tail <call> --command /<name> [--started <stamp>] [--input <file> | --input -]
   specs-git.py --specs "<value>" tail feedback --command /<name> [--started <stamp>] (--input <file> | --input -)
@@ -146,6 +147,11 @@ landing refused is kept as a held commit under refs/workflows/held/, listed in t
 --git-path workflows/held.json), which also journals every landing until its lift; --retry-held lands the held commits
 again, and --drop-held <sha7> drops one, its files left as they stand.
 
+drop-ahead is the command specs-repo-git §6's line on the local default branch's own commits names, for a person to run: it
+moves <name> back to origin's, once each of those commits is one of session files that the session branch holds
+(session-branch.py's drop_ahead). It prints sentences, no JSON, and exits 0 where it dropped them or there was nothing to
+drop, and 1 where it did not, nothing moved.
+
 tail runs one call of TAIL-G1's end-of-run tail, and loads the state and lines modules and the tail module,
 specs_git_tail.py:
 <call> is one of its CALLS, run where its BUILT holds it; its input is one JSON object in UTF-8, read from --input's
@@ -191,7 +197,7 @@ is refused, it prints that reference's could-not-persist line.
 where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end, tail,
 require-on-main, branch-check, locate and handoff take is never checked first, so empty, a file or a subdirectory each reaches
 it.
-Nothing here but start, end, replay, land and tail writes the working tree, the index or a ref -- tail only files,
+Nothing here but start, end, replay, land, drop-ahead and tail writes the working tree, the index or a ref -- tail only files,
 through the tail module's _write_entry -- save handoff-stage, which writes the index (update-index over the declared
 paths, and add -f over a declared path an ignore rule hides), handoff-commit, which commits them on HEAD's branch and restores the index, require-on-main --repair, which
 makes row C's repair: a local default branch where there is none, the switch onto it and the pull, and branch-check
@@ -1076,7 +1082,7 @@ def env_line(specs):
 RESERVED = re.compile(r"\A(?:brd|grounding|interview|dev-workflows|design|attachments|revisions"
                       r"|bundle-[0-9]{8}|customer-sent-[0-9]{8}|Doc screenshots)\Z")
 FOLDER_KINDS = {"brd": "BRD", "prd": "PRD", "epic": "EPIC"}
-_FIELD = re.compile(r"^(key|kind):\s*(.+?)\s*$")
+_FIELD = re.compile(r"(key|kind)\s*:\s*(.*?)(\s#.*)?")  # addressing §4: a field, its value, a comment behind it
 _KEY = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")  # addressing §1's grammar
 
 
@@ -1090,27 +1096,33 @@ def _in_class(name):
         c.isalnum() or c in "._@+-" or unicodedata.category(c).startswith("M") for c in n)
 
 
-def _frontmatter(path):
-    """key: and kind: off the lines between a file's opening --- and the next ---, quotes stripped; {} where the
-    file opens no frontmatter, closes none, or cannot be read."""
-    found = {}
-    try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            if fh.readline(4096).lstrip("\ufeff").rstrip() != "---":
-                return {}
-            for line in fh:
-                line = line.rstrip("\r\n")
-                if line.rstrip() == "---":
-                    return found
-                m = _FIELD.match(line)
-                if m and m.group(1) not in found:
-                    value = m.group(2)
-                    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-                        value = value[1:-1]
-                    found[m.group(1)] = value
-    except OSError:
-        pass
+def carrier_fields(data):
+    """key: and kind: off a file's bytes <data>, as addressing §3's resolution program reads them (its frontmatter()), for
+    every reader of a folder's carrier here (_carrier, and locate's on a commit): UTF-8, a byte-order mark taken off and
+    errors replaced; the first line, stripped, ---; then each field of the top level (§4), at the start of its line, the
+    quotes and a comment behind it taken off, the last of one written twice, up to the next --- line -- {} where none
+    closes it. An indented key: is a field of the one above it, never the folder's."""
+    lines, fields = data.decode("utf-8-sig", "replace").split("\n"), {}
+    if lines[0].strip() != "---":
+        return {}
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return fields
+        field = _FIELD.fullmatch(line.rstrip())
+        if field:
+            fields[field[1]] = field[2].strip().strip("\"'")
     return {}
+
+
+def _frontmatter(path):
+    """carrier_fields of the file at <path>, which is read past its first line only where that opens a frontmatter; {}
+    where it cannot be read."""
+    try:
+        with open(path, "rb") as fh:
+            first = fh.readline(4096)
+            return carrier_fields(first + fh.read()) if first.decode("utf-8-sig", "replace").strip() == "---" else {}
+    except OSError:
+        return {}
 
 
 def _names(directory):
@@ -2033,7 +2045,7 @@ def _row_line(lines, row, f):
         if here in t:  # its last steps run in the worktree that has <branch> checked out, where that is another one
             elsewhere = _refused_elsewhere(f.get("specs"), f.get("branch"))
             if elsewhere is not None:
-                end = "not the whole line again"
+                end = "names a branch for it"
                 i, j = t.index(here), t.index(end) + len(end)
                 t, v["<path>"] = t[:i] + T["remedy.refused.elsewhere"] + t[j:], lines.shell_path(elsewhere)
         if "session-files-<YYYY-MM-DD>" in t:  # the remedy's own branch: the lowest free name, read before it prints
@@ -2061,15 +2073,15 @@ def _appends(lines, f):
     (f's created, where f names a session branch), sync.conflict by source -- <default-ref>'s paths, then
     origin/<session branch>'s, each in sync.conflicts' order -- sync.error, each unsettled path then the closing clause
     once, those a filter covers (filtered) after them in clauses of their own, each folder gone from <default> that the
-    session branch would bring back (gone, sb.folders_gone's), stranded, and unsupported where f's mode is. f: specs, default, default_ref, session_branch, branch (where
-    the files stay, for unsupported), mode, and the last sb.commit's sync, unsettled and stranded. The declined append,
+    session branch would bring back (gone, sb.folders_gone's), the default branch's own commits (ahead, or stays), and unsupported where f's mode is. f: specs, default, default_ref, session_branch, branch (where
+    the files stay, for unsupported), mode, and the last sb.commit's sync, unsettled, ahead and stays. The declined append,
     which §6 puts after these, is _declined's, which finish_end and the blocked rows add. The blocked rows and a line on
     a detached HEAD pass the created clause's facts alone, since §6 gives them no other session append; the misrooted
     row takes none, the declined append included."""
     T, out = lines.T, ""
     branch = f.get("session_branch")
     v = {"<identity>": _identity(branch), "<default>": f.get("default"), "<SPECS_PATH>": f.get("specs"),
-         "<the script's path>": SB_SCRIPT}
+         "<the script's path>": SB_SCRIPT, "<specs-git.py's path>": lines.sq_path(SG_SCRIPT)}
     if branch and f.get("created"):
         out += lines.fill("app.session.created", dict(v, **{"<base short sha>": f["created"]}))
     sync = f.get("sync") or {}
@@ -2092,8 +2104,13 @@ def _appends(lines, f):
             out += lines.fill("app.session.unsettled.filtered.close", v)
         for folder, paths in (f.get("gone") or {}).items():
             out += lines.fill("app.session.folder-gone", dict(v, **{"<folder>": lines.shown_path(folder), "<path>": paths}))
-        if f.get("stranded"):
-            out += lines.fill("app.session.stranded", dict(v, **{"<K>": f["stranded"]}))
+        if f.get("stays"):
+            stays = f["stays"]
+            out += lines.fill("app.session.stays", dict(v, **{"<K>": len(stays["commits"]), "<sha7>": [c[:7] for c in stays["commits"]],
+                                                              "<path>": stays["paths"], "<SPECS_PATH>": lines.sq_path(f.get("specs") or "")}))
+        if f.get("ahead"):
+            out += lines.fill("app.session.ahead", dict(v, **{"<K>": len(f["ahead"]), "<sha7>": [c[:7] for c in f["ahead"]],
+                                                              "<SPECS_PATH>": lines.sq_path(f.get("specs") or "")}))
     if f.get("mode") == "unsupported":
         out += lines.fill("app.session.unsupported", {"<branch>": f.get("branch")})
     return out
@@ -2108,7 +2125,7 @@ def _conflict_clause(lines, tid, source, sync, v):
 def _append_facts(specs, rec, branch, session=None):
     """_appends' facts for a line on <branch>: the run's from its record <rec> -- the session branch only where the mode
     is on, the creation a call other than §3.4's flush made -- and <session>, the last sb.commit's sync, unsettled and
-    stranded."""
+    ahead."""
     on = rec.get("mode") == "on"
     return dict({"specs": specs, "default": rec.get("default"), "default_ref": rec.get("default_ref"),
                  "session_branch": rec.get("session_branch") if on else None,
@@ -3111,6 +3128,37 @@ def _land_facts(stay, command):
     return {"kind": stay.get("kind"), "merged": stay.get("merged"), "command": command, "stayed": stay.get("branch")}
 
 
+def drop_ahead(root, default, branch):
+    """The drop-ahead subcommand (specs-repo-git §6): sb.drop_ahead's result as {print: the sentences for the person who
+    ran it, exit: 0 where the commits are dropped or there was none, 1 where nothing was moved}."""
+    lines = _load_module("specs_git_lines")
+    if not safe_branch(default) or not re.fullmatch(r"session/[a-z0-9][a-z0-9-]*", branch):
+        raise NotRun("usage: drop-ahead takes --default <the default branch> and --branch session/<identity>")
+    got = sb.drop_ahead(root, branch, default, "refs/remotes/origin/" + default)
+    v, no = {"<default>": default, "<identity>": _identity(branch), "<SPECS_PATH>": lines.shown_path(root)}, got["refused"]
+    if no:
+        why = no["reason"]
+        v.update({"<path>": no.get("paths") or [no["path"]], "<sha7>": (no.get("sha") or "")[:7],
+                  "<branch>": no.get("branch")})
+        if why in ("in-progress", "locked", "cannot-move"):
+            say = lines.fill("reason." + why, dict(v, **{"<path>": no["path"]}))
+        else:
+            if why == "not-standing" and no["branch"] is None:
+                why = "detached"
+            if why == "unheld":  # its path stands in a command
+                v["<SPECS_PATH>"] = lines.sq_path(root)
+            say = lines.fill("drop.refused." + {"checkout-moved": "branch-moved"}.get(why, why), v)
+        out = [lines.fill("drop.refused", {"<reason>": lines.Shown(say)})]
+    elif not got["dropped"]:
+        out = [lines.fill("drop.none", v)]
+    else:
+        out = [lines.fill("drop.done", dict(v, **{"<K>": len(got["dropped"]), "<sha7>": [
+            got["was"][:7], got["was"][:7]], "<SPECS_PATH>": lines.sq_path(root)}))]
+    if got["put_back"]:
+        out.append(lines.fill("drop.put-back", {"<reason>": " ".join(got["put_back"].split())}))
+    return {"print": out, "exit": 1 if no else 0}
+
+
 def _landing_end(run, saved, d, stay, got, view):
     """specs-repo-git §4 step 1's landing's outcome, from land's <got>, as the end prints it: §3.2's pre.held.landed for
     each held entry it landed first, before the row. landed: the commit saved as end_commit with its landing -- the
@@ -3222,7 +3270,7 @@ def _end_session(run, saved, d, head, message, view, boundary, catch=True):
     catch-up, and step 4's -- its file count every path they changed; none committed is nothing to commit, and a step 4
     that could not run after a lift's commit did is reported as end.session-not-run, that commit pushed. Just before the
     first of them the pending end_commit is saved (_landed_session reads it on --resume). A creation by any of them is
-    the run's session_branch_created, saved at once; the last commit's sync, unsettled and stranded fill the
+    the run's session_branch_created, saved at once; the last commit's sync, unsettled and ahead fill the
     appends. Without <catch> -- another run of the session open on HEAD's branch (§3.5) -- there is no catch-up, which
     would move HEAD's branch under that run; the mode's commit is as always, and its push, which moves nothing here."""
     lines, specs = run["lines"], run["specs"]
@@ -3270,7 +3318,7 @@ def _end_session(run, saved, d, head, message, view, boundary, catch=True):
         report(err)
     last = c or (sess.commits or [{}])[-1]
     facts = {"sync": last.get("sync"), "unsettled": last.get("unsettled"), "filtered": last.get("filtered"),
-             "stranded": last.get("stranded"), "gone": sb.folders_gone(specs, session_branch, d["default_ref"])}
+             "ahead": last.get("ahead"), "stays": last.get("stays"), "gone": sb.folders_gone(specs, session_branch, d["default_ref"])}
     if not made:
         return ending("nothing", lines.fill("row.nothing", {}), facts)
     paths = _unique([p for x in made for p in x.get("paths") or []])
@@ -4184,16 +4232,17 @@ def _merged(run, ref, branch):
     """branch_merged of <ref>, the branch <branch> or HEAD standing on it, against the record's default ref. Where it
     cannot answer -- a default ref that does not resolve among the causes, as on an origin that holds no default
     branch yet -- specs-repo-git §3.5's report, pre.merged-unknown, once for <branch> in a run; the branch is then
-    read unmerged, the answer that never deletes it."""
-    rec = run["rec"]
+    read unmerged, the answer that never deletes it. tip: the commit <ref> named, read before the test, which a -D line
+    names, so that one run once the branch has moved deletes nothing."""
+    rec, tip = run["rec"], sb.rev(run["specs"], ref)
     try:
         if not rec["default_ref"]:
             raise NotRun("the default branch has no ref to test against")
-        return branch_merged(run["specs"], ref, rec["default_ref"])
+        return dict(branch_merged(run["specs"], ref, rec["default_ref"]), tip=tip)
     except NotRun as e:
         _once(run, "pre.merged-unknown " + branch, "pre.merged-unknown",
               {"<branch>": branch, "<the first line of its stderr>": _stderr(e)})
-        return {"merged": False, "test": None}
+        return {"merged": False, "test": None, "tip": tip}
 
 
 def _status(run):
@@ -4250,9 +4299,8 @@ def _rm_line(run, branch):
         _emit(run, run["lines"].fill("pre.advisory-D.rm", {"<record>": path}))
 
 
-def _delete(run, branch, test=None):
-    """`branch -d <branch>`, never -D (specs-repo-git §3.4, and §3.5's B2 with <test>, the branch-merged test that
-    answered). Where it deleted the branch -- exit 0, or the branch gone, as git leaves it where it could not write
+def _delete(run, branch, merged):
+    """`branch -d <branch>`, never -D (specs-repo-git §3.4, and §3.5's B2), <merged> being _merged's answer for it. Where it deleted the branch -- exit 0, or the branch gone, as git leaves it where it could not write
     .git/config -- the push-refusal record removed, pre.deleted, and pre.b2-config where the branch's configuration
     still stands. Otherwise pre.delete-failed; for B2 on a branch merged by its second, third or fourth test, then
     pre.b2-squash and the record's rm, the branch recorded in advised_D so the run gives the -D line once. Whether
@@ -4261,8 +4309,9 @@ def _delete(run, branch, test=None):
     r = sb.git(specs, "branch", "-d", branch, check=False)
     if r.returncode != 0 and sb.rev(specs, "refs/heads/" + branch) is not None:
         _emit(run, lines.fill("pre.delete-failed", {"<branch>": branch, "<git's first error line>": _first_line(r, error=True)}))
-        if test in (2, 3, 4):
-            _emit(run, lines.fill("pre.b2-squash", {"<branch>": branch, "<default>": rec["default"], "<SPECS_PATH>": specs}))
+        if merged["test"] in (2, 3, 4):
+            _emit(run, lines.fill("pre.b2-squash", {"<branch>": branch, "<default>": rec["default"], "<SPECS_PATH>": specs,
+                                                    "<tip>": merged["tip"]}))
             _rm_line(run, branch)
             if branch not in rec["advised_D"]:
                 rec["advised_D"].append(branch)
@@ -4486,7 +4535,7 @@ def _make_default(specs, rec):
         sb.git(specs, "branch", "--set-upstream-to=" + ref, default, check=False)
 
 
-def _leave(run, branch, test, merged_flush=False):
+def _leave(run, branch, merged, merged_flush=False):
     """B2's action (specs-repo-git §3.5), which §3.4 also runs to leave a merged branch before its flush
     (<merged_flush>, outside session-branch mode only): _to_default, then `branch -d`. Where git refuses the switch,
     the branch, which both read merged, is kept as the run's stay (§4 step 1, _keep_stay), and §3.4's leave prints
@@ -4506,7 +4555,7 @@ def _leave(run, branch, test, merged_flush=False):
         _emit(run, lines.fill("pre.leave-failed", {"<branch>": branch, "<default>": default,
                                                    "<git's first error line>": why}))
         return False
-    _delete(run, branch, test)
+    _delete(run, branch, merged)
     _save(run)
     return True
 
@@ -4814,7 +4863,7 @@ def _flush(run):
         if merged["merged"]:
             _before_move(run, "ask.rerun.merged-leave", head)
             unit()
-            refused = not _leave(run, head, merged["test"], merged_flush=True)
+            refused = not _leave(run, head, merged, merged_flush=True)
             head = _head_branch(specs)
     if dirty and _under(run, head):  # they may be that run's work in progress, as under a run typed mid-run (above)
         return _advance(run, "settle")
@@ -4903,9 +4952,10 @@ def _settle_branch(run, branch):
     merged = _merged(run, "refs/heads/" + branch, branch)
     if merged["merged"]:
         if merged["test"] == 1 and _d_sees(specs, branch):
-            _delete(run, branch)
+            _delete(run, branch, merged)
         elif branch not in rec["advised_D"]:
-            _emit(run, lines.fill("pre.advisory-D", {"<branch>": branch, "<default>": rec["default"], "<SPECS_PATH>": specs}))
+            _emit(run, lines.fill("pre.advisory-D", {"<branch>": branch, "<default>": rec["default"], "<SPECS_PATH>": specs,
+                                                     "<tip>": merged["tip"]}))
             _rm_line(run, branch)
             rec["advised_D"].append(branch)
         return
@@ -4954,7 +5004,7 @@ def _disposition(run):
                 if _pulls(rec):
                     run["budget"].check(PULL_COST)
                 if merged["merged"]:
-                    _leave(run, head, merged["test"])
+                    _leave(run, head, merged)
                 else:
                     _b4(run, head)
     _advance(run, "done")
@@ -6683,7 +6733,8 @@ def _handoff_host():
     (_carrier) and folder_kinds (FOLDER_KINDS), addressing §4's carrier of a folder and §2's three kind prefixes, by
     which branch-check reads a folder's <KEY>-<slug>, and reserved, whether a name is one of addressing §2's reserved
     subdirectory names (RESERVED), never a unit's folder; in_class (_in_class) and key_re (KEY_RE), addressing §2's class
-    of a name and §1's grammar, by which locate reads a carrier off a ref's tree; record_opened (_record_opened), the
+    of a name and §1's grammar, and carrier_fields, a file's kind: and key:, by which locate reads a carrier off a ref's
+    tree; record_opened (_record_opened), the
     record of a branch left to merge, which phase-handoff §2.6 writes; handoff_diff, phase-handoff §2.2's
     three-dot test of the branch a cut leaves and §2.3's two tests that place a deliverable, handoff_stage and
     handoff_commit, §2.3's stage and §2.4's commit, refuse_links, §2.3's test of the declared paths for a symbolic link,
@@ -6701,7 +6752,7 @@ def _handoff_host():
                                  session_subject=session_subject, signal_of=_signal_of, today=_today,
                                  carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
                                  reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
-                                 key_re=KEY_RE, record_opened=_record_opened, handoff_diff=handoff_diff,
+                                 key_re=KEY_RE, carrier_fields=carrier_fields, record_opened=_record_opened, handoff_diff=handoff_diff,
                                  handoff_stage=handoff_stage, handoff_commit=handoff_commit, refuse_links=refuse_links,
                                  forge=lambda: _load_module("forge"),
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
@@ -7176,6 +7227,9 @@ def main():
     p.add_argument("--here", action="store_true")
     p.add_argument("--retry-held", action="store_true")
     p.add_argument("--drop-held")
+    p = sub.add_parser("drop-ahead")
+    p.add_argument("--default", required=True)
+    p.add_argument("--branch", required=True)
     sub.add_parser("snapshot")
     p = sub.add_parser("require-on-main")
     p.add_argument("--command", required=True)
@@ -7361,6 +7415,10 @@ def main():
         # $SPECS_PATH sits below the top level: specs-repo-git §3.5 classifies under misrooted.
         if a.cmd not in ("branch-merged", "branch-key") and os.path.realpath(top) != os.path.realpath(a.specs):
             raise NotRun("%s is not its repository's top level (%s)" % (a.specs, top))
+        if a.cmd == "drop-ahead":  # run by a person, who reads sentences
+            got = submodules_named_after(a.specs, lambda: drop_ahead(a.specs, a.default, a.branch))
+            print("\n".join(got["print"]))
+            return got["exit"]
         result = dispatch(a)
     except (NotRun, OSError) as e:
         print("specs-git: not run (%s)" % " ".join(str(e).split()), file=sys.stderr)

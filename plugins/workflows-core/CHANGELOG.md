@@ -5,6 +5,38 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.158.0] — 2026-12-25
+
+**A run in session-branch mode could tell you that a session file is safe when it was not, and give you the command that drops its only copy.** Update the plugin, then restart Claude Code. With `dev-workflows` 4.84.2; nothing breaks where one side lags. None of it has been run live.
+
+**Whom it concerns.** Session-branch mode alone: your specs repository's default branch takes no push, or you set `workflows.sessionBranch`. It takes three things at once. Your local default branch holds a commit of session files that `origin` lacks: one the server refused, one nobody pushed, one you made by hand. Your session branch, `session/<identity>`, was there already. And the run's start did not come to commit, since other uncommitted files stopped it at its notice, or it had come from another branch. That start took what the commit held out of your checkout, a whole file or an entry in one, and the end then said `your local <default> still holds <K> commit(s) origin refused, whose files are on session/<identity> now`, with a command that ends in `reset --keep`. The files were not there. Whoever ran the command had the entry on no branch any more. Every release since 1.25.0, of 6 October 2026, did so.
+
+**To look for one you lost so**, run this at the top of the specs repository, on the machine where you ran that command:
+
+```
+git log --reflog --not --branches --remotes --tags --date=short --format='%n%h %ad %s' --name-only -- dev-workflows-cost dev-workflows-feedback documentation security specifications specs vis
+```
+
+It lists every commit of those folders that this clone still knows and no branch holds, with the files each changed. Not every one is a loss: a commit that was amended is there too, and so is one whose files did reach your session branch. `git show <commit>:<file>` prints a file as a commit held it, to compare with `session/<identity>:<file>`. Git forgets such a commit after 30 days, unless you set another time.
+
+### Fixed
+
+- **A start, a gate or a handoff in session-branch mode no longer takes a session file out of your checkout that only a commit of your own branch holds.** The end commits that file to your session branch, where the commit is on your default branch. Where your session branch has the file too, your checkout shows the version there, as before, and the end now says that your commit's is not on it. On a pull request's branch that got session files before the mode was on, they no longer show as deleted. A cost file that waits under `dev-workflows-cost/` is the one exception: only its commit keeps it.
+- **The end gives a command that drops your local commits only where it can show that your session branch holds every file they changed**, as it stands at that moment, and it names them. Where it cannot, it says which file, names no such command, and leaves the commits alone. That is so too where a run has rewritten such a file since, `pr-draft.md` for example: look at the commits, and keep what you want.
+- **The command it gives looks again when you run it.** It is now one call, `specs-git.py … drop-ahead`, in place of three. It moves nothing, and says why, where the session branch lacks a file, where a later commit is not there yet, where the checkout stands on another branch (the old command moved whichever branch that was), or where a file of yours is in the way. It says where the branch stood before.
+- A session file of such a commit that you removed from the checkout by hand no longer leaves your session branch at the next commit.
+- After a run that was cut off between taking the session files up and putting them down again, a cost entry it had moved from `dev-workflows-cost/` to its PRD's folder no longer comes back, counted twice, nor does an older `pr-draft.md` replace a newer one.
+- **Three more commands the plugin prints for you test, as you run them, what they rest on.** You may run one an hour later, after another run. Each could then drop something new, without a word:
+  - the last steps of the line on a push that `origin` refused, which you run on their own where git refused the first try: they dropped a commit a run had made on that branch since;
+  - `git branch -D` for a branch that is merged by a squash, or that `origin` has no longer: it deleted commits made on the branch since;
+  - `rm` for an untracked file that equals the default branch's copy: it removed the file although you had edited it since.
+- **A PRD whose header kept the template's comments, or holds a `key:` inside a field of your own, is found on another branch**, so `/create-prd <KEY>` makes no second one beside it. `locate` and the check of `SPECS_PATH` take a field at the start of its line alone, without its quotes and the comment behind it.
+- **An old folder without a `key:` whose name may be a longer key's is no longer named for the shorter one** where the shorter key's own folder stands on any branch: `ACME-7-01-child` for `ACME-7`.
+
+### Security
+
+- **SECURITY: a session file that is a symbolic link is not read.** `/design` and `/specify` go on from the file an earlier session kept in the feature folder, `_design-session.md` or `_session.md`. Where that was a link, the run read the file it points to, wherever on your machine that is. The run now stops before it reads, and names the link. **Exposed:** whoever ran `/design` or `/specify` on a specs repository somebody else can commit to, with any release before this one.
+
 ## [1.157.0] — 2026-12-25
 
 **A security release**, with `dev-workflows` 4.84.1, `product-workflows` 3.118.1 and `docs-workflows` 1.66.5. Update the plugins of the family on every machine, then restart Claude Code. The security part goes on with what 1.154.0 began: that section says what a symbolic link somebody else made can do, and how to look for the links a repository holds. The rest is from the review of the git scripts (known defects, batches K11 and K12). None of it has been run live.

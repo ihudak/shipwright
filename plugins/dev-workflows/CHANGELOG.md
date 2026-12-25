@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.84.2] — 2026-12-25
+
+**With `workflows-core` 1.158.0**, which stops `/design` before it reads a session file that is a symbolic link; nothing breaks where one side lags. Not run live.
+
+### Security
+
+- **SECURITY: `/ready` hands its reviewer no symbolic link among a unit's cost, feedback and resume files.** The reviewer reads the `dev-workflows/` folder of the unit and of its PRD, and followed a link there to the file it points to, wherever on your machine that is. The run now lists the links first, tells the reviewer to leave them alone, and names each in the report. **Exposed:** whoever ran `/ready` on a specs repository somebody else can commit to.
+
 ## [4.84.1] — 2026-12-25
 
 **A security release, with `workflows-core` 1.157.0**, whose changelog says what it is about. Update the plugins of the family on every machine, then restart Claude Code. Not run live.

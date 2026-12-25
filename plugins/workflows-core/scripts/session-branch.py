@@ -2443,6 +2443,58 @@ def settle_copy(root, path, tip):
     return settle(root, path, base, worktree_form(root, tip, path), theirs)
 
 
+def ahead_files(root, default_ref):
+    """{path: its blob where HEAD left <default-ref>, None where it was not there}: each session file that commits of HEAD
+    which <default-ref> lacks changed -- one origin refused, one nobody pushed, one of a deliverable's branch."""
+    head = rev(root, "HEAD")
+    r = git(root, "merge-base", "HEAD", default_ref, check=False)
+    base = text(r) if r.returncode == 0 and text(r) else None
+    if head is None or head == base:
+        return {}
+    return blobs(root, base, [p for p in nul_list(git(root, "diff", "--name-only", "-z", "--no-renames", base, head) if base else
+                                                  git(root, "ls-tree", "-r", "--name-only", "-z", head)) if classify(p)])
+
+
+def _change_kept(path, base, ahead, held):
+    """Whether <held>, a version of the block-shaped file or follow-ups.md <path>, has what <ahead> changed against <base>,
+    each the bytes of a version, None where there is none: every entry, or task line, <ahead> added, none it removed, each
+    as often as it stands in a version; and a block-shaped file's header where <ahead> changed that."""
+    def parts(data):
+        if merge_class(path) == "lines":
+            return b"", collections.Counter(_task_lines(data))
+        head, entries = split_entries((data or b"").replace(b"\r\n", b"\n"))
+        return entry_key(head), collections.Counter(entry_key(e) for e in entries)
+    (head_b, was), (head_a, now), (head_h, has) = parts(base), parts(ahead), parts(held)
+    same = base is not None and head_a == head_b
+    return ((same or head_h == head_a) and all(has[e] >= now[e] for e in now - was)
+            and all(has[e] <= now[e] for e in was - now))
+
+
+def ahead_unheld(root, tip, default_ref):
+    """Of the files of ahead_files, sorted, those whose change <tip>, the session branch, cannot be shown to hold: held is
+    one <tip> has as HEAD has it, and an appended one of which <tip> has every entry, or task, HEAD's commits added, and
+    none they removed (_change_kept). What the branch had before, or made of it since, is not asked, and a read that fails shows nothing:
+    what drops those commits asks this first, and where it is not shown the line says so."""
+    files = ahead_files(root, default_ref)
+    at_head, at_tip = blobs(root, rev(root, "HEAD"), files), blobs(root, tip, files)
+    left = [p for p in files if at_head[p] != at_tip[p]]
+    named = filter_named(root, left, tip, "HEAD") if left else set()
+    commits = text(git(root, "rev-list", "HEAD", "--not", default_ref)).split() if left else []
+
+    def content(sha):
+        return None if sha is None else git(root, "cat-file", "blob", sha).stdout
+
+    def held(p):
+        try:
+            return (at_head[p] is not None and at_tip[p] is not None and p not in named and merge_class(p) in SETTLED
+                    # against each version those commits passed through: one can take away what one before it added
+                    and all(_change_kept(p, content(v), content(at_head[p]), content(at_tip[p]))
+                            for v in {files[p], *(blob(root, c, p) for c in commits)} - {at_head[p]}))
+        except NotRun:
+            return False
+    return sorted(p for p in left if not held(p))
+
+
 def tree_with(root, tree, entries):
     """<tree> with each of <entries> ("<mode> <sha>\\t<path>", mode 0 removing the path) written over
     it, through a temporary index: the checkout's own index is never touched."""
@@ -2709,6 +2761,22 @@ def ahead_paths(root, default_ref):
     return sorted(paths), commits, False
 
 
+def _ours_to_take(root, tip, path, w, t, h, was, placed):
+    """Whether commit takes the working copy <w> of <path>, a file commits of HEAD's changed that <default-ref> lacks, onto
+    <tip>: <t>, <h> and <was> are the tip's version, HEAD's and the one HEAD's commits started from. A copy that is gone is
+    a removal only where HEAD's commits made it and the tip has that file as they found it, or where it is a pending cost
+    file, which a run moves (RUN_DELETES). HEAD's own copy of one is not taken a second time once the branch has had it
+    and has it no more; nor does HEAD's version of a file overwritten whole replace one of the tip's own, unless this
+    worktree's record says that the copy was made from that."""
+    if w is None:
+        return t in (None, was) if h is None else RUN_DELETES.search(path) is not None
+    if w != h:
+        return True
+    if t is None and RUN_DELETES.search(path):
+        return not text(git(root, "log", "-1", "--format=%H", tip, "--", ":(top,literal)" + path))
+    return t in (None, was) or merge_class(path) != "whole" or placed.get(path) == t
+
+
 def commit(root, branch, default_ref, message, include_ahead=False):
     """Commit every dirty session file onto <branch> through a temporary index, then merge
     <default-ref> in and align the overlay. Never touches the checkout, the index or HEAD.
@@ -2724,7 +2792,11 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     version of, any other shape, and a deletion are committed as they are. A copy a filter driver applies
     to is stored through it before anything else is done (store_blob); one whose attributes name a filter is
     never settled: it goes as it is where nothing of the tip's version can be lost by it, else it is in unsettled
-    and in filtered. stranded is 0 where a file of the ahead commits is unsettled. NotRun where <default-ref>'s
+    and in filtered. With <include_ahead>, the files of the commits HEAD holds and <default-ref> lacks go too, where each
+    of those is one of session files alone: as the working copy has them, unless the tip has a version of its own that
+    copy was not made from (_ours_to_take). ahead lists those commits, oldest first, where the branch, as it stands when
+    this returns, can be shown to hold every change of theirs (ahead_unheld); else it is empty, since what drops them could
+    drop the only copy, and stays holds them, and the files no other list here names. NotRun where <default-ref>'s
     attributes put a file through a filter this checkout's do not name (filter_crossed), and where the filter
     they name is not defined here (refuse_undefined)."""
     refuse_checked_out(root, branch)
@@ -2747,18 +2819,16 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     if tip is None:
         tip = create_at(root, branch, default_ref)
         created = True
-    paths = overlay_paths(root, tip)
-    stranded = []
-    if include_ahead:
-        stranded = [] if not_session else ahead
-        paths = sorted(set(paths) | set(extra))
+    was = ahead_files(root, default_ref) if extra else {}
+    paths = sorted({*overlay_paths(root, tip), *extra})
     placed = read_placed(root)
     kept, links = [], [p for p in paths if linked(root, p)]
     for p in paths:
         if p in links:
             continue
-        w, t = worktree_blob(root, p), blob(root, tip, p)
-        if p in extra or (w != t and not not_in_place(w, blob(root, "HEAD", p), p, placed.get(p))):
+        w, t, h = worktree_blob(root, p), blob(root, tip, p), blob(root, "HEAD", p)
+        if (_ours_to_take(root, tip, p, w, t, h, was.get(p), placed) if p in extra else
+                w != t and not not_in_place(w, h, p, placed.get(p))):
             kept.append(p)
     paths = kept
     added, dropped, unsettled, through = {}, [], [], []
@@ -2792,7 +2862,9 @@ def commit(root, branch, default_ref, message, include_ahead=False):
                     else:
                         with open(full, "rb") as fh:
                             working = fh.read()
-                        if t != given:  # the tip holds another version than this worktree was given
+                        if p in was and t == was[p]:  # nothing of the branch's own is in it: the copy goes as it is
+                            settled = working
+                        elif t != given:  # the tip holds another version than this worktree was given
                             settled = settle_copy(root, p, tip)
                         elif cls == "block":  # as it is, with any entry only the session branch held
                             head = worktree_form(root, "HEAD", p)
@@ -2825,10 +2897,11 @@ def commit(root, branch, default_ref, message, include_ahead=False):
         synced = sync(root, branch, default_ref)
     except NotRun as e:  # the commit stands; the merge waits for a run that can make it
         synced = {"error": str(e)}
+    ahead = [] if not_session else ahead
+    lost = {*(ahead_unheld(root, rev(root, ref), default_ref) if ahead else []), *({*unsettled, *links} & set(extra))}
+    stay = sorted(lost - {*unsettled, *links})
     return {"committed": committed, "files": len(changed), "paths": changed, "created": created,
-            # what drops the ahead commits would drop the only copy of a file of theirs that is not on the branch
-            "stranded": 0 if {*unsettled, *links} & set(extra) else len(stranded),
-            "ahead_not_session": not_session, "unsettled": unsettled, "filtered": through, "sync": synced}
+            "ahead": [] if lost else ahead, "stays": {"commits": ahead, "paths": stay} if stay else None, "ahead_not_session": not_session, "unsettled": unsettled, "filtered": through, "sync": synced}
 
 
 def lift(root, branch):
@@ -2865,18 +2938,22 @@ def put_back(root, branch, default_ref):
     refuses, and for any other shape, it is left as it is and listed in skipped. So is a file a filter
     driver applies to whose working copy cannot be read. One such a driver applies to is written through
     it (write_through); where the filter fails, that file is left as it stood, the others are put back all
-    the same, and NotRun then names it."""
+    the same, and NotRun then names it. A file that stands as HEAD has it is not
+    removed because the branch lacks it where a commit of HEAD's changed it that <default-ref> lacks, since that commit
+    can hold its only copy: it is listed in ahead. A pending cost file is removed all the same, since a run may have
+    moved it."""
     refuse_checked_out(root, branch)
     ref = "refs/heads/" + branch
     if rev(root, ref) is None:
-        return {"written": [], "removed": [], "merged": [], "skipped": [], "sync": None}
+        return {"written": [], "removed": [], "merged": [], "skipped": [], "ahead": [], "sync": None}
     try:
         synced = sync(root, branch, default_ref)
     except NotRun as e:  # put the overlay back over the branch as it stands
         synced = {"error": str(e)}
     tip = rev(root, ref)
+    heads = {p for p in ahead_files(root, default_ref) if not RUN_DELETES.search(p)}
     placed = read_placed(root)
-    written, removed, skipped, merged, failed = [], [], [], [], []
+    written, removed, skipped, merged, failed, ahead = [], [], [], [], [], []
     paths = set(nul_list(git(root, "diff", "--name-only", "-z", "--no-renames", "HEAD", tip))) | set(placed)
     paths = [p for p in sorted(paths) if classify(p) and not linked(root, p)]  # the recorded ones too: a stale copy of a file neither HEAD nor the tip has
     filtered, until = set(filtered_paths(root, paths)), time.monotonic() + WRITE_BACK
@@ -2890,6 +2967,10 @@ def put_back(root, branch, default_ref):
             skipped.append(p)
             continue
         want, head, pv = at_tip[p], at_head[p], placed.get(p)
+        if want is None and have is not None and have == head and p in heads:
+            mark(root, drop=[p])
+            ahead.append(p)
+            continue
         if have == want:
             if want is not None and want != head and want != pv:
                 mark(root, put={p: want})  # in place already, so record it: a later relocation is then a deletion
@@ -2920,7 +3001,7 @@ def put_back(root, branch, default_ref):
         (removed if want is None else written).append(p)
     if failed:
         raise _within(*failed[0], "; nor could %d more" % (len(failed) - 1) if failed[1:] else "")
-    return {"written": written, "removed": removed, "merged": merged, "skipped": skipped, "sync": synced}
+    return {"written": written, "removed": removed, "merged": merged, "skipped": skipped, "ahead": ahead, "sync": synced}
 
 
 # ---- the replay (spec §3.2, §3.3) ---------------------------------------------------------------------
@@ -4023,6 +4104,51 @@ def move_branch(root, branch, old, tip, here, message=None):
         txn.wait()
 
 
+def drop_ahead(root, branch, default, default_ref):
+    """specs-repo-git §6's drop-ahead, which a person runs by the line an end printed: the local default branch <default>,
+    which the checkout stands on, moved back to <default-ref>, where every commit that drops is one of session files alone
+    and the session branch <branch> holds each change of theirs (ahead_unheld) -- read here, since what the line rested on
+    can be an hour old and other runs have made commits since. Inside §8.3's lift and put-back, and by move_branch, so a
+    commit made meanwhile, and a file the move would write over, stop it with nothing moved.
+    {dropped: the commits, oldest first, was: <default>'s old tip, refused: None, or {reason, path, paths, sha, branch} and
+    nothing moved, put_back: None, or why the session files could not be put back}."""
+    out = {"dropped": [], "was": None, "refused": None, "put_back": None}
+
+    def refuse(reason, **more):
+        return dict(out, refused=dict({"reason": reason, "path": None}, **more))
+    r = git(root, "symbolic-ref", "-q", "HEAD", check=False)
+    if text(r) != "refs/heads/" + default:
+        return refuse("not-standing", branch=text(r)[len("refs/heads/"):] or None)
+    onto, old, tip = rev(root, default_ref), rev(root, "HEAD"), rev(root, "refs/heads/" + branch)
+    if onto is None or old is None:
+        raise NotRun("no such ref: %s" % (default_ref if onto is None else "refs/heads/" + default))
+    commits, other = push_scope(root, old, onto)
+    if not commits:
+        return out
+    if other:
+        return refuse("not-session", sha=other)
+    if tip is None:
+        return refuse("no-branch")
+    stands = _in_progress(root) or next(({"reason": "checked-out", "path": w} for w in checked_out_at(root, branch)), None)
+    if stands:
+        return refuse(**stands)
+    unheld = ahead_unheld(root, tip, default_ref)
+    if unheld:
+        return refuse("unheld", paths=sorted(unheld))
+    held = lift(root, branch)["unpreserved"]
+    if held:
+        return refuse("unpreserved", paths=held)
+    try:
+        refused = move_branch(root, default, old, onto, True, "session-branch: dropped %d commit(s) whose files are on %s" % (
+            len(commits), branch))
+    finally:
+        try:
+            put_back(root, branch, default_ref)
+        except (NotRun, OSError) as e:
+            out["put_back"] = str(e)
+    return dict(out, refused=refused) if refused else dict(out, dropped=commits, was=old)
+
+
 def _in_progress(root):
     """Spec §3.1 condition 5 for the worktree at <root>: "in-progress" naming the first marker of a
     rebase, merge, cherry-pick or revert that stands (IN_PROGRESS), or the first path an unmerged index
@@ -4934,14 +5060,14 @@ def selftest():
             head = a.git("rev-parse", "HEAD")
             got = a.run("commit", "--branch", "session/aa", "--default-ref", "origin/main", "--message", "A-1 Add session",
                         "--include-ahead")
-            check(got.get("stranded") == 1 and count(a.git("show", "session/aa:" + FB), STRANDED) == 1,
+            check(got.get("ahead") == [head] and count(a.git("show", "session/aa:" + FB), STRANDED) == 1,
                   "--include-ahead carries a stranded commit's files (%r)" % got)
             check(a.git("rev-parse", "HEAD") == head, "…and never moves the local default branch")
             a.write("specifications/PRD-A-1-x/prd.md", "# PRD changed\n")
             a.commit_all("a deliverable commit of the user's own")
             got = a.run("commit", "--branch", "session/bb", "--default-ref", "origin/main", "--message", "A-1 Add session",
                         "--include-ahead")
-            check(got.get("stranded") == 0 and got.get("ahead_not_session") is True,
+            check(got.get("ahead") == [] and got.get("ahead_not_session") is True,
                   "commits ahead that are not all session-file commits are left alone (%r)" % got)
         # a commit with nothing to commit still creates an absent branch, at merge-base HEAD <default-ref>,
         # and says so in created: specs-repo-git §3.4's and §6's lines report it, naming that commit

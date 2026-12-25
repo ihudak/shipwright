@@ -298,6 +298,11 @@ def _default_bytes(host, root, ref, path):
         host, root, "rev-parse", "--verify", "--quiet", _obj(ref, path))
 
 
+def _copy_blob(ctx, path):
+    """<default-ref>'s blob at <path>, which the rm printed for an untracked copy of it tests that copy against."""
+    return _oid(ctx.host, ctx.root, "rev-parse", "--verify", "--quiet", _obj(ctx.ref, path))
+
+
 def _owned(host, root, head, rec, prefixes, ref):
     """§3.3 row B's test of HEAD's branch <head>: its prefix one of <prefixes>, branch-key resolving it to a key of the
     record's run key set or its commit key, branch-merged not reading it merged -- where it cannot answer, unmerged,
@@ -870,9 +875,9 @@ def _on_ref(ctx):
         if not untracked:
             return done("A", on_main="pass")
         form = 0 if _default_bytes(host, root, ref, path) else 1
-        quoted = [lines.AsIs(lines.sq_path(path))] * (4 if form == 0 else 3)
+        quoted = [lines.AsIs(lines.sq_path(path))] * (5 if form == 0 else 3)
         line = lines.fill("rom.untracked", {"<path>": [path, path] + quoted, "<default>": ctx.default,
-                                            "<SPECS_PATH>": root,
+                                            "<SPECS_PATH>": root, "<blob>": _copy_blob(ctx, path),
                                             lines.placeholder("rom.untracked", "<remove it"): form})
         return done("A", on_main="pass", shown=[line])
     way = _owned(host, root, ctx.head, rec, ctx.prefixes, ref)
@@ -1219,7 +1224,8 @@ def _render(ctx, tid, extra=None, tree=None):
     read-only mount <writable path>, double-quoted (§4.4) -- or, given <tree>, another worktree a command runs in,
     '<worktree>' in its place, that tree; each <path>, <file> or <worktree> inside a command's single quotes in B78's
     form (sq_path; a list of files each quoted, one's quotes closed before the next's open, each opening as the first
-    does -- with :(literal) where the template's pathspec carries it), any other shown (shown_path)."""
+    does -- with :(literal) where the template's pathspec carries it), any other shown (shown_path). A command that
+    removes a copy names the content it rests on, <blob>, read here (_copy_blob)."""
     lines = ctx.lines
     t = lines.PH_T[tid].replace('"$SPECS_PATH"', '"<SPECS_PATH>"')
     values = dict(ctx.values, **(extra or {}))
@@ -1227,6 +1233,8 @@ def _render(ctx, tid, extra=None, tree=None):
         t = t.replace('"<SPECS_PATH>"', "'<worktree>'")
         values["<worktree>"] = tree
     values["<SPECS_PATH>"] = WRITABLE if ctx.read_only else ctx.root
+    if "<blob>" in t:
+        values["<blob>"] = _copy_blob(ctx, values["<path>"])
     for span in ("<path>", "<file>", "<worktree>", "<folder>"):
         if span in t and values.get(span) is not None:
             v = values[span]
@@ -1742,8 +1750,8 @@ def _form_unnamed(ctx, where, full):
 def _gone(ctx, branch, entry):
     """What a stop or a line names for <branch>, which origin had and has no longer and which holds <entry> here: ref, the
     copy the push takes, None where no push is named; ahead, whether the local branch holds commits this clone's copy of
-    origin's lacks, which no command that deletes it may be named beside; and drops, the commands that delete both --
-    none of them where it is ahead, or where HEAD or another worktree stands on it, since git refuses. The push takes the
+    origin's lacks, which no command that deletes it may be named beside; and drops, the commands that delete both, the
+    local branch's only while it stands on the commit read here -- none of them where it is ahead, or where HEAD or another worktree stands on it, since git refuses. The push takes the
     newest copy that holds <entry>: the local branch where it lacks nothing of the other, else the other -- which leaves
     the local one's own commits here. Where each holds commits the other lacks, or the other, which is ahead, holds no
     <entry>, no push is named: git moves the remote-tracking ref with a push of the local branch, and what that ref
@@ -1761,7 +1769,7 @@ def _gone(ctx, branch, entry):
     ahead = both and lacks(here, there)
     behind = both and lacks(there, here)
     stands = here is not None and (ctx.head == branch or _held(ctx, branch) is not None)
-    drops = [] if ahead or stands else [_cmd(ctx, tid, {"<branch>": branch}) for tid, at in (
+    drops = [] if ahead or stands else [_cmd(ctx, tid, {"<branch>": branch, "<tip>": here}) for tid, at in (
         ("rom.stop.e.gone.local", here), ("rom.stop.e.gone.tracking", there)) if at is not None]
     ref = (None if ahead and behind else mine if here is not None and not behind and holds(here)
            else theirs if holds(there) else None)
@@ -2558,23 +2566,6 @@ def _loc_bytes(name):
     return name.encode("utf-8", "surrogateescape")
 
 
-def _loc_frontmatter(data):
-    """key: and kind: off a file's bytes <data>, as addressing §3's resolution program reads them (its frontmatter()):
-    UTF-8, a byte-order mark taken off and errors replaced; the first line, stripped, ---; then each key: or kind: line,
-    quotes stripped, a later one of a name winning, up to the next --- line -- {} where none closes it."""
-    text = data.decode("utf-8-sig", "replace").split("\n")
-    if not text or text[0].strip() != "---":
-        return {}
-    fields = {}
-    for line in text[1:]:
-        if line.strip() == "---":
-            return fields
-        k, sep, v = line.partition(":")
-        if sep and k.strip() in ("key", "kind"):
-            fields[k.strip()] = v.strip().strip("\"'")
-    return {}
-
-
 def _loc_entries(ctx, obj):
     """The entries of the tree the object name <obj> names, as git ls-tree -z prints them: [(mode, type, name)];
     _Unread, git's first line, where it cannot be read -- in a partial clone, a tree the clone lacks."""
@@ -2607,7 +2598,7 @@ def _loc_carrier(ctx, commit, folder):
         r = ctx.sb.git(ctx.root, "cat-file", "-p", "%s:./%s/%s" % (commit, folder, name), check=False)
         if r.returncode != 0:
             raise _Unread(host.first_line(r, error=True))
-        f = _loc_frontmatter(r.stdout)
+        f = host.carrier_fields(r.stdout)
         if f.get("kind") in ("brd", "prd", "epic") and host.key_re.fullmatch(f.get("key", "")):
             return f["kind"], f["key"], name
     return None
@@ -2622,11 +2613,12 @@ def _loc_find(ctx, commit):
     the program's order; the candidates, the names holding -<KEY>-, then, only where none survives, §5's unprefixed
     <KEY>- or <KEY>_ names, the top level first and one level inside only where the top level kept none; a candidate
     survives where its carrier (_loc_carrier) asserts the key -- and, given a kind, that kind -- or, on §5's fallback
-    alone, where it has none. So the key is compared as a member of the set of keys the carriers assert, never matched
-    against a name. _Unread where the listing or a candidate's carrier cannot be read. Where the call was given a path
+    alone, where it has none. One with none whose name goes on after the key with a number, ACME-7-01-child for ACME-7, may
+    as well be a longer key's (§5): it is left out wherever another survives, on this commit or on another (_locate). So
+    the key is compared as a member of the set of keys the carriers assert, never matched against a name. _Unread where the listing or a candidate's carrier cannot be read. Where the call was given a path
     in place of a key (ctx.path), that path, where the commit's tree holds a file there; a symbolic link is none, and its commit
-    is kept in ctx.links. The folder comes with the entry
-    its key stands on, (folder, entry): its carrier -- itself where it has none -- or the path."""
+    is kept in ctx.links. The folder comes with the entry its key stands on, (folder, entry, sure): its carrier -- itself
+    where it has none -- or the path; sure is False for that doubtful name alone."""
     sb, key, kind = ctx.sb, ctx.key, ctx.kind
     if ctx.path is not None:
         r = sb.git(ctx.root, "ls-tree", "-z", commit, "--", _spec(ctx.path), check=False)
@@ -2635,7 +2627,7 @@ def _loc_find(ctx, commit):
         entry = (sb.nul_list(r) or [""])[0].split(" ")
         if entry[0] == "120000":  # no file to merge, to pull or to bring back
             ctx.links.append(commit)
-        return (ctx.path, ctx.path) if entry[1:2] == ["blob"] and entry[0] != "120000" else None
+        return (ctx.path, ctx.path, True) if entry[1:2] == ["blob"] and entry[0] != "120000" else None
     r = sb.git(ctx.root, "ls-tree", "-r", "-d", "-z", "--name-only", commit, "--", ":(literal)./specifications/",
                check=False)
     if r.returncode != 0:
@@ -2649,12 +2641,12 @@ def _loc_find(ctx, commit):
             continue
         walk.append((rel, comps[-1], len(comps) - 1))
     walk.sort(key=lambda w: [_loc_bytes(c) for c in w[0].split("/")])
-    found = []
+    found, longer = [], re.compile(re.escape(key) + "-[0-9]+([-_]|$)")
 
     def keep(rel, missing_ok):
         c = _loc_carrier(ctx, commit, rel)
         if (c is None and missing_ok) or (c is not None and c[1] == key and (not kind or c[0] == kind)):
-            found.append((rel, rel if c is None else "%s/%s" % (rel, c[2])))
+            found.append((rel, rel, not longer.match(rel.rpartition("/")[2])) if c is None else (rel, "%s/%s" % (rel, c[2]), True))
 
     for rel, name, depth in walk:
         if "-%s-" % key in name:
@@ -2665,9 +2657,9 @@ def _loc_find(ctx, commit):
             for rel, name, depth in walk:
                 if depth == level and legacy.match(name):
                     keep(rel, True)
-            if found:
+            if any(f[2] for f in found):
                 break
-    return found[0] if found else None
+    return next((f for f in found if f[2]), found[0] if found else None)
 
 
 def _loc_rank(ctx, name, where):
@@ -2876,10 +2868,11 @@ def _locate(ctx, out):
     read is unread: HEAD, the local <default> or <default-ref> ends the search there, since a later ref's line would
     assert what it could not read; any other is passed over, and a listing of the others that fails is unread as
     "the other branches". Where a second branch of the same rank holds the file a path names, the line names that one too
-    (loc.branch.also): which to merge first is not the date's to say. Where none holds it: _loc_none -- or, where every ref
+    (loc.branch.also): which to merge first is not the date's to say. A folder with no carrier whose name may be a longer
+    key's (_loc_find) is named only where no ref holds another. Where none holds it: _loc_none -- or, where every ref
     was read and one holds a symbolic link at the path a call names, that link, by the first such ref (loc.link)."""
     sb, root, lines = ctx.sb, ctx.root, ctx.lines
-    seen, unread, untold, others = {}, [], [], []
+    seen, unread, untold, others, doubted = {}, [], [], [], []
     steps = [("HEAD", sb.rev(root, "HEAD"), "head", None)]
     if ctx.remote == "origin":
         if ctx.head != ctx.default:
@@ -2906,6 +2899,9 @@ def _locate(ctx, out):
             only = held is not None and kind in ("here", "branch") and only_inherited(commit, held[1])
             if held is not None and not only:
                 hit = (kind, held[0], name and (*name, only is None, held[1]))
+                if not held[2]:
+                    doubted.append(hit)  # a folder that may be a longer key's: named only where nothing else is
+                    continue
                 if kind != "branch" or only is not None:
                     return hit, False
                 untold.append(hit)  # named only where no branch known to hold it by its own work is found
@@ -2933,6 +2929,8 @@ def _locate(ctx, out):
             unread.append(("the other branches", str(e)))
         else:
             hit, blocked = search([(shown, oid, "branch", (name, where, full)) for shown, oid, name, where, full in others])
+    if hit is None and doubted and not blocked:
+        hit = doubted[0]
     if hit is None and not unread:
         for shown, commit in [s[:2] for s in steps] + [b[:2] for b in others]:
             if commit in ctx.links and (commit == sb.rev(root, ctx.ref) or shown == "HEAD"

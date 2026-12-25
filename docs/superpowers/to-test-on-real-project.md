@@ -789,6 +789,13 @@ Install all of them together. No item below has been run. Why it needs a live ru
 - **TEAMMATE-BRANCH — a branch pushed from another clone is asked about before the work.** Setup: two clones of one specs repository; in the second, `/product-workflows:create-ard <KEY>` handed off, its pull request open. In the first, which has not fetched since, run `/product-workflows:create-ard <KEY>`. Expect the question *Switch to ard/<KEY>-<slug> and continue there*, or *Stop*, before the first question on the ARD, and, on *Switch*, the second clone's `ard.md` in the checkout and a push at the end that `origin` takes. Say how long the run waited for `origin`.
 - **RENAMED-REPO — a pull request in a renamed repository.** Setup: a throwaway GitHub specs repository, cloned and then renamed on GitHub, the clone's `origin` left on the old name. Run any handoff and accept it. Expect *PR #<n> open* with the address under the new name, and one `gh pr view` call. Until now only a stand-in for `gh` has shown it.
 
+## What only an unpushed commit holds, and a session file that is a link — `workflows-core` 1.158.0, `dev-workflows` 4.84.2
+
+Not run. The selftest covers the scripts; what it cannot show is a session that prints these lines, and a person who runs one.
+
+- **LOCAL-COMMITS — the command that drops local commits.** Setup: a specs repository whose default branch takes no push, your session branch there already. Commit an entry of `follow-ups.md` on your local default branch by hand, leave some other file uncommitted, and run any command. Expect the entry in the checkout throughout, and an end that names the commit and `drop-ahead`. Before you run that line, commit another session file by hand: expect it to refuse, naming the file. End one more run, then run the line: expect the commits gone from the default branch, and both entries on `session/<identity>` and in the checkout.
+- **LINKED-SESSION — a session file that is a link.** Put a link in the place of a unit's `_design-session.md` and run `/dev-workflows:design <KEY>`: expect a stop that names the link, and, in the transcript, no read of the file it leads to. Put another into the unit's `dev-workflows/cost/` and run `/dev-workflows:ready <KEY>`: expect it under *Assumptions & limitations*, and no read of it by the reviewer.
+
 ## A document that is a symbolic link — `workflows-core` 1.157.0, `dev-workflows` 4.84.1
 
 Not run. The selftest covers the script's side; what it cannot show is a session that meets the stop.
