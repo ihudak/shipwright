@@ -37644,6 +37644,8 @@ exit 3
         THERE = "in a hook's own git, its environment cleared, "
         KINDS.update({THERE + kind: (within(args), settings, commit) for kind, (ready, settings, args) in KINDS.items()
                       if ready is None and kind not in ("monitor", "merge driver", "hook, a command line")})
+        if tuple(map(int, re.search(r"(\d+)\.(\d+)", subprocess.run(["git", "--version"], stdout=subprocess.PIPE, text=True).stdout).groups())) < (2, 54):
+            del KINDS["hook, a command line"]  # an older git knows no hook in its configuration, and starts none
 
         def told(*events, said="", ended=True):
             """The Ran of a call by its events, each an event's own fields: an error by its text, a child by its argv."""
