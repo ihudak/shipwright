@@ -4861,8 +4861,8 @@ def group_check_fallback(tmp):
     check(all(set(i) == set(_op().FIELDS) | {"path", "state", "evidence", "merged_head", "later",
                                              "merged_into", "default",
                                              "default_ref", "above", "offline", "host_answer", "merge_commit", "on_origin",
-                                             "folder", "unit_folder", "merged_at", "loose", "dropped", "replaced",
-                                             "lacks"}
+                                             "folder", "unit_folder", "merged_at", "draft", "loose", "dropped",
+                                             "replaced", "lacks"}
               and i["path"] is None
               for i in items.values()), "a fallback item has an item's shape and no path")
     check(sorted(found("--cwd", api, "--key", "PRD-12", **env)[0]) == ["design/PRD-12-x", "docs/PRD-12-page",
