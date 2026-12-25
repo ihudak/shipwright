@@ -67,7 +67,9 @@ could not be fetched: it stands for the run, so no later one asks before it answ
 origin_gone is null where no ask-origin of the run has had an answer, the last one having failed or not asked among the causes, and
 so never says that no branch is gone; else the list, sorted, empty where there is none, of the full refs of the branches, of any
 prefix, origin has no longer: refs/remotes/origin/<name>, and refs/heads/<name>, this clone's own branch of that name, where
-the first holds all of it (specs_git_handoff.py's ask_origin). login_unanswered is true once a call of the run to origin came back
+the first holds all of it (specs_git_handoff.py's ask_origin). origin_whole goes with it: whether that call left every branch
+origin named, of any prefix, on its remote-tracking ref here at its commit, in a clone that is not partial, so that a locate
+--create of the run takes origin's branches from these refs and asks no second time; false where no call had an answer. login_unanswered is true once a call of the run to origin came back
 without a login, and every later call of the run then asks for none (specs-repo-git §3.2's *One login question a run*);
 specs-git.py's asked_once alone writes it, and a --rerun, the same run, keeps it. A push of the run's that lands takes its branch out of origin_gone again. gate_switched lists the branches branch-check --switch moved the run onto (workflows-core:phase-handoff §6.2's
 *Switch*), each once, written once the switch went through from another branch: require-on-main's row B reads a
@@ -105,8 +107,8 @@ member's entry is {at, outcome, call} -- at, the attempt's stamp; outcome starte
 failed; call, the call that made it -- which the call writes before anything else, so a call that fails still counts
 as made, and which a --rerun keeps. A record an earlier version wrote can lack stay, start_dirty, midrun, protects,
 parked, started_before, call_returned, tail, ask_ended_by, gate_repaired, origin_asked, gate_switched, handoff_consent,
-handoff_branches, session_commits, origin_gone and login_unanswered: load gives each its default (call_returned true: returned; tail {}: no member called; ask_ended_by
-null: no question ended it; gate_repaired []: no path repaired; origin_asked and origin_gone null: not asked; login_unanswered false: a call may ask; gate_switched []: no switch made; handoff_consent
+handoff_branches, session_commits, origin_gone, origin_whole and login_unanswered: load gives each its default (call_returned true: returned; tail {}: no member called; ask_ended_by
+null: no question ended it; gate_repaired []: no path repaired; origin_asked and origin_gone null: not asked; origin_whole false: a locate asks; login_unanswered false: a call may ask; gate_switched []: no switch made; handoff_consent
 {}: no consent step prepared; handoff_branches []: no handoff
 stands on a branch; session_commits []: no lift committed). session_commits lists the commits a lift before a gate's, a
 branch-check's or a handoff's move made on the session branch, {sha, paths} each, which the run's end counts as its own
@@ -192,6 +194,7 @@ FIELDS = {
     "gate_repaired": [],  # the gated paths whose row C repair this run has made (phase-handoff §3.3), each once
     "origin_asked": None,  # what came of a read of this run asking origin for its branches (§3.2 and §6.2 there)
     "origin_gone": None,  # the refs of branches origin has no longer, as ask-origin last found them; None: not asked
+    "origin_whole": False,  # whether that call left every branch origin named on its ref here, so that a locate --create asks no more
     "login_unanswered": False,  # whether a call of this run to origin came back without a login, so none asks any more
     "gate_switched": [],  # the branches branch-check --switch moved this run onto (phase-handoff §6.2), each once
     "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at[, paths, declined, later, closed]}: §4.3
@@ -284,7 +287,7 @@ def _read(target):
     # fields a record an earlier version wrote can lack, each taking its default
     for key in ("stay", "start_dirty", "midrun", "protects", "parked", "started_before", "call_returned", "tail",
                 "ask_ended_by", "gate_repaired", "origin_asked", "gate_switched", "handoff_consent", "handoff_branches",
-                "session_commits", "origin_gone", "login_unanswered"):
+                "session_commits", "origin_gone", "origin_whole", "login_unanswered"):
         rec.setdefault(key, copy.deepcopy(FIELDS[key]))
     return rec
 

@@ -2773,9 +2773,18 @@ def worktree_fields(root):
     return nul_list(r)
 
 
+def same_folder(a, b):
+    """Whether two paths name one folder, however each spells it: in another case, on a file system that takes both for
+    one. False where either is gone."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
 def checked_out_at(root, branch):
     """Every worktree path that holds refs/heads/<branch> checked out, as git lists it (worktree_fields), in its order. The
-    checkout at <root> holds it where the list holds realpath(rev-parse --show-toplevel)."""
+    checkout at <root> holds it where one of them is the same_folder as rev-parse --show-toplevel."""
     where, want, out = None, "branch refs/heads/" + branch, []
     for field in worktree_fields(root):
         if field.startswith("worktree "):
@@ -4273,7 +4282,7 @@ def move_branch(root, branch, old, tip, here, message=None):
         where = checked_out_at(root, branch)
         if where:
             return {"reason": "checked-out", "path": where[0]}
-        top = os.path.realpath(text(git(root, "rev-parse", "--show-toplevel")))
+        top = text(git(root, "rev-parse", "--show-toplevel"))
         txn = ref_transaction(root, branch, message)
         try:
             if _tell(txn, "start") != "start: ok" or _tell(txn, "update %s %s %s\nprepare" % (ref, tip, old)) != "prepare: ok":
@@ -4283,7 +4292,7 @@ def move_branch(root, branch, old, tip, here, message=None):
             where = checked_out_at(root, branch)
             if where:
                 _tell(txn, "abort")
-                if any(os.path.realpath(w) == top for w in where):
+                if any(same_folder(w, top) for w in where):
                     return {"reason": "checkout-moved", "path": None}
                 return {"reason": "checked-out", "path": where[0]}
             if _tell(txn, "commit") != "commit: ok" and rev(root, ref) != tip:
@@ -4497,7 +4506,7 @@ def replay(root, branch, register_rebuild=None, set_upstream=False, attempts=3, 
         try:
             if rev(root, ref) is None:
                 raise NotRun("no such branch: %s" % branch)
-            top = os.path.realpath(text(git(root, "rev-parse", "--show-toplevel")))
+            top = text(git(root, "rev-parse", "--show-toplevel"))
             for attempt in range(1, attempts + 1):
                 result["attempts"] = attempt
                 result["porcelain"] = None  # the last attempt's push alone: see the docstring
@@ -4514,8 +4523,8 @@ def replay(root, branch, register_rebuild=None, set_upstream=False, attempts=3, 
                         refused = {"reason": "push-scope", "path": failed}
                 if refused is None:
                     where = checked_out_at(root, branch)
-                    here = any(os.path.realpath(w) == top for w in where)
-                    others = [w for w in where if os.path.realpath(w) != top]
+                    here = any(same_folder(w, top) for w in where)
+                    others = [w for w in where if not same_folder(w, top)]
                     if others:
                         refused = {"reason": "checked-out", "path": others[0]}
                 if refused:
@@ -4535,7 +4544,7 @@ def replay(root, branch, register_rebuild=None, set_upstream=False, attempts=3, 
                         # where the checkout stands is read again here, not trusted from before the replay,
                         # which a register rebuild can stretch to seconds: a checkout another session switched
                         # off the branch meanwhile leaves it to update-ref alone (move_branch checks HEAD too)
-                        here = any(os.path.realpath(w) == top for w in checked_out_at(root, branch))
+                        here = any(same_folder(w, top) for w in checked_out_at(root, branch))
                         refused = move_branch(root, branch, old, tip, here)
                         if refused is None:
                             result["moved"] = True
@@ -8535,6 +8544,50 @@ def selftest():
             check(got.get("committed") and not got.get("unsettled") and marked() == [],
                   "[inert] the session commit ran what the configuration names, or did not commit (%r)" % got)
 
+        # One folder under two names that no realpath makes one, as a file system that ignores case takes a path typed in
+        # another: --specs is a top level under either, and a worktree added by the other is the one the replay runs in.
+        with tempfile.TemporaryDirectory() as tmp:
+            remote, a, b = world(tmp)
+            real_path, argv, typed = os.path.realpath, sys.argv, os.path.join(os.path.realpath(tmp), "typed-")
+            a.git("switch", "-q", "-c", PLUGIN)
+            a.git("push", "-q", "origin", PLUGIN)
+            b.git("fetch", "-q", "origin")
+            b.git("switch", "-q", "-c", PLUGIN, "origin/" + PLUGIN)
+            b.add(FB, today("theirs"))
+            b.commit_all("team")
+            b.git("push", "-q", "origin", PLUGIN)
+            a.git("switch", "-q", "main")
+            w = Repo(os.path.join(tmp, "w"))
+            a.git("worktree", "add", "-q", w.path, PLUGIN)
+            w.add(FB, today("mine"))
+            w.git("commit", "-q", "-am", RUN_MSG)
+            for r in (a, w):
+                os.symlink(r.path, typed + os.path.basename(r.path))
+            with open(os.path.join(a.path, ".git", "worktrees", "w", "gitdir"), "w") as fh:
+                fh.write(typed + "w/.git\n")  # as git records the path worktree add was given
+
+            def told(specs, *args):
+                """(exit code, stdout and stderr) of main() on <args>, its realpath leaving a typed name as it is."""
+                out = io.StringIO()
+                sys.argv = [me, "--specs", specs, *args]
+                os.path.realpath = lambda path, **kw: path if path.startswith(typed) else real_path(path, **kw)
+                try:
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                        return main() or 0, out.getvalue()
+                finally:
+                    os.path.realpath, sys.argv = real_path, argv
+            got = told(typed + "a", "mode", "--default", "main")
+            check(got[0] == 0, "[typed case] a top level typed in another case is taken (%r)" % (got,))
+            got = told(typed + "a/specifications", "mode", "--default", "main")
+            check(got[0] == 2 and "is not its repository's top level" in got[1], "[typed case] a folder below it is not (%r)" % (got,))
+            got = told(w.path, "replay", "--branch", PLUGIN)
+            check(got[0] == 0 and json.loads(got[1])["moved"] and json.loads(got[1])["refused"] is None,
+                  "[typed case] a replay takes the worktree it runs in for its own (%r)" % (got,))
+            old = a.git("rev-parse", PLUGIN)
+            got = told(a.path, "replay", "--branch", PLUGIN)
+            check(got[0] == 0 and json.loads(got[1])["refused"]["reason"] == "checked-out" and a.git("rev-parse", PLUGIN) == old,
+                  "[typed case] and another worktree for another (%r)" % (got,))
+
         # an unexpected exception is "not run" on one line, exit 2: §6 quotes the first stderr line
         with tempfile.TemporaryDirectory() as tmp:
             remote, a, b = world(tmp)
@@ -8621,7 +8674,7 @@ def main():
         return 2
     try:
         top = text(git(a.specs, "rev-parse", "--show-toplevel"))
-        if os.path.realpath(top) != os.path.realpath(a.specs):
+        if not same_folder(top, a.specs):
             raise NotRun("%s is not its repository's top level (%s)" % (a.specs, top))
         result = dispatch(a)
     except Partial as e:  # a replay that moved a branch says what stands before it says it stopped

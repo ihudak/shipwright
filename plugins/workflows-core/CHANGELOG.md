@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.173.0] — 2026-12-25
+
+**On a Mac, a specifications repository is recognised however you type its path.** Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, on a Linux file system that ignores case too; not on a Mac, and no whole command was run.
+
+### Fixed
+
+- **A path typed in another case is the same repository.** On a disk that ignores case, as a Mac's does, with `SPECS_PATH` set to `~/work/Specs` for a folder named `specs`, some steps of a run stopped with `… is not its repository's top level`, the one that takes in what a colleague pushed first among them. And a branch that your own checkout stands on could be taken for one that another checkout holds.
+
+### Changed
+
+- `/create-prd`, `/create-ard` and `/specify` ask `origin` for its branches once where they asked twice within seconds, about two seconds less over ssh. This holds where your clone then has every branch `origin` has. In a partial clone, one narrowed to some branches, or one that lacks a colleague's branch the plugin does not manage, they ask again as before, since a document can stand on any branch.
+
 ## [1.172.0] — 2026-12-25
 
 **One new question and one new line on your screen.** A run now asks before it builds on a document whose newer version waits on a branch that nobody has merged. And after a compaction, a long command finds its own instructions again. If you merge each pull request before the next step, the question never comes.

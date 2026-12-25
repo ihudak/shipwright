@@ -1205,14 +1205,6 @@ def _git_line(path, *args):
     return sb.text(r) if r.returncode == 0 else None
 
 
-def _same(a, b):
-    """test's -ef: the same file, by device and inode; False where either cannot be reached."""
-    try:
-        return os.path.samefile(a, b)
-    except OSError:
-        return False
-
-
 def _strays(specs):
     """(b)'s second half, lazily: each immediate subdirectory of <specs>, in byte-wise order, not a reserved name and
     not resolving inside <specs>/specifications/, whose carrier passes the prefix test by its own name."""
@@ -1236,7 +1228,7 @@ def _walk(specs):
     d = os.path.realpath(specs)
     for _ in range(4):
         up = os.path.join(d, "..")
-        if _same(os.path.join(up, "specifications"), d):
+        if sb.same_folder(os.path.join(up, "specifications"), d):
             top = _git_line(d, "--show-toplevel")
             if top is not None and top == _git_line(up, "--show-toplevel"):
                 return os.path.realpath(up)
@@ -1278,7 +1270,7 @@ def specs_root_check(specs):
     strays = _strays(specs)
     if prefix is not None and prefix.startswith("specifications/"):
         signal, choice = "a-prefix", 0 if prefix == "specifications/" else 1
-    elif _same(os.path.join(specs, "..", "specifications"), specs) and prefix != "":
+    elif sb.same_folder(os.path.join(specs, "..", "specifications"), specs) and prefix != "":
         signal, choice = "a-ef", 0
     else:
         carrier = _carrier(specs)
@@ -1448,10 +1440,10 @@ def _refused_elsewhere(specs, branch):
         return None
     try:
         where = sb.checked_out_at(specs, branch)
-        top = os.path.realpath(sb.text(sb.git(specs, "rev-parse", "--show-toplevel")))
+        top = sb.text(sb.git(specs, "rev-parse", "--show-toplevel"))
     except NotRun:
         return None
-    if not where or any(os.path.realpath(w) == top for w in where):
+    if not where or any(sb.same_folder(w, top) for w in where):
         return None
     return where[0]
 
@@ -4200,7 +4192,7 @@ def _open_run(rec, head, top, now):
         return False
     if rec.get("protects") is False or not top or not rec.get("top"):
         return False
-    if os.path.realpath(rec["top"]) != os.path.realpath(top):
+    if not sb.same_folder(rec["top"], top):
         return False
     since = _started_at(rec)
     if since is None or now - since > OPEN_DAYS * 86400 or not _on_branch(rec, head):
@@ -4370,7 +4362,7 @@ def _inside(top):
         here = _git_line(os.getcwd(), "--show-toplevel")
     except OSError:
         return False
-    return bool(here and top) and os.path.realpath(here) == os.path.realpath(top)
+    return bool(here and top) and sb.same_folder(here, top)
 
 
 def _once(run, key, tid, values):
@@ -7767,7 +7759,7 @@ def main():
         top = sb.text(sb.git(a.specs, "rev-parse", "--show-toplevel"))
         # branch-merged reads refs and branch-key no repository at all, so both run where
         # $SPECS_PATH sits below the top level: specs-repo-git §3.5 classifies under misrooted.
-        if a.cmd not in ("branch-merged", "branch-key") and os.path.realpath(top) != os.path.realpath(a.specs):
+        if a.cmd not in ("branch-merged", "branch-key") and not sb.same_folder(top, a.specs):
             raise NotRun("%s is not its repository's top level (%s)" % (a.specs, top))
         if a.cmd == "drop-ahead":  # run by a person, who reads sentences
             got = submodules_named_after(a.specs, lambda: drop_ahead(a.specs, a.default, a.branch))

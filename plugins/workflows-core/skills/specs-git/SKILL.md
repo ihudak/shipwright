@@ -139,7 +139,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "${SPECS_PATH-}" as
 - `--prefix <prefix>` — once for each prefix your command's text names.
 - `--misrooted-stdin` — as above.
 
-It needs no session id, asks nothing of the user, moves nothing and deletes no ref; it writes only its fetch, and what came of it in your run's record, so that a later gate of your run asks `origin` no more. Its JSON: `gone`, the full refs of branches of those prefixes that origin has no longer, which your command's scan leaves out; and `print`, the lines to print. On an exit 2 that is not a usage error, print that line and take `gone` as empty: your command's scan goes on by what this clone holds.
+It needs no session id, asks nothing of the user, moves nothing and deletes no ref; it writes only its fetch, and what came of it in your run's record, so that a later gate of your run asks `origin` no more, nor a `locate --create` where this clone's refs then held every branch `origin` has. Its JSON: `gone`, the full refs of branches of those prefixes that origin has no longer, which your command's scan leaves out; and `print`, the lines to print. On an exit 2 that is not a usage error, print that line and take `gone` as empty: your command's scan goes on by what this clone holds.
 
 ### `ignored`
 
