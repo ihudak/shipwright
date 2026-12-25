@@ -1,0 +1,5 @@
+= A trap
+
+:description: What it is.
+
+Words.

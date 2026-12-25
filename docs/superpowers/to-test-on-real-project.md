@@ -1197,6 +1197,32 @@ Not run live: the scripts were run, the report's on two real specs repositories,
 - **ANSWERS-CLEAR — `/clear`, then `/workflows-core:answer-recommended status`**: expect OFF.
 - **What a miss looks like**: an answer in a session that never switched it on; an approval, a deletion or a merge taken by itself; an answer that replaced one you gave in person; an Epic told as ready that waits for another. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## AsciiDoc pages on an Antora site, and `/document` on every site — `docs-workflows` 1.68.0, `workflows-core` 1.166.0, `prose-style` 0.10.6
+
+Install the three together. No installed command has been run. Four walks were made by agents that had the texts alone, two on a small Antora 3.2.3 site and two on a small MkDocs site; the sample site under `scripts/antora/` is built by a real Antora on every push.
+
+**On a Markdown site**
+
+- **DOC-MARKDOWN — a run as before.** `/docs-workflows:document <KEY>` on a site you know: expect no question and no word about AsciiDoc, one row more among the gates (`page_form_check`, not applicable), no `changelog:` and no `meta.content-type` on a site whose pages carry none, and, where the site keeps its menu by hand, the entry of each new page in the plan you approve. Type `--skip-costs` after the key: expect the preview server to start all the same.
+- **DOC-OPEN-QUESTION — a question left open.** Answer one of the plan's questions with *skip*: expect it as a `TODO` on the page, in the report, in the pull request's text and among the follow-ups offered. Run again and leave it again: expect no second line in `follow-ups.md`.
+- **DOC-AS-ACTUAL — a value the PRD gives otherwise.** Choose *Document as actual*: expect a gaps file that names both sides and says of neither that it is wrong.
+
+**On an Antora site**
+
+- **ANTORA-FIRST-RUN — a real site.** `/docs-workflows:docs-profile` first: expect each component by its own folder and a build proposed. Then `/docs-workflows:document <KEY>` with one new page, one extended page and one screenshot: expect the plan to name component and version, a navigation entry, AsciiDoc pages that show as meant, the build shown to have read them, and the screenshot's place and line in the report and the pull request.
+- **ANTORA-OLD-LINK — a site with a broken link of its own.** Expect the build to end with an error, no question about it, `build_check` as `DEGRADED`, and an ordinary pull request whose text names the link by file and line. Then rename a page that others link to and document again: expect the question, and a draft.
+- **ANTORA-DIRECT — an edit of one page.** `/docs-workflows:document "<what to change>"` on an `.adoc` page: expect only that text changed, and every old line byte for byte as it was.
+- **ANTORA-BRANCH — a playbook that builds `branches: main`.** Expect the report to say that no build is known to cover the page, and no draft for it.
+- **Forms of site the sample does not show**: a component spread over two repositories; `version: true`; values set in the playbook; extensions, tabs and diagrams; a real UI bundle, whose every page holds the whole navigation; `html_extension_style` and a `latest` segment; an output that is no folder; some thousand pages; a playbook in another repository; a container image as the build; Antora 3.1. Also a site of right pages by other authors: a row of the page check that fails there is a false alarm.
+
+**With a real Vale over `.adoc` pages**, before and after 3.28.0
+
+- **VALE-ADOC — which linter counts.** A section whose pattern names a folder, handed absolute paths; a section that turns on single rules and has no `BasedOnStyles`; two sections that match one file: does the last decide? And the text of `E100` where `asciidoctor` is missing. Expect the style check to count Vale only where it read the file, and to name each page that no linter read.
+
+**On macOS**, with its own Python 3.9: `adoc-page.py --selftest`, and one run on an Antora site.
+
+- **What a miss looks like**: anything about AsciiDoc on a Markdown site; a page of an Antora site that no reader sees; Markdown shown as text on an AsciiDoc page; a build called proof that never read the page; an old line changed; a `TODO` nobody is told of; something installed or downloaded without your word. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

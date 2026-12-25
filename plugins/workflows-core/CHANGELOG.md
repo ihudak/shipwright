@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.166.0] — 2026-12-25
+
+**What `/docs-workflows:document` needs to write AsciiDoc pages, and three mends that reach every site.** Update it before or with `docs-workflows` 1.68.0, then restart Claude Code. Beside an older `docs-workflows` it brings the mends of the gaps file, of the review and of the follow-ups alone. Not run live.
+
+### Added
+
+- A reference, `page-formats`, gives the AsciiDoc form of each element of a page. `/docs-workflows:document` uses it on an Antora site. Each form in it was built by a real Antora 3.2.3.
+
+### Fixed
+
+- The gaps file no longer says which side of a discrepancy is wrong, where you chose to document what shipped.
+- The rules for checking a page against the code say one thing: a claim is a blocking finding only where the code that was read can show it to be wrong or missing.
+- A question `/docs-workflows:document` leaves as a `TODO` on a page, and a fault of the product it meets, are offered for `follow-ups.md`, each once. No follow-up names a folder of your machine.
+- A handoff's title, text and commit message name a failure by its step, its exit, and the file and line, never by what a tool printed.
+- `doc-fixer` mends an AsciiDoc page in AsciiDoc.
+
 ## [1.165.1] — 2026-12-25
 
 ### Fixed

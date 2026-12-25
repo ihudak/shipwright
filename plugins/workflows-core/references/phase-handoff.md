@@ -288,6 +288,8 @@ Body: written to a file (never passed inline, which would break on newlines and 
 
 **The body holds words other people wrote, so its file is written with the Write tool**, its path first read with the Read tool where the file already stands, the empty one `mktemp` made included, since the Write tool can refuse to write over a file the run has not read. Where it refuses all the same, or only a shell can write the file, the body goes through a here-document whose delimiter, in single quotes, is the word `printf 'RUN_EOF_%s\n' "$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"` prints in a call of its own, with a run folder or without one: a fixed word can be a line of the body, and the shell would run the lines after it.
 
+**A tool's own words stay out**: the title, the body and the commit message name a failure by its step, its exit, and the file and line, as `feedback-emission.md` §1.2 says, never what a build, a test runner or git printed.
+
 ### 2.7.1 The repository's own pull-request template
 
 **Where the repository a pull request is opened in carries a template, the body is that template, filled.** This subsection is the one statement of that rule. This reference's §2.7 applies it in `$SPECS_PATH`, `dev-workflows:code-handoff` §2.7 in a code repository, and `docs-workflows:finish-and-handoff` §5 and §6.6 in a docs repository. Each caller supplies `<repo>`, its own body's sections in their order, and any line that must come first (a banner).

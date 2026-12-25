@@ -1,0 +1,5 @@
+= A trap
+
+| Order | State |
+|---|---|
+| 1 | open |

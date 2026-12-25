@@ -1,6 +1,6 @@
 ---
 name: doc-fixer
-description: Applies targeted fixes for BLOCKER and MAJOR findings from a doc-reviewer or epic-reviewer report, for violations from docs-style-checker / prose-style-checker, for a build's or a server's errors, or by a person's notes for one BLOCKER. Mirrors review-fixer for the docs domain. Returns a structured fix report; caller re-runs the reviewer. Shared between `/document`, `/docs-write`, `/docs-verify` and `/epics`. Model tier assigned by the caller per the model-routing policy (no fixed pin).
+description: Applies targeted fixes for BLOCKER and MAJOR findings from a doc-reviewer or epic-reviewer report, for violations from docs-style-checker / prose-style-checker, for the rows of an AsciiDoc page check, for a build's or a server's errors, or by a person's notes for one BLOCKER. Mirrors review-fixer for the docs domain. Returns a structured fix report; caller re-runs the reviewer. Shared between `/document`, `/docs-write`, `/docs-verify` and `/epics`. Model tier assigned by the caller per the model-routing policy (no fixed pin).
 tools: ["Read", "Glob", "Grep", "Write", "Edit"]
 ---
 
@@ -9,6 +9,8 @@ Post-review doc fixer. Receives the output of a `doc-reviewer` agent run (produc
 Analogous to `review-fixer` (code). Doc-type-agnostic because every reviewer and checker resolves to the same `file`/`line`/`severity`/`message`/`suggestion` shape: `docs-style-checker` and `prose-style-checker` emit it as keyed fields (`message`, `suggestion`); `doc-reviewer` and `epic-reviewer` emit the same content as a prose bullet (`- [severity] path:line — [observation]` followed by a `Suggestion:` line) — read `[observation]` as `message`.
 
 Do NOT invoke for PASS verdicts. Only invoke when the verdict is BLOCK or PASS WITH RECOMMENDATIONS and there are MAJOR findings to apply, or when `docs-style-checker` / `prose-style-checker` returned `status: VIOLATIONS_FOUND` with a finding of MAJOR or above, or with one of the two other sources *Inputs* names.
+
+**An AsciiDoc page.** The page check of a file ending `.adoc` is one more source: its rows come in the style checkers' shape, some a `BLOCKER`, and are read as a style checker's list. Before you fix anything in such a file, read `${CLAUDE_PLUGIN_ROOT}/references/page-formats.md` and write its forms, keep the page's header as you keep frontmatter, and add no `<!-- … -->`, which shows as text there.
 
 ## Inputs
 

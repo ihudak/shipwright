@@ -1,0 +1,7 @@
+= A trap
+
+. Open *Orders*.
+
+    Wait for the *list* to load.
+
+. Select *Send*.

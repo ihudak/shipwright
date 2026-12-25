@@ -68,6 +68,12 @@ than once:
      not its file's. Two agents' unquoted descriptions held a ``: ``: Claude Code
      recovered, and any other reader saw an agent with no name.
 
+  9. A command or a skill whose text holds ``$1``, or ``$ARGUMENTS[1]``. Claude Code puts
+     the word typed at that place in its stead, counted from 0, in quotes and in code too,
+     before the run reads the text (tried on 2.1.358). Three commands started bash with
+     ``cd -- "$1"``: with ``/document KEY --skip-costs`` the run was told ``cd -- "--skip-costs"``.
+     A shell takes ``"${1}"`` for the same, and ``\\$1`` reaches the run as ``$1``.
+
 Note on what is deliberately NOT checked: the ``description`` in a catalog
 entry and in the matching ``plugin.json`` are not required to be identical.
 They are independently authored in practice -- Copilot's ``prose-style``
@@ -587,6 +593,25 @@ def check_typed_only(root: Path) -> tuple[int, int]:
     return errors, 0
 
 
+# Claude Code replaces `$N` and `$ARGUMENTS[N]` by a typed word wherever they stand in a command's or a skill's text, and
+# takes off a backslash before one. `$ARGUMENTS` alone is meant, and `${1}`, `$@`, `$!` and `$?` are the shell's.
+TYPED_WORD = re.compile(r"(?<!\\)\$(?:[0-9]+|ARGUMENTS\[[0-9]+\])")
+
+
+def check_typed_words(root: Path) -> tuple[int, int]:
+    """Fail each line of a command or a skill in whose text Claude Code would put a word the user typed."""
+    errors = 0
+    plugins = root / "plugins"
+    for path in sorted(plugins.glob("*/commands/*.md")) + sorted(plugins.glob("*/skills/*/SKILL.md")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+            found = TYPED_WORD.search(line)
+            if found:
+                print(f"  ERROR {path.relative_to(root)}:{number}: `{found.group()}` -- Claude Code puts the word typed at "
+                      f"that place in its stead before the run reads it: write `${{1}}` for a shell's own, or `\\$1`")
+                errors += 1
+    return errors, 0
+
+
 # A coding dispatch names its model. /implement codes through `code-writer` and fixes through
 # `review-fixer` on a model its routing chose, and a dispatch line that names none runs on whatever
 # the harness defaults to -- a live run once dispatched the coding subagent with no `model:` at all
@@ -765,6 +790,10 @@ def validate_repo(root: Path) -> tuple[int, int]:
     warnings += w
 
     e, w = check_typed_only(root)
+    errors += e
+    warnings += w
+
+    e, w = check_typed_words(root)
     errors += e
     warnings += w
 
@@ -988,6 +1017,17 @@ def _selftest() -> int:
                                    "\"fixture:code-writer\") -- its model: is said elsewhere.\n"})
     case("an implement.md with no coding dispatch is rejected", False, "would examine nothing",
          files={"plugins/dev-workflows/commands/implement.md": "No dispatch here.\n"})
+
+    # A word the user typed, put where the text meant a shell's own parameter.
+    def told(text: str, at: str = "commands/c.md") -> dict:
+        return {"entries": {at: "---\n" + ("name: s\n" if at.startswith("skills/") else TYPED) + f"description: d\n---\n{text}\n"}}
+    for text, at in (("Run `bash -c 'cd -- \"$1\"' bash x`.", "commands/c.md:5: `$1`"), ("```\necho $0\n```", "commands/c.md:6: `$0`"),
+                     ("Take $ARGUMENTS[0].", "commands/c.md:5: `$ARGUMENTS[0]`"), ("awk '{ print $12 }'", "commands/c.md:5: `$12`")):
+        case(f"a typed word's place in a command is rejected: {text!r}", False, at, **told(text))
+    case("a typed word's place in a skill is rejected", False, "skills/s/SKILL.md:5: `$2`", **told("cat $2", "skills/s/SKILL.md"))
+    for text in ("cd -- \"${1}\"", "echo ${2:-x}", "set -- \"$@\"; echo $# $? $! $$ $*", "Print \\$1.", "Take $ARGUMENTS.", "costs US$ 5"):
+        case(f"what is no typed word's place passes: {text!r}", True, "OK", **told(text))
+    case("a reference may hold a shell's own parameter", True, "OK", files={"plugins/fixture/references/r.md": "awk '{ print $1 }'\n"})
 
     # Typed-only commands. A command the user types carries `disable-model-invocation: true`,
     # which keeps it out of the model's skill listing; the Skill tool refuses a flagged command,

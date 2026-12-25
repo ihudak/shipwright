@@ -343,7 +343,8 @@ written; `docs-workflows:release-note-types` §1 fixes the 12-character form a r
 and compared in, which is that comparison's own case. What the scan finds beyond the recorded
 blocks is reported as **unrecorded work**, named as such with its commits listed — a run that
 quietly folds hand-made commits into the recorded set makes the record look more complete than it
-is.
+is. An earlier commit of a branch whose last commit a block records is no unrecorded work, though no
+block names it: `docs-workflows`' `diff-summarizer` tells it by that branch's range.
 
 **The two consumers take different boundaries, and the difference is not stylistic:**
 

@@ -48,7 +48,8 @@ so there is no host to route on and no forge to ask. The diff is taken directly
 form both callers hand, `branch_to` read as `refs/remotes/origin/<branch_to>` wherever the local branch is absent
 or an ancestor of it) — except where `branch_from` has already landed on `branch_to`, which empties that range:
 the agent then reads the merge that landed it (`<landing>^1...<branch_from>`), or, where a
-fast-forward left no merge and `branch_from` is a single commit, that commit's own change. Where
+fast-forward left no merge and `branch_from` is a single commit, that commit's own change. An element
+handed as `{<sha>, <sha>^}` is read as that commit's own change, landed or not. Where
 the branch or the sha does not resolve, where a branch name or a merge commit landed with no merge to read, or where
 a range changes no file — save a single commit, one-parent or root, whose own change is empty — the agent's
 **Key-commit fallback** greps `keys_hierarchy` when the caller
@@ -86,6 +87,7 @@ per_pr:                        # one entry per input element, the key-commit fal
     resolved_via:   local_ref | key_commits | unresolved
     base:           <sha | null>
     head:           <sha | null>
+    within:         <the `ref` of the element whose branch brought this one commit; null otherwise>
     files_changed:  <count>
     insertions:     <count>
     deletions:      <count>

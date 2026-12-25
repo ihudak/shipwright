@@ -16,7 +16,7 @@ and gpg, each a program that notes its name; its page is tracked and changed, an
 first, runs each of them. Last, docs-workflows' changelog reminder is run on a page in each state a tool call can leave it
 in, with a filter and without: it speaks where a plain git status, which runs the filter, says a page git holds was
 changed, and where only the filter could tell. And on a changed page, over each ordinary way its frontmatter and the
-docs profile are written.
+docs profile are written, and on a site whose pages carry a changelog and on one whose pages carry none.
 
 It lives outside the plugins, so it never ships in a user's plugin cache. Standard library only, Python 3.11 or newer.
 Usage: python3 scripts/selftests/hook_isolation_selftest.py [<repository>]   -- exit 0 when every case passes.
@@ -35,6 +35,8 @@ ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.pat
 NOTIFIERS = ("notify-send", "osascript", "powershell.exe", "wsl-notify-send")
 # A summary a run of tests prints: what takes workflows-core's test-notify.sh as far as its parser.
 TESTS = {"tool_name": "Bash", "tool_input": {"command": "pytest -q"}, "tool_response": {"stdout": "==== 3 passed in 0.10s ====", "stderr": ""}}
+# A page that shows that its site keeps a changelog in its pages.
+KEEPS = "---\nchangelog:\n  - 2020-01-02 x\n---\n"
 
 # A question with a recommended option, in a session that switched workflows-core's answer-recommended.sh on.
 SESSION = "11111111-aaaa"
@@ -125,7 +127,7 @@ def reminded(tmp, env, check):
                 with open(path, "w", encoding="utf-8") as fh:
                     fh.write(text)
             put(os.path.join(top, ".dev-workflows", "docs-profile.yml"), "spaces:\n  - id: a\n    content_root: docs\n")
-            put(os.path.join(top, "docs", "s.md"), old)
+            put(os.path.join(top, "docs", "s.md"), KEEPS)
             if state != "in no repository":
                 git("init", "-q")
                 if clean:
@@ -221,7 +223,7 @@ def reminded(tmp, env, check):
             ("a page of the documentation backlog", block, "docs/p.md", "unit: install-guide\ntitle: x\n", False, False),
             ("a page of the documentation backlog, its owners", block + owned, "docs/p.md", "unit: install-guide\n", False, True)):
         top = tempfile.mkdtemp(dir=tmp)
-        for path, text in ((".dev-workflows/docs-profile.yml", profile), (at, "---\n%s---\n" % front)):
+        for path, text in ((".dev-workflows/docs-profile.yml", profile), (at.split("/")[0] + "/other.md", KEEPS), (at, "---\n%s---\n" % front)):
             os.makedirs(os.path.dirname(os.path.join(top, path)), exist_ok=True)
             with open(os.path.join(top, path), "w", encoding="utf-8") as fh:
                 fh.write(text)
@@ -232,6 +234,36 @@ def reminded(tmp, env, check):
         r = subprocess.run(["bash", os.path.join(plugin, "hooks", "changelog-owners-reminder.sh")], env={**env, "CLAUDE_PLUGIN_ROOT": plugin},
                            input=json.dumps({"tool_input": {"file_path": os.path.join(top, at)}}).encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         check("docs reminder, %s" % name, r.returncode == 0 and (b"changelog: newest" in r.stdout, b"owners: add" in r.stdout) == (entry, owner), r.stdout)
+    # which site a page with no changelog: key is asked for an entry on. (name, whether a profile is found, the page's path,
+    # its frontmatter, the other files git holds, those it does not, settings of the repository's, whether an entry is asked for)
+    sample = "---\ntitle: x\n---\n\n```yaml\nchangelog:\n  - 2020-01-02 x\n```\n"
+    for name, found, at, front, held, loose, settings, entry in (
+            ("no page carries a changelog", True, "docs/a/p.md", "title: x\n", {"docs/s.md": old}, {}, (), False),
+            ("the page alone carries one", True, "docs/a/p.md", "changelog:\n  - 2020-01-02 x\n", {"docs/s.md": old}, {}, (), True),
+            ("the page alone carries an empty one", True, "docs/a/p.md", "changelog:\n", {"docs/s.md": old}, {}, (), True),
+            ("a page of another folder carries one", True, "docs/a/p.md", "title: x\n", {"docs/b é/[c].md": KEEPS}, {}, (), True),
+            ("one outside the content root", True, "docs/a/p.md", "title: x\n", {"notes/s.md": KEEPS}, {}, (), False),
+            ("one git does not hold", True, "docs/a/p.md", "title: x\n", {"docs/s.md": old}, {"docs/new.md": KEEPS}, (), False),
+            ("the key in a sample alone", True, "docs/a/p.md", "title: x\n", {"docs/s.md": sample}, {}, (), False),
+            ("the key in a sample, and on a page", True, "docs/a/p.md", "title: x\n", {"docs/s.md": sample, "docs/z.md": KEEPS}, {}, (), True),
+            ("a repository that sets how grep answers", True, "docs/a/p.md", "title: x\n", {"docs/b/s.md": KEEPS}, {},
+             (("grep.patternType", "fixed"), ("grep.fullName", "true")), True),
+            ("the built-in profile, a site that keeps one", False, "cloud/_content/a/p.md", "title: x\n", {"cloud/_content/s.md": KEEPS}, {}, (), True),
+            ("the built-in profile, a site that keeps none", False, "cloud/_content/a/p.md", "title: x\n", {"cloud/s.md": KEEPS}, {}, (), False)):
+        top = tempfile.mkdtemp(dir=tmp)
+
+        def put(files):
+            for path, text in files.items():
+                os.makedirs(os.path.dirname(os.path.join(top, path)), exist_ok=True)
+                with open(os.path.join(top, path), "w", encoding="utf-8") as fh:
+                    fh.write(text)
+        put({**held, at: "---\n%s---\n" % front, **({".dev-workflows/docs-profile.yml": block} if found else {})})
+        for args in (("init", "-q"), *(("config", *pair) for pair in settings), ("add", "-A"), ("commit", "-q", "-m", "x")):
+            subprocess.run(["git", "-C", top, *args], env=env, check=True)
+        put({**loose, at: "---\n%s---\nmore\n" % front})
+        r = subprocess.run(["bash", os.path.join(shipped, "hooks", "changelog-owners-reminder.sh")], env={**env, "CLAUDE_PLUGIN_ROOT": shipped},
+                           input=json.dumps({"tool_input": {"file_path": os.path.join(top, at)}}).encode(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        check("changelog reminder, %s" % name, r.returncode == 0 and (b"changelog: newest" in r.stdout) == entry and (entry or not r.stdout), r.stdout)
 
 
 def bells(tmp, env, check):
@@ -277,6 +309,8 @@ def main():
         page = os.path.join(here, "docs", "page.md")
         with open(page, "w") as fh:
             fh.write("---\ntitle: x\n---\n")
+        with open(os.path.join(here, "docs", "other.md"), "w") as fh:
+            fh.write(KEEPS)
         for name in NOTIFIERS:
             with open(os.path.join(stubs, name), "w") as fh:
                 fh.write("#!/bin/sh\necho \"$@\" >> '%s'\n" % os.path.join(tmp, "notes"))

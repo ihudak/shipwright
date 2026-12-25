@@ -1,0 +1,3 @@
+= A trap
+
+See [Cancel an order](orders/cancel.md).

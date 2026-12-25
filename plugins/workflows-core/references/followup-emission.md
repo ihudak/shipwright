@@ -29,11 +29,11 @@ into the specs repo now, where none of that renders and all of it is noise a rea
 `<KEY>-implementation-gaps.md`, a report section — the line links it rather than summarising it. A summary
 in two places is a summary that drifts in one of them.
 
-**A tool's own words stay out.** This file is committed and pushed, so a line, and a note beneath the checklist (§3), name a failure by its step, its exit, and the file and line in the repository, in the run's own words, as `${CLAUDE_PLUGIN_ROOT}/references/feedback-emission.md` §1.2 says: never what a build, a test runner or git printed.
+**A tool's own words stay out.** This file is committed and pushed, so a line, and a note beneath the checklist (§3), name a failure by its step, its exit, and the file and line in the repository, in the run's own words, as `${CLAUDE_PLUGIN_ROOT}/references/feedback-emission.md` §1.2 says: never what a build, a test runner or git printed. Nor does one name a folder of this machine: a file outside the repositories, a screenshot to upload or to place, stands there by its name.
 
 ## 2. Where it lands
 
-**`follow-ups.md` in the folder the run resolved**, appended — or, where the caller names a
+**`follow-ups.md` in the folder the run resolved**, appended, a new file needing no heading — or, where the caller names a
 folder (§8), that folder: `/dev-workflows:implement`, whose Epic picker can choose an Epic under a
 PRD address, names the folder its implementation record goes in, so every run of one unit writes
 into one file however the unit was addressed; `/dev-workflows:conformance`, whose PRD run queues
@@ -82,7 +82,7 @@ What survives is the **out-of-scope finding** — `/implement` naming work it de
 
 Pipelines re-run. Before inserting, READ the existing tasks in the target
 section and SKIP any whose stable key already appears. **Stable key** = the
-finding's identity: `key` + (file path | gap-id | signal-type | other repository + unit). The other repository is compared in §6's ``repository `<name>` `` form — the name between the backticks after `repository `, exactly, any `(not given)` after it ignored — so `api` matches neither `api-gateway` nor a `src/api/` path; and the unit is compared as the whole address inside the line's `` `/dev-workflows:fix …` `` or `` `/dev-workflows:implement …` `` span, exactly, a line's span of either command matching a line's span of either, so `/dev-workflows:fix ACME-90-01` matches `/dev-workflows:implement ACME-90-01`, but neither matches `/dev-workflows:implement ACME-90-01-02` or an `ACME-90-01` named elsewhere on the line. **For that identity a match is change by change**: a run from that repository can implement exactly what its open tasks list — on an Epic whose target is another repository, `/dev-workflows:implement`'s companion run (§6) — so a match on repository and unit skips only the changes a line for that pair already names, in any words, whether the line is open or ticked (a ticked line's change is done). The rest go on a new line for the pair, worded as §6 says, so no change this run found there is lost, and a ticked line blocks nothing it does not name. Report a
+finding's identity: `key` + (file path | gap-id | signal-type | other repository + unit | page + question). The other repository is compared in §6's ``repository `<name>` `` form — the name between the backticks after `repository `, exactly, any `(not given)` after it ignored — so `api` matches neither `api-gateway` nor a `src/api/` path; and the unit is compared as the whole address inside the line's `` `/dev-workflows:fix …` `` or `` `/dev-workflows:implement …` `` span, exactly, a line's span of either command matching a line's span of either, so `/dev-workflows:fix ACME-90-01` matches `/dev-workflows:implement ACME-90-01`, but neither matches `/dev-workflows:implement ACME-90-01-02` or an `ACME-90-01` named elsewhere on the line. **For that identity a match is change by change**: a run from that repository can implement exactly what its open tasks list — on an Epic whose target is another repository, `/dev-workflows:implement`'s companion run (§6) — so a match on repository and unit skips only the changes a line for that pair already names, in any words, whether the line is open or ticked (a ticked line's change is done). The rest go on a new line for the pair, worded as §6 says, so no change this run found there is lost, and a ticked line blocks nothing it does not name. Report a
 match as `SKIP — already exists`; for the other-repository identity a match is a line set naming every change this run found there, and a partial one is previewed as the new line with `SKIP — already exists: <the changes a line names>` beside it; never
 re-insert.
 
@@ -96,6 +96,8 @@ re-insert.
 
 **A decision for the PA.** `/security-workflows:scan` writes one line for the PA (§6) per weakness class of a risk the run accepted, where that class's accepted risks recur in a register and no team decision prevents it, on a run that passes `scripts/weakness-classes.py` a PRD key — without one, that script gives the same follow-up as a sentence for the run's report, and no line is written (`workflows-core:security-register-format` §7.4): a class that recurs unprevented, but holds no risk the run accepted, raises none. The line carries no `[SEC#n]`, and is matched by its own identity, never as a line without the token above: three values, each compared exactly as the run holds it — the PRD key, as the whole address inside the line's `` `/product-workflows:create-ard <KEY>` `` span, so `ACME-17` matches neither `ACME-17-01` nor an `ACME-17` named elsewhere on the line; its CWE, as the link text `[CWE-<n>]`, so `[CWE-89]` matches no `[CWE-890]`; and its register, as `(security/<slug>/register.md)`, so `security/api/register.md` matches no `security/api-gateway/register.md`. It matches only an **open** line carrying all three, so a ticked line never stands for it: once the PA has ticked one, a later run that records an accepted risk of the class raises it again while no team decision prevents the class. An open line with the same three still matches, so a re-run does not write it twice.
 
+**A `TODO` left on a page.** `/docs-workflows:document` writes one line for each `TODO` it left on a page for a person to settle (§6). It is matched by two values, never by the page alone, since one page can carry several: the page, by the whole path a line gives it between backticks, compared exactly, so `docs/limits.md` matches no `docs/shop/limits.md`; and the question, which a line carries, in any words, only where one answer would settle both, since a second run words it afresh. Where that is not plain they are two questions, and the line is written: a line too many costs a tick, one too few a question nobody answers. Two `TODO`s of one run are always two. The preview names the line a match was made with, `SKIP — already exists: <that line>`. Such a line stands for no other finding: one whose identity is the file path is not matched by it. A `TODO` matches only an **open** line carrying both, so a re-run does not write it twice, while a ticked line never stands for it: once a person has settled a question and ticked it, a later run that leaves that question on the page all the same asks for it again. A fault of the product (§6) is matched the same way, its file, `<slug>/<path>` without a line, in the page's place, and the fault in the question's; but there a ticked line stands for it too, since its tick says that somebody has decided.
+
 ## 6. Qualifying predicate — what becomes a follow-up
 
 Emit a task ONLY for signals whose action lands OUTSIDE the current change or
@@ -107,7 +109,12 @@ requires a MANUAL human step:
 
 - Files/pages owned by others (the owner was surfaced and the edit is theirs to make).
 - Implementation gaps (PRD vs source; the `<KEY>-implementation-gaps.md`
-  draft) → the task links the draft; verbose context → a note (§3).
+  draft) → the task links the draft, and for a `document-as-code` gap asks to decide which side is right, never to correct one; verbose context → a note (§3). A fault of the product that
+  `/docs-workflows:document`'s report gives as *For the developers* takes a line of its own, since the page
+  says what ships and nothing else reaches those who can change it: `- [ ] Decide on a fault in
+  <slug>/<path>: <what the code does> — found while documenting <KEY>, a run that changes no code`, the file
+  between backticks. It asks for a decision and not for a run, so it names no repository in the first
+  bullet's form. It is matched as §5 says of *A `TODO` left on a page*, its last sentence.
 - Manual publish steps: screenshots to upload (CDN), "publish the release notes",
   "create these Epics in your tracker manually", open-the-PR-by-hand.
 - SPEC-VS-PRD ("update the PRD to match the spec").
@@ -117,8 +124,14 @@ requires a MANUAL human step:
   scan writes it into the file of the folder that holds the PRD (§2, §8), exactly as
   `scripts/weakness-classes.py` printed it (`workflows-core:security-register-format` §7.4), and
   its identity is §5's *A decision for the PA*.
+- A `TODO` `/docs-workflows:document` left on a page for a person to settle, which its report tags
+  *to settle before publication*: the page goes out with the question open, and nothing else
+  asks for the answer. One line for each: it names the page by its path from the documentation repository's top level,
+  between backticks, and the question; its identity is §5's *A `TODO` left on a page*:
 
-DO NOT emit tasks for in-scope items the report/draft already tracks: deferred review BLOCKERs (save one whose fix lies in another code repository, which the first bullet takes), skipped tests, in-draft `<!-- TODO -->` markers. Those belong
+      - [ ] Settle the `TODO` on `docs/reference/limits.md`: does the warning on a restart name the orders too? — a person has to decide it before the page is published
+
+DO NOT emit tasks for in-scope items the report/draft already tracks: deferred review BLOCKERs (save one whose fix lies in another code repository, which the first bullet takes), skipped tests, in-draft `<!-- TODO -->` markers (save one `/docs-workflows:document` left for a person, above). Those belong
 to the current task and are already carried in the Final Report.
 
 **If no signal qualifies after this filter, the phase is a no-op:** resolve no

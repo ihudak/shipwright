@@ -1,0 +1,8 @@
+= A trap
+
+|===
+| Order | State
+
+| 1 | open |
+| 2 | sent
+|===

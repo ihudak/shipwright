@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.6 — 2026-12-25
+
+### Fixed
+
+- In an AsciiDoc file, comment lines, settings, code blocks and link targets are no longer read as prose, so they no longer bring findings.
+
 ## 0.10.5 — 2026-12-25
 
 **Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about. Not run live.

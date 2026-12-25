@@ -1,0 +1,1355 @@
+{
+  "p1-line": {
+    "holds": true,
+    "shows": "The panel says {name} & *Add* <<x>> a_b_c <b>.",
+    "form": "pass:c[{name} & *Add* <<x>> a_b_c <b>]"
+  },
+  "p1-backslash": {
+    "holds": true,
+    "shows": {
+      "pass:c[C:\\temp\\]": "The folder is pass:c[C:\\temp\\].",
+      "pass:c[C:\\temp]{backslash}": "The folder is C:\\temp\\."
+    },
+    "form": "pass:c[C:\\temp]{backslash}"
+  },
+  "p1-places": {
+    "holds": true,
+    "shows": {
+      "link-text": {
+        "\\{name}": "{name}",
+        "pass:c[{name}]": "{name}",
+        "pass:c[{name}\\]": "xref:orders/cancel.adoc[{name}]",
+        "+{name}+": "{name}"
+      },
+      "web-text": {
+        "\\{name}": "{name}",
+        "pass:c[{name}]": "{name}",
+        "pass:c[{name}\\]": "<a href=\"https://example.com/orders\" class=\"bare\">https://example.com/orders</a>[{name}]",
+        "+{name}+": "{name}"
+      },
+      "nav-text": {
+        "\\{name}": "{name}",
+        "pass:c[{name}]": "{name}",
+        "pass:c[{name}\\]": "<span>xref:orders/cancel.adoc[{name}]</span>",
+        "+{name}+": "{name}"
+      },
+      "alt": {
+        "\\{name}": "{name}",
+        "pass:c[{name}]": "pass:c[{name}]",
+        "pass:c[{name}\\]": "pass:c[{name}\\]",
+        "+{name}+": "+{name}+"
+      },
+      "description": {
+        "\\{name}": "{name}",
+        "pass:c[{name}]": "{name}",
+        "+{name}+": "+{name}+"
+      }
+    },
+    "form": {
+      "link-text": "\\{name}",
+      "web-text": "\\{name}",
+      "nav-text": "\\{name}",
+      "alt": "\\{name}",
+      "description": "\\{name}"
+    }
+  },
+  "p2-comma": {
+    "holds": true,
+    "shows": {
+      "link-text": {
+        "Orders, open": "Orders, open",
+        "\"Orders, open\"": "\"Orders, open\""
+      },
+      "web-text": {
+        "Orders, open": "Orders, open",
+        "\"Orders, open\"": "\"Orders, open\""
+      },
+      "nav-text": {
+        "Orders, open": "Orders, open",
+        "\"Orders, open\"": "\"Orders, open\""
+      },
+      "description": {
+        "Orders, open": "Orders, open"
+      }
+    },
+    "form": {
+      "link-text": "Orders, open",
+      "web-text": "Orders, open",
+      "nav-text": "Orders, open",
+      "description": "Orders, open"
+    }
+  },
+  "p2-equals": {
+    "holds": true,
+    "shows": {
+      "a=b": {
+        "link-text": {
+          "a=b": "Cancel an order",
+          "\"a=b\"": "a=b"
+        },
+        "web-text": {
+          "a=b": "https://example.com/orders",
+          "\"a=b\"": "a=b"
+        },
+        "nav-text": {
+          "a=b": "Cancel an order",
+          "\"a=b\"": "a=b"
+        },
+        "description": {
+          "a=b": "a=b"
+        }
+      },
+      "Set key=value": {
+        "link-text": {
+          "Set key=value": "Set key=value",
+          "\"Set key=value\"": "Set key=value"
+        },
+        "web-text": {
+          "Set key=value": "Set key=value",
+          "\"Set key=value\"": "Set key=value"
+        },
+        "nav-text": {
+          "Set key=value": "Set key=value",
+          "\"Set key=value\"": "Set key=value"
+        },
+        "description": {
+          "Set key=value": "Set key=value"
+        }
+      }
+    },
+    "form": {
+      "a=b": {
+        "link-text": "\"a=b\"",
+        "web-text": "\"a=b\"",
+        "nav-text": "\"a=b\"",
+        "description": "a=b"
+      },
+      "Set key=value": {
+        "link-text": "Set key=value",
+        "web-text": "Set key=value",
+        "nav-text": "Set key=value",
+        "description": "Set key=value"
+      }
+    }
+  },
+  "p2-both": {
+    "holds": true,
+    "shows": {
+      "link-text": {
+        "Orders, open=yes": "Orders",
+        "\"Orders, open=yes\"": "Orders, open=yes"
+      },
+      "web-text": {
+        "Orders, open=yes": "Orders",
+        "\"Orders, open=yes\"": "Orders, open=yes"
+      },
+      "nav-text": {
+        "Orders, open=yes": "Orders",
+        "\"Orders, open=yes\"": "Orders, open=yes"
+      },
+      "description": {
+        "Orders, open=yes": "Orders, open=yes"
+      }
+    },
+    "form": {
+      "link-text": "\"Orders, open=yes\"",
+      "web-text": "\"Orders, open=yes\"",
+      "nav-text": "\"Orders, open=yes\"",
+      "description": "Orders, open=yes"
+    }
+  },
+  "p2-quote": {
+    "holds": true,
+    "shows": {
+      "say \"hi\" now": {
+        "link-text": {
+          "say \"hi\" now": "say \"hi\" now",
+          "\"say \\\"hi\\\" now\"": "\"say \\\"hi\\\" now\""
+        },
+        "web-text": {
+          "say \"hi\" now": "say \"hi\" now",
+          "\"say \\\"hi\\\" now\"": "\"say \\\"hi\\\" now\""
+        },
+        "nav-text": {
+          "say \"hi\" now": "say \"hi\" now",
+          "\"say \\\"hi\\\" now\"": "\"say \\\"hi\\\" now\""
+        },
+        "description": {
+          "say \"hi\" now": "say \"hi\" now"
+        }
+      },
+      "say \"hi\", now": {
+        "link-text": {
+          "say \"hi\", now": "say \"hi\", now",
+          "\"say \\\"hi\\\", now\"": "\"say \\\"hi\\\", now\""
+        },
+        "web-text": {
+          "say \"hi\", now": "say \"hi\", now",
+          "\"say \\\"hi\\\", now\"": "\"say \\\"hi\\\", now\""
+        },
+        "nav-text": {
+          "say \"hi\", now": "say \"hi\", now",
+          "\"say \\\"hi\\\", now\"": "\"say \\\"hi\\\", now\""
+        },
+        "description": {
+          "say \"hi\", now": "say \"hi\", now"
+        }
+      },
+      "\"Send\" x=1": {
+        "link-text": {
+          "\"Send\" x=1": "Send",
+          "\"\\\"Send\\\" x=1\"": "\"Send\" x=1"
+        },
+        "web-text": {
+          "\"Send\" x=1": "Send",
+          "\"\\\"Send\\\" x=1\"": "\"Send\" x=1"
+        },
+        "nav-text": {
+          "\"Send\" x=1": "Send",
+          "\"\\\"Send\\\" x=1\"": "\"Send\" x=1"
+        },
+        "description": {
+          "\"Send\" x=1": "\"Send\" x=1"
+        }
+      }
+    },
+    "form": {
+      "say \"hi\" now": {
+        "link-text": "say \"hi\" now",
+        "web-text": "say \"hi\" now",
+        "nav-text": "say \"hi\" now",
+        "description": "say \"hi\" now"
+      },
+      "say \"hi\", now": {
+        "link-text": "say \"hi\", now",
+        "web-text": "say \"hi\", now",
+        "nav-text": "say \"hi\", now",
+        "description": "say \"hi\", now"
+      },
+      "\"Send\" x=1": {
+        "link-text": "\"\\\"Send\\\" x=1\"",
+        "web-text": "\"\\\"Send\\\" x=1\"",
+        "nav-text": "\"\\\"Send\\\" x=1\"",
+        "description": "\"Send\" x=1"
+      }
+    }
+  },
+  "p2-caret": {
+    "holds": true,
+    "shows": {
+      "web-text": {
+        "2^": "2",
+        "pass:c[2^]": "2^"
+      }
+    },
+    "form": {
+      "web-text": "pass:c[2^]"
+    }
+  },
+  "p2-settings": {
+    "holds": true,
+    "shows": {
+      "https://example.com/orders[the shop,window=_blank]": {
+        "text": "the shop",
+        "target": "_blank"
+      },
+      "xref:orders/cancel.adoc[the shop,window=_blank]": {
+        "text": "the shop",
+        "target": "_blank"
+      },
+      "https://example.com/orders[\"the shop,window=_blank\"]": {
+        "text": "the shop,window=_blank",
+        "target": null
+      },
+      "xref:orders/cancel.adoc[\"the shop,window=_blank\"]": {
+        "text": "the shop,window=_blank",
+        "target": null
+      },
+      "https://example.com/orders[Orders, open,window=_blank]": {
+        "text": "Orders",
+        "target": "_blank"
+      },
+      "xref:orders/cancel.adoc[Orders, open,window=_blank]": {
+        "text": "Orders",
+        "target": "_blank"
+      },
+      "https://example.com/orders[\"Orders, open\",window=_blank]": {
+        "text": "Orders, open",
+        "target": "_blank"
+      },
+      "xref:orders/cancel.adoc[\"Orders, open\",window=_blank]": {
+        "text": "Orders, open",
+        "target": "_blank"
+      },
+      "https://example.com/orders[a=b,window=_blank]": {
+        "text": "https://example.com/orders",
+        "target": "_blank"
+      },
+      "image::form.png[Form,400]": {
+        "alt": "Form",
+        "width": "400"
+      },
+      "image::form.png[alt=\"Orders, open\",width=400]": {
+        "alt": "Orders, open",
+        "width": "400"
+      }
+    }
+  },
+  "p2-alt": {
+    "holds": true,
+    "shows": {
+      "Orders, open": {
+        "Orders, open": "Orders",
+        "\"Orders, open\"": "Orders, open"
+      },
+      "a=b": {
+        "a=b": "form",
+        "\"a=b\"": "a=b"
+      },
+      "\"Send\" button": {
+        "\"Send\" button": "Send",
+        "\"\\\"Send\\\" button\"": "\"Send\" button"
+      },
+      "say \"hi\"": {
+        "say \"hi\"": "say \"hi\"",
+        "\"say \\\"hi\\\"\"": "say \"hi\""
+      }
+    },
+    "form": {
+      "Orders, open": "\"Orders, open\"",
+      "a=b": "\"a=b\"",
+      "\"Send\" button": "\"\\\"Send\\\" button\"",
+      "say \"hi\"": "say \"hi\""
+    }
+  },
+  "p2-all": {
+    "holds": true,
+    "shows": {
+      "link-text": {
+        "pass:c[*x* a\\]b {name}=1, \"y\"]": "*x* a]b {name}=1, \"y\""
+      },
+      "web-text": {
+        "pass:c[*x* a\\]b {name}=1, \"y\"]": "*x* a]b {name}=1, \"y\""
+      },
+      "nav-text": {
+        "pass:c[*x* a\\]b {name}=1, \"y\"]": "*x* a]b {name}=1, \"y\""
+      },
+      "alt": {
+        "\"*x* a]b \\{name}=1, \\\"y\\\"\"": "*x* a]b {name}=1, \"y\"",
+        "\"*x* a\\]b \\{name}=1, \\\"y\\\"\"": "*x* a\\]b {name}=1, \"y\""
+      },
+      "description": {
+        "*x* a]b \\{name}=1, \"y\"": "*x* a]b {name}=1, \"y\"",
+        "pass:c[*x* a]b {name}=1, \"y\"]": "*x* a]b {name}=1, \"y\"",
+        "pass:c[*x* a\\]b {name}=1, \"y\"]": "*x* a\\]b {name}=1, \"y\""
+      }
+    },
+    "form": {
+      "link-text": "pass:c[*x* a\\]b {name}=1, \"y\"]",
+      "web-text": "pass:c[*x* a\\]b {name}=1, \"y\"]",
+      "nav-text": "pass:c[*x* a\\]b {name}=1, \"y\"]",
+      "alt": "\"*x* a]b \\{name}=1, \\\"y\\\"\"",
+      "description": "*x* a]b \\{name}=1, \"y\""
+    }
+  },
+  "p3-note-above-plus": {
+    "holds": true,
+    "shows": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open <strong>Orders</strong>.</p><div class=\"listingblock\"><div class=\"content\"><pre>orders list</pre></div></div></li><li><p>Select <strong>Send</strong>.</p></li></ol></div>"
+  },
+  "p3-note-under-step": {
+    "holds": true,
+    "shows": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open <strong>Orders</strong>.</p></li><li><p>Select <strong>Send</strong>.</p></li></ol></div>"
+  },
+  "p3-note-above-list": {
+    "holds": true,
+    "shows": {
+      ". Open *Orders*, and choose one:\n// TODO: add the screenshot of the form here\n* *New*, for an order.\n* *Copy*, for a copy.\n. Select *Send*.": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open <strong>Orders</strong>, and choose one:</p><div class=\"ulist\"><ul><li><p><strong>New</strong>, for an order.</p></li><li><p><strong>Copy</strong>, for a copy.</p></li></ul></div></li><li><p>Select <strong>Send</strong>.</p></li></ol></div>",
+      ". Open *Orders*, and choose one:\n+\nimage::form.png[x]\n* *New*, for an order.\n* *Copy*, for a copy.\n. Select *Send*.": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open <strong>Orders</strong>, and choose one:</p><div class=\"imageblock\"><div class=\"content\"><img src=\"_images/form.png\" alt=\"x\"></div></div><div class=\"ulist\"><ul><li><p><strong>New</strong>, for an order.</p></li><li><p><strong>Copy</strong>, for a copy.</p></li></ul></div></li><li><p>Select <strong>Send</strong>.</p></li></ol></div>",
+      ". Open *Orders*, and choose one:\n* *New*, for an order.\n* *Copy*, for a copy.\n+\nimage::form.png[x]\n. Select *Send*.": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open <strong>Orders</strong>, and choose one:</p><div class=\"ulist\"><ul><li><p><strong>New</strong>, for an order.</p></li><li><p><strong>Copy</strong>, for a copy.</p><div class=\"imageblock\"><div class=\"content\"><img src=\"_images/form.png\" alt=\"x\"></div></div></li></ul></div></li><li><p>Select <strong>Send</strong>.</p></li></ol></div>"
+    }
+  },
+  "p3-image-in-step": {
+    "holds": true,
+    "shows": {
+      ". Open *Orders*.\n+\nimage::form.png[x]\n. Select *Send*.": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open <strong>Orders</strong>.</p><div class=\"imageblock\"><div class=\"content\"><img src=\"_images/form.png\" alt=\"x\"></div></div></li><li><p>Select <strong>Send</strong>.</p></li></ol></div>",
+      ". Open *Orders*.\nimage::form.png[x]\n. Select *Send*.": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open <strong>Orders</strong>.\nimage::form.png[x]</p></li><li><p>Select <strong>Send</strong>.</p></li></ol></div>"
+    }
+  },
+  "p4-indent": {
+    "holds": true,
+    "shows": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open <strong>Orders</strong>.</p><div class=\"literalblock\"><div class=\"content\"><pre>Wait for the *list* to load.</pre></div></div></li><li><p>Select <strong>Send</strong>.</p></li></ol></div>"
+  },
+  "p4-table": {
+    "holds": true,
+    "shows": "<div class=\"paragraph\"><p>| Order | State |\n|---|---|\n| 1 | open |\n| 2 | sent |</p></div>"
+  },
+  "p5-astray": {
+    "holds": true,
+    "shows": {
+      "= Try\nWords.": "<p id=\"description\"></p><article>",
+      "= Try\n:description: What it is.\nWords.": "<p id=\"description\">What it is.</p><article>",
+      "= Try\n\n:description: What it is.\n\nWords.": "<p id=\"description\"></p><article><div class=\"paragraph\"><p>Words.</p></div>",
+      "= Try\n:description: Call pass:c[{name}] now.\n\nWords.": "<p id=\"description\">Call pass:c[{name}] now.</p><article><div class=\"paragraph\"><p>Words.</p></div>",
+      "= Try\n:description: Select *Send* or `cancel`.\n\nWords.": "<p id=\"description\">Select *Send* or `cancel`.</p><article><div class=\"paragraph\"><p>Words.</p></div>",
+      "Words.\n== Heading": "<div class=\"paragraph\"><p>Words.\n== Heading</p></div>",
+      "Words.\n* Item": "<div class=\"paragraph\"><p>Words.\n* Item</p></div>",
+      "Words.\nNOTE: Item": "<div class=\"paragraph\"><p>Words.\nNOTE: Item</p></div>",
+      "Words.\nimage::form.png[x]": "<div class=\"paragraph\"><p>Words.\nimage::form.png[x]</p></div>",
+      "* Item\nWords.": "<div class=\"ulist\"><ul><li><p>Item\nWords.</p></li></ul></div>",
+      "NOTE: You need:\n\n* Item": "<div class=\"admonitionblock note\"><table><tr><td class=\"icon\"><i class=\"fa icon-note\" title=\"Note\"></i></td><td class=\"content\">\nYou need:\n</td></tr></table></div><div class=\"ulist\"><ul><li><p>Item</p></li></ul></div>",
+      "<!-- TODO: add the screenshot here -->": "<div class=\"paragraph\"><p>&lt;!-- TODO: add the screenshot here -&#8594;</p></div>",
+      "The `limit`'s value of *order*s.": "<div class=\"paragraph\"><p>The `limit&#8217;s value of *order*s.</p></div>",
+      "Press *Ctrl*+*S* or *Ctrl*+*C*.": "<div class=\"paragraph\"><p>Press <strong>Ctrl</strong>*S* or *Ctrl*<strong>C</strong>.</p></div>",
+      "Press *Ctrl+S* or *Ctrl+C*.": "<div class=\"paragraph\"><p>Press <strong>Ctrl+S</strong> or <strong>Ctrl+C</strong>.</p></div>",
+      "https://example.com/shop.html#order.__init__[its page]": "<div class=\"paragraph\"><p><a href=\"https://example.com/shop.html#order.<em>init</em>\">its page</a></p></div>",
+      "----\npass:c[{name}]\n----": "<div class=\"listingblock\"><div class=\"content\"><pre>pass:c[{name}]</pre></div></div>",
+      "----\necho done <1>\n----": "<div class=\"listingblock\"><div class=\"content\"><pre>echo done <i class=\"conum\" data-value=\"1\"></i><b>(1)</b></pre></div></div>",
+      "----\necho done \\<1>\n----": "<div class=\"listingblock\"><div class=\"content\"><pre>echo done &lt;1&gt;</pre></div></div>",
+      "xref:help:index.adoc[]": "<div class=\"paragraph\"><p><a href=\"#help:index.adoc\" class=\"xref unresolved\">help:index.adoc</a></p></div>",
+      "include::partial$most.adoc[]": "<div class=\"paragraph\"><p>Unresolved include directive in modules/ROOT/pages/try20.adoc - include::partial$most.adoc[]</p></div>",
+      "include::reference:partial$most.adoc[]": "<div class=\"paragraph\"><p>An order holds 200 items at most.</p></div>",
+      "|===\n| Order\n| 1\n|===": "<table class=\"tableblock frame-all grid-all stretch\"><colgroup><col style=\"width: 100%;\"></colgroup><tbody><tr><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">Order</p></td></tr><tr><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">1</p></td></tr></tbody></table>",
+      "|===\n| Order\n\n| 1\n|===": "<table class=\"tableblock frame-all grid-all stretch\"><colgroup><col style=\"width: 100%;\"></colgroup><thead><tr><th class=\"tableblock halign-left valign-top\">Order</th></tr></thead><tbody><tr><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">1</p></td></tr></tbody></table>",
+      "|===\n| Order | State |\n\n| 1 | open |\n|===": "<table class=\"tableblock frame-all grid-all stretch\"><colgroup><col style=\"width: 33.3333%;\"><col style=\"width: 33.3333%;\"><col style=\"width: 33.3334%;\"></colgroup><thead><tr><th class=\"tableblock halign-left valign-top\">Order</th><th class=\"tableblock halign-left valign-top\">State</th><th class=\"tableblock halign-left valign-top\"></th></tr></thead><tbody><tr><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">1</p></td><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">open</p></td><td class=\"tableblock halign-left valign-top\"></td></tr></tbody></table>",
+      "|===\n| Order | State |\n\n| 1 | open\n| 2 | sent\n|===": "<table class=\"tableblock frame-all grid-all stretch\"><colgroup><col style=\"width: 33.3333%;\"><col style=\"width: 33.3333%;\"><col style=\"width: 33.3334%;\"></colgroup><thead><tr><th class=\"tableblock halign-left valign-top\">Order</th><th class=\"tableblock halign-left valign-top\">State</th><th class=\"tableblock halign-left valign-top\"></th></tr></thead><tbody><tr><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">1</p></td><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">open</p></td><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">2</p></td></tr></tbody></table>",
+      ". Open.\n\nWords.\n\n. Send.": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open.</p></li></ol></div><div class=\"paragraph\"><p>Words.</p></div><div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Send.</p></li></ol></div>",
+      ". Open.\n\n// TODO: add the screenshot here\n. Send.": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open.</p></li></ol></div><div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Send.</p></li></ol></div>",
+      ". Open.\n+\n// TODO: add the screenshot here\n----\nlist\n----\n. Send.": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open.</p></li></ol></div><div class=\"listingblock\"><div class=\"content\"><pre>list</pre></div></div><div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Send.</p></li></ol></div>",
+      ". Open.\n+\n// TODO: add the screenshot here\n|===\n| Order\n|===\n. Send.": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open.</p></li></ol></div><table class=\"tableblock frame-all grid-all stretch\"><colgroup><col style=\"width: 100%;\"></colgroup><tbody><tr><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">Order</p></td></tr></tbody></table><div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Send.</p></li></ol></div>",
+      ". Open.\n\n $ shop orders\n\n. Send.": "<div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Open.</p><div class=\"literalblock\"><div class=\"content\"><pre>$ shop orders</pre></div></div></li><li><p>Send.</p></li></ol></div>",
+      "* xref:orders/cancel.adoc[Cancel an order] (new)": "<ul><li><span>Cancel an order (new)</span></li></ul>",
+      "* xref:limits.adoc[Order limits]": "<ul><li><a href=\"#limits.adoc\">Order limits</a></li></ul>",
+      "* xref:reference:limits.adoc[Order limits]": "<ul><li><a href=\"/shop/2.1/reference/limits.html\">Order limits</a></li></ul>"
+    }
+  },
+  "f-uncommitted": {
+    "holds": true,
+    "shows": "exit 0; shop/2.1/new.html is built"
+  },
+  "f-other-branch": {
+    "holds": true,
+    "shows": "exit 0; shop/2.1/index.html is built; shop/2.1/new.html is not built; 0 log lines"
+  },
+  "f-broken-link": {
+    "holds": true,
+    "shows": {
+      "no level set": "exit 0",
+      "--log-failure-level=error": "exit 2",
+      "ANTORA_LOG_FAILURE_LEVEL=error over failure_level: fatal": "exit 2"
+    }
+  },
+  "f-not-published": {
+    "holds": true,
+    "shows": "exit 0; built of the six: shop/2.1/Größe #1.html; 0 log lines"
+  },
+  "f-flat": {
+    "holds": true,
+    "shows": "exit 0; help/index.html is built"
+  },
+  "f-no-section": {
+    "holds": true,
+    "shows": "exit 0; shop/2.1/new.html is built; 0 log lines"
+  },
+  "f-section-no-text": {
+    "holds": true,
+    "shows": {
+      "xref:reference:limits.adoc#quotas[]": "reference:limits.adoc#quotas",
+      "xref:#own[]": "Own title",
+      "xref:try.adoc#own[]": "Own title"
+    }
+  },
+  "f-log": {
+    "holds": false,
+    "shows": [
+      {
+        "level": "error",
+        "msg": "target of xref not found: nowhere.adoc",
+        "file": {
+          "path": "site/modules/ROOT/pages/new.adoc"
+        }
+      }
+    ]
+  },
+  "f-log-sourcemap": {
+    "holds": true,
+    "shows": {
+      "--asciidoc-sourcemap": [
+        {
+          "level": "error",
+          "msg": "target of xref not found: nowhere.adoc",
+          "file": {
+            "path": "site/modules/ROOT/pages/new.adoc",
+            "line": 3
+          }
+        }
+      ],
+      "asciidoc.sourcemap: true": [
+        {
+          "level": "error",
+          "msg": "target of xref not found: nowhere.adoc",
+          "file": {
+            "path": "site/modules/ROOT/pages/new.adoc",
+            "line": 3
+          }
+        }
+      ]
+    }
+  },
+  "f-log-partial": {
+    "holds": true,
+    "shows": {
+      "no option": [
+        {
+          "level": "error",
+          "msg": "target of xref not found: gone1.adoc",
+          "file": {
+            "path": "site/modules/ROOT/pages/new.adoc"
+          }
+        },
+        {
+          "level": "error",
+          "msg": "target of include not found: partial$gone2.adoc",
+          "file": {
+            "path": "site/modules/ROOT/partials/note.adoc",
+            "line": 3
+          },
+          "stack": [
+            {
+              "path": "site/modules/ROOT/pages/new.adoc",
+              "line": 5
+            }
+          ]
+        },
+        {
+          "level": "error",
+          "msg": "target of xref not found: gone3.adoc",
+          "file": {
+            "path": "site/modules/ROOT/pages/new.adoc"
+          }
+        }
+      ],
+      "--asciidoc-sourcemap": [
+        {
+          "level": "error",
+          "msg": "target of xref not found: gone1.adoc",
+          "file": {
+            "path": "site/modules/ROOT/partials/note.adoc",
+            "line": 1
+          },
+          "stack": [
+            {
+              "path": "site/modules/ROOT/pages/new.adoc",
+              "line": 5
+            }
+          ]
+        },
+        {
+          "level": "error",
+          "msg": "target of include not found: partial$gone2.adoc",
+          "file": {
+            "path": "site/modules/ROOT/partials/note.adoc",
+            "line": 3
+          },
+          "stack": [
+            {
+              "path": "site/modules/ROOT/pages/new.adoc",
+              "line": 5
+            }
+          ]
+        },
+        {
+          "level": "error",
+          "msg": "target of xref not found: gone3.adoc",
+          "file": {
+            "path": "site/modules/ROOT/pages/new.adoc",
+            "line": 5
+          }
+        }
+      ]
+    }
+  },
+  "f-log-off": {
+    "holds": true,
+    "shows": {
+      "runtime.log.level: silent": "exit 2; 0 log lines",
+      "--log-format=pretty": "exit 2; 3 log lines, 0 of them objects",
+      "a start path that is not there": {
+        "exit": 1,
+        "log": [
+          {
+            "level": "fatal",
+            "msg": "the start path 'nowhere' does not exist in <top> (branch: main <worktree>)"
+          }
+        ]
+      }
+    }
+  },
+  "f-log-source": {
+    "holds": true,
+    "shows": {
+      "a source on a server": [
+        {
+          "level": "fatal",
+          "msg": "connect ECONNREFUSED 127.0.0.1:9 (url: http://127.0.0.1:9/other.git?token=secret)"
+        }
+      ],
+      "a source in a folder that is not there": [
+        {
+          "level": "fatal",
+          "msg": "Local content source does not exist: <top>/gone (url: ./gone)"
+        }
+      ],
+      "the same, by its whole path": [
+        {
+          "level": "fatal",
+          "msg": "Local content source does not exist: /nowhere/gone"
+        }
+      ],
+      "the UI bundle on a server": [
+        {
+          "level": "fatal",
+          "msg": "Failed to download UI bundle: http://user:word@127.0.0.1:9/ui.zip?token=secret"
+        }
+      ],
+      "the UI bundle, a file that is not there": [
+        {
+          "level": "fatal",
+          "msg": "Specified UI bundle does not exist: <top>/gone.zip (resolved from url: ./gone.zip)"
+        }
+      ]
+    }
+  },
+  "p7-worktree": {
+    "holds": true,
+    "shows": "exit 0; shop/2.1/new.html is built"
+  },
+  "forms": {
+    "holds": true,
+    "shows": "each form shows what forms.json says"
+  },
+  "form-agrees": {
+    "holds": true,
+    "shows": {
+      "README.adoc": "none",
+      "more/antora.yml": "false",
+      "more/pages/index.adoc": "2.1/index.html",
+      "more/pages/v.adoc": "2.1/v.html",
+      "site-flat/antora.yml": "false",
+      "site-flat/pages/_r.adoc": "false",
+      "site-flat/pages/index.adoc": "help/index.html",
+      "site-flat/pages/s.adoc": "help/s.html",
+      "site-flat/partials/u.adoc": "false",
+      "site-flat/t.adoc": "false",
+      "site/antora.yml": "false",
+      "site/modules/ROOT/attachments/n.adoc": "false",
+      "site/modules/ROOT/b.adoc": "false",
+      "site/modules/ROOT/examples/m.adoc": "false",
+      "site/modules/ROOT/images/form.png": "false",
+      "site/modules/ROOT/listed.adoc": "false",
+      "site/modules/ROOT/menu.adoc": "false",
+      "site/modules/ROOT/pages/.e.adoc": "false",
+      "site/modules/ROOT/pages/.f/f.adoc": "false",
+      "site/modules/ROOT/pages/Größe #1.adoc": "shop/2.1/Größe #1.html",
+      "site/modules/ROOT/pages/H.ADOC": "false",
+      "site/modules/ROOT/pages/_c.adoc": "false",
+      "site/modules/ROOT/pages/_drafts/d.adoc": "false",
+      "site/modules/ROOT/pages/_partials/j.adoc": "false",
+      "site/modules/ROOT/pages/a.md": "false",
+      "site/modules/ROOT/pages/deep/_partials/k.adoc": "false",
+      "site/modules/ROOT/pages/i.asciidoc": "false",
+      "site/modules/ROOT/pages/index.adoc": "shop/2.1/index.html",
+      "site/modules/ROOT/pages/index/index.adoc": "shop/2.1/index/index.html",
+      "site/modules/ROOT/pages/listed.adoc": "false",
+      "site/modules/ROOT/pages/orders/cancel.adoc": "shop/2.1/orders/cancel.html",
+      "site/modules/ROOT/pages/x_y/g_.adoc": "shop/2.1/x_y/g_.html",
+      "site/modules/ROOT/partials/help.adoc": "false",
+      "site/modules/ROOT/partials/l.adoc": "false",
+      "site/modules/_odd/pages/o.adoc": "shop/2.1/_odd/o.html",
+      "site/modules/reference/pages/limits.adoc": "shop/2.1/reference/limits.html",
+      "site/pages/p.adoc": "false",
+      "site/q.adoc": "false"
+    }
+  },
+  "forms-pass": {
+    "holds": true,
+    "shows": "nothing fails"
+  },
+  "traps-show": {
+    "holds": true,
+    "shows": "each fault shows, and is named"
+  },
+  "built-agrees": {
+    "holds": true,
+    "shows": {
+      "a page, a partial and a navigation file": [
+        "proved",
+        "proved",
+        "proved"
+      ],
+      "the same page built once more": [
+        "earlier"
+      ],
+      "a sentence taken out": [
+        "proved"
+      ],
+      "the page left out by another playbook": [
+        "not-built"
+      ],
+      "a build of main into a new folder": [
+        "other-branch"
+      ],
+      "addresses with latest and no .html": [
+        "proved"
+      ]
+    }
+  },
+  "old-faults": {
+    "holds": true,
+    "shows": {
+      "an old dead link and an old missing image elsewhere": [
+        [
+          "proved"
+        ],
+        "old",
+        []
+      ],
+      "the same, and a dead link of the run's own": [
+        [
+          "proved"
+        ],
+        [
+          "not-old",
+          [
+            "site/modules/ROOT/pages/new.adoc",
+            null,
+            "changed"
+          ]
+        ],
+        []
+      ],
+      "a page the run moved, which another links to": [
+        [
+          "proved"
+        ],
+        [
+          "not-old",
+          [
+            "site/modules/ROOT/pages/index.adoc",
+            null,
+            "taken-away"
+          ],
+          [
+            "site/modules/ROOT/menu.adoc",
+            null,
+            "taken-away"
+          ]
+        ],
+        []
+      ],
+      "a partial the run changed, which another page takes in": [
+        [
+          "proved",
+          "proved"
+        ],
+        [
+          "not-old",
+          [
+            "site/modules/ROOT/pages/index.adoc",
+            null,
+            "changed"
+          ]
+        ],
+        []
+      ],
+      "a page with a dead link, which the run extended": [
+        [
+          "proved"
+        ],
+        "old",
+        []
+      ],
+      "a build of another branch": [
+        [
+          "other-branch"
+        ],
+        "old",
+        []
+      ],
+      "a dead link of an older version": [
+        [
+          "proved"
+        ],
+        "old",
+        []
+      ],
+      "an old dead link and an old missing image elsewhere --asciidoc-sourcemap": [
+        [
+          "proved"
+        ],
+        "old",
+        []
+      ],
+      "the same, and a dead link of the run's own --asciidoc-sourcemap": [
+        [
+          "proved"
+        ],
+        [
+          "not-old",
+          [
+            "site/modules/ROOT/pages/new.adoc",
+            5,
+            "changed"
+          ]
+        ],
+        []
+      ],
+      "a page the run moved, which another links to --asciidoc-sourcemap": [
+        [
+          "proved"
+        ],
+        [
+          "not-old",
+          [
+            "site/modules/ROOT/pages/index.adoc",
+            8,
+            "taken-away"
+          ],
+          [
+            "site/modules/ROOT/menu.adoc",
+            2,
+            "taken-away"
+          ]
+        ],
+        []
+      ],
+      "a partial the run changed, which another page takes in --asciidoc-sourcemap": [
+        [
+          "proved",
+          "proved"
+        ],
+        [
+          "not-old",
+          [
+            "site/modules/ROOT/pages/index.adoc",
+            10,
+            "changed"
+          ]
+        ],
+        []
+      ],
+      "a page with a dead link, which the run extended --asciidoc-sourcemap": [
+        [
+          "proved"
+        ],
+        "old",
+        []
+      ],
+      "a build of another branch --asciidoc-sourcemap": [
+        [
+          "other-branch"
+        ],
+        "old",
+        []
+      ],
+      "a dead link of an older version --asciidoc-sourcemap": [
+        [
+          "proved"
+        ],
+        "old",
+        []
+      ]
+    }
+  },
+  "p8-signs": {
+    "holds": true,
+    "shows": {
+      "not as it stands": {
+        "keepDays=14": {
+          "link-text": "a link, before another",
+          "web-text": "a link, before another",
+          "nav-text": "a link"
+        },
+        "size = 5 mm": {
+          "link-text": "a link, before another",
+          "web-text": "a link, before another",
+          "nav-text": "a link"
+        },
+        "Loading...": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "a -- b": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "a--b": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "a -> b": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "a => b": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "(C) Shop": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "it's": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "'Send' now": {
+          "line": "in a line, bold, a whole line, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, before a menu",
+          "cell": "a cell, bold, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before a menu",
+          "link-text": "a link, bold, before another, before a menu",
+          "web-text": "a link, bold, before another, before a menu",
+          "nav-text": "a link, bold, no link"
+        },
+        "&lt;": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "a *b*": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "_id_": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "`a`": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "#a#": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "2^3^": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "~a~": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "+a+": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "a++b++": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "$$a$$": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        "((a))": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code, no link"
+        },
+        ".env": {
+          "line": "a whole line, before a sign, a term, beside a link, two that meet",
+          "cell": "a cell of blocks, a term in one"
+        },
+        "1. Open": {
+          "line": "a whole line, before a sign, a term, beside a link, two that meet",
+          "cell": "a cell of blocks, a term in one"
+        },
+        "A. Smith": {
+          "line": "a whole line, before a sign, a term, beside a link, two that meet",
+          "cell": "a cell of blocks, a term in one"
+        },
+        "(optional)": {
+          "line": "in brackets",
+          "cell": "in brackets"
+        },
+        "Status:": {
+          "line": "a term",
+          "cell": "a term in one"
+        },
+        "TM": {
+          "line": "in brackets",
+          "cell": "in brackets"
+        },
+        "\"Send\"": {
+          "line": "in curved quotes before one",
+          "cell": "in curved quotes before one"
+        },
+        "2^3": {
+          "line": "two that meet, two in code",
+          "cell": "two that meet"
+        },
+        "~/a": {
+          "line": "two that meet, two in code",
+          "cell": "two that meet"
+        },
+        "C++": {
+          "line": "before a sign, beside a link, two that meet, two in code",
+          "cell": "two that meet"
+        },
+        "{empty}": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one"
+        },
+        "<<a>>": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one"
+        },
+        "me@shop.test": {
+          "line": "in a line, a whole line, before a sign, a step, a term, a block's title, a heading, in brackets, in quotes, beside a link, two that meet, before a menu, in curved quotes before one",
+          "cell": "a cell, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, before a menu, in curved quotes before one"
+        },
+        "https://shop.test": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a step, a term, a block's title, a heading, in brackets, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one"
+        },
+        "Orders > Open": {
+          "line": "in quotes"
+        },
+        "NOTE: a": {
+          "line": "a whole line, before a sign, beside a link, two that meet"
+        },
+        "- a": {
+          "line": "a whole line, before a sign, a term, beside a link, two that meet"
+        },
+        "# a": {
+          "line": "a whole line, before a sign, a term, beside a link, two that meet"
+        },
+        "//a": {
+          "line": "a whole line, before a sign, a term, beside a link, two that meet"
+        },
+        "[a]": {
+          "line": "a whole line, beside a link, two that meet"
+        },
+        "a;;": {
+          "line": "in a line, a whole line, a heading, beside a link, two that meet, before a menu"
+        },
+        "image:form": {
+          "line": "beside a link"
+        },
+        "image:": {
+          "line": "a term",
+          "link-text": "before another",
+          "web-text": "before another"
+        },
+        "a:: b": {
+          "line": "in a line, bold, code, a whole line, bold code, before a sign, a term, a heading, in brackets, in quotes, beside a link, two that meet, two in code, before curved quotes, before a menu, in curved quotes before one",
+          "cell": "no blanks, a cell of blocks, a term in one, no blank behind",
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu"
+        },
+        "\"Saved.\"": {
+          "line": "before curved quotes, in curved quotes before one",
+          "cell": "before curved quotes, in curved quotes before one",
+          "link-text": "before curved quotes",
+          "web-text": "before curved quotes"
+        },
+        "\"5 m²\"": {
+          "line": "before curved quotes, in curved quotes before one",
+          "cell": "before curved quotes, in curved quotes before one",
+          "link-text": "before curved quotes",
+          "web-text": "before curved quotes"
+        },
+        "say \"hi": {
+          "line": "before a menu, in curved quotes before one",
+          "cell": "before a menu, in curved quotes before one",
+          "link-text": "before a menu",
+          "web-text": "before a menu"
+        },
+        "a|b": {
+          "cell": "a cell, bold, code, no blanks, in brackets, a cell of blocks, a term in one, two that meet, no blank behind, bold, no blank behind, before curved quotes, before a menu, in curved quotes before one"
+        },
+        "Size m": {
+          "cell": "no blanks, no blank behind"
+        },
+        "Release 2": {
+          "cell": "bold, no blank behind"
+        },
+        "Release 2.0+b": {
+          "cell": "no blanks, no blank behind"
+        },
+        "a]b": {
+          "link-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "web-text": "a link, bold, code, before another, before curved quotes, before a menu",
+          "nav-text": "a link, bold, code"
+        }
+      }
+    },
+    "form": {
+      "config/shop.json": "config/shop.json",
+      "/orders/new": "/orders/new",
+      "Open the .env file": "Open the .env file",
+      "drafts.keepDays": "drafts.keepDays",
+      "KEEP_DAYS": "KEEP_DAYS",
+      "PO-2026-17": "PO-2026-17",
+      "v1.2.3-beta": "v1.2.3-beta",
+      "2026-12-25, 14:30": "2026-12-25, 14:30",
+      "-5 °C": "-5 °C",
+      "Customer & site": "Customer & site",
+      "Customer / site": "Customer / site",
+      "Orders - open": "Orders - open",
+      "Name + address": "Name + address",
+      "Ctrl+S": "Ctrl+S",
+      "R&D costs": "R&D costs",
+      "20 % (of 10)": "20 % (of 10)",
+      "Prices (EU)": "Prices (EU)",
+      "$5.99": "$5.99",
+      "€ 1,200.00": "€ 1,200.00",
+      "The order was not sent. Try again.": "The order was not sent. Try again.",
+      "Write <gate>, <your name>.": "Write <gate>, <your name>.",
+      "Status: sent": "Status: sent",
+      "\"Send\" button": "\"Send\" button",
+      "The \"/orders\" page": "The \"/orders\" page",
+      "save() is done.": "save() is done.",
+      "Loading…": "Loading…",
+      "It’s sent – now": "It’s sent – now",
+      "keepDays=14": {
+        "line": "keepDays=14",
+        "cell": "keepDays=14",
+        "link-text": "\"keepDays=14\"",
+        "web-text": "\"keepDays=14\"",
+        "nav-text": "\"keepDays=14\"",
+        "description": "keepDays=14"
+      },
+      "size = 5 mm": {
+        "line": "size = 5 mm",
+        "cell": "size = 5 mm",
+        "link-text": "\"size = 5 mm\"",
+        "web-text": "\"size = 5 mm\"",
+        "nav-text": "\"size = 5 mm\"",
+        "description": "size = 5 mm"
+      },
+      "Loading...": "pass:c[Loading...]",
+      "a -- b": "pass:c[a -- b]",
+      "a--b": "pass:c[a--b]",
+      "a -> b": "pass:c[a -> b]",
+      "a => b": "pass:c[a => b]",
+      "(C) Shop": "pass:c[(C) Shop]",
+      "it's": "pass:c[it's]",
+      "'Send' now": "pass:c['Send' now]",
+      "&lt;": "pass:c[&lt;]",
+      "a *b*": "pass:c[a *b*]",
+      "_id_": "pass:c[_id_]",
+      "`a`": "pass:c[`a`]",
+      "#a#": "pass:c[#a#]",
+      "2^3^": "pass:c[2^3^]",
+      "~a~": "pass:c[~a~]",
+      "+a+": "pass:c[+a+]",
+      "a++b++": "pass:c[a++b++]",
+      "$$a$$": "pass:c[$$a$$]",
+      "((a))": "pass:c[((a))]",
+      ".env": {
+        "line": "pass:c[.env]",
+        "cell": "pass:c[.env]"
+      },
+      "1. Open": {
+        "line": "pass:c[1. Open]",
+        "cell": "pass:c[1. Open]"
+      },
+      "A. Smith": {
+        "line": "pass:c[A. Smith]",
+        "cell": "pass:c[A. Smith]"
+      },
+      "(optional)": {
+        "line": "pass:c[(optional)]",
+        "cell": "pass:c[(optional)]"
+      },
+      "Status:": {
+        "line": "pass:c[Status:]",
+        "cell": "pass:c[Status:]"
+      },
+      "TM": {
+        "line": "pass:c[TM]",
+        "cell": "pass:c[TM]"
+      },
+      "\"Send\"": {
+        "line": "pass:c[\"Send\"]",
+        "cell": "pass:c[\"Send\"]"
+      },
+      "2^3": {
+        "line": "pass:c[2^3]",
+        "cell": "pass:c[2^3]"
+      },
+      "~/a": {
+        "line": "pass:c[~/a]",
+        "cell": "pass:c[~/a]"
+      },
+      "C++": {
+        "line": "pass:c[C++]",
+        "cell": "pass:c[C++]"
+      },
+      "{empty}": {
+        "line": "pass:c[{empty}]",
+        "cell": "pass:c[{empty}]"
+      },
+      "<<a>>": {
+        "line": "pass:c[<<a>>]",
+        "cell": "pass:c[<<a>>]"
+      },
+      "me@shop.test": {
+        "line": "pass:c[me@shop.test]",
+        "cell": "pass:c[me@shop.test]"
+      },
+      "https://shop.test": {
+        "line": "pass:c[https://shop.test]",
+        "cell": "pass:c[https://shop.test]"
+      },
+      "Orders > Open": {
+        "line": "pass:c[Orders > Open]"
+      },
+      "NOTE: a": {
+        "line": "pass:c[NOTE: a]"
+      },
+      "- a": {
+        "line": "pass:c[- a]"
+      },
+      "# a": {
+        "line": "pass:c[# a]"
+      },
+      "//a": {
+        "line": "pass:c[//a]"
+      },
+      "[a]": {
+        "line": "pass:c[[a\\]]"
+      },
+      "a;;": {
+        "line": "pass:c[a;;]"
+      },
+      "image:form": {
+        "line": "pass:c[image:form]"
+      },
+      "image:": {
+        "line": "pass:c[image:]",
+        "link-text": "pass:c[image:]",
+        "web-text": "pass:c[image:]"
+      },
+      "a:: b": {
+        "line": "pass:c[a:]pass:c[: b]",
+        "cell": "pass:c[a:]pass:c[: b]",
+        "link-text": "pass:c[a:]pass:c[: b]",
+        "web-text": "pass:c[a:]pass:c[: b]"
+      },
+      "\"Saved.\"": {
+        "line": "pass:c[\"Saved.\"]",
+        "cell": "pass:c[\"Saved.\"]",
+        "link-text": "pass:c[\"Saved.\"]",
+        "web-text": "pass:c[\"Saved.\"]"
+      },
+      "\"5 m²\"": {
+        "line": "pass:c[\"5 m²\"]",
+        "cell": "pass:c[\"5 m²\"]",
+        "link-text": "pass:c[\"5 m²\"]",
+        "web-text": "pass:c[\"5 m²\"]"
+      },
+      "say \"hi": {
+        "line": "pass:c[say \"hi]",
+        "cell": "pass:c[say \"hi]",
+        "link-text": "pass:c[say \"hi]",
+        "web-text": "pass:c[say \"hi]"
+      },
+      "a|b": {
+        "cell": "pass:c[a\\|b]"
+      },
+      "Size m": {
+        "cell": "pass:c[Size m]"
+      },
+      "Release 2": {
+        "cell": "pass:c[Release 2]"
+      },
+      "Release 2.0+b": {
+        "cell": "pass:c[Release 2.0+b]"
+      },
+      "a]b": {
+        "link-text": "pass:c[a\\]b]",
+        "web-text": "pass:c[a\\]b]",
+        "nav-text": "pass:c[a\\]b]"
+      }
+    }
+  },
+  "literal-agrees": {
+    "holds": true,
+    "shows": {
+      "forms": 11512,
+      "as it stands": 5031,
+      "refused": 28
+    }
+  },
+  "p6-npx": {
+    "holds": true,
+    "shows": {
+      "in a folder that holds antora 3.2.3 in node_modules, npx antora -v": "3.2.3, exit 0",
+      "in a folder below it, npx antora -v": "3.2.3, exit 0",
+      "in a folder that holds none, npx antora -v": "ENOTCACHED, exit 1",
+      "in the folder that holds 3.2.3, npx antora@3.1 -v": "ENOTCACHED, exit 1"
+    },
+    "by_hand": true
+  },
+  "p7-worktree-3.1": {
+    "holds": true,
+    "shows": {
+      "3.1.15, a linked git worktree": "exit 1, fatal: Local content source must be a git repository; nothing is built",
+      "3.1.15, a plain checkout": "exit 0; shop/2.1/new.html is built; help/index.html is not built, and no log line says so"
+    },
+    "by_hand": true
+  }
+}

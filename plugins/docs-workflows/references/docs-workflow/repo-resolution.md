@@ -83,6 +83,7 @@ One list, tested by both entry points. **It is the docs-signal list `/document` 
 - `mkdocs.yml` or `mkdocs.yaml`;
 - `docusaurus.config` with any of its extensions, `.js`, `.ts`, `.mjs`, `.cjs`, `.mts` or `.cts`;
 - `antora.yml`;
+- an Antora playbook, `antora-playbook.yml` or `antora-playbook.yaml`: a site's components can all lie in folders below the top level, and an `antora.yml` in such a folder is no signal, since a product's own repository can hold one;
 - a Vale configuration file, under any of the five names Vale reads one from — `.vale`, `_vale`, `vale.ini`, `.vale.ini` or `_vale.ini` (`${CLAUDE_PLUGIN_ROOT}/references/toolchain-preflight.md` §2, source 2, is where this plugin defines them) — since a site configured through any of them is linted by Vale all the same;
 - `DOCUMENTATION-GUIDELINES.md`;
 - an in-repo `.dev-workflows/docs-profile.yml`;
