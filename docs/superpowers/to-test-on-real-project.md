@@ -1159,7 +1159,7 @@ Install the three together. No agent has followed these texts yet. Make each on 
 Install both together.
 
 - **The numbers of a run agree.** Run `/product-workflows:epics <EPIC-KEY>` on a PRD with many requirements. Expect no program of the run's own for the requirements or the table, the diff of `_coverage.md` to hold the Epic's rows and the roll-up line alone, and the same counts in the pull request and the report.
-- **Two runs on one PRD.** Start a run on one Epic, merge another's pull request before its handoff, and go on. Expect `_coverage.md` to hold both runs' rows, and the pull request to merge without a conflict in it.
+- **Two runs on one PRD.** Start a run on one Epic, merge another's pull request before its handoff, and go on. Expect `_coverage.md` to hold both runs' rows, and the pull request to say so and what to do where the merge shows a conflict in it.
 - **A part still to take.** Approve a plan that leaves an id to another Epic. Expect `to add by refining <KEY>` in its row, and the row covered once a run on that Epic takes it.
 
 ## `/epics` on one Epic asks less, and asks the right things — `workflows-core` 1.163.0, `product-workflows` 3.121.0

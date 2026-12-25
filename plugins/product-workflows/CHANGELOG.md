@@ -13,8 +13,8 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - **A script takes the list of requirements, compares every Epic's `## Covers` with it and writes `_coverage.md`.** Runs on a large PRD used to write programs of their own for this, and the agent that writes the Epics copied a table of several hundred rows on every run.
 - **A run changes only the rows its own Epics change.** Notes in a cell or around the table stay, and so does every other row, word for word.
-- **Two runs on one PRD no longer undo each other's table.** Before its handoff, a run lays its rows on a table another run has merged meanwhile.
-- **A requirement of which an Epic builds only a part stays a gap** until the Epic named for the rest has it.
+- **Two runs on one PRD no longer undo each other's table.** Before its handoff, a run lays its rows on a table another run has merged meanwhile. The merge can still show a conflict in the file: keep that branch's side whole, it holds both.
+- **A requirement of which an Epic builds only a part stays a gap** until the Epic named for the rest has it. A run on that Epic shows it in its plan, and no other run asks about it.
 - An Epic whose requirements cannot be read, such as one that lists a range, is named with the line. It counted as covering nothing, or everything, without a word.
 - The review now checks that an Epic's text delivers what its `## Covers` lists, in place of checking the table.
 

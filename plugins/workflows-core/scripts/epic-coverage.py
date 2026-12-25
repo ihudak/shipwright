@@ -81,11 +81,20 @@ L = _lineage()
 
 
 def read(path):
+    """A file's text with \\n line endings and no byte order mark."""
+    return _plain(_raw(path))
+
+
+def _raw(path):
     try:
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8", newline="") as fh:
             return fh.read()
     except (OSError, UnicodeDecodeError) as exc:
         raise NotRun(f"cannot read {path}: {exc}")
+
+
+def _plain(text):
+    return text.removeprefix("\ufeff").replace("\r\n", "\n")
 
 
 def shown(path):
@@ -100,21 +109,28 @@ def norm(cited):
 
 # ---------------------------------------------------------------- inventory
 
+_ID = r"\[((?:US|UC|FR|SM|SMC|AC)#\d+)\]"
+_DATE = r"(?:\s+\d{4}-\d\d-\d\d)?"
 _BY = re.compile(r"Superseded by:?(?:\*\*)?:?\s+((?:\[[^\]]*\]/?)+)")
-_DEAD = re.compile(r"\*\*(?:Superseded by|Withdrawn):?\*\*:?")  # what prd-format puts into the text of a requirement that binds nothing
-_LEAD = re.compile(r"^\*\*\[((?:US|UC|FR|SM|SMC|AC)#\d+)\]")  # a use case may open so, with no list mark
+# What prd-format puts into the text of a requirement that binds nothing, `**Superseded by:** [AC#9]` and `**Withdrawn:** why`,
+# in the ways people write it. The bold word alone is a status a screen shows, and plain prose is prose.
+_DEAD = re.compile(r"\*\*Superseded by:?\*\*:?\s*\[|\*\*Superseded by:?\s*\[[^\]]*\][^*]*\*\*|\*\*Withdrawn%s:\*\*|\*\*Withdrawn%s\*\*:"
+                   r"| \u2014 Superseded by \[| \u2014 Withdrawn \d{4}-" % (_DATE, _DATE))
+_OPENS = re.compile(r"^(?:#{2,6}\s+|\s*(?:[-*+]|\d+[.)])\s+|(?=\*\*))(\*\*)?" + _ID)  # a heading, a list item or a bold lead
+_IN_TABLE = re.compile(r"^\s*\|\s*(\*\*)?" + _ID)
 
 
 def _prd_items(text):
-    """[(id, the text after it on its line and below)] of a PRD: from the line that opens an item to the next that opens
-    one, a heading, a label over a group, or a rule. Where an id opens two, the first counts."""
+    """([(id, its text, whether it binds nothing)] in the PRD's order, [each id the PRD names that opens no item]). An item
+    runs from the line that opens it to the next that opens one, a heading, a label over a group, or a rule. An id may open
+    several, a list of the scope and the requirement itself: the longest is its text, and a mark in any one counts. A
+    table's row opens one only where nothing else does."""
     row = L.kinds()["prd"]
-    starts = [re.compile(it["start"]) for it in row["items"]] + [_LEAD]
     label = re.compile(row["label"])
     notes = [re.compile(p) for p in row["notes"]]
     lines = L._strip_frontmatter(text).split("\n")
-    code = L._coded(lines, lambda ln: any(rx.search(ln) for rx in starts))
-    found, at, below = {}, None, None
+    code = L._coded(lines, lambda ln: bool(_OPENS.search(ln)))
+    found, rows, at, below = [], [], None, None  # found: [id, where it opens, its lines]
     for i, line in enumerate(lines):
         h = None if i in code else L.HEADING.match(line)
         if h and (below is None or len(h.group(1)) <= below):
@@ -122,16 +138,33 @@ def _prd_items(text):
         if below is not None:
             at = None
             continue
-        m = None if i in code else next((m for m in (rx.search(line) for rx in starts) if m), None)
+        m = None if i in code else _OPENS.search(line)
+        cell = None if i in code or m else _IN_TABLE.search(line)
         if m:
-            at = found.setdefault(m.group(1), []) if m.group(1) not in found else None
-            if at is not None:
-                at.append(("**" if m.re is _LEAD else "") + line[m.end():].strip().lstrip(":—–- ").strip())
+            at = [m.group(2), i, [(m.group(1) or "") + line[m.end():].strip().lstrip(":\u2014\u2013- ").strip()]]
+            if m.group(1) and at[2][0].startswith("****"):  # **[AC#1]** The system: the bold held the id alone
+                at[2][0] = at[2][0][4:].strip()
+            found.append(at)
+        elif cell:
+            rows.append([cell.group(2), i, [" ".join(c for c in cells(line)[1:] if c)]])
+            at = None
         elif h or i not in code and (label.match(line) or L.RULE.match(line)):
             at = None
         elif at is not None:
-            at.append(line.strip())
-    return [(k, " ".join(x for x in v if x)) for k, v in found.items()]
+            at[2].append(line.strip())
+    held = {f[0] for f in found}
+    out = {}
+    for rid, i, words in found + [w for w in rows if w[0] not in held]:
+        said = " ".join(w for w in words if w)
+        dead = bool(_DEAD.search(said))
+        if rid not in out:
+            out[rid] = [i, said, dead]
+        else:
+            was = out[rid]
+            out[rid] = [i, said, dead or was[2]] if (dead, len(said)) > (was[2], len(was[1])) else [was[0], was[1], dead or was[2]]
+    named = {m.group(1) for i, line in enumerate(lines) if i not in code for m in re.finditer(_ID, line)}
+    order = sorted(out, key=lambda k: out[k][0])
+    return [(k, out[k][1], out[k][2]) for k in order], sorted(named - set(out), key=_natural)
 
 
 def _spec_said(text):
@@ -161,8 +194,9 @@ def _title(rest, text):
 
 def inventory(prd, spec=None):
     rows, replaced = [], {}
-    for rid, words in _prd_items(prd):
-        if _DEAD.search(words):
+    found, unplaced = _prd_items(prd)
+    for rid, words, dead in found:
+        if dead:
             by = _BY.search(words)
             replaced[shown((rid,))] = _replacement(by and by.group(1), (rid,))
         else:
@@ -171,17 +205,26 @@ def inventory(prd, spec=None):
         raise NotRun("the PRD states no live requirement")
     if spec is not None:
         said = _spec_said(spec)
+        live = {}
         for key, content in L.items("specification", spec).items():
             path = tuple(re.findall(r"\[([^\]]+)\]", key)) if key.startswith("[") else ()
-            if not path or len(path) > 2:
-                continue  # a section's own text, or a test case
-            rest, by = said.get(path, ("", None))
-            if content == L.WITHDRAWN:
-                replaced[shown(path)] = _replacement(by, path)
-            else:
+            if 0 < len(path) < 3 and content != L.WITHDRAWN:  # neither a section's own text nor a test case
+                live[path] = content
+        for path, (rest, by) in said.items():
+            if path in live:
                 rows.append({"id": shown(path), "type": "spec-story" if len(path) == 1 else "spec-criterion",
-                             "title": _title(rest, content), "text": content.split("\0")[0]})
-    return {"source": "prd" + (" + PRD-level spec" if spec is not None else ""), "requirements": rows, "replaced": replaced}
+                             "title": _title(rest, live[path]), "text": live[path].split("\0")[0]})
+            elif len(path) < 3:  # marked so, or under a story that is
+                replaced[shown(path)] = _replacement(by, path)
+    binds = {norm(r["id"]) for r in rows}
+    by_path = {norm(k): v for k, v in replaced.items()}
+    for key in replaced:  # the live id at the end of the chain, or none
+        by, seen = replaced[key], set()
+        while by and norm(by) not in binds:
+            by = None if norm(by) in seen else (seen.add(norm(by)), by_path.get(norm(by)))[1]
+        replaced[key] = by
+    return {"source": "prd" + (" + PRD-level spec" if spec is not None else ""), "requirements": rows, "replaced": replaced,
+            "unplaced": [shown((u,)) for u in unplaced]}
 
 
 def _replacement(by, path):
@@ -214,11 +257,16 @@ def _count(text, name):
 
 
 def epic(text, path):
-    """What the table and the plan need of one epic.md; ids None where they cannot be told, `why` saying so."""
-    ids = L._epic_ids(text)
+    """What the table and the plan need of one epic.md; ids None where they cannot be told, `unreadable` saying why. They
+    are read from its `## Covers` alone: what its other sections say of a requirement is no claim to it."""
+    text = _plain(text)
+    covers = _section(text, "Covers")
+    ids = L._epic_ids("## Covers\n" + covers)
     why = None
-    if ids is None:
-        why = "no `## Covers`" if not re.search(r"(?m)^## Covers\b", text) else "an id in a form that cannot be read: " + _culprit(text)
+    if not re.search(r"(?m)^## Covers\b", text):
+        ids, why = None, "it has no `## Covers`"
+    elif ids is None:
+        why = "an id in a form that cannot be read: " + _culprit(text, covers)
     elif ids.wider:
         why = "its `## Covers` takes a whole set in words"
     title = re.search(r"(?m)^# (.+)$", L._strip_frontmatter(text))
@@ -228,12 +276,15 @@ def epic(text, path):
             "ids": None if ids is None else {tuple(p) for p in ids.covers}}
 
 
-def _culprit(text):
-    """The first line that makes the ids of an Epic unreadable: with an id anybody can read in its place, they can be told."""
-    lines = text.split("\n")
+def _culprit(text, covers):
+    """The first line of the `## Covers` that makes it unreadable: with an id anybody can read in its place, it can be told."""
+    lines = covers.split("\n")
+    first = text[:text.index("## Covers")].count("\n") + 2
+    if not re.search(r"[A-Z]+#?\d", covers):
+        return "it names none"
     for i, line in enumerate(lines):
-        if re.search(r"[A-Z]+#?\d", line) and L._epic_ids("\n".join(lines[:i] + ["- [AC#1]"] + lines[i + 1:])) is not None:
-            return "line %d" % (i + 1)
+        if line.strip() and L._epic_ids("## Covers\n" + "\n".join(lines[:i] + ["- [AC#1]"] + lines[i + 1:])) is not None:
+            return "line %d" % (first + i)
     return "more than one line"
 
 
@@ -246,7 +297,11 @@ def epics_on_disk(folder):
         raise NotRun(f"cannot list {folder}: {exc}")
     for name in names:
         path = os.path.join(folder, name, "epic.md")
-        if name.startswith("EPIC-") and L._path_in_class(name) and os.path.isfile(path) and not os.path.islink(path):
+        if not (name.startswith("EPIC-") and L._path_in_class(name)):
+            continue
+        if os.path.islink(path):
+            out.append({**epic("", path), "unreadable": "its epic.md is a symbolic link"})
+        elif os.path.isfile(path):
             out.append(epic(read(path), path))
     return _keyed(out)
 
@@ -255,7 +310,8 @@ def _keyed(found):
     out = {}
     for e in found:
         if not KEY.match(e["key"]):  # its row says so, and nothing is said to be covered by it
-            out[e["path"]] = {**e, "key": "", "ids": None, "unreadable": "it asserts no key"}
+            linked = "symbolic link" in (e["unreadable"] or "")
+            out[e["path"]] = {**e, "key": "", "ids": None, "unreadable": e["unreadable"] if linked else "it asserts no key"}
             continue
         if e["key"] in out:
             raise NotRun(f"two Epics assert {e['key']}: {out[e['key']]['path']} and {e['path']}")
@@ -273,7 +329,8 @@ def at_ref(specs, ref, folder):
     if rel.startswith(".."):
         raise NotRun(f"{folder} is not under {specs}")
     try:
-        rc, out = L._git(specs, "ls-tree", "-z", "--name-only", ref, "--", "./" + rel + "/", settings=("--literal-pathspecs", *L._AS_SPELLED))
+        rc, out = L._git(specs, "ls-tree", "-z", "--name-only", ref, "--", *("./" + form + "/" for form in L._forms(rel)),
+                         settings=("--literal-pathspecs", *L._AS_SPELLED))
         if rc != 0:
             raise NotRun(f"cannot read {ref}")
         found, table = [], None
@@ -292,7 +349,7 @@ def at_ref(specs, ref, folder):
                 found.append(epic(text, path))
     except (L.LineageError, UnicodeDecodeError) as exc:
         raise NotRun(str(exc))
-    return _keyed(found), table
+    return _keyed(found), table if table is None else _plain(table)
 
 
 def takers(rows, epics):
@@ -313,7 +370,7 @@ def _natural(key):
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", key)]
 
 
-def compare(inv, epics):
+def compare(inv, epics, text=None):
     by = takers(inv["requirements"], epics)
     live = {norm(r["id"]) for r in inv["requirements"]}
     gone = {norm(k): (k, v) for k, v in inv["replaced"].items()}
@@ -326,142 +383,214 @@ def compare(inv, epics):
                 unknown.setdefault(key, []).append(shown(path))
     covered = sum(1 for v in by.values() if v)
     out = [{**{k: v for k, v in e.items() if k != "ids"}, "covers": len(e["ids"] or ())} for e in epics.values()]
-    return {"epics": out, "uncovered": [i for i, v in by.items() if not v], "replaced": replaced, "unknown": unknown,
+    waiting = {}  # what the table says an Epic still has to take of a requirement another one takes
+    parsed = parse(text) if text else None
+    for r in inv["requirements"] if parsed else ():
+        line = parsed[1].get(norm(r["id"]))
+        for k in entries(cells(line)[3], epics)[1] if line and by[r["id"]] else ():
+            if k in epics and k not in by[r["id"]]:
+                waiting.setdefault(k, []).append(r["id"])
+    return {"epics": out, "uncovered": [i for i, v in by.items() if not v], "waiting": waiting, "replaced": replaced, "unknown": unknown,
             "counts": {"requirements": len(by), "covered": covered, "uncovered": len(by) - covered}}
 
 
 # ---------------------------------------------------------------- the table
 
-_ROW = re.compile(r"^\|\s*(\[?[A-Z]+#?\d+[^|]*?)\s*\|")  # [US#1], [U01/AC02], [U01]/[AC02], and U01/AC02 as some runs wrote it
-_ENTRY = re.compile(r"^((?:[^:]*:\s*)?)(?:\[\[)?(" + _KEY + r")(?:\]\])?\s*(?:\((new|refined|exist)\))?(.*)$", re.S)
-_LATER = re.compile(r"^to add by refining\s+(?:\[\[)?(" + _KEY + r")(?:\]\])?(.*)$", re.S)
-_ROLL = re.compile(r"(?m)^\*\*Roll-up:.*$")
+COLUMNS = ["req", "type", "text (short)", "covered by", "status"]
+_ROW = re.compile(r"^\s{0,3}\|\s*(?:\*\*)?(\[?[A-Z]+#?\d+[^|]*?)(?:\*\*)?\s*\|")  # [US#1], [U01/AC02], [U01]/[AC02], and U01/AC02 as some runs wrote it
+_LINKED = r"(\[\[" + _KEY + r"(?:\\?\|[^\]]*)?\]\]|" + _KEY + r"(?![\w-]))"
+_ENTRY = re.compile(r"^((?:[^:]*:\s*)?)" + _LINKED + r"\s*(?:\((new|refined|exist)\))?(.*)$", re.S)
+_LATER = re.compile(r"^to add by refining\s+" + _LINKED + r"(.*)$", re.S)
+_ROLL = re.compile(r"(?m)^([ \t]*(?:[-*+][ \t]+)?)\*\*Roll-up:.*$")
 _SOURCE = re.compile(r"(?m)^_source:.*$")
 
 
 def cells(line):
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+    """A row's cells; a `\\|` inside one is its text."""
+    return [c.strip() for c in re.split(r"(?<!\\)\|", re.sub(r"(?<!\\)\|\s*$", "", line.strip()).removeprefix("|"))]
 
 
-def entries(cell):
-    """(the Epics a cell names: {key: (label, the words before it, those after)}, {key still to take it: what follows}, any
-    other words)."""
+def _key_in(link):
+    return re.search(_KEY, link).group(0)
+
+
+def entries(cell, known):
+    """(the Epics a cell names: {key: (label, the words before it, those after, the key as it is written)}, {key still to
+    take it: (what follows, as written)}, any other words). A key counts as an Epic's place in the row where it has a
+    label, or opens its part and is an Epic of this PRD; anywhere else it is a word of somebody's note."""
     named, later, other = {}, {}, []
     for part in (p.strip() for p in cell.split(";")):
-        if part in ("", "—", "-", "–"):
+        if part in ("", "\u2014", "-", "\u2013"):
             continue
         m = _LATER.match(part)
         if m:
-            later[m.group(1)] = m.group(2)
+            later[_key_in(m.group(1))] = (m.group(2), m.group(1))
             continue
         m = _ENTRY.match(part)
-        if m:
-            named[m.group(2)] = (m.group(3), m.group(1), m.group(4).rstrip())
+        plain = m and re.fullmatch(r"(?:Epics?:\s*)?", m.group(1))
+        if m and (m.group(3) or plain and _key_in(m.group(2)) in known):
+            named[_key_in(m.group(2))] = (m.group(3), m.group(1), m.group(4).rstrip(), m.group(2))
         else:
             other.append(part)
     return named, later, other
 
 
 def parse(text):
-    """(the lines above the rows, {id path: its line}, the lines below), or None where there is no table."""
+    """(the lines above the rows, {id path: its line}, the lines below) of the one coverage table a text holds. NotRun
+    where it holds none, two, or a row this cannot read: writing it then would lose what stands there."""
     lines = text.split("\n")
-    at = [i for i, l in enumerate(lines) if _ROW.match(l)]
-    if not at:
-        return None
-    rows = {}
-    for i in at:
-        rows.setdefault(norm(_ROW.match(lines[i]).group(1)), lines[i])
-    return lines[:at[0]], rows, [l for l in lines[at[-1] + 1:]]
+    heads = [i for i, l in enumerate(lines) if [c.lower() for c in cells(l)] == COLUMNS]
+    if len(heads) != 1:
+        raise NotRun(f"_coverage.md holds {'no' if not heads else 'more than one'} table headed | Req | Type | Text (short) | Covered by | Status |; "
+                     "put that right by hand, or move the file away, and write it again")
+    first = heads[0] + 1
+    if first < len(lines) and re.fullmatch(r"\s*\|?[\s:|-]+\|?\s*", lines[first]) and "-" in lines[first]:
+        first += 1
+    rows, i = {}, first
+    while i < len(lines) and lines[i].lstrip().startswith("|"):
+        m = _ROW.match(lines[i])
+        if not m or not norm(m.group(1)) or len(cells(lines[i])) != 5:
+            raise NotRun(f"line {i + 1} of _coverage.md is no row of five cells that opens with a requirement's id; put it right by hand and write it again")
+        path = norm(m.group(1))
+        if path in rows:
+            raise NotRun(f"line {i + 1} of _coverage.md is a second row for {shown(path)}; bring the two together by hand and write it again")
+        rows[path] = lines[i]
+        i += 1
+    return lines[:first], rows, lines[i:]
 
 
-def table(inv, epics, text, new=(), refined=(), later=(), other_text=None, key=""):
-    """(_coverage.md brought in step, what was done). <other_text> is this run's own copy where <text> is another's:
-    the notes of both stand."""
-    rows = inv["requirements"]
-    parsed = parse(text) if text else None
-    if parsed is None:
-        head = [f"# Requirement coverage — {key}".rstrip(" —"), "", "_source: prd_", "**Roll-up: **", "",
+def _around(theirs, ours, fork):
+    """Their lines with each line of ours that is new since the fork, in its order, at the end: the notes of both runs."""
+    had = {l.strip() for l in theirs} | {l.strip() for l in fork}
+    more = [l for l in ours if l.strip() and l.strip() not in had and not _ROLL.match(l) and not _SOURCE.match(l)]
+    if not more:
+        return theirs
+    end = len(theirs)
+    while end and not theirs[end - 1].strip():
+        end -= 1
+    return theirs[:end] + [""] + more + (theirs[end:] or [""])
+
+
+def table(inv, epics, text, new=(), refined=(), later=(), settled=(), other_text=None, fork_text=None, key=""):
+    """(_coverage.md brought in step, what was done). Where <text> is another run's, <other_text> is this run's own copy
+    and <fork_text> the one both started from: what this run added to its copy since is laid on theirs."""
+    rows, own = inv["requirements"], set(new) | set(refined)
+    if text and text.strip():
+        head, old, tail = parse(text)
+    else:
+        head = [f"# Requirement coverage \u2014 {key}".rstrip(" \u2014"), "", "_source: prd_", "**Roll-up: **", "",
                 "| Req | Type | Text (short) | Covered by | Status |", "|---|---|---|---|---|"]
-        parsed = head, {}, [""]
-    head, old, tail = parsed
-    mine = (parse(other_text) or ([], {}, []))[1] if other_text else {}
+        old, tail = {}, [""]
+    joining = other_text is not None and bool(other_text.strip())
+    m_head, mine, m_tail = parse(other_text) if joining else ([], {}, [])
+    f_head, fork, f_tail = parse(fork_text) if joining and fork_text and fork_text.strip() else ([], {}, [])
+    if joining:
+        cut = next(i for i, l in enumerate(head) if [c.lower() for c in cells(l)] == COLUMNS)
+        head = _around(head[:cut], m_head[:-2], f_head) + head[cut:]
+        tail = _around(tail, m_tail, f_tail)
     by = takers(rows, epics)
-    asked = {}
+    live = {norm(r["id"]): r["id"] for r in rows}
+    dead = {norm(k) for k in inv["replaced"]}
+    asked, whole = {}, {norm(i) for i in settled}
     for rid, k in later:
         asked.setdefault(norm(rid), []).append(k)
-    live = {norm(r["id"]) for r in rows}
-    for path in asked:
+    for path in [*asked, *whole]:
         if path not in live:
-            raise NotRun(f"--later names {shown(path)}, which is no live requirement")
+            raise NotRun(f"{shown(path)} is no live requirement")
     link = not old or any("[[" in l for l in old.values())
-    name = (lambda k: f"[[{k}]]") if link else (lambda k: k)
-    did = {"changed": [], "added": [], "dropped": [shown(p) for p in old if p not in live], "kept_gap": [], "gaps": {}, "unowned": []}
+    did = {"laid_on": joining, "changed": [], "added": [], "dropped": [], "newer": [], "removed": {}, "kept_gap": [], "gaps": {},
+           "gone": {}, "unowned": []}
     unread = {k for k, e in epics.items() if e["ids"] is None}
-    out, order = {}, []
+    out = {}
+    for p in old:  # an id neither document holds, live or replaced, is of a PRD newer than this run's, where another run wrote it
+        if p in live:
+            continue
+        if joining and p not in dead and p not in fork:
+            out[p] = old[p]
+            did["newer"].append(shown(p))
+        else:
+            did["dropped"].append(shown(p))
     for r in rows:
         path = norm(r["id"])
+        if joining and path not in old and path in fork:
+            did["dropped"].append(r["id"])  # the other run's PRD holds it no more
+            continue
         line = old.get(path)
         was = cells(line) if line else None
-        named, notes, words = entries(was[3]) if was and len(was) >= 5 else ({}, {}, [])
-        left_open = [set(named)] if named and was[4] != DONE else []  # the Epics of a row a run left a gap all the same
+        done = bool(was) and was[4].startswith(DONE)
+        named, notes, words = entries(was[3], epics) if was else ({}, {}, [])
+        left_open = [set(named)] if named and not done else []  # the Epics of a row a run left a gap all the same
         if path in mine:
             theirs = cells(mine[path])
-            if len(theirs) >= 5:
-                n2, l2, w2 = entries(theirs[3])
-                left_open += [set(n2)] if n2 and theirs[4] != DONE else []
-                notes = {**l2, **notes}
-                words += [w for w in w2 if w not in words]
-                named.update({k: v for k, v in n2.items() if k not in named})  # one that takes it no more goes below
+            n2, l2, w2 = entries(theirs[3], epics)
+            n3, l3, w3 = entries(cells(fork[path])[3], epics) if path in fork else ({}, {}, [])
+            left_open += [set(n2)] if n2 and not theirs[4].startswith(DONE) and w2 != w3 else []
+            notes.update({k: v for k, v in l2.items() if k not in notes and k not in l3})
+            words = words + [w for w in w2 if w not in words and w not in w3]
+            named.update({k: v for k, v in n2.items() if k not in named or k in own})
         for k in asked.get(path, ()):
-            notes.setdefault(k, "")
+            notes.setdefault(k, ("", f"[[{k}]]" if link else k))
+        if path in whole and by[r["id"]]:
+            gone = [f"to add by refining {k}{v[0]}" for k, v in notes.items() if k not in asked.get(path, ())] + words
+            if gone:
+                did["removed"][r["id"]] = gone
+            notes, words, left_open = {k: v for k, v in notes.items() if k in asked.get(path, ())}, [], []
         keep = {k: v for k, v in named.items() if k in by[r["id"]] or k in unread}
+        for k, v in named.items():
+            if k not in keep and (v[2].strip(" ,") or v[1] and not v[1].startswith("Epic")):
+                did["removed"].setdefault(r["id"], []).append(f"{v[1]}{k}{v[2]}")
         takes = by[r["id"]]
         if r["type"] == "spec-story" and keep:  # its criteria's rows say who takes each: its own gains this run's Epics alone
-            takes = [k for k in takes if k in new or k in refined]
+            takes = [k for k in takes if k in own]
         for k in takes:
-            keep.setdefault(k, ("exist", "", ""))
+            keep.setdefault(k, ("exist", "", "", f"[[{k}]]" if link else k))
         for k in keep:
-            if k in new or k in refined:
+            if k in own:
                 keep[k] = ("new" if k in new else "refined", *keep[k][1:])
         notes = {k: v for k, v in notes.items() if k not in keep}
-        said = [f"{first}{name(k)}{f' ({lab})' if lab else ''}{more}" for k, (lab, first, more) in keep.items()] \
-            + [f"to add by refining {name(k)}{more}" for k, more in notes.items()] + words
+        said = [f"{first}{link_}{f' ({lab})' if lab else ''}{more}" for lab, first, more, link_ in keep.values()] \
+            + [f"to add by refining {link_}{more}" for more, link_ in notes.values()] + words
         open_ = not keep or bool(notes)
         if not open_ and any(set(keep) <= s for s in left_open):
-            open_ = True  # an Epic covers it and a run left it open: in words this does not read, so it stays so
+            open_ = True  # an Epic takes it and a run left it open in words this does not read, so it stays so
             did["kept_gap"].append(r["id"])
-        status = GAP if open_ else DONE
-        if was and len(was) >= 5 and (set(keep), notes, words, status) == (set(entries(was[3])[0]), *entries(was[3])[1:], was[4]) \
-                and all(keep[k] == entries(was[3])[0][k] for k in keep):
+        if was and entries(was[3], epics) == (keep, notes, words) and open_ != done:
             out[path] = line
         else:
-            kind, short = (was[1], was[2]) if was and len(was) >= 5 else (r["type"], r["title"])
-            out[path] = f"| {r['id'] if not was else was[0]} | {kind} | {short} | {'; '.join(said) or '—'} | {status} |"
-            (did["changed"] if line else did["added"]).append(r["id"])
-        if open_:
+            first, kind, short = was[:3] if was else (r["id"], r["type"], r["title"])
+            out[path] = f"| {first} | {kind} | {short} | {'; '.join(said) or '\u2014'} | {GAP if open_ else DONE} |"
+            did["changed" if line else "added"].append(r["id"])
+        if open_ and r["id"] not in did["kept_gap"]:
             for k in notes:
-                did["gaps"].setdefault(k, []).append(r["id"])
-            if not notes:
+                did["gaps" if k in epics else "gone"].setdefault(k, []).append(r["id"])
+            if not any(k in epics for k in notes):
                 did["unowned"].append(r["id"])
     order = [p for p in old if p in out]
     last = None
     for r in rows:  # a new row stands after the one that precedes it in the inventory
         path = norm(r["id"])
+        if path not in out:
+            continue
         if path not in old:
             order.insert(order.index(last) + 1 if last is not None else 0, path)
         last = path
-    gaps = sum(1 for p in out if cells(out[p])[4] != DONE)
+    gaps = sum(1 for p in out if not cells(out[p])[4].startswith(DONE))
     total = len(out)
-    share = f"{100 * (total - gaps) / total:.1f}".removesuffix(".0") if sys.version_info >= (3, 9) else ""
-    top = "\n".join(head)
-    before = _ROLL.search(top)
+    share = f"{100 * (total - gaps) / total:.1f}".removesuffix(".0")
+    whole_text = "\n".join(head) + "\n" + "\n".join(tail)
+    before = _ROLL.search(whole_text)
     verdict = "READY" if not gaps else "NOT READY" if before and "NOT READY" in before.group(0) else "NEEDS WORK"
-    roll = f"**Roll-up: {verdict} — {total - gaps}/{total} requirements covered ({share}%), {gaps} gap{'' if gaps == 1 else 's'}**"
-    top = _ROLL.sub(lambda m: roll, top, 1) if before else top
-    top = _SOURCE.sub(lambda m: f"_source: {inv['source']}_", top, 1)
+    roll = f"**Roll-up: {verdict} \u2014 {total - gaps}/{total} requirements covered ({share}%), {gaps} gap{'' if gaps == 1 else 's'}**"
+    if before:
+        head, tail = ([_ROLL.sub(lambda m: m.group(1) + roll, l) for l in part] for part in (head, tail))
+    else:
+        cut = next(i for i, l in enumerate(head) if [c.lower() for c in cells(l)] == COLUMNS)
+        head = head[:cut] + [roll, ""] + head[cut:]
+    head = [_SOURCE.sub(lambda m: f"_source: {inv['source']}_", l) for l in head]
+    did["roll_up"] = roll.strip("*")
     did["counts"] = {"requirements": total, "covered": total - gaps, "gaps": gaps}
     did["unreadable"] = {k: e["unreadable"] for k, e in epics.items() if e["unreadable"]}  # one with no key by its path
-    return "\n".join([top] + [out[p] for p in order] + tail), did
+    return "\n".join(head + [out[p] for p in order] + tail), did
 
 
 # ---------------------------------------------------------------- selftest
@@ -520,6 +649,14 @@ def selftest():
         ran.append(name)
         if got != want:
             raise AssertionError(f"{name}: got {got!r}, want {want!r}")
+
+    def refused(name, call, words=""):
+        try:
+            got = call()
+        except NotRun as exc:
+            check(name, words in str(exc), True)
+        else:
+            check(name, got, "a refusal")
 
     inv = inventory(PRD)
     check("live ids", [r["id"] for r in inv["requirements"]], ["[US#1]", "[US#2]", "[AC#1]", "[AC#3]", "[AC#5]", "[SM#1]", "[UC#1]"])
@@ -638,6 +775,9 @@ def selftest():
     check("both runs' rows stand", [cells(l)[3:] for l in joined.split("\n") if re.match(r"\| \[(AC#3|SM#1)\]", l)],
           [["[[ACME-7-01]] (refined)", "✅"], ["[[ACME-7-02]] (refined)", "✅"]])
 
+    _reads(check, refused, tree)
+    _keeps(check, refused, tree, inv, eps, text, one, two)
+
     with tempfile.TemporaryDirectory() as tmp:  # the command line, on files and in a repository
         folder = os.path.join(tmp, "specifications", "PRD-ACME-7-exports")
         for n, t in (("01", one), ("02", two)):
@@ -658,6 +798,94 @@ def selftest():
         _in_a_repository(check, tmp, folder, inv_file, out, one, two)
     print(f"selftest: {len(ran)} passed")
     return 0
+
+
+def _reads(check, refused, tree):
+    """The forms people write a requirement in, and mark it in."""
+    def got(body, spec=None):
+        inv = inventory("## Acceptance criteria\n" + body, spec)
+        return [r["id"] for r in inv["requirements"]], inv["replaced"], inv["unplaced"]
+
+    for name, line in (("a bold id", "- **[AC#1]** The system shall x."), ("a numbered item", "1. [FR#1] The system shall x."),
+                       ("a plus", "+ [AC#4] x"), ("a heading", "### [US#2] Export"), ("a bold lead", "**[UC#3] A clerk leaves.** x"),
+                       ("a table's row", "| [FR#2] | The system shall x. |")):
+        rid = re.search(_ID, line).group(0)
+        check(f"{name} opens a requirement", got(line + "\n")[0], [rid])
+    check("a bold id keeps its words", inventory("- **[AC#1]** The system shall x.\n")["requirements"][0]["text"], "The system shall x.")
+    check("a table that only names one opens none", got("| [AC#1] | [US#1] |\n\n- [AC#1] The system shall do more than that.\n- [US#1] As a clerk.\n")[0], ["[AC#1]", "[US#1]"])
+    check("nor is its row the requirement's text, however long", inventory("| [AC#1] | a remark that is longer than the requirement |\n\n- [AC#1] The system shall x.\n")["requirements"][0]["text"], "The system shall x.")
+    check("an id that opens nothing is named", got("- [AC#1] The system shall x, as [FR#7] asks.\n")[2], ["[FR#7]"])
+    check("a list of the scope is not the requirement", inventory("## Scope\n- [US#1] export\n\n## Stories\n### [US#1] Export\nAs a clerk, I want to export a list.\n")["requirements"][0]["text"],
+          "Export As a clerk, I want to export a list.")
+    for name, words, by in (("the mark", "x. **Superseded by:** [AC#2] \u2014 why", "[AC#2]"), ("a mark with its id in bold", "x. **Superseded by [AC#2]**", "[AC#2]"),
+                            ("a heading's mark", "x \u2014 Superseded by [AC#2], 2026-01-01", "[AC#2]"), ("a dated end", "x. **Withdrawn 2026-01-01:** no", None),
+                            ("an end", "x. **Withdrawn:** no", None)):
+        check(f"{name} binds nothing", got(f"- [AC#1] {words}\n- [AC#2] y\n")[:2], (["[AC#2]"], {"[AC#1]": by}))
+    for name, words in (("a status in bold", "the status shows **Withdrawn** and the row stays."), ("plain prose", "an offer is superseded by [AC#2] or withdrawn.")):
+        check(f"{name} is no mark", got(f"- [AC#1] {words}\n- [AC#2] y\n")[0], ["[AC#1]", "[AC#2]"])
+    check("a mark counts wherever the id stands", got("- [US#1] export\n\n### [US#1] Export\nx **Superseded by:** [US#4]\n\n### [US#4] Export all\n")[:2], (["[US#4]"], {"[US#1]": "[US#4]"}))
+    check("the end of a chain", got("- [AC#1] x **Superseded by:** [AC#2]\n- [AC#2] x **Superseded by:** [AC#3]\n- [AC#3] y\n- [AC#4] x **Superseded by:** [AC#5]\n- [AC#5] x **Withdrawn:** z\n")[1],
+          {"[AC#1]": "[AC#3]", "[AC#2]": "[AC#3]", "[AC#4]": None, "[AC#5]": None})
+    check("a chain that runs in a circle", got("- [AC#1] x **Superseded by:** [AC#2]\n- [AC#2] x **Superseded by:** [AC#1]\n- [AC#3] y\n")[1], {"[AC#1]": None, "[AC#2]": None})
+    spec = "### [U01]: Old \u2014 Superseded by [U02], 2026-01-01\n#### [AC01]: A\nx\n### [U02]: New\n#### [AC01]: A\ny\n"
+    check("a criterion goes with its story", got("- [AC#1] x\n", spec)[1], {"[U01]": "[U02]", "[U01/AC01]": None})
+    check("CRLF and a byte order mark", [r["id"] for r in inventory(_plain("\ufeff- [AC#1] x\r\n- [AC#2] y\r\n"))["requirements"]], ["[AC#1]", "[AC#2]"])
+    prose = _epic("ACME-7-01", ["[AC#1]"]).replace("## Goal\nG.", "## Goal\nBuilds what [AC#1]\u2013[AC#4] and US#1 ask, with U2 connectors.")
+    check("prose is no claim, and hides none", [(e["unreadable"], e["ids"]) for e in tree(prose).values()], [(None, {("AC#1",)})])
+
+
+def _keeps(check, refused, tree, inv, eps, text, one, two):
+    """What stands in a table that this script did not write stays, or the script says that it cannot write there."""
+    row = "| [AC#1] | criterion | File format | [[ACME-7-01]] (new) | \u2705 |"
+    check("the fixture's row", row in text, True)
+    for name, new in (("an escaped bar in a cell", row.replace("File format", r"csv \| tsv")), ("a link with a title", row.replace("[[ACME-7-01]]", r"[[ACME-7-01\|Export]]")),
+                      ("a word after the status", row.replace("\u2705 |", "\u2705 covered |")), ("a bold id", row.replace("[AC#1]", "**[AC#1]**")),
+                      ("a note that opens like a key", row.replace("(new)", "(new); UTF-8 or UTF-16, Mia decides")),
+                      ("a note that names an Epic", row.replace("(new)", "(new); see also: ACME-7-02 builds the page"))):
+        was = text.replace(row, new)
+        check(f"{name} stays", table(inv, eps, was)[0], was)
+    esc = table(inv, eps, text.replace(row, row.replace("File format", r"csv \| tsv").replace("(new)", "(new), file side only")), refined=("ACME-7-01",))[0]
+    check("and is still there in a row that changes", r"| csv \| tsv | [[ACME-7-01]] (refined), file side only | " in esc, True)
+    legal = text + "\n## Open points\n| Req | Who | What |\n|---|---|---|\n| [AC#3] | Mia | waits for legal |\n"
+    check("another table below stays", table(inv, eps, legal, refined=("ACME-7-01",))[0].endswith(legal[len(text):]), True)
+    refused("two tables of this kind are refused", lambda: table(inv, eps, text + "\n" + text), "more than one")
+    refused("a sixth column is refused", lambda: table(inv, eps, text.replace("| Status |", "| Status | Notes |")), "holds no table")
+    refused("a text with no table is refused, never replaced", lambda: table(inv, eps, "# Coverage\nAsk Mia.\n"), "holds no table")
+    refused("a second row of one id is refused", lambda: table(inv, eps, text.replace(row, row + "\n" + row)), "second row for [AC#1]")
+    refused("a row of six cells is refused", lambda: table(inv, eps, text.replace(row, row + " x |")), "no row of five cells")
+    low = "\n".join(l for l in text.split("\n") if not l.startswith("**Roll-up")) + "- **Roll-up: READY \u2014 7/7 requirements covered (100%), 0 gaps**\n"
+    check("a roll-up below the table is kept right", table(inv, eps, low)[0].endswith("- **Roll-up: NEEDS WORK \u2014 4/7 requirements covered (57.1%), 3 gaps**\n"), True)
+    bare = "\n".join(l for l in text.split("\n") if not l.startswith("**Roll-up"))
+    check("a table without one gets one", "**Roll-up: NEEDS WORK \u2014 4/7" in table(inv, eps, bare)[0], True)
+
+    # a part still to take, and what ends it
+    waits = text.replace("| Limit | \u2014 |", "| Limit | [[ACME-7-01]] (exist), file side; to add by refining [[ACME-7-02]] |")
+    part = tree(_epic("ACME-7-01", ["[US#1], [AC#1], [AC#3]"]), two)
+    check("compare tells the Epic that still has to take it", compare(inv, part, waits)["waiting"], {"ACME-7-02": ["[AC#3]"]})
+    done, did = table(inv, part, waits, refined=("ACME-7-01",), settled=("[AC#3]",))
+    check("--settled ends it, and says what it took away", ([l for l in done.split("\n") if "[AC#3]" in l], did["removed"]),
+          (["| [AC#3] | criterion | Limit | [[ACME-7-01]] (refined), file side | \u2705 |"], {"[AC#3]": ["to add by refining ACME-7-02"]}))
+    words = waits.replace("to add by refining [[ACME-7-02]]", "the page is open")
+    did = table(inv, part, words, refined=("ACME-7-01",))[1]
+    check("a row left open in words is named, and is no gap to ask about", (did["kept_gap"], "[AC#3]" in did["unowned"]), (["[AC#3]"], False))
+    check("--settled ends that too", table(inv, part, words, settled=("[AC#3]",))[1]["removed"], {"[AC#3]": ["the page is open"]})
+    did = table(inv, part, waits.replace("ACME-7-02]] |", "ACME-7-09]] |"))[1]
+    check("an Epic that is gone is named", (did["gone"], "[AC#3]" in did["unowned"], did["gaps"]), ({"ACME-7-09": ["[AC#3]"]}, True, {}))
+    did = table(inv, tree(_epic("ACME-7-01", ["[US#1]"]), two), text.replace(row, row.replace("(new)", "(new), file side only")))[1]
+    check("words that go with an Epic are named", did["removed"], {"[AC#1]": ["ACME-7-01, file side only"]})
+
+    # two runs: each adds to the copy both started from
+    theirs = text.replace("\n\n| Req", "\n\nTheirs: ask Mia.\n\n| Req", 1) + "\n## Theirs\n- one\n"
+    ours = text.replace("\n\n| Req", "\n\nOurs: legal approves [AC#5].\n\n| Req", 1) + "\n## Decisions\n- two\n"
+    both, did = table(inv, eps, theirs, other_text=ours, fork_text=text)
+    check("the notes of both runs stand", [w in both for w in ("Theirs: ask Mia.", "Ours: legal approves", "## Theirs\n- one", "## Decisions\n- two")], [True] * 4)
+    check("and it says that it laid one on the other", (did["laid_on"], both.count("| Req |")), (True, 1))
+    gone = theirs.replace("Theirs: ask Mia.\n\n", "")
+    check("a line the other run took out stays out", "Ask Bo" in table(inv, eps, gone, other_text=ours.replace("Ours:", "Ask Bo.\nOurs:"), fork_text=text.replace("\n\n| Req", "\n\nAsk Bo.\n\n| Req", 1))[0], False)
+    newer = theirs.replace("| [AC#3] | criterion | Limit | \u2014 | \u274c gap |", "| [AC#7] | criterion | New limit | [[ACME-7-01]] (refined) | \u2705 |")
+    rows, did = table(inv, eps, newer, other_text=text, fork_text=text)
+    check("a requirement only the other run's PRD holds stays, the one it replaced stays out", (did["newer"], did["dropped"], "[AC#7]" in rows, "| [AC#3] |" in rows),
+          (["[AC#7]"], ["[AC#3]"], True, False))
 
 
 def _in_a_repository(check, tmp, folder, inv_file, out, one, two):
@@ -700,8 +928,67 @@ def _in_a_repository(check, tmp, folder, inv_file, out, one, two):
     held = read(os.path.join(folder, "_coverage.md"))
     main_(call + ["--specs", tmp, "--onto", "main"])
     check("where nobody else moved, --onto changes nothing", read(os.path.join(folder, "_coverage.md")), held)
+    _states(check)
     check("both runs' rows, one table", (rows["[AC#3]"], rows["[SM#1]"], rows["[AC#1]"]),
           (["[[ACME-7-01]] (refined)", "✅"], ["[[ACME-7-02]] (refined)", "✅"], ["[[ACME-7-01]] (refined)", "✅"]))
+
+
+def _states(check):
+    """What --onto makes of an Epic this branch took away, of a clone without the shared history, and of a name's accents."""
+    import subprocess
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+           "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+    with tempfile.TemporaryDirectory() as root:
+        folder = os.path.join(root, "x", "PRD-ACME-7-r\u00e9sum\u00e9")
+        epic_ = os.path.join(folder, "EPIC-ACME-7-01-x", "epic.md")
+        os.makedirs(os.path.dirname(epic_))
+        inv, out, table_ = os.path.join(root, "inv.json"), os.path.join(root, "out.json"), os.path.join(folder, "_coverage.md")
+
+        def git(*a):
+            subprocess.run(["git", "-C", root, *a], check=True, capture_output=True, env=env)
+
+        def write(*a, where=folder):
+            return main_(["write", "--dir", where, "--inventory", inv, "--key", "ACME-7", "--out", out, *a], quiet=True)
+
+        git("init", "-q", "-b", "main")
+        git("config", "maintenance.auto", "false")
+        _put(os.path.join(folder, "prd.md"), PRD)
+        _put(epic_, _epic("ACME-7-01", ["[AC#1]"]))
+        main_(["inventory", "--prd", os.path.join(folder, "prd.md"), "--out", inv], quiet=True)
+        write()
+        git("add", "-A")
+        git("commit", "-qm", "start")
+        os.unlink(epic_)
+        write("--specs", root, "--onto", "main")
+        check("an Epic this branch took away covers nothing", "ACME-7-01" in read(table_), False)
+        git("checkout", "-q", "--", ".")
+        git("checkout", "-qb", "theirs")
+        _put(epic_, _epic("ACME-7-01", ["[AC#1], [AC#3]"]))
+        write("--refined", "ACME-7-01")
+        git("commit", "-qam", "theirs")
+        git("checkout", "-q", "main")
+        os.unlink(epic_)
+        write("--specs", root, "--onto", "theirs")
+        check("nor where another run changed it meanwhile", "ACME-7-01" in read(table_), False)
+        git("checkout", "-q", "--", ".")
+        import unicodedata
+        typed = os.path.join(root, "x", unicodedata.normalize("NFD", os.path.basename(folder)))
+        if os.path.isdir(typed):  # a file system that takes both spellings for one folder, as macOS's does
+            write("--specs", root, "--onto", "theirs", where=typed)
+            check("a name's accents in either form", json.loads(read(out))["counts"]["covered"], 2)
+            git("checkout", "-q", "--", ".")
+        _put(table_, _raw(table_).replace("\n", "\r\n"))
+        held = _raw(table_)
+        write()
+        check("line endings are the file's own", _raw(table_) == held and "\r\n" in held, True)
+        git("checkout", "-q", "--", ".")
+        git("checkout", "-q", "--orphan", "alone")
+        git("commit", "-qm", "alone")
+        held = _raw(table_)
+        check("no shared history is refused, and nothing is written", (write("--specs", root, "--onto", "theirs"), _raw(table_) == held), (2, True))
+        os.unlink(epic_)
+        os.symlink(os.path.join(folder, "prd.md"), epic_)
+        check("a linked epic.md is named", [e["unreadable"] for e in epics_on_disk(folder).values()], ["its epic.md is a symbolic link"])
 
 
 def _put(path, text):
@@ -743,6 +1030,7 @@ def main_(argv, quiet=False):
     c.add_argument("--new", action="append", default=[])
     c.add_argument("--refined", action="append", default=[])
     c.add_argument("--later", action="append", default=[], type=_later)
+    c.add_argument("--settled", action="append", default=[])
     c.add_argument("--specs")
     c.add_argument("--onto")
     c.add_argument("--key", default="")
@@ -775,35 +1063,46 @@ def _run(args):
     except (ValueError, KeyError, TypeError):
         raise NotRun(f"{args.inventory} is no inventory")
     epics = epics_on_disk(args.dir)
+    path = os.path.join(args.dir, "_coverage.md")
+    if os.path.islink(path):
+        raise NotRun(f"{path} is a symbolic link, and nothing is read or written through one")
+    raw = _raw(path) if os.path.isfile(path) else None
+    ours = None if raw is None else _plain(raw)
     if args.command == "compare":
-        got = compare(inv, epics)
+        got = compare(inv, epics, ours)
         _put(args.out, json.dumps(got, ensure_ascii=False, indent=1) + "\n")
         n = got["counts"]
         return f"compare: {len(epics)} Epics cover {n['covered']} of {n['requirements']} requirements; {len(got['replaced'])} name a replaced one"
     for k in args.new + args.refined + [k for _, k in args.later]:
         if k not in epics:
             raise NotRun(f"no Epic under {args.dir} asserts {k}")
-    path = os.path.join(args.dir, "_coverage.md")
-    ours = read(path) if os.path.isfile(path) else None
-    base, other = ours, None
+    base, other, stood = ours, None, None
     if args.onto:
         if not args.specs:
             raise NotRun("--onto needs --specs")
         theirs, there = at_ref(args.specs, args.onto, args.dir)
         rc, fork = L._git(args.specs, "merge-base", "HEAD", args.onto)
-        was, stood = at_ref(args.specs, fork.decode().strip(), args.dir) if rc == 0 else ({}, None)
+        if rc != 0:
+            raise NotRun(f"this clone holds no commit that HEAD and {args.onto} share; fetch more of its history (git fetch --unshallow)")
+        was, stood = at_ref(args.specs, fork.decode().strip(), args.dir)
         own = set(args.new) | set(args.refined)
         for k, e in theirs.items():  # another run's copy counts where that run changed it and this checkout did not
-            if k not in own and (k not in epics or not _same(e, was.get(k)) and (k not in was or _same(epics[k], was[k]))):
-                epics[k] = e
-        if there is not None and there != stood:
+            if k in own or _same(e, was.get(k)) or k in was and (k not in epics or not _same(epics[k], was[k])):
+                continue
+            epics[k] = e
+        if there is not None and there != stood and there != ours:
             base, other = there, ours
-    text, did = table(inv, epics, base, set(args.new), set(args.refined), args.later, other, args.key)
-    _put(path, text)
+    text, did = table(inv, epics, base, set(args.new), set(args.refined), args.later, args.settled, other, stood, args.key)
+    if raw is not None and "\r\n" in raw:
+        text = text.replace("\n", "\r\n")
+    if raw is not None and raw.startswith("\ufeff"):
+        text = "\ufeff" + text
+    if text != raw:
+        _put(path, text)
     _put(args.out, json.dumps(did, ensure_ascii=False, indent=1) + "\n")
     n = did["counts"]
-    return (f"write: {n['covered']} of {n['requirements']} requirements covered, {n['gaps']} gaps; "
-            f"{len(did['changed'])} rows changed, {len(did['added'])} added, {len(did['dropped'])} dropped")
+    return (f"write: {n['covered']} of {n['requirements']} requirements covered, {n['gaps']} gaps; {len(did['changed'])} rows changed, "
+            f"{len(did['added'])} added, {len(did['dropped'])} dropped" + ("; laid on another run's table" if did["laid_on"] else ""))
 
 
 if __name__ == "__main__":
