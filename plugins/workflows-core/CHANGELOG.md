@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.176.0] — 2026-12-25
+## [1.176.0] — 2026-12-26
 
 **A command that a run gives you to copy now stands on a line of its own.** Until now it stood inside a sentence, with a comma, a bracket or more words behind it, and a comma copied along names another branch or file. Now the sentences come first and say what each command is for (*the command beneath*, *the first command beneath*), and the commands follow, one on each line, in that order. This holds for the lines about your specs repository that all commands share: the notices and the last line of a run, the stops before a run reads a document, the lines after a handoff, and what a run says where it does not find a folder. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, whole commands were not.
 
