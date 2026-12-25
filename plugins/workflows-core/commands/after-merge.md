@@ -48,13 +48,15 @@ Ask each entry of `asks` in turn: its `text` is the question's own text, as it s
 
 On an option that stops, print that entry's `stop`, the whole report of such a run, and go to Phase 4's last step.
 
+**An answer in the user's own words.** The script takes all of what a question names, or nothing of it. Such an answer is the option that goes on only where it plainly means that one. Where it asks for a part, say that this run cannot do a part, and ask that question once more. Take anything else, and a second answer that asks for a part, as the option that stops, or in Phase 3 as *Not now*.
+
 ## Phase 3 — Clean up
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/after-merge.py" settle --plan '<plan>'
 ```
 
-Make it on every run that did not stop: where nothing merged, it changes nothing. It prints `report`, `next_step`, and in `asks` at most one more question, asked the same way:
+Make it on every run that did not stop: where nothing merged, it moves no checkout and deletes no branch. It prints `report`, `next_step`, and in `asks` at most one more question, asked the same way:
 
 - `pointers`: `choices: ["Open a pull request that deletes them (Recommended)", "Not now"]`
 
