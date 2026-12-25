@@ -19,13 +19,19 @@ origin's, as this clone holds them, since nothing is fetched and no remote is as
 A version waits on a branch where the branch changed the document since it left the default branch, and no version the default
 branch has held since then, its present one included, holds that change: merging the branch's version into it would change
 it. So one that merged is passed over however it merged -- a squash, a rebase, another branch's pull request -- and whatever
-has been written over it since; one whose conflict a person settled by hand is not. What HEAD holds counts as held too where the
+has been written over it since; one whose conflict a person settled by hand is not. A note in a --doc or a --landed one is no
+version of it (_plain says what is one): it asks its reviser for a change, and changes nothing for a run that reads it. What HEAD holds counts as held too where the
 run reads it there: a --base, and a --doc where HEAD stands on a branch of --own, the prefix the run hands its own work off
-on, whose copy the gate passes. A branch that deleted the document holds no version of it.
+on, whose copy the gate passes. A branch that deleted the document holds no version of it, and one that was pushed, is on
+origin no longer and was pruned here waits for nothing: its upstream still names the ref that is gone.
 
-Prints one JSON object. waiting and unread are lists of {"branch", "refs", "docs", "line"}: a branch on which a version waits,
-and one of which that could not be told, as in a shallow clone that holds no commit the two share; refs are its full refs
-here that hold the version, line the sentence to show. unnamed is null, or the sentence for branches of either kind whose names
+Prints one JSON object. waiting, unpushed and unread are lists of {"branch", "refs", "docs", "line"}: a branch on which a
+version waits; one whose version this clone's own default branch holds and origin's does not, so that nothing is left to
+merge; and one of which it could not be told, as in a shallow clone that holds no commit the two share. refs are its full refs
+here that hold the version, line the sentence to show. An unpushed one has "then" too, what
+its run does: "gate", where the run's gate on one of its documents meets that copy, and so stops and says how to push it;
+"stop", where none does and HEAD stands on the default branch, from which the run's own branch would be cut, that version
+with it; and "ask" otherwise. unnamed is null, or the sentence for branches of either kind whose names
 no command may hold (SAFE_BRANCH): they are counted, never shown.
 
 Exit 0: it looked. Exit 2: it could not, with one line on stderr; that says nothing of what waits. Nothing is written but in a
@@ -59,6 +65,10 @@ SAFE_BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z")  # workflows-core:
 LOCAL, ORIGIN = "refs/heads/", "refs/remotes/origin/"
 SETTINGS = ("--literal-pathspecs", "-c", "core.quotePath=false", "-c", "core.precomposeunicode=false", "-c", "log.follow=false")
 VERSIONS = 200  # of a document on the default branch since a branch left it, the newest first
+NOTED = re.compile(r"## (?:Engineering review|Refinement notes)\b")  # a section of notes, to the next heading of its level
+# A question open or answered, the two header lines that count revisions and questions, and the mark of who used a record:
+# what the notes and ignore_lines of workflows-core's lineage-kinds.json leave out of the same documents.
+NOTE = re.compile(r"\s*[-*] \[[ xX]\]\s|- \*\*(?:Version|Open questions)\*\*:|\s*(?:-\s+)?consumed_by:")
 
 
 class NotRun(Exception):
@@ -75,6 +85,17 @@ def _load(name):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _plain(data):
+    """A document's bytes without the notes other commands write into it."""
+    kept, noted = [], False
+    for line in data.decode("utf-8", "surrogateescape").split("\n"):
+        if re.match(r"#{1,2} ", line):
+            noted = bool(NOTED.match(line))
+        if not noted and not NOTE.match(line):
+            kept.append(line)
+    return "\n".join(kept).rstrip("\n").encode("utf-8", "surrogateescape")
 
 
 class Repo:
@@ -107,8 +128,9 @@ class Repo:
         return self.listed(rev, *self.docs)
 
     @functools.cache
-    def blob(self, oid):
-        return self.git("cat-file", "blob", oid).stdout if oid else b""
+    def text(self, oid, notes):
+        data = self.git("cat-file", "blob", oid).stdout if oid else b""
+        return data if notes else _plain(data)
 
     @functools.cache
     def fork(self, a, b):
@@ -122,18 +144,19 @@ class Repo:
         return list(dict.fromkeys(b for b in (self.held(c).get(path) for c in [rev, *commits]) if b))
 
     @functools.cache
-    def holds(self, version, base, theirs):
+    def holds(self, version, base, theirs, notes):
         """Whether <version> holds the change that made <theirs> of <base>: merging it in changes nothing."""
         with tempfile.TemporaryDirectory(prefix="waiting-versions-") as tmp:
             names = [os.path.join(tmp, n) for n in ("ours", "base", "theirs")]
             for name, oid in zip(names, (version, base, theirs)):
                 with open(name, "wb") as fh:
-                    fh.write(self.blob(oid))
+                    fh.write(self.text(oid, notes))
             r = self.git("merge-file", "-p", *names, codes=range(128))
-        return r.returncode == 0 and r.stdout == self.blob(version)
+        return r.returncode == 0 and r.stdout == self.text(version, notes)
 
-    def waits(self, tip, path, readers):
-        """Whether <tip> holds a version of <path> that none of <readers> has taken in. Unread where it cannot be told."""
+    def waits(self, tip, path, readers, notes):
+        """Whether <tip> holds a version of <path> that none of <readers> has taken in, a note counting as one where <notes>.
+        Unread where it cannot be told."""
         theirs, unread = self.held(tip).get(path), False
         for reader in readers if theirs else ():
             if theirs == self.held(reader).get(path):
@@ -141,7 +164,8 @@ class Repo:
             since = self.fork(reader, tip)
             base = self.held(since).get(path) if since else None
             versions = self.versions(since, reader, path)
-            if since and theirs == base or theirs in versions or since and any(self.holds(v, base, theirs) for v in versions):
+            if theirs in versions or since and (theirs == base or self.text(theirs, notes) == self.text(base, notes)
+                                                or any(self.holds(v, base, theirs, notes) for v in versions)):
                 return False
             unread = unread or not since
         if unread:
@@ -166,8 +190,10 @@ def look(specs, ref, own, docs=(), landed=(), bases=()):
     except (Unread, IndexError):
         raise NotRun("SPECS_PATH is no git repository, or it holds no such ref")
     mine = here if head and head[0].startswith("%s%s/" % (LOCAL, own)) else []
-    writers, readers = {}, {}
+    into = re.sub(r"\A(?:refs/heads/|refs/remotes/origin/)", "", full)
+    writers, readers, gated = {}, {}, set()
     try:
+        ours = repo.words("rev-parse", "--verify", "--quiet", LOCAL + into + "^{commit}", codes=(0, 1)) if full.startswith(ORIGIN) else []
         for path, read in [(p, [tip]) for p in landed] + [(p, [tip] + mine) for p in docs] + [(p, [tip] + here) for p in bases]:
             folder, _, name = path.rpartition("/")
             prefixes = set(WRITERS[name]) | ({NOTES} if path in bases else set())
@@ -177,44 +203,54 @@ def look(specs, ref, own, docs=(), landed=(), bases=()):
                 if file == path or name == "ard.md" and re.fullmatch(r"ard-.*\.md", other) and other != "ard-seed.md":
                     writers.setdefault(file, set()).update(prefixes)
                     readers[file] = read
-        out = {"waiting": [], "unread": [], "unnamed": None}
+                    if path in docs and not mine and here:  # row C and its kin; an own branch's copy the gate passes
+                        gated.add(file)
+        out = {"waiting": [], "unpushed": [], "unread": [], "unnamed": None}
         if not writers:
             return out
         at = ["%s%s/" % (side, p) for p in sorted(set().union(*writers.values())) for side in (LOCAL, ORIGIN)]
-        listed = repo.git("for-each-ref", "--format=%(objectname) %(refname)", *at)
+        listed = repo.git("for-each-ref", "--format=%(objectname) %(refname) %(upstream)", *at)
     except Unread:
         raise NotRun("git could not read the default branch, or this clone's branches")
     if listed.stderr:
         raise NotRun("git could not read one of this clone's branches")
     repo = Repo(specs, tuple(sorted(writers)))
-    refs = [row.split(" ", 1) for row in listed.stdout.decode("utf-8", "surrogateescape").splitlines()]
-    found = {}
+    rows = [row.split(" ") for row in listed.stdout.decode("utf-8", "surrogateescape").splitlines()]  # a ref's name holds no space
+    pushed = {full.removeprefix(ORIGIN) for _, full, _ in rows if full.startswith(ORIGIN)}
+    refs = [(oid, full) for oid, full, up in rows
+            if not (full.startswith(LOCAL) and up == ORIGIN + full.removeprefix(LOCAL) and full.removeprefix(LOCAL) not in pushed)]
+    found, based = {}, {f for f in writers if NOTES in writers[f]}
     for oid, full in refs:
         name = full.removeprefix(LOCAL).removeprefix(ORIGIN)
         for path in sorted(p for p in writers if name.partition("/")[0] in writers[p]):
+            kind = None
             try:
-                kind = "waiting" if repo.waits(oid, path, readers[path]) else None
+                kind = "waiting" if repo.waits(oid, path, readers[path], path in based) else None
+                if kind and ours and not repo.waits(oid, path, ours, path in based):
+                    kind = "unpushed"
             except Unread:
-                kind = "unread"
+                kind = kind or "unread"
             if kind:
                 entry = found.setdefault((kind, name), {"refs": [], "docs": []})
                 for key, value in (("refs", full), ("docs", path)):
                     if value not in entry[key]:
                         entry[key].append(value)
-    into = re.sub(r"\A(?:refs/heads/|refs/remotes/origin/|origin/)", "", ref)
-    pushed = {full.removeprefix(ORIGIN) for _, full in refs if full.startswith(ORIGIN)}
     origin = repo.git("config", "--get-regexp", r"^remote\.origin\.", codes=(0, 1)).stdout
     unnamed = 0
     for (kind, name), entry in found.items():
         if not SAFE_BRANCH.match(name):
             unnamed += 1
             continue
-        what = _named(entry["docs"], writers)
+        what, stands = _named(entry["docs"], writers), " This checkout stands on it." if head == [LOCAL + name] else ""
         if kind == "unread":
             line = "Whether branch %s holds a newer %s that no merge has carried into %s could not be read here." % (name, what, into)
+        elif kind == "unpushed":
+            line = "Branch %s holds a newer %s, last changed there on %s, that is merged into %s in this clone and is not on origin's %s yet.%s" % (
+                name, what, _when(repo, entry), into, into, stands)
+            meets = any(d in gated and repo.held(here[0]).get(d) != repo.held(tip).get(d) for d in entry["docs"])
+            entry["then"] = "gate" if meets else "stop" if head == [LOCAL + into] else "ask"
         else:
             where = ", in this clone only," if origin and name not in pushed else ""
-            stands = " This checkout stands on it." if head == [LOCAL + name] else ""
             line = "Branch %s%s holds a newer %s, last changed there on %s, that no merge has carried into %s.%s" % (
                 name, where, what, _when(repo, entry), into, stands)
         out[kind].append({"branch": name, **entry, "line": line})
@@ -338,11 +374,14 @@ def selftest():
             print("FAIL %s: %s" % (what, seen))
 
     def waits(out):
-        return [(w["branch"], [d.rpartition("/")[2] for d in w["docs"]]) for w in out["waiting"]]
+        return named(out, "waiting")
+
+    def named(out, kind):
+        return [(w["branch"], [d.rpartition("/")[2] for d in w["docs"]]) for w in out[kind]]
 
     F, G, lines = _Lab.F, _Lab.G, _Lab.lines
     dec, led, theirs = F + "/decisions.md", F + "/coverage-ledger.md", {F + "/decisions.md": lines(l10="theirs")}
-    both, quiet = {**theirs, led: lines(l3="theirs")}, {"waiting": [], "unread": [], "unnamed": None}
+    both, quiet = {**theirs, led: lines(l3="theirs")}, {"waiting": [], "unpushed": [], "unread": [], "unnamed": None}
 
     def lab(tmp, name, **kw):
         os.makedirs(os.path.join(tmp, name))
@@ -437,6 +476,42 @@ def selftest():
         check(waits(out) == [("brd/A-1-x", ["decisions.md"])] and "brd/A-1-x, in this clone only, holds" in out["waiting"][0]["line"], "never pushed, below the top level", out)
         check(out["unnamed"] and out["unnamed"].startswith("1 branch whose name is outside") and "id" not in json.dumps(out["waiting"]), "a name no command may hold", out)
         check(r.look(docs=("prd.md",), landed=()) == quiet, "a document no branch changed")
+
+        r = lab(tmp, "here")
+        r.branch("brd/A-1-x", both)
+        r("merge", "-q", "--squash", "brd/A-1-x")
+        r("commit", "-q", "-m", "squash")
+        out, all_ = r.look(), [("brd/A-1-x", ["coverage-ledger.md", "decisions.md"])]
+        check(not out["waiting"] and named(out, "unpushed") == all_ and out["unpushed"][0]["then"] == "gate" and out["unpushed"][0]["line"].endswith(
+            " that is merged into main in this clone and is not on origin's main yet."), "merged here and not pushed: the gate says how to push it", out)
+        out = r.look(docs=(), landed=("decisions.md",))
+        check(named(out, "unpushed") and out["unpushed"][0]["then"] == "stop", "no gate reads a --landed one, and main would carry it", out)
+        r("switch", "-q", "brd/A-1-x")
+        check(r.look()["unpushed"][0]["then"] == "gate", "the branch's own checkout, which the gate switches to main")
+        check(r.look(docs=())["unpushed"][0]["then"] == "ask", "the same, where no gate switches")
+        r("switch", "-q", "-c", "prd/A-1-x", "origin/main")
+        r.put(dec, lines(l28="this branch's own"))
+        r.commit()
+        check(named(r.look(), "unpushed") == all_ and r.look()["unpushed"][0]["then"] == "ask", "from an own branch the gate passes", r.look())
+        r("push", "-q", "origin", "main")
+        check(r.look() == quiet, "and once it is pushed", r.look())
+
+        r = lab(tmp, "note")
+        spec = "- **Version**: %d\n- **Open questions**: %d\n" + lines()
+        r.put(F + "/specification.md", spec % (1, 0))
+        r.commit()
+        r("push", "-q", "origin", "main")
+        r.branch("spec/A-1-x", {F + "/specification.md": spec % (1, 1) + "\n## Engineering review\n\n- [ ] a note\nmore of it\n"})
+        check(r.look(docs=("specification.md",)) == quiet, "a branch that only notes something", r.look(docs=("specification.md",)))
+        r.branch("spec/A-1-y", {F + "/specification.md": (spec % (2, 0)).replace("line 9\n", "revised\n")})
+        check(waits(r.look(docs=("specification.md",))) == [("spec/A-1-y", ["specification.md"])], "a revision beside it", r.look(docs=("specification.md",)))
+
+        r = lab(tmp, "pruned")
+        r.branch("brd/A-1-x", theirs)
+        r("push", "-q", "-u", "origin", "brd/A-1-x")
+        check(waits(r.look()) == [("brd/A-1-x", ["decisions.md"])], "pushed, its upstream set")
+        r("push", "-q", "origin", "--delete", "brd/A-1-x")
+        check(r.look() == quiet, "on origin no longer and pruned here", r.look())
 
         r = lab(tmp, "far")
         r.branch("brd/A-1-x", theirs)

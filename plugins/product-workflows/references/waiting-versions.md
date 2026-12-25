@@ -31,20 +31,29 @@ Each path is relative to `$SPECS_PATH`, in single quotes behind its flag's `=`: 
 
 `ard.md` stands for every ARD file of its folder. A `conformance/` branch counts for the document the run writes a new version of, since the notes `/dev-workflows:conformance` leaves there ask for that change; for a document the run only reads, a note changes nothing yet.
 
-The JSON it prints holds `waiting` and `unread`, lists of one entry per branch, and `unnamed`. **Leave out each entry whose every ref `gone` lists**: `origin` has that branch no longer, so its pull request was merged or closed. A branch whose change has merged is in neither list, however it merged and whatever was written over it since, so a merged branch nobody deleted asks nothing. Then print the `line` of each entry left in `unread` — five, and `and <n> more` past them — and `unnamed` where it is not null. On exit 2 print the line on stderr with `: whether a newer version waits on a branch is not known here.` behind it. None of these stops the run.
+The JSON it prints holds `waiting`, `unpushed` and `unread`, lists of one entry per branch, and `unnamed`. **Leave out each entry of `waiting` and `unread` whose every ref `gone` lists**: `origin` has that branch no longer, so its pull request was merged or closed. A branch whose change has merged is in neither list, however it merged and whatever was written over it since, so a merged branch nobody deleted asks nothing. Then print the `line` of each entry left in `unread` — five, and `and <n> more` past them — and `unnamed` where it is not null. On exit 2 print the line on stderr with `: whether a newer version waits on a branch is not known here.` behind it. None of these stops the run.
 
-## 3. Ask, where `waiting` still holds an entry
+**An entry of `unpushed` waits for a push and for no merge**: the default branch of this clone holds that version, and `origin`'s does not. Print its `line`, and do what its `then` says:
+- `gate` → ask nothing about it. A gate below meets that copy, on this checkout or once it has switched to the default branch, and stops with the commands that push it, or that put it on a branch of its own where the default branch is protected.
+- `stop` → take step 3's *Stop* at once, with no question, its text opening with the entry's line and `This run's own branch would be cut from <default> as it stands here, and its pull request would carry that version unread.` No gate of this run says it, and going on without it is no way open to a run that starts from there.
+- `ask` → step 3 asks about it with those of `waiting`.
+
+## 3. Ask, where an entry is left to ask about
 
 One question for them all, its own text the `line` of each, then: `This run does not read what waits there, so it would not be in <what your command writes>.` It is fitted by `workflows-core:escalation-rules` *A question's own text has a limit*.
 
 ```
-choices: ["Stop — merge what waits first, then run this again (Recommended)", "Go on without it"]
+choices: ["Stop — merge or push what waits first, then run this again (Recommended)", "Go on without it"]
 ```
 
 **Stop** ends the run as its *Ending early* ends a stop, with `<COMMAND>_NEWER_VERSION_WAITS` — `CREATE_PRD_`, `UPDATE_PRD_`, `CREATE_ARD_`, `SPECIFY_`, `UPDATE_SPEC_` or `EPICS_` — a user halt, so `emit-block` does not fire. It names something to do in the specs checkout, so the `specs-git` skill's *`open-runs`* rule binds it:
 
 ```
-<COMMAND>_NEWER_VERSION_WAITS: <the line of each entry> This run wrote nothing. Merge the branch, through its pull request where `origin` holds it, opening one where there is none; where you no longer want what it holds, or its change went in another way, delete the branch. Then re-run '<the command as typed>'. Ignored, this command asks about it on each run until then.
+<COMMAND>_NEWER_VERSION_WAITS: <the line of each entry> This run wrote nothing<, on a later pass of /specify's *Next Epic* loop: for <the folder's key>>. <what each needs, below> Then re-run '<the command as typed>'. Ignored, this command asks about it on each run until then.
 ```
 
-**Go on without it** → the run goes on, and asks about these branches no more. Where the checkout stands on one of them, a gate below may still ask whether to switch to the default branch: that switch leaves behind only what this answer left. The final report and, where the run hands off, its `body_facts` carry `Not read, since no merge has carried it: ` and the line of each entry, so that a reviewer of the pull request sees what the document was written without.
+`<what each needs>` is one sentence for each kind of entry there is:
+- one of `waiting`, with an `origin`: `Merge each branch no merge has carried through its pull request, pushing the branch and opening one where there is none; where you no longer want what it holds, or its change went in another way, delete it.`; with no `origin`: `Merge each branch no merge has carried into <default>; where …`, the rest the same;
+- one of `unpushed`: `What is merged into <default> in this clone needs no merge: push it (git -C "<SPECS_PATH>" push origin refs/heads/<default>), or, where <default> is protected, push it to a branch of its own (git -C "<SPECS_PATH>" push origin refs/heads/<default>:refs/heads/<new-branch>) and open a pull request from that.`, `<new-branch>` being `update/` and today's date, or, where that name is taken here or on `origin`, the lowest free `-<n>` suffix on it.
+
+**Go on without it** → the run goes on, and asks no more about these documents on these branches; a later look, for another Epic's documents, asks about those. Where the checkout stands on one of the branches, a gate below may still ask whether to switch to the default branch: that switch leaves behind only what this answer left. `/product-workflows:update-prd` runs no such gate, so there it keeps the branch out of its own pull request another way (its Phase 5 step 3). The final report and, where the run hands off, its `body_facts` carry `Not read: ` and the line of each entry, so that a reviewer of the pull request sees what the document was written without.

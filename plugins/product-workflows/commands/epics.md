@@ -198,7 +198,7 @@ Usage: `/epics <ADDRESS> [--no-docs] [--docs <path>] [--skip-costs] [--skip-feed
      must be re-taken, and a `rejected` row must be re-cited against its `[DEF#n]`. Name those
      decisions — saying only that the dispositions are replaced is not the disclosure.
 
-**A newer version of a document this run builds on, waiting on a branch.** Read `${CLAUDE_PLUGIN_ROOT}/references/waiting-versions.md` and follow its line for this command: its step 1 right before the branch check below, and its steps 2 and 3 right after it, before *Gate the PRD* — which passes on the version the default branch holds and does not say that another one waits. An Epic address is one whose folder step 1's run key set reads at Epic level.
+**A newer version of a document this run builds on, waiting on a branch.** Read `${CLAUDE_PLUGIN_ROOT}/references/waiting-versions.md` and follow its line for this command: its step 1 right before the branch check below, and its steps 2 and 3 right after it, before *Gate the PRD* — which passes on the version the default branch holds and does not say that another one waits. What the answer *Go on without it* leaves out is named in this run's final report and in its handoff's `body_facts`. An Epic address is one whose folder step 1's run key set reads at Epic level.
 
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the PRD folder — the resolved folder, or its parent on an Epic address, which its handoff names as `prd_dir`, with `prefix: epics`; a stop it makes ends the run here.
 
