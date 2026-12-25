@@ -6886,5 +6886,21 @@
     "old": "unable to |cannot (?:run",
     "new": "unable to |could not |cannot (?:run",
     "fails": "leak_there_own:"
+  },
+  {
+    "id": "leak_there_connection",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "malformed response in ref list|",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_textconv",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": ".*textconv command '|",
+    "new": "",
+    "fails": "leak_there:"
   }
 ]

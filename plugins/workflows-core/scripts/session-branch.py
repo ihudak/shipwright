@@ -368,14 +368,18 @@ _SHELL_LINE = re.compile(r"(.*?): (?:(?:line )?\d+: |syntax error |[^:]+: (?:(?:
                          r"[Ii]s a directory|cannot execute.*)$)|z?sh:\d+: ")
 # What a git says of a program that failed or did not start, which no log holds where a hook started that git without the variable;
 # the hook can print it with something ahead. By family, as git 2.56.1's source has them, since one failure has many wordings and
-# which one comes can be chance: _REPEATS' and two more that hold a program's words; a filter, and what speaks git's protocol
-# with it; the connection; a program's start and its end; a login; a signature. What compilers and linters say is none of them.
-_FAILED_THERE = re.compile(r"(?:fatal|error|warning): (?:%s|url contains |.* unexpectedly said)|(?:fatal|error): (?:" % _REPEATS.pattern +
+# which one comes can be chance: _REPEATS' and others that hold a program's words; a filter, and what speaks git's protocol with
+# it; the connection, and what came over it that is not the protocol; a program's start and its end; a login; a signature. What
+# compilers and linters say is none of them.
+_FAILED_THERE = re.compile(r"(?:fatal|error|warning): (?:%s|url contains |.* unexpectedly said|ignoring capabilities after |remote (?:advertised|reported) )|(?:fatal|error): (?:" % _REPEATS.pattern +
     r".*(?:external|clean|smudge) filter |.* was not filtered properly|.*subprocess '|Could not write (?:client identification|requested |flush packet)|"
     r"Version \d+ not supported|(?:flush )?packet write |read error: |"
-    r"remote error: |the remote end hung up|Could not read from remote|RPC failed|(?:git )?(?:fetch|send)-pack: |remote-curl: |.*remote helper |"
-    r".* specified by server$|.*wanted-ref|.*acknowledgment line|.*ACK/NAK|expected '.*', received |(?:expected |invalid (?:un)?)shallow|"
-    r"unable to |cannot (?:run|exec|spawn|fork|start|create (?:standard|pipe|async))|exec '|.* died of signal |waitpid |external diff died|could(?: not|n't) run |"
+    r"remote error: |the remote end hung up|Could not read from remote|RPC failed|(?:git )?(?:fetch|send|upload)-pack: |remote-curl: |.*remote[ -]helper |helper |"
+    r".* specified by server$|.*wanted-ref|.*acknowledgment line|.*ACK/NAK|expected '.*', received |(?:expected |invalid (?:un)?)shallow|unexpected (?:flush packet|'ready')|"
+    r"expected (?:flush after |response end packet|DELIM|packfile to be sent|no other sections)|invalid (?:server response|(?:ref )?status (?:line )?from remote)|remote (?:unpack failed|did not send)|"
+    r"error (?:on bundle-uri response|processing (?:acks|shallow|wanted))|mismatched algorithms|(?:the )?server does(?: not|n't) support|unknown response to connect|malformed response in ref list|"
+    r"unable to |cannot (?:run|exec|spawn|fork|start|create (?:standard|pipe|async))|exec '|.*\(\) in child failed|fork \(async\) failed|Execution of '|"
+    r".* died of signal |waitpid |external diff died|.*textconv command '|could(?: not|n't) run |"
     r"error while running |while expanding alias |(?:failed to run|running trailer) command '|there was a problem with the editor|"
     r"could not read (?:User|Pass)|Authentication failed|credential |refusing to work with credential|"
     r"gpg failed |ssh-keygen |failed to (?:write commit object|sign |get the ssh fingerprint))")

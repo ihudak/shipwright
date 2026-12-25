@@ -35704,6 +35704,10 @@ exit 3
                          "fatal: protocol error: unexpected 's3'", "fatal: invalid ls-refs response: s3", "fatal: the remote end hung up unexpectedly", "error: the remote end hung up unexpectedly",
                          "fatal: Could not read from remote repository.", "error: RPC failed; s3", "fatal: git fetch-pack: expected ACK/NAK, got 's3'", "fatal: remote helper 'x' aborted session",
                          "warning: x unexpectedly said: 's3'", "fatal: unknown object format 's3' specified by server", "fatal: expected 'x', received 's3'", "fatal: unable to fork",
+                         "warning: ignoring capabilities after first line 's3'", "warning: remote advertised invalid ref name 's3', ignoring", "error: remote unpack failed: s3", "error: invalid status line from remote: s3",
+                         "fatal: malformed response in ref list: s3", "fatal: unknown response to connect: s3", "error: error on bundle-uri response line 1: s3", "fatal: the server does not support algorithm 's3'",
+                         "fatal: expected flush after ref listing", "fatal: git upload-pack: git-pack-objects died with error.", "error: error reading from textconv command 'enc'",
+                         "fatal: Execution of 'enc 1a2b' failed in submodule path 'x'", "error: dup2() in child failed: Bad file descriptor",
                          "error: cannot run enc: No such file or directory", "fatal: cannot start proxy enc", "error: cannot create standard input pipe for enc: Too many open files",
                          "error: enc died of signal 9", "fatal: external diff died, stopping at a.md", "fatal: while expanding alias 'x': 'enc': No such file or directory",
                          "error: running trailer command 'enc' failed", "error: there was a problem with the editor 'enc'", "fatal: could not read Username for 'http://h': terminal prompts disabled",
@@ -35716,7 +35720,7 @@ exit 3
             for line in ("error: 3 problems", "error: could not compile `app` (bin \"app\") due to 2 previous errors", "error: failed to run custom build command for `x v1.0`", "a.c:3:1: error: expected ';' before '}'",
                          "a.c:3:1: error: expected 'x', got 'y'", "Error: Cannot find module 'x'", "error: cannot find module providing package x", "error: Unexpected token }", "error: failed to push some refs to 'origin'",
                          "warning: unused variable: `x`", "warning: unable to find a cache, so this takes longer", "warning: credential file is open to others", "fatal: not a git repository (or any of the parent directories): .git",
-                         "error: pathspec 'x' did not match any file(s) known to git", "error: could not read the lint configuration", "error: signing is off", "npm error code ELIFECYCLE"):
+                         "error: pathspec 'x' did not match any file(s) known to git", "error: could not read the lint configuration", "error: signing is off", "error: remote has no tests", "error: expected flushed output", "error: reading from textconv.py failed", "npm error code ELIFECYCLE"):
                 got = sb.without_commands("lint: 3\n%s\n" % line, told(pre, said="lint: 3\n%s\n" % line))
                 check(got == "lint: 3\n" + line, "leak_there_own: %r of %r" % (got, line))
             mine = "lint: 3\nfatal: a\n"
