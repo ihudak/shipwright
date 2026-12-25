@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.177.0] — 2026-12-25
 
-**A command finds the folder you name with far less reading.** Until now a run read 150,000 characters of rules, about 60,000 tokens, to find one folder of your specs repository, and carried them to its end. A script finds the folder now, and the run reads about 11,000 characters for it, or 19,000 where it needs a rare rule. For a `/design` that is about $1 to $3 less, worked out from token counts and not measured in a whole run. Update `workflows-core` alone, then restart Claude Code: the commands of every other plugin gain at once, and nothing breaks beside an older one. The address step was run 18 times with Claude Haiku 5.5 on a small made-up repository, each answer right; no whole command was run.
+**A command finds the folder you name with far less reading.** Until now a run read 150,000 characters of rules, about 60,000 tokens, to find one folder of your specs repository, and carried them to its end. A script finds the folder now, and the run reads about 11,000 characters for it, or 19,000 where it needs a rare rule. For a `/design` that is about $1 to $3 less, worked out from token counts and not measured in a whole run. Update `workflows-core` alone, then restart Claude Code: the commands of every other plugin gain at once, and nothing breaks beside an older one. The address step was run 36 times with Claude Haiku 5.5 on a small made-up repository: it found the right folder or stopped rightly each time. No whole command was run.
 
 ### Added
 

@@ -3890,7 +3890,8 @@ def selftest(groups=None):
             os.makedirs(lone)
             shutil.copy(me, os.path.join(lone, "specs-git.py"))
             shutil.copy(os.path.join(HERE, "session-branch.py"), os.path.join(lone, "session-branch.py"))
-            shutil.copy(os.path.join(HERE, "git-read.py"), os.path.join(lone, "git-read.py"))
+            for name in ("git-read.py", "address.py"):
+                shutil.copy(os.path.join(HERE, name), os.path.join(lone, name))
             got = cli("--specs", r.path, "status", script=os.path.join(lone, "specs-git.py"), env=clean_env("s1"))
             check(got["_rc"] == 0 and "artifact" in got, "s_lazy_import: status runs without the new modules (%r)" % got)
             got = cli("declined", "--command", "/idea", "--path", "a.md", script=os.path.join(lone, "specs-git.py"),
@@ -6727,7 +6728,8 @@ def selftest(groups=None):
         os.makedirs(lone)
         shutil.copy(me, os.path.join(lone, "specs-git.py"))
         shutil.copy(os.path.join(HERE, "session-branch.py"), os.path.join(lone, "session-branch.py"))
-        shutil.copy(os.path.join(HERE, "git-read.py"), os.path.join(lone, "git-read.py"))
+        for name in ("git-read.py", "address.py"):
+            shutil.copy(os.path.join(HERE, name), os.path.join(lone, name))
         got = cli("--specs", r.path, "end", "--command", "/create-ard", env=env, stdin=b"",
                   script=os.path.join(lone, "specs-git.py"))
         check(one_not_run_line(got) and "specs_git_state" in got["_err"] and snapshot() == before,
@@ -18391,7 +18393,7 @@ exec '%s' "$@"
         def lazy():
             lone = os.path.join(tmp, "ask-lazy")
             os.makedirs(lone)
-            for name in ("specs-git.py", "session-branch.py", "git-read.py", "specs_git_state.py", "specs_git_lines.py"):
+            for name in ("specs-git.py", "session-branch.py", "git-read.py", "address.py", "specs_git_state.py", "specs_git_lines.py"):
                 shutil.copy(os.path.join(HERE, name), os.path.join(lone, name))
             r, env = aworld("ask-lazy-w")
             script = os.path.join(lone, "specs-git.py")
