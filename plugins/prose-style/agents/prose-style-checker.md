@@ -324,7 +324,9 @@ consumer never has to special-case the source.
   the closest line and mark it approximate in the message.
 - **Context matters.** Don't flag terms inside code blocks, inline code, URLs, file
   paths, YAML frontmatter, or third-party names. "master" in "the git master branch" is a
-  valid finding; in `git checkout master` or "MasterCard" it is not.
+  valid finding; in `git checkout master` or "MasterCard" it is not. In an `.adoc` file,
+  no line that opens with `//` or a setting (`:<name>:`), no text in a `----`, `....` or
+  `////` block, and no target of a link, an image or an include is prose.
 - **Limit output to the top 50 violations** per file, prioritizing higher severity.
   If more than 50 exist, note the truncation in the output.
 

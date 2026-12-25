@@ -12,7 +12,7 @@ Commands that consume this: `/implement`, `/fix`, `/document` (keyed mode only �
 
 ### 1.1 Read the repo's documented convention (always first)
 
-In priority order, look at the **target repo's** root for `CONTRIBUTING.md`, `CONTRIBUTION.md`, `README.md`, `DOCUMENTATION-GUIDELINES.md`, and `CLAUDE.md` (plus `.claude/`). Grep each for a branch-naming section — case-insensitive, patterns like "Branch name", "Branch naming", "naming your branch".
+In priority order, look at the **target repo's** root for `CONTRIBUTING.md`, `CONTRIBUTION.md`, `README.md`, `DOCUMENTATION-GUIDELINES.md`, and `CLAUDE.md` (plus `.claude/`), the first four also as `.adoc`. Grep each for a branch-naming section — case-insensitive, patterns like "Branch name", "Branch naming", "naming your branch".
 
 Extract both the **pattern** and any surrounding **guide** prose; real conventions often state the rule in prose the pattern alone does not capture.
 

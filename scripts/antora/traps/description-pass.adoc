@@ -1,0 +1,4 @@
+= A trap
+:description: Call pass:c[{name}] now.
+
+Words.

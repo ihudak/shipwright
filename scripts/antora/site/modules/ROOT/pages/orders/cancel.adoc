@@ -1,0 +1,9 @@
+= Cancel an order
+:description: Take back an order you have sent, until it is packed.
+
+. Open *Orders*, and select the order.
+. Select *Cancel order*.
+
+For how many orders you may cancel in a day, see xref:reference:limits.adoc#quotas[Quotas].
+
+NOTE: An order that is packed cannot be cancelled.

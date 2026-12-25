@@ -27,8 +27,10 @@ page-path class refuses one, so it matches no root either. Nor is a file under a
 snippet_root inside a content root: a snippet is inlined into a page that has
 frontmatter of its own. Where the two roots are one, each file there counts as a page.
 
-A page whose frontmatter holds unit:, one the documentation backlog's commands write, is
-asked for no changelog entry: the brief of a run that edits it forbids one
+The changelog is one kind of site's (the docs-frontmatter skill): a page with no changelog:
+key is asked for an entry only where another page under its content root carries the key. A
+page whose frontmatter holds unit:, one the documentation backlog's commands write, is
+asked for none on any site: the brief of a run that edits it forbids one
 (references/docs-iteration/unit-brief.md).
 
 The payload is read as bytes and decoded as UTF-8, never by the locale's codec, and
@@ -38,8 +40,8 @@ the profile's roots, read as UTF-8, and opened by the bytes it names, whatever t
 locale -- on a Python older than 3.15, under a locale that is neither UTF-8 nor C or
 POSIX, the decoding alone would compare the right text and open the wrong file.
 
-Whether git holds the page and it was changed is asked through this plugin's
-scripts/git-read.py, loaded from beside this folder: no program the repository's
+Whether git holds the page and it was changed, and which pages name the key, is asked through
+this plugin's scripts/git-read.py, loaded from beside this folder: no program the repository's
 configuration names runs, so no filter either. A page a filter covers counts as
 changed once it was written, as the tool call has just done; one that only the
 filter could tell from what git holds is reminded of too. Where git gives no answer,
@@ -145,37 +147,38 @@ def _root_form(root):
 
 
 def _under(path, root, top):
-    """Whether the edited file lies under the content root, in its root form:
-    relative to the profile's repository top where one was found, else (the
+    """The folder of the content root, in its root form, that the edited file lies under,
+    or None: relative to the profile's repository top where one was found, else (the
     built-in profile) as a run of whole segments anywhere in the path."""
     form = _root_form(root)
     if form is None:
-        return False
+        return None
     want = [] if form == "." else form.split("/")
     if top is None:
         if not want:
-            return False
+            return None
         segs = os.path.abspath(path).replace(os.sep, "/").split("/")
-        return any(segs[k:k + len(want)] == want and len(segs) > k + len(want)
-                   and not any(s.startswith(".") for s in segs[k + len(want):])
-                   for k in range(len(segs)))
+        for end in range(len(want), len(segs)):
+            if segs[end - len(want):end] == want and not any(s.startswith(".") for s in segs[end:]):
+                return "/".join(segs[:end])
+        return None
     rel = os.path.relpath(os.path.realpath(os.path.abspath(path)),
                           os.path.realpath(top)).replace(os.sep, "/")
     segs = rel.split("/")
-    if rel in (".", "..") or segs[0] == "..":
-        return False
-    return (segs[:len(want)] == want and len(segs) > len(want)
-            and not any(s.startswith(".") for s in segs))
+    if rel in (".", "..") or segs[0] == ".." or any(s.startswith(".") for s in segs):
+        return None
+    if segs[:len(want)] != want or len(segs) <= len(want):
+        return None
+    return os.path.join(os.path.realpath(top), *want)
 
 
 def _page_of(path, space, top):
-    """Whether the edited file is a page of the space: under its content root, and not
-    under a snippet root that lies inside that root."""
-    if not _under(path, space["content_root"], top):
-        return False
+    """The folder of the space's content root where the edited file is a page of the space,
+    under that root and not under a snippet root that lies inside it; None otherwise."""
+    folder = _under(path, space["content_root"], top)
     pages, snippets = _root_form(space["content_root"]), _root_form(space.get("snippet_root", ""))
     inside = snippets not in (None, pages) and (pages == "." or snippets.startswith(pages + "/"))
-    return not (inside and _under(path, snippets, top))
+    return None if folder is None or inside and _under(path, snippets, top) else folder
 
 
 def _fields(line):
@@ -257,6 +260,33 @@ def _tracked_modified(path):
     return bool(listed) and "M" in listed[0][0] and listed[0][0][0] != "A"
 
 
+def _frontmatter(text):
+    m = re.match(r"^---\n(.*?)\n---", text, re.S)
+    return m.group(1) if m else ""
+
+
+def _has_changelog(fm):
+    return bool(re.search(r"^changelog:", fm, re.M))
+
+
+def _site_has_changelog(folder):
+    """Whether a page git holds under the content root carries the changelog: key in its
+    frontmatter, looked for in the first 50 files that hold such a line. False where git
+    gives no answer: then the changelog is not looked at."""
+    try:
+        gr = _git_read()
+        found = gr.run(gr.inert(folder, timeout=2), "grep", "-l", "-z", "-I", "-G", "--no-full-name", "-e", "^changelog:",
+                       "--", "*.md", capture_output=True, timeout=2)
+        for name in found.stdout.split(b"\0")[:50]:
+            if name:
+                with open(os.path.join(os.fsencode(folder), name), encoding="utf-8", errors="replace") as fh:
+                    if _has_changelog(_frontmatter(fh.read())):
+                        return True
+    except Exception:
+        pass
+    return False
+
+
 def main():
     try:
         data = json.loads(sys.stdin.buffer.read().decode("utf-8"))
@@ -266,7 +296,7 @@ def main():
     if not path.endswith(".md"):
         return
     spaces, top = _spaces(path)
-    matched = [s["id"] for s in spaces if _page_of(path, s, top)]
+    matched = {s["id"]: folder for s in spaces for folder in [_page_of(path, s, top)] if folder}
     if not matched:
         return
     needs_owners = bool(set(matched) & set(_owners_spaces(path)))
@@ -276,12 +306,12 @@ def main():
     except OSError:
         return
 
-    m = re.match(r"^---\n(.*?)\n---", text, re.S)
-    fm = m.group(1) if m else ""
+    fm = _frontmatter(text)
 
     issues = []
     have = _first_changelog_date(fm) or "none"
-    if have != _today() and not re.search(r"^unit:", fm, re.M) and _tracked_modified(path):
+    if (have != _today() and not re.search(r"^unit:", fm, re.M) and _tracked_modified(path)
+            and (_has_changelog(fm) or any(map(_site_has_changelog, matched.values())))):
         issues.append(
             "changelog: newest entry is %s, expected an entry dated %s"
             % (have, _today())

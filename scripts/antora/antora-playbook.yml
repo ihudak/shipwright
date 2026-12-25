@@ -1,0 +1,14 @@
+# Built by check-sample.py, in a repository it makes for each build: `.` is that repository.
+site:
+  title: Sample site
+content:
+  sources:
+  - url: .
+    branches: HEAD
+    start_path: site
+  - url: .
+    branches: HEAD
+    start_path: site-flat
+ui:
+  bundle:
+    url: ./ui

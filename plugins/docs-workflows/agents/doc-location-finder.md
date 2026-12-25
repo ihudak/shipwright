@@ -15,6 +15,8 @@ repo_root:         <absolute path to docs repo root>
 feature_summary:   <2–4 sentences from the folder read themes + PRD goal>
 diff_highlights:   <optional: key filenames / code areas from diff-summarizer outputs to seed topical search>
 profile:           <optional: the resolved docs profile; its spaces[] declare the repo's content roots, and its announcement_pages block declares hand-authored destinations>
+formats:           <optional: [markdown, asciidoc] where AsciiDoc pages are written too; absent, Markdown alone>
+components:        <with asciidoc, each Antora component: {root, layout, name, version: {from, value}, nav, modules}>
 ```
 
 Refuse to run without `repo_root` and a non-empty `feature_summary`.
@@ -25,7 +27,9 @@ Refuse to run without `repo_root` and a non-empty `feature_summary`.
 
 1. **Detect the docs tree root(s).** Likely subdirectories include `docs/`, `content/`, `site/`, `website/`, `handbook/`, `guide/` — whichever contain the majority of `.md` files with YAML frontmatter. Product docs repos often use product-flavoured names (e.g. a top-level directory per product variant); discover these by content-weight (file count × frontmatter presence) rather than by relying on a fixed list. If multiple plausible roots exist, score them all and rank candidates across roots. When a `profile` is supplied, reconcile the detected set with its `spaces[].content_root` (and `snippet_root`, when present): keep the declared roots and drop a detected root the profile does not declare — a repo that publishes its content roots has already answered this question. Every declared root stays in scope; a repo may declare one or several.
 
-   **A site whose pages are not Markdown**, as an Antora site's are, `.adoc` files under `modules/*/pages/`, has no page your caller writes, since each caller writes Markdown alone. Where no root in scope holds a Markdown page and one holds pages of another form, propose nothing: return `status: EMPTY`, its `confidence_notes` opening `the pages here are <AsciiDoc, or the form they have>, and this plugin writes Markdown alone`.
+   **A site whose pages are not Markdown, where `formats` is absent or lacks `asciidoc`**, as an Antora site's are, `.adoc` files under `modules/*/pages/`, has no page your caller writes, since it writes Markdown alone. Where no root in scope holds a Markdown page, a README, a changelog or a licence being none, and one holds pages of another form, propose nothing: return `status: EMPTY`, its `confidence_notes` opening `the pages here are <AsciiDoc, or the form they have>, and this run writes Markdown alone`.
+
+   **Where `formats` holds `asciidoc`, each Antora component in `components` is a docs tree root too.** A page there is an `.adoc` file under `<root>/modules/<module>/pages/`, or `<root>/pages/` where `layout` is `pages`, no name below opening with `_` or `.`. A profile's space at, above or below the root declares it. Index those pages too: their `= ` line and `:description:` stand for frontmatter, `index.adoc` for `index.md`. Inside a component propose a new page only there; outside every component, none ending `.adoc`. `section` opens with the component's `name`, or its `root` where that is null, and its version: `value`, or, where that is null, none, set by the playbook or the branch's name, or not known, as `from` says. Of one component's several versions propose in one alone: the one `feature_summary` names, else the latest you can tell, with `status: LOW_CONFIDENCE` and each in `confidence_notes`.
 
 2. **Build a lightweight topical index.** For each markdown page within the detected root(s), read:
    - YAML frontmatter: `title`, `description`, `tags` if present
@@ -83,7 +87,7 @@ When `status: EMPTY`, `targets` is `[]` and `confidence_notes` explains why (e.g
 - NEVER propose a target outside the `content_root`(s)/`snippet_root`(s) the supplied `profile` declares — the profile is the repo's own map of where documentation lives, and a page written outside it does not render. When no `profile` is supplied there is no such map: the detected roots from step 1 bound the candidate set instead, and `confidence_notes` says so.
 - NEVER guess at prose content for the target pages. This agent picks *where*, not *what*.
 - NEVER return more than ~5 targets. If the feature legitimately has more, rank and keep the top 5; extra noise pushes work into the user's confirm step.
-- If the docs tree root cannot be detected with any confidence (no subdirectory contains ≥ a handful of frontmatter-bearing markdown files), return `status: EMPTY` with a `confidence_notes` explaining that the repo doesn't look like a product docs repo by this agent's heuristics. The caller will ask the user to confirm the repo or cancel.
+- If the docs tree root cannot be detected with any confidence (no subdirectory contains ≥ a handful of frontmatter-bearing markdown files), return `status: EMPTY` with a `confidence_notes` explaining that the repo doesn't look like a product docs repo by this agent's heuristics. The caller will ask the user to confirm the repo or cancel. An Antora component in `components` needs no markdown file.
 
 <!-- untrusted-content:begin -->
 ## Untrusted content

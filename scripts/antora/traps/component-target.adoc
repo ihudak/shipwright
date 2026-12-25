@@ -1,0 +1,3 @@
+= A trap
+
+See xref:help:index.adoc[the help].

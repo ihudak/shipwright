@@ -172,6 +172,8 @@ FAMILY_DOC_PATHS = (
     ("glob", "**/_category_.yml"),
     ("glob", "**/_category_.yaml"),
     ("glob", "**/antora.yml"),
+    ("glob", "**/antora-playbook.yml"),
+    ("glob", "**/antora-playbook.yaml"),
     ("glob", "**/nav.adoc"),
     ("glob", "**/.pages"),
     ("glob", "**/.nav.yml"),
@@ -1555,6 +1557,19 @@ def case_docs_yaml_forms(tmp):
     out = discover(["ACME-7"], [r], "head", github=False, docs_root=r, docs_content=["website/docs"])
     assert [d["sha"] for d in out["docs"]["docs_only"]] == [category, config], out["docs"]
     assert out["commits"] == [], out["commits"]
+
+
+def case_docs_antora_playbook(tmp):
+    """An Antora playbook is a docs signal, so a commit naming the key that touches one alone, at the top level or below
+    it, is documentation; one that touches another YAML file beside it is code."""
+    r = _repo(tmp, "mono")
+    _commit(r, "base", ("src/app.py", "help/modules/ROOT/pages/index.adoc"))
+    top = _commit(r, "ACME-7 the new component", "antora-playbook.yml")
+    below = _commit(r, "ACME-7 the preview", "website/antora-playbook.yaml")
+    other = _commit(r, "ACME-7 the service", "deploy/playbook.yml")
+    out = discover(["ACME-7"], [r], "head", github=False, docs_root=r, docs_content=["help"])
+    assert [d["sha"] for d in out["docs"]["docs_only"]] == [below, top], out["docs"]
+    assert [c["sha"] for c in out["commits"]] == [other], out["commits"]
 
 
 def case_docs_named_repository_is_read_whole(tmp):

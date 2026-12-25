@@ -24,6 +24,10 @@ pages already use, else the id its generator makes from the heading's text. A
 link by `postid` there leads the reader nowhere, and a build that does not check
 its links ships it. §4 binds everywhere.
 
+**On a page of an Antora component**, `workflows-core:page-formats`' *Link to a
+page* and *Link to a section* bind in place of §1 to §3 and of the `.md` forms
+above.
+
 ## 1. One `{:#id}` per heading — multi-anchor is unsupported
 
 A heading carries at most one hardcoded anchor, written as a kramdown-style

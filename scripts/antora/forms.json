@@ -1,0 +1,290 @@
+{
+  "Page title": {
+    "has": [
+      "<h1>Place an order</h1>"
+    ],
+    "hasnt": [
+      "= Place"
+    ]
+  },
+  "Description": {
+    "has": [
+      "<h1>Place an order</h1><p id=\"description\">Place an order for one or more items, and see what happens after you send it.</p>",
+      "<p>You place an order on the <strong>Orders</strong> page.</p>"
+    ],
+    "hasnt": [
+      ":description:"
+    ]
+  },
+  "Heading": {
+    "has": [
+      "<h2 id=\"_before_you_start\">",
+      "</a>Before you start</h2>",
+      "</a>What you need</h3>"
+    ],
+    "hasnt": [
+      "== "
+    ]
+  },
+  "Emphasis": {
+    "has": [
+      "<p>Select <strong>Send</strong>, read <em>the note</em>, and type <code>cancel</code>. The <code>limit</code>'s value counts all <strong>order</strong>s.</p>"
+    ]
+  },
+  "Link to a page": {
+    "has": [
+      "<a href=\"orders/place.html\" class=\"xref page\">Place an order</a>",
+      "<a href=\"reference/limits.html\" class=\"xref page\">Order limits</a>",
+      "<a href=\"../../help/index.html\" class=\"xref page\">Help</a>"
+    ],
+    "hasnt": [
+      "xref:",
+      "unresolved"
+    ]
+  },
+  "Link to a section": {
+    "has": [
+      "<h2 id=\"quotas\">",
+      "<a href=\"reference/limits.html#quotas\" class=\"xref page\">Order limits</a>",
+      "<a href=\"#quotas\">your quotas</a>"
+    ],
+    "hasnt": [
+      "[#quotas]",
+      "xref:",
+      "unresolved"
+    ]
+  },
+  "Link to the web": {
+    "has": [
+      "<p>Open <a href=\"https://example.com\">the shop</a>. For the method, see <a href=\"https://example.com/shop.html#order.__init__\">its page</a>.</p>"
+    ],
+    "hasnt": [
+      "[the shop]",
+      "pass:",
+      "<em>"
+    ]
+  },
+  "Navigation entry": {
+    "has": [
+      "<ul><li><a href=\"/shop/2.1/orders/place.html\">Place an order</a></li></ul>"
+    ],
+    "hasnt": [
+      "xref:",
+      "<span>"
+    ]
+  },
+  "Note": {
+    "has": [
+      "<div class=\"admonitionblock note\">",
+      "An order you have sent cannot be changed.",
+      "<div class=\"admonitionblock warning\">",
+      "<p>A cancelled order is gone. You can:</p></div><div class=\"ulist\"><ul><li><p>place a new one;</p></li><li><p>ask for help.</p></li></ul></div></td></tr></table></div>"
+    ],
+    "hasnt": [
+      "NOTE:",
+      "[WARNING]",
+      "===="
+    ]
+  },
+  "Table": {
+    "has": [
+      ">Order</th><th class=\"tableblock halign-left valign-top\">State</th></tr></thead><tbody>",
+      "<p class=\"tableblock\">2 | 3</p>",
+      "<p class=\"tableblock\">sent</p></td></tr></tbody></table>"
+    ],
+    "hasnt": [
+      "|===",
+      "\\|"
+    ]
+  },
+  "Code sample": {
+    "has": [
+      "<div class=\"listingblock\">",
+      "<code class=\"language-bash hljs\" data-lang=\"bash\">shop orders --open</code>"
+    ],
+    "hasnt": [
+      "[source",
+      "----"
+    ]
+  },
+  "Steps and lists": {
+    "has": [
+      "<ol class=\"arabic\"><li><p>Open <strong>Orders</strong>:</p><div class=\"listingblock\">",
+      "shop orders --open</code></pre></div></div><div class=\"paragraph\"><p>It lists the open orders.</p></div></li><li><p>Choose one:</p>",
+      "<li><p>Choose one:</p><div class=\"olist loweralpha\"><ol class=\"loweralpha\" type=\"a\"><li><p><strong>Change</strong>, to add an item.</p></li><li><p><strong>Cancel</strong>, to take the order back.</p></li></ol></div></li></ol></div><div class=\"paragraph\"><p>An order is one of these:</p></div>",
+      "<ul><li><p>Open</p><div class=\"ulist\"><ul><li><p>Not yet sent</p></li></ul></div></li></ul>"
+    ],
+    "hasnt": [
+      "<p>+",
+      "----"
+    ]
+  },
+  "Partial": {
+    "has": [
+      "<p>An order holds 200 items at most.</p>"
+    ],
+    "hasnt": [
+      "include::"
+    ]
+  },
+  "Hidden note": {
+    "has": [
+      "<ol class=\"arabic\"><li><p>Open <strong>Orders</strong>, and select <strong>Add item</strong>.</p></li><li><p>Select <strong>Send</strong>.</p><div class=\"admonitionblock note\">",
+      "</div></li><li><p>Read the number of your order.</p></li></ol></div>"
+    ],
+    "hasnt": [
+      "TODO",
+      "//"
+    ]
+  },
+  "Text to show as it stands": {
+    "has": [
+      "<p>The panel says {name} &amp; *Add* a]b &lt;b&gt;. The folder is C:\\temp\\. The address is <code>/orders/{id}</code>.</p>"
+    ],
+    "hasnt": [
+      "pass:"
+    ]
+  },
+  "Text in square brackets": {
+    "has": [
+      "\">Orders, open</a>",
+      "\">a=b</a>",
+      "\">say \"a=b\"</a>",
+      "<a href=\"https://example.com\" target=\"_blank\" rel=\"noopener\">Orders, sent</a>",
+      "<a href=\"https://example.com\" target=\"_blank\" rel=\"noopener\">\"Send\" *now*</a>",
+      "\">a]b {name}</a>",
+      "<img src=\"_images/form.png\" alt=\"The &quot;Send&quot; button, a]b, {name}\">"
+    ],
+    "hasnt": [
+      "pass:",
+      "\\"
+    ]
+  },
+  "Image, for the line to paste": {
+    "has": [
+      "<ol class=\"arabic\"><li><p>Open <strong>Orders</strong>.</p><div class=\"imageblock\"><div class=\"content\"><img src=\"_images/form.png\" alt=\"The empty order form\"></div></div></li><li><p>Select <strong>Send</strong>.</p></li></ol>"
+    ],
+    "hasnt": [
+      "image::",
+      "unresolved"
+    ]
+  },
+  "traps": {
+    "html-comment": {
+      "has": [
+        "<p>&lt;!-- TODO: add the screenshot here"
+      ]
+    },
+    "markdown-link": {
+      "has": [
+        "See [Cancel an order](orders/cancel.md)."
+      ],
+      "hasnt": [
+        "<a href"
+      ]
+    },
+    "markdown-image": {
+      "has": [
+        "![The empty form](images/form.png)"
+      ],
+      "hasnt": [
+        "<img"
+      ]
+    },
+    "markdown-table": {
+      "has": [
+        "|---|---|"
+      ],
+      "hasnt": [
+        "<table"
+      ]
+    },
+    "open-block": {
+      "has": [
+        "<pre>shop orders</pre>"
+      ]
+    },
+    "indented-block": {
+      "has": [
+        "<pre>Wait for the *list* to load.</pre>"
+      ]
+    },
+    "comment-in-list": {
+      "has": [
+        "</ol></div><div class=\"olist arabic\"><ol class=\"arabic\"><li><p>Select <strong>Send</strong>.</p>"
+      ]
+    },
+    "section-text": {
+      "has": [
+        ">reference:limits.adoc#quotas</a>"
+      ]
+    },
+    "section-id": {
+      "has": [
+        "<a href=\"orders/cancel.html#nowhere\" class=\"xref page\">how to cancel</a>"
+      ]
+    },
+    "bracket-text": {
+      "has": [
+        ">Orders</a>"
+      ],
+      "hasnt": [
+        "yes"
+      ]
+    },
+    "header-text": {
+      "has": [
+        "<p>Words.</p>"
+      ],
+      "hasnt": [
+        "This text"
+      ]
+    },
+    "joined-block": {
+      "has": [
+        "<p>Words.\n== Heading</p>"
+      ],
+      "hasnt": [
+        "<h2"
+      ]
+    },
+    "row-bar": {
+      "has": [
+        "<td class=\"tableblock halign-left valign-top\"></td><td class=\"tableblock halign-left valign-top\"><p class=\"tableblock\">2</p></td>"
+      ]
+    },
+    "header-setting": {
+      "has": [
+        "<p id=\"description\"></p>"
+      ],
+      "hasnt": [
+        "What it is"
+      ]
+    },
+    "description-pass": {
+      "has": [
+        "<p id=\"description\">Call pass:c[{name}] now.</p>"
+      ]
+    },
+    "component-target": {
+      "has": [
+        "<a href=\"#help:index.adoc\" class=\"xref unresolved\">the help</a>"
+      ]
+    },
+    "sample-pass": {
+      "has": [
+        "<pre>pass:c[{name}]</pre>"
+      ]
+    },
+    "raw-passthrough": {
+      "has": [
+        "Words <b>raw</b>."
+      ]
+    },
+    "page-link": {
+      "has": [
+        "<a href=\"orders/cancel.adoc\">how to cancel</a>"
+      ]
+    }
+  }
+}

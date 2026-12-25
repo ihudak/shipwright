@@ -1,0 +1,3 @@
+= A trap
+
+See link:orders/cancel.adoc[how to cancel].

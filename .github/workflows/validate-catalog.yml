@@ -81,7 +81,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: scripts/mermaid/package-lock.json
+          cache-dependency-path: |
+            scripts/mermaid/package-lock.json
+            scripts/antora/package-lock.json
 
       - name: Self-test the catalog validator
         run: python3 scripts/validate-catalog.py --selftest
@@ -167,6 +169,17 @@ jobs:
         run: node scripts/mermaid/check-mermaid.mjs --selftest
       - name: Check every mermaid diagram parses
         run: node scripts/mermaid/check-mermaid.mjs --root .
+      - name: Install the sample site's pinned Antora
+        run: npm ci --prefix scripts/antora --ignore-scripts --no-audit --no-fund
+      - name: Build the sample Antora site and hold what the plugin assumes of Antora
+        # docs-workflows writes AsciiDoc by what a build of scripts/antora's sample site showed, kept in
+        # scripts/antora/answers.json. A case fails where Antora's answer is another one: a form that no
+        # longer shows its text, or a page left out that was built. Antora is pinned by exact version and a
+        # committed lockfile, and installed with --ignore-scripts, as the mermaid gate's parser is. The
+        # self-test runs first, on a stand-in for Antora: a check that cannot fail must turn the build red.
+        run: |
+          python3 scripts/antora/check-sample.py --selftest
+          python3 scripts/antora/check-sample.py --antora scripts/antora/node_modules/.bin/antora
       - name: Self-test the session-cost window splitter
         # Discovered, not hardcoded: the cost subsystem moves between plugins as the
         # marketplace is split, and a hardcoded path would either 404 the step or --
@@ -408,6 +421,14 @@ jobs:
         # and repositories are built at run time.
         run: python3 plugins/docs-workflows/scripts/drift-compare.py --selftest
 
+      - name: Self-test the AsciiDoc page reader
+        # /docs-workflows:document asks it where a page of an Antora site lies, how a text is written so that it
+        # shows, what on the page does not, and whether a build read it. Its failure modes are silent: a page put
+        # where no build publishes it, a value misread out of somebody else's antora.yml or playbook, a path followed
+        # out of the repository, a line the run wrote taken for an old one, a right page failed, an old site taken
+        # for a new one. Fixtures and repositories are built at run time.
+        run: python3 plugins/docs-workflows/scripts/adoc-page.py --selftest
+
       - name: Self-test the bounded run
         # Every capped call in the family runs through it -- the slug-to-clone maps, the qmd probes,
         # the clone-identity lines. A cap that does not fire, a child left running, or a timeout
@@ -542,8 +563,11 @@ jobs:
         # or where a file under its scripts/ or hooks/, other than <name> itself, names <name>.
         # Without one, a command's call there exits 2 and reads as "skip", and a script's load
         # fails. Every copy must equal workflows-core's, the one the self-tests above run.
+        # One line is no such name: the docstring of the one redaction rule tells who applies it, and each script
+        # that carries the rule holds that text byte for byte, adoc-page.py among them, whose plugin has no run folder.
         run: |
           status=0
+          told='redact-url prints it; run-folder\.py applies it to its identity'
           for name in bounded.py tree-snapshot.py run-folder.py git-read.py; do
             pat=${name//./\\.}
             for d in plugins/*/; do
@@ -551,7 +575,7 @@ jobs:
               if grep -rqs --include='*.md' "scripts/$pat" "$p/commands" "$p/agents" "$p/references" "$p/skills"; then
                 [ -f "$p/scripts/$name" ] || { echo "::error file=$p::calls scripts/$name but ships none"; status=1; }
               fi
-              if grep -rqsI --exclude="$name" "$pat" "$p/scripts" "$p/hooks"; then
+              if grep -rhsI --exclude="$name" "$pat" "$p/scripts" "$p/hooks" | grep -v "$told" >/dev/null; then
                 [ -f "$p/scripts/$name" ] || { echo "::error file=$p::a script or hook names $name but the plugin ships none"; status=1; }
               fi
               if [ -f "$p/scripts/$name" ]; then
