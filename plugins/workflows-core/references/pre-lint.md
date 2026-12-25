@@ -15,7 +15,7 @@ ID this run introduced, never one the artifact already carried; delete a stray p
 
 ## Universal checks (every artifact)
 
-1. **Placeholder scan** — `grep -nE "\b(TBD|TODO|FIXME|XXX)\b|<[a-z][a-z0-9 _./,'()-]*>" <file>`. Any hit →
+1. **Placeholder scan** — `grep -nE "\b(TBD|TODO|FIXME|XXX)\b|<[a-z][a-z0-9 _./,'()-]*>" '<file>'`. Any hit →
    BLOCKER (a shipped artifact carries no placeholder). Does NOT flag `[NEEDS CLARIFICATION]` or
    `- [ ]` open questions — those are counted per-artifact below. The class takes an apostrophe, a
    comma and parentheses because a placeholder written as a phrase — `<the service's dev port>`,
@@ -39,13 +39,13 @@ ID this run introduced, never one the artifact already carried; delete a stray p
 2. **Identifier integrity** — for each ID series the artifact uses (below), the numbers form a
    contiguous run from the scheme's base with no duplicates. A duplicate → BLOCKER; a gap → MINOR.
 3. **Required-section presence** — every mandatory heading listed for the artifact is present
-   (`grep -nF '## <heading>' <file>`). A missing required heading → BLOCKER.
+   (`grep -nF '## <heading>' '<file>'`). A missing required heading → BLOCKER.
 
 ## Auto-link collision (PRD, ARD, threat-model and Epic files only)
 
 An artifact whose body is pasted into a tracker must contain no token that tracker will auto-link. The pattern below matches the two-segment issue-key shape every common tracker links on; **it is an auto-link detector, not a key validator**, and its narrowness is exactly what makes it correct. Run:
 
-    grep -nE '\b[A-Z]{2,10}-[0-9]+\b' <file>
+    grep -nE '\b[A-Z]{2,10}-[0-9]+\b' '<file>'
 
 For the PRD, run against the body **below the frontmatter** — `/create-prd` pastes only that, and the
 frontmatter's `key:` / `ref:` / `seeded_from_prd:` / `revision_of:` legitimately carry keys.
@@ -73,7 +73,7 @@ The threat model is not pasted anywhere either. It is checked because it can nam
 - ID series: `[US#N]` (in `### [US#N]:` headings), `[AC#N]`, `[SM#N]` — each contiguous from 1, superseded and withdrawn ids counted (`prd-format.md` § Changing a requirement). An id counts where it is defined — its `### [US#N]:` heading, or the id that opens its own line or list item — and one cited anywhere else (a `Superseded by` marker, an FR's *Implements:*, a cross-reference) is a reference, never a duplicate. A mechanical fix renumbers only a duplicate this run introduced, never an id the PRD already carried. **A story id repeated as a `### [US#N]:` heading under `## Acceptance Criteria` is the usual duplicate**, and renumbering is the wrong fix for it: name the fix in the finding — group that story's criteria under a `**For [US#N] — <title>**` label line (`prd-format.md` § Spine) — and, where this run wrote the heading, make it inline.
   Plus `[SMC#N]` (counter-metrics), `[UC#N]`, `[FR#N]` when those adapt-in clusters are present.
 - Report the count of open questions, the `- [ ]` lines under `## Assumptions & open questions` (a relentless-grilled PRD should converge to 0; >0 → MINOR). A `[NEEDS CLARIFICATION]` anywhere in the PRD → MINOR: it is `idea.md`'s marker, and what it asks is written as such a line (`prd-format.md` § Adapt-in menu).
-- **Requirement rows — only where the caller hands their ids** (`/create-prd` and `/update-prd` on a BRD slice: each `[BR#n]` it builds). Each is on the `Traces to:` line of a live story, one marked neither superseded nor withdrawn (`grep -nE '^[[:space:]]*Traces to:' <file>` prints the lines, one in a code block or a comment being none, and `grep -E '^[[:space:]]*Traces to:' <file> | grep -oE '\[BR#[0-9]+\]' | sort -u` the ids on them); or is named by its id under `## Assumptions & open questions`; or is among the ids the caller says its final report names, which it says on a `--lean` PRD alone. One that is none of these → MAJOR, naming the row. With no ids handed over nothing is checked.
+- **Requirement rows — only where the caller hands their ids** (`/create-prd` and `/update-prd` on a BRD slice: each `[BR#n]` it builds). Each is on the `Traces to:` line of a live story, one marked neither superseded nor withdrawn (`grep -nE '^[[:space:]]*Traces to:' '<file>'` prints the lines, one in a code block or a comment being none, and `grep -E '^[[:space:]]*Traces to:' '<file>' | grep -oE '\[BR#[0-9]+\]' | sort -u` the ids on them); or is named by its id under `## Assumptions & open questions`; or is among the ids the caller says its final report names, which it says on a `--lean` PRD alone. One that is none of these → MAJOR, naming the row. With no ids handed over nothing is checked.
 
 ## ARD — `ard.md` (`/create-ard`; format `ard-format.md`)
 
@@ -112,7 +112,7 @@ The threat model is not pasted anywhere either. It is checked because it can nam
   conventions). A heading line ending in ` — Superseded by …` or ` — Withdrawn …` in any other form
   than that section's two → MAJOR, naming the line.
 - **Open-questions header consistency:** the integer in `- **Open questions**: N` must equal the
-  count of `- [ ]` items in the file (`grep -cE '^[[:space:]]*- \[ \]' <file>`). Mismatch → MAJOR.
+  count of `- [ ]` items in the file (`grep -cE '^[[:space:]]*- \[ \]' '<file>'`). Mismatch → MAJOR.
 - **Per-criterion test coverage:** under each live `#### [ACxx]:` — one whose heading, and whose
   story's, carries neither marker — its live `**[TCxx]: <title> — <Category>:**`
   lines carry at least one `Happy path` and at least one `Negative / boundary` category
@@ -125,7 +125,7 @@ The threat model is not pasted anywhere either. It is checked because it can nam
 - Required headings per Epic file: `## Goal`, `## Business value`, `## Scope`, `### In scope`,
   `### Out of scope`, `## Acceptance criteria`, `## Independent Test`, `## Dependencies`, `## Covers`,
   `## Suggested stories`, `## References`.
-- Acceptance criteria are Given/When/Then bullets (`grep -nE '^- Given .*, when .*, then ' <file>`;
+- Acceptance criteria are Given/When/Then bullets (`grep -nE '^- Given .*, when .*, then ' '<file>'`;
   a `## Acceptance criteria` section with zero G/W/T bullets → MAJOR).
 - `[NEEDS CLARIFICATION]` count ≤ 3 per Epic (epic-writer cap; >3 → MAJOR).
 - `## Covers` references parent-PRD IDs in bracketed form — any series `prd-format.md` § Changing a

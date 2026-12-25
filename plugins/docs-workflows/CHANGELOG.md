@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.66.3] — 2026-12-25
+
+**A security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what the release is about and how to look in a repository for the names it concerns. None of it has been run live.
+
+### Security
+
+- **SECURITY: a page's name no longer runs as part of a command** in the style check of a documentation page, nor where `/document` lists the pages it changed. **Exposed:** whoever ran a command that checks or changes a page of a documentation repository somebody else can commit to: the style check in every release of this plugin, and in `dev-workflows` from 1.1.0 (10 May 2026); the list since 1.13.1 (8 October 2026). Since 1.62.0 (24 December 2026) both were told in words to quote such a name, while these lines still showed it bare. **What to do now:** update, and look for such names in the documentation repository.
+- **SECURITY: `/document` no longer runs what the name of your working repository's folder holds**, where a shell reads that name as more than a name. **Exposed:** whoever ran it from such a folder, since 1.33.0 (4 November 2026). Updating is all there is to do, unless you have such a folder: then read what its name holds, since it can have run with your rights.
+- Every other path in this plugin's commands stands in single quotes too. Those names were checked before.
+- **`/docs-profile` records no command that names a path of other than plain characters.** A profile's commands are run as they are recorded. It names the path in its summary instead. **What to do now:** read the commands in `.dev-workflows/docs-profile.yml` where somebody else can commit to that repository, and run the command again to have an older profile written by this rule.
+
 ## [1.66.2] — 2026-12-25
 
 Known defects, batch K9, with `workflows-core` 1.155.0; nothing breaks where one side lags. Not run live.

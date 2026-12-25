@@ -258,7 +258,7 @@ Every pattern is anchored `^…\Z` and ASCII, and each check is at least as stri
 ### 7.4 `classes`
 
 ```
-weakness-classes.py classes --specs <root> --repo <slug> [--repo <slug> …] [--component <id> …] [--origin <origin> …] [--prd-key <KEY>] [--today <YYYY-MM-DD>]
+weakness-classes.py classes --specs '<root>' --repo <slug> [--repo <slug> …] [--component <id> …] [--origin <origin> …] [--prd-key <KEY>] [--today <YYYY-MM-DD>]
 weakness-classes.py --selftest
 ```
 
@@ -317,7 +317,7 @@ Neither carries a `[SEC#n]`, so neither is ever a finding's line.
 ### 7.5 `across`
 
 ```
-weakness-classes.py across --specs <root> --ref <ref> [--today <YYYY-MM-DD>]
+weakness-classes.py across --specs '<root>' --ref <ref> [--today <YYYY-MM-DD>]
 ```
 
 `across` reports the CWEs that recur across registers: each whose class (§7.3) holds at least one judged-real finding in each of two or more of the registers at `<ref>` (§7.1). `--specs` is the top level of the specs repository's work tree, and `--ref` a ref there that names a commit and passes the check below. `--today` is as in `classes` (§7.4).

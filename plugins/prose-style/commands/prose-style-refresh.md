@@ -109,7 +109,7 @@ Multiple `sources` entries are read in order and merged; a later entry wins on c
 - **web** — fetch each URL with `WebFetch`, asking for every rule and example on the page, word for
   word. Where the result says that the page goes on, fetch it again with the `offset` it gives, until
   the page ends. A URL that fails is reported and skipped; it never aborts the run.
-- **git** — clone into a temporary directory, or `git -C <clone> pull --ff-only` if it
+- **git** — clone into a temporary directory, or `git -C '<clone>' pull --ff-only` if it
   is already there, then read from `path`. Never write into the source repository.
 - **local** — read the directory or file directly. Read-only; never modify the source.
 

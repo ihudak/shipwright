@@ -275,9 +275,9 @@ header, the one place Vale accepts the key (a key in any other case Vale ignores
 
 ```bash
 # The configuration sets StylesPath:
-(builtin cd '<vale_root>' >/dev/null && unset VALE_CONFIG_PATH && command vale --no-global --output=line <file1> <file2> ... 2>&1)
+(builtin cd '<vale_root>' >/dev/null && unset VALE_CONFIG_PATH && command vale --no-global --output=line '<file1>' '<file2>' ... 2>&1)
 # It sets none:
-(builtin cd '<vale_root>' >/dev/null && unset VALE_CONFIG_PATH && h=$(command mktemp -d) && { XDG_CONFIG_HOME="$h" command vale --output=line <file1> <file2> ... 2>&1; s=$?; command rm -r -- "$h"; exit $s; })
+(builtin cd '<vale_root>' >/dev/null && unset VALE_CONFIG_PATH && h=$(command mktemp -d) && { XDG_CONFIG_HOME="$h" command vale --output=line '<file1>' '<file2>' ... 2>&1; s=$?; command rm -r -- "$h"; exit $s; })
 ```
 
 Vale looks for its configuration in the directory it runs in and then in each directory above it,
@@ -299,7 +299,7 @@ and Vale runs wherever the session stands. For the
 same reason `mktemp`, `vale` and `rm` run as `command <name>` — an `rm -i` or `rm -I` alias would
 ask before removing the directory, be answered no from an empty standard input, and leave the
 directory behind — and `--` ends `rm`'s options. Where the session names a scratchpad directory that exists,
-the `mktemp -d` is written `command mktemp -d "<that directory>/dw-vale-XXXXXX"`, so the directory
+the `mktemp -d` is written `command mktemp -d '<that directory>/dw-vale-XXXXXX'`, so the directory
 lands there rather than in `/tmp`.
 
 **This is the one definition of the form this plugin runs Vale in** — `/prose-review-docs` step 5

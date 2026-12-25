@@ -52,7 +52,7 @@ Until that pull request merges, your specs checkout shows those files as modifie
 
 ### Session files that an encryption filter covers
 
-Where a filter such as one that encrypts covers the files a run keeps in your specs repository — feedback, cost, follow-ups, the implementation record — write it so that a failure shows: it exits with an error, and `git config filter.<name>.required true` is set in every clone. In a clone without the key, git then refuses the checkout. A filter that hides its failure, one that ends in `|| cat` for example, leaves the encrypted text in the file's place; the next run adds its entry to that text and pushes it, and the entries written before it are then only in the history. git-lfs is not affected: a run refuses the pointer git-lfs leaves.
+Where a filter such as one that encrypts covers the files a run keeps in your specs repository — feedback, cost, follow-ups, the implementation record — write it so that a failure shows: it exits with an error, and `git config 'filter.<name>.required' true` is set in every clone. In a clone without the key, git then refuses the checkout. A filter that hides its failure, one that ends in `|| cat` for example, leaves the encrypted text in the file's place; the next run adds its entry to that text and pushes it, and the entries written before it are then only in the history. git-lfs is not affected: a run refuses the pointer git-lfs leaves.
 
 ## `$REPOS_PATH`
 

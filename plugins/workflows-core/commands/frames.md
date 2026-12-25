@@ -353,13 +353,13 @@ would fire on an unchanged re-run). **Each read below is made by
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH"`, with `2>/dev/null` after it**
 (`${CLAUDE_PLUGIN_ROOT}/references/read-only-repos.md` §9): it runs no program the repository's
 configuration names, and none of git's own message is shown. The index is **absent** where
-`ls-tree --name-only "<default-ref>" -- "./<path>"` exits 0 and prints nothing, and otherwise
+`ls-tree --name-only "<default-ref>" -- './<path>'` exits 0 and prints nothing, and otherwise
 **differs** by the worktree test the consumer gate, `require-on-main`, makes: where
-`ls-files --others -- "./<path>"` prints nothing,
-`diff --quiet "<default-ref>" -- "./<path>"` exits 1, and where it prints the
-path `test -h "$SPECS_PATH/<path>"` exits 0 — a symbolic link, whatever it points at — or
-`hash-object -- "<path>"` prints other than
-`rev-parse --verify --quiet "<default-ref>:./<path>"` prints. **Any other exit of one of these reads
+`ls-files --others -- './<path>'` prints nothing,
+`diff --quiet "<default-ref>" -- './<path>'` exits 1, and where it prints the
+path `test -h "$SPECS_PATH"/'<path>'` exits 0 — a symbolic link, whatever it points at — or
+`hash-object -- '<path>'` prints other than
+`rev-parse --verify --quiet '<default-ref>:./<path>'` prints. **Any other exit of one of these reads
 is no answer**, 125 among them, as on a file a filter such as git-lfs covers: the index then counts as
 differing, so the handoff is offered, never skipped on a read that failed. `diff --quiet`
 alone cannot see an index that is untracked: it exits 0 for a path in neither the ref nor the

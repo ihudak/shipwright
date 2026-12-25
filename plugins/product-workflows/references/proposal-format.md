@@ -92,7 +92,7 @@ archive, and no second one stands beside it. Once an archive is written, ask whi
 same bytes, itself among them:
 
 ```bash
-find "<folder>/revisions" -type f -name '*.md' -exec cmp -s "<the archive just written>" {} \; -print
+find '<folder>/revisions' -type f -name '*.md' -exec cmp -s '<the archive just written>' {} \; -print
 ```
 
 Where that prints another, remove the one just written, and `revision_of:` names the other.
@@ -137,8 +137,8 @@ the second of these prints, on any of its lines, the id the first prints; where 
 `proposal.md`, the first option already stands for it:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "./<path>/revisions/<name>" 2>/dev/null
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree "<commit>" -- "./<path>/proposal.md" "./<path>/revisions/" 2>/dev/null
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- './<path>/revisions/<name>' 2>/dev/null
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree "<commit>" -- './<path>/proposal.md' './<path>/revisions/' 2>/dev/null
 ```
 
 `<path>` is the folder's, relative to `$SPECS_PATH`, and `<commit>` what `check` was given as `--ref`.
@@ -171,7 +171,7 @@ git tree: each file this prints that is not among this run's archives. No later 
 and a person may delete it.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<path>/revisions/" 2>/dev/null
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- './<path>/revisions/' 2>/dev/null
 ```
 
 **A brief goes with the proposal that has its `date` and its `revision_of:`.** So where the anchor is a

@@ -289,6 +289,11 @@ Found while the findings that waited for questions 14, 18 and 19 were fixed (`pr
 
 - **LINKS-REST — a few places of the same kind, with a small effect, are left.** Owner: the maintainers of the shared scripts. Details with the maintainer. They are closed in the next releases. Priority: Minor.
 
+## From the search for names in shell lines (2026-12-25) — any machine
+
+- **NAMES-REST — a few places where a name somebody else chose goes into a command, with a small effect, are left.** Owner: the maintainers of the shared texts. Details with the maintainer. They are closed in the next releases. Priority: Minor.
+- **PRINTED-COMMAND-END — in a few messages a comma or a word follows a printed command directly.** Owner: `dev-workflows` (`commands/conformance.md`, its first stop on a missing branch), `security-workflows` (`commands/scan.md`, two messages), `workflows-core` (`references/addressing.md` §5, `references/architecture-chapters.md` §1). A comma copied along names another ref or file, and git then says that there is none. **What would fix it:** each such command on a line of its own, beneath the message. Priority: Nit.
+
 ## Accepted — known, not to fix
 
 - **GIT-FETCH-CONFIG — a fetch, a pull, a push or a write the family means to make runs what the repository's own configuration names for it.** Owner: every plugin that fetches, pulls, pushes or writes. **Not fixed, by the maintainer's decision of 2026-12-24**: left as ordinary git, and said in the documentation (the repository's `README.md`, *Repositories that came with their `.git` folder*, and `workflows-core`'s environment page, under `$REPOS_PATH`). GIT-READ-CONFIG's fix covers reads alone.

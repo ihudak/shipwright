@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.7] — 2026-12-25
+
+**A security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what the release is about and how to look in a repository for the names it concerns. None of it has been run live.
+
+### Security
+
+- **SECURITY: `/scan` shows the repository's path, and every path in the specs repository, in single quotes.** **Exposed:** whoever scanned a repository in a folder whose name holds a command, since 0.1.0 (17 October 2026); a clone does not get such a name by itself. Since 0.14.2 the command was told so in words, while its lines still showed the path bare. Updating is all there is to do, unless you have such a folder: then what stands in its name can have run with your rights, so read it.
+
+### Fixed
+
+- `/scan` works on a repository whose path holds a space.
+
 ## [0.15.6] — 2026-12-25
 
 **A security release: update all five plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.154.0 says in its changelog what the release is about and how to look for links in a repository. None of it has been run live.
