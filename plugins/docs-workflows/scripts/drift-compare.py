@@ -540,9 +540,10 @@ empties, so git() puts it there before each call, and --selftest its own setting
 
 BL's git is git-read.py's inert read of the repository, built once a run for each: it runs no program the repository's
 configuration names, reaches no remote and asks a person nothing, and an object a partial clone lacks is a failed call.
-It drops every other GIT_ variable of the environment. The one status this program needs, of a page and of the backlog,
-is git-read.py's changes(), over the same read; what git-read.py cannot read is a call that failed. A call added here goes
-through git(), and what it answers otherwise than a plain git is in git-read.py's docstring.
+Of the environment's other GIT_ variables it keeps those that give git its settings, BL.GIT_KEPT, and drops the rest.
+The one status this program needs, of a page and of the backlog, is git-read.py's changes(), over the same read; what
+git-read.py cannot read is a call that failed. A call added here goes through git(), and what it answers otherwise than
+a plain git is in git-read.py's docstring.
 
 SAYS is the one table from a word to its sentence, OVER from a cap to what too-large's says of it, DRAFTS_CURE from a
 reason to what drafts-unread's and drafts-outside's say to do, and REFUSED from a word of copies' to what the report says
@@ -569,7 +570,8 @@ import sys
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+            _words = _words.read().split(b"\0")  # Python 3.9 has no orig_argv: all but the first word are its own there
+        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words[-len(getattr(sys, "orig_argv", _words[1:])):-1])
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
@@ -2804,7 +2806,7 @@ OID_A, OID_B = "a" * 40, "b" * 40
 def _alone(folder):
     """An environment in which a fixture's git asks nothing, shows no window, and reads no configuration and no credential
     helper of the machine's: `folder` is its HOME, which holds its git configuration, and it finds no repository above
-    that. The program's git drops every GIT_ variable of the environment, so those settings stand in BL._ENV."""
+    that. Those settings stand in BL._ENV, which wins over what the program's git keeps of the environment, BL.GIT_KEPT."""
     names = "HOME", "XDG_CONFIG_HOME", "DISPLAY", "WAYLAND_DISPLAY", "SSH_ASKPASS"
     saved, own = {name: os.environ.pop(name, None) for name in names}, dict(BL._ENV)
     os.environ["HOME"] = os.environ["XDG_CONFIG_HOME"] = folder

@@ -193,6 +193,7 @@ per repository — or, where a repository has more than 30 claims to answer, one
 
 ## What it needs
 
+- **A session with a large context window, about 1M tokens.** The run does not fit one of 200K. [Getting started](../getting-started.md#before-you-start) says how to keep a long run in one piece.
 - **`<KEY>`** — mandatory, unless an `@<path>` address names the folder; absent with no such address, or malformed, stops the run with `PRD_GROUND_NEEDS_KEY`.
 - **A folder for it in this checkout.** A key that resolves to none stops the run with `PRD_GROUND_NOT_FOUND`. The run looks on the specs repository's branches first and says where it found the folder; where it found none, the stop names the command that creates each kind of folder.
 - **Not a root, and not an Epic folder.** `PRD_GROUND_ROOT_LEVEL` and `PRD_GROUND_EPIC_LEVEL`, per

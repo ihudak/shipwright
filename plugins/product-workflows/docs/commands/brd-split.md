@@ -285,6 +285,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
 
 ## What it needs
 
+- **A session with a large context window, about 1M tokens.** The run does not fit one of 200K. [Getting started](../getting-started.md#before-you-start) says how to keep a long run in one piece.
 - **`<BRD-KEY>`** — mandatory, unless an `@<path>` address names the folder; absent with no such address, or malformed, stops the run with `BRD_SPLIT_NEEDS_KEY`.
 - **`<instruction>`, on a root that still has a row to place.** A root is never ground, so it has no
   findings to cluster candidate slices from; an absent instruction on a `split_mode: full` run whose

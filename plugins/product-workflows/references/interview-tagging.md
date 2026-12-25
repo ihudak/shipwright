@@ -232,7 +232,7 @@ questions are typically the tedious ones, and the rule exists to resist exactly 
 leave them. A round with an outstanding `[C]` stays open until that answer comes back through the
 package, or until `commands/brd-reconcile.md`'s contract mode records an answer the customer already gave in a contract document (`references/decision-register-format.md` §10), or until its question stops applying — the record it put again withdrawn, or every
 requirement defect it carries withdrawn with its requirement while it asks about no other requirement and has no record of its own —
-no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer, or nothing left to accept of the rejection it asks about (`references/decision-register-format.md` §9) — or until, before any package has carried it, a
+no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer, or nothing left to accept of the rejection or the deferral it asks about (`references/decision-register-format.md` §9) — or until, before any package has carried it, a
 delivery-team answer shows it was the delivery team's to decide all along and it is re-tagged `[V]`
 under §3, after which it closes as a `[V]`; and the customer's turnaround is not a reason to declare
 the round finished around them.

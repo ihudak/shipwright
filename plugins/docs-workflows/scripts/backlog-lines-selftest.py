@@ -11215,6 +11215,72 @@ def case_git_called_one_way(tmp):
         _eq(len(calls), len(want), name + ": %s" % calls)
 
 
+def case_settings_by_environment(tmp):
+    """A repository another user owns, which git reads only where safe.directory names it: a safe.directory given in the
+    environment, as a container or a CI runner gives it, reaches the git of this script and of drift-compare.py, whose
+    git is this script's; one never given leaves git refusing. And a GIT_DIR, a GIT_WORK_TREE or a
+    GIT_CONFIG_PARAMETERS beside it still reaches neither."""
+    import shutil
+    top = _repo(tmp, _units(("U-1", "missing")))
+    other = _repo(tmp, _units(("U-1", "drafted")), "other")
+    config, bare = os.path.join(tmp, "settings"), os.path.join(tmp, "bin")
+    with open(config, "w", encoding="utf-8") as fh:
+        fh.write("[safe]\n\tdirectory = *\n")
+    os.mkdir(bare)
+    git = os.path.join(bare, "git")
+    with open(git, "w", encoding="utf-8") as fh:
+        fh.write("#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1 exec '%s' \"$@\"\n" % shutil.which("git"))
+    os.chmod(git, 0o755)
+    count = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONFIG_VALUE_0": "*"}
+    system = {"GIT_CONFIG_SYSTEM": config}
+    path = os.environ["PATH"]
+
+    def under(given, call):
+        os.environ.update(given, PATH=bare + os.pathsep + path)
+        try:
+            return call()
+        finally:
+            os.environ["PATH"] = path
+            for name in given:
+                del os.environ[name]
+
+    def drift():
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "drift-compare.py"), "pages", "--repo", top],
+                           stdin=subprocess.DEVNULL, capture_output=True)
+        return r.returncode, r.stderr.decode("utf-8", "replace")
+    if under({}, lambda: _moved(top, "U-1"))[0] == 0:
+        print("     (this git reads a repository another user owns: safe.directory is not checked)")
+        return
+    _refused(*under({}, lambda: _moved(top, "U-1")), WHY_NOT_TOP)
+    want = _moved(top, "U-1")
+    _eq(want[0], 0, "moved in a repository of one's own")
+    stray = {"GIT_DIR": os.path.join(other, ".git"), "GIT_WORK_TREE": other, "GIT_CONFIG_PARAMETERS": "no setting at all"}
+    for given in (count, {"GIT_CONFIG_GLOBAL": config}, system, dict(count, **stray)):
+        _eq(under(given, lambda: _moved(top, "U-1")), want, "moved under %s" % sorted(given))
+        _eq(under(given, drift), (0, ""), "drift-compare.py under %s" % sorted(given))
+    # a system configuration no git could read, which GIT_CONFIG_NOSYSTEM has it pass over
+    with open(config, "w", encoding="utf-8") as fh:
+        fh.write("[broken\n")
+    _eq(under(dict(system, GIT_CONFIG_NOSYSTEM="1", **count), lambda: _moved(top, "U-1")), want, "moved under GIT_CONFIG_NOSYSTEM")
+
+
+def case_top_typed_in_another_case(tmp):
+    """One folder under two names that no realpath makes one, as a file system that ignores case takes a path typed in
+    another: moved, with --records too, and export take the one git does not name, and refuse a folder below it."""
+    top, typed = _repo(tmp, _units(("U-1", "missing"))), os.path.join(tmp, "typed")
+    os.symlink(top, typed)
+    oid, real = _fx(top, "rev-parse", "HEAD").strip(), os.path.realpath
+    want = _moved(top, "U-1", records=True)
+    _eq((want[0], want[2]), (0, ""), "moved --records")
+    _, out, man = _xdir(tmp)
+
+    def run():
+        _eq(_moved(typed, "U-1", records=True), want, "moved --records, --repo typed so")
+        _eq(_export_ok(typed, oid, out, man, "--whole")[0]["files"], 1, "export")
+        _refused(*_moved(os.path.join(typed, BACKLOG_DIR), "U-1"), WHY_NOT_TOP)
+    _with("realpath", lambda path, **kw: path if os.fspath(path).startswith(typed) else real(path, **kw), run, os.path)
+
+
 def case_moved_records_worktree_states(tmp):
     """Each state a worktree can hold a record in is read as a plain git status, which runs the filter, reads it: the
     record named or not. Only one is unknown that a filter covers, that something wrote since git last looked at it, and
@@ -14915,7 +14981,9 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
          case_moved_records_worktree_merged_uncounted, case_moved_records_worktree_unreadable,
          case_moved_records_main_listed_by_git_dir,
          case_moved_records_worktree_states, case_moved_records_configuration_in_budget,
-         case_moved_refs_git_cannot_read, case_git_called_one_way, case_git_runs_no_program, case_edit_filtered_backlog,
+         case_moved_refs_git_cannot_read, case_git_called_one_way, case_git_runs_no_program, case_settings_by_environment,
+         case_top_typed_in_another_case,
+         case_edit_filtered_backlog,
          case_moved_records_caps_pinned, case_moved_records_base_and_refs, case_moved_records_ahead_false,
          case_moved_records_merged_ref_left_out, case_moved_records_unkept_ref_seen, case_moved_records_any_object,
          case_moved_records_one_ls_tree_per_ref, case_moved_records_unreadable_base, case_moved_records_bad_args,
@@ -14947,14 +15015,17 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unpro
 
 
 def run_cases():
-    # The script's own git drops every GIT_ variable, so the user's global git configuration is kept from it by
-    # pointing HOME and XDG_CONFIG_HOME at each case's empty directory; the fixtures' git sets GIT_CONFIG_NOSYSTEM too.
+    # The user's global git configuration is kept from the script's own git by pointing HOME and XDG_CONFIG_HOME at each
+    # case's empty directory, and the GIT_ variables it keeps, _git_env's GIT_KEPT, by taking every one out of the
+    # environment; the fixtures' git sets GIT_CONFIG_NOSYSTEM too.
     # Each case runs with _clock a _VirtualClock nothing advances, so moved's budgets -- the one reader of _clock -- are
     # reached only by a budget of 0, a deadline a case sets past, or a clock a case installs and advances itself, never
     # by the machine's speed; a case that times a budget installs its own clock (case_moved_records_budget_counted).
-    saved = {k: os.environ.get(k) for k in ("HOME", "XDG_CONFIG_HOME")}
+    saved = {k: os.environ.get(k) for k in ["HOME", "XDG_CONFIG_HOME"] + [k for k in os.environ if k.startswith("GIT_")]}
     failed = []
     try:
+        for k in saved:
+            os.environ.pop(k, None)
         for fn in CASES:
             name = fn.__name__[len("case_"):]
             with tempfile.TemporaryDirectory() as tmp:

@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.68.2] — 2026-12-25
+
+**Small fixes; most people will see no difference.** The scripts were run, a session was not.
+
+### Fixed
+
+- **On a Mac, `/document` and `/release-notes` leave the specs repository out of the code search** also where its path is typed in another case. Until now its commits could be counted as code.
+- The backlog commands, and `/document` on an Antora site, read a repository that git trusts only through settings in the environment, as in some containers.
+- `/docs-profile` and `/docs-brand` name a branch git can make where a branch `docs` exists.
+- A command in a message stands on a line of its own, so that you copy no comma with it. The lines about the state of the specifications repository do not do so yet.
+- On Python 3.9 too, a path with a letter such as `é` is read rightly where the system's language setting is not UTF-8.
+
+### Documentation
+
+- The pages of `/docs-audit`, `/docs-init` and `/release-notes` now say, as those of the other long commands do, that they need a session with a window of about 1M tokens. *Getting started* says how to keep a long run in one piece, `claude --autocompact 1M`, since Claude Code otherwise compacts at about 400K, and what a compaction leaves.
+
 ## [1.68.1] — 2026-12-25
 
 ### Changed

@@ -83,7 +83,8 @@ import sys
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+            _words = _words.read().split(b"\0")  # Python 3.9 has no orig_argv: all but the first word are its own there
+        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words[-len(getattr(sys, "orig_argv", _words[1:])):-1])
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
@@ -1516,6 +1517,35 @@ def case_docs_excluded_too(tmp):
         assert docs["clones"] == [] and docs["docs_only"] == [], (excludes, docs)
 
 
+def case_a_path_typed_in_another_case(tmp):
+    """One folder under two names that no realpath makes one, as a file system that ignores case takes a path typed in
+    another: an --exclude, a --docs-root and a second --repo are the clone git names, whichever of the two is typed."""
+    specs, app = _repo(tmp, "specs"), _repo(tmp, "app")
+    _commit(specs, "[ACME-7] the plan")
+    code = _commit(app, "[ACME-7] code", "src/a.py")
+    page = _commit(app, "[ACME-7] page", "docs/a.md")
+    other, whole = os.path.join(tmp, "typed-"), os.path.realpath
+    for clone in (specs, app):
+        os.symlink(clone, other + os.path.basename(clone))
+    os.path.realpath = lambda path, **kw: path if path.startswith(other) else whole(path, **kw)
+    scan = ["scan", "--key", "ACME-7", "--scope", "head", "--no-github"]
+    try:
+        for typed, listed in ((other, os.path.join(tmp, "")), (os.path.join(tmp, ""), other)):
+            rc, out, err = _main(scan + ["--repo", listed + "app", "--repo", typed + "app", "--repo", listed + "specs",
+                                         "--exclude", typed + "specs", "--docs-root", typed + "app", "--docs-content", "docs"])
+            assert rc == 0, err
+            doc = json.loads(out)
+            assert doc["excluded"] == ["specs"] and [r["path"] for r in doc["repos"]] == [listed + "app"], (typed, doc)
+            assert doc["docs"]["clones"] == [listed + "app"], (typed, doc["docs"])
+            assert [c["sha"] for c in doc["commits"]] == [code], (typed, doc["commits"])
+            assert [d["sha"] for d in doc["docs"]["docs_only"]] == [page], (typed, doc["docs"])
+        rc, out, err = _main(["docs-check", "--docs-root", app, "--docs-content", "docs", "--exclude", other + "app",
+                              "--base", code])
+        assert rc == 0 and json.loads(out)["docs"]["reason"] == "--exclude names it too", (out, err)
+    finally:
+        os.path.realpath = whole
+
+
 def case_docs_navigation_at_any_depth(tmp):
     r = _repo(tmp, "mono")
     _commit(r, "base", ("src/app.py", "website/docs/a.md", "website/mkdocs.yml"))
@@ -2527,10 +2557,19 @@ def _top_of(folder, what):
         what, folder, "git cannot read %s" % lost if lost else _reason(rc, err)))
 
 
+def _same_folder(a, b):
+    """Whether two paths name one folder, however each spells it: in another case, on a file system that takes both for
+    one. False where either is gone."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
 def _own_top(path):
     """(top, slug) where `path` is a repository's own top level, its slug that of its origin or None; else None."""
     top = _top_of(path, "the --exclude")
-    if top is None or os.path.realpath(top) != os.path.realpath(path):
+    if top is None or not _same_folder(top, path):
         return None
     return os.path.realpath(top), remote_slug(top)
 
@@ -2617,13 +2656,13 @@ def discover(keys, clones, scope, probe=False, github=True, excludes=(), owners_
             leave_out(docs["top"])  # left out whole, exactly as an --exclude of its top level
     if excluded_paths:
         clones = [c for c in clones
-                  if os.path.realpath(c) not in excluded_paths and (remote_slug(c) or "").lower() not in lowered]
+                  if not any(_same_folder(c, top) for top in excluded_paths) and (remote_slug(c) or "").lower() not in lowered]
     ruled = set()
     if docs is not None and docs["rule"] in ("paths", "whole"):
         # every clone of the documentation-holding repository, by its path or by its origin's slug: read under the
         # path rule where it is "paths", and with none -- as any other clone -- where it is "whole"
         docs["clones"] = [c for c in clones
-                          if os.path.realpath(c) == docs["top"]
+                          if _same_folder(c, docs["top"])
                           or (docs_slug and (remote_slug(c) or "").lower() == docs_slug)]
         if pathspecs:
             ruled = set(docs["clones"])
@@ -2760,7 +2799,7 @@ def main(argv):
             if not os.path.isdir(repo):
                 raise Unrunnable("--repo %s is not a directory" % repo)
             path = os.path.realpath(repo)
-            if path not in clones:
+            if not any(_same_folder(path, one) for one in clones):
                 clones.append(path)
         for flag, paths in (("--exclude", args.exclude), ("--owner-of", args.owner_of)):
             for path in paths:

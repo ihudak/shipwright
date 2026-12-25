@@ -27,6 +27,8 @@ Type it as `/dev-workflows:fix`. The first token left after the flags is read as
 
 ## How it runs
 
+**A session with a large context window, about 1M tokens.** The run does not fit one of 200K. [Getting started](../getting-started.md#your-first-implement) says how to keep a long run in one piece.
+
 ```mermaid
 flowchart TD
     p0["Phase 0 — Start: run flags, session-model gate, working directory, arguments, ticket, address, delivered unit"] --> p0s{"Stop?"}

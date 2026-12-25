@@ -36,7 +36,9 @@ from git. So each script in a plugin's scripts/ or references/ folder that opens
 anything else: under such a codec it starts itself again
 under -X utf8, with the bytes its arguments came in. Decoding sys.argv again would not do: open() encodes a path by the
 same codec. Nor would sys.orig_argv, which some codecs (GBK, Big5, EUC-JP, EUC-KR) cannot turn back into the bytes;
-/proc/self/cmdline holds them. Where there is no /proc, as on macOS, the codec is UTF-8 whatever the locale. An explicit -X utf8=0 is kept.
+/proc/self/cmdline holds them. orig_argv only says how many of its words are Python's, since a program that starts Python for
+another, ld.so say, can stand before them. Python 3.9 has none, and there every word but the first is taken: started so, under
+a codec that is not UTF-8, a script stops on 3.9 with Python's own error. Where there is no /proc, as on macOS, the codec is UTF-8 whatever the locale. An explicit -X utf8=0 is kept.
 
 One program stands in many texts: the path test of workflows-core's read-only-repos section 10, which each command carries at
 its own call. So each quoted program that prints `stopped at %r`, or resolves its first argument by that program's own
@@ -89,10 +91,15 @@ START = '''\
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\\0")[-len(sys.orig_argv):-1])
+            _words = _words.read().split(b"\\0")  # Python 3.9 has no orig_argv: all but the first word are its own there
+        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words[-len(getattr(sys, "orig_argv", _words[1:])):-1])
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 '''
+# A script whose session has not taken START's form for Python 3.9 yet, and what it holds till then. Drop it once it has.
+BEFORE = {os.path.join("plugins", "workflows-core", "scripts", "specs-git.py"): START[:START.index("            _words =")] + """\
+            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\\0")[-len(sys.orig_argv):-1])
+""" + START[START.index("    except"):]}
 
 
 def programs(text):
@@ -171,7 +178,8 @@ def scripts(root):
                     with open(path, encoding="utf-8") as fh:
                         text = fh.read()
                     if text.startswith("#!") or re.search(r"""(?m)^if __name__\s*==\s*["']__main__["']""", text):
-                        yield os.path.relpath(path, root), _start(text)
+                        own = os.path.relpath(path, root)
+                        yield own, _start(text.replace(BEFORE[own], START) if own in BEFORE else text)
 
 
 def _start(text):
@@ -435,6 +443,10 @@ def selftest():
                 ("no os", "import sys\n\n" + START + main, "imports os or sys only after the start in UTF-8 mode"),
                 ("more imports after", "import os\nimport sys\n\n" + START + "\nimport json\n" + main, None)):
             expect("a script, " + name, _start(text), want)
+        for own, text in BEFORE.items():
+            for name, held, want in ((own, text, None), (own, START, None), ("plugins/a/scripts/x.py", text, "holds the start in UTF-8 mode nowhere")):
+                put(name.replace(os.sep, "/"), ("import os\nimport sys\n\n" + held + main).encode())
+                expect("the start of before, in %s" % name, dict(scripts(tmp))[name], want)
         started(put, tmp, expect)
     print("check-inline-python selftest: %s" % ("FAIL (%d)" % failed if failed else "PASS (%d rows)" % (len(ROWS) + len(PATHS))))
     return 1 if failed else 0
@@ -444,13 +456,16 @@ def started(put, tmp, expect):
     """START at work: under a codec that is not UTF-8 a script reads each argument, a path to open among them, as the text its
     bytes are in UTF-8, keeps an empty one, its flags, its stdin and its exit code, and is started again once; under -X utf8=0
     it runs as it is. In each locale this machine has whose codec Python does not read as UTF-8, one of each codec, and
-    under C with Python's own way out of it switched off, which every machine has."""
-    put("s/x.py", ("import os\nimport sys\n\n" + START + r"""
+    under C with Python's own way out of it switched off, which every machine has. And the same without sys.orig_argv, as on
+    Python 3.9."""
+    body = START + r"""
 raw = lambda text: text.encode("utf-8", "surrogateescape").decode("latin-1")
 held = raw(open(sys.argv[1], encoding="utf-8").read()) if os.path.exists(sys.argv[1]) else "no file"
 os.write(1, ascii([[raw(a) for a in sys.argv[1:]], held, raw(sys.stdin.read()), sys.flags.utf8_mode, sys.flags.isolated]).encode())
 sys.exit(7)
-""").encode())
+"""
+    put("s/x.py", ("import os\nimport sys\n\n" + body).encode())
+    put("s/old.py", ("import os\nimport sys\n\nif hasattr(sys, 'orig_argv'):\n    del sys.orig_argv\n\n" + body).encode())
     name = "caf\u00e9 \u041f\u0440\u0438 \u4e2d.txt"
     put("s/" + name, name.encode())
     env = {k: v for k, v in os.environ.items() if not k.startswith(("LC_", "LANG", "PYTHON"))}
@@ -469,14 +484,14 @@ sys.exit(7)
     raw = lambda text: text.encode().decode("latin-1")
     want = lambda isolated: (7, ascii([[raw(path), "", raw(name)], raw(name), raw(name), 1, isolated]).encode())
     for codec, loc in sorted(legs.items()):
-        for flags in ([], ["-I"], ["-X", "utf8=0"]):
-            r = subprocess.run([sys.executable, *flags, os.path.join(tmp, "s", "x.py"), path, "", name], input=name.encode(),
+        for flags, script in (([], "x.py"), (["-I"], "x.py"), (["-X", "utf8=0"], "x.py"), ([], "old.py"), (["-I", "-B"], "old.py")):
+            r = subprocess.run([sys.executable, *flags, os.path.join(tmp, "s", script), path, "", name], input=name.encode(),
                                env=dict(env, LC_ALL=loc), capture_output=True, timeout=60)
             got = (r.returncode, r.stdout)
             if flags[-1:] == ["utf8=0"]:
                 expect("under %s (%s), -X utf8=0 kept" % (loc, codec), got != want(0), True)
             else:
-                expect("under %s (%s), started with %s" % (loc, codec, flags), got, want(1 if flags else 0))
+                expect("%s under %s (%s), started with %s" % (script, loc, codec, flags), got, want(1 if flags else 0))
     print("check-inline-python selftest: START was run under %s" % (", ".join("%s (%s)" % (legs[c], c) for c in sorted(legs)) or
                                                                     "no codec but UTF-8, which is all this machine has"))
 

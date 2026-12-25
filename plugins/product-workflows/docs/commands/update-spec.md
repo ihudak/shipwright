@@ -53,6 +53,7 @@ Five subagents can be dispatched, under the same rules as in [`/specify`](specif
 
 ## What it needs
 
+- **A session with a large context window, about 1M tokens.** The run does not fit one of 200K. [Getting started](../getting-started.md#before-you-start) says how to keep a long run in one piece.
 - **`<ADDRESS>`** — mandatory; absent stops the run with `UPDATE_SPEC_NEEDS_KEY`, and an address that resolves no folder with `UPDATE_SPEC_NOT_FOUND`.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH` and offers to enter a path or cancel.
 - **A specs checkout not behind for the folder** — once the address resolves and the specs-repo preflight has run, the run checks the branch the specs checkout stands on, before the base below is gated. Where it is a plugin branch the default branch has moved past under the address's top-level folder in `specifications/` — the PRD folder, or the `BRD-` folder above a slice — a document there added, changed or removed since that branch was cut, session files aside, the run stops, naming the paths and what to do — switch the specs checkout to its default branch and re-run. An open branch holding a change to the specification is the base gate's to stop on, below.

@@ -473,7 +473,8 @@ def _ask_origin(host, root, default, wanted=None, named=lambda name: False):
     """What origin's branches hold now, brought into this clone: heads, every branch origin has ({name: commit});
     unfetched, those a caller reads that this clone still lacks -- of <default> and the names <wanted> takes, every one
     where None; and kept, whether each of those stands at its commit on a remote-tracking ref here, so that a later read
-    of this clone's refs alone sees what origin named. None where origin does not answer. Two calls: the ls-remote, and, only where one of them names a
+    of this clone's refs alone sees what origin named; and whole, the same of every branch origin has, whoever reads it, and
+    never in a partial clone, where only what a caller read was brought. None where origin does not answer. Two calls: the ls-remote, and, only where one of them names a
     commit this clone lacks or <default> has moved, one fetch of those, capped at ASK_FETCH_CAP in all; so a clone that
     is up to date pays for one connection, as the fetch of <default> alone did. <default> is written to its
     remote-tracking ref by name, as resolve_default writes it, whatever the clone's refspecs say, and so is each that
@@ -521,8 +522,9 @@ def _ask_origin(host, root, default, wanted=None, named=lambda name: False):
         _ask_bring(sb, root, theirs, [o for n, o in read.items() if n != default and n not in want], until)
     at = sb.text(sb.git(root, "for-each-ref", "--format=%(objectname) %(refname)", "refs/remotes/origin", check=False))
     held = {ref: oid for oid, _, ref in (line.partition(" ") for line in at.split("\n"))}
-    return types.SimpleNamespace(heads=heads, unfetched=sorted(want), kept=not want and all(
-        held.get("refs/remotes/origin/" + n) == o for n, o in read.items()))
+    here = {n for n, o in heads.items() if held.get("refs/remotes/origin/" + n) == o}
+    return types.SimpleNamespace(heads=heads, unfetched=sorted(want), kept=not want and here.issuperset(read),
+                                 whole=len(here) == len(heads) and not sb.partial(root))
 
 
 def _ask_bring(sb, root, default, tips, until):
@@ -1422,7 +1424,7 @@ def _worktrees(ctx):
     (phase-handoff §3.3's *Another worktree that holds <default>*): [(folder, ref, prunable)] for each record but this
     checkout's, in git's order -- folder its worktree line's, ref its branch line's (None where it carries none: a
     detached HEAD, a bare repository), prunable whether it carries a prunable line. A record is this checkout's where
-    its folder is, by realpath, the one rev-parse --show-toplevel prints. [] where either read fails: the stop then
+    its folder is, by sb.same_folder, the one rev-parse --show-toplevel prints. [] where either read fails: the stop then
     names its switch alone, and git's refusal names the worktree."""
     if "worktrees" not in ctx.__dict__:
         sb, out = ctx.sb, []
@@ -1433,7 +1435,7 @@ def _worktrees(ctx):
                 fields = []
             top = sb.git(ctx.root, "rev-parse", "--show-toplevel", check=False)
         if fields and top.returncode == 0:
-            here, cur = os.path.realpath(sb.text(top)), None
+            here, cur = sb.text(top), None
             for field in fields:
                 if field.startswith("worktree "):
                     cur = [field[len("worktree "):], None, False]
@@ -1442,7 +1444,7 @@ def _worktrees(ctx):
                     cur[1] = field[len("branch "):]
                 elif cur is not None and (field == "prunable" or field.startswith("prunable ")):
                     cur[2] = True
-            out = [tuple(w) for w in out if os.path.realpath(w[0]) != here]
+            out = [tuple(w) for w in out if not sb.same_folder(w[0], here)]
         ctx.worktrees = out
     return ctx.worktrees
 
@@ -2992,6 +2994,27 @@ def _locate(ctx, out):
     return out
 
 
+def _asked_before(host, root, rec):
+    """What the run's ask-origin was told, in _ask_origin's form, for a locate of the same run that creates what it does
+    not find: heads, origin's branches as this clone's refs hold them, less those that call found gone. None, so that
+    origin is asked, where the run made no such call or it had no answer, or where a branch origin named did not stand on
+    a ref here at its commit (the record's origin_whole), as one outside the plugin's prefixes that nothing has fetched
+    does not, nor any in a clone narrowed to one branch: locate reads every branch, and ask-origin brings the plugin's."""
+    if not rec or not rec.get("origin_whole"):
+        return None
+    sb, gone = host.sb, set(rec.get("origin_gone") or ())
+    r = sb.git(root, "for-each-ref", "--format=%(objectname) %(symref) %(refname)", "refs/remotes/origin", check=False)
+    if r.returncode != 0:
+        return None
+    other, heads, at = _maps_other(sb, root), {}, "refs/remotes/origin/"
+    for line in r.stdout.decode("utf-8", "surrogateescape").split("\n"):
+        oid, _, rest = line.partition(" ")
+        symbolic, _, ref = rest.partition(" ")
+        if ref.startswith(at) and not symbolic and ref not in gone and not other(ref):
+            heads[ref[len(at):]] = oid
+    return types.SimpleNamespace(heads=heads, unfetched=[], kept=True, whole=True)
+
+
 def locate(host, root, command, key, kind=None, fetch=True, started=None, misrooted_notice=None, path=None,
            create=False):
     """workflows-core:addressing §3's *A not-found stop looks on the refs first*, for the not-found stop of <command> on
@@ -3002,7 +3025,8 @@ def locate(host, root, command, key, kind=None, fetch=True, started=None, misroo
     everything and found nothing unprinted (_loc_none). A <path> a symbolic link stands on in this checkout is looked for
     nowhere, and origin is not asked (loc.link): what a commit holds there, restored, is that link again, and a run that
     creates what it does not find would write where the link points. Otherwise origin is asked first which branches it has, and
-    what this clone lacks of them is fetched (_ask_origin) -- not with <fetch> false, with no origin, on a read-only mount, or under misrooted from any
+    what this clone lacks of them is fetched (_ask_origin) -- with <create>, what the run's own ask-origin was told stands,
+    where this clone's refs hold all of it (_asked_before), and nothing is asked a second time -- not with <fetch> false, with no origin, on a read-only mount, or under misrooted from any
     source (_misrooted: the record <started> names, <misrooted_notice>, or that record's Environment: line) -- and that
     fetch is all it writes; then every read runs with GIT_NO_LAZY_FETCH=1 (_locate), and none ends the call: a read that
     fails is reported in what it prints (_locate's unread refs, _loc_move's lines), and a git failure no read names,
@@ -3037,7 +3061,9 @@ def locate(host, root, command, key, kind=None, fetch=True, started=None, misroo
     if d["default"] is None:
         raise host.not_run("no default branch is known here: origin/HEAD, main and master name none, and no other branch "
                            "stands in for it; this run's start, or the next one's, says what to do about it")
-    asked = _ask_origin(host, root, d["default"]) if want and d["remote"] == "origin" else None
+    asked = None
+    if want and d["remote"] == "origin":
+        asked = (_asked_before(host, root, rec) if create else None) or _ask_origin(host, root, d["default"])
     out["fetched"] = asked is not None and not asked.unfetched
     head = host.head_branch(root)
     ctx = types.SimpleNamespace(
@@ -3077,7 +3103,8 @@ def ask_origin(host, root, command, prefixes, started=None, misrooted_notice=Non
     clone's refspecs bring, so that the scan sees it. Returns {gone, print}: gone, the full refs the scan leaves out --
     the remote-tracking ref of a branch origin has no longer, and this clone's own branch of that name where that ref
     holds all of it -- [] where origin did not say. The run's record keeps the same of every prefix, and of none, as its
-    origin_gone, null where origin did not say (specs_git_state.py). print, loc.scan.unasked where it was not asked or did not answer,
+    origin_gone, null where origin did not say, and as its origin_whole whether this clone's refs hold every branch origin
+    named (specs_git_state.py), which spares a locate --create of the run its own asking (_asked_before). print, loc.scan.unasked where it was not asked or did not answer,
     loc.scan.unfetched where it has a branch of <prefixes> this clone could not fetch. Nothing is asked, and nothing
     said, where the tree is no git repository or has no origin; nothing is asked on a read-only mount, under misrooted
     from any source, or where the run's start could not fetch. It needs no session id."""
@@ -3109,7 +3136,7 @@ def ask_origin(host, root, command, prefixes, started=None, misrooted_notice=Non
     else:
         asked, why = _ask_marked(ctx, named), 1
     if asked is None:
-        _mark(ctx, origin_gone=None)
+        _mark(ctx, origin_gone=None, origin_whole=False)
         out["print"] = [lines.fill("loc.scan.unasked", {lines.placeholder("loc.scan.unasked", "<could not be"): why})]
         return out
     short = [n if host.branch_key(n, [])["plugin_branch"] else None for n in asked.unfetched if named(n)]
@@ -3122,7 +3149,7 @@ def ask_origin(host, root, command, prefixes, started=None, misrooted_notice=Non
             theirs = "refs/remotes/origin/" + name
             if not (full == theirs or commit == gone[theirs][1] or host.sb.is_ancestor(root, commit, theirs)):
                 del gone[full]
-    _mark(ctx, origin_gone=sorted(gone))
+    _mark(ctx, origin_gone=sorted(gone), origin_whole=asked.whole)
     out["gone"] = sorted(full for full, (name, _) in gone.items() if named(name))
     return out
 

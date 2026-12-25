@@ -1019,7 +1019,7 @@
     "id": "end_refused_elsewhere_self",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    if not where or any(os.path.realpath(w) == top for w in where):",
+    "old": "    if not where or any(sb.same_folder(w, top) for w in where):",
     "new": "    if not where:",
     "fails": "e_refused_elsewhere: standing on the branch"
   },
@@ -9067,15 +9067,15 @@
     "id": "ask_origin_record_prefix",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    _mark(ctx, origin_gone=sorted(gone))",
-    "new": "    _mark(ctx, origin_gone=sorted(full for full, (name, _) in gone.items() if named(name)))",
+    "old": "    _mark(ctx, origin_gone=sorted(gone), origin_whole=asked.whole)",
+    "new": "    _mark(ctx, origin_gone=sorted(full for full, (name, _) in gone.items() if named(name)), origin_whole=asked.whole)",
     "fails": "ask_origin_record: plain: the record holds"
   },
   {
     "id": "ask_origin_record_null",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        _mark(ctx, origin_gone=None)",
+    "old": "        _mark(ctx, origin_gone=None, origin_whole=False)",
     "new": "        pass",
     "fails": "ask_origin_record: a question that got no answer"
   },
@@ -9406,5 +9406,101 @@
     "old": "            \"<that branch>\": m[\"waiting\"] if sb.unlanded(specs, m[\"waiting\"], d[\"default\"]) else None,",
     "new": "            \"<that branch>\": None,",
     "fails": "m_waiting: a branch the new name has already waits"
+  },
+  {
+    "id": "typed_main",
+    "group": "status",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "not sb.same_folder(top, a.specs):",
+    "new": "not os.path.realpath(top) == os.path.realpath(a.specs):",
+    "fails": "typed_case: a top level typed"
+  },
+  {
+    "id": "typed_elsewhere",
+    "group": "status",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "any(sb.same_folder(w, top) for w in where)",
+    "new": "any(os.path.realpath(w) == os.path.realpath(top) for w in where)",
+    "fails": "typed_case: a worktree that has the branch"
+  },
+  {
+    "id": "typed_open_run",
+    "group": "status",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "if not sb.same_folder(rec[\"top\"], top):",
+    "new": "if not os.path.realpath(rec[\"top\"]) == os.path.realpath(top):",
+    "fails": "typed_case: an open run"
+  },
+  {
+    "id": "typed_inside",
+    "group": "status",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "and sb.same_folder(here, top)",
+    "new": "and os.path.realpath(here) == os.path.realpath(top)",
+    "fails": "typed_case: the work tree the run stands in"
+  },
+  {
+    "id": "typed_worktrees",
+    "group": "status",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "if not sb.same_folder(w[0], here)]",
+    "new": "if not os.path.realpath(w[0]) == os.path.realpath(here)]",
+    "fails": "typed_case: the other worktrees"
+  },
+  {
+    "id": "loc_asked_again",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "(_asked_before(host, root, rec) if create else None) or _ask_origin(",
+    "new": "_ask_origin(",
+    "fails": "loc_asked: nothing:"
+  },
+  {
+    "id": "loc_asked_stop",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "(_asked_before(host, root, rec) if create else None)",
+    "new": "_asked_before(host, root, rec)",
+    "fails": "loc_asked: stop:"
+  },
+  {
+    "id": "loc_asked_whole",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "origin_whole=asked.whole)",
+    "new": "origin_whole=asked.kept)",
+    "fails": "loc_asked: other:"
+  },
+  {
+    "id": "loc_asked_partial",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "whole=len(here) == len(heads) and not sb.partial(root))",
+    "new": "whole=len(here) == len(heads))",
+    "fails": "loc_asked: partial:"
+  },
+  {
+    "id": "loc_asked_gone",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": " and ref not in gone and not other(ref):",
+    "new": " and not other(ref):",
+    "fails": "loc_asked: gone:"
+  },
+  {
+    "id": "loc_asked_old",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_state.py",
+    "old": "    \"origin_whole\": False,",
+    "new": "    \"origin_whole\": True,",
+    "fails": "loc_asked: old:"
+  },
+  {
+    "id": "loc_asked_null",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "origin_gone=None, origin_whole=False)",
+    "new": "origin_gone=None)",
+    "fails": "ask_origin_record: a question that got no answer"
   }
 ]

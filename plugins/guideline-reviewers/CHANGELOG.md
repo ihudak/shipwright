@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.3.5] — 2026-12-25
+
+Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- On Python 3.9 too, `check_guidelines.py` reads a path with a letter such as `é` rightly where the system's language setting is not UTF-8.
+
 ## [1.3.4] — 2026-12-25
 
 Needs nothing from the other plugins' releases.

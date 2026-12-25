@@ -13,6 +13,7 @@ Loaded when any file is read (`paths: "**"`); evidence is in `docs/maintainers/r
 - **Agents** (`agents/`) are Claude Code sub-agent system prompts, not user entry points: each does one bounded job — planning, research, review, fixing, test writing, grounding, or maintenance — and returns its result to the invoking command.
 - **Skills** (`skills/`, optional) package durable instructions or domain knowledge that multiple commands or agents may consult; a skill is neither a command nor an agent. If a plugin has no `skills/`, keep shared runtime docs under `references/`.
 - **Working rule:** keep the three roles separate so workflows stay predictable.
+- **A shell command a message writes out for a person to run stands on a line of its own**, or whole in single quotes: a comma or a bracket copied with it names another file or ref. The commands whose messages hold many carry one paragraph for it, *A command in a message*, word for word the same in each (`grep -l '^\*\*A command in a message\.\*\*' plugins/*/commands/*.md`); elsewhere the message's own text lays its command out so.
 
 ## Behavioral guardrails (Karpathy) — marketplace-specific notes
 

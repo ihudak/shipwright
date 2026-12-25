@@ -925,8 +925,9 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   `[VD#n]` named *decided*, *applied* or *confirmed in a table*. Those three, *merged* and *dropped*
   are written `- **State:** decided — [VD#n]`, `- **State:** applied — [VD#n], from <decision-id>`,
   `- **State:** confirmed in a table — [VD#n]`, `- **State:** merged into <round>/<position>` and
-  `- **State:** dropped — <reason>`. **A holding state after a terminal disposition** is written in one
-  case: `commands/brd-reconcile.md` appends `- **State:** held for the customer — held again: its
+  `- **State:** dropped — <reason>`. **A holding state after a terminal disposition** is written in two
+  cases. `commands/brd-interview.md` holds a question about a rejection or a deferral again whose row is out of scope again (its *Resolve
+  the round*). And `commands/brd-reconcile.md` appends `- **State:** held for the customer — held again: its
   requirement defects <[DEF#n], …> were put back` beneath a `[C]` whose last state opens
   `- **State:** answered by the customer — nothing frozen: its requirement defects`, in the round
   record and the question set alike, where one of those defects reads `open` again, or `held again: its
@@ -936,20 +937,27 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   stands on*). The
   last line being the question's state, the question is held for the customer again, and its round
   open again, whatever the round's last `Status:` line says (below).
-- **A held question about a rejection ends once nothing is left to accept.** It asks the customer
-  whether they accept that a requirement is not built, and it has **ended** where all of this holds:
-  its last state is *held for the customer*; its entry carries a `- **Rejected row:**` line, or, written
+- **A held question about a rejection or a deferral ends once nothing is left to accept.** It asks the customer
+  whether they accept that a requirement is not built, or comes later, and it has **ended** where all of this holds:
+  its last state is *held for the customer*; its entry carries a `- **Rejected row:**` or a `- **Deferred row:**` line, or, written
   before 3.7.0, is the one held entry whose question asks about the row's rejection; it carries no
   `- **Re-puts:**` line; it asks about no requirement but such rows, by its heading in the round record
   and that of each question merged into it, each of which names one; and each of those rows reads `covered-here` in the slice's
-  ledger, or their latest word on it, read as `commands/brd-package.md`'s part 6 reads it, asks for it.
-  Whoever decided first, and whether they ever answer, makes no difference. Then it is put to nobody
+  ledger, or is an orphan row (`coverage-ledger-format.md` §2), another slice having taken it in a re-cut, say; or their latest word on it,
+  read as `commands/brd-package.md`'s part 6 reads it, asks for it, or accepts the very thing this question puts to them: on a rejected
+  row, that it is not built at all, of which "later" is neither an acceptance nor a request; on a deferred one, that it comes later.
+  **An answer to the question itself goes before anything said elsewhere**: an acceptance ends the question only where the review that
+  gives it left the question without an answer, and one that a `- **Not frozen:**` line of a pass over that review gives as declined, sent
+  back, held with another or recorded for a human is still put. A requirement they drop altogether ends it by a rule of its own
+  (`commands/brd-reconcile.md`, the same step). One about a deferral that carries no such line, as an earlier release wrote it, never ends so. Whoever decided first, and whether they ever answer, makes no difference. Then it is put to nobody
   again: `commands/brd-reconcile.md` (the last step of *Resolve the defects the review settled*) and
   `commands/brd-interview.md` (*Resolve the round*) append its state, in the round record and the
   question set alike, and `commands/brd-package.md`'s part 7 leaves it out where neither has yet. The
-  state is `- **State:** answered by the customer — [CD#9], which asks for [BR#6]; its rejection is asked about no more`,
-  naming the latest such record and each row it asks about, or, where a row reads `covered-here` and no word of theirs asks for it,
-  `- **State:** dropped — [BR#6] is in scope; its rejection is asked about no more`. **A requirement
+  state names each row it asks about, and what ended it. Where a record of theirs did, it is
+  `- **State:** answered by the customer — [CD#9], which asks for [BR#6]; its rejection is asked about no more`, naming the latest such
+  record, or, where they accept our answer, `which puts off [BR#9]` or `which leaves out [BR#6]`; and otherwise `- **State:** dropped — [BR#6] is in scope; its rejection is asked about no more`,
+  with `is not this slice's any more`, `is not built, as they agreed`, or `comes later, as they agreed`, in place of `is in scope`. On a deferral it says `its deferral`. Each such
+  line ends `is asked about no more`, which is what a reader knows it by. **A requirement
   defect it carries that is still `open` counts as not asked from then on** (`commands/brd-interview.md`,
   *Round 1 is generated from the grounding*), since the question that named it is gone: it is asked as a
   live row's once the row is one. An `open` record frozen against it stays as it reads, and the final report of the
@@ -990,15 +998,15 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   states where the two disagree.
 - **In the question set, the `## Round <N>, question <position>` heading is the entry's boundary**,
   and its labelled lines — `- **Findings:**`, `- **Altitude:**`, and where they apply
-  `- **Rejected row:**`, `- **Requirement defect:**`, `- **Defect image:**` and `- **Re-puts:**` —
+  `- **Rejected row:**`, `- **Deferred row:**`, `- **Requirement defect:**`, `- **Defect image:**` and `- **Re-puts:**` —
   are what `commands/brd-package.md` renders and `commands/brd-reconcile.md` copies;
   `commands/brd-package.md` renders a strategic entry's `- **Why we ask:**` and `- **Covers:**`
   lines too, and a held `[C]`'s proposal, which it reads from the round record (below). **The options
   the customer is offered are part of the question as it will be put**, a plain list under it on no
   labelled line, which `commands/brd-reconcile.md` records as the answering `[CD#n]`'s
   `options_considered` (§1). **An entry carries one `- **Requirement defect:**` line for each defect
-  it asks about, and one `- **Rejected row:**` line for each rejected row**: a question merged into it
-  brings its own, and either may be added to a held entry already on file, one a package has
+  it asks about, one `- **Rejected row:**` line for each rejected row, and one `- **Deferred row:**` line for each row whose deferral it asks about**: a question merged into it
+  brings its own, and each may be added to a held entry already on file, one a package has
   carried included (`commands/brd-interview.md`, *One question per row* and *Hold every `[C]`*).
 - **Three lines record what a delivery-team answer did to a held `[C]`**
   (`workflows-core:question-budget` §8), each beneath the question's last line in its round record
@@ -1044,7 +1052,7 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   place again: it follows no decision, so no decision's status tests it.
   Its entry in the question set carries the same three lines, after its `- **Findings:**` and
   `- **Altitude:**` lines, and its options as a plain list, as any entry's are; it is written with no
-  `- **Rejected row:**`, `- **Requirement defect:**`, `- **Defect image:**` or `- **Re-puts:**`
+  `- **Rejected row:**`, `- **Deferred row:**`, `- **Requirement defect:**`, `- **Defect image:**` or `- **Re-puts:**`
   line. Each question a strategic `[V]`'s answer closes through its coverage carries
   `- **State:** applied — [VD#n], from [VD#m]`, `[VD#m]` the strategic answer, in its own round's
   record.

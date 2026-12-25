@@ -161,7 +161,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **P6-5** MAJOR — A customer who disputes a code defect's disposition is promised "a later interview round", and nothing opens one. *Fixed: `product-workflows` 3.111.0.*
 - **P6-6** MAJOR — Both sweeps match a bare id in another slice's file, where it names that slice's own record. *Fixed: `product-workflows` 3.109.0.*
 - **P6-7** MAJOR — An assumption answered in sections 7 and 8 is walked twice and filed as a conflict. *Fixed: `product-workflows` 3.111.0.*
-- **P6-8** MINOR (first MAJOR) — The command file is 547 KB, 61% over the figure LB23 records. *Its figures are in `to-fix.md`, LB23; the size is not cut.*
+- **P6-8** MINOR (first MAJOR) — The command file is 547 KB, 61% over the figure LB23 records. *Its figures are in `to-test-on-real-project.md`, LB23; the size is not cut.*
 - **P6-9** MINOR — Nothing says what `evidence` and `round` an answered `[SR#n]` freezes with, or which field names the finding. *Fixed: `product-workflows` 3.111.0.*
 - **P6-10** MINOR — An assumption confirmed without a reason can be frozen `open`, and no package asks for the reason again. *Fixed: `product-workflows` 3.111.0.*
 - **P6-11** MINOR — `cannot-say` has no place in the confirmation walk. *Fixed: `product-workflows` 3.111.0.*

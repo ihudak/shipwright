@@ -43,7 +43,8 @@ this checkout stands on is, where a gate asks to leave it.
 look prints one JSON object:
   print          the lines to show, first
   ask            null, or {text, choices}: the one question
-  stop           null, or {lines, needs}: what the stop says once the user stops. With ask null the run stops at once
+  stop           null, or {lines, needs}: what the stop says once the user stops. With ask null the run stops at once. An
+                 entry of needs can hold line breaks: each command to run is a line of its own
   not_read       a line for each version this run goes on without, for its report; without what it says of this checkout
   docs           {path, branch} of each document asked or told about that a merge of that branch brings
   tips           the commits the question is about, for --answered
@@ -97,7 +98,8 @@ import unicodedata
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+            _words = _words.read().split(b"\0")  # Python 3.9 has no orig_argv: all but the first word are its own there
+        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words[-len(getattr(sys, "orig_argv", _words[1:])):-1])
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
@@ -1232,14 +1234,15 @@ class _Words:
                 "this run reads: look at %s by hand." % ((n, "", " is", "it") if n == 1 else (n, "es", "s are", "them")))
 
     def needs(self, entries):
-        """What ends the state of each kind of entry there is."""
+        """What ends the state of each kind of entry there is. A command in it is a line of its own: what stands behind one on
+        its line is copied with it, and names another ref."""
         into, out, waiting = self.repo.into, [], [e for e in entries if e.kind != "unpushed"]
         if len(waiting) < len(entries):
             push, there = "git -C %s push origin %s%s" % (shlex.quote(self.repo.specs), LOCAL, into), self._round()
             out.append("What is merged into %s in this clone is on origin as %s: merge its pull request, opening one where there is none, then pull." % (into, there)
                        if there else
-                       "What is merged into %s in this clone needs no merge: push it (%s), or, where %s is protected, push it to a branch of its own (%s:%s%s) "
-                       "and open a pull request from that." % (into, push, into, push, LOCAL, self._free()))
+                       "What is merged into %s in this clone needs no merge: push it with the first command beneath, or, where %s is protected, push it to a branch of its own "
+                       "with the second and open a pull request from that.\n%s\n%s:%s%s\n" % (into, into, push, push, LOCAL, self._free()))
         if waiting:
             out.append(self._merge(waiting))
         folders = [posixpath.dirname(d.path) for e in entries for d in e.docs if e.folder and self._collides(e.tips[-1], d)]
@@ -2025,8 +2028,8 @@ def group_unpushed(lab):
     r.land("--squash", "brd/A-1-x", push=False)
     kept = "Branch brd/A-1-x holds a newer %%s, last changed there on %s, that is merged into main in this clone and is not on origin's main yet." % DAY
     push = "git -C %s push origin refs/heads/main" % shlex.quote(r.top)
-    need = ("What is merged into main in this clone needs no merge: push it (%s), or, where main is protected, push it to a branch of its own (%s:refs/heads/update/%s) "
-            "and open a pull request from that." % (push, push, time.strftime("%Y-%m-%d")))
+    need = ("What is merged into main in this clone needs no merge: push it with the first command beneath, or, where main is protected, push it to a branch of its own "
+            "with the second and open a pull request from that.\n%s\n%s:refs/heads/update/%s\n" % (push, push, time.strftime("%Y-%m-%d")))
     pair = kept % "coverage-ledger.md and decisions.md"
     same(r.look(**asked), {**QUIET, "print": [pair]}, "merged here and not pushed: the gate says how to push it")
     cut = ("This run reads what origin's main holds, so what it writes would be without that version; and where its own branch has to be cut from main as it "
@@ -2085,11 +2088,11 @@ def group_unpushed(lab):
     def follow(command):
         done = subprocess.run(["bash", "-c", command], env=r.env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         check(done.returncode == 0, "the command runs: " + command, done.stderr.decode("utf-8", "replace"))
-    commands = re.findall(r"\((git -C [^()]+)\)", out["stop"]["needs"][0])
+    commands = re.findall(r"(?m)^git -C .+$", out["stop"]["needs"][0])  # each a line of its own, with nothing behind it
     same(len(commands), 2, "two commands")
     r("push", "-q", "origin", "main~1:refs/heads/update/" + time.strftime("%Y-%m-%d"))
     out = r.look(landed=LED, own="prd")
-    check("refs/heads/update/%s-2)" % time.strftime("%Y-%m-%d") in out["stop"]["needs"][0], "a name that is taken gets a number", out)
+    check("refs/heads/update/%s-2\n" % time.strftime("%Y-%m-%d") in out["stop"]["needs"][0], "a name that is taken gets a number", out)
     r("push", "-q", "origin", "--delete", "update/" + time.strftime("%Y-%m-%d"))
     follow(commands[1])
     round_ = "What is merged into main in this clone is on origin as update/%s: merge its pull request, opening one where there is none, then pull." % time.strftime("%Y-%m-%d")
@@ -2098,7 +2101,7 @@ def group_unpushed(lab):
     r("push", "-q", "origin", "refs/remotes/origin/update/%s:refs/heads/main" % time.strftime("%Y-%m-%d"))  # its pull request merged
     same(r.look(landed=LED, own="prd"), QUIET, "a push to a branch of its own, merged, ends it")
     r.land("main", then={LED: _lines(l3="again")}, push=False)
-    follow(re.findall(r"\((git -C [^()]+)\)", r.look(landed=LED, own="prd")["stop"]["needs"][0])[0])
+    follow(re.findall(r"(?m)^git -C .+$", r.look(landed=LED, own="prd")["stop"]["needs"][0])[0])
     same(r.look(landed=LED, own="prd"), QUIET, "and so does the push")
 
     r = lab(BARE)

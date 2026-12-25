@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.172.1] — 2026-12-25
+## [1.174.1] — 2026-12-25
 
 **What you saved in the very moment a run wrote or removed the same file could be lost, without a word.** Nothing has to be done but to update the plugin and restart Claude Code; there is nothing to look for or to repair. On its own; nothing breaks where one side lags. None of it has been run live.
 
@@ -23,6 +23,33 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **A session file or a docs profile whose recorded address is rid of a password** keeps a line you add meanwhile. So does a file that is put back as it was.
 - **What you stage right after a run's commit stays staged.** A commit hook of your repository can change what a commit carries, and a run then brings git's index into step with it. A file of that commit which you had just added with `git add` was unstaged by this, also where no hook had run; the file itself kept what you wrote. This is so for session files and for a document that is handed off. One case is left: where the hook changed that very file and you, in the few hundredths of a second after the commit, stage it and save it again, stage a part of it, or take it out of the index, that is undone. It no longer ends with git's error, after the commit, where the hook put a file in a folder's place, or where a `git add` of yours is still running: it waits for that, three seconds at most. If git is still busy after that, `git status` can show a file that your hook added as removed: `git restore --staged <file>` puts that right.
 - `specs-git.py`'s calls that write follow-ups and move a waiting cost file, which no command uses yet, work the same way.
+
+## [1.174.0] — 2026-12-25
+
+**Small fixes; most people will see no difference.** One concerns everybody whose repository has a branch named `fix`, `docs` or the like. The scripts were run, a session was not.
+
+### Fixed
+
+- **Your customer's agent shows which requirements are planned for later** before the customer accepts the list. It asks by rules that each package carries, and those come from here. `product-workflows` 3.124.1 says it in the package.
+- **A branch name is no longer offered where git cannot make it**: `fix/x` beside a branch `fix`. The run writes `fix-x` and says why.
+- The message on a PRD under its old file name, one of `/prompt`'s, and the stop on a newer version that waits print each command on a line of its own, so that you copy no comma or bracket with it.
+- On Python 3.9 too, a path with a letter such as `é` is read rightly where the system's language setting is not UTF-8. `specs-git.py` does not do so yet.
+
+### Documentation
+
+- *Environment* says how to run two commands at the same time: each in a checkout of its own. In one checkout, the second pull request can carry the documents of the first.
+
+## [1.173.0] — 2026-12-25
+
+**On a Mac, a specifications repository is recognised however you type its path.** Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, on a Linux file system that ignores case too; not on a Mac, and no whole command was run.
+
+### Fixed
+
+- **A path typed in another case is the same repository.** On a disk that ignores case, as a Mac's does, with `SPECS_PATH` set to `~/work/Specs` for a folder named `specs`, some steps of a run stopped with `… is not its repository's top level`, the one that takes in what a colleague pushed first among them. And a branch that your own checkout stands on could be taken for one that another checkout holds.
+
+### Changed
+
+- `/create-prd`, `/create-ard` and `/specify` ask `origin` for its branches once where they asked twice within seconds, about two seconds less over ssh. This holds where your clone then has every branch `origin` has. In a partial clone, one narrowed to some branches, or one that lacks a colleague's branch the plugin does not manage, they ask again as before, since a document can stand on any branch.
 
 ## [1.172.0] — 2026-12-25
 

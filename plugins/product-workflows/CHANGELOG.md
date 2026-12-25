@@ -5,6 +5,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.124.1] — 2026-12-25
+
+**A package told your customer that every requirement you had put off is in scope.** It now says which ones you plan for later. Update `product-workflows` and `workflows-core` together, on every machine that works on one BRD, then restart Claude Code. Not run live: what a run writes was read, and played with a small model of the rules.
+
+**If a package is already out:** the next one says it rightly. Do not wait for it. In the slice's `coverage-ledger.md`, look for rows that read `deferred-to`, and tell your customer if your package called one of them in scope. `/brd-reconcile`, on their review of such a package, names them too.
+
+### Fixed
+
+- **A package tells your customer which requirements you have put off.** Until now it listed them among those in scope, also the ones you put off in `/brd-split`; only a column of the coverage ledger said otherwise. Now they read `[BR#13] — planned for later, not built now:` and its text, and beneath them: *We keep these and will build them later; they are not part of what is built now. In your section 4, mark one* `confirmed` *where we have understood it and later suits you, and* `corrected` *where not: say what you mean, or that you need it now. One that names a question below is answered there, not in section 4.*
+- **A package no longer asks your customer whether a requirement may come later** once you have decided to build it, or once they have asked for it elsewhere in their review. Questions that an earlier release wrote are still put.
+- Once `/brd-split` has given a requirement to another slice, the first slice's package no longer asks whether it may come later, or may be left out.
+- A customer who agrees in another place of their review to just what a question asks, that a requirement is left out or that it comes later, is not asked again in the next package. "Later is fine" does not count as agreeing that it is never built, and what they answer to the question itself goes first.
+- Take a requirement out of scope again by hand, and the next `/brd-interview` puts the question back for your customer. Since 3.123.0 it stayed closed.
+- A command in a message stands on a line of its own, so that you copy no comma with it. The lines about the state of the specifications repository do not do so yet.
+- On a Mac, `/harvest-decisions` takes a specs repository whose path you typed in another case.
+- On Python 3.9 too, a path with a letter such as `é` is read rightly where the system's language setting is not UTF-8.
+
+### Documentation
+
+- **The page of each long command says that it needs a session with a window of about 1M tokens.** *Getting started* says how to keep a long run in one piece, `claude --autocompact 1M`, since Claude Code otherwise compacts at about 400K, and what a compaction leaves.
+
 ## [3.124.0] — 2026-12-25
 
 **A newer version of a document that waits on a branch is asked about in two more commands, and a first architecture document in review as well.** Update it together with `workflows-core` 1.172.0 and `dev-workflows` 4.86.0, then restart Claude Code. None of these commands was run live.

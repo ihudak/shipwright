@@ -203,6 +203,54 @@ def selftest(groups=None):
         got = cli("--specs", r.path, "no-such-subcommand")
         check(one_not_run_line(got), "an unknown subcommand: exit 2, one line (%r)" % got)
 
+        # typed_case: one folder under two names that no realpath makes one, as a file system that ignores case takes a path
+        # typed in another: a link stands in for it here, os.path.realpath kept from following it, and the worktree's own
+        # record names it the way it was typed.
+        r, w = new_repo(tmp, "typed"), Repo(os.path.join(tmp, "typed-w"))
+        r.git("worktree", "add", "-q", "-b", "spec/ACME-1-x", w.path)
+        typed = os.path.join(os.path.realpath(tmp), "as-typed")  # never typed itself in another case, which a Mac takes for it
+        os.symlink(r.path, typed)
+        os.symlink(w.path, typed + "-w")
+        with open(os.path.join(r.path, ".git", "worktrees", os.path.basename(w.path), "gitdir"), "w") as fh:
+            fh.write(typed + "-w/.git\n")
+        real_path, argv, cwd = os.path.realpath, sys.argv, os.getcwd()
+
+        def as_typed(call):
+            """<call>()'s answer, a name typed in another case left as it is by realpath."""
+            os.path.realpath = lambda path, **kw: path if path.startswith(typed) else real_path(path, **kw)
+            try:
+                return call()
+            finally:
+                os.path.realpath, sys.argv = real_path, argv
+                os.chdir(cwd)
+
+        def told(specs, *args):
+            """(exit code, what it prints) of main() on <args>."""
+            out = io.StringIO()
+            sys.argv = [me, "--specs", specs, *args]
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                return main(), out.getvalue()
+
+        def inside(top):
+            os.chdir(r.path)
+            return _inside(top)
+
+        got = [as_typed(lambda: told(typed, *a)) for a in (("status",), ("mode", "--default", "main"), ("snapshot",))]
+        check([x[0] for x in got] == [0, 0, 0], "typed_case: a top level typed in another case is taken (%r)" % (got,))
+        got = as_typed(lambda: told(typed + "/specifications", "status"))
+        check(got[0] == 2, "typed_case: a folder that is not there is not (%r)" % (got,))
+        got = as_typed(lambda: (_refused_elsewhere(w.path, "spec/ACME-1-x"), _refused_elsewhere(r.path, "spec/ACME-1-x")))
+        check(got == (None, typed + "-w"), "typed_case: a worktree that has the branch is the checkout itself, or another (%r)" % (got,))
+        rec = {"started_by_script": True, "stage": "done", "top": typed, "branch": "main",
+               "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        got = as_typed(lambda: [_open_run(rec, "main", at, time.time()) for at in (r.path, w.path)])
+        check(got == [True, False], "typed_case: an open run's checkout is this one, and no other (%r)" % (got,))
+        got = [as_typed(lambda: inside(at)) for at in (typed, typed + "-w")]
+        check(got == [True, False], "typed_case: the work tree the run stands in is this one, and no other (%r)" % (got,))
+        got = [as_typed(lambda: _load_module("specs_git_handoff")._worktrees(types.SimpleNamespace(root=at, sb=sb)))
+               for at in (w.path, r.path)]
+        check([[x[0] for x in g] for g in got] == [[real_path(r.path)], [typed + "-w"]], "typed_case: the other worktrees leave out this one (%r)" % (got,))
+
     def lines30(changes=None):
         rows = ["line %02d\n" % n for n in range(1, 31)]
         for n, body in (changes or {}).items():
@@ -894,17 +942,17 @@ def selftest(groups=None):
             check(not found, "login_one_place: %s calls origin outside git_bounded: %r" % (name, found))
         server.shutdown()
 
-        # login_old_record: a record an earlier version wrote, without the two fields: it may ask, and origin was not asked
+        # login_old_record: a record an earlier version wrote, without the three fields: it may ask, and origin was not asked
         r, env = world(tmp, "login-old")
         seed(env, "/specify")
         with in_env(env):
             at = state.path("login-old", "/specify")
             rec = json.load(open(at, encoding="utf-8"))
-            for k in ("origin_gone", "login_unanswered"):
+            for k in ("origin_gone", "origin_whole", "login_unanswered"):
                 del rec[k]
             json.dump(rec, open(at, "w", encoding="utf-8"))
         rec = record(env, "/specify")
-        check(rec["origin_gone"] is None and rec["login_unanswered"] is False, "login_old_record: not asked, and may ask (%r)" % rec)
+        check(rec["origin_gone"] is None and rec["origin_whole"] is False and rec["login_unanswered"] is False, "login_old_record: not asked, and may ask (%r)" % rec)
 
     def scenarios_branch_key(tmp):
         cases = [
@@ -25683,13 +25731,14 @@ exec '%s' "$@"
             say("ask_origin_unfetched: a branch origin has and this clone cannot fetch is named, and what origin said still counts",
                 (says(got, ["refs/heads/kb/closed", X + "kb/ahead", X + "kb/closed"], [lines.fill(
                     PT.get("loc.scan.unfetched", "-"), {"<branch list>": "kb/lost"})]), repr(got)))
-            seed(env, "/harvest-decisions", keys=[], default="main", default_ref="origin/main", remote="origin", origin_gone=[X + "kb/closed"])
+            seed(env, "/harvest-decisions", keys=[], default="main", default_ref="origin/main", remote="origin", origin_gone=[X + "kb/closed"], origin_whole=True)
             os.rename(real, real + ".gone")
             got = ask(env, "--started", (record(env, "/harvest-decisions") or {}).get("started"))
             say("ask_origin_unasked: origin does not answer: nothing is gone, and the line says so",
                 (says(got, printed=[unasked(1)]), repr(got)))
             say("ask_origin_record: a question that got no answer leaves null, whatever an earlier one found",
-                (record(env, "/harvest-decisions")["origin_gone"] is None, repr(record(env, "/harvest-decisions")["origin_gone"])))
+                ([record(env, "/harvest-decisions")[k] for k in ("origin_gone", "origin_whole")] == [None, False],
+                 repr(record(env, "/harvest-decisions"))))
             # a clone that records no default branch: one with no record of a start asks origin for it, and one whose start
             # asked in vain goes by that
             r, env = lworld("ask-default")
@@ -25721,6 +25770,81 @@ exec '%s' "$@"
                 (all(g["_rc"] == 2 and g["_err"].startswith("specs-git: not run (usage: ask-origin") for g in got), repr(got)))
 
         case("ask_origin", ask_origin)
+
+        # loc_asked: a locate --create of a run whose ask-origin left every branch origin named on a ref here takes origin's
+        # branches from these refs, and answers as one that asks; any other asks, as does one without --create
+        def asked():
+            X, ARD, log = "refs/remotes/origin/", PRD_DIR + "/ard.md", os.path.join(tmp, "loc-git-log")
+            d = os.path.join(tmp, "loc-git-asked")
+            os.makedirs(d)
+            hook(os.path.join(d, "git"), 'for a in "$@"; do [ "$a" = ls-remote ] && echo x >> %s; done\nexec %s "$@"\n'
+                 % (shlex.quote(log), shlex.quote(shutil.which("git"))))
+
+            def run(env, *args, create=True, drop=False):
+                """How often origin was asked by ask-origin and by the locate after it, the locate's answer, and the answer of
+                one that no record of the run spares the asking."""
+                env = dict(env, PATH=d + os.pathsep + os.environ["PATH"])
+                seed(env, "/create-ard", keys=["ACME-1"])
+                s = (record(env, "/create-ard") or {}).get("started")
+                calls = []
+
+                def counted(call):
+                    if os.path.exists(log):
+                        os.remove(log)
+                    got = call()
+                    calls.append(len(open(log).read().split()) if os.path.exists(log) else 0)
+                    return got
+                counted(lambda: cli("--specs", env["SPECS_PATH"], "ask-origin", "--command", "/create-ard", "--started", s,
+                                    "--prefix", "prd", env=env))
+                if drop:  # as an earlier version wrote the record
+                    with in_env(env):
+                        at = state.path(env["CLAUDE_CODE_SESSION_ID"], "/create-ard")
+                    rec = json.load(open(at, encoding="utf-8"))
+                    del rec["origin_whole"]
+                    json.dump(rec, open(at, "w", encoding="utf-8"))
+                args += ("--create",) if create else ()
+                got = counted(lambda: loc(env, *args, "--started", s))
+                return calls, got, loc(env, *args)
+
+            def told(name, want, where, why, *args, branch=None, env, **more):
+                calls, got, plain = run(env, *(args or ("--path=" + ARD,)), **more)
+                strip = lambda g: {k: v for k, v in g.items() if not k.startswith("_")}
+                say("loc_asked: %s: %s" % (name, why), (
+                    calls == [1, want] and got.get("where") == where and got.get("branch") == branch and got.get("unread") == []
+                    and strip(got) == strip(plain), "asked %r got %r, where asked %r" % (calls, got, plain)))
+
+            r, env = lworld("asked")
+            told("nothing", 0, "none", "nothing anywhere: origin is asked once in the run", env=env)
+            told("stop", 1, "none", "a not-found stop's look, which creates nothing, asks", env=env, create=False)
+            told("old", 1, "none", "a record an earlier version wrote: origin is asked", env=env, drop=True)
+            elsewhere(r, "asked-theirs", {ARD: "# ARD\n"}, branch="ard/ACME-1-x")
+            told("theirs", 0, "branch", "a teammate's branch the run's ask-origin fetched is found", branch="ard/ACME-1-x", env=env)
+            r.git("push", "-q", "origin", "--delete", "ard/ACME-1-x")
+            r.git("update-ref", X + "ard/ACME-1-x", r.git("rev-parse", "main"))
+            elsewhere(r, "asked-gone", {ARD: "# ARD\n"}, branch="ard/ACME-1-y", fetch=True)
+            tip = r.git("rev-parse", X + "ard/ACME-1-y")
+            r.git("push", "-q", "origin", "--delete", "ard/ACME-1-y")
+            r.git("update-ref", X + "ard/ACME-1-y", tip)
+            told("gone", 0, "branch", "a branch origin has no longer is said to be that", branch="ard/ACME-1-y", env=env)
+            r.git("update-ref", "-d", X + "ard/ACME-1-y")
+            elsewhere(r, "asked-mine", {ARD: "# ARD\n"}, branch="feature/mine")
+            told("other", 1, "branch", "a branch outside the plugin's, which ask-origin brings nothing of: origin is asked",
+                 branch="feature/mine", env=env)
+            r, env = lworld("asked-narrow")
+            r.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+            elsewhere(r, "asked-narrow", {ARD: "# ARD\n"}, branch="ard/ACME-1-x")
+            told("narrowed", 1, "branch", "a clone narrowed to main, where no ref of the branch is made: origin is asked",
+                 branch="ard/ACME-1-x", env=env)
+            r, env = lworld("asked-partial")
+            for key in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
+                subprocess.run(["git", "-C", r.bare, "config", key, "true"], check=True)
+            elsewhere(r, "asked-partial", {PRD_MD: PRD_BODY}, branch="feature/mine")
+            pc = os.path.join(tmp, "loc-asked-pc")
+            subprocess.run(["git", "clone", "-q", "--filter=blob:none", "file://" + r.bare, pc], check=True, stderr=subprocess.DEVNULL)
+            told("partial", 1, "branch", "a partial clone, whose refs name commits it holds no documents of: origin is asked",
+                 "--key", "ACME-1", branch="feature/mine", env=dict(env, SPECS_PATH=pc))
+
+        case("loc_asked", asked)
 
         def carriers():
             """One reading of a folder's header (addressing §4) and of a name that may be a longer key's (§5): the script's,
