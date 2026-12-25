@@ -38,8 +38,10 @@ and writes the path of each declared picture into <file>, each ended by a NUL by
 A picture a filter driver covers, as git-lfs does, that git has not stored as it stands counts as not held.
 
 Every git call is git-read.py's inert read, which runs no program the repository's configuration names, and none of git's
-messages is printed. A name is data: it goes to git as an argument or on stdin, and is printed inside a JSON string, each
-character that does not print, a line break or a bidirectional control, as its escape, so that it can be shown as it stands.
+messages is printed. An accent in a name can be saved in two spellings: a path is printed as git here spells it (as_git), save
+the set in nested, which is as it was given. A name is data: it goes to git as an argument or on stdin, and is printed inside
+a JSON string, each character that does not print, a line break or a bidirectional control, as its escape, so that it can be
+shown as it stands.
 Exit 0: it ran, one JSON object on stdout. Exit 2: it could not run, or was called wrongly; stderr holds one line,
 "frame-pictures: not run (<why>)", and nothing was written. Python standard library only, 3.11 or newer.
 """
@@ -53,6 +55,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
 # the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
@@ -120,11 +123,11 @@ class Specs:
 
     def __init__(self, root, sets):
         self.root = os.path.abspath(root)
-        self.sets = sets
         reads = _reads()
         try:
             self.read = reads.inert(self.root)
             self.prefix = os.fsdecode(self.git("rev-parse", "--show-prefix")).removesuffix("\n")
+            self.sets = sets = self.as_git(sets)
             changed, _ = reads.changes(self.read, *("./" + s for s in sets), untracked="all")
         except (OSError, reads.NotRun):
             raise Stop("git could not read the state of --specs") from None
@@ -145,6 +148,19 @@ class Specs:
             return _reads().run(self.read, *args, settings=settings, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **kw)
         except OSError:
             raise Stop("git could not be run") from None
+
+    def as_git(self, paths):
+        """Each path as git here spells it, so that it equals the one git prints: session-branch.py's as_git, which says why,
+        made by the inert read. On a Mac git composes the accents of a name it is given or finds, and the disk opens the file
+        by either spelling; elsewhere, and for a path the index holds as given, that is the path as it was given."""
+        asked, spelled = [p for p in dict.fromkeys(paths) if not p.isascii()], {}
+        for at in range(0, len(asked), BATCH):
+            some = asked[at:at + BATCH]
+            said = os.fsdecode(self.git("check-attr", "-z", "filter", "--", *some, settings=())).split("\0")[0:-1:3]
+            other = {p: q for p, q in zip(some, said) if p != q}
+            held = os.fsdecode(self.git("ls-files", "-z", "--", *("./" + p for p in other))).split("\0")[:-1] if other else []
+            spelled.update((p, q) for p, q in other.items() if not any((h + "/").startswith(p + "/") for h in held))
+        return [spelled.get(p, p) for p in paths]
 
     def tree(self, commit):
         """{path: blob id} of the files directly in the sets at a commit, links left out; {} where it cannot be read."""
@@ -169,7 +185,8 @@ class Specs:
         """Fill self.ids: the id git would store each file under, as it stands; None where that cannot be told."""
         ask = []
         for path in paths:
-            if path not in self.changed and path in self.head:
+            # a name git holds with its accents apart is listed composed on a Mac, as a new file
+            if not {path, unicodedata.normalize("NFC", path)} & self.changed and path in self.head:
                 self.ids[path] = self.head[path]  # git reads it as unchanged, whatever filter covers it
             else:
                 ask.append(path)
@@ -196,18 +213,23 @@ class Specs:
                         (links if e.is_symlink() else files if e.is_file(follow_symlinks=False) else []).append(folder + "/" + e.name)
         except OSError:
             raise Stop("a set's folder could not be listed") from None
-        return sorted(files), sorted(links)
+        return sorted(self.as_git(files)), sorted(self.as_git(links))
+
+
+def _row(path):
+    """What rows() has a picture's row under: its name, composed, since the row can be written in the other spelling."""
+    return unicodedata.normalize("NFC", os.path.basename(path))
 
 
 def rows(text):
-    """{a frame's name: the rest of its row} of an index, blanks folded, so that a table set out again reads the same, and an
-    absolute path in Linked from read as the dash each writer now puts there (grounding-format section 6.2)."""
+    """{a frame's name, as _row has it: the rest of its row} of an index, blanks folded, so that a table set out again reads the
+    same, and an absolute path in Linked from read as the dash each writer now puts there (grounding-format section 6.2)."""
     found = {}
     for line in text.splitlines():
         m = re.match(r"\s*\|\s*(?:`(.+?)`|((?:\\.|[^|`\\])+?))\s*\|(.*)$", line)  # a hand-written name can have no backticks
         if m:
             name = (m.group(1) or m.group(2)).replace("\\|", "|").replace("<br>", "\n")
-            found.setdefault(name, OLD_LINK.sub("— |", " ".join(m.group(3).split())))
+            found.setdefault(_row(name), OLD_LINK.sub("— |", " ".join(m.group(3).split())))
     return found
 
 
@@ -248,8 +270,8 @@ def replaced(specs):
         blob = specs.answer("cat-file", "blob", then[index])
         now = described(specs, folder)
         before = rows(blob.stdout.decode("utf-8", "surrogateescape")) if blob.returncode == 0 else {}
-        files = [p for p in specs.pictures(folder)[0] if p in specs.head and os.path.basename(p) in now]
-        files = [p for p in files if now[os.path.basename(p)] == before.get(os.path.basename(p))]
+        files = [p for p in specs.pictures(folder)[0] if p in specs.head and _row(p) in now]
+        files = [p for p in files if now[_row(p)] == before.get(_row(p))]
         specs.learn(files)
         for path in files:
             name = os.path.basename(path)
@@ -257,7 +279,7 @@ def replaced(specs):
                 at = os.path.join(specs.root, path)
                 if os.lstat(at).st_size <= LIMIT and is_image(at):
                     out.append({"set": folder, "frame": name})
-            elif then.get(path, specs.ids[path]) != specs.ids[path] and UNREAD not in now[name]:
+            elif then.get(path, specs.ids[path]) != specs.ids[path] and UNREAD not in now[_row(path)]:
                 again.append({"set": folder, "frame": name})
     return out, again
 
@@ -272,7 +294,8 @@ def look(root, sets):
 
 def ignored(specs, paths):
     """{path: the rule that hides it} of the paths git ignores and does not track."""
-    listed = os.fsdecode(specs.git("ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", *("./" + s for s in specs.sets)))
+    # by the clone's own setting: with composing off, git on a Mac lists a picture it tracks by its name on disk, as an untracked one
+    listed = os.fsdecode(specs.git("ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", *("./" + s for s in specs.sets), settings=LITERAL[:1]))
     hidden = sorted(set(listed.split("\0")) & set(paths))
     found = dict.fromkeys(hidden, "")
     if hidden:
@@ -313,7 +336,7 @@ def declare(specs, ref, out):
         gone += sorted(p for p in specs.head if os.path.dirname(p) == folder and is_frame(p) and p in specs.changed
                        and (p in held or p not in fork) and not os.path.lexists(os.path.join(specs.root, p)))
         said = described(specs, folder)
-        none = {p for p in files if UNREAD + "not_an_image" in said.get(os.path.basename(p), "") or not is_image(os.path.join(specs.root, p))}
+        none = {p for p in files if UNREAD + "not_an_image" in said.get(_row(p), "") or not is_image(os.path.join(specs.root, p))}
         no_image |= none
         each.append((folder, len(files) - len(none), [p for p in files if carried(p)]))
     hidden = ignored(specs, [p for _, _, wanted in each for p in wanted])
@@ -502,6 +525,44 @@ def selftest():
         got, names = w.run("declare")
         check("a picture that is gone is named, not declared", (got["gone"], names), ([SET + "/a.png"], []))
         check("a picture that is gone is not replaced", (w.run("replaced"), w.run("committed")), ([], []))
+
+        # an accent in a folder's and in a picture's name, saved as one character or as a sign of its own, as the Finder does:
+        # git on a Mac composes both names, and the row can be written either way
+        for disk, typed in (("NFC", "NFD"), ("NFD", "NFC")):
+            place = unicodedata.normalize(disk, "specifications/PRD-ACME-2-ausl\u00f6sung/design/men\u00fc")
+            one, two = (unicodedata.normalize(disk, n) for n in ("\u00dcbersicht.png", "Gr\u00f6\u00dfe.png"))
+
+            def said(what):
+                """What a run gives, each name in it composed."""
+                return json.loads(unicodedata.normalize("NFC", json.dumps(w.run(what, sets=(place,)), ensure_ascii=False)))
+            folder, first = unicodedata.normalize("NFC", place), unicodedata.normalize("NFC", one)
+            w = World(tmp, "accent-" + disk)
+            w.put(place + "/" + one, "one")
+            w.index({unicodedata.normalize(typed, one): "A."}, place)
+            check("a picture spelled %s is declared" % disk, said("declare")[1], [first])
+            w.commit("merged")
+            got, names = said("declare")
+            check("one spelled %s, merged and unchanged: nothing is offered" % disk, (got["offer"], got["indexes"], names, got["left_out"], got["gone"]), (False, [], [], [], []))
+            w.put(place + "/" + one, "three")
+            check("one spelled %s, exported again, is replaced" % disk, said("replaced"), [{"set": folder, "frame": first}])
+            got, names = said("declare")
+            check("and offered, its index not", (got["offer"], got["indexes"], names), (True, [], [first]))
+            w.commit("the picture alone")
+            check("one spelled %s, committed by hand, is named" % disk, (said("replaced"), said("committed")), ([], [{"set": folder, "frame": first}]))
+            w.put(".git/info/exclude", "Gr*.png\n")
+            w.put(place + "/" + two, "two")
+            check("one spelled %s that git ignores is left out" % disk, [(e["path"], e["why"], e.get("rule")) for e in said("declare")[0]["left_out"]],
+                  [(folder + "/" + unicodedata.normalize("NFC", two), "ignored", ".git/info/exclude:1:Gr*.png")])
+            os.remove(os.path.join(w.root, place, one))
+            check("one spelled %s that is gone is named" % disk, said("declare")[0]["gone"], [folder + "/" + first])
+        w = World(tmp, "accent-linux")
+        w.put(place + "/" + one, "one")
+        w.index({one: "A."}, place)
+        w.git("-C", w.root, "-c", "core.precomposeunicode=false", "add", "-A")
+        w.git("-C", w.root, "commit", "-q", "-m", "from another system")
+        check("two signs in git too, as a commit made on Linux can have them: nothing is offered", said("declare")[0]["offer"], False)
+        w.put(place + "/" + one, "three")
+        check("and one exported again is replaced", said("replaced"), [{"set": folder, "frame": first}])
 
         # a row a person corrected, a new export, and their words put back in the pull request that carried it
         w = World(tmp, "words")
