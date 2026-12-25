@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.117.1] — 2026-12-25
+
+Known defects, batch K9, with `workflows-core` 1.155.0; nothing breaks where one side lags. Not run live.
+
+### Security
+
+- `/harvest-decisions` no longer names a pull request from a fork, whose branch has the same name, as the open one of an earlier harvest.
+
+### Fixed
+
+- **`/idea` no longer warns that the next phase will stop when you decline the handoff of a brief refined beside a finished PRD.** The next phase there is `/update-prd`, which reads the brief as the default branch holds it and does not stop.
+- `/specify` and `/brd-proposal`: the free name their stop gives for a rescue branch is one `origin` does not hold either.
+
 ## [3.117.0] — 2026-12-25
 
 **A security release: update all five plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.154.0 says in its changelog what the release is about and how to look for links in a repository. None of it has been run live; the commands it changes were run on scratch repositories, with a link and without.
