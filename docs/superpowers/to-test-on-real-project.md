@@ -1232,6 +1232,10 @@ The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md
 - **BRD-G2 — the blind verifier's two unrun refusals** (after B26). In the next live `/product-workflows:prd-ground` run: one direct `grounding-verifier` derive dispatch whose entry carries an `evidence` field, where the agent is expected to return `status: INPUT_UNBLIND` for the batch, naming the field and the finding, and re-derive nothing; and one planted control-forced `contradict`, which is never disputable, expected to stand undisputed. Record both in that run's verification record.
 - **BRD-G3 — `/brd-intake`'s re-run path** (after B27). Setup: a root BRD the fixture has already taken in. One re-intake over its existing folder, where the ledger is rewritten whole and is expected to lose no row the first intake wrote; and one run whose taken set holds a file that is neither markdown nor an image, answering *Stop and convert or write them out first — this run ends here, having written nothing*, where nothing is expected to be written to the specs tree.
 
+## A folder named in letters outside ASCII — `workflows-core` 1.167.0
+
+- **UMLAUT-HANDOFF — a document with an umlaut in its title.** Take in a document titled, say, *Zahlungsauslösung* with `/product-workflows:brd-intake`, choose *Branch + commit + push*, and expect the branch `brd/<KEY>-zahlungsauslosung`, its pull request, and, once that is merged, `/product-workflows:brd-split <KEY>` going on from it. The scripts were run so; a session was not.
+
 ## Live checks kept in `to-fix.md`
 
 These stay in `docs/superpowers/to-fix.md`, which holds their detail; they are named here so a test session sees every live check in one place.

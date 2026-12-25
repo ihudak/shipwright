@@ -1,6 +1,6 @@
 {
   "name": "workflows-core",
-  "version": "1.166.0",
+  "version": "1.167.0",
   "description": "Shared foundation for the workflow plugin family: the addressing grammar and specs-repo git entry points, phase handoff, model routing, escalation and finding-triage rules, documentation and architecture grounding, cost/feedback/follow-up emission, and the reference loader skill that lets a dependent plugin read them. Also carries the family-meta utility commands — /feedback, /prompt, /prompt-brainstorm, /prompt-grill-me, /statusline — /epic-report for where the Epics of a PRD stand, whose they are and what comes next, /answer-recommended for having a session take the recommended answers by itself, /frames for indexing design frame sets, /diagnose-session for reading a session's transcripts to report, with evidence, why a run went wrong, and /after-merge for checking that the pull requests a run opened have merged, cleaning up their branches on your machine and naming the next command.",
   "author": {
     "name": "Ivan Gudak",

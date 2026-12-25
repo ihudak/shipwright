@@ -26909,6 +26909,45 @@ exec '%s' "$@"
             prefix = args.pop("prefix", "prd")
             return mod.resolve_branch(host, r.path, prefix, **args)
 
+        def ascii_name():
+            """A branch's name off a folder whose name holds letters outside ASCII (_bc_ascii)."""
+            r, env, s = hp_world("ascii")
+            host = _handoff_host()
+            oe, u = chr(0xf6), chr(0x308)
+            zahl = "zahlungsausl%ssung"
+            for n, (slug, want) in enumerate((
+                    (zahl % oe, "zahlungsauslosung"), (zahl % ("o" + u), "zahlungsauslosung"),
+                    ("gr%s%se" % (oe, chr(0xdf)), "grosse"), (chr(0x65e5) + chr(0x672c), "folder"),
+                    (chr(0x65e5) + "-01-x", "--01-x"), ("orders-" + chr(0x65e5), "orders"), ("v2" + chr(0x2460), "v2"),
+                    (chr(0xff11), "folder"), (chr(0x1ff) + chr(0x1e3), "oae"), ("a" + chr(0x65e5) + chr(0x672c) + "b", "a-b"), ("x-", "x-"))):
+                key = "ZED-%d" % (n + 1)
+                for name in ("PRD-%s-%s" % (key, slug), "%s-%s" % (key, slug)):  # prefixed, and a legacy folder's
+                    folder = "specifications/" + name
+                    r.write(folder + "/prd.md", "---\nkind: prd\nkey: %s\n---\n\n# P\n" % key)
+                    got = mod.intended_name(host, r.path, "prd", folder)
+                    say("hprep_ascii_name: a folder's letters outside ASCII are written in ASCII in its branch, the key as it is",
+                        (got == "prd/%s-%s" % (key, want) and host.branch_key(got, [key])["key"] == key, repr((ascii(name), got))))
+                    shutil.rmtree(os.path.join(r.path, folder))
+            for text, want in (("---\nkind: prd\nkey: ZED-1\n---\n", "prd/ZED-1-folder"), ("# no key\n", None)):
+                folder = "specifications/" + chr(0x65e5) + chr(0x672c)
+                r.write(folder + "/prd.md", text)
+                try:
+                    got = mod.intended_name(host, r.path, "prd", folder)
+                except host.not_run:
+                    got = None
+                say("hprep_ascii_name_whole: a folder's whole name outside ASCII gives its key's branch, and none with no key",
+                    (got == want, repr(got)))
+            folder = "specifications/PRD-ZED-1-a b" + oe
+            r.write(folder + "/prd.md", "---\nkind: prd\nkey: ZED-1\n---\n")
+            try:
+                got = mod.intended_name(host, r.path, "prd", folder)
+            except host.not_run as e:
+                got = str(e)
+            say("hprep_ascii_name_space: a space in a folder's name still names no branch",
+                ("safe class" in got, repr(got)))
+
+        case("hprep_ascii_name", ascii_name)
+
         def pushed(r, name, files, base="main"):
             """<name> cut at <base> here, <files> committed on it, pushed with no upstream, HEAD back on main."""
             r.git("switch", "-q", "-c", name, base)
@@ -27831,6 +27870,24 @@ exec '%s' "$@"
                  and entry(env).get("acted") is True, repr(got)))
 
         case("hact_unsafe_head", unsafe_head)
+
+        def ascii_name():
+            """A folder named in letters outside ASCII is handed off, and a later run of it goes on from the same branch."""
+            there = "specifications/PRD-ACME-1-zahlungsausl%ssung" % chr(0xf6)
+            own, new = "prd/ACME-1-zahlungsauslosung", there + "/notes/update.md"
+
+            def moved_there(r):
+                r.git("mv", D, there)
+                r.commit_all("the folder's name")
+                r.git("push", "-q", "origin", "main")
+            r, env, s = ha_world("ascii", setup=moved_there, wrote=False)
+            r.write(new, "this run's update\n")
+            got = act(env, s, where=["--folder=" + there], paths=(there + "/prd.md", new))
+            say("hact_ascii_name: a folder named with an o umlaut is handed off, on a branch written in ASCII",
+                (got.get("branch") == own and got.get("intended") == own and got.get("how") == "create"
+                 and got.get("pushed") is True and head(r) == own and got.get("paths") == [new], repr(got)))
+
+        case("hact_ascii_name", ascii_name)
 
         # hact_rule2_new .. hact_keyless_kb: §2.2's rules through the move each makes
         def rules():

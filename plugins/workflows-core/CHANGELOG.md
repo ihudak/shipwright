@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.167.0] — 2026-12-25
+
+**A document in a folder whose name holds letters such as `ö` can be handed off.** Update the plugin, then restart Claude Code. It stands alone: nothing breaks beside an older plugin of the family. Not run live; the whole way was run by the scripts: the handoff, a second one, another clone, the merge and the next phase's gate.
+
+### Fixed
+
+- **A handoff from a folder named in letters outside ASCII opens its branch.** `/brd-intake` names a folder after the document's title, so a title in German, French or Polish, or in another script, gave a folder such as `BRD-ACME-7-zahlungsauslösung`. You then chose *Branch + commit + push*, and the run said that its branch's name was *outside specs-repo-git §3.2's safe class*: nothing was committed, no pull request opened, and every later phase stopped, since the document never reached the default branch. The branch is now named in ASCII: letters lose their marks (`brd/ACME-7-zahlungsauslosung`), `ß` becomes `ss`, and each run of other characters one hyphen. Where nothing of the name is left, as for a title in Chinese, the branch reads `brd/ACME-7-folder`. The folder keeps its name, and folders named in ASCII get the branches they always got. **If a run stopped so for you**, run the command again after the update: the document is still in your specs repository's folder, uncommitted.
+- A run started on another machine finds such a folder's open branch and offers to go on with it, as for every other folder.
+
 ## [1.166.0] — 2026-12-25
 
 **What `/docs-workflows:document` needs to write AsciiDoc pages, and three mends that reach every site.** Update it before or with `docs-workflows` 1.68.0, then restart Claude Code. Beside an older `docs-workflows` it brings the mends of the gaps file, of the review and of the follow-ups alone. Not run live.

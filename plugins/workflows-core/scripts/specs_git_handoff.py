@@ -36,6 +36,7 @@ import shlex
 import shutil
 import time
 import types
+import unicodedata
 
 VERSION = 1
 
@@ -1828,13 +1829,31 @@ def _bc_root(rel):
 def _bc_ks(host, specs, rel):
     """§2.2's <KEY>-<slug> of the folder at <rel>: its name after its kind prefix where workflows-core:addressing §4.1
     reads it prefixed -- the name beginning <KIND>-<key>-, <key> the one off its carrier (host.carrier), so nothing is
-    parsed out of the name -- else its whole name, a legacy folder's."""
+    parsed out of the name -- else its whole name, a legacy folder's. As a branch may hold it (_bc_ascii)."""
     name = posixpath.basename(rel)
     found = host.carrier(os.path.join(specs, rel))
     for kind in (host.folder_kinds if found else ()):
         if name.startswith("%s-%s-" % (kind, found[1])):
-            return name[len(kind) + 1:]
-    return name
+            return _bc_ascii(name[len(kind) + 1:], found[1])
+    return _bc_ascii(name, found[1] if found else None)
+
+
+_BC_PLAIN = str.maketrans({"ß": "ss", "æ": "ae", "Æ": "AE", "œ": "oe", "Œ": "OE", "ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "đ": "d",
+                           "Đ": "D", "ı": "i"})  # Latin letters that no mark can be taken off
+
+
+def _bc_ascii(name, key):
+    """<name>, a folder's <KEY>-<slug>, in the ASCII a branch's name is held to (specs-repo-git §3.2), where a folder's may
+    hold any script's letters (workflows-core:addressing §2): a letter without its marks, so zahlungsauslösung, composed or
+    not, is zahlungsauslosung; then each run of what is still outside ASCII one hyphen, none at the end. Where that leaves
+    nothing behind <key>, or of the name, `folder` stands behind the key, since rule 4's -<n> on a bare key could be another
+    folder's key. An ASCII name comes back as it is, and one with an ASCII character outside the class stays outside it, as
+    does one of which nothing is left and whose key no carrier tells."""
+    if name.isascii():
+        return name
+    plain = "".join(c for c in unicodedata.normalize("NFD", name).translate(_BC_PLAIN) if unicodedata.category(c)[0] != "M")
+    out = re.sub(r"[^\x00-\x7f]+", "-", plain).rstrip("-.")
+    return key + "-folder" if key and out in ("", key) else out or name
 
 
 def _bc_chain(ctx, root):
