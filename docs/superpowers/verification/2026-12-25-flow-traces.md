@@ -14,7 +14,7 @@
 
 ## 2. The self-tests and the gates
 
-Run by the workflow file's own lines, `.github/workflows/validate-catalog.yml`, at most four at a time.
+Run by the workflow file's own lines, `.github/workflows/validate-catalog.yml`, a few at a time.
 
 | What | Result |
 |---|---|
