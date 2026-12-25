@@ -2683,28 +2683,37 @@ def _checks(sg, specs, unit, slug, commits, lost, root, branch, merge_commit):
 
 
 def _open_pointers(sg, root, default, session, folder):
-    """[(name, text)] of the resume pointers resume_pointers.py finds open in <folder>, the legacy resume.md first, over
-    the files the default branch's commit and the session branch's hold together. Where both hold one, it is the default
-    branch's, save the legacy one, which session-branch mode keeps whole on its branch."""
+    """([(name, text)] of the resume pointers resume_pointers.py finds open in <folder>, the legacy resume.md first, the text of
+    each that stands there, open or not), over the files the default branch's commit and the session branch's hold together.
+    Where both hold one, it is the default branch's, save the legacy one, which session-branch mode keeps whole on its
+    branch."""
     held = {commit: _pointers_at(sg, root, commit, folder) for commit in [default] + session}
     files = {}
     for commit in [default] + session:
         files = {**held[commit][0], **files}
     legacy = next((held[commit][1] for commit in session + [default] if held[commit][1] is not None), None)
     got = _rp().classify(files, legacy, None)
-    return ([("resume.md", legacy)] if got["legacy"] == "open" else []) + [(name, files[name]) for name in got["open"]]
+    return ([("resume.md", legacy)] if got["legacy"] == "open" else []) + [(name, files[name]) for name in got["open"]], [
+        *files.values(), *([] if legacy is None else [legacy])]
 
 
 def _folder(sg, specs, commits, session, folder):
     """What the PRD or BRD folder <folder> says at <commits> and <session> (_branches): {failed, pointers: its open ones,
-    in resume_pointers.py's words (about), built: whether a specification.md or a design.md stands under it, key: its
-    own}."""
+    in resume_pointers.py's words (about), ran: {"<command, without its plugin> <key>": when the newest pointer by it was
+    written}, off every pointer there, open or not, since each command leaves one and the record of its pull request goes once
+    that has merged, built: whether a specification.md or a design.md stands under it, key: its own}."""
     with open(os.path.join(HERE, "command-namespaces.json"), encoding="utf-8") as fh:
         commands = {"/%s:%s" % (plugin, name) for plugin, names in json.load(fh).items() for name in names}
+    found, texts = _open_pointers(sg, specs, commits[0], session, folder)
     pointers = [dict(_rp().about(text, commands), name=name if name == "resume.md" else "resume/" + name)
-                for name, text in _open_pointers(sg, specs, commits[0], session, folder)]
+                for name, text in found]
+    ran = {}
+    for said in (_rp().about(text, commands) for text in texts):
+        if said["last"] and said["key"] and said["at"]:
+            name = "%s %s" % (said["last"], said["key"])
+            ran[name] = max(ran.get(name, ""), said["at"])
     files = sg.sb.nul_list(sg.sb.git(specs, "ls-tree", "-r", "-z", "--name-only", commits[0], "--", folder + "/"))
-    return {"failed": None, "pointers": pointers, "key": (_carrier_at(sg, specs, commits[0], folder) or (None, None))[1],
+    return {"failed": None, "pointers": pointers, "ran": ran, "key": (_carrier_at(sg, specs, commits[0], folder) or (None, None))[1],
             "built": any(posixpath.basename(f) in ("specification.md", "design.md") for f in files)}
 
 
@@ -2773,7 +2782,7 @@ def _looked(sg, specs, at, heads, items, asked, own, known=()):
     out = {"checks": {}, "failed": {}, "repos": {}, "folders": {}}
     units = {key: i for key in _ar().units(items) for i in _ar().placed(items, key) if i["folder"]} or (
         {asked: own} if own else {})
-    blank = {"pointers": [], "built": False, "key": None}
+    blank = {"pointers": [], "ran": {}, "built": False, "key": None}
     with _environment(OFFLINE):
         try:
             commits, session, lost = _branches(sg, specs, at, heads)
@@ -8293,7 +8302,7 @@ specs, at = %r, m._default(sg, %r)
 with m._environment(m.OFFLINE):
     commits, session, lost = m._branches(sg, specs, at, %r)
     said = m._checks(sg, specs, m.UNIT, "api", commits, lost, %r, *%r)
-    found = m._open_pointers(sg, specs, commits[0], session, m.PRD)
+    found = m._open_pointers(sg, specs, commits[0], session, m.PRD)[0]
 """ % (specs or self.specs, specs or self.specs, heads, api or self.api, merged or (None, None)))
 
     def said(self, *merged, **kw):
@@ -8731,7 +8740,7 @@ def _worded_item(state="merged", **kw):
 def _worded_plan(*items, repo=None, branch=None, ran=None, **kw):
     """check's plan of <items>; with <repo> or <branch>, settled: what they say differs from a clean one; with <ran>, the two
     checks' answers for each code item."""
-    folders = {PRD: {"failed": None, "pointers": [], "built": True, "key": "PRD-12"}}
+    folders = {PRD: {"failed": None, "pointers": [], "ran": {}, "built": True, "key": "PRD-12"}}
     plan = json.loads(json.dumps(dict(EMPTY, key="PRD-12-3", recorded=True, items=items, specs={
         "path": "/specs", "why": None, "default": "main", "ref": "origin/main"})))
     plan["looked"]["folders"] = folders
@@ -9042,7 +9051,7 @@ def group_report_rest(tmp):
     has(_worded_plan(i(), repo={}, branch=kept), stop + "\n  feat/x \u2014 ~/r/97.json", "but any other branch that git keeps")
 
     # What could not be looked at, and the question about it.
-    looked = lambda **kw: dict(EMPTY["looked"], folders={PRD: {"failed": None, "pointers": [], "built": False, "key": None}}, **kw)
+    looked = lambda **kw: dict(EMPTY["looked"], folders={PRD: {"failed": None, "pointers": [], "ran": {}, "built": False, "key": None}}, **kw)
     unset = {"path": None, "why": "$SPECS_PATH is not set", "default": None, "ref": None}
     nowhere = dict(folder=None, unit_folder=None)
     blind = _worded_plan(i(**nowhere), specs=unset, looked=EMPTY["looked"])
@@ -9184,6 +9193,16 @@ def group_report_next(tmp):
           "its line has the rest of it")
     check(ar.next_step(plan(i(), i("closed", command="/dev-workflows:design", kind="specs", at="2026-12-21T10:00:00Z"),
                             pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")])) is None, "a closed one has not")
+    for name, ran, stands in (
+            ("the pointer it left says so, where its record is gone", {"design PRD-12-4": "2026-12-20T10:00:01Z"}, False),
+            ("one it left before does not", {"design PRD-12-4": "2026-12-20T10:00:00Z"}, True),
+            ("nor does another command's, or one on another unit", {"ready PRD-12-4": "2026-12-22T10:00:00Z",
+                                                                    "design PRD-12-5": "2026-12-22T10:00:00Z"}, True)):
+        p = plan(i(), pointers=[pointer(ahead="/dev-workflows:design PRD-12-4 (Dev)")])
+        p["looked"]["folders"][PRD]["ran"] = ran
+        _same((end(p)[-1].split("\n")[0], "its next step has run since: /dev-workflows:design PRD-12-4" in end(p)[0]), (
+            "Next: /dev-workflows:design PRD-12-4 (Dev) \u2014 from the resume pointer of 2026-12-20" if stands else above, not stands),
+            "a command that has run since: " + name)
     _same(end(plan(i(), pointers=[pointer(ahead="`/workflows-core:after-merge` once #97 has merged")]))[-1], above,
           "nor is this command a step")
     for kw in ({}, dict(command=None, kind="specs")):

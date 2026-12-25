@@ -19,9 +19,9 @@ Every command of the family leaves a resume pointer, so its step is the first of
   - its own newest open resume pointer's, the one whose title ends on its key. A Next step line that opens with a command
     is the step, as it is written there, without a clause of CLAUSES known to be settled. Where that command is a check
     of work that has merged, the first that has not run stands for it, in the form that still works. Not where it has run
-    since, a check or by a branch this run holds for it on that key and later than the pointer; nor where it is this
-    command. Any other line can ask for the very merge this run found, so it stands in the pointer's own line, and the
-    step sends there;
+    since (_ran): a check by its records, any other by a branch this run holds for it on that key, or by a pointer it left,
+    later than this one; nor where it is this command. Any other line can ask for the very merge this run found, so it stands
+    in the pointer's own line, and the step sends there;
   - _above, where the folder holds any open pointer: another's step is not this unit's;
   - what next-phase-offer's routing graph gives, which a run reads and this module does not: None here.
 """
@@ -655,11 +655,13 @@ def _first(plan):
 
 
 def _ran(plan, command, key, since):
-    """Whether an item of this run says that <command> ran on <key> after the instant <since>. A record holds a branch's
-    newest push alone, so /fix's says that /implement ran."""
+    """Whether an item of this run, or a resume pointer (ran), says that <command> ran on <key> after the instant <since>. A
+    record holds a branch's newest push alone, so /fix's says that /implement ran."""
     names = BUILT_BY if command == BUILT_BY[0] else (command,)
+    left = [folder["ran"].get("%s %s" % (name.rpartition(":")[2], key), "") for name in names
+            for folder in plan["looked"]["folders"].values()]
     return any(i["command"] in names and i["key"] == key and i["state"] != "closed"
-               and (not i["at"] or not since or i["at"] > since) for i in plan["items"])
+               and (not i["at"] or not since or i["at"] > since) for i in plan["items"]) or bool(since) and max(left, default="") > since
 
 
 def _own_pointer(plan, key):
