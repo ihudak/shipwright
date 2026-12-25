@@ -6883,8 +6883,8 @@
     "id": "leak_there_subprocess",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": ".*subprocess '|Could not write",
-    "new": "Could not write",
+    "old": " was not filtered properly|subprocess '|",
+    "new": " was not filtered properly|",
     "fails": "leak_there:"
   },
   {
@@ -6939,8 +6939,64 @@
     "id": "leak_there_textconv",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": ".*textconv command '|",
+    "old": "|textconv command '",
     "new": "",
     "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_repeats_on",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    (_TELLS, _SAID_ON + \"| unexpectedly said\"),",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_capability",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    (_TELLS + \"subprocess \", \" unsupported capability\"),",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_signaled",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    (_TELLS + \"external filter \", \" signaled that\"),",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_received",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    (_FAILS + \"expected '\", \"', received \"),",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_further",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "then.search(line, at.end())",
+    "new": "then.match(line, at.end())",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_long_there",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(_FAILS, r\"(?:external|clean|smudge) filter | was",
+    "new": "(_FAILS, r\".*(?:external|clean|smudge) filter | was",
+    "fails": "leak_long_line:"
+  },
+  {
+    "id": "leak_long_signal",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "r\"\\A((?:(?!: ).)*: )(.*)(?= died of signal \\d+)\"",
+    "new": "r\"(?<=: )()(.*)(?= died of signal \\d+)\"",
+    "fails": "leak_long_line:"
   }
 ]

@@ -361,8 +361,9 @@ _FIXED = re.compile("|".join((
     r"Timeout|Bad passphrase|No pinentry)", r"\(no gpg output\)", r"(?:Couldn't load|No private key found for) public key \"?[^\s\"]+\"?(?:: No such file or directory)?\??")))
 # Of git's messages those that hold what a program said, and are shown without: a signing key's command, a credential helper,
 # a filter that speaks git's protocol, an ssh command that does, a remote helper.
-_REPEATS = re.compile(r"gpg\.ssh\.defaultKeyCommand |invalid credential line|url has no scheme|credential url cannot|.* for 'quit'$|[Uu]nexpected line|"
-                      r"subprocess .* unsupported capability|external filter .* signaled that|protocol error: |invalid ls-refs response|.*helper said", re.DOTALL)
+_SAID_AT = r"gpg\.ssh\.defaultKeyCommand |invalid credential line|url has no scheme|credential url cannot|[Uu]nexpected line|protocol error: |invalid ls-refs response"
+_SAID_ON = r" for 'quit'$|helper said"  # further on in the message
+_REPEATS = re.compile(r"%s|.*(?:%s)|subprocess .* unsupported capability|external filter .* signaled that" % (_SAID_AT, _SAID_ON), re.DOTALL)
 # A shell's message about a command opens with that command, zsh's with its own name; a line's number or the reason follows.
 _SHELL_LINE = re.compile(r"(.*?): (?:(?:line )?\d+: |syntax error |[^:]+: (?:(?:command )?not found|No such file or directory|[Pp]ermission denied|"
                          r"[Ii]s a directory|cannot execute.*)$)|z?sh:\d+: ")
@@ -370,19 +371,31 @@ _SHELL_LINE = re.compile(r"(.*?): (?:(?:line )?\d+: |syntax error |[^:]+: (?:(?:
 # the hook can print it with something ahead. By family, as git 2.56.1's source has them, since one failure has many wordings and
 # which one comes can be chance: _REPEATS' and others that hold a program's words; a filter, and what speaks git's protocol with
 # it; the connection, and what came over it that is not the protocol; a program's start and its end; a login; a signature. What
-# compilers and linters say is none of them.
-_FAILED_THERE = re.compile(r"(?:fatal|error|warning): (?:%s|url contains |.* unexpectedly said|ignoring capabilities after |remote (?:advertised|reported) )|(?:fatal|error): (?:" % _REPEATS.pattern +
-    r".*(?:external|clean|smudge) filter |.* was not filtered properly|.*subprocess '|Could not write (?:client identification|requested |flush packet)|"
-    r"Version \d+ not supported|(?:flush )?packet write |read error: |"
-    r"remote error: |the remote end hung up|Could not read from remote|RPC failed|(?:git )?(?:fetch|send|upload)-pack: |remote-curl: |.*remote[ -]helper |helper |"
-    r".* specified by server$|.*wanted-ref|.*acknowledgment line|.*ACK/NAK|expected '.*', received |(?:expected |invalid (?:un)?)shallow|unexpected (?:flush packet|'ready')|"
-    r"expected (?:flush after |response end packet|DELIM|packfile to be sent|no other sections)|invalid (?:server response|(?:ref )?status (?:line )?from remote)|remote (?:unpack failed|did not send)|"
-    r"error (?:on bundle-uri response|processing (?:acks|shallow|wanted))|mismatched algorithms|(?:the )?server does(?: not|n't) support|unknown response to connect|malformed response in ref list|"
-    r"unable to |cannot (?:run|exec|spawn|fork|start|create (?:standard|pipe|async))|exec '|.*\(\) in child failed|fork \(async\) failed|Execution of '|"
-    r".* died of signal |waitpid |external diff died|.*textconv command '|could(?: not|n't) run |"
-    r"error while running |while expanding alias |(?:failed to run|running trailer) command '|there was a problem with the editor|"
-    r"could not read (?:User|Pass)|Authentication failed|credential |refusing to work with credential|"
-    r"gpg failed |ssh-keygen |failed to (?:write commit object|sign |get the ssh fingerprint))")
+# compilers and linters say is none of them. In pairs: what stands first, and what stands anywhere behind the first place that has
+# it, looked for once, since a hook's line can be a whole report and hold a prefix thousands of times.
+_FAILS, _TELLS = r"(?:fatal|error): ", r"(?:fatal|error|warning): "
+_FAILED_THERE = tuple((re.compile(first), re.compile(then)) for first, then in (
+    (_TELLS + r"(?:%s|url contains |ignoring capabilities after |remote (?:advertised|reported) )" % _SAID_AT, ""),
+    (_TELLS, _SAID_ON + "| unexpectedly said"),
+    (_TELLS + "subprocess ", " unsupported capability"),
+    (_TELLS + "external filter ", " signaled that"),
+    (_FAILS + r"(?:Could not write (?:client identification|requested |flush packet)|Version \d+ not supported|(?:flush )?packet write |read error: |"
+     r"remote error: |the remote end hung up|Could not read from remote|RPC failed|(?:git )?(?:fetch|send|upload)-pack: |remote-curl: |helper |"
+     r"(?:expected |invalid (?:un)?)shallow|unexpected (?:flush packet|'ready')|expected (?:flush after |response end packet|DELIM|packfile to be sent|no other sections)|"
+     r"invalid (?:server response|(?:ref )?status (?:line )?from remote)|remote (?:unpack failed|did not send)|error (?:on bundle-uri response|processing (?:acks|shallow|wanted))|"
+     r"mismatched algorithms|(?:the )?server does(?: not|n't) support|unknown response to connect|malformed response in ref list|"
+     r"unable to |cannot (?:run|exec|spawn|fork|start|create (?:standard|pipe|async))|exec '|fork \(async\) failed|Execution of '|waitpid |external diff died|"
+     r"could(?: not|n't) run |error while running |while expanding alias |(?:failed to run|running trailer) command '|there was a problem with the editor|"
+     r"could not read (?:User|Pass)|Authentication failed|credential |refusing to work with credential|"
+     r"gpg failed |ssh-keygen |failed to (?:write commit object|sign |get the ssh fingerprint))", ""),
+    (_FAILS + "expected '", "', received "),
+    (_FAILS, r"(?:external|clean|smudge) filter | was not filtered properly|subprocess '|remote[ -]helper | specified by server$|wanted-ref|acknowledgment line|ACK/NAK|"
+     r"\(\) in child failed| died of signal |textconv command '")))
+
+
+def _fails_there(line):
+    """Whether <line>, one of a hook's, holds git's word that a program failed (_FAILED_THERE)."""
+    return any(at and then.search(line, at.end()) for first, then in _FAILED_THERE for at in (first.search(line),))
 
 
 def _words(line, root, given=()):
@@ -490,7 +503,7 @@ def _ran(told, said, root):
                          "was not found" if code == 127 else "could not be run", ": " + name[1] if name else "")] = None
     except (ValueError, KeyError, TypeError, AttributeError, IndexError):
         return None
-    if hooks and any(_FAILED_THERE.search(x) and x.partition(": ")[2] not in messages for x in said.split("\n")):
+    if hooks and any(_fails_there(x) and x.partition(": ")[2] not in messages for x in said.split("\n")):
         hidden = failed = True
     lines = _forms(lines + _configured(lines, values))
     return Ran(messages, sorted(lines, key=len, reverse=True), words, hooks, hidden, failed, tuple(ours), asked)
@@ -619,7 +632,7 @@ def _by_first_word(text):
     for said in re.split(r"^(?=(?:fatal|error|warning|hint|remote): )", "\n" + text, flags=re.MULTILINE):
         whole = "" if len(said.encode("utf-8", "replace")) > 4095 else "'.*'|"
         for shape in (r"((?:filter|subprocess|exec|helper|command|from) )(%s'.*)" % whole, r"((?:cannot (?:run|spawn|fork\(\) for|start proxy|create standard \w+ pipe for)|waitpid "
-                      r"for) |waitpid is confused \()(.*)", r"(?<=: )()(.*)(?= died of signal \d+)"):
+                      r"for) |waitpid is confused \()(.*)", r"\A((?:(?!: ).)*: )(.*)(?= died of signal \d+)"):  # the last from the first colon alone, once
             said = re.sub(shape, masked, said, flags=re.DOTALL)
         first, *rest = said.split("\n")
         out += [first] * bool(first) + [x for x in rest if _FIXED.fullmatch(x) or x.startswith(" ! [")]

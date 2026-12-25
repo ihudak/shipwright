@@ -35780,7 +35780,8 @@ exit 3
                          "error: running trailer command 'enc' failed", "error: there was a problem with the editor 'enc'", "fatal: could not read Username for 'http://h': terminal prompts disabled",
                          "fatal: Authentication failed for 'http://h/'", "warning: invalid credential line: s3", "warning: url has no scheme: s3", "fatal: credential url cannot be parsed: s3",
                          "fatal: bad boolean config value 's3' for 'quit'", "fatal: credential helper 'enc' told us to quit", "warning: gpg.ssh.defaultKeyCommand failed: s3",
-                         "error: gpg failed to sign the data:", "fatal: failed to write commit object"):
+                         "error: gpg failed to sign the data:", "fatal: failed to write commit object",
+                         "warning: subprocess 'enc' requested unsupported capability 's3'", "warning: external filter 'enc' signaled that 's3' is now available"):  # should git make them warnings
                 for text in ("lint: 3\ns3\n%s\n" % line, "lint: 3\n  | s3 %s\n" % line):
                     got = sb.without_commands(text, told(pre, said=text))
                     check(got == "a hook ran; what it may have said is not shown, since that can hold a command line", "leak_there: %r of %r" % (got, text))
@@ -35790,6 +35791,30 @@ exit 3
                          "error: pathspec 'x' did not match any file(s) known to git", "error: could not read the lint configuration", "error: signing is off", "error: remote has no tests", "error: expected flushed output", "error: reading from textconv.py failed", "npm error code ELIFECYCLE"):
                 got = sb.without_commands("lint: 3\n%s\n" % line, told(pre, said="lint: 3\n%s\n" % line))
                 check(got == "lint: 3\n" + line, "leak_there_own: %r of %r" % (got, line))
+            # a hook's whole report on one line of 200 KB, with what git says ahead of a message thousands of times: read in 2 s of
+            # processor time, and git's word on a program that failed is found at its end
+            class Late(Exception):
+                """The time is over."""
+
+            def late(_signum, _frame):
+                raise Late
+
+            before = signal.signal(signal.SIGVTALRM, late)
+            try:
+                for unit in ("error: ", "{\"level\":\"error: x\",\"msg\":\"warning: y at z.js:3:1\"},", "error: subprocess ", "error: expected '", "warning: external filter ", "error: Version 1111", "a: "):
+                    line = unit * (200000 // len(unit))
+                    for end, hidden in (("", False), ("error: packet write with format failed", True), ("error: x: enc died of signal 9", True)):
+                        got = "not done in time"
+                        signal.setitimer(signal.ITIMER_VIRTUAL, 2)
+                        with contextlib.suppress(Late):
+                            text = "lint: 3\n%s%s\n" % (line, end)
+                            sb.without_commands(text), sb.without_commands("error: " + text)
+                            got = sb.without_commands(text, told(pre, said=text))
+                        signal.setitimer(signal.ITIMER_VIRTUAL, 0)
+                        want = "a hook ran; what it may have said is not shown, since that can hold a command line" if hidden else text[:-1]
+                        check(got == want, "leak_long_line: %r, %r: %s" % (unit, end, got[:200]))
+            finally:
+                signal.signal(signal.SIGVTALRM, before)
             mine = "lint: 3\nfatal: a\n"
             check([sb.without_commands(mine, told(pre, {"msg": "a"}), hooks) for hooks in (True, False)] == ["lint: 3\nfatal: a", "fatal: a"],
                   "leak_hooks: git's own words alone, on demand")
