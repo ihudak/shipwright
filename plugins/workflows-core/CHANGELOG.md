@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.160.2] — 2026-12-25
+
+**What you saved in the very moment a run wrote or removed the same file could be lost, without a word.** Nothing has to be done but to update the plugin and restart Claude Code; there is nothing to look for or to repair. On its own; nothing breaks where one side lags. None of it has been run live.
+
+**What it was about.** In some places the plugin's git scripts looked at a file once and wrote or removed it later: mostly some hundredths of a second, and up to 30 seconds where a filter such as git-lfs's was slow to fail. What you, or another session, saved to that very file in between was gone. No such case is known. Now the script looks again right before it writes or removes. Where the file is another one by then, it leaves yours as it is; and where it adds to a file, what you added is in the result too. What is left is the instant between that look and the write.
+
+### Fixed
+
+- **Session files in session-branch mode** (your specs repository's default branch takes no push, or you set `workflows.sessionBranch`; since 1.25.0). Around a switch or a pull a run takes these files, such as `implementation.md`, `follow-ups.md` and the cost entries, out of your checkout and puts them back. One you save while it does so now stays, and goes to your session branch with the next commit; where it cannot, the switch or the pull is left out, and the run says for which file. A line you add to `.git/info/attributes` while a run keeps its own block there stays as well.
+- **A session file under a filter.** Where the filter failed, the run wrote the older copy back over whatever stood there by then. It now does so only over what git itself left, and says that yours was changed meanwhile.
+- **Session files of a branch a run stays on.** Once its change is on the default branch, a run takes it out of your checkout. A file you save at that moment stays.
+- **Where `origin` has moved on, and a run puts its own commits on top**, it carries your checkout along. A file that your repository ignores, made in that moment at a place the new state needs, was written over or removed. Now nothing moves, and the line names the file. Where the run has to take the move back, such a file stays too: the message names it, and says that your files and git's index are still at the new state, as it did already for a file that git does not ignore.
+- **A session file or a docs profile whose recorded address is rid of a password** keeps a line you add meanwhile. So does a file that is put back as it was.
+- `specs-git.py`'s calls that write follow-ups and move a waiting cost file, which no command uses yet, work the same way.
+
 ## [1.160.1] — 2026-12-25
 
 **Part of a security release: update every plugin of the family on every machine**, with `dev-workflows` 4.84.5 and `docs-workflows` 1.66.8, then restart Claude Code. Not run live: the texts were read, and no agent has followed them yet.
