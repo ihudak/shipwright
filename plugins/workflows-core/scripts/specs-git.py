@@ -654,19 +654,37 @@ def _after_commit(root, listed, before):
     what it had. So an entry that is not the new HEAD's is the commit's own leftover only where a hook, or a filter that never
     makes the same version twice, made the commit carry something else than was handed to it, and where the entry is still
     what was handed over. Any other is somebody's, staged since, by a post-commit hook say, and stays; so does what somebody
-    had staged before at a path that <listed> does not name.
-    One case is not told by that: a file written on after it was staged and before git took it, in a commit that a hook
+    had staged before at a path that <listed> does not name. One of <listed> that the commit lacks is a leftover too where a
+    hook put a file in the place of its folder: the index cannot hold both.
+    Two cases are not told by that. A file written on after it was staged and before git took it, in a commit that a hook
     changed there too, leaves an entry nobody has seen. It is taken for the leftover, unless the file holds that very
-    version now, as after a git add."""
+    version now, as after a git add; so what somebody stages of that file in these few calls is undone where the file is
+    not as they staged it. And for a file as new as the index git runs its filter again, for the real index too: where that
+    one never makes the same version twice, the entry reads as somebody's and stays."""
     sha = sb.text(sb.git(root, "rev-parse", "HEAD"))
     made = sb.both_sides(sb.git(root, "diff-tree", "--no-commit-id", "-r", "--root", *sb.RAW, sha))
     now, named, left = sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW)), set(listed), {}
+
+    def added_since(p, held):
+        """Whether <p> stands as its entry has it, as after a git add; not where no folder leads to it any more."""
+        try:
+            return _copy_is(root, p, held and held[1])
+        except NotRun:  # a file or a link on the way
+            return False
+
+    def note(p, was, new):
+        """<p>'s entry into <left>, where it is the commit's leftover."""
+        handed, held = before[p][1] if p in before else was, now[p][1]
+        if held == handed or p in named and new != handed and not added_since(p, held):
+            left[p] = held
     for p, (was, new) in made.items():
         if p not in now or p in before and p not in named:
             continue
-        handed, held = before[p][1] if p in before else was, now[p][1]
-        if held == handed or p in named and new != handed and not _copy_is(root, p, held and held[1]):
-            left[p] = held
+        note(p, was, new)
+    added = [p for p in left if left[p] is None]
+    for p in listed:
+        if p in now and p not in made and any(p.startswith(a + "/") for a in added):
+            note(p, None, None)
     _into_step(root, left)
     return {"sha": sha, "paths": list(made), "hook_paths": [p for p in made if p not in named]}
 
@@ -674,32 +692,58 @@ def _after_commit(root, listed, before):
 # The object id of an empty file, by SHA-1 and by SHA-256, which `ls-files -s` shows for an entry of git add -N, one that
 # holds the name alone.
 EMPTY = ("e69de29bb2d1d6434b8b29ae775ad8c2e48c5391", "473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813")
+LOCK_WAIT = 3  # how many seconds _into_step waits in all for an index.lock to go
+
+
+def _lock_stood(e):
+    """Whether the git call that <e> is about failed at the index's lock: git's words name the file, in any language."""
+    r = getattr(e, "result", None)
+    return r is not None and b"index.lock" in r.stderr
 
 
 def _into_step(root, held):
-    """The index entries at the paths of <held>, {path: (mode, object id) as read there, None for none}, brought to HEAD's as
-    `restore --staged` brings them, but each only while the index still holds what was read: whatever somebody stages
-    meanwhile stays. One read-tree does it, from the tree that has those entries to HEAD's: it takes the index's lock before
-    it reads the index, leaves every entry in which the two trees agree, and writes nothing where one of the others is
-    neither tree's. Then what has changed is left out and the rest tried again, sb.TRIES times in all, and after that left
-    as it is. Where nothing has changed git refused for another reason, for an unmerged path or a tree that a partial clone
-    lacks, say, and `restore --staged` does it. A skip-worktree mark stays, which that would take off."""
-    for _ in range(sb.TRIES):
-        if not held:
-            return
+    """The index entries at the paths of <held>, {path: (mode, object id) as read there, None for none}, brought to HEAD's,
+    but each only while the index still holds what was read: whatever somebody stages meanwhile stays. One read-tree does
+    it, from the tree that has those entries to HEAD's: it takes the index's lock before it reads the index, leaves every
+    entry in which the two trees agree, and writes nothing where one of the others is neither tree's. Then what has changed
+    is left out and the rest tried again, sb.TRIES times in all, and after that left as it is. Where somebody else has the
+    lock, a git add still running say, it is waited for, LOCK_WAIT seconds in all, and tried again. A lock that stands
+    longer, as one that a killed git left does, leaves the entries as they are, without a word, since the commit is made:
+    a session file's comes into step as the next run stages it, a file's that a hook added stays as a removal that is
+    staged. Where nothing has changed and no lock stood, git refused for another reason, for an unmerged path or a tree
+    that a partial clone lacks, say, and `restore --staged` does it, which asks nobody: what is staged in that very moment
+    is undone.
+    Otherwise than that command, read-tree keeps a skip-worktree mark, and an entry of somebody's in whose folder's place HEAD
+    has a file, so that HEAD's shows as removed (one in whose own place HEAD has a folder goes, with either command); and it
+    drops git's record of the conflicts that were resolved, from which `git checkout -m` makes one again."""
+    tries, until = 0, None
+    while held and tries < sb.TRIES:
+        locked = False
         try:
             head = _tree(root, "HEAD")
             read = sb.tree_with(root, head, ["%s %s\t%s" % (*(e or ("0", sb.ZERO)), p) for p, e in held.items()])
-            if sb.git(root, "read-tree", "-m", "-i", read, head, check=False).returncode == 0:
-                return
-        except NotRun:
-            pass
+            sb.git(root, "read-tree", "-m", "-i", read, head)
+            return
+        except NotRun as e:
+            locked = _lock_stood(e)
         now = _index_entries(root, held)
         still = {p: now[p] for p, e in held.items() if now[p] == e or e is None and now[p][1] in EMPTY}
-        if still == held:
-            sb.git(root, "restore", "--staged", "--", *_literal(held))
-            return
+        if still == held and not locked:
+            try:
+                sb.git(root, "restore", "--staged", "--", *_literal(held))
+                return
+            except NotRun as e:
+                if not _lock_stood(e):
+                    raise
+                locked = True
         held = still
+        if not locked:
+            tries += 1
+            continue
+        until = until or time.monotonic() + LOCK_WAIT
+        if time.monotonic() >= until:
+            return
+        time.sleep(.05)
 
 
 def handoff_diff(root, declared, base, fork=False):

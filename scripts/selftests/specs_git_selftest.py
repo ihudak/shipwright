@@ -39064,6 +39064,21 @@ exit 3
             def both(r):  # the file, and one the hook brought: the first is staged ahead of the first try, the other before the next
                 stage(r, "n.md" if r.git("show", ":" + COST) == "somebody's" else COST)
 
+            def adding(ends, rel=COST, starts=1):
+                """A git add that has the index's lock from try <starts> on, and has staged <rel>, if any, ahead of try <ends>; None: a
+                lock that a killed git left. Ahead of <starts> a path is left unmerged, so that the first way is refused."""
+                def step(r):
+                    r.tries, lock = getattr(r, "tries", 0) + 1, os.path.join(r.path, ".git", "index.lock")
+                    if r.tries < starts:
+                        unmerged(r)
+                    elif r.tries == starts:
+                        open(lock, "x").close()
+                    elif r.tries == ends:
+                        os.unlink(lock)
+                        if rel:
+                            stage(r, rel)
+                return (step, AHEAD, True, ends or starts)
+
             def in_index(r):
                 """{path: the text the index holds, None for none, "unmerged"} where that is not HEAD's."""
                 held = {x.partition("\t")[2]: x.split()[2] for x in r.git("ls-files", "-s").split("\n")}
@@ -39089,10 +39104,23 @@ exit 3
                 ("written on before git takes it, and a hook changes it", CHANGES, (lambda r: save(r, COST), AFTER, True, 1), {}),
                 ("a name without its content (git add -N), a file the hook adds", ADDS, (
                     lambda r: (r.write("n.md", "mine\n"), r.git("add", "-N", "n.md")), lambda a, k: a[1] == "diff", True, 1), {}),
-                ("another path left unmerged", CHANGES, (unmerged, AHEAD, True, 1), {"b.md": "unmerged"}))
+                ("another path left unmerged", CHANGES, (unmerged, AHEAD, True, 1), {"b.md": "unmerged"}),
+                ("a git add still running at the look, which stages that file", CHANGES, adding(2), {COST: MINE}),
+                ("a git add still running for five tries", CHANGES, adding(5), {COST: MINE}),
+                ("a git add still running, of another file", CHANGES, adding(3, "b.md"), {"b.md": MINE}),
+                ("a git add that begins at the second way, for an unmerged path", CHANGES, adding(3, None, 2), {"b.md": "unmerged"}),
+                ("a lock that a killed git left", CHANGES, adding(None), {COST: "two\n"}))
+            FOLDER, HERE = os.path.dirname(COST), "%s in the place of %s, a new file"
+            NEW = (  # the same with a file that HEAD does not have
+                (HERE % ("a hook puts a file", "the folder"), "rm -r %s; echo x > %s; git add -A %s\n" % (FOLDER, FOLDER, FOLDER), None, {}),
+                (HERE % ("a hook puts a folder", "the file"), "rm %s; mkdir %s; echo x > %s/x; git add -Af %s\n" % (COST, COST, COST, COST), None, {}))
+            GONE = "a file, written on, and a hook puts a file in the place of its folder"
+            ROWS += ((GONE, NEW[0][1], (lambda r: save(r, COST), AFTER, True, 1), {}),)
+            wait = globals().get("LOCK_WAIT")
             for how in ("handoff", "session"):
-                for what, body, act, want in ROWS:
-                    r = repo({COST: "one\n", "b.md": "b\n", "s/c.md": "c\n"})
+                for what, body, act, want in ROWS + NEW:
+                    globals()["LOCK_WAIT"] = .2 if "killed" in what else 60
+                    r = repo({"b.md": "b\n", "s/c.md": "c\n", **({} if "a new file" in what else {COST: "one\n"})})
                     if body:
                         hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), body)
                     r.write(COST, "two\n")
@@ -39110,6 +39138,7 @@ exit 3
                         got, said = None, str(e)
                     check(got is not None and got["status"] == "committed" and in_index(r) == want, "mw_staged_%s: %s: what somebody staged is lost, or "
                           "the index is not in step with the commit (%r, %r, %r)" % (how, what, in_index(r), got, said))
+            globals()["LOCK_WAIT"] = wait
             r = repo({COST: "one\n", "b.md": "b\n"})
             r.git("update-index", "--skip-worktree", "b.md")
             hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), "git update-index --add --cacheinfo 100644,$(echo z | git hash-object -w --stdin),b.md\n")

@@ -5491,7 +5491,7 @@
     "id": "mw_staged_ours",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        if held == handed or p in named and new != handed and not _copy_is(root, p, held and held[1]):",
+    "old": "        if held == handed or p in named and new != handed and not added_since(p, held):",
     "new": "        if True:",
     "fails": "mw_staged_handoff: staged right after the commit:"
   },
@@ -5499,7 +5499,7 @@
     "id": "mw_staged_file",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        if held == handed or p in named and new != handed and not _copy_is(root, p, held and held[1]):",
+    "old": "        if held == handed or p in named and new != handed and not added_since(p, held):",
     "new": "        if held == handed or p in named and new != handed:",
     "fails": "mw_staged_handoff: staged right after a commit whose hook changes that file:"
   },
@@ -5507,7 +5507,7 @@
     "id": "mw_staged_written_on",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        if held == handed or p in named and new != handed and not _copy_is(root, p, held and held[1]):",
+    "old": "        if held == handed or p in named and new != handed and not added_since(p, held):",
     "new": "        if held == handed:",
     "fails": "mw_staged_handoff: written on before git takes it, and a hook changes it:"
   },
@@ -5523,15 +5523,15 @@
     "id": "mw_staged_kept",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        if still == held:",
-    "new": "        if True:",
+    "old": "        if still == held and not locked:",
+    "new": "        if not locked:",
     "fails": "mw_staged_handoff: staged between the look and the restore:"
   },
   {
     "id": "mw_staged_other",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        if still == held:",
+    "old": "        if still == held and not locked:",
     "new": "        if False:",
     "fails": "mw_staged_handoff: another path left unmerged:"
   },
@@ -5542,6 +5542,54 @@
     "old": "        still = {p: now[p] for p, e in held.items() if now[p] == e or e is None and now[p][1] in EMPTY}",
     "new": "        still = {p: now[p] for p, e in held.items() if now[p] == e}",
     "fails": "mw_staged_handoff: a name without its content"
+  },
+  {
+    "id": "mw_staged_folder",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    added = [p for p in left if left[p] is None]",
+    "new": "    added = []",
+    "fails": "mw_staged_handoff: a hook puts a file in the place of the folder, a new file:"
+  },
+  {
+    "id": "mw_staged_no_folder",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        except NotRun:  # a file or a link on the way",
+    "new": "        except sb.KeptOn:",
+    "fails": "mw_staged_handoff: a file, written on, and a hook puts a file in the place of its folder:"
+  },
+  {
+    "id": "mw_staged_lock",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            locked = _lock_stood(e)",
+    "new": "            locked = False",
+    "fails": "mw_staged_handoff: a git add still running at the look, which stages that file:"
+  },
+  {
+    "id": "mw_staged_lock_second",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                if not _lock_stood(e):",
+    "new": "                if True:",
+    "fails": "mw_staged_handoff: a git add that begins at the second way, for an unmerged path:"
+  },
+  {
+    "id": "mw_staged_lock_tries",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        time.sleep(.05)",
+    "new": "        tries += 1",
+    "fails": "mw_staged_handoff: a git add still running for five tries:"
+  },
+  {
+    "id": "mw_staged_lock_left",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if time.monotonic() >= until:",
+    "new": "        if time.monotonic() >= until and sb.git(root, \"read-tree\", \"-m\", \"-i\", read, head):",
+    "fails": "mw_staged_handoff: a lock that a killed git left:"
   },
   {
     "id": "mw_staged_here",
