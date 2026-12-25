@@ -16,6 +16,21 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **`/workflows-core:answer-recommended [on|off|status]`** has the session take the option marked `(Recommended)` of each question by itself. You are still asked to approve a plan, to start the next Epic, before anything is thrown away or merged, where the answer needs a text or says that you did something, and when one question comes back for the third time. It is off until you type it, and holds for that session alone. **With it, a run also commits, pushes and opens its pull request without asking**, where that is recommended. Every answer it took is listed in a file on your machine.
 - A fifth hook, `answer-recommended`, which does the answering. It does nothing in a session that did not switch it on. An earlier version of it, on the maintainer's machine, gave about 140 answers in three long runs; this version was run by its self-test, not yet in a live session.
 
+## [1.163.0] — 2026-12-25
+
+Update it with `product-workflows` 3.121.0; nothing breaks where one of the two lags.
+
+### Changed
+
+- `escalation-rules`: `/epics` puts a decision a review finding needs to the user, as the other commands that write a PRD, an ARD, a specification or a design do.
+- `document-lineage`: `/epics` checks its inputs again before each review.
+
+### Fixed
+
+- **The question about a changed document no longer recommends *Stop* only because an Epic holds a link.** The dots of a relative address, as in `[ARD](../ard.md)`, between two requirement ids were read as a range of them, and nothing could then be told about that Epic. In one live PRD this held for 12 of 59 Epics.
+- `code-scanner` gives each path in full, and says beside a piece of evidence what it is no model for.
+- `doc-fixer` checks before it reports that each change stands where its finding asked for it.
+
 ## [1.162.0] — 2026-12-25
 
 **A run asks about a changed document once, and your answer holds for every command on the same piece of work.** Update it with `product-workflows` 3.120.0, `dev-workflows` 4.85.0 and `docs-workflows` 1.67.0, on every machine that shares a specifications repository, then restart Claude Code. An older version says nothing of the new cases below, and asks again what you accepted in `/epics` or `/create-ard`. Not run live: the scripts were run on scratch repositories, and what a command then asks was read.

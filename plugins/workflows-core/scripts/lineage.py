@@ -1545,7 +1545,7 @@ def _line_ids(line, covers=False):
         last = i + 1 == len(found)
         if covers and _OPEN_END.match(gap) and (last or gap.strip() not in "+—–-"):
             return None
-        if not last and (re.search(r"\u2026|\.{2,}", gap) or series[i] == series[i + 1]
+        if not last and (re.search(r"\u2026|\.{2,}(?!/)", gap) or series[i] == series[i + 1]
                          and (_UP_TO.search(gap) or covers and _BETWEEN.search(parts[i]) or not re.search(r"[,;]", gap) and _RANGE.search(gap))):
             return None
     return [p for ids in found for p in ids]
@@ -1593,6 +1593,8 @@ def _takes_a_set(line):
     return None
 
 
+_ADDRESS = re.compile(r"\]\(([^()\s]*(?:\s+\"[^\"()]*\")?)\)")  # a link's address and title, and an id one may hold
+_ANY_ID = re.compile(r"%s|%s|\bU\d+\b" % (_HASH_ID.pattern, _DASH_ID.pattern))
 _Epic = collections.namedtuple("_Epic", "ids covers out loose wide beside wider", defaults=(frozenset(), frozenset(), frozenset(), False))
 _Epic.__doc__ = """The id paths an Epic cites outside its Out of scope, those its Covers cites, and those its Out of scope names; of its
 Covers', those on a line that says anything beside its ids (loose), those beside a word such as `all` or `rest` (wide), and those
@@ -1606,6 +1608,7 @@ def _epic_ids(text):
     lines, section, skip, loose, wide = [], None, None, set(), set()  # lines: [where it stands, text]
     for line in re.sub(r"<!--.*?-->", "", _strip_frontmatter(text), flags=re.S).split("\n"):
         line = re.sub(r"\[\[([^\]]*)\]\]", lambda m: "US#0" if _HASH_ID.search(m.group(1)) else "", line)  # an id no list can hold
+        line = _ADDRESS.sub(lambda m: m.group(0) if _ANY_ID.search(m.group(1)) else "]", line)  # its dots are no range
         h = HEADING.match(line)
         if h:
             depth, name = len(h.group(1)), line[len(h.group(1)):].strip()
@@ -3857,6 +3860,17 @@ def test_epic_cites():
             ("a Covers line naming no id", "[US#1], [AC#1] (page side)", "everything about cards"),
             ("no Covers", "## Covers", "## Covered")):
         _check(f"cites: {why} is unknown", epic_cites(EPIC.replace(old, new)) is None, str(epic_cites(EPIC.replace(old, new))))
+    # The dots of a relative address between two ids were read as a range of them, so nothing of the Epic could be told.
+    for where, old in (("Covers", "[US#1], [AC#1] (page side)"), ("the text", EPIC.split("## Covers")[0].strip().splitlines()[-1])):
+        for why, new, same in (
+                ("a relative link between two ids", "[US#1] by the [ARD](../ard.md), [AC#1] (page side)", True),
+                ("a link on each id", "[US#1](../prd.md#one), [AC#1](../../prd.md#two)", True),
+                ("a link with a title", "[US#1] by the [ARD](../ard.md \"The ARD\"), [AC#1] (page side)", True),
+                ("a relative path in code", "[US#1] by `../ard.md`, [AC#1] (page side)", True),
+                ("a range of two linked ids", "[AC#1](../prd.md)–[AC#3](../prd.md)", False),
+                ("a link whose address holds an id", "[US#1], [AC#1], [more](../prd.md#AC#4)", False)):
+            out = epic_cites(EPIC.replace(old, new if where == "Covers" else old + "\n- " + new, 1))
+            _check(f"cites: {why}, in {where}", out == (got if same else None), str(out))
 
 
 def test_epic_untouched_recommends_proceed():

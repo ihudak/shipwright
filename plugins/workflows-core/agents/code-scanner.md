@@ -117,10 +117,10 @@ capability_map:
   - theme: <theme text>
     classification: present | partial | absent | error
     evidence:
-      - path: <relative to repo>
+      - path: <relative to repo, in full — never a short form of your own, which no reader can open>
         lines: [<1-based line numbers>]   # optional — present when the match came from a grep hit
         symbols: [<names>]
-        note: <one-line characterisation>
+        note: <one-line characterisation; what this entry is no model for stands here, not in gap_summary alone, since a reader takes the lines from here>
     gap_summary: |
       <only when classification == partial or absent — what's missing>
     error: <only when classification == error — one-line reason>
