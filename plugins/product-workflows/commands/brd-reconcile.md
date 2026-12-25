@@ -24,7 +24,7 @@ the customer answered and an operator confirmed the answer** (D14,
 `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1). This command exists to make that
 happen, not to restate it.
 
-Usage: `/brd-reconcile <BRD-KEY> [@<review-file>] [--sent <path>…] [--free-text] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]`, or, for answers the customer already gave in a contract document, `/brd-reconcile <BRD-KEY> --contract [@<contract-answer-record>] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]`
+Usage: `/brd-reconcile <BRD-KEY> [@<review-file>] [--sent <path>…] [--free-text] [--turn-down [CD#n]…] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]`, or, for answers the customer already gave in a contract document, `/brd-reconcile <BRD-KEY> --contract [@<contract-answer-record>] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]`
 
 `<BRD-KEY>` still resolves through `resolve-address`, which searches every level
 `workflows-core:addressing` §3 bounds — three below `specifications/` — and so returns a BRD that owns
@@ -65,7 +65,7 @@ are never re-adjudicated here. A finding is not evidence until independently re-
 different agent (`workflows-core:grounding-format` §8), and this command
 re-derives nothing — a finding it wrote would be an unverified opinion wearing a `[CG#n]`.
 
-**Ending early.** Every stop this run takes — each `BRD_RECONCILE_*` stop, from Phase 0's (step 7a's lineage stops `BRD_RECONCILE_LINEAGE_FAILED` and `BRD_RECONCILE_UPSTREAM_STALE` among them) and contract mode's (*Contract mode*: its gate's and its walk's, `BRD_RECONCILE_CONTRACT_NONE` among them) to Phase 10's `BRD_RECONCILE_DEPENDENT_NAME` and `BRD_RECONCILE_UNSWEPT`, a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of a `require-on-main` gate), the `$SPECS_PATH` *Cancel*, and every run-ending answer — Phase 0's *None of these — stop* and its *Cancel*s at steps 6a, 6b and 6c, Phase 3's *Stop — keep them*, an aborted Phase 4 walk, and an aborted contract-mode walk — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 15's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — `BRD_RECONCILE_READER_CONTRACT`'s, which Phase 15's capture-at-block rule names. Where a stop or answer writes nothing, that means the run's own work: the cost entry is bookkeeping and is written all the same. What a later stop leaves written stays uncommitted, save the review Phase 2's handoff already committed — the contract-answer record, in contract mode: the tail commits only the bookkeeping paths. **Every stop taken while the run folder is open** — from Phase 3's opening of it to Phase 5's closing — runs `run-stop-line` (`Skill(skill: "workflows-core:reference", args: "run-folder run-stop-line")`) right after its own message: it logs the stop, by its code, and prints the `Run folder kept:` line, `<command>` there being `/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>`. **Every re-run this run names, in a stop or a step, carries the flags of the run it takes up**, whether or not its own words spell them: for this run's own review, `@<canonical copy>` once Phase 2 has written it, with the `--free-text` this run was given, and with its `--sent` paths until a pass over this review carries a `- **Sent:**` line, which makes the re-run a `--sent` run without them, so that a path gone since stops none (*The passes a re-run adopts*), save a flag the message says to drop; for a walk kept in the run folder, those its `summary.args` holds; and for a pass on file, another slice's among them, `--free-text` where that pass's `- **Mode:**` line reads `free-text`. Three stops do otherwise with the folder: `BRD_RECONCILE_WALK_WAITING` leaves it as it is, with no `run-stop-line`, since this run did not take it up; `BRD_RECONCILE_EMPTY_DIGEST`, which a resume would only meet again, removes the folder, which holds no answer where the digest holds no decision — `discard <folder>`, whatever it exits, then `run_folder: unavailable` — and prints no such line; and `BRD_RECONCILE_RUN_TAKEN_OVER` takes no tail at all (*Ingest the review*, *Taken over*). The stop message, the `Run folder kept:` line where one prints, then the cost line, then the `Specs repo:` line, end the run — with one line between those two where the run stops after a handoff's first option was recorded as its answer and before that handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. The *Cancel* of either handoff consent choice — Phase 2's, on the returned review, and Phase 13's — is not one of these: it declines that handoff, and the run goes on.
+**Ending early.** Every stop this run takes — each `BRD_RECONCILE_*` stop, from Phase 0's (step 7a's lineage stops `BRD_RECONCILE_LINEAGE_FAILED` and `BRD_RECONCILE_UPSTREAM_STALE` among them) and contract mode's (*Contract mode*: its gate's and its walk's, `BRD_RECONCILE_CONTRACT_NONE` among them) to Phase 10's `BRD_RECONCILE_DEPENDENT_NAME` and `BRD_RECONCILE_UNSWEPT`, a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of a `require-on-main` gate), the `$SPECS_PATH` *Cancel*, and every run-ending answer — Phase 0's *None of these — stop* and its *Cancel*s at steps 6a, 6b and 6c, Phase 3's *Stop — keep them*, an aborted Phase 4 walk, and an aborted contract-mode walk — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 15's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no resume pointer and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — `BRD_RECONCILE_READER_CONTRACT`'s, which Phase 15's capture-at-block rule names. Where a stop or answer writes nothing, that means the run's own work: the cost entry is bookkeeping and is written all the same. What a later stop leaves written stays uncommitted, save the review Phase 2's handoff already committed — the contract-answer record, in contract mode: the tail commits only the bookkeeping paths. **Every stop taken while the run folder is open** — from Phase 3's opening of it to Phase 5's closing — runs `run-stop-line` (`Skill(skill: "workflows-core:reference", args: "run-folder run-stop-line")`) right after its own message: it logs the stop, by its code, and prints the `Run folder kept:` line, `<command>` there being `/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy>`. **Every re-run this run names, in a stop or a step, carries the flags of the run it takes up**, whether or not its own words spell them: for this run's own review, `@<canonical copy>` once Phase 2 has written it, with the `--free-text` this run was given, and with its `--sent` paths until a pass over this review carries a `- **Sent:**` line, which makes the re-run a `--sent` run without them, so that a path gone since stops none (*The passes a re-run adopts*), and, until *Freeze the customer decisions* has opened this run's pass, with each `--turn-down` it was given, save a flag the message says to drop; for a walk kept in the run folder, those its `summary.args` holds; and for a pass on file, another slice's among them, `--free-text` where that pass's `- **Mode:**` line reads `free-text`. Three stops do otherwise with the folder: `BRD_RECONCILE_WALK_WAITING` leaves it as it is, with no `run-stop-line`, since this run did not take it up; `BRD_RECONCILE_EMPTY_DIGEST`, which a resume would only meet again, removes the folder, which holds no answer where the digest holds no decision — `discard <folder>`, whatever it exits, then `run_folder: unavailable` — and prints no such line; and `BRD_RECONCILE_RUN_TAKEN_OVER` takes no tail at all (*Ingest the review*, *Taken over*). The stop message, the `Run folder kept:` line where one prints, then the cost line, then the `Specs repo:` line, end the run — with one line between those two where the run stops after a handoff's first option was recorded as its answer and before that handoff acts on it: the `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` line `specs-git.py end` prints for it; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. The *Cancel* of either handoff consent choice — Phase 2's, on the returned review, and Phase 13's — is not one of these: it declines that handoff, and the run goes on.
 
 ---
 
@@ -131,8 +131,8 @@ record, and the parent's defect log waits (below).** They are:
 | *The propagation sweep* | sweep dispositions into a **dependent BRD's** `decisions.md` — a sibling slice's among them, where a record there is applied from one of this run's |
 | *The stale cross-reference sweep* | `updated` corrections into any artifact under the parent, including a **sibling slice's** |
 
-**The rule, once, for the three that record.** Where that artifact's BRD lies under a root folder other than this run's — a dependent BRD's — first execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on that BRD's folder, once for each such root, with no `prefix`; a stop it makes is a stopping row here (§6.3), never printed while the run goes on, since its line can name a switch of this run's own checkout, and recorded — in the reconciliation record and the final report, as a stopping row's state is — by its state alone, never by its `finding`, which names that remedy and the re-run clause: `branch-check stopped: <state>`, `<state>` the call's `state` — or, the check run by hand, its finding as the check words it — which names the branch this run stands on and the paths under that root the default branch changed after it was cut, or says this clone cannot tell whether it did. Before writing into an artifact that belongs to a BRD other than
-the one this run was given, execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against that artifact, putting no repair offer on row C there: its switch and pull would move this run's own checkout under the writes the run has made. Any **stopping** row → **record, never write**: the intended change, the
+**The rule, once, for the three that record.** Where that artifact's BRD lies under a root folder other than this run's — a dependent BRD's — first execute `branch-check` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff branch-check`, §6) on that BRD's folder, once for each such root, with no `prefix`; a stop it makes is a stopping row here (§6.3), never printed while the run goes on, since its line can name a switch of this run's own checkout, and recorded — in the reconciliation record and the final report, as a stopping row's state is — by its state alone, never by its `finding`, which names that remedy and the re-run clause: `branch-check stopped: <state>`, `<state>` the call's `state` — or, the check run by hand, its finding as the check words it — which names the branch this run stands on and the paths under that root the default branch changed after it was cut, or says this clone cannot tell whether it did. Before writing into an artifact that belongs to a BRD other than
+the one this run was given, execute `require-on-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) against that artifact, putting no repair offer on row C there: its switch and pull would move this run's own checkout under the writes the run has made. Any **stopping** row → **record, never write**: the intended change, the
 artifact, and the concrete branch/PR state the gate reported all go into the reconciliation record
 and the final report, and the file is left exactly as it was. Row F (`absent` — the artifact is on no branch this plugin hands off at all) is treated the same way and for the same reason: an artifact nobody has handed off is an
 artifact somebody is still working on. `pass`, `pass_amending` and `unmanaged` → write — save an artifact whose working copy already differs from HEAD's when this run first comes to write into it, on a specs tree that is a git repository (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- './<path>' 2>/dev/null` exits 1, or `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- './<path>' 2>/dev/null` prints it, `<path>` relative to `$SPECS_PATH`), which is recorded as a stopping row is, naming that uncommitted difference as its state: none of that difference is this run's, and `pass_amending` — row B — owns the branch this run stands on, never another run's uncommitted edit of another BRD's file. **The parent's defect log is the one exception: the run waits for it rather than record.**
@@ -194,7 +194,7 @@ leaves ungated — and re-gating each write would re-ask a question already answ
 
 **A finished pass is adopted by no run, so one that never landed is taken up at *Handoff*.** A session lost at the *Handoff* question, or a handoff declined there, leaves a pass that reads `complete` and its writes uncommitted. On the default branch the next run's gates stop on them one file at a time; on the branch the first handoff left HEAD on they pass, and that run's own handoff would land some of them without the rest. So, on a specs tree that is a git repository, look for one with the passes above, before this run's first gate: a finished pass of a `reconciliation-<YYYYMMDD>.md` of this folder that HEAD's copy of that record does not hold, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show 'HEAD:./<path>' 2>/dev/null` printing it without that pass, or HEAD holding no copy of it. In the lines below, `<record>` is that record's path and `<file>` the path of the file the pass's heading names, `<BRD-dir>/<that name>`. Where there are several such passes, a line is printed for each, and the run that takes one up takes up all of them, `title` carrying the latest one's date.
 
-- **Where this run adopts no pass and was given the file such a pass is over, or no file**, it finishes that pass's run and does nothing else. Print `<record> holds the finished reconciliation of <file>, which was never committed. This run hands it off and reconciles nothing. Once these files are committed, run the command again for a review still to be taken in: until then a run that names no file offers this handoff again.` Nothing more of *Resolve inputs and gate the sent package* runs, no gate among it, and none of the phases from *Canonicalise the returned review* to *Write the reconciliation record*, contract mode's walk included; *Classify + model routing* does. The run goes on at *Handoff*, the one handoff it offers, and that phase and every later one, the Final report included, read the pass from its record and count what it froze, reopened, moved, swept and wrote as this run's.
+- **Where this run adopts no pass and was given the file such a pass is over, or no file**, it finishes that pass's run and does nothing else. Print `<record> holds the finished reconciliation of <file>, which was never committed. This run hands it off and reconciles nothing. Once these files are committed, run the command again for a review still to be taken in: until then a run that names no file offers this handoff again.` On a run given `--turn-down`, add `Nothing more was turned down: --turn-down waits until they are committed too.` Nothing more of *Resolve inputs and gate the sent package* runs, no gate among it, and none of the phases from *Canonicalise the returned review* to *Write the reconciliation record*, contract mode's walk included; *Classify + model routing* does. The run goes on at *Handoff*, the one handoff it offers, and that phase and every later one, the Final report included, read the pass from its record and count what it froze, reopened, moved, swept and wrote as this run's.
 - **On any other run** — given another file, or adopting an unfinished pass — print once, now, and again after the message of a gate that stops on a file or puts a question on it: `<record> holds the finished reconciliation of <file>, which was never committed, so files of this slice hold its writes. Stash or discard none of them: no re-run writes them again. To land it first, re-run '/product-workflows:brd-reconcile <BRD-KEY> @<file>'.` — the command with `--contract` where `<file>` is a contract-answer record, and that last sentence left out on a run that adopts a pass. It is a notice, and the run goes on.
 
 On either, *Handoff* declares every file that pass wrote (its *What a finished pass that never landed wrote*).
@@ -228,7 +228,7 @@ Anything else in that difference — an edit by hand, another session's write, w
 
    **Load the question rules.** Load `escalation-rules core` now, with `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`, before this run asks the user anything: every question it asks follows them — two to four options, presented verbatim with the `(Recommended)` marker where one is recommended, and a selection that carries no text.
 
-   Parse the first token that is neither a flag, nor a flag's value, nor an `@` token (an `@<path>` address, below, or step 2's review file) — `--sent` consumes the token after it (step 2), `--free-text` and `--contract` consume none, and a value skipped as "non-flag" would be read as the key; read it with `read-key`
+   Parse the first token that is neither a flag, nor a flag's value, nor an `@` token (an `@<path>` address, below, or step 2's review file) — `--sent` consumes the token after it, `--turn-down` those step 2 gives it, `--free-text` and `--contract` consume none, and a value skipped as "non-flag" would be read as the key; read it with `read-key`
    (`workflows-core:addressing` §1), which also takes the key behind a typed folder prefix or a folder's whole name, and carries the bare key from then on. On `needs-tree` (`$SPECS_PATH` unset), take step 3's `$SPECS_PATH` stop now — answered with a path, read the token again from the top of this step. On `misnamed` — a token naming a folder whose path holds a name outside `workflows-core:addressing` §2's class — take that reference's §3 `ADDRESS_FOLDER_NAME` stop now, as its §1 says, never the key stop below. On `ambiguous` — two folders bear the whole name typed — take that reference's §3 stop of that name, naming every match. If absent — with no `@<path>` address (below) either — or invalid, stop:
    `BRD_RECONCILE_NEEDS_KEY: /brd-reconcile needs a BRD key (shape ^[A-Z][A-Z0-9_]*(-\d+)+$) — re-run '/product-workflows:brd-reconcile <KEY>', adding @<review-file> where the review came back as a file.`
    Where that token stands behind an `@` token, add `'<token>' was read as the key: a path that holds a space goes in quotes, @"<path>".`
@@ -294,8 +294,18 @@ Anything else in that difference — an edit by hand, another session's write, w
    Where it prints a path, print, there and once more right before the question of the *Canonicalise the returned review*
    phase's handoff: `<the path as given> leads through a symbolic link: what this run reads and copies lies at <the path it printed>. Where that is not what the customer sent, or you sent them, end the run here.`
 
-   **`--contract` (optional, boolean).** Contract mode (*Contract mode*, below): the run records answers the customer already gave in a contract document, and reads no returned review, so neither step 6a's search for a committed review nor this step's `BRD_RECONCILE_NEEDS_REVIEW` applies. It takes no `--sent` and no `--free-text`, each of which is about a returned review; given with either, stop before anything is read:
-   `BRD_RECONCILE_CONTRACT_FLAGS: --contract records answers from a contract document and reads no returned review, so it takes no --sent and no --free-text — re-run '/product-workflows:brd-reconcile <KEY> --contract', or reconcile the returned review without --contract.`
+   **`--turn-down [CD#n]` (optional, repeatable).** The operator's word that a requirement the customer added, and a
+   run over this review took in, will not be built after all (*Confirm every candidate*, *One taken in can be turned
+   down later*). Nothing else of this command starts that. It consumes the token after it, unless there is none, or that
+   token is a flag, an `@` token or a key as `read-key` reads one. Each token after that one that reads as an id is the
+   flag's too, so `--turn-down CD#8 CD#9` names both; an id given twice counts once. A token it consumes is read with its quotes dropped:
+   `[CD#8]`, `CD#8` and `8` are one id, in capitals or not, and any other text names none (step 8a). Given with no
+   id it is bare: the run lists what can be turned down and asks which. **Every line a run prints for it writes the id
+   as `CD#8`**, since a shell reads the brackets of `[CD#8]` as a pattern, and leaves `CD#8` as it is.
+   It needs `@<review-file>`, the review that asked for the requirement; a run given none is told which (step 8a).
+
+   **`--contract` (optional, boolean).** Contract mode (*Contract mode*, below): the run records answers the customer already gave in a contract document, and reads no returned review, so neither step 6a's search for a committed review nor this step's `BRD_RECONCILE_NEEDS_REVIEW` applies. It takes no `--sent`, no `--free-text` and no `--turn-down`, each of which is about a returned review; given with any of them, stop before anything is read:
+   `BRD_RECONCILE_CONTRACT_FLAGS: --contract records answers from a contract document and reads no returned review, so it takes no --sent, no --free-text and no --turn-down — re-run '/product-workflows:brd-reconcile <KEY> --contract', or reconcile the returned review without --contract.`
    **With `--contract`, an `@<review-file>` token names a contract-answer record instead** — `contract-answers-<YYYYMMDD>.md`, or its `-<n>` form, in the resolved slice's folder, which an earlier contract-mode run wrote (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §10) and which a run over it adopts and finishes. Tested once step 5 has resolved the folder: a token naming anything else stops, before anything is read from it:
    `BRD_RECONCILE_CONTRACT_RECORD: <path> is not a contract-answer record in <BRD-KEY>'s folder — with --contract, an @<file> names a contract-answers-<YYYYMMDD>.md file a contract-mode run left there. Give none to record new answers.`
 3. **`$SPECS_PATH` (required).** If unset, stop naming `SPECS_PATH`, per the
@@ -305,7 +315,7 @@ Anything else in that difference — an edit by hand, another session's write, w
    choices: ["Set SPECS_PATH (you'll be prompted for the path)", "Cancel"]
    ```
    *Set SPECS_PATH* asks for the path in plain text, as that rule says; *Cancel* ends the run.
-4. **Specs-repo preflight.** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")` and execute its `specs-preflight` entry point (§3) inline, **before** the gate below — `require-on-main`
+4. **Specs-repo preflight.** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git specs-preflight` and execute its `specs-preflight` entry point (§3) inline, **before** the gate below — `require-on-main`
    fetches nothing for a path the default branch holds (`workflows-core:phase-handoff` §3.2) and relies on this step's best-effort one,
    the same ordering `/brd-package` uses and for the same reason. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*) or, where it goes on after a pause, before it moves the checkout (*A re-run asks before it moves*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
    `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run.
@@ -315,7 +325,7 @@ Anything else in that difference — an edit by hand, another session's write, w
    `inputs_read`, as it reads it, for the handoff contract, which takes it as a caller input.
 5. **Resolve the BRD folder.** `resolve-address <BRD-KEY>` — or `resolve-address @<path>`, as typed, where step 1 found an `@<path>` address — (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), which searches
    every level `workflows-core:addressing` §3 bounds — three below `specifications/`, plus §5's legacy fallback — and so can return any folder kind it finds there: a `BRD-` folder directly under `specifications/`, a `PRD-` folder (a slice inside a BRD, or an idea-route PRD folder), or an `EPIC-` folder inside a `PRD-` folder. Step 5a answers the level question on what it returns. Absent
-   → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <BRD-KEY>`, the key `read-key` read, and `--started`, as that skill's *The call* gives them — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `BRD_RECONCILE_NOT_FOUND: <BRD-KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <BRD-KEY> meanwhile.`, that line's action standing in place of `/brd-intake` and `/brd-split`. Where it found none, or on an `@<path>` address, stop, without asserting which command would have created it:
+   → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--key <BRD-KEY>`, the key `read-key` read, and `--started`, as that skill's *The call* gives them — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `BRD_RECONCILE_NOT_FOUND: <BRD-KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <BRD-KEY> meanwhile.`, that line's action standing in place of `/brd-intake` and `/brd-split`. Where it found none, or on an `@<path>` address, stop, without asserting which command would have created it:
    `BRD_RECONCILE_NOT_FOUND: no folder found for <BRD-KEY> under $SPECS_PATH/specifications/ (every level addressing.md §3 bounds, plus §5's legacy fallback) — check the key. A BRD with a source document of its own is created by /product-workflows:brd-intake <BRD-KEY> @<brd-file>; a slice is created by /product-workflows:brd-split on its parent.`
 5a. **The root and Epic refusals — reconciling happens at the slice and nowhere else.** Take this the moment
     step 5 returns a resolved folder, before step 6 opens anything — the level question is answered
@@ -392,13 +402,13 @@ Anything else in that difference — an edit by hand, another session's write, w
     where its `brd-link.md` names no `parent:`, stop with `BRD_RECONCILE_BRD_LINK_NO_PARENT`, its
     condition, message and remedy read in `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md`
     §5.3, never from memory, `<re-run>` being `/product-workflows:brd-reconcile <BRD-KEY>` with the other arguments this run was given.
-**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: brd`, the prefix of its first handoff; a stop it makes ends the run here. **Where it asks its question, print first, on a line of its own:** `This run reads a customer package, a grounding file, an interview record, a register or a ledger that <branch> holds for the first time only once it is on <default>. Where <branch> holds one, answer Stop and merge its pull request first: after the switch this run would stop at its gate.`, `<branch>` the branch the question names. A dependent BRD under another root folder is checked by the cross-BRD write guard, before anything is written into it.
+**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff branch-check`, §6) on the resolved folder, with `prefix: brd`, the prefix of its first handoff; a stop it makes ends the run here. **Where it asks its question, print first, on a line of its own:** `This run reads a customer package, a grounding file, an interview record, a register or a ledger that <branch> holds for the first time only once it is on <default>. Where <branch> holds one, answer Stop and merge its pull request first: after the switch this run would stop at its gate.`, `<branch>` the branch the question names. A dependent BRD under another root folder is checked by the cross-BRD write guard, before anything is written into it.
 
 6. **Gate the sent package on main — unless `--sent` supplied one.**
 
    **In contract mode this step and steps 6a and 6b do not run**: no package is reconciled, and *Contract mode*'s gate takes their place, steps 6c and 6d following it.
 
-   **In review mode the passes this run adopts are found first**, before anything else this step reads or asks, and on a `--sent` run too: *The passes a re-run adopts*, whose *An unfinished pass is found before the first gate* stops the run here or says which passes it adopts, whose *A finished pass is adopted by no run* sends the run from here to *Handoff* where one never landed, whose test the ordinary gate below runs on each prompt where it adopts one, and whose *A review answered from sent material stays a `--sent` review* makes this a `--sent` run, from here on, where a pass over the review records its sent material.
+   **In review mode the passes this run adopts are found first**, before anything else this step reads or asks, and on a `--sent` run too: *The passes a re-run adopts*, whose *An unfinished pass is found before the first gate* stops the run here or says which passes it adopts, whose *A finished pass is adopted by no run* sends the run from here to *Handoff* where one never landed, whose test the ordinary gate below runs on each prompt where it adopts one, and whose *A review answered from sent material stays a `--sent` review* makes this a `--sent` run, from here on, where a pass over the review records its sent material. **Given `--turn-down` and no `@<review-file>`**, the run then stops here, by step 8a, taken now on the files as they stand.
 
    **What this gate is actually for, and why `--sent` can satisfy it.** The *Why the gate is the
    prompt and not the register* note below states the reason: a returned review quotes sentences,
@@ -446,7 +456,7 @@ Anything else in that difference — an edit by hand, another session's write, w
 
    **The ordinary gate, where `--sent` was not given.** This command **consumes** `$SPECS_PATH` deliverables it did not
    write, so per `workflows-core:phase-handoff` §5 rule 2 it executes
-   `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) here, before anything else reads a file — save the read that tells which package to gate, of the review's section-1 `Package reviewed:` line, below. Execute it against the
+   `require-on-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) here, before anything else reads a file — save the read that tells which package to gate, of the review's section-1 `Package reviewed:` line, below. Execute it against the
    `customer-review-prompt-<YYYYMMDD>.md` of **the package the review answers**, where it can be
    told now — `@<review-file>` was given and its section 1 carries a `Package reviewed: <BRD-KEY>
    <YYYYMMDD>` line whose key is this BRD's and whose date names exactly one prompt on file, read
@@ -500,7 +510,7 @@ Anything else in that difference — an edit by hand, another session's write, w
      git -C "<SPECS_PATH>" commit -m "<BRD-KEY> customer package" -- '<BRD-dir>/customer-review-prompt-<date>.md' '<BRD-dir>/self-review-<date>.md' '<BRD-dir>/customer-delivery-note-<date>.md' ':(literal)<bundle-file>' …
      git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
      ```
-     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<date>` is the date of the prompt whose result this stop reports (the gate tests several, newest first), `'<BRD-dir>/brd-link.md'` joins both path lists where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet <default-ref> -- '<BRD-dir>/brd-link.md' 2>/dev/null` exits 1, the file then differing from the default ref, or where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others --exclude-standard -- '<BRD-dir>/brd-link.md' 2>/dev/null` prints it, the file then untracked, which that diff does not see (the package's handoff declared it when that run added a prerequisite to it), the package's three dated files are named as above, and `<bundle-file>` is each file under `bundle-<date>/`, one path each in place of the `…`, in single quotes as shown, each `'` it holds written `'\''`: its name is the customer's, and inside double quotes a `$(` or a backtick in it would run; `<BRD-dir>` is the BRD folder. **A file of them that `<default-ref>` holds and HEAD does not, its copy untracked or staged** — `brd-link.md` among them, which joins the lists wherever it is untracked — is one the `switch` line would meet, and is moved aside as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file too, and the line opening it printed in place of the commands above. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`, and the message's `then open a pull request from <new-branch> into <default>, merge it, and re-run` reads `and re-run`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, written in ASCII as `workflows-core:phase-handoff` §2.2 says (`ö` as `o`), or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<date>` is the date of the prompt whose result this stop reports (the gate tests several, newest first), `'<BRD-dir>/brd-link.md'` joins both path lists where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet <default-ref> -- '<BRD-dir>/brd-link.md' 2>/dev/null` exits 1, the file then differing from the default ref, or where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others --exclude-standard -- '<BRD-dir>/brd-link.md' 2>/dev/null` prints it, the file then untracked, which that diff does not see (the package's handoff declared it when that run added a prerequisite to it), the package's three dated files are named as above, and `<bundle-file>` is each file under `bundle-<date>/`, one path each in place of the `…`, in single quotes as shown, each `'` it holds written `'\''`: its name is the customer's, and inside double quotes a `$(` or a backtick in it would run; `<BRD-dir>` is the BRD folder. **A file of them that `<default-ref>` holds and HEAD does not, its copy untracked or staged** — `brd-link.md` among them, which joins the lists wherever it is untracked — is one the `switch` line would meet, and is moved aside as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file too, and the line opening it printed in place of the commands above. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`, and the message's `then open a pull request from <new-branch> into <default>, merge it, and re-run` reads `and re-run`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
      Where HEAD holds all of them, or some — committed on a branch no plugin prefix names, or on a
      local `<default>` that `origin` does not hold — the commands above do not apply, since the
@@ -725,7 +735,7 @@ EOF
    review settled* phase writes this run's defect resolutions into the parent's
    `brd/brd-defect-log.md` — a slice holds no log of its own (`brd-format.md` §2.1) — and that write
    never falls back to recording (*The cross-BRD write guard*). So execute `require-on-main`
-   (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against that log — the parent's, which `brd-link.md`'s `parent:` names, one hop — now, while nothing is written: `pass`, `pass_amending` and `unmanaged` → go on. **A run that adopts a stopped run's pass, in either mode, first tests the log for that run's own defect-log writes** — each a cell an adopted pass's `- **Resolved:**` line records, a put-back's `open` among them — and gates no log whose working copy differs from HEAD's by those alone, HEAD's copy being `<default-ref>`'s (*The passes a re-run adopts*, *What the passes this run adopts wrote is theirs*) — before this gate and before each check-again below; a run that adopts none tests nothing first. Where that test ran and did not take the log, say what it could not take, in the words that section gives. Any stopping
+   (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) against that log — the parent's, which `brd-link.md`'s `parent:` names, one hop — now, while nothing is written: `pass`, `pass_amending` and `unmanaged` → go on. **A run that adopts a stopped run's pass, in either mode, first tests the log for that run's own defect-log writes** — each a cell an adopted pass's `- **Resolved:**` line records, a put-back's `open` among them — and gates no log whose working copy differs from HEAD's by those alone, HEAD's copy being `<default-ref>`'s (*The passes a re-run adopts*, *What the passes this run adopts wrote is theirs*) — before this gate and before each check-again below; a run that adopts none tests nothing first. Where that test ran and did not take the log, say what it could not take, in the words that section gives. Any stopping
    row, or `absent`, means this run cannot write the log safely: it is edited in this checkout and
    not handed off — a run whose handoff was declined leaves it so — or on a branch the default
    branch does not have, or on no branch this plugin hands off, or the repository itself cannot be
@@ -753,7 +763,7 @@ EOF
    the grounding file that holds the finding — `/product-workflows:prd-ground`'s deliverables, which
    this run never writes. So that both come from the copy the gates' results pick — on a branch of
    the run's own that amends both, the branch's copy of each — execute `require-on-main`
-   (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against
+   (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) against
    `grounding/code-grounding.md`, then `grounding/design-grounding.md`, each where it is on disk: in
    review mode here, and in contract mode at the start of *Contract mode*'s gate — once the passes
    the run adopts are found and before anything there is tested, since its field test reads the
@@ -774,7 +784,7 @@ EOF
    review settled* and *Update the coverage ledger* into `coverage-ledger.md`, each written over as
    this checkout holds it. Written into while still off the default branch, any of them would stack
    this run on work not yet landed, and land that work through this run's handoff, which declares
-   all four. So execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3)
+   all four. So execute `require-on-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3)
    — in review mode against `interview/customer-questions.md`, then `decisions.md`, then every
    `interview/round-<N>.md`, then `coverage-ledger.md`; in contract mode against `coverage-ledger.md`
    alone, *Contract mode*'s gate having gated the other three — each where it is on disk, since a
@@ -966,6 +976,35 @@ EOF
    report names each one found, with that command as the step that removes it.
 
    **In contract mode** no `self-review-<YYYYMMDD>.md`, `customer-review-prompt-<YYYYMMDD>.md` or bundle manifest is read to resolve an answer against, since no package is reconciled — the *Banner the superseded dated snapshots* phase still reads the dated package files on file, as on any run, to banner one this run's changes overturned; the contract-answer record a `@<record>` run names is read in their place, and every contract-answer record on file is read beside the canonicalised reviews, as an input like them.
+8a. **Test what `--turn-down` names**, on a run given it, before anything is dispatched.
+    **What can be turned down** is each record of `decisions.md` that reads `decided`, whose `statement` opens
+    `A requirement the package left out: ` and asks for that requirement, neither dropping it nor putting it off, and
+    that no row of this slice's inventory states by now, and no pass this run adopts turned down. **Its review** is the file
+    named by the heading of the pass whose `- **Frozen:**` line lists the record; whether the `@<review-file>` is that file is
+    told as *The passes a re-run adopts* tells it. **Its line** is `'/product-workflows:brd-reconcile <BRD-KEY> @<its review's copy in this folder> --turn-down CD#<n>'`,
+    carrying the flags *Ending early* gives a re-run over that review, and its path in double quotes where it holds a blank.
+
+    **The run goes on** where the flag names ids and each can be turned down and has this review, and where it is bare and
+    this review has one. **So does every run that adopts a pass**, which it has to finish: each id that cannot be turned
+    down is named, with what the table says of it, and passed over, one that an adopted pass turned down as done already.
+    **Any other run stops**, the review unread by any agent and nothing written:
+    `BRD_RECONCILE_TURN_DOWN: <what does not hold>. Nothing was turned down and nothing was written.`
+    `<what does not hold>` gives, for each id, the first row below that fits it, joined by `; `, and what stands beside it
+    follows the message, a line for each:
+
+    | The run finds | `<what does not hold>` | Beneath it |
+    |---|---|---|
+    | no `@<review-file>` | `--turn-down needs the review that asked for the requirement` | for each id that can be turned down, or, where the flag is bare, each record that can, `[CD#n]`, what it asks for and its line; for an id that cannot, what this table says of it; and where no record can, `This slice holds no requirement of theirs that can be turned down.` |
+    | a text that is no id | `<the text> is no [CD#n]` | the bare form over this review, `'/product-workflows:brd-reconcile <BRD-KEY> @<this review> --turn-down'`, which lists them |
+    | no such record | `the register holds no [CD#n]` | the bare form, as above |
+    | it reads `superseded`, or we turned it down and took it in again since | `[CD#n] was replaced by [CD#m]`, `[CD#m]` the live record its chain ends in, or the one on the last `- **Frozen:**` line for its row or for a row that names that one after `was` | the line of `[CD#m]`, or, where that cannot be turned down, what this table says of it |
+    | it reads `withdrawn`, because we turned it down | `[CD#n] was turned down already, on <date>` | until they have been told (*Confirm every candidate*, the same-review rule): `To put the reason right, or to take it in after all, run:` and its line without `--turn-down`; from then on: `They have been told, so only a later word of theirs brings it back.` |
+    | its `statement` opens otherwise | `[CD#n] is their answer on <what it answers>, not a requirement they added` | `Only a later word of theirs changes it.` |
+    | it drops the requirement, or puts it off | `they dropped it or put it off themselves, by [CD#n]` | nothing |
+    | it reads `open`, `reopened`, or `withdrawn` for another cause | `[CD#n] reads <status>, so it asks for nothing now` | nothing on `withdrawn`, and otherwise `Their next answer on it settles it.` |
+    | a row states it by now | `[CD#n] is [BR#n] by now, a row of their revised document` | `This slice's coverage-ledger.md says whether that row is built.` |
+    | another review asked for it | `[CD#n] was taken in from <its review>` | its line |
+    | the flag is bare, and this review has none | `nothing taken in from <this review> can be turned down` | the line of each that another review asked for, or, where there is none, that sentence of the first row |
 9. **Fix the run's date.** One `<YYYYMMDD>` stamp, taken once, used for the reconciliation record
    this run writes and for the `Status:` line of any round it closes. It is **not** the stamp on the
    canonicalised review, which carries the customer's date — the *Canonicalise the returned review*
@@ -1018,7 +1057,7 @@ a correction, a drop or a rejection it passes over is in no list.
 
 **Then the grounding**, gated as Phase 0 step 6d's *The grounding first* says, with its stop and its `absent` reading, before anything below is tested: the field test of what those passes wrote re-derives the freeze's `status` from the findings' `horizon`, so it reads them in the copy that gate passes.
 
-Then execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against `interview/customer-questions.md`, then `decisions.md` where it is on disk, then every `interview/round-<N>.md`, in that order — save a file the test of what those passes wrote takes (*The passes a re-run adopts*, *What the passes this run adopts wrote is theirs*) — and map each return by `stopped` first: `pass`, `pass_amending` (printing the §3.3 row-B message) and `unmanaged` → go on to the next; any stopping row, or `absent` (row F — in the folder and on no branch this plugin hands off), → collect the file with the state the gate reported, and go on to the next, **so every file is gated before the run stops** and one stop names them all. Where any was collected, stop once, before anything is written:
+Then execute `require-on-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) against `interview/customer-questions.md`, then `decisions.md` where it is on disk, then every `interview/round-<N>.md`, in that order — save a file the test of what those passes wrote takes (*The passes a re-run adopts*, *What the passes this run adopts wrote is theirs*) — and map each return by `stopped` first: `pass`, `pass_amending` (printing the §3.3 row-B message) and `unmanaged` → go on to the next; any stopping row, or `absent` (row F — in the folder and on no branch this plugin hands off), → collect the file with the state the gate reported, and go on to the next, **so every file is gated before the run stops** and one stop names them all. Where any was collected, stop once, before anything is written:
 `BRD_RECONCILE_CONTRACT_NOT_ON_MAIN: <BRD-KEY>'s <each collected file, folder-relative, with what the gate reported>. Contract mode writes into the interview's question set, round records and register, and only once they are on <default>, so it recorded nothing and wrote nothing. Land what is there first, whichever wrote it — a /product-workflows:brd-interview round; a /product-workflows:create-prd run that recorded a new [AS#n] in decisions.md; an earlier /product-workflows:brd-reconcile run on this slice; a sibling slice's /product-workflows:brd-reconcile, whose propagation sweep writes into this register; or an edit by hand — by merging the pull request its run opened, or, where none was opened, <landing>; then re-run '/product-workflows:brd-reconcile <BRD-KEY> --contract[ @<record>]'.`
 `<landing>`, and the commands printed beneath the stop over the files row F collected, are Phase 0 step 6d's, the commit message `"<BRD-KEY> interview records"`. The bracketed part is printed, `<record>` being the record `@<record>` names, on a run given one, and dropped on any other. Where that test ran on a collected file and did not take it, the stop says after that message, for each such file, what it could not take, in the words that section gives.
 
@@ -1237,11 +1276,11 @@ path nobody else can reproduce; the copy is the record.
 
    **Where a pass over this review records its sent material** (*The passes a re-run adopts*, *A review answered from sent material stays a `--sent` review*), that folder is already this run's: ask no date and copy nothing — a `--sent` path given as well included, as that paragraph says — and step 5 declares the files beneath it as it would have. Copied again, a path would land in a second dated folder, and a pass over this review would then name another.
 
-5. **Hand it off.** Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line. It is the **advisory** array, which is the class the handoff's register of classes puts the returned review in: read (by this run's own reader dispatch, and by a later run's step-2 overwrite refusal) and gated by nothing, since the gate's row for this command targets the *sent prompt* rather than the returned review. That is the same fact the *Declining does not stop the ingest* paragraph below states, and the **gated — stopping** array contradicted it in the operator's own prompt.
+5. **Hand it off.** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line. It is the **advisory** array, which is the class the handoff's register of classes puts the returned review in: read (by this run's own reader dispatch, and by a later run's step-2 overwrite refusal) and gated by nothing, since the gate's row for this command targets the *sent prompt* rather than the returned review. That is the same fact the *Declining does not stop the ingest* paragraph below states, and the **gated — stopping** array contradicted it in the operator's own prompt.
    ```
    choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (no command stops on this; what reads it reads your working copy)", "Cancel"]
    ```
-   On the first choice — having noted first the branch HEAD stands on, as `git -C "$SPECS_PATH" branch --show-current` prints it, which *Ingest the review*'s stop names where this handoff's switch takes the package out of its folder — execute `handoff-to-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, §2) with `prefix: brd` (§2.9's
+   On the first choice — having noted first the branch HEAD stands on, as `git -C "$SPECS_PATH" branch --show-current` prints it, which *Ingest the review*'s stop names where this handoff's switch takes the package out of its folder — execute `handoff-to-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main`, §2) with `prefix: brd` (§2.9's
    table, where `brd` is the prefix every `/brd-*` command shares), `feature_folder` as resolved in
    the *Resolve inputs and gate the sent package* phase, `deliverable_paths` = the canonicalised
    review at the name step 2 resolved, plus the customer's committed review's path wherever HEAD carries it and the working tree no longer does — step 3's move —
@@ -1314,6 +1353,7 @@ Dispatch `customer-review-reader` **once**, at `reader_model`:
   >   source:      [path to the landed copy (Phase 0 step 7b) of the customer's document the inventory's source: names; omitted where it names none, the default branch holds none, or the file cannot be read]
   >   standing:    [each [VD#n] whose latest record — by the - **Frozen:** lines of the earlier passes in this folder that name it, as what they answer or after rejects, less what a later pass names as not written — rejects it, and that the team has decided again since: it reads decided, save one of the pair build it / still not built; and each [BR#n] that part 6 of the resolved package's prompt says we will still not build, none where the package is undetermined or on a --sent run; or none]
   >   no_id:       [each line of that part 6 on a requirement with no id, word for word: under Requirements waiting for our answer, and under Requirements you added that we will not build; none where the package is undetermined or on a --sent run; or none]
+  >   no_longer:   [each "<round>/<position> — [BR#n]" for which the resolved package's prompt says beneath that question "This is no longer about [BR#n]", and for each requirement a - **Rejected row:** line names of a question about a rejection that this prompt does not put, held still or with a last state that ends "its rejection is asked about no more"; none where the package is undetermined or on a --sent run; or none]
   > mode: [auto, or free-text where --free-text was given]"
 
 **Resolve the self-review of the package this review answers, before the dispatch.** An `[SR#n]` is
@@ -1526,6 +1566,8 @@ fails its test, or that names one of the customer's own earlier `[CD#n]`s and no
 
 **A row that rejects our answer to their word on a requirement is a word on that requirement**: where the `[VD#n]` it is returned on is of the pair `build it` / `still not built` (`decision-register-format.md` §1), its target is the `[BR#n]` that record names, from here on, its answer read anew for the requirement: a refusal of `still not built` asks for it, `as the package states`, and one of `build it` drops it; and where the review holds another decision on that `[BR#n]` that says the same, the two are one, with the rows of both.
 
+**An answer to a question is no word on a requirement `no_longer` names beside it**: the customer was told that the question is not about it any more. The entry's `- **Rejected row:**` line for it is passed over in every phase of this run, no `statement` names it, and its row, its defects and its records stay as they are. An answer to a question every row of which `no_longer` names is carried `unmatched`.
+
 **A row of the first kind may carry one thing more: `applied from <round>/<position>`**, the marker
 the reviewer's agent writes on an answer it applied from another rather than asked
 (`customer-review-schema.md` §5, *the applied-answer rule*). The reader returns it as the
@@ -1697,11 +1739,11 @@ in this run's own reconciliation record and in the rejection's recorded reason. 
 state does not move**: a held one keeps the *held for the customer* holding state `/brd-interview`
 gave it, and the next package puts it to the customer again, an answer frozen from a later review — or one contract mode records from a contract document the customer issued or signed (*Contract mode*) —
 being its only exit save the two exceptions below; one an earlier review already answered stays *answered by the customer*, its record
-untouched. **Two held questions are the exception**, each closed with nothing frozen whatever this
+untouched. **Three held questions are the exception**, each closed with nothing frozen whatever this
 run did not freeze, *Reject* included: an entry whose `- **Re-puts:**` line put again a record since withdrawn
 (*A live record reading `withdrawn`*, below), and an entry whose requirement defects are all
 withdrawn, that asks about no other requirement and has no record of its own, or whose every requirement
-the customer has dropped (the *Resolve the defects the review settled* phase's last step).
+the customer has dropped, and one about a rejection that nothing is left to accept of (the *Resolve the defects the review settled* phase's last step).
 **Nothing writes "declined" anywhere**, and that is the point rather than an omission — it is in
 neither vocabulary `/brd-interview` fixes (nine terminal dispositions, four holding states, and
 everything else a holding state and never a disposition), so a run that recorded it as a terminal
@@ -1758,7 +1800,7 @@ which is exactly why the resume rule below keys on the
 `<kept>` is `its <k> answers are kept on this machine for 30 days`, `<k>` counted as *Ingest the review* counts them, or,
 where there is none or no run folder is open, `no answer given in it is kept`, and the message ends to match. `<canonical copy>` is the path of the copy the *Canonicalise the returned review* phase wrote, never
 the path the review arrived on: that phase may have moved the customer's committed file, which a run
-naming no file would look for. The command ends with the `--sent` paths and the `--free-text` this
+naming no file would look for. The command ends with the `--sent` paths, the `--free-text` and each `--turn-down` this
 run was given, as *Ending early* says, each path that holds a space in double quotes, as Phase 0 step 2 reads one.
 
 **Both modes go through this phase, and they are not the same act.** In schema mode the rows come
@@ -1846,7 +1888,7 @@ whether one is to be priced first, is the operator's to judge.
 
 **One turned down is answered in the next package, once.** *Turn it down* asks in plain text for the end of the
 sentence the customer will read, and shows that sentence: `You asked for this on <date>: "<their words>" — we will not
-build it, because …`. The question says that they read it as it is typed, and to leave out names of people, prices, and documents and repositories of ours, since the check below finds none of these. **It is put whatever the operator typed before**: words typed in answer to the array choose the option and are never the reason, whatever `workflows-core:escalation-rules` §0 says of a free-text answer that carries the text, since they were written before this sentence was shown. Write what is typed, each line break a
+build it, because …`. On one we had taken in before, the sentence shown is the one *One taken in can be turned down later* gives (below). The question says that they read it as it is typed, and to leave out names of people, prices, and documents and repositories of ours, since the check below finds none of these. **It is put whatever the operator typed before**: words typed in answer to the array choose the option and are never the reason, whatever `workflows-core:escalation-rules` §0 says of a free-text answer that carries the text, since they were written before this sentence was shown. Write what is typed, each line break a
 space, under a `## Our reason` heading to a file in a directory of its own (`command mktemp -d -t brd-reconcile-reason-XXXXXX`), with the Write tool, run
 
 ```
@@ -1859,10 +1901,29 @@ in a record nobody edits. Where the call exits other than 0, say so and take the
 whose fate is `turned down` (*Freeze the customer decisions*). It is no decision of the customer's and moves nothing on file, so the register, the ledger,
 `/product-workflows:create-prd` and `/product-workflows:update-prd` never meet it, and it holds nothing back (*Next steps*).
 
+**One taken in can be turned down later, by running this command again on the review that asked for it, with `--turn-down`.** A run
+without that flag asks nothing of it: the same-review rule (below) passes such a record over. With it, once the last candidate is
+disposed, take the records Phase 0 step 8a let through: those the flag names, or, on a bare flag, each that this review has. One that
+this run's own walk has replaced since is left out, the run saying so. **On a bare flag with more than one, ask in plain text which**,
+gate `p4-taken-in` where the run folder is open: the question lists each by its `[CD#n]`, its `statement` less the opening words and
+the date they asked, names beneath them those that another review asked for, each with its line (step 8a), and takes one id or more, or `keep`, which
+keeps them all. With one alone, that is the one. Before the reason of each is asked for, say what
+stands on it: what its `consumed_by` names, and each file under the slice's folder that holds its id, the dated bundles and prompts aside,
+as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" grep -l -F -e '[CD#n]' -- './<the slice folder's path from $SPECS_PATH>' 2>/dev/null` prints them, and the same call for the id of each story whose
+`Traces to:` line names it, which finds the Epics and specifications built on that story; that the
+next `/product-workflows:update-prd <SLICE-KEY>` withdraws the story made from it; and that code already merged stays. Then the reason is
+asked for, shown, checked and kept exactly as *Turn it down*'s is (above), a gate of its own for each, `p4-taken-in-<n>`, `<n>` the record's number. The sentence shown is the one
+`/product-workflows:brd-package` renders (its *Part 6 — Review scope*): where a package on file lists the record, or one it replaced, under *Requirements you added*,
+`You asked for this on <date>: "<their words>". Our package of <that package's date, the latest that lists it> said that we would build it. We have decided since that we will not, because …`;
+and otherwise the sentence above. The question says that `keep`, typed alone, keeps that one in, and `cancel` ends the walk, as at any question of it. *Freeze the customer decisions*, step 3, moves the record.
+**Only a person turns one down**: where nobody can be asked, each stays in, and the Final report gives its line. And an answer the run folder
+keeps from an earlier session counts here only for a record this run's own `--turn-down` takes in, by name or bare.
+
 **A row on one an earlier pass recorded for a human or turned down** — the operator named it above; or, the first array not being asked, the row speaks of the one line of `no_id` that fits it, or an earlier pass over this same review wrote `was` on its line for it — is shown with the rows of that line and of every line it leads back to by `was`, each with the date of its review, the oldest first, and with each reason we gave. This run's line for it adds `was missing <n> of <that review>` (*Freeze the customer decisions*), the same as an earlier pass over this review wrote where one did, and takes the earlier line's place, whatever the answer. **So the question says that the answer settles every row shown**: *Turn it down* and *No request here* end the wait, *Record it for a human* keeps it or begins one, and a row that only repeats the wish is no ground for *No request here*. Taken in, its `statement` holds what all of them ask for, save what a later one takes back, and all of them stand in the `argumentation`, the oldest first. Turned down again, the reason answers what they have written since, or, where the operator types `same`, which the question offers, repeats the reason of the last line that turned it down, never that of another fate. Where the row takes the requirement back, *No request here* is its answer, and the question says so — save on one we turned down: a row that takes it back there, or accepts our answer, only agrees with us, so nothing is asked, and this run's line gives it the fate `rejected`, for the reason `they agree`.
 
 **A row on a requirement already taken in**, one that names its `[CD#n]` or that the reader's `notes` ties
-to it, has that record as its live record. It takes in nothing new, so the first array is not asked and it
+to it, has that record as its live record — save where that record reads `withdrawn` because we turned it down since
+(`decision-register-format.md` §3): the row is then one on a requirement an earlier pass turned down (above). Any other such row takes in nothing new, so the first array is not asked and it
 takes the four options; its `statement` opens as that record's does, so that a later word finds it.
 
 **The defects a corrected text answers.** Where a candidate the operator confirms, and that re-affirms
@@ -1938,7 +1999,7 @@ review's answer is on the record already, and where something has since moved th
 review's answer superseding that record, or a propagation sweep withdrawing it — offering the
 earlier review's answer again would revert that move: re-running an earlier review, which a
 recorded-not-written dependent makes an ordinary step (*Write the reconciliation record*), never
-supersedes a later review's answer. Where the live record is no longer that pass's record, the
+supersedes a later review's answer. A requirement taken in from this review is turned down later by `--turn-down` alone (*One taken in can be turned down later*), and one so turned down is offered again as any turned down is (below). Where the live record is no longer that pass's record, the
 report says which it is instead: *already reconciled, superseded since by* `[CD#m]`, or *already
 reconciled, withdrawn since*. Without this rule a run cancelled halfway and restarted would mint a
 second `[CD#n]` for one question, and **two customer answers to one question is a contradiction one
@@ -2013,7 +2074,9 @@ a `(catch-up for <pass>)` entry is that pass and otherwise the pass carrying the
 effect once: where several adopted passes' lines carry one effect, a later pass's catch-up of an
 earlier one's, the earliest pass's entry stands and the others are passed over. A `- **Frozen:**`
 entry that was not written causes nothing, and an
-`- **Effects:**` entry left with no cause is void, since its target is reconciled afresh. **The
+`- **Effects:**` entry left with no cause is void, since its target is reconciled afresh. One that ends
+`, turned down` needs none beside its pass's `- **Not frozen:**` line for that requirement, and has landed where the record holds
+the status it gives and carries the `Withdrawn <YYYYMMDD>:` or `Reopened <YYYYMMDD>:` paragraph so dated. **The
 record after `applied from` on either line is neither a listed entry nor a cause**: it names the
 record the entry follows (*Freeze the customer decisions*), so only the entry's own id counts as
 listed, and only the `[CD#n]`s after `by` as its causes. An entry
@@ -2060,7 +2123,8 @@ the earliest record frozen against the target:
   the entry's own. An entry whose last recorded state is another terminal disposition,
   *split* or *re-tagged* (`/product-workflows:brd-interview`), is no longer a question anybody
   answers as it was put: its candidate is carried `unmatched`, and a typed answer can re-point it
-  onto a question that stands (above);
+  onto a question that stands (above) — save one whose last state ends `its rejection is asked about no more`,
+  whose answer, from a package that put it, is a word on the requirement (the last step of *Resolve the defects the review settled*);
 - **an `[AS#n]`**: the assumption itself. It holds no `chosen` (`decision-register-format.md` §7),
   so while it is still `open` none of the re-affirmation tests below applies to it — an answer to an
   open assumption is always a new answer (step 2) — and neither kind of `open` those tests name is
@@ -2169,7 +2233,7 @@ question was put again because the record could not stand on the ground it was d
 first answer replaces the record, either kind of `open` included, even where the customer chose the
 same option again (step 3).
 
-**A live record reading `withdrawn` takes no answer at all.** Its question stopped applying, so the
+**A live record reading `withdrawn` takes no answer at all**, save one we turned down after taking it in (above). Its question stopped applying, so the
 candidate is not put on the four-option array and nothing is frozen from it: it is shown with the
 same facts, the withdrawn record beside it, on the two-option array an `unmatched` answer takes
 (above). *Record it for a human* names it under *what still needs a human* with the customer's
@@ -2410,7 +2474,8 @@ the order of their ids, so a freeze cut off part-way leaves no gap in the sequen
 `none`. Then one `- **Not frozen:**` line for each decision the walk put that this phase freezes nothing from, and for each row that agrees with our turning a requirement down, none in contract mode: `- **Not frozen:** <target> — <fate> — "<its rows, quoted whole, each line break written as a space>" — <the reason the operator typed, or none>`. On `turned down` that reason is the one the customer reads, and on no other fate is it ever shown to them. `<target>` is written as on the `- **Frozen:**` line, or reads `unmatched`. `<fate>` is one of `declined by the customer`, `rejected`, `turned down`, `sent back to the customer`, `recorded for a human`, `set aside for [CD#n]`, `set aside`, `held with <round>/<position>` and `re-affirms [CD#n]`. The first two slots are read by position. The line holds the customer's words, so it is written with the Write or the Edit tool. Then `- **Effects:**`, listing every write steps 2 and 3 below are about to
 make on a record already in the register, each with the status the record holds once the catch-up
 below, where there is one, is applied, and every `[CD#n]` that causes it — `[AS#3] open → superseded by [CD#7]`,
-`[CD#2] decided → superseded by [CD#5]`, `[VD#4] decided → reopened by [CD#5], [CD#6]` — and every
+`[CD#2] decided → superseded by [CD#5]`, `[VD#4] decided → reopened by [CD#5], [CD#6]`, `[CD#8] decided → withdrawn, turned down`, whose cause is this pass's
+`- **Not frozen:**` line for that requirement — and every
 record step 3 leaves at its status, with what constrains it, `[CD#9] open — left, constrained by
 [CD#5]`; or `none`. Steps 2 and 3 read the register as it stood before this phase wrote anything, so
 settle every outcome of both before the first write, and the list is known: it is what lets a re-run
@@ -2597,9 +2662,9 @@ Then, in the same phase and from the same confirmed set:
    disposition **answered by the customer**, naming the `[CD#n]` it produced, completed or
    re-decided. Append it; never rewrite what the round originally asked, or
    anything else an earlier write of the record holds. **For a `[C]` a package has carried, this is
-   the only thing that can close its round**, save the two closures of a question that has stopped applying — a withdrawn record put
-   again (below), and requirement defects all withdrawn, or every requirement dropped (the *Resolve the
-   defects the review settled* phase's last step) — and it is why the round stays open from the moment `/brd-interview` holds a `[C]`
+   the only thing that can close its round**, save the closures of a question that has stopped applying — a withdrawn record put
+   again (below), and requirement defects all withdrawn, every requirement dropped, or nothing left to accept of
+   a rejection (the *Resolve the defects the review settled* phase's last step) — and it is why the round stays open from the moment `/brd-interview` holds a `[C]`
    until this command runs, save where, before any package carries the question, a delivery-team
    answer shows it was the delivery team's to decide all along and `/brd-interview` re-tags it `[V]`
    (`interview-tagging.md` §3), after which it closes as a `[V]`: holding a question is not the customer answering it, and the customer
@@ -2874,6 +2939,13 @@ Then, in the same phase and from the same confirmed set:
 
    A `[VD#n]` put again is not this command's: its question is a `[V]`, and
    `/product-workflows:brd-interview` supersedes or re-decides it.
+   **A requirement taken in that the operator turned down** (*Confirm every candidate*, *One taken in can be turned down later*)
+   moves here too: its record takes `status: withdrawn` and a closing paragraph
+   `Withdrawn <YYYYMMDD>: we turned this requirement down after taking it in.`, the customer's words
+   above it untouched. The reason is not in it: the register goes to the customer whole, and a reason can still be put right until
+   they were told, so it stands on the pass's line alone. This pass's `- **Not frozen:**` line for its row gives the fate `turned down`, the rows quoted from the
+   record's `argumentation`, and that reason. What was taken `applied` from it is reopened as above, its `- **Effects:**` entry
+   reading `[VD#6] decided → reopened, applied from [CD#8], turned down`.
 4. **Record an answered `[SR#n]`.** A finding disposed `escalated-to-customer` and answered in the
    review produces a `[CD#n]` like any other. The reconciliation record names the `[SR#n]` it answers,
    with its file; the register record does not, since every package numbers its findings from `[SR#1]`
@@ -3343,6 +3415,18 @@ this slice's ledger reads `rejected: <SLICE-KEY>/[CD#n]` for it, or `rejected: [
 raised on it and resolved `withdrawn`, as this run leaves both. One that asks about any other, or about none,
 stays held, that part of it still being asked.
 
+**A held question about a rejection ends here too, once nothing is left to accept**
+(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §9, which gives the test and the state line):
+on every run, this run's frozen decisions counted among their words. So a review that asks for the
+requirement and leaves the question open ends it, and no package puts it again. Its line goes into the round
+record and `interview/customer-questions.md` alike, and it counts toward closing its round as above; the
+reconciliation record names it with the record that ended it. **An answer that still comes to such a question, its end written yet
+or not, from a package that put it, is a word on each requirement its `- **Rejected row:**` lines name**: its
+target is that `[BR#n]`, from here on, and its live record that requirement's (*Confirm every candidate*). One that
+leaves the requirement out drops it, and, where the row reads `covered-here`, the question says that the team has
+decided to build it since. On a question still held for another row, what the answer says of a requirement that is in
+scope or asked for by now is such a word, and the rest is its answer.
+
 **Then, in the same step, hold again every question that closed so and carries a defect `open`
 again.** On every run, an entry of this slice's question set takes `- **State:** held for the
 customer — held again: its requirement defects <[DEF#n], …> were put back`, appended beneath its
@@ -3732,7 +3816,7 @@ back into it would reopen a gate that has already been satisfied and cannot be r
 anything this command does, and the one command that reopens rows, a `/brd-intake` re-run, writes a
 source-owning BRD's ledger and never a slice's (`coverage-ledger-format.md` §3).
 
-**A requirement the customer calls missing is not minted here, and takes no row.** The inventory is extracted from an immutable source by `/brd-intake`, and a `[BR#n]` this command invented would have no anchor in the document the customer signed. Taken in, it is a `[CD#n]` that reaches the PRD at once, is never checked against the code, and is counted by nothing that counts rows: neither the slice's right to a PRD nor `/product-workflows:brd-proposal`'s coverage. Its `statement` is the sentence the PRD's story is made from, and each later package shows it to the customer beside their words, for theirs on it (`/product-workflows:brd-package`, *Part 6 — Review scope*). The Final report says so. Once taken in, only their own word drops it or puts it off: it cannot be turned down later. A later word of theirs that drops it or puts it off moves no row either, and takes no `- **Withdrawal:**` line. Turned down, it leaves nothing here. Recorded for a human, it is listed in *what still needs a human* with the one route that gives it a row: a revised source document, intaken over the root with `/product-workflows:brd-intake <PARENT-KEY> @<revised-file>`, which, where its read finds a requirement, puts every row of the root's ledger back to `unallocated`.
+**A requirement the customer calls missing is not minted here, and takes no row.** The inventory is extracted from an immutable source by `/brd-intake`, and a `[BR#n]` this command invented would have no anchor in the document the customer signed. Taken in, it is a `[CD#n]` that reaches the PRD at once, is never checked against the code, and is counted by nothing that counts rows: neither the slice's right to a PRD nor `/product-workflows:brd-proposal`'s coverage. Its `statement` is the sentence the PRD's story is made from, and each later package shows it to the customer beside their words, for theirs on it (`/product-workflows:brd-package`, *Part 6 — Review scope*). The Final report says so. Once taken in, their own word drops it or puts it off, or this command, run again on that review with `--turn-down`, turns it down (*One taken in can be turned down later*). A later word of theirs that drops it or puts it off moves no row either, and takes no `- **Withdrawal:**` line. Turned down, it leaves nothing here. Recorded for a human, it is listed in *what still needs a human* with the one route that gives it a row: a revised source document, intaken over the root with `/product-workflows:brd-intake <PARENT-KEY> @<revised-file>`, which, where its read finds a requirement, puts every row of the root's ledger back to `unallocated`.
 
 **A requirement the review marks `withdrawn` moves its row once confirmed, whether or not a question stood behind it**, by the table above and unless its `[CD#n]` is `open`. Rejected or sent back, it moves nothing. One marked `confirmed` that agrees with our `still not built` moves none, whatever the row reads, save the drop of a row that reads `covered-here` by now (*Confirm every candidate*).
 
@@ -3904,7 +3988,7 @@ slice's row, or the root's, is not followed, since this command reads no other B
 ## Phase 10 — The propagation sweep
 
 **Fix the changed-id set first, once, and sweep for nothing until it is fixed.** It is: every
-`[CD#n]` frozen, completed from `open`, re-decided in place, reopened or superseded this run
+`[CD#n]` frozen, completed from `open`, re-decided in place, reopened, superseded or turned down after it was taken in this run
 (*Freeze the customer decisions*: its mint rule, and its step 3); every `[VD#n]` this
 run reopened or superseded; every `[AS#n]` superseded; every `[SR#n]`
 answered; every `[BR#n]` whose ledger row moved, against which a record of this run is frozen, or whose section-4
@@ -4043,10 +4127,10 @@ afterthought is what gets skipped.
 **Then the applied-from pass, the second complete one, by a field too**
 (`decision-register-format.md` §4: a cause reaches every decision applied from the one it moves;
 `workflows-core:question-budget` §8, *When the source moves*). Its **trigger set** is every
-`[VD#n]` and `[CD#n]` of this slice's register that the changed-id set holds as reopened or
-superseded this run — *Freeze the customer decisions* step 3's applied-from reopenings included —
+`[VD#n]` and `[CD#n]` of this slice's register that the changed-id set holds as reopened, superseded or
+turned down after it was taken in this run — *Freeze the customer decisions* step 3's applied-from reopenings included —
 or as re-decided in place, since a record re-decided was reopened first, by whichever run, and a
-record applied from it elsewhere may never have been reached; this run withdraws no record of its
+record applied from it elsewhere may never have been reached; this run withdraws no other record of its
 own register. For a dependent an earlier pass recorded not written, the ids of those kinds in the
 set carried in for it count as well. **Every record of a dependent's register taken `applied` whose
 `applied_from` is `<BRD-KEY>/<id>` for an id of that set** — the whole value — and every record of
@@ -4782,13 +4866,13 @@ step 2's `accept` against it with that check's file. **Never `stamp` it** — st
 never another register: every dependent BRD's `decisions.md` the propagation sweep wrote, and any
 register the stale-reference sweep reached, keeps the record its own producers' runs wrote.
 
-Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
+Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
 
 ```
 choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (the next phase will stop until this is on main)", "Cancel"]
 ```
 
-On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, §2) with `prefix: brd` (§2.9's
+On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main`, §2) with `prefix: brd` (§2.9's
 table), `feature_folder` as resolved in the *Resolve inputs and gate the sent package* phase,
 `deliverable_paths` = the canonicalised review at its resolved name — the contract-answer record, in contract mode — the customer's committed
 review's path wherever HEAD carries it and the working tree no longer does (the *Canonicalise the
@@ -5030,7 +5114,7 @@ where no package follows, the operator tells them.
 
 **And, in prose beside the list — either list, whether or not an array follows it — what this run may have changed commercially.**
 **This paragraph is scoped by its own condition and not by the list it sits under**: it is printed
-wherever this run froze at least one `[CD#n]`, on an `advance_ready: no` run as much as on a `yes`
+wherever this run froze at least one `[CD#n]`, or turned down a requirement taken in, on an `advance_ready: no` run as much as on a `yes`
 one. What makes a run `no` is one of the
 triggers above, none of which bears on whether a customer decision landed, and a run that froze two `[CD#n]` and
 then took `advance_ready: no` has changed exactly what this paragraph is about. **It is not the
@@ -5043,18 +5127,18 @@ replaces the package gate precisely for a review answering a package this route 
 slice and neither verified grounding nor a settled register is implied by having reached here — such
 a slice may still be below tier 2. Assert no tier on either path: §5's ladder grades the folder and
 `/prd-proposal` walks it, and this command does neither. **What this run can change is what a
-proposal's drivers stand on, and only a run that froze a `[CD#n]` changed it** — on either path.
+proposal's drivers stand on, and only a run that froze a `[CD#n]`, or turned down a requirement taken in, changed it** — on either path.
 §8's second evidence class is a **frozen decision**, and a `[CD#n]` this run froze is a customer
 decision no proposal written before it could cite, so one written now prices what the customer
-agreed rather than what was put to them. **So name the proposal only where this run froze at least
-one `[CD#n]`**, and name it with the precondition `/product-workflows:prd-proposal`'s own Phase 0
+agreed rather than what was put to them; and one that prices a requirement this run turned down prices what is not built. **So name the proposal only where this run froze at least
+one `[CD#n]`, or turned down a requirement taken in**, and name it with the precondition `/product-workflows:prd-proposal`'s own Phase 0
 enforces: it gates `prd.md` on main and stops where the slice holds none (`PRD_PROPOSAL_NEEDS_PRD`),
 which is the ordinary state here, since this route authors the PRD after reconciliation — so the
 offer reads **`/product-workflows:prd-proposal <SLICE-KEY>` prices this slice once its `prd.md` is
 on main — after `/product-workflows:create-prd <SLICE-KEY>` where it holds none yet, and, where it
 holds one, after `/product-workflows:update-prd <SLICE-KEY>`, since that PRD does not state these
 decisions yet — and it can cite the customer decisions this run froze**, printed with the one clause
-that fits this slice. **A run that froze none names no proposal**, whichever path it took: the offer's one reason is a decision this run froze, and there is none to cite.
+that fits this slice, and, on a run that froze none, with `and it leaves out what this run turned down` in place of its last words. **A run that did neither names no proposal**, whichever path it took: the offer's one reason is what this run decided, and there is nothing to price anew.
 **Where the slice holds no `prd.md` and fails its ledger tests, or they cannot be read — read as the
 first advance bullet above reads them, on either list — name no proposal either**:
 `/product-workflows:create-prd`, the run that offer names first, stops on such a slice
@@ -5353,7 +5437,7 @@ records, and the operator settles it by opening that file and re-running with it
    notice).
 4. **Write the resume pointer** — not on a run that took *Ending early*'s refusal tail, which writes none. Invoke `Skill(skill: "workflows-core:reference", args: "session-hygiene resume-pointer")` and, per its §1, write this run's resume pointer, `<BRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, now — after the cost entry, before the commit
    step below. Redact per §1. Silent.
-5. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages ONLY the §2.1 bounded artifact paths inside
+5. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git commit-artifacts` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages ONLY the §2.1 bounded artifact paths inside
    `$SPECS_PATH`, commits `<BRD-KEY> Add dev-workflows session artifacts (/brd-reconcile)` with no
    `Co-Authored-By` trailer, and pushes the branch the handoff phases created per §4 step 5. NEVER touches a code
    repo, a docs repo or the current working directory, where it is not the specs repository; NEVER force-pushes; NEVER fails the
@@ -5379,7 +5463,7 @@ id or heading, with `/product-workflows:brd-interview` as the run that removes i
 carried `unmatched` because it cited one; **every `[CD#n]` frozen**, with what it answers and its
 status — naming, for each the will-change rule bound, the `conditional_on` it wrote or that it held
 the record open; each requirement taken in that no `[BR#n]` holds, with that it is checked against no
-code and counted by nothing that counts rows; each requirement turned down, with the reason the customer reads; each requirement its `- **Agreed:**` line names; a challenge to the derivation matrix answered as upheld; every candidate rejected or sent back to the customer with its reason, and every candidate
+code and counted by nothing that counts rows, and the run that turns it down later, its line as Phase 0 step 8a writes one, the number filled in: `'/product-workflows:brd-reconcile <BRD-KEY> @<canonical copy> --turn-down CD#<n>'`; each requirement turned down, with the reason the customer reads, and, of one taken in before, what stands on it and the run that takes it out — `/product-workflows:update-prd <SLICE-KEY>` where the slice holds a finished `prd.md`, and, where it holds none, `/product-workflows:create-ard <SLICE-KEY>` for an `ard.md` that names it and `/product-workflows:update-spec <SLICE-KEY>` for a `specification.md` that does, since no later run finds it in them by itself; each one `--turn-down` was given for that stays in, with why and its line; each requirement its `- **Agreed:**` line names; a challenge to the derivation matrix answered as upheld; every candidate rejected or sent back to the customer with its reason, and every candidate
 the operator re-pointed onto another target, with the target the reader returned; every unfinished
 pass this run adopted, by file and heading, with every record adopted from it and every listed entry
 it had not written (*Confirm every candidate*), and every defect-log cell it found at an earlier

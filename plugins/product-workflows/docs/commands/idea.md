@@ -123,8 +123,12 @@ through a folder that is one, is copied nowhere and reported, and so is one name
   of the specs repository by its path there, and any other by its name: the source with its title and
   the day it was read, a linked file nothing copied with the name of the file that links it. A web
   address stands without a user name, a password or an access token, and a share link that lets anyone
-  in is left out. The final report, on your screen only, gives the whole paths. The copies are your
-  files as they stand: what a note's own text holds is committed with it.
+  in is left out. The final report, on your screen only, gives the whole paths.
+- **A note that names a folder of your machine.** A copy is committed as it stands, so the run looks first, in
+  each note, page and SVG it is about to copy and in what it read in the other images. Where one names your home folder or
+  links to a file by its whole path, it asks, after the interview and before it writes anything: take the paths out
+  of the files and have it look again, leave those files out, or copy them as they are. Where a name is taken
+  as well, it is one question. Where nobody can be asked, such a file is left out. It does not look for a token or a password in a note.
 - **Links are repointed by the target as written, not by its filename.** Two mockups called
   `toggle-01.png` in different directories become two copies, and the link that named each one goes to
   its own. Where two links are written *identically* and reached different files, neither is rewritten —
@@ -192,11 +196,11 @@ makes that later pass possible; it is not that pass itself.
   - **A checkout the default branch has moved past.** Where the key already names a folder, the run then checks the branch the specs checkout stands on. Where it is a plugin branch the default branch has moved past under that folder — a document there added, changed or removed since that branch was cut, session files aside — it stops before the source is read, naming the paths and what to run: merge the default branch in, where this run builds on that branch — its own `idea/` branch, or an earlier phase's open branch it stacks on, with a deepening of the clone first where a shallow clone holds no commit the two share, and the switch to the default branch in its place where a complete clone holds none, since git will not merge them — or switch to the default branch, where it does not.
   - **An open `idea/` branch.** Where the `idea/` branch this run's handoff would reuse is open and has changed something under that folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted. A folder the run is about to create has nothing to compare.
 
-**A stop ends the run short, not silently.** Every stop above, *Stop* at the link-walk question, each *Cancel* that ends the run — at an existing `idea.md`, a path that names no markdown file, a source the reader cannot open or the `--ground-code` repository question — and a typed `cancel` at the question about a copy of the same name still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance or follow-ups (no run of this command writes a resume pointer); *Cancel* at Phase 5's handoff choice only declines the handoff, and the run goes on. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+**A stop ends the run short, not silently.** Every stop above, *Stop* at the link-walk question, each *Cancel* that ends the run — at an existing `idea.md`, a path that names no markdown file, a source the reader cannot open or the `--ground-code` repository question — and a typed `cancel` at the question about the copies still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance or follow-ups (no run of this command writes a resume pointer); *Cancel* at Phase 5's handoff choice only declines the handoff, and the run goes on. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 ## What it produces
 
-`idea.md`, authored against the plugin's idea format, written into `PRD-<KEY>-<slug>/` under `$SPECS_PATH/specifications/` on the first write and never relocated afterwards. Where no folder exists for the key yet, that first write creates it, `<slug>` being the one `idea-reader` proposes from the source; nothing is created before it, so a run you stop earlier leaves no folder behind. [`/create-prd`](create-prd.md) finds it there.
+`idea.md`, authored against the plugin's idea format, written into `PRD-<KEY>-<slug>/` under `$SPECS_PATH/specifications/` on the first write and never relocated afterwards. Where no folder exists for the key yet, that first write creates it, `<slug>` being the one `idea-reader` proposes from the source, less any sign that nobody would see in it; nothing is created before it, so a run you stop earlier leaves no folder behind. [`/create-prd`](create-prd.md) finds it there.
 
 Beside it, where the source had anything to vendor: `attachments/<name>` for each markdown source
 that was read, `design/idea-sources/<name>` for each image that was transcribed, and

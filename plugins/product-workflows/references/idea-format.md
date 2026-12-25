@@ -271,7 +271,10 @@ partial read the operator is not told about is indistinguishable from a source t
 | `images[]` with `read: false` | it was not transcribed — excluded, or the transcription failed | the path and its `excluded`/`missing`/`unreadable`/`not_an_image` reason |
 | `links_other[]` | it resolves to a file nothing opens — not markdown, not an image | the path and its extension |
 
-**None of the four is fatal**, and none of them has its link repointed: a link is repointed only at a
+**Nor is a file copied that names a folder of the machine, where the operator left it out** when `/idea` asked
+(`commands/idea.md` Phase 4). It is reported as such, and its link is written as any nothing copied.
+
+**None of these is fatal**, and none of them has its link repointed: a link is repointed only at a
 copy that exists. What its link then reads is *A link nothing copied*, below.
 
 **A file already inside the PRD folder is not copied.** It is vendored already, and a link to it reads

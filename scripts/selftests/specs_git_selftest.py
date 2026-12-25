@@ -26910,6 +26910,45 @@ exec '%s' "$@"
             prefix = args.pop("prefix", "prd")
             return mod.resolve_branch(host, r.path, prefix, **args)
 
+        def ascii_name():
+            """A branch's name off a folder whose name holds letters outside ASCII (_bc_ascii)."""
+            r, env, s = hp_world("ascii")
+            host = _handoff_host()
+            oe, u = chr(0xf6), chr(0x308)
+            zahl = "zahlungsausl%ssung"
+            for n, (slug, want) in enumerate((
+                    (zahl % oe, "zahlungsauslosung"), (zahl % ("o" + u), "zahlungsauslosung"),
+                    ("gr%s%se" % (oe, chr(0xdf)), "grosse"), (chr(0x65e5) + chr(0x672c), "folder"),
+                    (chr(0x65e5) + "-01-x", "--01-x"), ("orders-" + chr(0x65e5), "orders"), ("v2" + chr(0x2460), "v2"),
+                    (chr(0xff11), "folder"), (chr(0x1ff) + chr(0x1e3), "oae"), ("a" + chr(0x65e5) + chr(0x672c) + "b", "a-b"), ("x-", "x-"))):
+                key = "ZED-%d" % (n + 1)
+                for name in ("PRD-%s-%s" % (key, slug), "%s-%s" % (key, slug)):  # prefixed, and a legacy folder's
+                    folder = "specifications/" + name
+                    r.write(folder + "/prd.md", "---\nkind: prd\nkey: %s\n---\n\n# P\n" % key)
+                    got = mod.intended_name(host, r.path, "prd", folder)
+                    say("hprep_ascii_name: a folder's letters outside ASCII are written in ASCII in its branch, the key as it is",
+                        (got == "prd/%s-%s" % (key, want) and host.branch_key(got, [key])["key"] == key, repr((ascii(name), got))))
+                    shutil.rmtree(os.path.join(r.path, folder))
+            for text, want in (("---\nkind: prd\nkey: ZED-1\n---\n", "prd/ZED-1-folder"), ("# no key\n", None)):
+                folder = "specifications/" + chr(0x65e5) + chr(0x672c)
+                r.write(folder + "/prd.md", text)
+                try:
+                    got = mod.intended_name(host, r.path, "prd", folder)
+                except host.not_run:
+                    got = None
+                say("hprep_ascii_name_whole: a folder's whole name outside ASCII gives its key's branch, and none with no key",
+                    (got == want, repr(got)))
+            folder = "specifications/PRD-ZED-1-a b" + oe
+            r.write(folder + "/prd.md", "---\nkind: prd\nkey: ZED-1\n---\n")
+            try:
+                got = mod.intended_name(host, r.path, "prd", folder)
+            except host.not_run as e:
+                got = str(e)
+            say("hprep_ascii_name_space: a space in a folder's name still names no branch",
+                ("safe class" in got, repr(got)))
+
+        case("hprep_ascii_name", ascii_name)
+
         def pushed(r, name, files, base="main"):
             """<name> cut at <base> here, <files> committed on it, pushed with no upstream, HEAD back on main."""
             r.git("switch", "-q", "-c", name, base)
@@ -27832,6 +27871,24 @@ exec '%s' "$@"
                  and entry(env).get("acted") is True, repr(got)))
 
         case("hact_unsafe_head", unsafe_head)
+
+        def ascii_name():
+            """A folder named in letters outside ASCII is handed off, and a later run of it goes on from the same branch."""
+            there = "specifications/PRD-ACME-1-zahlungsausl%ssung" % chr(0xf6)
+            own, new = "prd/ACME-1-zahlungsauslosung", there + "/notes/update.md"
+
+            def moved_there(r):
+                r.git("mv", D, there)
+                r.commit_all("the folder's name")
+                r.git("push", "-q", "origin", "main")
+            r, env, s = ha_world("ascii", setup=moved_there, wrote=False)
+            r.write(new, "this run's update\n")
+            got = act(env, s, where=["--folder=" + there], paths=(there + "/prd.md", new))
+            say("hact_ascii_name: a folder named with an o umlaut is handed off, on a branch written in ASCII",
+                (got.get("branch") == own and got.get("intended") == own and got.get("how") == "create"
+                 and got.get("pushed") is True and head(r) == own and got.get("paths") == [new], repr(got)))
+
+        case("hact_ascii_name", ascii_name)
 
         # hact_rule2_new .. hact_keyless_kb: §2.2's rules through the move each makes
         def rules():
@@ -34739,7 +34796,7 @@ exit 3
                 return ""
 
         skill = read("skills", "specs-git", "SKILL.md")
-        loader = read("skills", "reference", "SKILL.md")
+        loader, loader_rules = read("skills", "reference", "SKILL.md"), read("skills", "reference", "entry-files.md")
         option = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*")
 
         def accepted(*sub):
@@ -35056,27 +35113,104 @@ exit 3
             check(skill.count(old_) >= 1 and not wait_ok(skill.replace(old_, new_)),
                   "k_wait_ends_turn: a wait branch off its rule fails (%s)" % label)
 
-        # k_loader_routes
-        para = next((p for p in loader.split("\n\n") if "workflows-core:specs-git" in p), "")
+        # k_loader_routes: the loader's own text sends each request made through it to the skill, its argument left
+        # empty -- its own, since a compaction takes the rules it names away -- and its entry-point rules say so for the
+        # citations; the skill knows each request's words for the entry point they name (k_entry_names)
         front = loader.split("---", 2)[1] if loader.startswith("---") else ""
         tools = re.search(r"^allowed-tools:(.*)$", front, re.M)
-        check(all(s in para for s in ('Skill(skill: "workflows-core:specs-git", args: "start")', 'args: "end"',
-                                      'args: "specs-repo-git specs-preflight"', 'args: "specs-repo-git commit-artifacts"'))
-              and tools is not None and "Skill" in [t.strip() for t in tools.group(1).split(",")],
-              "k_loader_routes: the loader routes both requests to the skill and may call it (%r)"
-              % (tools.group(0) if tools else None))
+        ROUTED = {"specs-repo-git": ("specs-preflight", "commit-artifacts"),
+                  "phase-handoff": ("require-on-main", "branch-check", "handoff-to-main")}
+        ROUTE = "reads no reference: it runs the `specs-git` skill, as the loader says"
+        SENDS = ('For each, invoke `Skill(skill: "workflows-core:specs-git", args: "")`, its argument left empty, and follow '
+                 'that skill for the entry point the request names.')
+
+        def route_problems(rules, text):
+            sends = next((p for p in text.split("\n\n") if SENDS in p), "")
+            missing = ["%s %s" % (ref, e) for ref, es in sorted(ROUTED.items()) for e in es if "`%s %s`" % (ref, e) not in sends]
+            if missing:
+                return ["the loader sends no request of %s" % ", ".join(missing)]
+            paras = {m.group(1): p for p in rules.split("\n\n")
+                     for m in [re.match(r"\*\*[A-Z][a-z]+ entry points of `([a-z-]+)` run in a script\.\*\*", p)] if m}
+            problems = ["no paragraph routes %s's requests" % ref for ref in ROUTED if ref not in paras]
+            for ref, p in sorted(paras.items()):
+                problems += ["%s's paragraph names no `args: \"%s %s\"`" % (ref, ref, e)
+                             for e in ROUTED.get(ref, ()) if 'args: "%s %s"' % (ref, e) not in p]
+                if ROUTE not in p:
+                    problems.append("%s's paragraph does not say that it runs the skill" % ref)
+            return problems
+
+        got = route_problems(loader_rules, loader)
+        check(got == [] and tools is not None and "Skill" in [t.strip() for t in tools.group(1).split(",")],
+              "k_loader_routes: the loader sends the five requests to the skill, and it may call it (%r, %r)"
+              % (got, tools.group(0) if tools else None))
+        for old_, new_, want in (
+                (ROUTE, "reads the reference", "does not say that it runs the skill"),
+                ('args: "phase-handoff branch-check"', 'args: "phase-handoff branch"', "names no `args: "),
+                ("**Two entry points of `specs-repo-git` run in a script.**", "**Two entry points.**",
+                 "no paragraph routes specs-repo-git's")):
+            got = route_problems(loader_rules.replace(old_, new_), loader)
+            check(loader_rules.count(old_) >= 1 and any(want in p for p in got),
+                  "k_loader_routes: rules off their form fail (%s: %r)" % (want, got))
+        for old_, new_ in ((SENDS, "Their rules say what they do."), (', args: "")', ")"), ("`phase-handoff handoff-to-main`", "`x`")):
+            got = route_problems(loader_rules, loader.replace(old_, new_))
+            check(loader.count(old_) >= 1 and any("the loader sends no request of" in p for p in got),
+                  "k_loader_routes: a loader that sends a request nowhere fails (%s: %r)" % (old_, got))
+
+        # k_entry_names: the skill's opening names every entry point, by each name a caller's sentence uses, says that a
+        # call leaves its argument empty and that an older one, naming it there, works the same way, and says what a call
+        # that brings a line in place of the text means -- the text stands in the conversation, the call ran nothing, and what is not whole in front of the run is read from the skill's file
+        OPENING_SAYS = (
+            ("the call's form", 'right after the call, whose argument stays empty: `Skill(skill: "workflows-core:specs-git", '
+                                'args: "")` for `<name>`'),
+            ("the name in it", "Never write the name, or anything else, into the argument: every call with another argument "
+                               "brings this whole text again"),
+            ("an argument", "A command whose text names the entry point in the argument instead works the same way"),
+            ("an earlier call", "An argument, or a name, of an earlier call is that call's alone"),
+            ("nothing ran", "**A call of this skill only brings this text; it runs nothing.**"),
+            ("the one line", "Where it brings no more than a line or a note in place of the text (`Launching skill: "
+                             "workflows-core:specs-git`, or that the skill was loaded earlier), the text stands in this "
+                             "conversation already"),
+            ("work from it", "work from it, for the entry point your sentence names now"),
+            ("no result", "make the Bash call your entry point's section gives, each time your command's text asks for it"),
+            ("the cut copy", "Where a section you need is not in front of you whole — the copy was cut, or a summary stands in "
+                             "its place — read it from this file, `${CLAUDE_PLUGIN_ROOT}/skills/specs-git/SKILL.md`"),
+            ("the root in it", "nothing fills it in there: put the part of the path just named before `/skills/` in its place"),
+            ("a citation", "Before you open either reference for a citation, by its name or by its file's path, *Citations* "
+                           "says what serves it"))
+        ENTRY_NAMES = ("start", "end", "declined", "require-on-main", "branch-check", "locate", "open-runs", "ask-origin",
+                       "ignored", "handoff", "specs-repo-git specs-preflight", "specs-repo-git commit-artifacts",
+                       "phase-handoff handoff-to-main")
+
+        def opening_problems(text):
+            opening = text.split("\n## ", 1)[0]
+            return (["the opening names no `%s`" % n for n in ENTRY_NAMES if "`%s`" % n not in opening]
+                    + ["the opening says nothing of %s" % what for what, says in OPENING_SAYS if says not in opening])
+
+        got = opening_problems(skill)
+        check(got == [], "k_entry_names: the skill's opening names each entry point and says what a call brings (%r)" % got)
+        for what, says in OPENING_SAYS + tuple(("`%s`" % n, "`%s`" % n) for n in ENTRY_NAMES):
+            got = opening_problems(skill.replace(says, "…"))
+            check(any(p.endswith(" " + what) for p in got),
+                  "k_entry_names: an opening without its part fails (%s: %r)" % (what, got))
+
+        # k_skill_size: a gate against growth alone, for each run that starts, gates or hands off carries the text whole.
+        # No limit of Claude Code's stands behind the number: a compaction cuts a skill at 20,000 or 60,000 characters,
+        # by the window, and the next call then brings the whole text again
+        SKILL_CHARS = 52000
+        check(len(skill) <= SKILL_CHARS, "k_skill_size: the skill holds %d characters, at most %d" % (len(skill), SKILL_CHARS))
+        check(len(skill + "x" * SKILL_CHARS) > SKILL_CHARS, "k_skill_size: a skill over the size fails")
 
         # k_key_set_file
         rel = "skills/specs-git/run-key-set.md"
         named = "${CLAUDE_PLUGIN_ROOT}/" + rel
-        check(os.path.isfile(os.path.join(HERE, "..", rel)) and named in skill and named in loader,
-              "k_key_set_file: %s exists, and the skill and the loader both name it" % rel)
+        check(os.path.isfile(os.path.join(HERE, "..", rel)) and named in skill and named in loader_rules,
+              "k_key_set_file: %s exists, and the skill and the loader's rules both name it" % rel)
 
         # k_stop_rows (the final review's I1): a run reads stops.md, or stops-missing.md with stops.md beside it, in
         # place of require-on-main.md's §4.4, so each holds the bullet of every row its paragraphs name -- `row <X>`,
         # `rows <X> and <Y>`, `row <X> or <Y>`, lowercase, for each <X> phase-handoff §4.4 gives exact commands of its
         # own (a bullet `- **<X> — `); `*Row B′'s remedy*` and `*Row C's repair*` name §3.3's paragraphs, never a row's
-        # bullet -- and the skill and the loader both have stops-missing.md read with stops.md. Each variant below
+        # bullet -- and the skill and the loader's rules both have stops-missing.md read with stops.md. Each variant below
         # takes one part of that away and must fail
         ph_text = read("references", "phase-handoff.md")
         try:
@@ -35103,20 +35237,20 @@ exit 3
                 problems += ["%s names row %s, which %s does not hold" % (n, x, " with ".join(with_))
                              for x in sorted(named - held)]
             problems += ["%s does not have stops-missing.md read with stops.md" % who
-                         for who, t in (("the skill", skill_text), ("the loader", loader_text))
+                         for who, t in (("the skill", skill_text), ("the loader's rules", loader_text))
                          if pair not in " ".join(t.split())]
             return problems
 
-        got = stop_row_problems(stop_files, skill, loader)
+        got = stop_row_problems(stop_files, skill, loader_rules)
         check(not got and {"C″", "D", "E", "F", "G"} <= forms,
               "k_stop_rows: each stop file holds every §4.4 row its paragraphs name (%s)" % "; ".join(got))
         no_d = dict(stop_files, **{"stops.md": "\n".join(x for x in stop_files["stops.md"].split("\n")
                                                          if not x.startswith("- **D — "))})
-        for label, variant in (("row D's bullet gone from stops.md", (no_d, skill, loader)),
+        for label, variant in (("row D's bullet gone from stops.md", (no_d, skill, loader_rules)),
                                ("stops-missing.md read alone", ({"stops-missing.md": stop_files["stops-missing.md"]},
-                                                                skill, loader)),
-                               ("the skill's pairing gone", (stop_files, skill.replace(pair, ""), loader)),
-                               ("the loader's pairing gone", (stop_files, skill, loader.replace(pair, "")))):
+                                                                skill, loader_rules)),
+                               ("the skill's pairing gone", (stop_files, skill.replace(pair, ""), loader_rules)),
+                               ("the rules' pairing gone", (stop_files, skill, loader_rules.replace(pair, "")))):
             check(stop_row_problems(*variant) != [], "k_stop_rows: a variant without its part fails (%s)" % label)
 
         # k_key_set_quotes: run-key-set.md quotes specs-repo-git word for word -- each of its quotations found,
@@ -35210,7 +35344,7 @@ exit 3
                   "k_branch_check_midrun: the *%s* stop dropped from §6.1 fails (%r)" % (label, got))
 
         # k_gate_sections (P9, P22, R-U): the skill's `## Gates` section has one `### <entry point>` subsection for
-        # each gate entry point, as the skill's opening line names them; each subsection names every option its parser
+        # each gate entry point, as the skill's opening names them; each subsection names every option its parser
         # takes, passes in its bullets none it lacks, makes its call with --specs as the top-level help says (SPECS_PATH
         # as set, "${SPECS_PATH-}", for the subcommands it names, else the top level, "$SPECS_PATH"), and reads no JSON
         # field its entry point does not return; and the section names no option of no parser -- as k_skill_options holds
@@ -35239,15 +35373,15 @@ exit 3
             if gates is None:
                 return ["the skill has no ## Gates section"]
             problems = []
-            # the opening line's first sentence, which names the entry points the argument takes
-            opening = (text.split("\n# ", 1)[-1].split("\n\n", 2)[1] if "\n# " in text else "").split(". ", 1)[0]
+            # the paragraph under the title, which names the entry points a call is made for
+            opening = text.split("\n# ", 1)[-1].split("\n\n", 2)[1] if "\n# " in text else ""
             union = top | set().union(*gate_opts.values())
             for o in sorted(set(option.findall(gates)) - union):
                 problems.append("%s, in Gates, is no option of specs-git.py or of a gate's parser" % o)
             subs_ = {s.split("\n", 1)[0].strip().strip("`"): s for s in gates.split("\n### ")[1:]}
             for e in GATE_ENTRIES:
                 if "`%s`" % e not in opening:
-                    problems.append("the skill's opening line names no `%s`" % e)
+                    problems.append("the skill's opening names no `%s`" % e)
                 sub = subs_.get(e)
                 if sub is None:
                     problems.append("Gates has no ### `%s` subsection" % e)
@@ -35292,7 +35426,7 @@ exit 3
                  "ignored makes its call with --specs"),
                 ("a field no gate returns", skill.replace(gsec, gsec.replace("`switched`", "`switched_to`")),
                  "branch-check reads switched_to"),
-                ("the opening line", skill.replace("`locate`, `open-runs`, `ask-origin` or `ignored`", "`open-runs`, `ask-origin` or `ignored`", 1), "opening line names no `locate`")):
+                ("the opening", skill.replace("`locate`, `open-runs`, `ask-origin` and `ignored`", "`open-runs`, `ask-origin` and `ignored`", 1), "opening names no `locate`")):
             got = gate_problems(text)
             check(text != skill and any(want in p for p in got),
                   "k_gate_sections: a Gates section off its parsers fails (%s: %r)" % (label, got))
@@ -35443,7 +35577,7 @@ exit 3
         # --specs "${SPECS_PATH-}", the top-level help giving the handoff SPECS_PATH as set, and pr's is act's next.run
         # with its title and body file added, never a call of its own; no subsection's JSON paragraph reads a field its
         # subcommand does not return, nor the section a next field act's next lacks; the section names no option of no
-        # parser; the skill's opening line names `handoff`; *Where python3 cannot run the script* gives it an outcome of
+        # parser; the skill's opening names `handoff`; *Where python3 cannot run the script* gives it an outcome of
         # its own; and the line the run prints for an act stopped past its acted mark is PH §2.2's, word for word
         HANDOFF_SUBS = ("prepare", "answer", "act", "pr")
         hand_opts = {s: accepted("handoff", s)[2] - {"--help"} for s in HANDOFF_SUBS}
@@ -35490,9 +35624,9 @@ exit 3
             if hand is None:
                 return ["the skill has no ## Handoff section"]
             problems = []
-            opening = (text.split("\n# ", 1)[-1].split("\n\n", 2)[1] if "\n# " in text else "").split(". ", 1)[0]
+            opening = text.split("\n# ", 1)[-1].split("\n\n", 2)[1] if "\n# " in text else ""
             if "`handoff`" not in opening:
-                problems.append("the skill's opening line names no `handoff`")
+                problems.append("the skill's opening names no `handoff`")
             for o in sorted(set(option.findall(hand)) - top - set().union(*hand_opts.values())):
                 problems.append("%s, in Handoff, is no option of specs-git.py or of a handoff parser" % o)
             subs_ = {s.split("\n", 1)[0].strip().strip("`"): s for s in hand.split("\n### ")[1:]}
@@ -35572,7 +35706,7 @@ exit 3
                 ("a field act lacks", skill.replace(hsec, hsec.replace("`nothing_at`", "`nothing_where`")),
                  "act reads nothing_where"),
                 ("a next field", skill.replace(hsec, hsec.replace("`next.reason`", "`next.why`")), "reads next.why"),
-                ("the opening line", skill.replace("; or `handoff`", "; or `hand-off`", 1), "opening line names no `handoff`"),
+                ("the opening", skill.replace(", or `handoff`, one call", ", or `hand-off`, one call", 1), "opening names no `handoff`"),
                 ("its python3 outcome", skill.replace("- **A `handoff` call**", "- **A handoff call**"),
                  "gives `handoff` no outcome"),
                 ("the part-way line", skill.replace(hsec, hsec.replace("what it did stands as it left it", "nothing stands")),
@@ -35885,9 +36019,12 @@ exit 3
         # stands above its ## Phase 2, its consent, so a start's question never fires after the consent; it requests no
         # require-on-main, branch-check or handoff, and makes no --rerun, so it makes no moving call. Another session's
         # edit that breaks this fails here before it ships
-        START_REQUEST = re.compile(r'args: "specs-repo-git specs-preflight"|Skill\(skill: "workflows-core:specs-git", '
-                                   r'args: "start"\)')
-        GATE_REQUEST = re.compile(r'args: "phase-handoff (?:require-on-main|branch-check|handoff-to-main)"')
+        # A request in either form: through the loader, or of the skill, by name or, before 1.168.0, by argument
+        DIRECT_REQUEST = r'Skill\(skill: "workflows-core:specs-git", args: "(?:"\)`? for `)?'
+        START_REQUEST = re.compile(r'args: "specs-repo-git specs-preflight"|' + DIRECT_REQUEST
+                                   + r'(?:start|specs-repo-git specs-preflight)[`"]')
+        GATE_REQUEST = re.compile(r'args: "phase-handoff (?:require-on-main|branch-check|handoff-to-main)"|' + DIRECT_REQUEST
+                                  + r'(?:phase-handoff )?(?:require-on-main|branch-check|handoff-to-main|handoff)[`"]')
 
         def unattended_problems(text):
             rows = text.splitlines()
@@ -35910,7 +36047,7 @@ exit 3
         for label, text, want in (
                 ("a second start", docs_write + '\nInvoke `Skill(skill: "workflows-core:specs-git", args: "start")`.\n',
                  "2 start request(s)"),
-                ("the start after the consent", docs_write.replace(" args: \"specs-repo-git specs-preflight\"", " args: x", 1)
+                ("the start after the consent", START_REQUEST.sub("x", docs_write, count=1)
                  + '\n`Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`\n',
                  "below its ## Phase 2"),
                 ("a gate", docs_write[:phase2_at] + '\n`args: "phase-handoff branch-check"`\n' + docs_write[phase2_at:],

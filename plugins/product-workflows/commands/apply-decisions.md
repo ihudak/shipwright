@@ -29,7 +29,7 @@ Usage: `/product-workflows:apply-decisions [--list] [--skip-feedback] [--enforce
 
 1. `--list` sets `list_only`. Any other token `strip-run-flags` leaves → the usage line.
 2. `command -v python3` fails → stop: `/product-workflows:apply-decisions needs python3 — what is waiting is found by a bundled script.`
-3. Run `apply-guards` (§3). Its step 2 runs **`specs-preflight`** (`workflows-core:specs-repo-git` §3, `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`) as a keyless run, and its step 3 collects (§1). Under `list_only`, its two questions — the unharvested decisions and the first run — are not asked: their facts are printed.
+3. Run `apply-guards` (§3). Its step 2 runs **`specs-preflight`** (`workflows-core:specs-repo-git` §3, `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git specs-preflight`) as a keyless run, and its step 3 collects (§1). Under `list_only`, its two questions — the unharvested decisions and the first run — are not asked: their facts are printed.
 
 Show: `architecture repository: <root> (the session's repository | $ARCHITECTURE_REPO_PATH; <branch> @ <short-sha>)`; `decisions read at: <SPECS_PATH> (<default-ref> @ <short-sha>)`, with ` — no team knowledge base there: ADRs, and ARDs' statements and reviews, but none of their decisions` where `team` is false; and `waiting: <a> ADRs, <r> team decisions, <s> ARD statements, <v> open reviews, <c> dead citations, <m> moved, <o> entries whose decision is gone; <done> already settled in applied.yaml`, what the first-run answer has just settled among the last; and each of `problems`, one line each.
 
@@ -96,7 +96,7 @@ Terminal phase. It never interrupts an earlier phase, and it never fails the run
    - project root: the architecture repository.
 2. **Persist plugin feedback.** Invoke `Skill(skill: "workflows-core:reference", args: "feedback-emission emit-auto")` and call `emit-auto` (§6) with the report, `command: /apply-decisions`, no `key`, and `plugin_version` from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. This is a keyless run, so its §2 tier 2 files it under `$SPECS_PATH/dev-workflows-feedback/`.
 3. **No session cost entry.** Like `/product-workflows:promote-decisions`, this command has no PRD to attribute spend to.
-4. **Commit session artifacts (terminal).** `commit-artifacts` (`workflows-core:specs-repo-git` §4, `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")`) as the run's last action, with its §6 outcome line.
+4. **Commit session artifacts (terminal).** `commit-artifacts` (`workflows-core:specs-repo-git` §4, `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git commit-artifacts`) as the run's last action, with its §6 outcome line.
 
 ## Final report
 

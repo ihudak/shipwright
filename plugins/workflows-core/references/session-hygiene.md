@@ -192,12 +192,13 @@ and is carried:
   item is carried, never dropped. In the folder the item names, that record is an
   `implementation.md` block whose heading names the command the item asks for, a `_conformance.md` entry or a `_security.md` block whose `kind` and
   role are the item's and whose `repo` is the item's where it names one. For
-  `/product-workflows:prd-ground` it is a run's dated heading in `grounding/baselines.md` or
-  `grounding/design-grounding.md`, files only that command writes a heading into —
+  `/product-workflows:prd-ground` it is, for an item asking for a run that grounds code, an entry of
+  `grounding/baselines.md`, a file only that command writes, and in every run but `--no-code`: the entry holds no
+  heading, and its `- date: <YYYY-MM-DD>` line (`grounding-format.md` §4 step 1) stands for one in all this check says of a
+  heading. For an item asking for `--no-code` it is a run's `## <YYYY-MM-DD>` heading in
+  `grounding/design-grounding.md`, which every run writes and no other command does —
   `/product-workflows:update-prd`, `/product-workflows:create-ard` and `/product-workflows:specify`
-  write only `consumed_by`, inside a finding's block, never a heading — a `baselines.md` one, which every run but `--no-code` writes, for an item
-  asking for a run that grounds code, and a `design-grounding.md` one, which every run writes, for
-  an item asking for `--no-code`. Neither settles an item asking for `--rebaseline`, a run they do
+  write only `consumed_by`, inside a finding's block. Neither settles an item asking for `--rebaseline`, a run they do
   not tell from another, nor, while `design-grounding.md`'s `## Frame sets covered` section, which
   each run rewrites, records a set `skipped: --no-design`, one that does not ask for `--no-design`.
   For `/dev-workflows:ready` it is `_readiness.md`'s heading,

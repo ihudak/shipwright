@@ -1223,6 +1223,23 @@ Install the three together. No installed command has been run. Four walks were m
 
 - **What a miss looks like**: anything about AsciiDoc on a Markdown site; a page of an Antora site that no reader sees; Markdown shown as text on an AsciiDoc page; a build called proof that never read the page; an old line changed; a `TODO` nobody is told of; something installed or downloaded without your word. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## A wish turned down late, and what a package asks — `product-workflows` 3.123.0, `workflows-core` 1.169.0
+
+Install the two together. Not run live: the scripts were run, and what a command then asks and writes was read. Make each on a throwaway specs repository with an `origin`.
+
+- **TURN-DOWN-LATER — a requirement you took in, and will not build after all.** A returned review with a new request, taken in, then `/product-workflows:brd-package <SLICE>`. Then `/product-workflows:brd-reconcile <SLICE> @<review> --turn-down` with the number from the report: expect to see what stands on the requirement and the sentence your customer will read, before you type why. The next package tells them once that you had said you would build it; `/product-workflows:update-prd <SLICE>` withdraws the story. Type the same line again: expect it to say that it is done. Type a wrong number, and the flag alone: expect a reason, and a list.
+- **TURN-DOWN-SILENT — the same review again, without the flag.** Expect no question about what you took in.
+- **TURN-DOWN-INSIST — the customer asks for it again.** Expect their row with both sayings and your last reason beside them, and the four options.
+- **REJECTION-SETTLED — a rejected requirement they ask for after all.** A review that marks it `corrected` in section 4 and leaves its question open, then `/product-workflows:brd-interview <SLICE>`: expect your team asked at once. Answer *Build it*, and package: expect no question whether it may be left out. Then take in a second review of the first package that says "leave it out": expect to be told that your team has decided to build it.
+- **INTERVIEW-CUT-OFF — an interview that ends at its handoff question.** Close it there and run it again: expect the files of the first one named before any question, and in the pull request.
+- **CLONE-FOLDER — a package that names a clone.** Write `~/dev/<a clone's folder>` into the slice's `code-defect-log.md`, then package: expect it named, and a question.
+- **IDEA-HOME-FOLDER — a note that names your home folder.** `/product-workflows:idea` on it: expect a question before anything is written. Take the path out, answer *look again*: expect no second question. Once with a copy of that name in the folder.
+- **SLUG-BOXED — a heading that opens with a digit in a box.** `/product-workflows:brd-intake` on such a document, and on one whose title holds `ö`: expect a folder name without the sign and with the letter, and a pull request for each.
+- **FRAMES-EPIC — frames in an Epic's folder.** `/workflows-core:frames <EPIC>`: expect the line above the question to name `/frames` itself as the only reader.
+- **GIT-ONCE — the shared Git instructions, loaded once.** A whole `/dev-workflows:design` run, to its pull request, and one that you compact in between: expect the `specs-git` skill to be loaded whole at its first call and one line at each later one, once more whole after the compaction at most, and each step of the run done in its turn, the gate, the branch check, the handoff and the end.
+- **BRANCH-ASCII — a folder whose name holds `ö`.** Decline the handoff of `/product-workflows:create-prd` in it, then run the command a later stop prints: expect a branch name in ASCII that the next run knows.
+- **What a miss looks like**: a customer asked about something you have decided; a refused wish they are never told about; a question nobody caused; a folder of your machine in a package or in the specs repository. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.
@@ -1231,6 +1248,10 @@ The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md
 - **DOC-D-G4 — the documentation route's cold-start commands** (after B14). Setup: the bookstore demo with no docs portal. Run `docs-workflow.md`'s steps 1–4 and 7 — `/docs-workflows:docs-init`, `/docs-workflows:docs-serve`, `/docs-workflows:docs-audit`, step 4 as `/docs-workflows:docs-write --next`, then `/docs-workflows:docs-audit --refresh` — and record what fails. `/docs-audit`, `/docs-init` with `source_repos[]` and `/docs-brand`'s rung 2 have no live run in any record.
 - **BRD-G2 — the blind verifier's two unrun refusals** (after B26). In the next live `/product-workflows:prd-ground` run: one direct `grounding-verifier` derive dispatch whose entry carries an `evidence` field, where the agent is expected to return `status: INPUT_UNBLIND` for the batch, naming the field and the finding, and re-derive nothing; and one planted control-forced `contradict`, which is never disputable, expected to stand undisputed. Record both in that run's verification record.
 - **BRD-G3 — `/brd-intake`'s re-run path** (after B27). Setup: a root BRD the fixture has already taken in. One re-intake over its existing folder, where the ledger is rewritten whole and is expected to lose no row the first intake wrote; and one run whose taken set holds a file that is neither markdown nor an image, answering *Stop and convert or write them out first — this run ends here, having written nothing*, where nothing is expected to be written to the specs tree.
+
+## A folder named in letters outside ASCII — `workflows-core` 1.167.0
+
+- **UMLAUT-HANDOFF — a document with an umlaut in its title.** Take in a document titled, say, *Zahlungsauslösung* with `/product-workflows:brd-intake`, choose *Branch + commit + push*, and expect the branch `brd/<KEY>-zahlungsauslosung`, its pull request, and, once that is merged, `/product-workflows:brd-split <KEY>` going on from it. The scripts were run so; a session was not.
 
 ## Live checks kept in `to-fix.md`
 

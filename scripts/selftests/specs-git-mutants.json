@@ -9038,5 +9038,61 @@
     "old": "                kept = first is not None  # an end that has removed its record was the run's last call",
     "new": "                kept = True",
     "fails": "login_unrecorded:"
+  },
+  {
+    "id": "ascii_name_off",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            return _bc_ascii(name[len(kind) + 1:], found[1])",
+    "new": "            return name[len(kind) + 1:]",
+    "fails": "hact_ascii_name:"
+  },
+  {
+    "id": "ascii_name_legacy",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return _bc_ascii(name, found[1] if found else None)",
+    "new": "    return name",
+    "fails": "hprep_ascii_name:"
+  },
+  {
+    "id": "ascii_name_compat",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "unicodedata.normalize(\"NFD\", name",
+    "new": "unicodedata.normalize(\"NFKD\", name",
+    "fails": "hprep_ascii_name:"
+  },
+  {
+    "id": "ascii_name_bare_key",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return key + \"-folder\" if key and out in (\"\", key) else out or name",
+    "new": "    return out or name",
+    "fails": "hprep_ascii_name:"
+  },
+  {
+    "id": "ascii_name_space",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    out = re.sub(r\"[^\\x00-\\x7f]+\", \"-\", plain)",
+    "new": "    out = re.sub(r\"[^A-Za-z0-9._@+-]+\", \"-\", plain)",
+    "fails": "hprep_ascii_name_space:"
+  },
+  {
+    "id": "ascii_name_order",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "unicodedata.normalize(\"NFD\", name).translate(_BC_PLAIN)",
+    "new": "unicodedata.normalize(\"NFD\", name.translate(_BC_PLAIN))",
+    "fails": "hprep_ascii_name:"
+  },
+  {
+    "id": "ascii_name_empty",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "key and out in (\"\", key) else",
+    "new": "out == key else",
+    "fails": "hprep_ascii_name_whole:"
   }
 ]

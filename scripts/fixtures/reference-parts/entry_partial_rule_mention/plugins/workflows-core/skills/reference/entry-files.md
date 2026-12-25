@@ -1,4 +1,11 @@
 # Entry-point rules
 
+## A second argument that names no part
+
+Read the reference's index.
+
+These entry points have a file of their own: `gamma check-it`. Each one's file is
+`${CLAUDE_PLUGIN_ROOT}/reference-parts/<the reference>/<the entry point>.md`.
+
 The file for `gamma check-it` holds the text
 before §1, §1 and §3, and in part §4.0 ("never infer") and §5 ("rule 2").

@@ -2248,7 +2248,7 @@ def case_figures_takes_a_figure_in_its_one_form_alone(tmp):
         assert list(why) == ["hours"] and _line_of(SLICE_A, "| [WP#2] Dup") in why["hours"] and "Expected" in why["hours"], (cell, why)
         assert not any(unicodedata.category(c)[0] == "C" or c in "\u2028\u00a0" for c in why["hours"]), (cell, why)
         assert got["mismatches"] == [] and got["baseline"] == "14" and got["tier"] == 3, (cell, got)
-    for cell, code in (("45\u200b", "U+200B"), ("45\u00a0", "U+00A0"), ("4\r5", "U+000D"), ("45\ufe0f", "U+FE0F"), ("\u280045", "U+2800"), ("４５", "0 to 9")):
+    for cell, code in (("45\u200b", "U+200B"), ("45\u00a0", "U+00A0"), ("4\r5", "U+000D"), ("45\ufe0f", "U+FE0F"), ("\u280045", "U+2800"), ("45\U00013441", "U+13441"), ("４５", "0 to 9")):
         assert code in _unread(_figures(tmp, _swap(SLICE_A, ("| 4 | 34 | 7 | 45 |", "| 4 | 34 | 7 | %s |" % cell))))["hours"], code
     for cell in ("**45**", "  45  ", "45.0", "\t45 "):
         assert _clean(_figures(tmp, _swap(SLICE_A, ("| 4 | 34 | 7 | 45 |", "| 4 | 34 | 7 |%s|" % (" " + cell + " ")))))["expected"] == "120", cell
@@ -4736,7 +4736,7 @@ QUOTED_RE = re.compile(r" {0,3}>[> \t]*(?=\|)")
 BLOCK_RE = re.compile(r" {0,3}(?:#{1,6}[ \t]|>|[-*+][ \t]|[0-9]{1,9}[.)][ \t]|<|```|~~~)")  # what ends a table with no empty line
 TIER_RE = re.compile(r"readiness_tier:[ \t]+(['\"]?)([1-4])(?: · (\w+))?\1[ \t]*(?:[ \t]#.*)?")
 DEDUCT_RE = re.compile(r"(\[WP#[1-9][0-9]{0,5}\])=(%s)" % FIGURE)
-UNSEEN_RE = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180d\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")  # shows nothing, and no category says so
+UNSEEN_RE = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180d\u180f\u2800\u2d7f\u3164\ufe00-\ufe0f\uffa0\U0001107f\U00013441\U00013442\U00016fe4\U0001bc9d\U000e0100-\U000e01ef]")  # shows nothing, and no category says so
 A_FIGURE = "a figure is the digits 0 to 9, six at most before the point and one after it, with no unit, no sign and no separator for thousands"
 
 Figure = collections.namedtuple("Figure", "text value")  # as printed, and what it is worth

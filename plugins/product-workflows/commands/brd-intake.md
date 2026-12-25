@@ -77,7 +77,7 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    choices: ["Set SPECS_PATH (you'll be prompted for the path)", "Cancel"]
    ```
    *Set SPECS_PATH* asks for the path in plain text, as that rule says; *Cancel* ends the run.
-6. **Specs-repo preflight.** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")` and execute its `specs-preflight` entry point (§3) inline. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*) or, where it goes on after a pause, before it moves the checkout (*A re-run asks before it moves*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
+6. **Specs-repo preflight.** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git specs-preflight` and execute its `specs-preflight` entry point (§3) inline. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*) or, where it goes on after a pause, before it moves the checkout (*A re-run asks before it moves*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
    `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run — the terminal
    `commit-artifacts` step skips on it.
 
@@ -143,19 +143,12 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    already holds, which this command has not read and has no reason to, and a remedy naming a run
    that refuses the folder would be worse than none. Both are argument halts, so `emit-block` does
    not fire (Phase 9). Absent → where step 1 read the key as a whole name, or behind a prefix other than `BRD-`, or found an `@<path>` address whose directory the preflight has since switched away, stop here,
-   before anything is written, as `workflows-core:addressing` §1's `read-key` says — of that address, as it says of a whole name that then resolves `absent`; otherwise look on the refs first (`workflows-core:addressing` §3, *A run that creates what it does not find looks first*): call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <BRD-KEY>`, `--create` and `--started`, as that skill's *The call* gives them — and print every line of its `print`. Where its `where` is not `none`, or its `unread` is not empty, stop, before anything is copied or written:
+   before anything is written, as `workflows-core:addressing` §1's `read-key` says — of that address, as it says of a whole name that then resolves `absent`; otherwise look on the refs first (`workflows-core:addressing` §3, *A run that creates what it does not find looks first*): call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--key <BRD-KEY>`, `--create` and `--started`, as that skill's *The call* gives them — and print every line of its `print`. Where its `where` is not `none`, or its `unread` is not empty, stop, before anything is copied or written:
      `BRD_INTAKE_FOLDER_ELSEWHERE: <BRD-KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell. Nothing was copied or written: a second folder for <BRD-KEY> would stand beside the first once both are merged, and no command could then resolve the key. Do what that line says, then re-run '/product-workflows:brd-intake <BRD-KEY> <the @<brd-file> this run was given>'; where the branch it names holds nothing you want, delete that branch and re-run; or, for another BRD, run '/product-workflows:brd-intake <NEW-KEY> <the @<brd-file> this run was given>'.`
    — an argument halt like the two above, `<NEW-KEY>` left literal. Where it found none, or the call did not run, go on, under its line where it printed one: this is a
-   brand-new BRD: derive `<slug>` from the source file's first heading — lowercase it, keep every
-   letter and digit of any script together with the accents and vowel signs written on it (Unicode
-   letters and decimal digits, and a combining mark only where it follows a kept character), turn
-   every run of other characters into one `-`,
-   trim `-` from both ends, and cut what is left at a character boundary to at most 80 bytes of
-   UTF-8, trimming a `-` the cut leaves at the end, so `Acme reporting — business requirements`
-   gives `acme-reporting-business-requirements` and `Zahlungsauslösung — Anforderungen` gives
-   `zahlungsauslösung-anforderungen` — falling back to the same rule over the source filename less
-   its extension where no heading is found or the heading leaves nothing, and to `brd` where that
-   leaves nothing too; then prepare to create
+   brand-new BRD: make `<slug>` with the program of `workflows-core:addressing` §2, *The slug*, handed
+   the source file's first heading, where it has one, then the source file's name less its extension,
+   then `brd`; then prepare to create
    `specifications/BRD-<BRD-KEY>-<slug>/` — **the `BRD-` kind prefix is part of the name**
    (`workflows-core:addressing` §2), never optional and never derived from the
    key. The directory is not actually created until Phase 2's first write.
@@ -178,7 +171,7 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    a pre-prefix repo already holds; this command does not add to them.
 
 
-   **Check the branch the run stands on.** Where the folder was found, execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on it, with `prefix: brd`, before the re-run block below reads it; a stop it makes ends the run here. A folder this run derives has nothing on any branch to compare.
+   **Check the branch the run stands on.** Where the folder was found, execute `branch-check` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff branch-check`, §6) on it, with `prefix: brd`, before the re-run block below reads it; a stop it makes ends the run here. A folder this run derives has nothing on any branch to compare.
 
    **Open the run folder**, now that every refusal above has had its chance and the key, the folder and the flags are known, and before the re-run confirmation below, which stands after it. Execute `open-run` (`Skill(skill: "workflows-core:reference", args: "run-folder open-run")`) with `--command product-workflows.brd-intake`; `--key <BRD-KEY>`, the key step 1 read — on a BRD this run creates as well, since Phase 2's first write makes the folder that same key resolves to when the command is run again; `--specs "$SPECS_PATH"`; no `--workdir`, since the run works the same from any directory; and `--args '<the arguments>'` — every token of `$ARGUMENTS` as typed, run flags included, but the one step 1 read as the address and a key it dropped as that address typed twice, in their order, joined by single spaces. The run carries `run_folder` from here on, and `run_resumed` where it resumed (`workflows-core:run-folder` §2). What it keeps there is Phase 4's defect walk and what the walk is built from — `brd-reader`'s and `question-planner`'s results, the walk's registry and recorded answers, the two writes that bound the walk, Phase 3's `p3-write` and Phase 4's `p4-write`, and the steps after it that a replay would repeat, Phase 7's handoff and Phase 9's maintenance, feedback, cost entry and pointer, each guarded as an effect — so a run stopped mid-walk, by the operator's choice between sittings, at a compaction or at a restart, resumes at its next unanswered question with every answer kept (`workflows-core:question-budget` §12). On `unfinished`, `open-run`'s question takes this line: `Resuming keeps every answer the defect walk recorded; where the inventory was already written, Phases 1 to 3 are not run again, so a linked file changed since is not read, and a --docs or --no-docs given now changes nothing.` It runs no `changed-agents`: it saves at most three results, each redone when its dispatch comes where its agent file or model changed.
 
@@ -319,7 +312,7 @@ all — it is the route's first command and consumes no prior phase's deliverabl
 resolving here, in the ordinary confirmation step, already puts the one consent-bearing step ahead
 of every write and every dispatch.
 
-**First, where a file the walk opened names a folder of the machine it was converted on, ask about
+**First, where a file the walk opened names what can be a folder of the machine it was converted on, ask about
 it.** Such a file becomes part of a record no command edits, and goes to the customer as it stands, so
 now is the one time to take the path out. Look for it in two places:
 - a home folder's path, or a `file:` address a link holds, in the document and in each markdown file the walk
@@ -337,8 +330,22 @@ now is the one time to take the path out. Look for it in two places:
   points to a file in it, since a sentence on the customer's own servers names `/home/app` too
   (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1.2). Any exit other than 0 stops the run, naming its
   stderr;
-- a link whose target as written is an absolute path that the walk resolved to a file: a conversion told to write
-  its pictures to a full path leaves one, and it is a folder of this machine.
+- a link whose target as written is an absolute path that can be a machine's: a conversion told to write its pictures to
+  a full path leaves one. It is one that the walk resolved to a file; one that opens with a drive's letter, as `D:\` does;
+  or one of the rest that this program names. Where the walk resolved a target that opens with one `/` to no file, hand
+  the program each such target as written, one to a line, on its stdin, never as an argument and none that holds a line
+  break (`linked-sources.md` §3):
+
+  ```
+  python3 -I -X utf8 -c 'import os, sys, urllib.parse as u; names = "home Users mnt media Volumes tmp private var opt srv root data workspace".split(); [print(n) for n, t in enumerate(sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\n"), 1) for p in [os.path.normpath(u.unquote(t.split("#")[0].split("?")[0]) or "/").lstrip("/").split("/")] if len(p) > 1 and (p[0] in names or os.path.isdir("/" + p[0]))]' <<'PATHS_EOF'
+  <target as written>
+  PATHS_EOF
+  ```
+
+  It prints the place, counting from 1, of each whose first folder, with something below it, stands on this machine or
+  bears a name that machines give one. Any other, `/wiki/terms` or `/#top` for instance, is a page of a site: ask nothing
+  about it, since the walk's list above has named it with the targets it could not resolve. Any exit other than 0 stops the
+  run, naming its stderr.
 
 Where there is either, ask, the question's own text naming each folder, the file it stands in and its lines, and
 saying that the specs repository would hold it for good, that the customer would read it in the package, and that a home folder
@@ -2211,7 +2218,7 @@ grounding has actually run. When `--sort-existing` was not given, this phase is 
 
 ## Phase 7 — Handoff
 
-Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line. It is the **gated — stopping** array: every slice's
+Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line. It is the **gated — stopping** array: every slice's
 `/product-workflows:brd-reconcile` executes `require-on-main` on this BRD's `brd/brd-defect-log.md`
 before it confirms any answer, and stops while the log is on no branch this plugin hands off (its own gate on main), since it writes its defect resolutions into that file. Every other artifact of this handoff
 is read from the worktree — `/product-workflows:brd-split` on a root reads them with a plain worktree
@@ -2244,7 +2251,7 @@ its re-run handling, so nothing is committed or opened twice; then record the fa
 `none`. A run whose effect reads `done` does not reach this phase (Phase 0 step 7, *A run Phase 7
 finished*). Where the run folder is unavailable, the phase runs as before.
 
-On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, §2) with `prefix: brd`, `feature_folder` as resolved in Phase 0, `deliverable_paths` = **every file under
+On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main`, §2) with `prefix: brd`, `feature_folder` as resolved in Phase 0, `deliverable_paths` = **every file under
 `<BRD-dir>` this run captured or wrote** — a file counting as captured whether this run copied its
 bytes or found an identical copy already standing, which covers both collision rule 1's re-use and a
 re-run that left an unchanged copy untouched (Phase 2), neither of which this run *wrote* — **enumerated, one literal repo-relative path each: never a glob and never a directory**, because §2.3 stages neither, so a declaration that looks complete ships nothing — §2.3 step 4 names each in §4.1's *declaration unaccounted for* clause, so the failure is reported rather than silent, but nothing it names lands. **The customer's document and every file Phase 2 captured into `brd/source/` or `brd/source-external/`**, whether or not this run wrote any of them, are declared through `deliverable_paths_file` — the file Phase 2's reset program started, to which the copy program appended each copy, each unchanged copy and each re-use by its path, or, on a resumed run whose Phases 1 to 3 an earlier session ran, that file's copy in the run folder (Phase 0 step 7, *A run Phase 3 wrote*) — never typed, since their names are the customer's (neither `brd/source/**` nor `brd/source-external/**` is a path). `deliverable_paths` names the files this run writes under names of its own: `brd/brd-inventory.md`, `brd/brd-defect-log.md`, `brd/brd-link-log.md`, `brd/brd-figures.md` wherever it exists after Phase 2.5,
@@ -2433,7 +2440,7 @@ write. Where the run folder is unavailable, this phase runs as below, unguarded.
    them — execute `close-run` (`Skill(skill: "workflows-core:reference", args: "run-folder close-run")`)
    just before step 5, which says what the run does on each of its exits; where it says to make no
    terminal commit, step 5 does not run.
-5. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. It stages ONLY the §2.1 bounded artifact paths
+5. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git commit-artifacts` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. It stages ONLY the §2.1 bounded artifact paths
    inside `$SPECS_PATH`, commits `<BRD-KEY> Add dev-workflows session artifacts (/brd-intake)` with
    no `Co-Authored-By` trailer, and pushes the branch Phase 7's handoff created per §4 step 5. It NEVER touches
    a code repo, a docs repo, or the current working directory, where it is not the specs repository; NEVER force-pushes; NEVER

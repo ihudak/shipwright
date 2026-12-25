@@ -27,7 +27,7 @@ flowchart TD
     refs -->|generated| parts
     parts --> loader
     loader --> pipeline
-    loader -->|"a start, end, gate or handoff request"| specsgit
+    loader -->|"a start, end, gate or handoff request made through it"| specsgit
     skill --> pipeline
     specsgit --> pipeline
     agents --> pipeline
@@ -46,7 +46,7 @@ flowchart TD
 
 The four solid edges into `a sibling plugin's pipeline command`, from the loader, the routing skill, the `specs-git` skill and the agents, are the whole point of this plugin: a command in `dev-workflows`, `product-workflows`, `docs-workflows` or `security-workflows` reads a reference here, loads the routing skill here, runs its specs-repository start, gates, handoff and end here, and dispatches an agent here, so the same rules bind every plugin in the family rather than being copied into each.
 
-**`skills/reference` is why the corpus edge goes through a node instead of straight across**, and it is the mechanism the whole shared corpus turns on. `${CLAUDE_PLUGIN_ROOT}` resolves to the *reading* plugin, so a sibling cannot open a file in `references/` by path — its own plugin root names itself. It calls `Skill(skill: "workflows-core:reference", args: "<name>")` instead, and the skill resolves the path on the caller's behalf. `skills/model-routing` is the same trick applied to one specific reference, kept separate because the classification rules are loaded at one fixed point in every pipeline command and a named skill says so where an argument string does not. `skills/specs-git` is the same trick applied to a script: a command's request for the specs repository's start or end, a gate or the handoff goes to the loader, which hands it to this skill rather than reading the reference, and the skill runs `scripts/specs-git.py`, which does the git work and asks nothing. All three are listed in [References and skills](reference/references.md#skills).
+**`skills/reference` is why the corpus edge goes through a node instead of straight across**, and it is the mechanism the whole shared corpus turns on. `${CLAUDE_PLUGIN_ROOT}` resolves to the *reading* plugin, so a sibling cannot open a file in `references/` by path — its own plugin root names itself. It calls `Skill(skill: "workflows-core:reference", args: "<name>")` instead, and the skill resolves the path on the caller's behalf. `skills/model-routing` is the same trick applied to one specific reference, kept separate because the classification rules are loaded at one fixed point in every pipeline command and a named skill says so where an argument string does not. `skills/specs-git` is the same trick applied to a script: a command calls it for the specs repository's start or end, a gate or the handoff, or makes that request of the loader, which hands it on rather than reading the reference, and the skill runs `scripts/specs-git.py`, which does the git work and asks nothing. All three are listed in [References and skills](reference/references.md#skills).
 
 ## Cross-cutting commands
 

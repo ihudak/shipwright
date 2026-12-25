@@ -11,7 +11,7 @@ has stopped applying. With `--contract` it also closes, with no package at all, 
 `/brd-reconcile` runs in the [pm](../roles-and-phases.md#pm--product-management) role,
 cost-attribution phase `brd-to-prd` — the phase shared by every command of the BRD-to-PRD route. It
 is the route's last command in the ordinary case, but not the end of every slice's route: a reopened decision, a disputed code or design finding, and a requirement they still want that your ledger does not build each send the slice back to [`/brd-interview`](brd-interview.md) — for a finding, best after [`/prd-ground --rebaseline`](prd-ground.md) — and a question still held for the customer sends it to [`/brd-package`](brd-package.md), each of which leads back here. It runs again on the
-same review itself in five cases: to finish a run cancelled or stopped partway, where the re-run goes on
+same review itself in six cases: to finish a run cancelled or stopped partway, where the re-run goes on
 after the answers you had given ([*Stopping and resuming*](#stopping-and-resuming)), and
 skips what the earlier pass already froze, or holds as answered with nothing frozen, and offers the rest — a run that stopped after freezing
 leaves its pass open in `reconciliation-<date>.md`, listing what it froze and what that freeze was
@@ -26,13 +26,13 @@ interrupted freeze wrote. A run lost at its last question, the handoff, had fini
 only record, once that dependent has its own register on the default branch, against the changed ids
 the earlier pass recorded; on a slice whose reconciliation left questions held that were
 raised only about the defects of a requirement the customer withdrew, to close them; to take in a
-requirement the customer calls missing that you had recorded for a person; and, once what else held the
+requirement the customer calls missing that you had recorded for a person; with `--turn-down`, to turn down one you had taken in; and, once what else held the
 PRD offer back is settled, to be offered it ([*What it offers next*](#what-it-offers-next)).
 
 ## Synopsis
 
 ```
-/brd-reconcile <BRD-KEY> [@<review-file>] [--sent <path>…] [--free-text] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]
+/brd-reconcile <BRD-KEY> [@<review-file>] [--sent <path>…] [--free-text] [--turn-down [CD#n]…] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]
 /brd-reconcile <BRD-KEY> --contract [@<contract-answer-record>] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]
 ```
 
@@ -89,7 +89,15 @@ PRD offer back is settled, to be offered it ([*What it offers next*](#what-it-of
   any other goes to a human rather than being frozen. The run refuses the flag (`BRD_RECONCILE_SENT_REDUNDANT`) where a handed-off
   package already exists, rather than admitting a second answer to what the customer saw.
 
-- **`--contract`** (optional) — contract mode: record an answer the customer already gave in a contract document — a tender and its conditions, a contract or statement of work, a signed scope workbook — to a question held for them, with no package sent and no review returned. It reads no returned review, so it takes no `--sent` and no `--free-text` (`BRD_RECONCILE_CONTRACT_FLAGS`). With it, an `@` file names a **contract-answers-`<date>`.md** record an earlier contract-mode run left in the slice's folder, which the run adopts and finishes; anything else stops with `BRD_RECONCILE_CONTRACT_RECORD`. See [An answer already given in a contract document](#an-answer-already-given-in-a-contract-document).
+- **`--turn-down [CD#n]`** (optional, repeatable) — you took in a requirement the customer added, and you will not build it after all. Name the review that asked for it, and the requirement by its id, the brackets left out:
+
+  ```
+  /brd-reconcile ACME-001-01 @<the slice's folder>/customer-review-20261012.md --turn-down CD#8
+  ```
+
+  `[CD#8]` and `8` are read too, and several ids may follow the flag: `--turn-down CD#8 CD#9`. You need not know the number: with `--turn-down` alone the run lists what you took in from that review and asks which. The full line stands ready to copy in the report of the run that took the requirement in, and of each [`/brd-package`](brd-package.md) run since. An id that cannot be turned down, or a run that names no review, stops with `BRD_RECONCILE_TURN_DOWN` before the review is read, and writes nothing: the message says why — another review asked for it, a later one replaced it, it is turned down already, it is their answer to something else — and gives the line to run where there is one. Without the flag, a run asks nothing about what you took in. What follows is under [*Gates*](#gates), Phase 4.
+
+- **`--contract`** (optional) — contract mode: record an answer the customer already gave in a contract document — a tender and its conditions, a contract or statement of work, a signed scope workbook — to a question held for them, with no package sent and no review returned. It reads no returned review, so it takes no `--sent`, no `--free-text` and no `--turn-down` (`BRD_RECONCILE_CONTRACT_FLAGS`). With it, an `@` file names a **contract-answers-`<date>`.md** record an earlier contract-mode run left in the slice's folder, which the run adopts and finishes; anything else stops with `BRD_RECONCILE_CONTRACT_RECORD`. See [An answer already given in a contract document](#an-answer-already-given-in-a-contract-document).
 
 There is **no `--no-docs` flag**, because this command does no documentation grounding at all — see
 [What it does not do](#what-it-does-not-do).
@@ -608,7 +616,10 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   Where an earlier review brought any, you are first asked, for each new one, whether it is one of those, turned-down ones
   included: whether two rows ask for one thing is yours to say, and no comparison of their words can. *Turn it down* where you will not build it: you type the
   end of the sentence *… we will not build it, because …*, leaving out names, prices and documents of yours, which nothing checks for, and the next [`/brd-package`](brd-package.md) tells them, once. It
-  asks nothing of them and holds no PRD back. Where no package follows, tell them yourself. *No request here* is for a row that asks for nothing, or takes a request back: they are told nothing. One you had recorded or turned down, and they speak of again in a later
+  asks nothing of them and holds no PRD back. Where no package follows, tell them yourself.
+  **You can turn one down after you took it in**: run the command again on the review that asked for it, or on the later one that reworded it, with `--turn-down`. After the last
+  other question it shows what already stands on that requirement, and asks for your reason; typing `keep` leaves it in. Turned down, its `[CD#n]` reads `withdrawn`, the next package tells the customer that you had said you would build it and
+  why you will not, and the next [`/update-prd`](update-prd.md) withdraws its story. Until they have been told, a run on that review without the flag puts the question again, to take it in after all or to mend the reason. *No request here* is for a row that asks for nothing, or takes a request back: they are told nothing. One you had recorded or turned down, and they speak of again in a later
   review, is shown with all they said of it and what you answered, and your answer settles all of it: *No request here* ends the wait, so it is no answer to
   a row that only repeats the wish. A row that only agrees with your turning it down is not put to you. An
   `unmatched` answer takes one of two — recorded for a human,
@@ -656,6 +667,8 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   no requirement those defects do not touch, as one that another question was merged into can, and it has no
   record of its own: none frozen against it, by this run or an earlier one, and no `Re-puts:` line.
   So does one whose every requirement the customer has dropped, with or without such a line.
+  A question that asks whether a requirement may be left out closes too once they have asked for it
+  anywhere in a review, or it is in scope by now: no package puts it again, answered or not.
   Such a question closes *answered by the customer — nothing frozen*, naming the withdrawn defects or requirements
   and, where this run withdrew them, the decision that did, whichever order the walk took the
   answers in. Where a later run puts one of those defects back, or the customer wants the requirement again, the question is held for the
@@ -1066,7 +1079,7 @@ Phase 14 presents one of two lists, decided by what this run left behind, and ru
   Of these, only the round, the package and the grounding run are choices in the list; where nothing is left to choose, the run puts no question. After a flag is answered or a ledger row set, run this command again on the same review to be offered the three. A run over another review reads only what is on file, so it names each earlier record that still holds such a point, and [`/create-prd`](create-prd.md) typed by hand is never stopped.
 - **Beside the list, wherever more than one round is open** → `/brd-interview <BRD-KEY> --round <N>` for each open round holding a question [`/brd-package`](brd-package.md) would refuse — deferred, needing grounding or untagged, save a delivery-team question deferred only on questions held for the customer — ahead of the package, and each round open only by questions held for the customer named as travelling in the next package. The final report repeats those lines.
 - **Beside either list, once this run's handoff is merged** → this command on a sibling slice, or on a dependent slice, whose withdrawal this run's answers or its sweep moved and no other answer of that slice still holds, one only that slice's own run can read again counting as not holding it — or on a dependent slice whose recorded supersession the sweep left with no other standing answer — in the form that slice's own last reconciliation takes — `@<its review>` or `--contract @<its contract-answer record>` — since only that slice's own run puts the withdrawal back or names the row.
-- **Beside either list** → `/brd-interview <DEPENDENT-KEY>`, after the merge, for each dependent BRD whose decision the propagation sweep reopened — a sibling slice whose decision followed one of this slice's among them; and, where this run froze a `[CD#n]`, [`/prd-proposal <SLICE-KEY>`](prd-proposal.md), which prices the slice once its `prd.md` is on the default branch, and, where it holds one already, once `/update-prd <SLICE-KEY>` has taken this review's decisions into it — save on a slice holding no `prd.md` that fails its ledger tests or whose ledger cannot be read, where no proposal is named, since `/create-prd` would stop there.
+- **Beside either list** → `/brd-interview <DEPENDENT-KEY>`, after the merge, for each dependent BRD whose decision the propagation sweep reopened — a sibling slice whose decision followed one of this slice's among them; and, where this run froze a `[CD#n]` or turned down a requirement you had taken in, [`/prd-proposal <SLICE-KEY>`](prd-proposal.md), which prices the slice once its `prd.md` is on the default branch, and, where it holds one already, once `/update-prd <SLICE-KEY>` has taken this review's decisions into it — save on a slice holding no `prd.md` that fails its ledger tests or whose ledger cannot be read, where no proposal is named, since `/create-prd` would stop there.
 
 The detail follows.
 

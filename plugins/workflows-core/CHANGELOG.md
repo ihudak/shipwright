@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.166.1] — 2026-12-25
+## [1.169.1] — 2026-12-25
 
 **What you saved in the very moment a run wrote or removed the same file could be lost, without a word.** Nothing has to be done but to update the plugin and restart Claude Code; there is nothing to look for or to repair. On its own; nothing breaks where one side lags. None of it has been run live.
 
@@ -23,6 +23,41 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **A session file or a docs profile whose recorded address is rid of a password** keeps a line you add meanwhile. So does a file that is put back as it was.
 - **What you stage right after a run's commit stays staged.** A commit hook of your repository can change what a commit carries, and a run then brings git's index into step with it. A file of that commit which you had just added with `git add` was unstaged by this, also where no hook had run; the file itself kept what you wrote. This is so for session files and for a document that is handed off. One case is left: where the hook changed that very file and you, in the few hundredths of a second after the commit, stage it and save it again, stage a part of it, or take it out of the index, that is undone. It no longer ends with git's error, after the commit, where the hook put a file in a folder's place, or where a `git add` of yours is still running: it waits for that, three seconds at most.
 - `specs-git.py`'s calls that write follow-ups and move a waiting cost file, which no command uses yet, work the same way.
+
+## [1.169.0] — 2026-12-25
+
+**`/frames` says who reads an index, and a BRD's resume note no longer asks for work that is done.** `product-workflows` 3.123.0 needs it. Not run live.
+
+### Added
+
+- `addressing` §2 has one rule for the name of a new folder, with a program that applies it. It keeps the letters of any language, and drops signs nobody sees. `/product-workflows:brd-intake`, `/brd-split`, `/idea`, `/create-prd` and `/epics` use it.
+
+### Fixed
+
+- **`/frames` says what reads the index in a BRD's own folder or an Epic's**: its own next run, to keep the rows, and no other command. It used to say that nothing reads the frames there, and then to ask as if something did.
+- **An old frame index loses the folder of somebody's machine.** Versions up to 1.7.0 wrote it into *Linked from*. The next `/frames` or `/product-workflows:idea` run that writes the index puts `—` there, and `/frames` says in how many rows. What you pushed stays in git's history.
+- **`/prompt`, `/prompt-brainstorm` and `/prompt-grill-me` find the folder of a branch when the folder's name holds letters such as `ö`.** Since 1.167.0 a branch's name leaves the accents out, and these commands then said that no run of theirs can stay on it.
+- **A branch for code keeps the letters of your description**: `Zahlungsauslösung` gives `zahlungsauslosung`, where the `ö` was left out before. A description in Chinese or Russian alone gives `change`; without a key it gave a name that Git refuses.
+- **A BRD's resume note no longer asks you to ground a slice that is grounded.**
+
+## [1.168.0] — 2026-12-25
+
+**A run takes in much less of the plugins' own instruction text.** The rules are the same; most of them now come into the conversation once, where the same text came up to seven times before. Nothing breaks beside an older plugin of the family. The new calls were run with the small model, on this version and on 1.162.0, before and after `/compact`; no whole command was run.
+
+### Changed
+
+- **The instructions for a run's start, checks, handoff and end come once.** They are 47,000 characters long, and Claude Code sent them again at nearly every step, because each step called for them with a different word. Now every call is the same, so a later one brings a single line. Where a compaction has cut the text, Claude Code sends it again.
+- **The text that finds a shared reference is 3,500 characters long instead of 9,500.** It comes with every request, and a run makes dozens. What only some requests need is in a file that a run reads once, and again after a compaction.
+- Worked out from the texts, for these instructions alone: `/design` goes from about 680,000 characters to 220,000, `/specify` from 690,000 to 380,000 and `/implement` from 500,000 to 170,000, with the other plugins as they are. The commands of the other plugins save more once they call the same way.
+
+## [1.167.0] — 2026-12-25
+
+**A document in a folder whose name holds letters such as `ö` can be handed off.** Update the plugin, then restart Claude Code. It stands alone: nothing breaks beside an older plugin of the family. Not run live; the whole way was run by the scripts: the handoff, a second one, another clone, the merge and the next phase's gate.
+
+### Fixed
+
+- **A handoff from a folder named in letters outside ASCII opens its branch.** `/brd-intake` names a folder after the document's title, so a title in German, French or Polish, or in another script, gave a folder such as `BRD-ACME-7-zahlungsauslösung`. You then chose *Branch + commit + push*, and the run said that its branch's name was *outside specs-repo-git §3.2's safe class*: nothing was committed, no pull request opened, and every later phase stopped, since the document never reached the default branch. The branch is now named in ASCII: letters lose their marks (`brd/ACME-7-zahlungsauslosung`), `ß` becomes `ss`, and each run of other characters one hyphen. Where nothing of the name is left, as for a title in Chinese, the branch reads `brd/ACME-7-folder`. The folder keeps its name, and folders named in ASCII get the branches they always got. **If a run stopped so for you**, run the command again after the update: the document is still in your specs repository's folder, uncommitted.
+- A run started on another machine finds such a folder's open branch and offers to go on with it, as for every other folder.
 
 ## [1.166.0] — 2026-12-25
 

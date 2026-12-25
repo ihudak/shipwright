@@ -260,6 +260,42 @@ any user might pick, and a convention that can be relied on is worth more than o
 convention is stated in the README and in `docs/`; a user who then names their work `PRD-…` has chosen
 the collision.
 
+**The slug — one rule for every command that creates a folder.** `<slug>` is made of a title: the
+title lowercased, every letter and decimal digit of any script kept with the accents and vowel signs
+written on it, a letter and its accent as one character where there is one; a sign nobody sees, and a mark drawn around a character, left out as though it did not
+stand there; every run of other characters written as one `-`, with none at either end; and the whole
+cut at a character to at most 80 bytes of UTF-8. `Acme reporting — business requirements` gives
+`acme-reporting-business-requirements`, `Zahlungsauslösung — Anforderungen` gives
+`zahlungsauslösung-anforderungen`, and a 1 in a box before `Orders` gives `1-orders`, since that box is
+a sign nobody sees (U+FE0F) and a mark drawn around the digit (U+20E3). **Make it with this program, never by eye**,
+since nobody sees what has to go. It takes each title as an argument of its own, in single quotes, each
+`'` it holds written `'\''`, in the order they are to be tried, and prints the slug of the first that
+leaves anything; where none does, it prints nothing and exits 1:
+
+```
+python3 -I -X utf8 -c 'import re, sys, unicodedata as u
+UNSEEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2d7f\u3164\ufe00-\ufe0f\uffa0\U0001107f\U00013441\U00013442\U00016fe4\U0001bc9d\U000e0100-\U000e01ef]")
+for title in sys.argv[1:]:
+    s = ""
+    for c in u.normalize("NFC", UNSEEN.sub("", title.lower())):
+        kind = u.category(c)
+        if c.isalpha() or c.isdecimal() or kind in ("Mn", "Mc") and s[-1:] not in ("", "-"):
+            s += c
+        elif kind not in ("Cf", "Me") and s[-1:] != "-":
+            s += "-"
+    s = s.strip("-").encode()[:80].decode("utf-8", "ignore").strip("-")
+    if s:
+        print(s)
+        sys.exit()
+sys.exit(1)' '<title>'
+```
+
+`/product-workflows:brd-intake`, `/product-workflows:brd-split`, `/product-workflows:idea` and
+`/product-workflows:create-prd` create a folder; `product-workflows:epic-writer`, which creates an
+Epic's for `/product-workflows:epics` and runs no program, follows the words above. **It names a new
+folder and nothing else**: a folder already there keeps its name, whatever signs that holds, and is
+found by its key (§3), its slug never made again or compared.
+
 **The class of a folder's name — a read-side guard, not a naming rule.** A folder's name, read back
 from the tree, is data: the family's commands wrote it, or a person did, and a command that builds a
 shell command from it would run a `$(`, a backtick or a quote it held. So a caller that cites this
@@ -1139,7 +1175,7 @@ is a naming convention, never a depth declaration, and §1's grammar deliberatel
 
 **What the asking costs.** One connection to `origin` where this clone lacks nothing — as the fetch of `<default>` alone would be, since the connection is the price: over ssh to GitHub an `ls-remote`, a fetch of `<default>` and a fetch of every branch each took 1.8 to 1.95 s with nothing new to bring (2026-12-24) — and a second where it lacks a branch. A key with a passphrase no agent holds fails as every capped call here does, with nothing to type it into, and a security key that wants a touch wants one for each connection. Nothing is asked on a read-only mount, whose repository often holds no credential and could store nothing it fetched.
 
-**`absent` reads the checkout's working tree alone**, so a folder that is only on an unmerged branch, or only on a `<default>` this checkout has not pulled, reads as never produced, and a stop that then names the run authoring the folder sends the operator to write it a second time. So **a stop on `status: absent` that a command's text marks as a not-found stop first calls `locate`, on a key address** — the `specs-git` skill's entry point, `Skill(skill: "workflows-core:specs-git", args: "locate")` — with the key `read-key` read (§1: bare, or behind its folder's kind prefix, the key either way) and, where the stop itself knows one, its kind, and prints every line of the `print` it returns. A whole folder name that resolves `absent` never reaches such a stop: it takes §1's stop on a whole name. **Where `locate` found the folder** — its `where` is not `none` — **or could not tell** — its `unread` is not empty — the stop names no run that authors the folder: it says that line's action stands in its place and not to create the folder meanwhile, and a stop that is the `key dir not found` question (`workflows-core:escalation-rules`) stops there and asks for no key, since re-entering a key cannot help where a folder for it may exist, and a mistyped key is put right by re-running with the right one. **Where it found none and could read every ref, or on an `@<path>` address**, which names a path and no key to look for, the stop is as the command writes it. A caller whose `absent` is no stop calls no `locate`, save the three that create what they did not find (below) and `/dev-workflows:vuln`, which goes on keyless on a plain key's `absent` and prints the line `locate` gives it, saying that it goes on. A usage error is the call's to correct and make again, as the `specs-git` skill says of every call; any other exit 2 comes before it asks `origin`, having written nothing — no default branch it can name among them — and a signal can end the call wherever it has reached; on either, the stop is as the command writes it.
+**`absent` reads the checkout's working tree alone**, so a folder that is only on an unmerged branch, or only on a `<default>` this checkout has not pulled, reads as never produced, and a stop that then names the run authoring the folder sends the operator to write it a second time. So **a stop on `status: absent` that a command's text marks as a not-found stop first calls `locate`, on a key address** — the `specs-git` skill's entry point, `Skill(skill: "workflows-core:specs-git", args: "")` for `locate` — with the key `read-key` read (§1: bare, or behind its folder's kind prefix, the key either way) and, where the stop itself knows one, its kind, and prints every line of the `print` it returns. A whole folder name that resolves `absent` never reaches such a stop: it takes §1's stop on a whole name. **Where `locate` found the folder** — its `where` is not `none` — **or could not tell** — its `unread` is not empty — the stop names no run that authors the folder: it says that line's action stands in its place and not to create the folder meanwhile, and a stop that is the `key dir not found` question (`workflows-core:escalation-rules`) stops there and asks for no key, since re-entering a key cannot help where a folder for it may exist, and a mistyped key is put right by re-running with the right one. **Where it found none and could read every ref, or on an `@<path>` address**, which names a path and no key to look for, the stop is as the command writes it. A caller whose `absent` is no stop calls no `locate`, save the three that create what they did not find (below) and `/dev-workflows:vuln`, which goes on keyless on a plain key's `absent` and prints the line `locate` gives it, saying that it goes on. A usage error is the call's to correct and make again, as the `specs-git` skill says of every call; any other exit 2 comes before it asks `origin`, having written nothing — no default branch it can name among them — and a signal can end the call wherever it has reached; on either, the stop is as the command writes it.
 
 **A run that creates what it does not find looks first.** `/product-workflows:idea`, `/product-workflows:create-prd` and `/product-workflows:brd-intake`, each on the `absent` it would create a folder on, and `/product-workflows:create-prd` where the folder it resolved holds no `prd.md`, `/product-workflows:create-ard` where it holds no ARD and `/product-workflows:specify` where the folder it settled holds no `specification.md`, call `locate` before they ask or write anything about it, with `--create`, under which it prints nothing where every branch was read and none holds what it looks for, or where the repository has no `origin`. **Where it found one, or could not tell** — its `where` is not `none`, or its `unread` is not empty — **the run stops and creates nothing**, naming that line's action, the deletion of a branch that holds nothing wanted, and a key of its own for other work: a second folder for one key resolves `ambiguous` for every command once both are merged, and a second `prd.md`, `ard.md` or `specification.md` conflicts with the first — where a branch holds one of the three, finished or not, `product-workflows:branch-copies` says what the run does, and finds one on a branch cut before the folder was renamed. **Where it found none it goes on**, under the line saying so where `origin` was not asked or did not answer. A folder outside the work tree of the repository `$SPECS_PATH` stands in is on no ref, and its run makes no look.
 

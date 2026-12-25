@@ -467,7 +467,7 @@ failure: the run rewords it out before writing and the final report lists it.
 **The three grounding files are written for a reader with no plugin, and name nothing of your
 machine.** On the BRD route they go to the customer in the review bundle as written, and
 [`/brd-package`](brd-package.md) stops on any command, agent or skill name, section-sign reference,
-decision-row id or model id it finds in them, save a model id, or another name or a section sign of the customer's that reads like one of this family's own, in what a finding quotes from them (below), a home folder's path their code names, and a model's name in words, which it puts to you to rule on. A path variable of this family's in an evidence path is never the customer's, and stops the package. So every note, heading and lead-in the run writes says
+decision-row id or model id it finds in them, save a model id, or another name or a section sign of the customer's that reads like one of this family's own, in what a finding quotes from them (below), a home folder's or a clone's path their code names, and a model's name in words, which it puts to you to rule on. A path variable of this family's in an evidence path is never the customer's, and stops the package. So every note, heading and lead-in the run writes says
 what happened in plain words; nothing it writes names the model or the tier the corpus was ground at
 — that goes on its own line of the final report — or a directory of your machine: a command run
 against a repository names its checkout `'<repo>'`, and a path in your code repository is written
@@ -507,7 +507,7 @@ rule on as the customer's own. This covers what the run writes: the notes, openi
 Behind Phase 9's consent choice, these are committed, pushed, and a pull request opened against the
 specs repo's default branch — under the shared `brd/<KEY>-<slug>` branch prefix on the BRD route
 (shared by every `/brd-*` command), or `prd/<KEY>-<slug>` on the idea route (shared with
-`/create-prd`, `/update-prd`, [`/prd-proposal`](prd-proposal.md) and `/docs-workflows:release-notes`). Where such a branch is
+`/create-prd`, `/update-prd`, [`/prd-proposal`](prd-proposal.md) and `/docs-workflows:release-notes`), the slug in ASCII (`ö` as `o`). Where such a branch is
 still open and unmerged — an `/update-prd` or a `/prd-proposal` one, say — the run commits onto it
 and the findings join its pull request.
 After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has

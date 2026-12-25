@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.85.3] — 2026-12-25
+
+### Changed
+
+- **A command's calls for the shared Git instructions are all alike now, so those instructions come into a run once**, also where it looks on `origin` for a folder it did not find. By the texts, not by a run, a plain `/design` takes in 191,000 characters of them and of the text that finds them, after 223,000 with `workflows-core` 1.168.0 alone and 679,000 before it.
+
+### Fixed
+
+- **A branch for code keeps the letters of your description**: `Zahlungsauslösung` gives `zahlungsauslosung`, where the `ö` was left out before. A description in Chinese or Russian alone gives `change`; without a key it gave a name that Git refuses.
+- **The command that a stop of `/implement` prints for you names the new branch in ASCII**, as a handoff does, also where the folder's name holds other letters.
+- The page on resuming says rightly by what a resume note knows that a slice is grounded.
+
 ## [4.85.2] — 2026-12-25
 
 ### Fixed

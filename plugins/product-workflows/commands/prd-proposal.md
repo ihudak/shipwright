@@ -100,11 +100,11 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    A token `read-key` finds `misnamed` or `ambiguous` takes `workflows-core:addressing` §3's stop of that name, as its §1 says, never the stop below. A token `read-key` (§1) finds `invalid` stops with
    `PRD_PROPOSAL_NEEDS_KEY: /prd-proposal needs an address (^[A-Z][A-Z0-9_]*(-\d+)+$, e.g. ACME-1234 or the slice ACME-1234-01) — re-run '/product-workflows:prd-proposal <ADDRESS>'.`
    A key is validated for shape only and checked against nothing (§1) — it names a folder in `$SPECS_PATH`; a whole folder name is matched against that tree's folder names.
-   `status: absent` → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <KEY>`, the key `read-key` read, and no `--started`, since this stop comes before the run's start — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `PRD_PROPOSAL_NOT_FOUND: <KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <KEY> meanwhile.` Where it found none, or on an `@<path>` address, stop with
+   `status: absent` → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--key <KEY>`, the key `read-key` read, and no `--started`, since this stop comes before the run's start — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `PRD_PROPOSAL_NOT_FOUND: <KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <KEY> meanwhile.` Where it found none, or on an `@<path>` address, stop with
    `PRD_PROPOSAL_NOT_FOUND: no folder found for <KEY> under $SPECS_PATH/specifications/ (every level addressing.md §3 bounds, plus §5's legacy fallback) — /prd-proposal prices an existing PRD folder and creates none.`
    This command creates no folder in the specs tree.
 
-3. **Specs-repo preflight — once step 2's resolution returns `status: found`.** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`
+3. **Specs-repo preflight — once step 2's resolution returns `status: found`.** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git specs-preflight`
    and execute its `specs-preflight` entry point (§3) inline, before step 4's container refusal, step 4a's Epic refusal and step 5's gate — `require-on-main` fetches nothing for a path the default branch holds
    (`workflows-core:phase-handoff` §3.2) and relies on this step's best-effort one. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*) or, where it goes on after a pause, before it moves the checkout (*A re-run asks before it moves*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5
    notice; if it returns `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run — the
@@ -196,7 +196,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    §5.3, never from memory, `<re-run>` being `/product-workflows:prd-proposal <ADDRESS>` with the
    other arguments this run was given.
 
-**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: prd`; a stop it makes ends the run here.
+**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff branch-check`, §6) on the resolved folder, with `prefix: prd`; a stop it makes ends the run here.
 
 5. **Gate `prd.md` on main.** **First, a draft PRD**: on a specs tree that is a git repository whose
    `<default-ref>` exists, where the resolved folder's `prd.md` carries no `upstreams:` in its frontmatter, read it by
@@ -210,7 +210,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    ```
 
    Otherwise execute `require-on-main`
-   (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against the
+   (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) against the
    PRD file in the resolved folder, `prd.md`. **There is no filename fallback**: `workflows-core:addressing`
    §5's legacy fallback covers the folder name and nothing inside it, so a folder written before the
    artifact filenames lost their keys, holding a `<KEY>_<slug>.md` and no `prd.md`, is priced only
@@ -249,7 +249,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
 
    **Before this form is taken, `<name>` and each component of `<path>` below `specifications/` are held to `workflows-core:addressing` §2's class**, as §4.1's *The rename* holds them — each checked as text for a `'`, then with §2's program — before the `ls-files` test below or any other command names them. Where one is outside it, no command is printed and no name either: the stop reads `PRD_PROPOSAL_NEEDS_PRD: ` followed by §4.1's *Where a name is outside the class* sentence, `<the way on>` `re-run this command`.
 
-   `<new-branch>`, `<default-ref>` and `<path>` are named as in the uncommitted `PRD_PROPOSAL_PRD_NOT_HANDED_OFF` form below — `prd/` and the folder's `<KEY>-<slug>`, the lowest free `-<n>` suffix where that name is taken, found before the stop prints — and `<name>` is the pre-rename file's name. Where git does not track that file — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --error-unmatch -- '<path>/<name>' >/dev/null 2>&1` exits 1 — the `git mv` line gives way to `mv -- '<SPECS_PATH>/<path>/<name>' '<SPECS_PATH>/<path>/prd.md'`, `<path>` relative to `<SPECS_PATH>` there, since `git mv` refuses an untracked file and a bare `mv` reads a path from the shell's own directory; and, since git holds no old name to remove and refuses a path it does not know, the commit names `'<path>/prd.md'` alone and the message drops ` — the old name's removal and prd.md together —`. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. On a read-only specs mount (§3.6) every command names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it. Print the commands on lines of their own with no `#` comment. This form is reached only on the gate's row F: on `unmanaged` (row H) the mapping above proceeds and makes no pre-rename test.
+   `<new-branch>`, `<default-ref>` and `<path>` are named as in the uncommitted `PRD_PROPOSAL_PRD_NOT_HANDED_OFF` form below — `prd/` and the folder's `<KEY>-<slug>`, written in ASCII as `workflows-core:phase-handoff` §2.2 says (`ö` as `o`), the lowest free `-<n>` suffix where that name is taken, found before the stop prints — and `<name>` is the pre-rename file's name. Where git does not track that file — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --error-unmatch -- '<path>/<name>' >/dev/null 2>&1` exits 1 — the `git mv` line gives way to `mv -- '<SPECS_PATH>/<path>/<name>' '<SPECS_PATH>/<path>/prd.md'`, `<path>` relative to `<SPECS_PATH>` there, since `git mv` refuses an untracked file and a bare `mv` reads a path from the shell's own directory; and, since git holds no old name to remove and refuses a path it does not know, the commit names `'<path>/prd.md'` alone and the message drops ` — the old name's removal and prd.md together —`. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. On a read-only specs mount (§3.6) every command names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it. Print the commands on lines of their own with no `#` comment. This form is reached only on the gate's row F: on `unmanaged` (row H) the mapping above proceeds and makes no pre-rename test.
 
    Otherwise:
 
@@ -307,7 +307,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
      Then open a pull request from <new-branch> into <default>, merge it, and re-run this command. Ignored, every /prd-proposal run on this folder stops here until prd.md is on <default>.
    ```
 
-   `<new-branch>` is `prd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is this folder's path. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+   `<new-branch>` is `prd/` and the folder's `<KEY>-<slug>`, written in ASCII as `workflows-core:phase-handoff` §2.2 says (`ö` as `o`), or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is this folder's path. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
    Where HEAD holds the `prd.md` — committed on a branch no plugin prefix names, or on a local
    `<default>` that `origin` does not hold — the commands above do not apply, since the switch they
@@ -384,7 +384,7 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    before this one wrote it, and a second grill would write a second file that conflicts with it; and the
    `check` below reads the profile where it stands. So on a git tree where no
    `.dev-workflows/proposal-profile.yml` stands, run `require-on-main`
-   (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) on that path,
+   (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) on that path,
    with no repair offer on row C, to learn where one does. **No row stops this run here**: print what
    §3.7 has such a site print, and take `<ref>` by the return's `row`:
 
@@ -412,7 +412,7 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
 
    **Where it was read from a branch and another waits with a different one, say so.** Ask `origin` first
    which branches it has (`workflows-core:addressing` §3, *A scan for an open branch asks first*):
-   `Skill(skill: "workflows-core:specs-git", args: "ask-origin")` with `--prefix prd` and `--prefix brd`,
+   `Skill(skill: "workflows-core:specs-git", args: "")` for `ask-origin` with `--prefix prd` and `--prefix brd`,
    printing every line of its `print`. Then list
    `git -C "$SPECS_PATH" for-each-ref --format='%(refname)' refs/remotes/origin/prd refs/remotes/origin/brd refs/heads/prd refs/heads/brd`,
    less each ref its `gone` lists, whose branch `origin` has no longer, and where another branch among
@@ -1185,7 +1185,7 @@ more, and the same call with `--proposal` naming the brief where this run render
 either result says that the line still stands, and it goes before the handoff; a path the first lists
 that Phase 7 did not is named in the final report as that phase names one.
 
-Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
+Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
 
 ```
 choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (the next phase will stop until this is on main)", "Cancel"]
@@ -1207,7 +1207,7 @@ gives one handoff one array carrying the strongest class in the set. That set ho
 the **gated — stopping** array above is the one presented — named by its half rather than as "the
 gated array", which since §4.1's split identifies two (§5 rule 4).
 
-On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, §2) with `prefix: prd`
+On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main`, §2) with `prefix: prd`
 (§2.9's table — the proposal opens on the shared `prd` prefix rather than a prefix of its own; the prefixes §1 rule 3 fixes are not extended, and nothing about a proposal makes it a phase of its own),
 `feature_folder` as resolved in Phase 0, `deliverable_paths` = `proposal.md`, `proposal-brief.md` where
 this run rendered one, `.dev-workflows/proposal-profile.yml` (Phase 2 — repo-relative, outside the
@@ -1298,7 +1298,7 @@ sibling that needs a pricing run or is dropped.
 
 **Nor is one whose proposal waits on an open branch.** On a git tree, for each sibling whose
 `proposal.md` `<default-ref>` does not hold, run `require-on-main`
-(`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) on that file,
+(`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) on that file,
 with no repair offer on row C. No row stops this run: print what §3.7 has such a site print. On row D or
 E naming a `branch`, save where the `finding` says that `origin` has it no longer, print beside the array
 `<its KEY>'s proposal waits on <branch>: merge it rather than price it again`, and count it as current
@@ -1388,7 +1388,7 @@ plugin lacks. **`PRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: wher
    and, per its §1, write this run's resume pointer, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, now — after the cost entry
    above, so the pointer reflects the completed run, and before the commit step below, so it is
    included in it. Redact per §1. Silent; the printed `### Context hygiene` guidance already appeared.
-6. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")`
+6. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git commit-artifacts`
    and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. It stages
    ONLY the §2.1 bounded artifact paths inside `$SPECS_PATH`, commits
    `<KEY> Add dev-workflows session artifacts (/prd-proposal)` with no `Co-Authored-By` trailer, and pushes the branch this run's handoff phase created (§4.1) per §4 step 5. It NEVER touches anything outside
