@@ -12,7 +12,7 @@
 
 # Every number below is written with a decimal point: jq prints it so, and the cost snapshot is
 # JSON. Under a locale with a decimal comma (de_DE, fr_FR) bash's printf refuses 12.8765 and
-# prints 12.0000, so the script and all it starts run under C. Names are passed on as bytes.
+# prints 12,0000, which is no JSON either, so the script and all it starts run under C. Names are passed on as bytes.
 # Both variables: bash 5.3 still prints a comma where LC_NUMERIC asks for one beside LC_ALL=C.
 export LC_ALL=C LC_NUMERIC=C
 
@@ -103,13 +103,14 @@ _json_fields=$(printf '%s' "$input" 2>/dev/null | jq -r '
     f(.rate_limits.spend_limit.period          // ""),
     f(.cost.total_lines_added   // ""),
     f(.cost.total_lines_removed // ""),
+    f(.cost.total_duration_ms   // ""),
     f(.cost.total_cost_usd // .cost.session_cost_usd // .session.cost_usd // .costUSD // empty)
   ] | map(. + "\u001f") | join("")')
 _us=$'\037'
 for _jf in cwd project_dir added_dirs git_branch model used_pct remaining_pct total_in_tok \
            total_out_tok ctx_win_size session_id session_name version transcript effort \
            thinking agent_name five_pct five_reset week_pct week_reset spend_pct \
-           spend_reset spend_usd spend_period lines_added lines_removed cost_direct; do
+           spend_reset spend_usd spend_period lines_added lines_removed duration_ms cost_direct; do
   printf -v "$_jf" '%s' "${_json_fields%%"$_us"*}"
   _json_fields="${_json_fields#*"$_us"}"
   case "$_jf" in
@@ -271,6 +272,7 @@ fi
 # busy without end. No render does. What Claude Code hands over on stdin is taken from there, and
 # a field missing there leaves its segment out; the one thing read from the transcript, the
 # session's start, is looked for in its first 256 KB (in 48 transcripts it stood in the first 5).
+# Where it is not there, the length of the session Claude Code hands over stands in.
 session_cost=""
 session_start_ts=""
 
@@ -295,6 +297,7 @@ fi
 # a count is drawn as digits only: jq passes a string through as it came
 case $lines_added in *[!0-9]*) lines_added="" ;; esac
 case $lines_removed in *[!0-9]*) lines_removed="" ;; esac
+case $duration_ms in *[!0-9]*) duration_ms="" ;; esac
 
 # session start: first timestamp in transcript, the value of `"timestamp":"…"`
 # (cut takes the fourth `"`-field; a pattern over the quoted pair would match
@@ -311,9 +314,10 @@ fi
 
 # ── session duration ─────────────────────────────────────────────────────────
 session_duration=""
-if [ -n "$session_start_ts" ] && [ "$session_start_ts" != "null" ]; then
-  now_ts=$(date +%s)
-  elapsed=$(( now_ts - session_start_ts ))
+if [ -n "$session_start_ts" ] || [ -n "$duration_ms" ]; then
+  if [ -n "$session_start_ts" ]; then elapsed=$(( $(date +%s) - session_start_ts ))
+  else elapsed=$(( 10#$duration_ms / 1000 ))
+  fi
   if [ "$elapsed" -gt 0 ]; then
     dur_h=$(( elapsed / 3600 ))
     dur_m=$(( (elapsed % 3600) / 60 ))

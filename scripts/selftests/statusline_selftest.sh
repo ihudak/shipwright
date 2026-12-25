@@ -716,6 +716,10 @@ check "tr: its first 256 KB are read, once, and nothing else of it"         '[ "
 { printf '{"type":"mode"}\n'; long_tail; } > "$tfile"
 render_raw "$TIN"
 check "tr: a first time past them draws no duration"                        '! has "⏱" && [ -z "$ERR" ]'
+render_raw "$(printf '%s' "$TIN" | jq -c '.cost = {total_duration_ms: 5400500}')"
+check "tr: save the one the input holds"                                    'has "⏱️  1h30m" && [ -z "$ERR" ]'
+render_raw '{"cost":{"total_duration_ms":"a[$(id)]"}}'
+check "in: a duration that is no number is not drawn"                       '! has "⏱" && [ -z "$ERR" ]'
 
 # Under a locale with a decimal comma bash's printf refuses 12.8765 and prints 12.0000. Where this
 # system has no such locale, one is built, if localedef has its sources.
