@@ -4923,8 +4923,8 @@
     "id": "i_lift_plain",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        sb.write_through(root, source, p, strict=False)",
-    "new": "        sb.write_through(root, source, p)",
+    "old": "        wrote = sb.write_through(root, source, p, strict=False, free=lambda: free(want))",
+    "new": "        wrote = sb.write_through(root, source, p, free=lambda: free(want))",
     "fails": "i_lift_plain:"
   },
   {
@@ -5318,6 +5318,14 @@
     "old": "if at and at[0] != \"160000\" and not has[p]",
     "new": "if at and not has[p]",
     "fails": "mw_back_submodule:"
+  },
+  {
+    "id": "mw_landing",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            wrote = _write_version(root, chain[at], p, source, want, lambda had: look.free(p, had is not None))",
+    "new": "            wrote = _write_version(root, chain[at], p, source, want)",
+    "fails": "mw_landing_written:"
   },
   {
     "id": "start_t_merged_ignored",

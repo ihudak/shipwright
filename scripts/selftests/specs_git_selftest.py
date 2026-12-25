@@ -9721,7 +9721,7 @@ def selftest(groups=None):
             r = lworld("l-resume-chain")
             r.write(FUP, "- [ ] a\n- [ ] own\n")
 
-            def no_lift(*_args):
+            def no_lift(*_args, **_kw):
                 raise OSError("killed before the lift")
             with patched("write_from", no_lift):
                 e = stopped(lambda: do_land(r))
@@ -9821,7 +9821,7 @@ def selftest(groups=None):
             r = lworld("l-retry-journal")
             r.write(FB, ENTRY % "mine")
 
-            def no_lift(*_args):
+            def no_lift(*_args, **_kw):
                 raise OSError("killed before the lift")
             with patched("write_from", no_lift):
                 e = stopped(lambda: do_land(r))
@@ -37817,6 +37817,24 @@ exit 3
             got = sb._come_between(r.path, {"notes.md": at, "Notes.md": None}, {"notes.md": None, "Notes.md": at})
             check(got == [], "mw_back_letters: the move's own file is taken for somebody's under its name in other letters (%r)" % got)
         case("mw_back_letters", letters)
+
+        def landing():
+            """The landing's lift (_lift), over one landed change: from its version back to the one it started from."""
+            here = globals()
+            for what, rel, had in (("written", IMPL, TITLE), ("removed", COST, None), ("filtered", "x.bin", "one\n")):
+                for saved in (True, False):
+                    r = repo({"a.txt": "a\n"} if had is None else {rel: had})
+                    if what == "filtered":
+                        filtered(r, "cat")
+                    r.write(rel, "landed\n")
+                    chain = [{"c1": head(r), "paths": {rel: sb.store_blob(r.path, rel)}}]
+                    with between(here, "_copy_is", lambda: saved and save(r, rel)):
+                        got = _lift(r.path, chain)
+                    want = [] if saved else [(0, {"path": rel, "blob": sb.blob(r.path, "HEAD", rel)})]
+                    check(holds(r, rel) == (MINE if saved else had) and got == want,
+                          "mw_landing_%s: a file saved after it was looked at is lost, or said to be lifted; or nobody saved one, and it is "
+                          "not lifted (%s: %r, %r)" % (what, saved, holds(r, rel), got))
+        case("mw_landing", landing)
 
     def scenarios_leak(tmp, table=False):
         # What of a git call's output is shown: git's own words, and a hook's; never those of another program the

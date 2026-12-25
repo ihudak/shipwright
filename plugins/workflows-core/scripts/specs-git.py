@@ -5900,10 +5900,11 @@ def _lift_source(root, e, p):
     return e["c1"], sb.blob(root, e["c1"], p)
 
 
-def _write_version(root, e, p, source, want):
+def _write_version(root, e, p, source, want, free=lambda _want: True):
     """<p> written back as <want>: from <source>, a commit, by sb.write_from; from <e>'s lift override (<source> None)
     through a tree holding <want> at <p>, or none (removed). An override whose blob git no longer holds -- an entry held
-    past gc's pruning -- falls back to <e>'s c1. Returns the blob written, None where the path was removed. Where a
+    past gc's pruning -- falls back to <e>'s c1. Returns (the blob written, None where the path was removed), or None where
+    <free>(want), asked right before, says that the path is to be left. Where a
     filter driver applies to a file to write, which sb.write_from does not answer for, plain git writes it, by its own
     rules (sb.write_through), so a lift is left half done only where a filter marked required fails."""
     if source is None and want is not None and sb.git(root, "cat-file", "-e", want, check=False).returncode != 0:
@@ -5912,10 +5913,10 @@ def _write_version(root, e, p, source, want):
         line = "100644 %s\t%s" % (want, p) if want else "0 %s\t%s" % (sb.ZERO, p)
         source = sb.tree_with(root, _tree(root, e["c1"]), [line])
     if want is not None and sb.filtered_paths(root, [p]):
-        sb.write_through(root, source, p, strict=False)
+        wrote = sb.write_through(root, source, p, strict=False, free=lambda: free(want))
     else:
-        sb.write_from(root, source, p)
-    return want
+        wrote = sb.write_from(root, source, p, free=lambda: free(want))
+    return (want,) if wrote else None
 
 
 def _lift(root, chain):
@@ -5924,14 +5925,16 @@ def _lift(root, chain):
     began: that landing's lift override for the path -- where the chain began, which ends the walk -- else its c1's,
     walked back, only where that c1 took the path from its snapshot (_from_snapshot), through each earlier landing whose
     c2 blob is that version, each step taken the same way. So the stayed branch's checkout shows none of what landed,
-    and never less than HEAD. A path whose working copy changed since is left as it stands. Returns [(the landing's
+    and never less than HEAD. A path whose working copy changed since is left as it stands, one saved after it was read
+    here too (sb._Look). Returns [(the landing's
     index in <chain>, {path, blob})], blob the version written back, None where the path was removed."""
-    out, seen = [], set()
+    out, seen, look = [], set(), sb._Look(root)
     for i in range(len(chain) - 1, -1, -1):
         for p in sorted(chain[i]["paths"]):
             if p in seen:
                 continue
             seen.add(p)
+            look.note([p])
             if not _copy_is(root, p, chain[i]["paths"][p]):
                 continue
             at = i
@@ -5941,7 +5944,9 @@ def _lift(root, chain):
                         and _from_snapshot(root, chain[at], p):
                     at = j
                     source, want = _lift_source(root, chain[j], p)
-            out.append((i, {"path": p, "blob": _write_version(root, chain[at], p, source, want)}))
+            wrote = _write_version(root, chain[at], p, source, want, lambda had: look.free(p, had is not None))
+            if wrote:
+                out.append((i, {"path": p, "blob": wrote[0]}))
     return out
 
 
