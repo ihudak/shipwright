@@ -92,11 +92,11 @@ not work: a flag is a token, so `--redo` would arrive as the address.
    A token `read-key` finds `misnamed` or `ambiguous` takes `workflows-core:addressing` §3's stop of that name, as its §1 says, never the stop below. A token `read-key` (§1) finds `invalid` stops with
    `BRD_PROPOSAL_NEEDS_KEY: /brd-proposal needs an address (^[A-Z][A-Z0-9_]*(-\d+)+$, e.g. ACME-1234) — re-run '/product-workflows:brd-proposal <ADDRESS>'.`
    A key is validated for shape only and checked against nothing (§1) — it names a folder in `$SPECS_PATH`; a whole folder name is matched against that tree's folder names.
-   `status: absent` → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <KEY>`, the key `read-key` read, and no `--started`, since this stop comes before the run's start — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `BRD_PROPOSAL_NOT_FOUND: <KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <KEY> meanwhile.` Where it found none, or on an `@<path>` address, stop with
+   `status: absent` → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--key <KEY>`, the key `read-key` read, and no `--started`, since this stop comes before the run's start — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `BRD_PROPOSAL_NOT_FOUND: <KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <KEY> meanwhile.` Where it found none, or on an `@<path>` address, stop with
    `BRD_PROPOSAL_NOT_FOUND: no folder found for <KEY> under $SPECS_PATH/specifications/ (every level addressing.md §3 bounds, plus §5's legacy fallback) — /brd-proposal prices an existing BRD container and creates none.`
    This command creates no folder in the specs tree.
 
-3. **Specs-repo preflight — once step 2's resolution returns `status: found`.** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`
+3. **Specs-repo preflight — once step 2's resolution returns `status: found`.** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git specs-preflight`
    and execute its `specs-preflight` entry point (§3) inline, before step 4's slice refusal and every later read, Phase 4's gate among them — `require-on-main` fetches nothing for a path the default branch holds
    and relies on this step's best-effort one. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*) or, where it goes on after a pause, before it moves the checkout (*A re-run asks before it moves*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5
    notice; if it returns `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run — the
@@ -168,7 +168,7 @@ not work: a flag is a token, so `--redo` would arrive as the address.
    Where both lines are absent, say so rather than inventing a key. It is a user halt, so
    `emit-block` does not fire.
 
-**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: brd`; a stop it makes ends the run here.
+**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff branch-check`, §6) on the resolved folder, with `prefix: brd`; a stop it makes ends the run here.
 
 5. **Note whether `proposal.md` already exists in the resolved folder**, last. Phase 2 says whether that
    umbrella is current, and Phase 6 settles what this run revises: it, the default branch's copy, or
@@ -333,7 +333,7 @@ default branch that moved while the run asked.
 it, and a second grill would write a second file that conflicts with it; and each `check` below reads the
 profile where it stands, so that without it every slice would read as stale. So on a git tree where no
 `.dev-workflows/proposal-profile.yml` stands, run `require-on-main`
-(`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) on that path,
+(`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) on that path,
 with no repair offer on row C, to learn where one does. **No row stops this run here**: print what §3.7
 has such a site print, and take `<ref>` by the return's `row`:
 
@@ -361,7 +361,7 @@ branch it came from holds it.
 
 **Where it was read from a branch and another waits with a different one, say so.** Ask `origin` first
 which branches it has (`workflows-core:addressing` §3, *A scan for an open branch asks first*):
-`Skill(skill: "workflows-core:specs-git", args: "ask-origin")` with `--prefix prd` and `--prefix brd`,
+`Skill(skill: "workflows-core:specs-git", args: "")` for `ask-origin` with `--prefix prd` and `--prefix brd`,
 printing every line of its `print`. Then list
 `git -C "$SPECS_PATH" for-each-ref --format='%(refname)' refs/remotes/origin/prd refs/remotes/origin/brd refs/heads/prd refs/heads/brd`,
 less each ref its `gone` lists, whose branch `origin` has no longer, and where another branch among
@@ -530,7 +530,7 @@ branch*).
 
 **Learn first which proposals wait on a branch.** On a git tree, for each slice whose `proposal.md`
 `<default-ref>` does not hold, run `require-on-main`
-(`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) on that file,
+(`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) on that file,
 with no repair offer on row C. **No row stops this run here**: print what §3.7 has such a site print. On
 row D or E the slice is priced and its proposal waits on that branch, a colleague's pushed a moment ago
 among them; where `origin` did not answer, the call's offline line stands beside it. **Save where the
@@ -558,7 +558,7 @@ cannot be ordered.
 the file. So where a slice would be on the **Re-price it** or the **Re-run it** row below, look for
 another version of its proposal, on a git tree. Before the first such look of a run ask `origin` which
 branches it has, unless this run has made this call already (`workflows-core:addressing` §3, *A scan for
-an open branch asks first*): `Skill(skill: "workflows-core:specs-git", args: "ask-origin")` with
+an open branch asks first*): `Skill(skill: "workflows-core:specs-git", args: "")` for `ask-origin` with
 `--prefix prd` and `--prefix brd`, printing every line of its `print`. Then list
 
 ```bash
@@ -739,7 +739,7 @@ One line for each slice. It is a user halt, so `emit-block` does not fire.
 
 ## Phase 4 — Gate the included slices
 
-Execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3)
+Execute `require-on-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3)
 against **each included slice's `proposal.md`**, and only those — an excluded slice is not gated,
 because nothing of it enters the roll-up.
 
@@ -773,7 +773,7 @@ git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
   Then open a pull request from <new-branch> into <default>, merge it, and re-run this command. Ignored, every /brd-proposal run that includes these slices stops here until each one's proposal.md is on <default>.
 ```
 
-Print one block for each slice in `<keys>`, with that slice's own values: `<new-branch>` is `prd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<proposal-path>` is that slice's `proposal.md`, and `<slice KEY>` its key. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+Print one block for each slice in `<keys>`, with that slice's own values: `<new-branch>` is `prd/` and the folder's `<KEY>-<slug>`, written in ASCII as `workflows-core:phase-handoff` §2.2 says (`ö` as `o`), or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<proposal-path>` is that slice's `proposal.md`, and `<slice KEY>` its key. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
 Where HEAD holds all of them, or some — committed on a branch no plugin prefix names, or on a local
 `<default>` that `origin` does not hold — the per-slice commands above do not apply, since the
@@ -789,7 +789,7 @@ BRD_PROPOSAL_SLICE_NOT_HANDED_OFF: these included slices have a proposal.md that
   Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run this command. Ignored, every /brd-proposal run that includes these slices stops here until each one's proposal.md is on <default>.
 ```
 
-In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" branch --show-current` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is `prd/` and the `<KEY>-<slug>` of the first slice in `<keys>`, its free name found as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says those proposals are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run this command — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run this command.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its alternative of excluding them. **Where HEAD holds some of the proposals and not the others** — row F's *some* — the stop opens with row F's commit, over every proposal HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- '<proposal-path>' 2>/dev/null` exiting 1: the first sentence names the slices whose proposal HEAD holds as committed on `<branch>`, each whose proposal that commit takes as `committed on <branch>, and changed in its folder since and not committed`, and the others as not committed; the sentence opening `Land that branch` opens `Commit the proposals of <the slices whose proposal that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, `-m "<BRD-KEY> slice proposals"`. `<proposal-path>` and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
+In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" branch --show-current` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is `prd/` and the `<KEY>-<slug>` of the first slice in `<keys>`, written in ASCII as `workflows-core:phase-handoff` §2.2 says (`ö` as `o`), its free name found as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says those proposals are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run this command — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run this command.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its alternative of excluding them. **Where HEAD holds some of the proposals and not the others** — row F's *some* — the stop opens with row F's commit, over every proposal HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- '<proposal-path>' 2>/dev/null` exiting 1: the first sentence names the slices whose proposal HEAD holds as committed on `<branch>`, each whose proposal that commit takes as `committed on <branch>, and changed in its folder since and not committed`, and the others as not committed; the sentence opening `Land that branch` opens `Commit the proposals of <the slices whose proposal that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, `-m "<BRD-KEY> slice proposals"`. `<proposal-path>` and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
 
 **A slice with no `proposal.md` at all never reaches this gate**: Phase 3 already decided whether to
 stop for it or exclude it, so row F here means *written and not handed off* and nothing else. That
@@ -1453,7 +1453,7 @@ Then run Phase 8's `check` once more, and the same call with `--proposal` naming
 rendered one: a `draft` in either result says that the line still stands, and it goes before the handoff; a
 path the first lists that Phase 8 did not is named in the final report as that phase names one.
 
-Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
+Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
 
 ```
 choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (no command stops on this; what reads it reads your working copy)", "Cancel"]
@@ -1469,7 +1469,7 @@ Nothing runs `require-on-main` on an umbrella's `proposal.md` — §3.4's `/brd-
 `proposal-brief.md`, the archived revisions and the profile are advisory as well (§4.0), so the whole
 `deliverable_paths` set is of the one class.
 
-On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, §2) with `prefix: brd`
+On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main`, §2) with `prefix: brd`
 (§2.9's table — the shared prefix every `/brd-*` command uses; the prefixes §1 rule 3 fixes are
 not extended, and nothing about an umbrella makes it a phase of its own), `feature_folder` as resolved in
 Phase 0, `deliverable_paths` = `proposal.md`, `proposal-brief.md` where this run rendered one,
@@ -1583,7 +1583,7 @@ either: that is the gate working. The one exception is a halt on a tool the ai-c
    and, per its §1, write this run's resume pointer, `<BRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, now — after the cost entry
    above, so the pointer reflects the completed run, and before the commit step below, so it is
    included in it. Redact per §1. Silent; the printed `### Context hygiene` guidance already appeared.
-6. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")`
+6. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git commit-artifacts`
    and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. It stages
    ONLY the §2.1 bounded artifact paths inside `$SPECS_PATH`, commits
    `<KEY> Add dev-workflows session artifacts (/brd-proposal)` with no `Co-Authored-By` trailer, and pushes the branch this run's handoff phase created (§4.1) per §4 step 5. It NEVER touches anything outside

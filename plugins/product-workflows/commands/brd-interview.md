@@ -208,7 +208,7 @@ and nothing downstream can tell the difference afterwards.
    choices: ["Set SPECS_PATH (you'll be prompted for the path)", "Cancel"]
    ```
    *Set SPECS_PATH* asks for the path in plain text, as that rule says; *Cancel* ends the run.
-4. **Specs-repo preflight.** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")` and execute its `specs-preflight` entry point (§3) inline, **before** the gate below — `require-on-main`
+4. **Specs-repo preflight.** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git specs-preflight` and execute its `specs-preflight` entry point (§3) inline, **before** the gate below — `require-on-main`
    fetches nothing for a path the default branch holds (`workflows-core:phase-handoff` §3.2) and relies on this step's best-effort one,
    the same ordering `/prd-ground` uses and for the same reason. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*) or, where it goes on after a pause, before it moves the checkout (*A re-run asks before it moves*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
    `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run.
@@ -218,7 +218,7 @@ and nothing downstream can tell the difference afterwards.
    `inputs_read`, as it reads it, for the handoff contract, which takes it as a caller input.
 5. **Resolve the BRD folder.** `resolve-address <BRD-KEY>` — or `resolve-address @<path>`, as typed, where step 1 found an `@<path>` address — (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), which searches
    every level `workflows-core:addressing` §3 bounds — three below `specifications/`, plus §5's legacy fallback — and so can return any folder kind it finds there: a `BRD-` folder directly under `specifications/`, a `PRD-` folder (a slice inside a BRD, or an idea-route PRD folder), or an `EPIC-` folder inside a `PRD-` folder. Step 5a answers the level question on what it returns. Absent
-   → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <BRD-KEY>`, the key `read-key` read, and `--started`, as that skill's *The call* gives them — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `BRD_INTERVIEW_NOT_FOUND: <BRD-KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <BRD-KEY> meanwhile.`, that line's action standing in place of `/brd-intake` and `/brd-split`. Where it found none, or on an `@<path>` address, stop, without asserting which command would have created it, because nothing on disk says
+   → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--key <BRD-KEY>`, the key `read-key` read, and `--started`, as that skill's *The call* gives them — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `BRD_INTERVIEW_NOT_FOUND: <BRD-KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <BRD-KEY> meanwhile.`, that line's action standing in place of `/brd-intake` and `/brd-split`. Where it found none, or on an `@<path>` address, stop, without asserting which command would have created it, because nothing on disk says
    whether this key names a BRD with a source document or a slice of one:
    `BRD_INTERVIEW_NOT_FOUND: no folder found for <BRD-KEY> under $SPECS_PATH/specifications/ (every level addressing.md §3 bounds, plus §5's legacy fallback) — check the key. A BRD with a source document of its own is created by /product-workflows:brd-intake <BRD-KEY> @<brd-file>; a slice is created by /product-workflows:brd-split on its parent.`
 5a. **The root and Epic refusals — deciding happens at the slice and nowhere else.** Take this the moment
@@ -293,11 +293,11 @@ and nothing downstream can tell the difference afterwards.
     `BRD_INTERVIEW_BRD_LINK_NO_PARENT`, its condition, message and remedy read in
     `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.3, never from memory, `<re-run>`
     being `/product-workflows:brd-interview <BRD-KEY>` with the other arguments this run was given.
-**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: brd`; a stop it makes ends the run here. **Where it asks its question, print first, on a line of its own:** `This run reads a grounding file that <branch> holds for the first time only once it is on <default>. Where <branch> holds one, answer Stop and merge its pull request first: after the switch this run would stop at its gate.`, `<branch>` the branch the question names.
+**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff branch-check`, §6) on the resolved folder, with `prefix: brd`; a stop it makes ends the run here. **Where it asks its question, print first, on a line of its own:** `This run reads a grounding file that <branch> holds for the first time only once it is on <default>. Where <branch> holds one, answer Stop and merge its pull request first: after the switch this run would stop at its gate.`, `<branch>` the branch the question names.
 
 6. **Gate the grounding deliverable on main.** This command **consumes** a `$SPECS_PATH` deliverable
    it did not write, so per `workflows-core:phase-handoff` §5 rule 2 it executes
-   `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) here, before anything else reads a file. Execute it against the resolved
+   `require-on-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) here, before anything else reads a file. Execute it against the resolved
    folder's `grounding/code-grounding.md` — the same file `/brd-split` gates. A `--no-code`
    `/prd-ground` run's `deliverable_paths` is `grounding/design-grounding.md` alone, landing in its
    own later commit, so a BRD can legitimately have `code-grounding.md` merged and
@@ -371,7 +371,7 @@ and nothing downstream can tell the difference afterwards.
      git -C "<SPECS_PATH>" commit -m "<BRD-KEY> grounding findings" -- '<BRD-dir>/<file>' …
      git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
      ```
-     `<files>` is those files, folder-relative, and `'<BRD-dir>/<file>'` each of them, one quoted path each in place of the `…`. `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. **A file of `<files>` that `<default-ref>` holds and HEAD does not, its copy untracked or staged**, is one the `switch` line would meet: it is moved aside around the switch as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file of `<files>` too, and the line opening it printed in place of the commands above. `<BRD-dir>` is the folder this message names. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+     `<files>` is those files, folder-relative, and `'<BRD-dir>/<file>'` each of them, one quoted path each in place of the `…`. `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, written in ASCII as `workflows-core:phase-handoff` §2.2 says (`ö` as `o`), or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. **A file of `<files>` that `<default-ref>` holds and HEAD does not, its copy untracked or staged**, is one the `switch` line would meet: it is moved aside around the switch as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file of `<files>` too, and the line opening it printed in place of the commands above. `<BRD-dir>` is the folder this message names. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
      Where HEAD holds all of them, or some — committed on a branch no plugin prefix names, or on a
      local `<default>` that `origin` does not hold — the commands above do not apply, since the
@@ -557,7 +557,7 @@ and nothing downstream can tell the difference afterwards.
     `resolution` reads `open` and whose row — the row it is raised on, the first of a pre-layout
     entry's list (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §4) — this BRD's `coverage-ledger.md`, which step 8 has just read,
     records `covered-here` or `deferred-to` — the cheap test *Handoff*'s first step narrows to its
-    candidates — execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3)
+    candidates — execute `require-on-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3)
     against it now, before step 9 reads anything and before anything is written, as
     `/product-workflows:brd-reconcile` gates the same log before it writes there (its Phase 0 step
     6c): the log is another BRD's, and a write over an edit no branch holds, or over a copy that lacks
@@ -910,7 +910,7 @@ an outstanding `[C]` stays open until that answer comes back through the package
 contract document (`references/decision-register-format.md` §10), or until its
 question stops applying — the record it put again withdrawn, or every requirement defect it carries
 withdrawn with its requirement while it asks about no other requirement and has no record of its own —
-no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer — or until, before any package has carried it, a
+no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer, or nothing left to accept of the rejection it asks about (`references/decision-register-format.md` §9) — or until, before any package has carried it, a
 delivery-team answer shows it was the delivery team's to decide all along and it is re-tagged `[V]`
 under §3, after which it closes as a `[V]`; and the customer's turnaround is not a reason to declare
 the round finished around them."*
@@ -923,6 +923,14 @@ whether this question still lacks a terminal disposition (*Questions carry no mi
 *Generate the round's question set*). **The dispositions decide a round's state, and nothing else
 does**: its record's last `Status:` line records the result of each write (*Write the register and
 the round record*), and where the two disagree the dispositions win.
+
+**First, end each held question about a rejection that nothing is left to accept of**
+(`decision-register-format.md` §9, which gives the test and the state line). It counts as closed from
+here on, for the choice of the round below and for every later phase, so a round that held nothing else
+is closed. Hold its state line, and a `Status: closed <YYYYMMDD> — …` line for each round it leaves with
+no open question, for *Write the register and the round record*; the path below that opens no round
+writes them itself, as that phase words them and behind its test for a symbolic link. The final report
+names each question ended, and why.
 
 **No `--round` flag:**
 
@@ -1105,15 +1113,15 @@ the round record*), and where the two disagree the dispositions win.
     the round record* would (`decision-register-format.md` §8) — this path is a completed run that
     skips that phase, and a torn write left here would sit on file with nothing to remove it — and
     **report each one removed**, by id or heading with the round it claimed, in the final report.
-    **Then re-stamp the register**: execute `document-lineage` `record` §5 step 2 against
+    **Write the lines of each question this phase ended**, held above. **Then re-stamp the register**: execute `document-lineage` `record` §5 step 2 against
     `decisions.md` with step 8b's capture, accepting into it with that step's check file where the
     run went on past it. It records that the register was checked against the grounding as it now
     stands — a `--rebaseline` that moved the findings and raised nothing here would otherwise leave
     every consumer reading the register as behind its grounding, with this command named as the fix
     and no run of it able to clear the mark. Then skip to the handoff phase — with nothing to commit
-    where the register was already on file, the stamp changed none of its bytes, nothing was torn, no re-disposition was completed, no earlier run left `code-defect-log.md` changed, *Handoff*'s first step wrote no defect resolution and `coverage-ledger.md` holds no uncommitted row its second sets, and otherwise with the files this
-    path wrote, removed a torn write from or completed a re-disposition in, that log where an
-    earlier run left it changed, `decisions.md` where the stamp changed it, the parent's defect log where that step wrote into it, and `coverage-ledger.md` where it holds an uncommitted row the second sets (*Handoff*), and with it `decisions.md` and each round record whose `- **Row:**` line sets such a row, where either is uncommitted, so that no row lands without its decision — and end on the ledger line.
+    where the register was already on file, the stamp changed none of its bytes, nothing was torn, no question was ended, no re-disposition was completed, no earlier run left a file uncommitted (*Handoff*), *Handoff*'s first step wrote no defect resolution and `coverage-ledger.md` holds no uncommitted row its second sets, and otherwise with the files this
+    path wrote, removed a torn write from or completed a re-disposition in, what an earlier run left
+    uncommitted, `decisions.md` where the stamp changed it, the parent's defect log where that step wrote into it, and `coverage-ledger.md` where it holds an uncommitted row the second sets (*Handoff*), and with it `decisions.md` and each round record whose `- **Row:**` line sets such a row, where either is uncommitted, so that no row lands without its decision — and end on the ledger line.
 
 **`--round N` given:**
 
@@ -1517,7 +1525,9 @@ about. The sources:
   exactly where some slice under the same parent — found by the positive `brd-link.md` parent test
   (`commands/brd-split.md` Phase 0), this one included — has an `interview/customer-questions.md`
   entry whose `- **Requirement defect:**` line carries it, the line the *Hold every `[C]`* phase or
-  *One question per row* gives it, and no other mention in the entry — **an entry, and a line,
+  *One question per row* gives it, and no other mention in the entry — save on a question about a
+  rejection that has ended (§9 there; its last state ends `its rejection is asked about no more`), which
+  asks none of its open defects any longer — **an entry, and a line,
   that is not a torn write** (`decision-register-format.md` §8): one no round record of its slice
   names was put to nobody, and counting it would leave the defect asked by no one. That is a
   structured fact read across the slices, never a search of round records for the id — the round
@@ -3605,7 +3615,8 @@ throughout (`interview-tagging.md` §5), until a package goes out, an answer com
 question has stopped applying — or until, where a contract document the customer issued or signed already answers it,
 `/brd-reconcile --contract` records that answer with no package (`decision-register-format.md`
 §10) — that command writes the terminal disposition *answered by the customer*, and it is the
-only command that closes a held `[C]` while it is a `[C]`. The one other way out is this command's
+only command that closes a held `[C]` while it is a `[C]`, save that this one ends a question about a
+rejection once nothing is left to accept (*Resolve the round*). The one other way out is this command's
 re-tag, and only before any package has carried the question: where an answer shows it was the
 delivery team's to decide all along, it becomes a `[V]` and closes as one (*A held `[C]` an answer
 reaches*, below), which corrects a mis-tag and never closes a genuine customer question. Report
@@ -4060,6 +4071,11 @@ once — the three in one write, never the re-tag line alone. A question the reg
 go beneath its entry's last line in `interview/customer-questions.md` too, where that section
 says; the `- **Re-puts:**` and state lines are the record's alone.
 
+**Every held question *Resolve the round* ended** gets its state line (`decision-register-format.md`
+§9) beneath its last line at its address in its own round's record, whichever round that is, and
+beneath its entry's last line in `interview/customer-questions.md`, a carried entry's too; and a round
+it leaves with no open question takes the `Status: closed` line held for it.
+
 **Every strategic question a strategic plan of this run added** (*Plan the sittings*) is a question
 of the worked round, written after its other questions, in position order — appended to a record on
 file as the round-1 test's questions are: under its `### <position>. [<tag>] — <rows>` heading, `<rows>`
@@ -4235,7 +4251,8 @@ appended after the entries on file, every defect or rejected-row line *One quest
 appended to the held entry it joins, and every `- **Proposed answer:**`,
 `- **Proposal withdrawn:**` and `- **Re-tagged:**` line *Hold every `[C]`* and *Then the answer is
 applied forward* hold for an entry already on file, appended beneath that entry's last line —
-never to a carried entry (*A held `[C]` an answer reaches*). Written third, after the register and the log and before the
+never to a carried entry (*A held `[C]` an answer reaches*); and the state line of each question
+*Resolve the round* ended. Written third, after the register and the log and before the
 round record, so a question reaches the file only in the write that precedes the record naming it.
 Where no `[C]` was held and no line added, the file is not written, save to remove a torn write.
 
@@ -4385,7 +4402,7 @@ is no candidate now — and counts them among what it wrote and hands off.
 
 **Second, set the row of each requirement the team decided to build**: one for each `- **Row:**` line of a counted round record whose `[VD#n]` reads `decided` and whose row the folder's `coverage-ledger.md` still reads as `<old>`; and one for each `[VD#n]` that reads `decided` and `build it` whose question carries no such line, as a release before this one answers it, where the row of the requirement it names reads `rejected`, `deferred-to` or `superseded-by`, `<old>` then what the row reads now. Set either only where their latest word still asks for the requirement: a customer who has agreed since that it is not built is not overruled by our answer to an earlier word. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" disposition --ledger '<BRD-dir>/coverage-ledger.md' --expect '<old>' <<< '{"[BR#6]": "covered-here"}'`, each `'` in a value written `'\''`. On a git tree make it only where the ledger holds no uncommitted change but rows such a line set: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes -- './<path>' 2>/dev/null` prints nothing for it, or the same script's `diff -U0 HEAD -- './<path>'` shows no other changed line. Where it holds one, git could not make the read, or the call exits other than 0, nothing is written, and the final report prints the call, filled in, for a person to run and land: the PRD stays held until the row reads so. Where it holds one beside a row an earlier run set, this phase does not hand the file off, since that change is not this command's, and the final report names it for a person to land.
 
-Then invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and **execute §4.3 in
+Then invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main` and **execute §4.3 in
 full rather than its array alone**: run §2.1's push-target probe first, and print the one line §4.3 puts immediately above the array where one applies —
 its flag line, or its no-remote line. Then present its
 §4.3 choice array verbatim — the **gated — stopping** variant (§4.1 bullet 1), since `/brd-package`
@@ -4425,8 +4442,7 @@ fact and `done` as on `none`. A run whose effect reads `done` does not reach thi
 step 8c, *A run whose deliverables are written*). Where the run folder is unavailable, the phase
 runs as before.
 
-On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:reference", args:
-"phase-handoff handoff-to-main")`, §2) with `prefix: brd` (§2.9's table, where `brd` is the prefix
+On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main`, §2) with `prefix: brd` (§2.9's table, where `brd` is the prefix
 the `/brd-*` commands share), `feature_folder` as resolved in the *Resolve inputs and gate the
 grounded BRD* phase, `branch_fact: p10-handoff-branch` where the run folder is open
 (`workflows-core:phase-handoff` §2.9: the branch §2.2 settles is recorded as that fact before
@@ -4437,9 +4453,7 @@ anything is pushed), `deliverable_paths` = every file this run wrote or updated 
 `code-defect-log.md` when this round raised a `[CDF#n]`, **re-dispositioned one already on file**,
 removed a torn write from it or completed an earlier run's re-disposition in it — a run that only
 re-dispositioned still wrote the file, and leaving it out of the set would hand off a round record
-naming a disposition no ref carries — and also wherever
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes --untracked-files=all -- '<its path>' 2>/dev/null` prints a line for it, or git could not read it there, the handoff reading its state again, since an earlier run that completed a re-disposition in step 9 and
-stopped before its own handoff left it so, and `coverage-ledger.md` where it holds an uncommitted row this phase's second step sets, whichever run set it, save where that step leaves the file for a person, and with it `decisions.md` and each round record whose `- **Row:**` line sets such a row, where either is uncommitted, so that no row lands without its decision) — and, outside `<BRD-dir>`, the parent's
+naming a disposition no ref carries — what an earlier run left uncommitted (below), and `coverage-ledger.md` where it holds an uncommitted row this phase's second step sets, whichever run set it, save where that step leaves the file for a person, and with it `decisions.md` and each round record whose `- **Row:**` line sets such a row, where either is uncommitted, so that no row lands without its decision) — and, outside `<BRD-dir>`, the parent's
 `brd/brd-defect-log.md` where this phase's first step wrote a resolution into it, declared beside
 the rest as `/product-workflows:brd-reconcile`'s second handoff declares the same log,
 `title: <BRD-KEY> Record round <N> interview decisions`, `inputs_read` = the files the *Resolve
@@ -4450,7 +4464,7 @@ dropped or applied, with what it was merged into, why it was dropped or what it 
 answers and the re-tags with their causes; the `[VD#n]`, `[AS#n]` and `[CDF#n]` ids
 written and every `[CDF#n]` re-dispositioned, each with its old and new disposition, and every
 re-disposition completed for an interrupted run; every torn write removed; the `[C]` count
-held, and every defect line appended to a held entry; every proposal written beside a held `[C]`,
+held, every held question ended and why, every file an earlier run left uncommitted, and every defect line appended to a held entry; every proposal written beside a held `[C]`,
 and every proposal withdrawn there, with the decision it followed,
 and every held `[C]` re-tagged `[V]` with its cause; every will-change resolution taken; every
 held record put again, with the record that superseded it where this round wrote one; every
@@ -4463,6 +4477,20 @@ one, that the parent's log is shared by every slice under the parent, so a sibli
 request touching it may conflict with this one. Emit
 its §4.1 outcome line in the final report.
 
+**What an earlier run left uncommitted goes with the set, on every path**: a run cut off after its register
+write and before its handoff, or one whose step 9 completed a re-disposition and that then stopped, leaves its
+files in the checkout, and `/product-workflows:brd-package` stops on them. They are `decisions.md`,
+`interview/customer-questions.md`, each `interview/round-<N>.md` and `code-defect-log.md`, each wherever
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes --untracked-files=all -- '<its path>' 2>/dev/null` prints a line for
+it, or git could not read it there, the handoff reading its state again; all of them are handed off together, so that no
+question lands without the record that names it. **Where that call prints a line for a
+`reconciliation-<YYYYMMDD>.md` of this folder too, leave out each of the four this run did not
+write**: the first three are an interrupted `/product-workflows:brd-reconcile` run's, whose re-run finishes and hands
+them off, and the log would land without the round that names its entries. The final report names them with that run,
+and the log with the next run of this command after it. **Print it above the array**, one line:
+`Left uncommitted before this run, and handed off with it: <each path>.` A change another command or a person made in
+one of them goes with it, which is why the line comes before the question.
+
 **On a run that resumed past its register write** — Phase 0 step 8c found `p9-write` reading `done`,
 or `started` and completed it — this session composed none of those files, so it takes both sets
 from the run folder, never from memory: `deliverable_paths` is, for each file under
@@ -4471,7 +4499,7 @@ from the run folder, never from memory: `deliverable_paths` is, for each file un
 `interview/customer-questions.md` for `customer-questions.md`, and `interview/round-<N>.md` for
 each `round-<N>.md` — with `decisions.md` too wherever
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes --untracked-files=all -- '<its path>' 2>/dev/null` prints a line for it, or git could not read it there, its stamp being part of
-that write, `code-defect-log.md` where that test reports it changed (above), `coverage-ledger.md` as above, and the parent's
+that write, what an earlier run left uncommitted (above), `coverage-ledger.md` as above, and the parent's
 `brd/brd-defect-log.md` where this phase's first step wrote into it; and `body_facts` is read from
 `<folder>/scratch/p9/report.md`, which holds the final report's items from Phases 0 to 9, the account among them, with each row the second step set, in this session or an earlier one, read off the `- **Row:**` lines.
 
@@ -4487,16 +4515,16 @@ line stands in place of both commands and the landing (`workflows-core:phase-han
 a landing a caller words itself*); and until it is there, every slice under that parent whose
 `/product-workflows:brd-reconcile` runs stops at that command's Phase 0 step 6c on the log, and this
 command's own step 8a, on any slice, withholds its offer. Nothing removes the edit for the operator,
-and the next run of this command does not stage it: it stages only what that run writes.
+and the next run of this command does not stage it: what an earlier run left is taken along only from this folder (above), and the log is the parent's.
 
 The no-new-round path in *Resolve the round* — every round closed and nothing a question source would ask — reaches this
 phase with nothing staged where the register was already on file, its re-stamp changed none of the register's bytes, it removed no torn write,
-*Resolve inputs and gate the grounded BRD* completed no re-disposition, `code-defect-log.md`
-carries no change an earlier run left uncommitted, this phase's first step wrote no resolution and `coverage-ledger.md` holds no uncommitted row this phase's second step sets, so it reports the `nothing
+it ended no question, *Resolve inputs and gate the grounded BRD* completed no re-disposition, no earlier run
+left a file uncommitted (above), this phase's first step wrote no resolution and `coverage-ledger.md` holds no uncommitted row this phase's second step sets, so it reports the `nothing
 to commit` line rather than opening a pull request (save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or §2.6 opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push); otherwise it hands off what it wrote —
 `decisions.md` where it wrote the register's header line, any file its torn-write removal changed,
-`code-defect-log.md` where step 9 completed a re-disposition in it or an earlier run left one
-uncommitted, `decisions.md` where the path's re-stamp changed it, the parent's defect log where this phase's first step wrote into it, and `coverage-ledger.md` where it holds an uncommitted row its second sets, and with it `decisions.md` and each round record whose `- **Row:**` line sets such a row, where either is uncommitted, so that no row lands without its decision. **The nothing-askable first run is not
+`code-defect-log.md` where step 9 completed a re-disposition in it, each round record and the question set where
+it ended a question, what an earlier run left uncommitted, `decisions.md` where the path's re-stamp changed it, the parent's defect log where this phase's first step wrote into it, and `coverage-ledger.md` where it holds an uncommitted row its second sets, and with it `decisions.md` and each round record whose `- **Row:**` line sets such a row, where either is uncommitted, so that no row lands without its decision. **The nothing-askable first run is not
 that path and does stage**: it wrote `interview/round-1.md`, and `decisions.md` with it (the header
 alone, where none was on file), and both are deliverables handed off with the rest.
 
@@ -4897,7 +4925,7 @@ write. Where the run folder is unavailable, this phase runs as below, unguarded.
    (`Skill(skill: "workflows-core:reference", args: "run-folder close-run")`) just before step 5,
    which says what the run does on each of its exits; where it says to make no terminal commit, step
    5 does not run.
-5. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages ONLY the §2.1 bounded artifact paths inside
+5. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git commit-artifacts` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages ONLY the §2.1 bounded artifact paths inside
    `$SPECS_PATH`, commits `<BRD-KEY> Add dev-workflows session artifacts (/brd-interview)` with no
    `Co-Authored-By` trailer, and pushes the branch the handoff phase created per §4 step 5. NEVER touches a code
    repo, a docs repo or the current working directory, where it is not the specs repository; NEVER force-pushes; NEVER fails the

@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.68.1] — 2026-12-25
+
+### Changed
+
+- **The commands' calls for the shared Git instructions are all alike now, so those instructions come into a run once**, also where a run looks on `origin` for a folder it did not find. Nothing else changes. Not run live.
+
 ## [1.68.0] — 2026-12-25
 
 **`/document` writes AsciiDoc pages on an Antora site, and reads your code changes and your answers more truly on every site.** Update `workflows-core` 1.166.0 and `prose-style` 0.10.6 with it, then restart Claude Code.

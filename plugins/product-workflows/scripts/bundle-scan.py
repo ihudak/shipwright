@@ -2,8 +2,8 @@
 """bundle-scan.py — /brd-package's plugin-free scan (tokens), citation check (citations) and set check (sets), the
 same two reads of the self-review's findings (findings), the bundle's copies (place), a prerequisite's package as it
 landed (landed), the list of the bundle's files a handoff declares (declare) and the archive of them (pack); and the
-home folders' paths a file holds (home-paths), for /brd-intake a document before it is captured, for /idea the idea.md
-it wrote.
+home folders' paths a file holds (home-paths), for /brd-intake a document before it is captured, for /idea each file
+before it is copied and the idea.md it wrote.
 
   bundle-scan.py tokens <file-or-directory>... [--prereq-key KEY]... [--captured NAME]...
                         [--captured-path PATH]... [--local-path DIR]... [--record FILE] [--source-dir DIR]
@@ -121,7 +121,7 @@ tokens: reads every given file, and every .md or .markdown file under every give
 reports each token of a class the plugin's bundle-packaging reference tabulates in section 1.2 -- a
 path rooted at the plugin's install directory, a reference-file citation, a section sign, a slash
 command, an agent, subagent type or skill name, the plugin's own name, a path variable or a stop id of its, a bare
-decision-row id, a model id, a --local-path by its literal value. It finds tokens;
+decision-row id, a model id, a --local-path by its literal value, a folder of a code clone. It finds tokens;
 it never decides whether the package may ship. Each hit carries the span its position places it in,
 and the caller rules on the rest:
 
@@ -192,8 +192,12 @@ alone. This machine's own is found wherever it stands: its home folder by value,
 password database, save a home of a single folder, /root; and its login name in each form a system writes a home folder
 (HOME_FORM), or a drive mounted under that name. Another name's is found only where a link points to a file in it, since a sentence on the customer's
 servers names /home/app too; and any file: address a link holds is one. A --local-path is looked for as given and by its real path; one
-of a single folder, /specs, is not, since a route can equal it. Every other
-class is certain.
+of a single folder, /specs, is not, since a route can equal it. A clone's folder (clone-path) is uncertain too, since the
+customer's own code can name one, its token the folder alone. This machine's are looked for by value, each git repository
+directly under a REPOS_PATH entry (/workspace where it is unset), DOCS_PATH, ARCHITECTURE_REPO_PATH and the repository the
+run stands in, in the forms ~, $HOME and a drive letter give them too; one of a single folder is not. Where a baselines
+document is among the files, a path of any machine that opens like a person's or a container's (CLONE_ROOT) and holds a
+folder named as a repository it lists is one as well. Every other class is certain.
 
 Prints one line of JSON: {"files": N, "omitted_locator_sections": N, "groups": [...]}. Each group is
 one file, token, span, prerequisite, image_row and certainty, with its class, its count and its
@@ -611,7 +615,54 @@ def _home_paths(line, own_re):
     return sorted(out)
 
 
-def scan_text(name, text, pats, prereq_keys, captured, paths, own_re=None):
+# How the path of a clone opens on a person's machine or in a container; a server's /opt, /srv and /var are the customer's
+# A home, a drive under /media and /private need a folder before the clone's: /home/shop and /media/shop/logo.png are routes
+CLONE_STEP = r"[^\s\\/|`\"'<>()\[\]\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]{1,80}"
+CLONE_ROOT = (r"(?:~|\$HOME|\$\{HOME\}|[A-Za-z]:|/(?:root|workspaces?|mnt|Volumes|tmp|cygdrive|host_mnt)(?=/)"
+              r"|(?:/var|/run|/host_mnt)?/(?:home|Users|media|private)/+" + CLONE_STEP + r"(?=/))")
+
+
+def clone_folders(environ=os.environ):
+    """The folders of the clones a run of the family reads on this machine, as the environment names them."""
+    found = [environ.get(k) for k in ("DOCS_PATH", "ARCHITECTURE_REPO_PATH")]
+    for root in (environ.get("REPOS_PATH") or "/workspace").split(os.pathsep):
+        try:
+            found += [e.path for e in os.scandir(root or os.devnull) if os.path.lexists(os.path.join(e.path, ".git"))]
+        except OSError:  # no such folder, or one that cannot be listed: nothing was read from it either
+            pass
+    try:
+        here = os.getcwd()
+        while here != os.path.dirname(here) and not os.path.lexists(os.path.join(here, ".git")):
+            here = os.path.dirname(here)
+        found.append(here)
+    except OSError:
+        pass
+    return [f for f in found if f and os.path.isabs(f)]
+
+
+def _clone_re(folders, homes, repos):
+    """Each folder by its value, as ~ and a drive letter write it too, and any path that opens as CLONE_ROOT does and leads
+    to a folder named as one of <repos>; None where there is nothing to look for."""
+    def tail(path, slash):
+        return "".join(slash + re.escape(x).replace("\\ ", "(?: |%20)") for x in re.split(r"[\\/]+", path) if x)
+
+    alts, homes = [], {h.rstrip("\\/") for h in homes if h}
+    for p in sorted({f(p) for p in folders for f in (os.path.normpath, os.path.realpath)}, key=lambda p: (-len(p), p)):
+        if len(re.findall(r"[^\\/]+", p)) < 2 or any((h + "/").startswith(p + "/") for h in homes):
+            continue  # a single folder reads as a route, and a home folder is home-path's
+        drive = re.match(r"(?:/(?:mnt|cygdrive)/([A-Za-z])|/([A-Za-z])|([A-Za-z]):)(?=[\\/])", p)
+        if drive:
+            d = next(x for x in drive.groups() if x)
+            alts.append("(?i:(?:/(?:mnt|cygdrive)/%s|/%s|%s:)%s)" % (d, d, d, tail(p[drive.end():], _SLASH)))
+        else:
+            alts.append("/" + tail(p, "/+")[2:])  # one slash opens it, so file:///x reads as /x
+        alts += [r"(?:~|\$HOME|\$\{HOME\})" + tail(p[len(h):], "/+") for h in sorted(homes) if p.startswith(h + "/")]
+    if repos:
+        alts.append(CLONE_ROOT + r"(?:[\\/]+" + CLONE_STEP + r"){0,8}?[\\/]+(?:" + _alt(repos) + ")")
+    return re.compile(r"(?<![\w.~-])(?:" + "|".join(alts) + r")(?![\w-])(?!\.\w)") if alts else None
+
+
+def scan_text(name, text, pats, prereq_keys, captured, paths, own_re=None, clone_re=None):
     """(hits, omitted) for one file's text."""
     lines = text.split("\n")
     rows = _table_kinds(lines)
@@ -642,7 +693,9 @@ def scan_text(name, text, pats, prereq_keys, captured, paths, own_re=None):
                 seen.add((m.start(), m.end()))
                 in_ev = any(s <= m.start() < e for s, e in evidence.get(i, ()))
                 found.append((m.start(), m.end(), cls, certain(line, m, in_ev) if callable(certain) else certain))
-        found += [(a, b, "home-path", False) for a, b in _home_paths(line, own_re)]
+        clones = [m.span() for m in clone_re.finditer(line)] if clone_re else []
+        found += [(a, b, "clone-path", False) for a, b in clones]
+        found += [(a, b, "home-path", False) for a, b in _home_paths(line, own_re) if not any(c < b and a < d for c, d in clones)]
         # a certain reading of a token shadows an uncertain reading inside it
         sure = [(a, b) for a, b, c, k in found if k]
         found = [f for f in found if f[3] or not any(a <= f[0] < b for a, b in sure)]
@@ -722,9 +775,11 @@ def home_paths(paths):
     return {"files": len(paths), "groups": [{"file": p, "token": tok, "lines": n} for (p, tok), n in groups.items()]}
 
 
-def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_paths=(), source_dir=None, machine=machine, only=None):
+def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_paths=(), source_dir=None, machine=machine, only=None,
+         clones=clone_folders):
     pats = _patterns(family() if fam is None else fam, local_paths)
-    own_re = _own_home_re(machine() if callable(machine) else machine)
+    own = machine() if callable(machine) else machine
+    own_re = _own_home_re(own)
     captured, captured_paths = set(captured), list(captured_paths)
     files = [(name, full, captured, source_dir is not None) for name, full in _files(paths) if only is None or name in only]
     if source_dir is not None:
@@ -732,10 +787,13 @@ def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_
         held, refused = _captured(brd)
         captured_paths += held
         files += [(n, os.path.join(brd, n), {os.path.basename(n)}, False) for n in held if n.lower().endswith(DOC_EXT)]
+    repos = {r for name, full, own_names, _ in files if name.endswith("baselines.md") and os.path.basename(name) not in own_names
+             for r, _ in baseline_pairs(_document(name, full, own_names)) if re.fullmatch(r"[\w.-]{2,}", r)}
+    clone_re = _clone_re(clones() if callable(clones) else clones, own[0], repos)
     hits, omitted = [], 0
-    for name, full, own, headless in files:
-        text = _document(name, full, own)
-        h, o = scan_text(name, _headless(text) if headless else text, pats, list(prereq_keys), own, captured_paths, own_re)
+    for name, full, own_names, headless in files:
+        text = _document(name, full, own_names)
+        h, o = scan_text(name, _headless(text) if headless else text, pats, list(prereq_keys), own_names, captured_paths, own_re, clone_re)
         hits.extend(h)
         omitted += o
     groups, index = [], {}
@@ -3590,6 +3648,70 @@ def homes_selftest(check):
         check("homes: no path on its stdin is refused (exit 2)", code == 2 and r == {} and "no path" in err)
 
 
+def clones_selftest(check):
+    """A clone's folder: this machine's by value, and any machine's where the baselines name its repository."""
+    fam = {"names": set(), "commands": set(), "agents": set(), "homes": set()}
+
+    def got(text, clones=("/workspace/shop-api", "/home/jonas/dev/web shop", "/mnt/c/dev/shop", "/specs", "/home/jonas"), repos=(), **kw):
+        kw.setdefault("machine", ({"/home/jonas"}, {"jonas"}))
+        with tempfile.TemporaryDirectory() as d:
+            files = {"K-1-doc.md": text}
+            if repos:
+                files["K-1-baselines.md"] = _sets_baselines([(r, SHA_A) for r in repos])
+            for n, s in files.items():
+                with open(os.path.join(d, n), "w", encoding="utf-8") as f:
+                    f.write(s)
+            return [(n, g["class"], g["token"]) for g in scan([d], fam=fam, clones=clones, **kw)["groups"] for n in g["lines"]
+                    if g["file"] == "K-1-doc.md"]
+
+    own = ["Ran in /workspace/shop-api/src.", "![a](file:///workspace/shop-api/i.png)", "/home/jonas/dev/web shop/x", "~/dev/web shop/x",
+           "${HOME}/dev/web%20shop", "C:\\dev\\shop\\src", "c:/dev/shop", "/mnt/c/dev/shop/x"]
+    check("clones: this machine's are found by value, and as ~, $HOME and a drive letter write them",
+          [t for t in got("\n".join(own)) if t[1] == "clone-path"] == [
+              (1, "clone-path", "/workspace/shop-api"), (2, "clone-path", "/workspace/shop-api"),
+              (3, "clone-path", "/home/jonas/dev/web shop"), (4, "clone-path", "~/dev/web shop"),
+              (5, "clone-path", "${HOME}/dev/web%20shop"), (6, "clone-path", "C:\\dev\\shop"), (7, "clone-path", "c:/dev/shop"),
+              (8, "clone-path", "/mnt/c/dev/shop")])
+    check("clones: a path under the home folder is one hit, not two; another folder there stays a home folder's",
+          got("/home/jonas/dev/web shop/x\n/home/jonas/x\n") == [(1, "clone-path", "/home/jonas/dev/web shop"), (2, "home-path", "/home/jonas")])
+    check("clones: a longer name, a web address, a relative path, a folder of one name and the parent of the clones are none",
+          got("/workspace/shop-api-2 /workspace/shop-api.old https://x.example/workspace/shop-api x/workspace/shop-api /specs /workspace/app\n") == [])
+    check("clones: with nothing known nothing is looked for", got("/workspace/shop-api\n", clones=()) == [])
+    any_ = ["/home/anna/dev/shop-api/src", "/workspace/shop-api", "D:\\Work\\shop-api\\x", "~/shop-api", "/Volumes/dev/a/shop-api",
+            "/root/dev/shop-api", "/var/home/anna/shop-api", "/run/media/anna/usb/shop-api", "/cygdrive/c/dev/shop-api", "/host_mnt/c/dev/shop-api"]
+    check("clones: a path of another machine is one where the baselines name its repository",
+          [t[2] for t in got("\n".join(any_), clones=(), repos=("shop-api",))] == [
+              "/home/anna/dev/shop-api", "/workspace/shop-api", "D:\\Work\\shop-api", "~/shop-api", "/Volumes/dev/a/shop-api",
+              "/root/dev/shop-api", "/var/home/anna/shop-api", "/run/media/anna/usb/shop-api", "/cygdrive/c/dev/shop-api",
+              "/host_mnt/c/dev/shop-api"])
+    check("clones: a route, a server's folder, the repository's own paths and its address are none there",
+          got("/gateway/shop-api/orders /shop-api/health /opt/shop-api/bin /srv/shop-api shop-api/src/A.java https://git.example/home/shop-api "
+              "/home/anna/dev/shop-api-ui /home/shop-api /media/shop-api/logo.png /private/shop-api/orders /home/a\u202e/shop-api\n",
+              clones=(), repos=("shop-api",)) == [])
+    check("clones: every one is uncertain, and the specs checkout beside them stays certain",
+          [(g["class"], g["certain"]) for g in (lambda d: scan([d.name], fam=fam, clones=("/workspace/specs", "/workspace/shop-api"),
+                                                               machine=(set(), set()), local_paths=["/workspace/specs"])["groups"])(
+              _one_file("/workspace/specs/a /workspace/shop-api/b\n"))] == [("local-path", True), ("clone-path", False)])
+    began = time.time()
+    got("/home/x/" * 50000 + "\n", repos=("shop-api",))
+    check("clones: a line of 400,000 characters, all of it folders, is read in seconds", time.time() - began < 20)
+    with tempfile.TemporaryDirectory() as d:
+        d = os.path.realpath(d)
+        for n in ("a/one/.git", "a/plain", "b/two"):
+            os.makedirs(os.path.join(d, n))
+        open(os.path.join(d, "b/two/.git"), "w").close()  # a worktree's
+        env = {"REPOS_PATH": os.pathsep.join([d + "/a", d + "/b", d + "/gone", ""]), "DOCS_PATH": d + "/docs"}
+        check("clones: each git repository under a REPOS_PATH entry, a worktree's too, and the documentation folder",
+              {d + "/a/one", d + "/b/two", d + "/docs"} <= set(clone_folders(env)) and d + "/a/plain" not in clone_folders(env))
+
+
+def _one_file(text):
+    d = tempfile.TemporaryDirectory()
+    with open(os.path.join(d.name, "K-1-doc.md"), "w", encoding="utf-8") as f:
+        f.write(text)
+    return d
+
+
 def landed_selftest(check):
     """landed: a prerequisite's package as a ref holds it, against the checkout's copy, in the states a checkout is in."""
     with tempfile.TemporaryDirectory() as t:
@@ -3701,6 +3823,8 @@ def landed_selftest(check):
 
 
 def selftest():
+    for k in ("REPOS_PATH", "DOCS_PATH", "ARCHITECTURE_REPO_PATH"):  # no clone of whoever runs this reaches a case
+        os.environ[k] = os.devnull if k == "REPOS_PATH" else ""
     cases, failed = 0, 0
 
     def check(label, cond):
@@ -3721,6 +3845,7 @@ def selftest():
     def run(text, name="K-1-doc.md", **kw):
         kw.setdefault("fam", fam)
         kw.setdefault("machine", (set(), set()))
+        kw.setdefault("clones", ())
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, name), "w", encoding="utf-8") as f:
                 f.write(text)
@@ -3978,6 +4103,7 @@ def selftest():
     findings_selftest(check)
     sources_selftest(check)
     homes_selftest(check)
+    clones_selftest(check)
     landed_selftest(check)
     print("SELFTEST " + ("PASS" if not failed else "FAIL") + " (%d cases, %d failed)" % (cases, failed))
     return 0 if not failed else 1

@@ -260,6 +260,42 @@ any user might pick, and a convention that can be relied on is worth more than o
 convention is stated in the README and in `docs/`; a user who then names their work `PRD-…` has chosen
 the collision.
 
+**The slug — one rule for every command that creates a folder.** `<slug>` is made of a title: the
+title lowercased, every letter and decimal digit of any script kept with the accents and vowel signs
+written on it, a letter and its accent as one character where there is one; a sign nobody sees, and a mark drawn around a character, left out as though it did not
+stand there; every run of other characters written as one `-`, with none at either end; and the whole
+cut at a character to at most 80 bytes of UTF-8. `Acme reporting — business requirements` gives
+`acme-reporting-business-requirements`, `Zahlungsauslösung — Anforderungen` gives
+`zahlungsauslösung-anforderungen`, and a 1 in a box before `Orders` gives `1-orders`, since that box is
+a sign nobody sees (U+FE0F) and a mark drawn around the digit (U+20E3). **Make it with this program, never by eye**,
+since nobody sees what has to go. It takes each title as an argument of its own, in single quotes, each
+`'` it holds written `'\''`, in the order they are to be tried, and prints the slug of the first that
+leaves anything; where none does, it prints nothing and exits 1:
+
+```
+python3 -I -X utf8 -c 'import re, sys, unicodedata as u
+UNSEEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2d7f\u3164\ufe00-\ufe0f\uffa0\U0001107f\U00013441\U00013442\U00016fe4\U0001bc9d\U000e0100-\U000e01ef]")
+for title in sys.argv[1:]:
+    s = ""
+    for c in u.normalize("NFC", UNSEEN.sub("", title.lower())):
+        kind = u.category(c)
+        if c.isalpha() or c.isdecimal() or kind in ("Mn", "Mc") and s[-1:] not in ("", "-"):
+            s += c
+        elif kind not in ("Cf", "Me") and s[-1:] != "-":
+            s += "-"
+    s = s.strip("-").encode()[:80].decode("utf-8", "ignore").strip("-")
+    if s:
+        print(s)
+        sys.exit()
+sys.exit(1)' '<title>'
+```
+
+`/product-workflows:brd-intake`, `/product-workflows:brd-split`, `/product-workflows:idea` and
+`/product-workflows:create-prd` create a folder; `product-workflows:epic-writer`, which creates an
+Epic's for `/product-workflows:epics` and runs no program, follows the words above. **It names a new
+folder and nothing else**: a folder already there keeps its name, whatever signs that holds, and is
+found by its key (§3), its slug never made again or compared.
+
 **The class of a folder's name — a read-side guard, not a naming rule.** A folder's name, read back
 from the tree, is data: the family's commands wrote it, or a person did, and a command that builds a
 shell command from it would run a `$(`, a backtick or a quote it held. So a caller that cites this

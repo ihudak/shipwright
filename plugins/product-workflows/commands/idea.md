@@ -26,7 +26,7 @@ Flags: `--deep` switches the grill from bounded (≤10 questions) to relentless 
 
 Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--ground-code [<repo>[,<repo>…]]] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]`
 
-**Ending early.** Every stop in this command — each `IDEA_*` stop, the `$SPECS_PATH` *Cancel*, Phase 0's address stops and a `branch-check` stop — and every run-ending answer — the start's *Still in progress* (`workflows-core:specs-repo-git` §3.5), Phase 0's *Cancel* at an existing `idea.md`, Phase 1's *Cancel* at a path that is no markdown file, Phase 1.5's *Stop*, Phase 2's *Cancel*, Phase 2.6's repository *Cancel* and a typed `cancel` at Phase 4's question about a copy of the same name — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 6's step 3, the cost entry (unless `--skip-costs`), and its step 4, `commit-artifacts`, which prints the run's `Specs repo:` line after the stop's own message, with no follow-ups and no maintenance phase (this command writes no resume pointer on any run). A stop before step 1's preflight skips only the preflight (that reference's §3). `emit-block` fires at a halt only where Phase 6's capture-at-block invariant says it does. Where a stop says nothing is written, that means the run's own work: the cost entry is bookkeeping, written all the same. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 5's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, `idea.md` stays written, and the run goes on through Phase 6.
+**Ending early.** Every stop in this command — each `IDEA_*` stop, the `$SPECS_PATH` *Cancel*, Phase 0's address stops and a `branch-check` stop — and every run-ending answer — the start's *Still in progress* (`workflows-core:specs-repo-git` §3.5), Phase 0's *Cancel* at an existing `idea.md`, Phase 1's *Cancel* at a path that is no markdown file, Phase 1.5's *Stop*, Phase 2's *Cancel*, Phase 2.6's repository *Cancel* and a typed `cancel` at Phase 4's question about the copies — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 6's step 3, the cost entry (unless `--skip-costs`), and its step 4, `commit-artifacts`, which prints the run's `Specs repo:` line after the stop's own message, with no follow-ups and no maintenance phase (this command writes no resume pointer on any run). A stop before step 1's preflight skips only the preflight (that reference's §3). `emit-block` fires at a halt only where Phase 6's capture-at-block invariant says it does. Where a stop says nothing is written, that means the run's own work: the cost entry is bookkeeping, written all the same. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 5's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, `idea.md` stays written, and the run goes on through Phase 6.
 
 ---
 
@@ -57,12 +57,12 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    §3): `found` is the folder this run writes into — **where it is an idea-route PRD folder**, below
    — and `ambiguous`, `misrooted` and `misnamed` are §3's three hard stops. **On `absent` nothing is created here** — save that a key step 1 read as a whole name, or behind a prefix other than `PRD-`, or an `@<path>` address whose directory the preflight has since switched away, stops here, at resolution, as `workflows-core:addressing` §1's `read-key` says (of that address, as it says of a whole name that then resolves `absent`) — because Phase 0
    holds no slug to name a folder with: the folder is created by Phase 4's first write, as
-   `PRD-<KEY>-<candidate_slug>/` (`workflows-core:addressing` §2), `candidate_slug` being the one
-   Phase 2's digest returns. Creating it with `idea.md`, which carries its `kind` and `key`, is also
+   `PRD-<KEY>-<slug>/` (`workflows-core:addressing` §2), `<slug>` made of the `candidate_slug`
+   Phase 2's digest returns (Phase 4, **Path**). Creating it with `idea.md`, which carries its `kind` and `key`, is also
    what keeps it from ever being keyless (§4). Either way it is never relocated afterwards, and
    `/create-prd <KEY>` finds it there.
 
-   **On any other `absent`, look on the refs before anything else** (`workflows-core:addressing` §3, *A run that creates what it does not find looks first*): call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <KEY>`, `--create` and `--started`, as that skill's *The call* gives them — and print every line of its `print`. Where its `where` is not `none`, or its `unread` is not empty, stop, before the folder tests below and before anything is read, asked or written:
+   **On any other `absent`, look on the refs before anything else** (`workflows-core:addressing` §3, *A run that creates what it does not find looks first*): call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--key <KEY>`, `--create` and `--started`, as that skill's *The call* gives them — and print every line of its `print`. Where its `where` is not `none`, or its `unread` is not empty, stop, before the folder tests below and before anything is read, asked or written:
    ```
    IDEA_FOLDER_ELSEWHERE: <KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell. This run wrote nothing: a second folder for <KEY> would stand beside the first once both are merged, and no command could then resolve the key. Do what that line says, then re-run '/product-workflows:idea <KEY>' with the same arguments; where the branch it names holds nothing you want, delete that branch and re-run; or, for other work, run '/product-workflows:idea <NEW-KEY>' with a key of its own.
    ```
@@ -167,14 +167,14 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    here, because the grill and authoring run inline on `current_model` while the scanners run on
    `detection_model`.
 
-**Specs-repo preflight** — run in step 1, as soon as `$SPECS_PATH` is known and before the folder is resolved. Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")` and execute its `specs-preflight` entry point (§3) inline: flush any leftover session artifacts from an earlier run,
+**Specs-repo preflight** — run in step 1, as soon as `$SPECS_PATH` is known and before the folder is resolved. Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git specs-preflight` and execute its `specs-preflight` entry point (§3) inline: flush any leftover session artifacts from an earlier run,
 retry an artifact commit that failed to push, and settle the branch. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*) or, where it goes on after a pause, before it moves the checkout (*A re-run asks before it moves*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
 `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run — the terminal `commit-artifacts`
 step skips on it.
 
 **Record what the run reads.** From this preflight on, note each file under `$SPECS_PATH` that this run or an agent it dispatches reads — the session files `workflows-core:specs-repo-git` §2.1 names aside — as `inputs_read`, as it reads it, for the handoff contract, which takes it as a caller input.
 
-**Check the branch the run stands on.** Where step 1 found the folder, execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on it, with `prefix: idea`; a stop it makes ends the run here. A folder this run is about to create has nothing on any branch to compare.
+**Check the branch the run stands on.** Where step 1 found the folder, execute `branch-check` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff branch-check`, §6) on it, with `prefix: idea`; a stop it makes ends the run here. A folder this run is about to create has nothing on any branch to compare.
 
 **An `idea.md` already there.** Where the folder step 1 found holds one, ask now, before the source is read:
 ```
@@ -504,12 +504,39 @@ outcome/value, scope boundaries, evidence/demand sufficiency, success signal, te
 
 ## Phase 4 — Write idea.md
 
-**First, the copies in question — before this run writes anything.** Where Phase 0 found the PRD folder,
-run `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md`'s test program (*How names and bytes are compared*)
-once over each file of the copy set (Phase 4.5 step 1), against the destination it goes to. It only
-reads, and a file it refuses is Phase 4.5's to report. Where it prints `taken` for none, ask nothing. Where it prints it for any that *The collision
-rule*'s rule 4 asks about, put **one question for all of them**, which takes no slot of Phase 3's
-ten:
+**First, the copies in question — before this run writes anything.** Two things can be in question, and **one question
+holds both**; it takes no slot of Phase 3's ten.
+
+- **A file that names a folder of the machine.** A copy is committed as it stands, so the folder would go with it. Look for it in every
+  file of the copy set (Phase 4.5 step 1) whose bytes the folder does not hold already, in the two places
+  `/product-workflows:brd-intake` Phase 1 looks in. The first is a home folder's path, or a `file:` address a link holds: run
+  `bundle-scan.py home-paths`, as Phase 4.5 step 5 does, over the source, each page and each `.svg`, one absolute path to a line, and over
+  one file more, holding what `figure-reader` read in the images, each `text` and `annotations` under a `## <the image's name>` heading,
+  written with the Write tool into a directory of its own (`command mktemp -d -t idea-figures-XXXXXX`) and removed after,
+  `command rm -rf -- "<the path mktemp printed>"`. The second is a link of the walk record whose target as written is an absolute path that
+  resolved to a file, as long as the file it stands in still holds that target: look for it there, in the file as it is now. Where the program exits other than 0, look for both yourself.
+- **A file whose name the folder already holds, with other text.** Where Phase 0 found the PRD folder, run
+  `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md`'s test program (*How names and bytes are compared*) once over each file of the copy
+  set, against the destination it goes to. It only reads, and a file it refuses is Phase 4.5's to report. Those in question are the ones
+  it prints `taken` for that *The collision rule*'s rule 4 asks about.
+
+Where there is neither, ask nothing. **Where a file names a folder**, ask this, the question's own text naming each folder, the file it
+stands in and its lines, or, for an image, its name alone, and saying that the specs repository would hold it for good, that a home folder names a person, and that a
+folder the note is about, a server's `/home/app`, is no such folder and is answered with *Copy them as they are*:
+
+```
+choices: ["I have taken the paths out of the files — look again<recommended>", "Leave those files out — the brief names them, and nothing of them is copied", "Copy them as they are — the paths go into the repository with them"]
+```
+
+`<recommended>` is ` (Recommended)` only where every folder named is this machine's: it bears this machine's home folder or login name, or
+stands in a link the walk resolved to a file. Otherwise it is the empty string, and the question says that no answer is recommended.
+*I have taken the paths out* runs both looks again over the files as they are now, and asks again only where something is still in
+question; the interview is kept. A file left out is copied nowhere, its link is written as one nothing copied, and the Final report names it with
+`it names a folder of your machine`. **Where some file's name is taken too**, the same question goes on with that list, its first line and its
+numbered lines as below, and then: `Where a name is taken, both are kept. To replace a copy instead, type its number and the copy with your answer.`
+Either way it ends on that form's last line, on *cancel*.
+
+**Where names alone are in question**, put this one, for all of them:
 
 ```text
 <n> file(s) this run copies have the name of a copy the folder holds, and other text:
@@ -533,7 +560,7 @@ choices: ["Another note: keep both (Recommended)", "The same note, edited since:
 - **What the answer does.** Hold for each file listed *keep both* or the one copy it replaces, and act on
   it in Phase 4.5 step 2, which asks nothing. A typed answer that settles some of them settles those, and
   every other is kept beside; a copy that the answer gives to two files is replaced by neither, and both
-  are kept beside; an answer that settles none is asked again. Never work an answer out of a name, a title,
+  are kept beside; an answer that settles none is asked again. Of the files that name a folder, one the answer does not settle is left out. Never work an answer out of a name, a title,
   a day or a path that match: only what the operator says settles a file, and a copy they name is one.
 - **A typed `cancel` ends the run here**, by *Ending early*, above. The run has written nothing by then:
   it makes no folder, changes no `idea.md` and copies nothing before this question. What an earlier run
@@ -542,14 +569,16 @@ choices: ["Another note: keep both (Recommended)", "The same note, edited since:
   and, where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes --untracked-files=all -- './<the PRD folder's path from $SPECS_PATH>' 2>/dev/null`
   lists any path but a session file (`workflows-core:specs-repo-git` §2.1), the path single-quoted as
   above, one more line: `There before this run, and still uncommitted: <each path>.`
-- **Where nobody can be asked**, keep both, for every file, and go on.
+- **Where nobody can be asked**, keep both wherever a name is taken, leave out each file that names a folder, and go on.
 
 Then author `idea.md` per `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md` into the folder Phase 0
 resolved — or, where it returned `absent`, the one this write creates (**Path**, below) — applying the no-hard-wrap prose convention in `Skill(skill: "workflows-core:reference", args: "prose-formatting")`:
 
 - **Path.** `idea.md` in the folder Phase 0 resolved, or created now: where Phase 0 returned
-  `absent`, this write creates `$SPECS_PATH/specifications/PRD-<KEY>-<candidate_slug>/` with
-  `idea.md` as its first file (Phase 0 step 1). There is no container derivation, no write-path
+  `absent`, this write creates `$SPECS_PATH/specifications/PRD-<KEY>-<slug>/` with
+  `idea.md` as its first file (Phase 0 step 1), `<slug>` made with the program of
+  `workflows-core:addressing` §2, *The slug*, handed the digest's `candidate_slug`, then its
+  `candidate_title`, then `idea`. There is no container derivation, no write-path
   gate and no `prd_disposition`: the operator named the folder when they named the key, which is
   what removes the question.
 - **`## Prior art`:** write the section per `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md` when the
@@ -609,7 +638,7 @@ repairs where `idea.md` points.
    `read: true`. This phase opens no path of its own and reads no file Phase 2 did not already
    read, so the set Phase 1.5's walk took bounds it without a second bound being written anywhere.
    Drop any entry that already sits inside the PRD folder Phase 4 wrote `idea.md` into: it is
-   vendored already.
+   vendored already. Drop each file the operator left out at Phase 4's question.
 2. **Copy each entry to its destination** — text and markdown to `<PRD-folder>/attachments/`, images
    to `<PRD-folder>/design/idea-sources/` — under the name
    `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md` *The collision rule* gives it: all four of its
@@ -793,7 +822,7 @@ Where an offer explains its route by `/create-prd`'s gate or idea ladder, that i
 holding no `prd.md`, or a draft. **`<ADDRESS>` is the key, or the `@<path>` address as typed** where this run was
 given one, since a key two folders assert would stop the next run too.
 
-- **`status: refined`** — offer the handoff. Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`
+- **`status: refined`** — offer the handoff. Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main`
   and run its §4.3 push-target probe, printing the one line §4.3 puts immediately above the array
   where one applies — its flag line, or its no-remote line — then present its §4.3 consent choice
   verbatim — the **gated — falling back** variant (§4.1
@@ -956,7 +985,7 @@ this run hands its brief off in the same run rather than being a phase a later r
    carries `specs_git: misrooted`, which §8 reports only, and never on the pending ladder (§9); a run that ended early (*Ending early*) with no folder yet, or no key, files
    it wherever §8 places it, pending included. Either way `emit-cost`
    **advances the chained checkpoint** (§3); surface the persisted path (or the report-only notice).
-4. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. It stages
+4. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git commit-artifacts` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. It stages
    ONLY the §2.1 bounded artifact paths inside `$SPECS_PATH`, commits `<KEY> Add dev-workflows
    session artifacts (/idea)` — the key is mandatory past step 1, so `NOISSUE` applies only to a run that stopped there without one (*Ending early*) — and pushes per §4 step 5. It NEVER
    touches a code/docs repo, or the current working directory, where it is not the specs repository; NEVER force-pushes; NEVER
@@ -995,7 +1024,7 @@ whether that frame set's `index.md` was written and how many rows it now
 holds against how many this run added, every name the collision rule substituted, every copy it replaced and
 every file it kept beside an older copy of that name, each in its rule 4's words, the number of links rewritten in `idea.md` **and every target left unrewritten because two copied entries were written
 identically** (with each source and each copy), every link written without its folder or a part of its address and every older `sources` entry a folder was taken out of (Phase 4.5 step 8), every frame indexed with no description on record, every
-index row dropped because its image is gone, and every source left uncopied with its reason
+index row dropped because its image is gone, every file left out because it names a folder of the machine, and each copied as it is all the same, with the folder and its lines, and every source left uncopied with its reason
 (`excluded`, broken, `ambiguous`, `missing`, `unreadable`, `not_an_image`, a linked file nothing
 opens — not markdown, not an image — with its extension, or a copy that failed) — stated plainly
 where nothing was vendored at all ("no source to vendor: the idea came from a prompt", or "nothing

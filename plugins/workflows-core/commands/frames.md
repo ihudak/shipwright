@@ -243,11 +243,11 @@ aside — as `inputs_read`, as it reads it, for the handoff contract, which take
    only that the descriptions in it are no longer thrown away — a set that already carried a hand-written manifest used to come out
    of an indexing run *worse*, with every frame re-emitted as `_no description on record_`.
 
-5. **Say so where nothing reads these frames, before any is described.** `/product-workflows:prd-ground`
+5. **Say so where no other command reads these frames, before any is described.** `/product-workflows:prd-ground`
    is the one command that reads a frame set, and it grounds a BRD-route slice and an idea-route PRD
    folder. Where `${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §4.1 places this folder as a BRD
    container, or as an Epic's, and a set in it holds an image, print
-   `No command reads the frames of <a BRD's own folder | an Epic>: /product-workflows:prd-ground reads those in a slice's design/, or in an idea-route PRD's. This run describes and indexes these all the same.`
+   `No other command reads the frames of <a BRD's own folder | an Epic>: /product-workflows:prd-ground reads those in a slice's design/, or in an idea-route PRD's. This run describes and indexes these all the same.`
    and go on. It comes first because describing the frames is what this run spends on: whoever meant them
    for a slice, or for the PRD, can stop it here and move them.
 
@@ -357,7 +357,8 @@ For each frame set, in directory order:
    exists to forbid exactly the inference a filename invites, and this orchestrator never sees the
    image — which is the point of dispatching an agent rather than reading here.
 
-4. **Write the index** per §6.2 step 6 — once, whole, after every row is resolved. `key` is the
+4. **Write the index** per §6.2 step 6 — once, whole, after every row is resolved, and with `—` in place
+   of an absolute path in any row's *Linked from*, whatever step 1 or 3 keeps of that row (§6.2, *A row written under the older rule*). `key` is the
    resolved folder's own key as Phase 0 read it (never parsed from a directory name);
    `frame_set` is this directory's own name; `written_by` is `/frames`, including on a set `/idea`
    wrote first — that field records who last wrote the file and nothing keys off it.
@@ -446,8 +447,9 @@ the line §4.3 puts immediately above the array:
   — where `declared.count` is 0, its first sentence reads `Not on <default> as they stand here: <the number of entries in indexes> frame-set index(es), and no picture.`, and the last is left out.
 - For each frame described afresh because it was exported again, whose row held a description:
   `<set>/<frame> was exported again and described afresh. Its row read: "<the old description>". It now reads: "<the new one, or the placeholder it was given>". To keep the old words, put them back in that row once the new picture is committed; no run replaces them then, until the picture is exported again.`
+- In a BRD's own folder or an Epic's (Phase 1 step 5), `What reads these indexes later is /workflows-core:frames alone: its next run here reads them in your working copy, to keep their rows.`
 - Where `behind` is true, `<default> has changed these frame sets since this checkout was last brought up to it. Where the pull request then conflicts on an index.md, keep either side's and run /workflows-core:frames again on its branch, which fills in the rows that are missing.`
-- For each entry of `left_out`, `Left out: <path> — <why>. Until it is on <default>, no other clone has this picture, and a grounding run there skips its row.`, `<why>` by the entry's own, and, where the entry holds `earlier`, `Until then <default> keeps the earlier picture under that name.` in place of its last sentence:
+- For each entry of `left_out`, `Left out: <path> — <why>. Until it is on <default>, no other clone has this picture, and a grounding run there skips its row.`, that line ending at `has this picture.` in a BRD's own folder or an Epic's, whose frames no grounding run reads, `<why>` by the entry's own, and, where the entry holds `earlier`, `Until then <default> keeps the earlier picture under that name.` in place of its last sentence:
   - `ignored` → `git ignores it here, by <rule>; change that rule, then re-run`;
   - `link` → `it is a symbolic link, and git keeps the link, never the picture; put the picture, or the folder, itself in its place, then re-run` (`${CLAUDE_PLUGIN_ROOT}/references/read-only-repos.md` §10);
   - `no-image` → `this run found no .png, .jpg, .gif, .svg or .webp picture in it; take it out of the set, or put the picture itself in its place and delete any row it has, then re-run`;
@@ -455,7 +457,7 @@ the line §4.3 puts immediately above the array:
 - For each entry of `gone`, `Removed here, and still in git: <path>. This run removes no picture; commit its removal yourself, or restore it.`
 
 Report what each set now holds, then run `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.3's push-target probe and present
-its consent choice verbatim (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main` runs that consent step in the `specs-git` skill), with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line — the **advisory** variant, as the handoff's register of classes records, whose second option says no command stops on this and that what reads it reads your working copy. **Nothing gates a frame-set index, but something reads one**: `product-workflows:design-grounder` refuses to run on a frame set holding no index at all, and `product-workflows:grounding-verifier` returns `NO_INDEX`/`STALE_INDEX` on one — both from the working tree, neither off a ref. The **gated** class is wrong outright — the gate's row table names no row for a frame-set index, so neither of its two arrays applies, and its **stopping** one would promise a refusal no consumer makes — and the **unread** variant — which this phase presented until the handoff's register of classes was verified against the tree — told the operator to ignore a file `/prd-ground` refuses a frame set without, three lines above a paragraph of this same phase saying the set stays `NO_INDEX` for everybody else. That contradiction is the reason §4.3 asks a producer to name its reader rather than infer the class from the absence of a gate row. On the first
+its consent choice verbatim (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main` runs that consent step in the `specs-git` skill), with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line — the **advisory** variant, as the handoff's register of classes records, whose second option says no command stops on this and that what reads it reads your working copy. **Nothing gates a frame-set index, but something reads one**: `product-workflows:design-grounder` refuses to run on a frame set holding no index at all, and `product-workflows:grounding-verifier` returns `NO_INDEX`/`STALE_INDEX` on one — both from the working tree, neither off a ref; and in a BRD's own folder or an Epic's, whose frames no other command reads, a later run of `/frames`, which reads the index in the working copy to keep its rows. The **gated** class is wrong outright — the gate's row table names no row for a frame-set index, so neither of its two arrays applies, and its **stopping** one would promise a refusal no consumer makes — and the **unread** variant — which this phase presented until the handoff's register of classes was verified against the tree — told the operator to ignore a file `/prd-ground` refuses a frame set without, three lines above a paragraph of this same phase saying the set stays `NO_INDEX` for everybody else. That contradiction is the reason §4.3 asks a producer to name its reader rather than infer the class from the absence of a gate row. On the first
 option, execute `handoff-to-main` (§2) with all six of its required §2.9 inputs, and its optional
 `deliverable_paths_file` where `declared.count` is not 0: `prefix: frames`;
 `feature_folder` = the folder Phase 0 resolved; `deliverable_paths` = **every `index.md` this run
@@ -476,8 +478,8 @@ this command, which is the exact state the run set out to repair; and one that l
 pictures is no better off. Pass the list Phase 2 held, and the script's file, unchanged.
 
 **Decline, and the indexes and the pictures stay on disk, committed nowhere.** A grounding pass
-reads a frame set from the working tree rather than off a ref, so a declined handoff is an unshared
-repair rather than a blocked one. Say that, and say one thing more, because it is not free: each
+reads a frame set from the working tree rather than off a ref, as a later run of `/frames` does, so a declined handoff is an unshared
+repair rather than a blocked one. Say that, naming the one of the two that reads this folder's sets, and say one thing more, because it is not free: each
 index, and each picture git does not hold, is an OTHER path under `design/**`, so on the next run of any command sharing this repo
 `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §3.3's **G1** matches — the preflight ends there
 at advisory severity listing the paths, and §3.4's leftover flush and §3.5's branch disposition are
@@ -493,7 +495,7 @@ this run actually resolved.
 run takes §4.1's **advisory** `<next-phase-clause>` — the one written for an artifact a command reads
 without gating on it. **The two halves of that sentence are different claims and only the first is
 about gates**: no `require-on-main` targets a frame-set index, *and* `product-workflows:design-grounder`
-refuses to reconcile a frame set that has none. §4.3 requires this clause to agree with the array the
+refuses to reconcile a frame set that has none, or, in a BRD's own folder or an Epic's, a later run of `/frames` reads it. §4.3 requires this clause to agree with the array the
 same phase presented minutes earlier, and it did not: the array was moved to advisory when §4.0's
 register was corrected, and this clause was left saying nothing reads the file — the exact
 self-contradiction §4.3 exists to forbid, inside the command the correction was made for. Nothing runs
@@ -575,7 +577,8 @@ Report: the resolved folder with its `kind` and `key`, and whether §5's legacy 
 **the frame sets found**, or plainly that there were none and that nothing was created — naming no
 directory this run did not actually create. Then, per set: the index path and whether it was
 written, created, or rewritten; how many rows it now holds; how many rows this run **added**, how
-many it **preserved verbatim**, and how many carry each of the two placeholders — `_no description
+many it **preserved verbatim**, in how many it wrote `—` over a path of somebody's machine in
+*Linked from*, where it did, and how many carry each of the two placeholders — `_no description
 on record_` with its reason (`cap`, `missing`, `not_a_frame`, or the agent status that stopped the
 set), which the next run retries; and `_could not be read: <reason>_` (`unreadable`,
 `not_an_image`), which it will not. **Name every frame in that second group individually, with the remedy**, because

@@ -68,6 +68,7 @@ LIMIT = 10 * 1024 * 1024
 INDEX = "index.md"
 LITERAL = ("--literal-pathspecs", "-c", "core.precomposeunicode=false")
 BATCH = 200  # paths in one hash-object call
+OLD_LINK = re.compile(r"\A`?(?:[/~]|[A-Za-z]:[\\/])(?:\\.|[^|\\])*\|")  # a row's Linked from that names a path of somebody's machine
 UNREAD = "| _could not be read: "  # how the last cell of a frame's row opens where its describer could not read it
 
 
@@ -198,13 +199,14 @@ class Specs:
 
 
 def rows(text):
-    """{a frame's name: the rest of its row} of an index, blanks folded, so that a table set out again reads the same."""
+    """{a frame's name: the rest of its row} of an index, blanks folded, so that a table set out again reads the same, and an
+    absolute path in Linked from read as the dash each writer now puts there (grounding-format section 6.2)."""
     found = {}
     for line in text.splitlines():
         m = re.match(r"\s*\|\s*(?:`(.+?)`|((?:\\.|[^|`\\])+?))\s*\|(.*)$", line)  # a hand-written name can have no backticks
         if m:
             name = (m.group(1) or m.group(2)).replace("\\|", "|").replace("<br>", "\n")
-            found.setdefault(name, " ".join(m.group(3).split()))
+            found.setdefault(name, OLD_LINK.sub("— |", " ".join(m.group(3).split())))
     return found
 
 
@@ -514,6 +516,18 @@ def selftest():
         w.git("-C", w.root, "switch", "-q", "main")
         w.git("-C", w.root, "merge", "-q", "--no-ff", "-m", "m", "frames/y")
         check("words put back stay, the frame named", (w.run("replaced"), w.run("committed")), ([], [{"set": SET, "frame": "a.png"}]))
+
+        # an index written by workflows-core 1.7.0 or older, its paths of a machine now written as dashes, not yet committed
+        w = World(tmp, "paths")
+        old = HEAD + "| `a.png` | `/home/me/notes/a \\| b.md` | A. |\n| `%s` | C:\\Users\\me\\b.md | B. |\n" % both[1]
+        w.put(SET + "/" + INDEX, old)
+        w.commit("merged")
+        w.put(SET + "/a.png", "new export")
+        check("a row that names a path of a machine is read", w.run("replaced"), [{"set": SET, "frame": "a.png"}])
+        w.index({"a.png": "A.", both[1]: "B."})
+        check("and is the same row once a dash stands there", w.run("replaced"), [{"set": SET, "frame": "a.png"}])
+        w.put(SET + "/" + INDEX, old.replace("/home/me/notes/", "attachments/"))
+        check("another link there is another row", w.run("replaced"), [])
 
         unread = "_could not be read: unreadable_"
         w = World(tmp, "unread")

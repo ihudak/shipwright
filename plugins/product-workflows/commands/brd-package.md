@@ -55,7 +55,8 @@ shipped.
 **No repository is opened, at any point.** Every commit this package cites was pinned and proven
 clean by `/prd-ground`, and the repo→SHA table is read from that run's `grounding/baselines.md`, as
 the default branch holds it (Phase 0 step 8a). So
-there is no baseline gate here, no dirty-tree stop, and no `$REPOS_PATH` requirement. The three
+there is no baseline gate here, no dirty-tree stop, and no `$REPOS_PATH` requirement: where it is set, the
+plugin-free scan reads the names of the clones under it, to look for their folders. The three
 `baseline-integrity` commands are not re-run by this command — they are **handed to the customer's
 reviewer**, written out with the repository and the commit substituted, so the customer re-derives
 the pin against their own checkout rather than taking the package's word for it
@@ -117,7 +118,7 @@ them is.
    customer-derived locators, both as `bundle-packaging.md` §6.3 defines them, for the five classes that
    section names, a model id, a bare `D<n>` and a `§` among them, the customer's naming a grounding block records, and, wherever it sits, a token the scanner reads
    as uncertain in the three shapes that naming takes, a route, a path through a `references/`
-   directory and a model's name in words, save one its line uses as the family's own, and a home folder's path, which that section defines too — where the customer's own token is reported and put to
+   directory and a model's name in words, save one its line uses as the family's own, and a home folder's or a code clone's path, which that section defines too — where the customer's own token is reported and put to
    the operator, who ships it as the customer's own or
    holds the package, which stops the run with `BRD_PACKAGE_CUSTOMER_CONTENT_HELD`; or, where that
    section says so, it is not a hit at all (*The plugin-free scan*, below). **And a model id inside
@@ -157,7 +158,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    choices: ["Set SPECS_PATH (you'll be prompted for the path)", "Cancel"]
    ```
    *Set SPECS_PATH* asks for the path in plain text, as that rule says; *Cancel* ends the run.
-4. **Specs-repo preflight.** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")` and execute its `specs-preflight` entry point (§3) inline, **before** the gate below — `require-on-main`
+4. **Specs-repo preflight.** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git specs-preflight` and execute its `specs-preflight` entry point (§3) inline, **before** the gate below — `require-on-main`
    fetches nothing for a path the default branch holds (`workflows-core:phase-handoff` §3.2) and relies on this step's best-effort one,
    the same ordering `/brd-interview` uses and for the same reason. **This run's key set (§3.2) is the one key step 1 read** — the `<BRD-KEY>` it read with `read-key`, or the key an `@<path>` address's carrier asserts — **and never a `--depends-on` key**, though step 2 reads those with `read-key` too: they name other folders, and a branch of theirs is not this run's to stay on — with one in the set, `workflows-core:specs-repo-git` §3.5's B3 would keep the run on a prerequisite's unmerged `brd/` branch, where the checkout stood on one, instead of settling it, so the run would read this slice's files from another BRD's open work, and `workflows-core:phase-handoff` §2.2's *Where a new branch is cut* could cut this slice's handoff branch on top of it. So `workflows-core:specs-repo-git` §3's order for a key set `read-key` reads off the arguments applies, the preflight running before step 5 resolves the folder. It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*) or, where it goes on after a pause, before it moves the checkout (*A re-run asks before it moves*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or `workflows-core:specs-repo-git` §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
    `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run.
@@ -167,7 +168,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    `inputs_read`, as it reads it, for the handoff contract, which takes it as a caller input.
 5. **Resolve the BRD folder.** `resolve-address <BRD-KEY>` — or `resolve-address @<path>`, as typed, where step 1 found an `@<path>` address — (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), which searches
    every level `workflows-core:addressing` §3 bounds — three below `specifications/`, plus §5's legacy fallback — and so can return any folder kind it finds there: a `BRD-` folder directly under `specifications/`, a `PRD-` folder (a slice inside a BRD, or an idea-route PRD folder), or an `EPIC-` folder inside a `PRD-` folder. Step 5a answers the level question on what it returns. Absent
-   → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <BRD-KEY>`, the key `read-key` read, and `--started`, as that skill's *The call* gives them — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `BRD_PACKAGE_NOT_FOUND: <BRD-KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <BRD-KEY> meanwhile.`, that line's action standing in place of `/brd-intake` and `/brd-split`. Where it found none, or on an `@<path>` address, stop, without asserting which command would have created it:
+   → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--key <BRD-KEY>`, the key `read-key` read, and `--started`, as that skill's *The call* gives them — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder, or could not tell — its `where` is not `none`, or its `unread` is not empty — stop with `BRD_PACKAGE_NOT_FOUND: <BRD-KEY>'s folder is not in this checkout, and the line above says where it is, or what could not be read to tell — do what that line says, then re-run this command; create no folder for <BRD-KEY> meanwhile.`, that line's action standing in place of `/brd-intake` and `/brd-split`. Where it found none, or on an `@<path>` address, stop, without asserting which command would have created it:
    `BRD_PACKAGE_NOT_FOUND: no folder found for <BRD-KEY> under $SPECS_PATH/specifications/ (every level addressing.md §3 bounds, plus §5's legacy fallback) — check the key. A BRD with a source document of its own is created by /product-workflows:brd-intake <BRD-KEY> @<brd-file>; a slice is created by /product-workflows:brd-split on its parent.`
 5a. **The root and Epic refusals — packaging happens at the slice and nowhere else.** Take this the moment
     step 5 returns a resolved folder, before step 6 opens anything — the level question is answered
@@ -240,7 +241,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
     condition, message and remedy read in `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md`
     §5.3, never from memory, `<re-run>` being `/product-workflows:brd-package <BRD-KEY>` with the other
     arguments this run was given.
-**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on the resolved folder, with `prefix: brd`; a stop it makes ends the run here. **Where it asks its question, print first, on a line of its own:** `This run reads a decision register, a question set, a code-defect log or a round record that <branch> holds for the first time only once it is on <default>. Where <branch> holds one, answer Stop and merge its pull request first: after the switch this run would stop at its gate.`, `<branch>` the branch the question names.
+**Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff branch-check`, §6) on the resolved folder, with `prefix: brd`; a stop it makes ends the run here. **Where it asks its question, print first, on a line of its own:** `This run reads a decision register, a question set, a code-defect log or a round record that <branch> holds for the first time only once it is on <default>. Where <branch> holds one, answer Stop and merge its pull request first: after the switch this run would stop at its gate.`, `<branch>` the branch the question names.
 5c. **Refuse a folder holding a torn write — before any gate, so no gate's remedy lands one.** Read
     `decisions.md`, `interview/customer-questions.md`, `code-defect-log.md` and every
     `interview/round-<N>.md` from the worktree, each where it is present, and find every **torn
@@ -281,7 +282,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
 
 6. **Gate the decision register on main.** This command **consumes** a `$SPECS_PATH` deliverable it
    did not write, so per `workflows-core:phase-handoff` §5 rule 2 it executes
-   `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) here, before any content is read — step 5c's worktree test reads items
+   `require-on-main` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) here, before any content is read — step 5c's worktree test reads items
    only to find torn writes, and gates nothing. Execute it against the resolved folder's
    `decisions.md`. **Its presence on `origin/<default>` implies nothing about any other file this
    package ships, and each of those is gated in its own right** (step 6b below for the question set
@@ -319,32 +320,32 @@ cannot review, and they will not tell you that — they will review it anyway, b
      (its handoff declined, say): the interview, ordinarily, or `/product-workflows:create-prd` or
      `/product-workflows:brd-reconcile` where either created the register
      (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1). **Do not send the
-     operator back to `/brd-interview`**: whether it opens a new round is
+     operator back to `/brd-interview` alone**: whether it opens a new round is
      its *Resolve the round* phase's own test of what changed after the last round was generated — that
-     phase's to state, and cited, never restated here — and where the test finds nothing it takes the no-new-round path, which stages a round record already on disk only beside a ledger row it set — where nothing
-     changed and its lineage re-stamp of the register changes no byte, it reaches its handoff phase
-     with nothing staged, reports `nothing to commit` and opens no pull request — save where the handoff re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push, and either carries only commits already made, never the files on disk — while where it finds something the round it opens is handed
-     off with its own record and not the earlier ones. Either way `handoff-to-main` stages only the paths *that* run declared, and the round records already on disk are not among them, save beside such a row. What is needed is the register already written, landed. Which of
+     phase's to state, and cited, never restated here — and where the test finds nothing it takes the no-new-round path, which hands off the register, the round records, the question set and the log wherever they stand uncommitted, and none that is committed — where nothing
+     changed, none of them stands uncommitted and its lineage re-stamp of the register changes no byte, it reaches its handoff phase
+     with nothing staged, reports `nothing to commit` and opens no pull request — save where the handoff re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push, and either carries only commits already made, never the files on disk — while where it finds something the round it opens
+     is handed off with them. What is needed is the register already written, landed. Which of
      the stop's two forms to print turns on the HEAD test, made before it prints as
      `workflows-core:phase-handoff` §4.4's row F makes it for a stop that lands several files: on
      each of `decisions.md`, the `interview/round-<N>.md` files, `interview/customer-questions.md`
      and `code-defect-log.md` in the folder that `<default-ref>` does not hold, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<file>' 2>/dev/null`, `<file>` that
      file's path relative to `$SPECS_PATH`, the read printing a line where HEAD holds it and nothing where it does not, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of
      them — untracked, or staged and never committed — the uncommitted form:
-     `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register is written at <path> but is on no branch this plugin hands off — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run built no package and wrote nothing. Commit and merge decisions.md, the interview/ round records and, where the folder holds them and <default> does not, interview/customer-questions.md and code-defect-log.md to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
+     `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register is written at <path> but is on no branch this plugin hands off — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run built no package and wrote nothing. Commit and merge decisions.md, the interview/ round records and, where the folder holds them and <default> does not, interview/customer-questions.md and code-defect-log.md to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; or let the next /product-workflows:brd-interview <BRD-KEY> hand them off: it takes along the register, the round records, the question set and the code-defect log wherever they stand uncommitted. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
      git -C "<SPECS_PATH>" add -f -- '<path>' '<round-file>' …
      git -C "<SPECS_PATH>" commit -m "<BRD-KEY> decision register" -- '<path>' '<round-file>' …
      git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
      ```
-     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is decisions.md's path and `<round-file>` is each `interview/round-<N>.md` in the folder, and each of `interview/customer-questions.md` and `code-defect-log.md` that is in the folder and that `<default-ref>` does not hold, one quoted path each in place of the `…`. **A file of them that `<default-ref>` holds and HEAD does not, its copy untracked or staged** — a round record among them, since `<round-file>` takes every round in the folder — is one the `switch` line would meet, and is moved aside as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file too, and the line opening it printed in place of the commands above. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, written in ASCII as `workflows-core:phase-handoff` §2.2 says (`ö` as `o`), or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is decisions.md's path and `<round-file>` is each `interview/round-<N>.md` in the folder, and each of `interview/customer-questions.md` and `code-defect-log.md` that is in the folder and that `<default-ref>` does not hold, one quoted path each in place of the `…`. **A file of them that `<default-ref>` holds and HEAD does not, its copy untracked or staged** — a round record among them, since `<round-file>` takes every round in the folder — is one the `switch` line would meet, and is moved aside as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file too, and the line opening it printed in place of the commands above. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
      Where HEAD holds all of them, or some — committed on a branch no plugin prefix names, or on a
      local `<default>` that `origin` does not hold — the commands above do not apply, since the
      switch they open with takes the files HEAD holds out of the working tree; the committed form
      lands the branch instead, never the uncommitted form (§4.4's row F):
-     `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register at <path> is committed on <branch>, a branch this plugin does not hand off, and is not on <default>. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
+     `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register at <path> is committed on <branch>, a branch this plugin does not hand off, and is not on <default>. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview for this: it hands off what is uncommitted, and these are committed. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
      ```
      <the commands §4.4's row F gives for a file HEAD holds, as the slot rules below say>
      ```
@@ -384,7 +385,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    without the change — both left out, with the message's sentence opening `To package without`, where
    HEAD holds any of them, since neither undoes a commit, and `Commit and push` reading `Push` where
    HEAD holds them all:
-   `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register at <path> is on <default>, and your checkout of <default> holds a change to it that <default-ref> does not — ordinarily a later /product-workflows:brd-interview round whose handoff was declined — beside <files>, which <default-ref> does not hold as the folder does. This run built no package and wrote nothing. Commit and push them together with the first commands printed beneath this message — where <default> is protected, the alternative printed after them, then open a pull request from <new-branch> into <default> and merge it — and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. To package without the change instead, set the files aside or discard them with the last commands. Ignored, every /brd-package run on this slice stops here until the register on <default> is the one your checkout holds.`
+   `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register at <path> is on <default>, and your checkout of <default> holds a change to it that <default-ref> does not — ordinarily a later /product-workflows:brd-interview round whose handoff was declined — beside <files>, which <default-ref> does not hold as the folder does. This run built no package and wrote nothing. Commit and push them together with the first commands printed beneath this message — where <default> is protected, the alternative printed after them, then open a pull request from <new-branch> into <default> and merge it — and re-run '/product-workflows:brd-package <BRD-KEY>'; /product-workflows:brd-interview <BRD-KEY> hands off what of this is uncommitted, and nothing that is committed on <default>. To package without the change instead, set the files aside or discard them with the last commands. Ignored, every /brd-package run on this slice stops here until the register on <default> is the one your checkout holds.`
    `<files>` is those other files, folder-relative, and the clause opening `beside` is left out where
    there are none — a register edited by hand, say. Where `git -C "$SPECS_PATH" rev-list <default-ref>..refs/heads/<default>`
    lists a commit that `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-list <default-ref>..refs/heads/<default> -- '<file>' … 2>/dev/null`,
@@ -400,7 +401,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
     Both ship in the bundle whole (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1.1),
     and neither is implied by step 6's gate. For each of `interview/customer-questions.md` and
     `code-defect-log.md` present in the folder, execute `require-on-main`
-    (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against it and map the
+    (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) against it and map the
     §3.7 return by `stopped` first: any stopping row → stop, naming the file and the branch/PR state
     it reports; `pass` / `pass_amending` / `unmanaged` → proceed as step 6 does; `absent` (row F — in
     the folder and on no branch this plugin hands off) → collect it, and stop once after both naming every file collected,
@@ -408,17 +409,17 @@ cannot review, and they will not tell you that — they will review it anyway, b
     stop that lands several files, on each file collected, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<file>' 2>/dev/null`,
     `<file>` that file's path relative to `$SPECS_PATH`, the read printing a line where HEAD holds it and nothing where it does not. Where HEAD holds
     none of them — untracked, or staged and never committed — the uncommitted form:
-    `BRD_PACKAGE_SHIPPED_NOT_HANDED_OFF: <BRD-KEY>'s <files> are written in the folder but on no branch this plugin hands off, while its decisions.md is on the default branch — the run that wrote them never handed them off (a declined handoff, a hand edit or a specs repository whose .git cannot be written leaves files so), or a later run landed the register without them. This package would ship what neither the default branch nor a branch this plugin hands off holds. This run built no package and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview for this, which stages only the files it writes itself. Ignored, every /brd-package run on this slice stops here until <files> are on <default>.`
+    `BRD_PACKAGE_SHIPPED_NOT_HANDED_OFF: <BRD-KEY>'s <files> are written in the folder but on no branch this plugin hands off, while its decisions.md is on the default branch — the run that wrote them never handed them off (a declined handoff, a hand edit or a specs repository whose .git cannot be written leaves files so), or a later run landed the register without them. This package would ship what neither the default branch nor a branch this plugin hands off holds. This run built no package and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; or let the next /product-workflows:brd-interview <BRD-KEY> hand them off: it takes along the register, the round records, the question set and the code-defect log wherever they stand uncommitted. Ignored, every /brd-package run on this slice stops here until <files> are on <default>.`
     ```
     git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
     git -C "<SPECS_PATH>" add -f -- '<file>' …
     git -C "<SPECS_PATH>" commit -m "<BRD-KEY> question set and defect log" -- '<file>' …
     git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
     ```
-    `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<file>` is each of `<files>` as `<BRD-dir>/<file>` (step 6b names them folder-relative), one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+    `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, written in ASCII as `workflows-core:phase-handoff` §2.2 says (`ö` as `o`), or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<file>` is each of `<files>` as `<BRD-dir>/<file>` (step 6b names them folder-relative), one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
     Where HEAD holds all of them, or some, the committed form, under step 6's committed-form slot
     rules, its commit message `"<BRD-KEY> question set and defect log"`:
-    `BRD_PACKAGE_SHIPPED_NOT_HANDED_OFF: <BRD-KEY>'s <files> are committed on <branch>, a branch this plugin does not hand off, and are not on <default>, while its decisions.md is on the default branch. This package would ship what <default> does not hold. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview for this, which stages only the files it writes itself. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until <files> are on <default>.`
+    `BRD_PACKAGE_SHIPPED_NOT_HANDED_OFF: <BRD-KEY>'s <files> are committed on <branch>, a branch this plugin does not hand off, and are not on <default>, while its decisions.md is on the default branch. This package would ship what <default> does not hold. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview for this: it hands off what is uncommitted, and these are committed. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until <files> are on <default>.`
     ```
     <the commands §4.4's row F gives for a file HEAD holds, as step 6's committed-form slot rules say>
     ```
@@ -455,7 +456,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    alone leaves the same hole one source further out — a round of held `[C]` questions names no
    record at all, so its derived set is empty and the gate passes without checking a thing. The `[C]`
    entries close it. For each of them, execute `require-on-main`
-   (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against
+   (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff require-on-main`, §3) against
    `interview/round-<N>.md`. Map the §3.7 return by `stopped` first: any stopping row → stop, naming
    that round and the branch/PR state; `pass` / `pass_amending` / `unmanaged` → proceed to read it;
    `absent` (row F) → collect it, and stop **once** at the end of the loop naming **every** round
@@ -467,17 +468,17 @@ cannot review, and they will not tell you that — they will review it anyway, b
      each such `interview/round-<N>.md`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<file>' 2>/dev/null`,
      `<file>` its path relative to `$SPECS_PATH`, the read printing a line where HEAD holds it and nothing where it does not. Where HEAD holds none
      of them — untracked, or staged and never committed — the uncommitted form:
-     `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but <these> have no interview/round-<N>.md on the default branch or a branch this plugin hands off — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land them on the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
+     `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but <these> have no interview/round-<N>.md on the default branch or a branch this plugin hands off — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land them on the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; or let the next /product-workflows:brd-interview <BRD-KEY> hand them off: it takes along the register, the round records, the question set and the code-defect log wherever they stand uncommitted. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
      git -C "<SPECS_PATH>" add -f -- '<round-file>' …
      git -C "<SPECS_PATH>" commit -m "<BRD-KEY> round records" -- '<round-file>' …
      git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
      ```
-     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<round-file>` is each `interview/round-<N>.md` named in `<these>`, one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, written in ASCII as `workflows-core:phase-handoff` §2.2 says (`ö` as `o`), or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<round-file>` is each `interview/round-<N>.md` named in `<these>`, one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
      Where HEAD holds all of them, or some, the committed form, under step 6's committed-form slot
      rules, its commit message `"<BRD-KEY> round records"`:
-     `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but the interview/round-<N>.md records of <these> are committed on <branch>, a branch this plugin does not hand off, and are not on <default> — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
+     `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but the interview/round-<N>.md records of <these> are committed on <branch>, a branch this plugin does not hand off, and are not on <default> — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview for this: it hands off what is uncommitted, and these are committed. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
      ```
      <the commands §4.4's row F gives for a file HEAD holds, as step 6's committed-form slot rules say>
      ```
@@ -612,7 +613,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    git -C "<SPECS_PATH>" commit -m "<BRD-KEY> round records" -- '<round-file>' …
    git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
    ```
-   `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<round-file>` is each `interview/round-<N>.md` named in `<list>`, one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+   `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, written in ASCII as `workflows-core:phase-handoff` §2.2 says (`ö` as `o`), or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<round-file>` is each `interview/round-<N>.md` named in `<list>`, one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
    Where HEAD holds all of them, or some, the committed form, under step 6's committed-form slot
    rules, its commit message `"<BRD-KEY> round records"`:
    `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s round(s) <list> answered code-defect flags, but their interview/round-<N>.md is committed on <branch>, a branch this plugin does not hand off, and is not on <default> — the records never merged. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until those records are on <default>.`
@@ -647,7 +648,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      choices: ["Stop — answer them first with /product-workflows:brd-interview <BRD-KEY> (Recommended)", "Ship anyway — name them in the Final report"]
      ```
 
-     Where a round is open, which step 7 lets pass only on questions held for the customer and on a `[V]` waiting for them, present instead, since `/product-workflows:brd-interview` opens none for these until they are answered:
+     Where a round is open, one open on nothing but questions that have ended (`decision-register-format.md` §9) counting as closed, which step 7 lets pass only on questions held for the customer and on a `[V]` waiting for them, present instead, since `/product-workflows:brd-interview` opens none for these until they are answered:
 
      ```
      choices: ["Ship anyway — name them in the Final report; the team is asked once the customer has answered (Recommended)", "Stop — build no package now"]
@@ -665,7 +666,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    apply here: what is unanswered here is itself what makes that command's *Resolve the round* phase open a round, so the run it names puts it rather than taking the no-new-round path.
 
 8. **Gate on there being something to review — and report it as a finished state, not a missing
-   step.** A package with **no** `[C]` question, **no** open `[AS#n]`, and **no** `[VD#n]` in the
+   step.** A package with **no** `[C]` question still to be put (one that has ended, `decision-register-format.md` §9, is none), **no** open `[AS#n]`, and **no** `[VD#n]` in the
    register has nothing for a customer to confirm, correct or attack. Stop rather than sending it:
    `BRD_PACKAGE_NOTHING_TO_REVIEW: <BRD-KEY> holds no [C] question, no open [AS#n] and no [VD#n] — every question its rounds asked was settled from verified findings, so there is nothing in them for a customer to confirm, correct or attack, and a package built from it would ask for a review of nothing. Whether that leaves this BRD decided is /product-workflows:brd-interview's to say: where it would open a new round, or names the '/product-workflows:brd-interview <BRD-KEY> --round 1' re-open for open requirement defects no round has asked, that run is the fix, and a bare '/product-workflows:brd-interview <BRD-KEY>' says which, handing off nothing where neither applies. New evidence can make a round askable too: '/product-workflows:prd-ground <BRD-KEY> --rebaseline' re-grounds every claim against current commits. Where none of that applies, this BRD is decided — a finished state, not a missing step, and the delivery team owes the customer no decision here.`
    **Test `interview/` FIRST, and independently of what the register holds.** This was once a branch
@@ -693,8 +694,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    the folder's `interview/` holds and that ref does not, held to the class above; `<its state>` and
    the landing as `workflows-core:phase-handoff` §4.4's *Naming a landing* names them, a
    `<new-branch>` under `brd/`, never a handoff assumed to have written them, since a declined one
-   leaves them uncommitted and another `/product-workflows:brd-interview` run asking no new round
-   stages none of them; and `<is | are>` and `<it | them>` the first forms for one record.
+   leaves them uncommitted, for the next `/product-workflows:brd-interview` run to hand off; and `<is | are>` and `<it | them>` the first forms for one record.
    **On a specs tree that is no git repository** there is no
    other copy, and the test reads the folder's own `interview/`: stop where it is absent or holds no
    round record. The nothing-to-review stop above then serves only the case it was written for: an
@@ -1114,7 +1114,7 @@ the inventory, the coverage ledger, the parent's defect log and the two files of
 under its finding, every token either check would report, with its `why`, its `certain` and its
 `span`. **One the customer named needs no rewording**: a `span` other than `none`, or a `certain` of
 `false` that *The plugin-free scan*'s rule for its class reads as theirs or as ordinary words, which
-a model's name and a home folder's path never are here. Where any other is there, re-dispatch the agent once, with the same
+a model's name and a home folder's or a code clone's path never are here. Where any other is there, re-dispatch the agent once, with the same
 `model:`, the dispatch above and one line more, `reword: [that file's path, and each such hit's finding,
 token and why]`; take from its reply those three fields of the findings it returns, everything else
 staying as the first reply gave it, and run the check once more. What it still names, the gate
@@ -1616,7 +1616,7 @@ rejection, a drop or a deferral, its line says so in each package:
 row of theirs that a pass of this slice's reconciliation records lists as `recorded for a human` on a
 `- **Not frozen:**` line. It stands there until a later pass over the same review answers it otherwise, or a line of a
 pass over another review names it after `was`: whatever that line gives the row then holds in its place, a freeze, a
-rejection, our refusal (next), or a wait of its own. One that a record on file states by now is not listed. It has no id, and its line says so:
+rejection, our refusal (next), or a wait of its own. One that a live record on file states by now is not listed. It has no id, and its line says so:
 `No id yet — you asked for this on 12 October 2026: "<their words>"`, and, for one that was asked for before,
 `…, and again on 3 November 2026: "<their words>"`. It is
 `/product-workflows:brd-reconcile`, run again on the review of the last such line, that takes it in, turns it down or rejects it, and the
@@ -1624,11 +1624,13 @@ Final report names it with that run.
 
 **One they added and we turned down is told to them once**, under a sub-heading of its own,
 `### 6.<n> Requirements you added that we will not build`, left out where there is none: a `missing` row of theirs
-whose last line, read as the one before reads it, gives it the fate `turned down`, and that neither a row of this slice's inventory nor a record on file states by now. It stands there until a pass of
+whose last line, read as the one before reads it, gives it the fate `turned down`, and that neither a row of this slice's inventory nor a live record on file, one reading neither `withdrawn` nor `superseded`, states by now. It stands there until a pass of
 this slice's reconciliation records is over a review of a package whose prompt lists it there with the same dates and with
 the same reason, or with none where the check below left it out, whatever that review says. One line each, with no id:
 `You asked for this on 12 October 2026: "<their words>" — we will not build it, because <our reason>`, a second asking
-written `…, and again on …` as above. Our reason is all that stands after the quotation mark that closes the rows, a ` — ` in it included, word for word,
+written `…, and again on …` as above. **Where an earlier package on file lists it under *Requirements you added*, we had taken it in, and the line says so**:
+`You asked for this on 12 October 2026: "<their words>". Our package of 3 November 2026 said that we would build it. We have decided since that we will not, because <our reason>`,
+the date that of the latest such package, off its prompt's name. Our reason is all that stands after the quotation mark that closes the rows, a ` — ` in it included, word for word,
 since it was typed for them to read; the reason of any other fate was written for us, is never shown, and a requirement *rejected* is
 not listed. The list closes on one fixed line: *This is our answer to something you asked for, so have your agent show
 it to you as it stands. Nothing is asked of you, and none of these needs a row in your section 4. If you see one
@@ -1692,7 +1694,7 @@ one the citation check would report, its `why` being no class of
 quotation — one with no id, which would then name nothing, with what it asks for in one short clause in its place — and the Final report names it: in this prompt that check reads an id or a file name inside
 the quotation as naming nothing, and stops the run on the file name (*Assemble the bundle* rule 8), in a
 part this run generates, which no operator edit can repair. Any hit in our reason, whatever its `why`, leaves that
-line ending at `we will not build it.`, and the Final report names it with the token, since the operator then gives the reason
+line ending at `we will not build it.`, or, on one we had taken in, at `We have decided since that we will not.`, and the Final report names it with the token, since the operator then gives the reason
 themselves.
 
 **Part 4 — Code baselines and the verification procedure.** One row per repository: the repository,
@@ -1784,9 +1786,16 @@ headed by its round and its position in that round, `<round>/<position>`, and is
 `Round <round>, question <position>` in* the question set's bundled filename (*Assemble the bundle*
 rule 1) *— cite it by that address in your section 7; where this part and that file differ, this
 part governs: a proposed answer the file shows and this part does not put is withdrawn, and each
-question is put as it stands here.*
+question is put as it stands here; one it holds and this part does not put needs no answer.*
 
-**Then the held `[C]`s, under three sub-headings in this order**, each question under them in round
+**A held question about a rejection that has ended is left out**
+(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §9): the requirement is in scope by now, or they
+have asked for it, so nothing is left for them to accept, though no run has written that down yet. The Final report
+names it, with `/product-workflows:brd-interview <BRD-KEY>`, which does. **One that asks about another row too
+is put**, with one line beneath it for each row that is so: *This is no longer about [BR#6]: it is in scope* — or
+*you have asked for it*.
+
+**Then the other held `[C]`s, under three sub-headings in this order**, each question under them in round
 order, then position order, and after them, numbered on, the decisions of ours they rejected and the findings they disputed (both below), where there are any, the `Open assumptions` list, then the escalated findings under a sub-heading of
 their own:
 
@@ -2157,7 +2166,8 @@ ruling does. **An `agent-or-skill` group whose `certain` is `false`** — an
 agent's bare name that may be ordinary words — is a hit of its class only where it names an agent.
 **A `model-id` group whose `certain` is `false`** — a model's name and version in words, `Claude Opus
 4.6` or `Opus 4.6`, which can describe a product of the customer's — goes to the ruling too, whatever its span.
-**So does a `home-path` group**, a home folder on this machine, or one a link of the document points into; and
+**So does a `home-path` group**, a home folder on this machine, or one a link of the document points into, and a
+`clone-path` group, the folder of a code clone (`bundle-packaging.md` §1.2); and
 with one in the report, or a `local-path` group in the customer's own file, the ruling is asked with no option
 recommended (§6.3 there).
 Every group whose `certain` is `true` is read by its span as above. A `§` the scanner leaves
@@ -2248,7 +2258,7 @@ push-target probe finds an `origin` remote to push to; and the operator consents
 Take all three here, in step 1 — the handoff's consent step, which the `specs-git` skill runs, and the gate's tests beside it:
 
 1. **Take the handoff's consent now.** Make the handoff's consent step —
-   `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, which the `specs-git` skill runs —
+   `Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main`, which the `specs-git` skill runs —
    its `handoff prepare` call with `prefix: brd`, the folder the *Resolve inputs and gate the decided BRD* phase
    resolved and the **gated — stopping** class — which runs §4.3's push-target probe and returns, in its `ask`, the
    one line §4.3 puts above the array where one applies — its flag line, or its no-remote line — and the array.
@@ -2631,7 +2641,7 @@ or a copy that failed, among its causes.
    `bundle-packaging.md` §6.3 names, outside
    the customer's naming a grounding block records, and outside a token the scanner reads as
    uncertain in one of the three shapes `bundle-packaging.md` §6.3 gives, wherever it sits, that its line does not use as the
-   family's own, and outside a home folder's path — whose hits are the operator's
+   family's own, and outside a home folder's or a code clone's path — whose hits are the operator's
    to rule on exactly as `bundle-packaging.md` §6.3 disposes of them (*The plugin-free scan*,
    Phase 6) — **save a model id in a document rule 5 copied in from a prerequisite's package**,
    which is no stop: that package is never rewritten (`bundle-packaging.md` §5), so its text
@@ -2955,7 +2965,7 @@ end's fallback can take it as `--declined-from` (`workflows-core:specs-git`) —
 *Assemble the bundle* rule 9 read it. Print that rule's message with this call's folder and `commands`, put its question, and make the
 call again once it is out. **Where `declare` exits other than 0, or the operator stops there**, `handoff-to-main` does not run, since it would hand off the
 package without its bundle: print the first line of its stderr, where it gave one, then record the answer again with the
-other paths alone — `handoff answer` (`Skill(skill: "workflows-core:specs-git", args: "handoff")`), the
+other paths alone — `handoff answer` (`Skill(skill: "workflows-core:specs-git", args: "")` for `handoff`), the
 same option, without `--later` — and, on the first choice, with this run's own fixed reason,
 `--not-run='the files of the bundle could not be listed, so the package was not handed off without
 them'`: that call prints §4.1's *Gate failed* line, reporting the phase as not handed off, as §2.8 there
@@ -2967,7 +2977,7 @@ declared path and executes the handoff, does not run then.
 through the same skill, the same option, without `--later`, one `--path=` for each path of
 `deliverable_paths` and `--paths-from=` that file — so that a decline's line and record, and the line
 the end prints for a handoff a stop overtakes, name the whole declared set. On the first choice, then
-execute `handoff-to-main` on that answer — the contract `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` states (§2), run by
+execute `handoff-to-main` on that answer — the contract `Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff handoff-to-main` states (§2), run by
 `handoff act` through the `specs-git` skill — with those inputs. It reads the `remote` value Phase
 7's probe recorded, which §2.1 has the entry point carry rather than probe a second time. Where it
 returns the question before its move, present it: on *Still in progress* the run waits on that
@@ -3165,7 +3175,7 @@ operator's own ruling on what the scan reported as the customer's words. The one
    notice).
 4. **Write the resume pointer** — not on a run that took *Ending early*'s refusal tail, which writes none. Invoke `Skill(skill: "workflows-core:reference", args: "session-hygiene resume-pointer")` and, per its §1, write this run's resume pointer, `<BRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, now — after the cost entry, before the commit
    step below. Redact per §1. Silent.
-5. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages ONLY the §2.1 bounded artifact paths inside
+5. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git commit-artifacts` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages ONLY the §2.1 bounded artifact paths inside
    `$SPECS_PATH`, commits `<BRD-KEY> Add dev-workflows session artifacts (/brd-package)` with no
    `Co-Authored-By` trailer, and pushes the branch the handoff phase created per §4 step 5. NEVER touches a code
    repo, a docs repo, or the current working directory, where it is not the specs repository; NEVER force-pushes; NEVER fails the
@@ -3196,8 +3206,8 @@ the strategic ones and those put with a proposal, open
 withdrawn, by its question's `<round>/<position>`, with the decision it follows and why — the
 status that decision reads, the `Reopened` paragraph another BRD's decision carries, why it could
 not be read, or the withdrawal line — and, on a strategic
-question, that its planned answer stood in — plugin-internal; every requirement part 6 names as waiting
-for our answer, with the record that asks for it: `/product-workflows:brd-interview` puts it to the team, or, where a round answered it `build it` and its row does not read `covered-here` yet, the next run of that command sets the row, named here — plugin-internal; every requirement part 6 says we will still not build, with our `[VD#n]`; every requirement they added, by its `[CD#n]`; every one part 6 lists with no id yet, by their words, with the run that puts it to you again, `'/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in this folder>'`; every one of theirs part 6 tells them we will not build, by their words, with our reason, and, for one whose reason is wrong, that `'/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in this folder>'` asks for it again, until their review of a package that tells it is taken in; every requirement part 6, and every decision and finding part 7, rendered without the customer's quotation, by its id, with the token that kept it out — plugin-internal
+question, that its planned answer stood in — plugin-internal; every held question about a rejection that part 7 left out as ended, with the run that writes it down; every requirement part 6 names as waiting
+for our answer, with the record that asks for it: `/product-workflows:brd-interview` puts it to the team, or, where a round answered it `build it` and its row does not read `covered-here` yet, the next run of that command sets the row, named here — plugin-internal; every requirement part 6 says we will still not build, with our `[VD#n]`; every requirement they added, by its `[CD#n]`, with the run that turns it down where we will not build it after all, written as Phase 0 step 8a of `commands/brd-reconcile.md` writes its line, with the review's path, its flags (`--free-text` where that pass's `- **Mode:**` line reads `free-text`) and the number filled in: `'/product-workflows:brd-reconcile <BRD-KEY> @<the review whose pass froze it> --turn-down CD#<n>'`; every one part 6 lists with no id yet, by their words, with the run that puts it to you again, `'/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in this folder>'`; every one of theirs part 6 tells them we will not build, by their words, with our reason, and, for one whose reason is wrong, that `'/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in this folder>'` asks for it again, until their review of a package that tells it is taken in; every requirement part 6, and every decision and finding part 7, rendered without the customer's quotation, by its id, with the token that kept it out — plugin-internal
 too; where Phase 0 step 7a's *Ship anyway*
 was taken, `Shipped unanswered: <each>`, naming each as that step printed it — plugin-internal, and in no customer artifact; every `[V]` Phase 0 step 7 admitted
 as deferred only on questions held for the customer, by its round and position, with each question

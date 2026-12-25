@@ -72,7 +72,7 @@ Return `status: BLOCKED` with the specific gap when the handoff file is missing/
 
 Apply the no-hard-wrap prose convention in `workflows-core:prose-formatting` to every prose field (Goal, Business value, narrative bullets) below.
 
-For each new Epic, create `EPIC-<key>-<eslug>/` under the handoff `prd_dir` and emit `epic.md` inside it, carrying `kind: epic` and `key:` frontmatter (`workflows-core:addressing` §4), and `target:` where the handoff carries `components`. The `## Contract` section below is written only where *Components and contracts* says so, and omitted otherwise:
+For each new Epic, create `EPIC-<key>-<eslug>/` under the handoff `prd_dir` — `<eslug>` its title in lowercase: the letters and digits of any script with the accents and vowel signs on them, each run of anything else one `-`, none at either end, at most 80 bytes, and `epic` where nothing is left (`workflows-core:addressing` §2, *The slug*) — and emit `epic.md` inside it, carrying `kind: epic` and `key:` frontmatter (`workflows-core:addressing` §4), and `target:` where the handoff carries `components`. The `## Contract` section below is written only where *Components and contracts* says so, and omitted otherwise:
 
 ```markdown
 ---

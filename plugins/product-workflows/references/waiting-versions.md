@@ -10,7 +10,7 @@ These shared references load by part — `escalation-rules`, `finding-triage`, `
 
 ## 1. Ask `origin`, right before the run's branch check
 
-`Skill(skill: "workflows-core:specs-git", args: "ask-origin")` with the `--prefix`es your command's line below gives, printing every line of its `print` (`workflows-core:addressing` §3, *A scan for an open branch asks first*). Keep its `gone`. **It stands before the branch check because a gate that comes after it asks no more**, while this call made after a gate would ask `origin` a second time. It is made once a run: a later step that needs one of these prefixes takes this call's `gone`.
+`Skill(skill: "workflows-core:specs-git", args: "")` for `ask-origin` with the `--prefix`es your command's line below gives, printing every line of its `print` (`workflows-core:addressing` §3, *A scan for an open branch asks first*). Keep its `gone`. **It stands before the branch check because a gate that comes after it asks no more**, while this call made after a gate would ask `origin` a second time. It is made once a run: a later step that needs one of these prefixes takes this call's `gone`.
 
 ## 2. Look, once the branch check has passed
 

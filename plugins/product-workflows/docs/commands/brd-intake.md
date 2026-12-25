@@ -107,7 +107,7 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   requirement at all leaves the ledger as it was.
 - **Your answer about what the document links.** Phase 1 walks every link first, read-only, and shows
   you what it found. Where the text holds a path of the machine it was converted on — your home folder with your login
-  name in it, a `file:` address, a picture linked by its full path — it asks first whether to stop and convert again
+  name in it, a `file:` address, a link to a full path that can be a folder of a machine, whether or not it still opens a file — it asks first whether to stop and convert again
   (`BRD_INTAKE_MACHINE_PATHS`), since the document is never edited afterwards and your customer receives it as it is. A path your customer's own document holds, a link to a share of theirs for example, is still there after a new conversion: go on with it.
   It recommends converting only where every such link still leads to a file on your machine, which shows that the path is yours.
   A `/home/app` in a sentence about your customer's servers is not taken for one. Where anything lies outside the document's own folder it asks whether to capture
@@ -236,7 +236,7 @@ literal `|` is written `\|` and a line break `<br>`, and the requirement text is
 two are decoded, which every reader does before it shows, hands over or compares a cell.
 
 Behind Phase 7's consent choice, these are committed, pushed, and a pull request opened against the
-specs repo's default branch under a new `brd/<BRD-KEY>-<slug>` branch prefix. Declining leaves them
+specs repo's default branch under a new `brd/<BRD-KEY>-<slug>` branch prefix (the slug in ASCII, `ö` as `o`). Declining leaves them
 for you to land, and that option says the next phase will stop until they are on main: it is each
 slice's `/brd-reconcile`, which waits at its gate on the defect log.
 After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has

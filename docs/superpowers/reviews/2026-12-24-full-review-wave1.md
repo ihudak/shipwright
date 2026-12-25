@@ -4,7 +4,7 @@
 
 **How to read a line.** The id, the severity, what is wrong, and what became of it. The severity is the one an independent check left; where that check moved it, the first one stands in brackets. A second reader checked every BLOCKER and MAJOR and many of the rest. None was refuted; 14 findings changed their severity, and many a proposed fix was replaced. How the fixes were checked is in `docs/superpowers/verification/2026-12-24-full-review-wave1.md` and, for `security-workflows` and `guideline-reviewers`, in `2026-12-24-full-review-scan-and-guidelines.md` beside it.
 
-**Where the 392 stand:** 389 fixed, 2 left as their lines say (P6-8, S1-11), 1 in `docs/superpowers/to-fix.md` (P3-6). By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
+**Where the 392 stand:** 390 fixed, 2 left as their lines say (P6-8, S1-11). By severity: 4 BLOCKER, 104 MAJOR, 225 MINOR, 59 NIT.
 
 When a finding that waits is fixed, change its line here in the same commit.
 
@@ -94,7 +94,7 @@ Put to the maintainer on 2026-12-24, who answered yes to every question and to b
 - **P3-3** MINOR — No step creates `grounding/`, so the first append of every first run fails. *Fixed: `product-workflows` 3.109.0.*
 - **P3-4** MINOR — The verifier is not told that an untracked file is no mismatch, and a mismatch stops the run. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
 - **P3-5** MINOR — A staged edit that keeps the line count passes the baseline gate as clean. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
-- **P3-6** MINOR — The resume pointer settles a `/prd-ground` item by a heading `baselines.md` never has. *In `to-fix.md`: PRD-GROUND-SETTLES-NOTHING.*
+- **P3-6** MINOR — The resume pointer settles a `/prd-ground` item by a heading `baselines.md` never has. *Fixed: the pointer reads the entry's `- date:` line.*
 - **P3-7** MINOR — The run's heading in `design-grounding.md` has no stated level or form, and lineage recognises only one. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
 - **P3-8** MINOR — The `Run folder kept:` line names the command without the run's flags, so resuming as told changes the run. *Fixed: `product-workflows` 3.109.0, `workflows-core` 1.136.0.*
 - **P3-9** MINOR — On a specs tree that is no git repository the report says `Lineage: current` though nothing was checked. *Fixed: `product-workflows` 3.109.0.*

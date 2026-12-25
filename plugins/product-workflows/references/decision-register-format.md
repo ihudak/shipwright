@@ -217,6 +217,12 @@ read their answer, or as a second bite at something they thought was closed. `wi
 status that stops the asking without falsifying the record: the request is still there, still
 identified, still carrying the reason it was withdrawn, and it is no longer requested of anybody.
 
+**One `[CD#n]` takes it by our own decision: a requirement the customer added, that we took in and turned down
+later.** Its closing paragraph reads `Withdrawn <YYYYMMDD>: we turned this requirement down after taking it in.`,
+their words above it untouched, and `commands/brd-reconcile.md` alone writes it (*Freeze the customer decisions*, step 3). The reason
+stands on the pass's `- **Not frozen:**` line, from which the package tells it. The
+withdrawal is no answer of theirs: the next package tells them of it, and a later word of theirs on it is asked about again.
+
 `superseded` and `withdrawn` are terminal. `decided` is not: §4 is the one route out of it.
 
 ## 4. Reopening is explicit
@@ -930,6 +936,24 @@ Requirement 4.3 (`source/acme-export-brd.md › § 4.3`) says the monthly export
   stands on*). The
   last line being the question's state, the question is held for the customer again, and its round
   open again, whatever the round's last `Status:` line says (below).
+- **A held question about a rejection ends once nothing is left to accept.** It asks the customer
+  whether they accept that a requirement is not built, and it has **ended** where all of this holds:
+  its last state is *held for the customer*; its entry carries a `- **Rejected row:**` line, or, written
+  before 3.7.0, is the one held entry whose question asks about the row's rejection; it carries no
+  `- **Re-puts:**` line; it asks about no requirement but such rows, by its heading in the round record
+  and that of each question merged into it, each of which names one; and each of those rows reads `covered-here` in the slice's
+  ledger, or their latest word on it, read as `commands/brd-package.md`'s part 6 reads it, asks for it.
+  Whoever decided first, and whether they ever answer, makes no difference. Then it is put to nobody
+  again: `commands/brd-reconcile.md` (the last step of *Resolve the defects the review settled*) and
+  `commands/brd-interview.md` (*Resolve the round*) append its state, in the round record and the
+  question set alike, and `commands/brd-package.md`'s part 7 leaves it out where neither has yet. The
+  state is `- **State:** answered by the customer — [CD#9], which asks for [BR#6]; its rejection is asked about no more`,
+  naming the latest such record and each row it asks about, or, where a row reads `covered-here` and no word of theirs asks for it,
+  `- **State:** dropped — [BR#6] is in scope; its rejection is asked about no more`. **A requirement
+  defect it carries that is still `open` counts as not asked from then on** (`commands/brd-interview.md`,
+  *Round 1 is generated from the grounding*), since the question that named it is gone: it is asked as a
+  live row's once the row is one. An `open` record frozen against it stays as it reads, and the final report of the
+  run that ends the question names it, since nothing asks for its reason any longer.
 - **`- **Findings:**`** stands on every `[V]` and `[C]` of the round record, beneath its text —
   or beneath the state of the re-tag or rewrite that made it one: the
   findings the question itself carries, each with the verdict it had when the line was written, or

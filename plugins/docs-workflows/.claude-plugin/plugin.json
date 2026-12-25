@@ -1,6 +1,6 @@
 {
   "name": "docs-workflows",
-  "version": "1.68.0",
+  "version": "1.68.1",
   "description": "Commands for a product's documentation and release notes. /docs-init scaffolds a docs repository: MkDocs, public and internal builds, Vale, CI and a profile. /docs-brand applies the product's logo and colours, contrast-checked. /docs-serve runs the site's dev server. /docs-audit turns code and specs into a coverage grid and a backlog of missing pages; /docs-capture records a process in session or from a folder, /docs-write drafts a unit's page from its evidence or capture, and /docs-verify checks it by a code read or a walk, each committing on a branch. /docs-drift lists finished pages whose sources changed, and one you mark stale is checked or assembled again. /document edits Markdown or Antora pages, or documents a PRD folder's code changes behind an Opus review. /docs-profile refreshes the profile; /release-notes drafts a release note. Depends on workflows-core and prose-style.",
   "author": {
     "name": "Ivan Gudak",
