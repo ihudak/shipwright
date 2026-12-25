@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.176.0] — 2026-12-25
+
+**A command that a run gives you to copy now stands on a line of its own.** Until now it stood inside a sentence, with a comma, a bracket or more words behind it, and a comma copied along names another branch or file. Now the sentences come first and say what each command is for (*the command beneath*, *the first command beneath*), and the commands follow, one on each line, in that order. This holds for the lines about your specs repository that all commands share: the notices and the last line of a run, the stops before a run reads a document, the lines after a handoff, and what a run says where it does not find a folder. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, whole commands were not.
+
+### Changed
+
+- **The commands themselves are the same**, with two exceptions:
+  - where you have set no initials, the notice gives a whole command to set them, which you complete;
+  - where a second folder of the repository has the refused branch checked out, `git reset --keep` is a command to copy too.
+- Behind the command that deletes a merged branch, the one that removes the record of a refused push has a sentence now that says what it is for.
+- In a notice and in a stop, `Fix:` stands alone on its line, and the first command beneath it.
+- **Where a pull can write over a file that git ignores, the line says so before it names the pull**, no longer behind it, so that you can run the commands from top to bottom.
+- Where a branch was deleted on the server and yours holds more, the line has you look at the difference first.
+- After a push that failed, `In that commit:` stands above the files the commit holds, so that no file name reads as a part of the command above it.
+
 ## [1.175.0] — 2026-12-25
 
 **On a Mac, a document whose name or folder holds an accent is handed off.** This is about names such as `Übersicht.png` or a folder `PRD-ACME-1-zahlungsauslösung`. The Finder can save the accent as a sign of its own, and git then knows the file by another spelling. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run on a Linux disk that takes both spellings for one file, as a Mac's does, with a git that behaves as the source code of git for macOS says; not on a Mac, and no whole command was run. On Linux such names were right already.

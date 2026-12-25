@@ -219,8 +219,8 @@
     "id": "lines_l_checked_out_remedy",
     "group": "lines",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                v[\"<path>\"] = lines.shell_path(refused[\"path\"])",
-    "new": "                v[\"<path>\"] = refused[\"path\"]",
+    "old": "remedy, v[\"<path>\"] = \"remedy.checked-out\", lines.shell_path(refused[\"path\"])",
+    "new": "remedy, v[\"<path>\"] = \"remedy.checked-out\", refused[\"path\"]",
     "fails": "l_checked_out_remedy:"
   },
   {
@@ -987,8 +987,8 @@
     "id": "end_refused_name_taken",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            v[\"<YYYY-MM-DD>\"] = _free_day(f.get(\"specs\"), \"session-files-\")",
-    "new": "            v[\"<YYYY-MM-DD>\"] = _today()",
+    "old": "v[\"<YYYY-MM-DD>\"] = _free_day(f.get(\"specs\"), \"session-files-\")",
+    "new": "v[\"<YYYY-MM-DD>\"] = _today()",
     "fails": "e_refused_name: session-files-<date> taken, the remedy names session-files-<date>-2"
   },
   {
@@ -1003,16 +1003,16 @@
     "id": "end_refused_chain_unguarded",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed, and holds every commit <branch> has by then: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git",
-    "new": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed, and holds every commit <branch> has by then: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git",
+    "old": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
+    "new": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
     "fails": "e_refused_chain: a push origin refuses stops the line before its reset"
   },
   {
     "id": "end_refused_elsewhere_ignored",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            if elsewhere is not None:",
-    "new": "            if False:",
+    "old": "    elsewhere = _refused_elsewhere(f.get(\"specs\"), f.get(\"branch\"))",
+    "new": "    elsewhere = None",
     "fails": "e_refused_elsewhere: another worktree has the branch"
   },
   {
@@ -1027,8 +1027,8 @@
     "id": "end_refused_elsewhere_unguarded",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "    \"remedy.refused.elsewhere\": \"{ test \\\"$(git -C <path> branch --show-current)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, its merge-base call and then, only where that exits 0, git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \\\"<SPECS_PATH>\\\" worktree list names, or, where none has, git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it\",",
-    "new": "    \"remedy.refused.elsewhere\": \"git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, its merge-base call and then, only where that exits 0, git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \\\"<SPECS_PATH>\\\" worktree list names, or, where none has, git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it\",",
+    "old": "    \"remedy.refused.elsewhere\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own; where <path> has moved to another branch, run the line's merge-base call, and only where that exits 0 look with the second command beneath which worktree has <branch> checked out now, and run the third command beneath in it, or, where none has, run the fourth command beneath; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the fifth command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && { test \\\"$(git -C <path> branch --show-current)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" worktree list\\ngit reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
+    "new": "    \"remedy.refused.elsewhere\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own; where <path> has moved to another branch, run the line's merge-base call, and only where that exits 0 look with the second command beneath which worktree has <branch> checked out now, and run the third command beneath in it, or, where none has, run the fourth command beneath; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the fifth command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C <path> reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" worktree list\\ngit reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
     "fails": "e_refused_elsewhere_moved: the worktree it names on another branch now"
   },
   {
@@ -1971,8 +1971,8 @@
     "id": "bcheck_bc_ignored_stop",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    words, first = _bc_warn(ctx, _bc_writes(ctx, builds and not unrelated, base), [ctx.ref] + (",
-    "new": "    words, first = (lambda *_: (\"\", []))(ctx, _bc_writes(ctx, builds and not unrelated, base), [ctx.ref] + (",
+    "old": "    words = _bc_warn(ctx, _bc_writes(ctx, builds and not unrelated, base), [ctx.ref] + (",
+    "new": "    words = (lambda *_: \"\")(ctx, _bc_writes(ctx, builds and not unrelated, base), [ctx.ref] + (",
     "fails": "bc_ignored_stop:"
   },
   {
@@ -2083,8 +2083,8 @@
     "id": "bcheck_bc_state_remedy",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            first + hcmds + cmds, finding)",
-    "new": "            first + hcmds + cmds, finding + \" — \" + body)",
+    "old": "    return said, lines.parted(said)[1], finding",
+    "new": "    return said, lines.parted(said)[1], finding + \" — \" + body",
     "fails": "bc_behind_builds_name:"
   },
   {
@@ -2219,8 +2219,8 @@
     "id": "rom_stop_rom_stop_bprime_no_fork_point_complete",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    cmds = ([lift.text] if lift else []) + [sw.text] + [text for _, text in reads]",
-    "new": "    cmds = ([lift.text] if lift else []) + [sw.text]",
+    "old": "        return _held_lines(ctx, held) + [_Line(text, ctx.lines.parted(text)[1], tids)]",
+    "new": "        return _held_lines(ctx, held) + [_Line(text, ctx.lines.parted(text)[1][:-1], tids)]",
     "fails": "rom_stop_bprime_no_fork_point_complete:"
   },
   {
@@ -2299,8 +2299,8 @@
     "id": "bcheck_bc_switch_held",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return (finding + \" — \" + opening + (words + \"; then \" if words else \"\") + (hw + \"; then \" if hw else \"\") + body,",
-    "new": "    return (finding + \" — \" + opening + (words + \"; then \" if words else \"\") + body,",
+    "old": "lines.joined(words, _bc_held(ctx, held), body, sep=\"; then \")",
+    "new": "lines.joined(words, body, sep=\"; then \")",
     "fails": "bc_switch_held:"
   },
   {
@@ -2387,8 +2387,8 @@
     "id": "bcheck_bc_switch_ignored_midrun",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            return _bc_switch_ignored(ctx, branch, words, cmds, _others_open(ctx))",
-    "new": "            return _bc_switch_ignored(ctx, branch, words, cmds, [])",
+    "old": "            return _bc_switch_ignored(ctx, branch, words, _others_open(ctx))",
+    "new": "            return _bc_switch_ignored(ctx, branch, words, [])",
     "fails": "bc_switch_ignored_midrun:"
   },
   {
@@ -2611,8 +2611,8 @@
     "id": "hact_hact_paste_quoting_unreachable",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return [\"; \" + _render(ctx, \"rom.stop.default-copy\", {\"<path>\": p}) for p in copies]",
-    "new": "    return [\"; \" + ctx.lines.fill(\"rom.stop.default-copy\", dict(ctx.values, **{\"<path>\": p, \"<SPECS_PATH>\": ctx.root})) for p in copies]",
+    "old": "    return [ctx.lines.joined(\"; \", _render(ctx, \"rom.stop.default-copy\", {\"<path>\": p})) for p in copies]",
+    "new": "    return [ctx.lines.joined(\"; \", ctx.lines.fill(\"rom.stop.default-copy\", dict(ctx.values, **{\"<path>\": p, \"<SPECS_PATH>\": ctx.root, \"<blob>\": _copy_blob(ctx, p)}))) for p in copies]",
     "fails": "hact_paste_quoting_unreachable:"
   },
   {
@@ -2675,8 +2675,8 @@
     "id": "hpr_hpr_nopr_probe_fails",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return _hr_out(row=\"nothing\", print=notes + [_ha_with(recorded, [clause])])",
-    "new": "        return _hr_out(row=\"nothing\", print=notes + [_ha_with(recorded, [clause])] + not_opened(reason)[\"print\"][-5:])",
+    "old": "        return _hr_out(row=\"nothing\", print=notes + [lines.joined(recorded, clause, stop=True)])",
+    "new": "        return _hr_out(row=\"nothing\", print=notes + [lines.joined(recorded, clause, stop=True)] + not_opened(reason)[\"print\"][-5:])",
     "fails": "hpr_nopr_probe_fails:"
   },
   {
@@ -3195,8 +3195,8 @@
     "id": "bcheck_bc_ignored_switch",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        words, cmds = _bc_warn(ctx, brings, [target] * bool(target) + [ctx.theirs] * (ctx.lags == \"behind\"))",
-    "new": "        words, cmds = _bc_warn(ctx, [], [])",
+    "old": "        words = _bc_warn(ctx, brings, [target] * bool(target) + [ctx.theirs] * (ctx.lags == \"behind\"))",
+    "new": "        words = _bc_warn(ctx, [], [])",
     "fails": "bc_ignored_switch:"
   },
   {
@@ -3547,8 +3547,8 @@
     "id": "bcheck_bc_switch_held_unrelated",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        opening, body, cmds, _sw, held = _unrelated(ctx, \"bc.unrelated.switch\", [(\"<the read>\", read)],",
-    "new": "        opening, body, cmds, _sw, _held = _unrelated(ctx, \"bc.unrelated.switch\", [(\"<the read>\", read)],",
+    "old": "        opening, body, _sw, held = _unrelated(ctx, \"bc.unrelated.switch\", [(\"<the read>\", read)],",
+    "new": "        opening, body, _sw, _held = _unrelated(ctx, \"bc.unrelated.switch\", [(\"<the read>\", read)],",
     "fails": "bc_switch_held_unrelated:"
   },
   {
@@ -3563,8 +3563,8 @@
     "id": "rom_stop_rom_stop_switch_held_bprime_unrelated",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return _held_lines(ctx, held) + [_Line(opening + \" \" + body, cmds, tids)]",
-    "new": "        return [_Line(opening + \" \" + body, cmds, tids)]",
+    "old": "        return _held_lines(ctx, held) + [_Line(text, ctx.lines.parted(text)[1], tids)]",
+    "new": "        return [_Line(text, ctx.lines.parted(text)[1], tids)]",
     "fails": "rom_stop_switch_held_bprime_unrelated:"
   },
   {
@@ -5579,8 +5579,8 @@
     "id": "t_fix_held_dropped",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            held = _load_module(\"specs_git_handoff\").held_by(sb, specs, default)",
-    "new": "            held = None",
+    "old": "        held = _load_module(\"specs_git_handoff\").held_by(sb, specs, default)",
+    "new": "        held = None",
     "fails": "t_fix_held: gone False"
   },
   {
@@ -5763,8 +5763,8 @@
     "id": "bcheck_bc_switch_apart_lift",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                   remedy=([lift.text] if lift else []) + cmds + [merge],",
-    "new": "                   remedy=cmds + [merge],",
+    "old": "why, \"<the merge>\": lines.AsIs(merge), \"<the lift>\": lines.AsIs(lift.text) if lift else None,",
+    "new": "why, \"<the merge>\": lines.AsIs(merge), \"<the lift>\": None,",
     "fails": "bc_switch_apart: apart-sb:"
   },
   {
@@ -5843,8 +5843,8 @@
     "id": "bcheck_bc_switch_between_words",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "\"<the copies>\": lines.AsIs(words) if words else None})) + \" \" + rerun",
-    "new": "\"<the copies>\": None})) + \" \" + rerun",
+    "old": "\"<the copies>\": lines.AsIs(words) if words else None})), \" \", rerun)",
+    "new": "\"<the copies>\": None})), \" \", rerun)",
     "fails": "bc_switch_between: an ignored copy"
   },
   {
@@ -6155,8 +6155,8 @@
     "id": "e_beside_refused_said",
     "group": "midrun",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                                          1 if refused else 0)})",
-    "new": "                                          0)})",
+    "old": "alt: 1 if refused else 0})",
+    "new": "alt: 0})",
     "fails": "e_beside_no_push: a refusal"
   },
   {
@@ -7795,24 +7795,24 @@
     "id": "end_refused_since",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "    \"row.push-refused\": \"Specs repo: committed <sha7> (<N> files) on <branch> — push REFUSED by origin (<the reason in parentheses>): a rule there takes no push of <branch>, so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed, and holds every commit <branch> has by then: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, rm \\\"<record>\\\"\",",
-    "new": "    \"row.push-refused\": \"Specs repo: committed <sha7> (<N> files) on <branch> — push REFUSED by origin (<the reason in parentheses>): a rule there takes no push of <branch>, so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed, and holds every commit <branch> has by then: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, rm \\\"<record>\\\"\",",
+    "old": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
+    "new": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
     "fails": "e_refused_since: what follows the push"
   },
   {
     "id": "start_minus_d_later",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "    \"pre.b2-squash\": \"Specs preflight: <branch> is merged into <default> by a rebase or a squash, which git branch -d cannot see — delete it with test \\\"$(git -C \\\"<SPECS_PATH>\\\" rev-parse refs/heads/<branch>)\\\" = <tip> && git -C \\\"<SPECS_PATH>\\\" branch -D <branch>, which deletes nothing once <branch> has moved\",",
-    "new": "    \"pre.b2-squash\": \"Specs preflight: <branch> is merged into <default> by a rebase or a squash, which git branch -d cannot see — delete it with true && git -C \\\"<SPECS_PATH>\\\" branch -D <branch>, which deletes nothing once <branch> has moved\",",
+    "old": "    \"pre.b2-squash\": \"Specs preflight: <branch> is merged into <default> by a rebase or a squash, which git branch -d cannot see — delete it with the first command beneath, which deletes nothing once <branch> has moved[, then remove the record of origin's refusal of its pushes with the second command beneath]\\ntest \\\"$(git -C \\\"<SPECS_PATH>\\\" rev-parse refs/heads/<branch>)\\\" = <tip> && git -C \\\"<SPECS_PATH>\\\" branch -D <branch>\\nrm -f \\\"<record>\\\"\",",
+    "new": "    \"pre.b2-squash\": \"Specs preflight: <branch> is merged into <default> by a rebase or a squash, which git branch -d cannot see — delete it with the first command beneath, which deletes nothing once <branch> has moved[, then remove the record of origin's refusal of its pushes with the second command beneath]\\ntrue && git -C \\\"<SPECS_PATH>\\\" branch -D <branch>\\nrm -f \\\"<record>\\\"\",",
     "fails": "t_minus_d_later: a branch"
   },
   {
     "id": "rom_copy_changed_since",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "    \"rom.untracked\": \"Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git can refuse a switch or a merge onto a branch that holds <path> while it stands. Before one, <remove it (git -C \\\"<SPECS_PATH>\\\" cat-file blob <blob>|cmp -s - \\\"<SPECS_PATH>\\\"/'<path>' && rm -- \\\"<SPECS_PATH>\\\"/'<path>'), which loses nothing, or commit it | commit it> (git -C \\\"<SPECS_PATH>\\\" add -f -- ':(literal)<path>', then git -C \\\"<SPECS_PATH>\\\" commit -m 'Add <path>' -- ':(literal)<path>').\",",
-    "new": "    \"rom.untracked\": \"Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git can refuse a switch or a merge onto a branch that holds <path> while it stands. Before one, <remove it (true '<path>' && rm -- \\\"<SPECS_PATH>\\\"/'<path>'), which loses nothing, or commit it | commit it> (git -C \\\"<SPECS_PATH>\\\" add -f -- ':(literal)<path>', then git -C \\\"<SPECS_PATH>\\\" commit -m 'Add <path>' -- ':(literal)<path>').\",",
+    "old": "    \"rom.untracked\": \"Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git can refuse a switch or a merge onto a branch that holds <path> while it stands. Before one, <remove it with the first command beneath, which loses nothing, or commit it with the second and third commands beneath | commit it with the second and third commands beneath>.\\ngit -C \\\"<SPECS_PATH>\\\" cat-file blob <blob>|cmp -s - \\\"<SPECS_PATH>\\\"/'<path>' && rm -- \\\"<SPECS_PATH>\\\"/'<path>'\\ngit -C \\\"<SPECS_PATH>\\\" add -f -- ':(literal)<path>'\\ngit -C \\\"<SPECS_PATH>\\\" commit -m 'Add <path>' -- ':(literal)<path>'\",",
+    "new": "    \"rom.untracked\": \"Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git can refuse a switch or a merge onto a branch that holds <path> while it stands. Before one, <remove it with the first command beneath, which loses nothing, or commit it with the second and third commands beneath | commit it with the second and third commands beneath>.\\ntrue '<path>' && rm -- \\\"<SPECS_PATH>\\\"/'<path>'\\ngit -C \\\"<SPECS_PATH>\\\" add -f -- ':(literal)<path>'\\ngit -C \\\"<SPECS_PATH>\\\" commit -m 'Add <path>' -- ':(literal)<path>'\",",
     "fails": "rom_a_copy_changed_since: the rm, run once"
   },
   {
@@ -9030,5 +9030,101 @@
     "old": "    head = sb.git(folder, \"cat-file\", \"blob\", \"HEAD:./\" + name, check=False)",
     "new": "    head = sb.git(folder, \"cat-file\", \"blob\", \"HEAD:\" + os.path.relpath(target, os.path.realpath(sb.text(sb.git(folder, \"rev-parse\", \"--show-toplevel\")))), check=False)",
     "fails": "redact-url: --undo by another spelling"
+  },
+  {
+    "id": "lines_order_kept",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "for i in sorted(at, key=at.get) for c in held[i]]",
+    "new": "for i in sorted(at) for c in held[i]]",
+    "fails": "l_joined: fill"
+  },
+  {
+    "id": "lines_words_not_counted",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    text = _marked(text, len(commands), len(held))",
+    "new": "    text = _marked(text, len(commands), 0)",
+    "fails": "l_joined:"
+  },
+  {
+    "id": "lines_unnamed_lost",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    return text + \"\".join(\"\\0x%d:\\0\" % (base + n - 1) for n in range(1, count + 1) if n not in seen)",
+    "new": "    return text",
+    "fails": "l_joined:"
+  },
+  {
+    "id": "lines_segment_without_command",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "        return all(self.values.get(p) is not None for text in [inner] + named_here for p in _placeholders(text))",
+    "new": "        return all(self.values.get(p) is not None for text in [inner] for p in _placeholders(text))",
+    "fails": "l_joined: fill"
+  },
+  {
+    "id": "lines_stop_behind",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    if stop and len(texts) > 1 and texts[0].endswith(\".\"):",
+    "new": "    if False:",
+    "fails": "l_joined:"
+  },
+  {
+    "id": "lines_label_with_command",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    if not rows or COMMAND.match(rows[0]):",
+    "new": "    if not rows:",
+    "fails": "l_part:"
+  },
+  {
+    "id": "lines_break_as_blank",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    return _collapse(BREAK.join([parted(text)[0]] + parted(text)[1]))",
+    "new": "    return _collapse(\" \".join([parted(text)[0]] + parted(text)[1]))",
+    "fails": "l_ph_pins: every PH_T template"
+  },
+  {
+    "id": "lines_words_behind_command",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    \"row.pushed-session\": \"Specs repo: committed <sha7> (<N> files) on session/<identity> — pushed; <F> session file(s) not on <default> yet: merge its pull request, or open one with the command beneath\\ngh pr create --head session/<identity> --base <default>\",",
+    "new": "    \"row.pushed-session\": \"Specs repo: committed <sha7> (<N> files) on session/<identity> — pushed; <F> session file(s) not on <default> yet: merge its pull request, or open one with the command beneath\\ngh pr create --head session/<identity> --base <default>, or do neither\",",
+    "fails": "l_layout: a template"
+  },
+  {
+    "id": "lines_command_in_sentence",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    \"hand.nogh.no-default\": \"Origin held no <default> when this run probed it: where it still holds none, run the command beneath first.\\ngit -C \\\"<SPECS_PATH>\\\" push -u origin refs/heads/<default>\",",
+    "new": "    \"hand.nogh.no-default\": \"Origin held no <default> when this run probed it: where it still holds none, first run git -C \\\"<SPECS_PATH>\\\" push -u origin refs/heads/<default>\",",
+    "fails": "l_layout: a template"
+  },
+  {
+    "id": "gate_layout_of_a_scenario",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return _Line(text, ctx.lines.parted(text)[1], (tid,) + tuple(quotes))",
+    "new": "    return _Line(text.replace(\"\\n\", \" — \"), [], (tid,) + tuple(quotes))",
+    "fails": "layout:"
+  },
+  {
+    "id": "end_what_comes_first_last",
+    "group": "replay",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "v[\"<what comes first>\"] = lines.fill(\"app.rejected.meets\"",
+    "new": "v[\"<what comes after>\"] = lines.fill(\"app.rejected.meets\"",
+    "fails": "r_rejected_meets:"
+  },
+  {
+    "id": "hand_in_commit_dropped",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    out = [lines.PH_T[\"hand.in-commit\"]] if paths and lines.parted(line)[1] else []",
+    "new": "    out = []",
+    "fails": "hact_push_rejected: origin holds"
   }
 ]
