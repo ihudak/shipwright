@@ -248,6 +248,11 @@ def _items(kind, text):
     return {k: v for k, v in out.items() if v != ""}, alts, {k for k, n in met.items() if quiet_rx and len(n) == len(quiet_rx)}
 
 
+def _in_order(keys):
+    """The keys as a person counts them: [CD#9] before [CD#10], which text sorts the other way round."""
+    return sorted(keys, key=lambda k: ([int(t[:999]) if n % 2 else t for n, t in enumerate(re.split("([0-9]+)", k))], k))
+
+
 def _text_of(value):
     """An item's own text, of a value items() gives."""
     return value.split("\0", 1)[0]
@@ -287,7 +292,7 @@ def compare(kind, old_text, new_text, altitude=None, skip=frozenset()):
         if any(new.get("/".join(parts[:i])) == WITHDRAWN for i in range(1, len(parts))):
             continue  # nested under an item withdrawn in the new copy: reported once, at its parent
         withdrawn.append(key)
-    return {"added": sorted(added), "changed": sorted(changed), "withdrawn": sorted(withdrawn)}
+    return {"added": _in_order(added), "changed": _in_order(changed), "withdrawn": _in_order(withdrawn)}
 
 
 def version_of(kind, text):
@@ -1326,7 +1331,7 @@ def _judge(specs, ref, res, output=None):
         beside = posixpath.dirname(up)
         says = _says(kind, copies, text_of(posixpath.join(beside, "prd.md")), text_of(posixpath.join(beside, "specification.md")), epic)
         link["touches"], link["unsure"] = [], []
-        for key in sorted(link["added"] + link["changed"] + link["withdrawn"]):
+        for key in _in_order(link["added"] + link["changed"] + link["withdrawn"]):
             how = _bears(key, key in link["added"], epic, says, also) if key.startswith("[") else "unsure"
             if how != "no":
                 link["touches" if how == "yes" else "unsure"].append(key)
@@ -1711,6 +1716,17 @@ def test_notes_only_not_moved():
     new += "\n## Engineering review\n\n- The invoice flow needs a tax rule.\n"
     r = compare("specification", SPEC, new)
     _check("test_notes_only_not_moved", r == {"added": [], "changed": [], "withdrawn": []}, str(r))
+
+
+def test_ids_in_the_order_of_their_numbers():
+    ids = ["[CD#%d]" % n for n in (2, 9, 10, 11, 100)]
+    _check("test_ids_in_the_order_of_their_numbers", _in_order(reversed(ids)) == ids, str(_in_order(reversed(ids))))
+    mixed = ["[AC#10]", "[U01]/[AC02]", "[U01]/[AC10]", "[U02]", "§Scope"]
+    _check("test_ids_in_the_order_of_their_numbers", _in_order(reversed(mixed)) == mixed, str(_in_order(reversed(mixed))))
+    old = "# Decisions\n\n" + "".join("- id: %s\n  statement: Text.\n\n" % i for i in ids)
+    for what, a, b in (("added", "# Decisions\n", old), ("withdrawn", old, "# Decisions\n"), ("changed", old, old.replace("Text.", "Other."))):
+        r = compare("decisions", a, b)
+        _check("test_ids_in_the_order_of_their_numbers", r[what] == ids, "%s: %s" % (what, r))
 
 
 def test_ac_text_change():
