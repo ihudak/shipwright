@@ -267,8 +267,8 @@ answer naming some of the findings applies those.
   option says.
 
 **A finding whose fix needs a decision the run does not have is no edit, and the offer does not apply
-it.** The **asking set** — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec`
-and `/design`, each a grill that settles decisions of this kind with the user — puts each such finding to the user
+it.** The **asking set** — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec`,
+`/design` and `/epics`, each of which settles decisions of this kind with the user as it goes — puts each such finding to the user
 in a question of its own, as *A decision a finding needs — one question per finding* (below) says:
 after the offer is answered, whatever the answer, *Go on without applying them* included, since each
 question carries its own *Leave it open*; and where no finding whose fix is only an edit is open, no
@@ -295,7 +295,9 @@ re-review, never after its review of the Phase 3.5 delta, whose edits would foll
 final report's.** Three live `/specify` runs each wrote two or three product decisions a review raised
 as open questions after the last review, without asking — one specification ended with four, three
 of which the person could have answered on the spot — and `/design`, which writes no open question,
-could only list its own in the final report.
+could only list its own in the final report. `/epics` stood outside the asking set at first, as a command
+with no grill; its clarification gate asks the user questions of the same kind, and three live runs left
+such decisions as markers while the user was answering beside them.
 
 **So a command of the asking set puts each finding whose fix needs a decision the run does not have
 — where the command triages, a survivor of its triage — to the user, one question per finding:**
@@ -322,12 +324,12 @@ An option, or a free-text answer that settles the decision, is applied as an edi
 it overlaps (*An inline fix is read against what it overlaps*). A free-text answer that settles
 nothing is asked once more, and a second that settles nothing is taken as *Leave it open*. In a
 `BLOCK`'s fix cycle, which *A BLOCK review's other findings — folded into its fix cycle* says when it
-reaches, that cycle's re-review covers it; after a verdict that is not `BLOCK`, it is an edit
+reaches, that cycle's re-review covers it — `/epics`, whose fixes are `doc-fixer`'s, asks before it dispatches one; after a verdict that is not `BLOCK`, it is an edit
 answering the verdict's findings, and the unspent re-review offer, made after these questions where
 the cap still holds one, covers it where it is taken; after the last review the version line names
 it among the edits the verdict predates, and a command that dispatches `overlap-reader` has it read first (*The read after the last review*, below). **Leave it open** leaves the finding open, recorded as *A
 finding left open that needs a decision is recorded in the artifact* says for the command —
-`/specify` and `/update-spec` as a `- [ ]` open question; `/design`, which keeps no open question,
+`/specify` and `/update-spec` as a `- [ ]` open question; `/epics` as a marker; `/design`, which keeps no open question,
 lists it in the final report and the pull request — and the run does not put it to the user again.
 
 ## Edits after a verdict that is not BLOCK — the unspent re-review
@@ -374,7 +376,7 @@ and nothing here offers another; a `BLOCK` the first settle prompt's **Proceed**
 fixer ran spent neither half, and is offered the re-review as above. **Which commands it reaches is a behavioural test, as above: a command whose cap
 allows a re-review, whose verdict that is not `BLOCK` leads to the handoff without one, and which can
 edit the reviewed artifact on the way.** The eight commands that fix inline edit it through the offer
-above, and the six of the asking set through their decision questions too; `/epics`, `/document`, `/docs-write` and `/docs-verify` dispatch `doc-fixer` over the findings — `/docs-verify` also `doc-writer`, over a finding on an answer's application, and `/epics` also folds a
+above, and the seven of the asking set through their decision questions too; `/epics`, `/document`, `/docs-write` and `/docs-verify` dispatch `doc-fixer` over the findings — `/docs-verify` also `doc-writer`, over a finding on an answer's application, and `/epics` also folds a
 finding's rewording in itself, under any verdict, where the user takes it for text they chose, and splits, at its last count, an Epic an *Epic size* finding named —
 and `/implement` `review-fixer`, over the findings and over those the user applies at the offer above. The open questions `A finding left open that needs a decision is
 recorded in the artifact` writes answer no finding, and make no offer. `/vuln` and `/upgrade` re-run their review after the `PASS WITH RECOMMENDATIONS`
@@ -433,7 +435,8 @@ on a defect the fix wrote.
 
 Used by the commands that fix inline — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`,
 `/update-spec`, `/design`, `/prd-proposal` and `/brd-proposal` — at their own fix steps, and by `/epics` at the
-edits it makes on the offer to apply what a review leaves open.
+edits it makes itself — on the offer to apply what a review leaves open, and for a decision a finding needed —
+and, before a re-review, at every edit of the cycle, `doc-fixer`'s among them.
 
 ## A finding left open that needs a decision is recorded in the artifact
 
@@ -491,7 +494,7 @@ one is an edit after the verdict, which the final report names under `A recorded
 version it was taken against`; it answers no finding, so it makes no re-review offer.
 
 Used by `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` (which records as `/specify` does) and `/epics`. `/design` is not among them: its
-own open questions must be resolved before its gate passes, so a finding it leaves open stays in its final report and its pull request. It asks first, though, as one of the asking set, so the only decisions that reach its report and pull request are those the other five of that set write into their artifact. Those are a decision the user chose to leave open, a deferred `BLOCKER`'s decision, and a decision no question was put for. No question is put for a finding still open when a re-review returned `BLOCK`, nor, where a command triages, for a finding its triage marked unverified.
+own open questions must be resolved before its gate passes, so a finding it leaves open stays in its final report and its pull request. It asks first, though, as one of the asking set, so the only decisions that reach its report and pull request are those the other six of that set write into their artifact. Those are a decision the user chose to leave open, a deferred `BLOCKER`'s decision, and a decision no question was put for. No question is put for a finding still open when a re-review returned `BLOCK`, nor, where a command triages, for a finding its triage marked unverified.
 
 ## A BLOCK review's other findings — folded into its fix cycle
 

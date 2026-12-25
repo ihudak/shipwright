@@ -57,6 +57,7 @@ Refuse to run without any of these, or on a list with no severity ≥ MAJOR in i
      the finding's own location is in that file — you are not handed the diff, and a finding located in
      such a file is one the review raised against that file's own text.
    - Do NOT refactor surrounding prose, restructure sections, or fix unrelated issues.
+   - Before you report, take each finding you were handed in turn and check that its change stands at the place it names. One you missed is applied now, never reported as deferred.
    - Preserve existing YAML frontmatter exactly; when a finding says "update the `changelog:` field", edit only that field.
    - Preserve existing `[[wikilinks]]` and relative-path links on pages you touch; never rewrite a working link as a side effect.
    - Preserve image references exactly — do NOT change `local` references to CDN-style URLs or vice versa. The finding must say so explicitly if such a change is needed.

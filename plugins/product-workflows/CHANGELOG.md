@@ -5,6 +5,32 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.121.0] — 2026-12-25
+
+**`/epics` asks fewer questions, and asks them where your answer still counts.** Update it with `workflows-core` 1.163.0, then restart Claude Code. The writer's comparison was tried on three real Epics; no whole run has been made with it.
+
+### Changed
+
+- **On one Epic the code scan is asked about once, and *off* is recommended.** The run asked twice, recommended *on* and then *off*, and in between asked how to refresh repositories it did not read.
+- **The plan shows how large each new Epic will be, and asks once how to cut those over the size limit.** Where no ARD lists the components, the question comes after the code scan has settled them. It says how many Epics each answer gives, since each one needs a specification, a design and a build of its own. Keeping them whole is recommended: people chose that for nine Epics out of ten. The run used to ask Epic by Epic, after you had approved the plan, and recommended the split. An Epic that comes out larger than estimated is still asked about, with *keep it whole* recommended up to twice the limit.
+- **A review finding that needs a decision is put to you**, with the alternatives as options and *Leave it open* as the last. The run wrote it into the Epic as an open question while you were there answering others.
+- An estimate counts a use case only where no criterion of the Epic states the same behaviour.
+
+### Added
+
+- **The Epic's own specification and design are compared with it.** What they hold and the refined Epic does not name is put to you before the review. Before, the review found it, one part at a time.
+- **The run notices when the PRD, the ARD or the PRD-level specification changes while it works**, and asks whether to take the change in.
+- **You can say what you want right after the address**: `/product-workflows:epics <EPIC> <what to change>`, or on a PRD how to cut it. The plan shows what became of it.
+- On one Epic the plan shows its size now and with the requirements it takes, and the reason it was once kept whole, so that you can replace it.
+
+### Fixed
+
+- Before a second review, the run reads the fixer's edits against the rest of the Epic. Several second reviews found only what the fixes had brought in.
+- The writer keeps every condition and exception of a requirement, puts one behaviour in each criterion whatever their number, changes a moved behaviour everywhere the Epic names it, checks that another Epic really holds the work it hands over, and follows the PRD where the plan words a requirement differently.
+- A requirement two Epics each build a part of stands in both. A metric is no longer the writer's example of what an Epic covers.
+- The review no longer reports that an Epic has no lineage block, which the run writes after it.
+- The run no longer has to delete, before the handoff, two files it needs there.
+
 ## [3.120.0] — 2026-12-25
 
 **You can tell your customer in the next package which of their requests you will not build, and why; and a run asks about a changed document once.** Update it with `workflows-core` 1.162.0, `dev-workflows` 4.85.0 and `docs-workflows` 1.67.0, then restart Claude Code. **Everybody who runs `/idea` on one specifications repository updates together**: an older `/idea` can overwrite a copy that a newer one made. Not run live.
