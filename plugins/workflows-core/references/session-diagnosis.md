@@ -15,7 +15,7 @@ One transcript line can exceed a megabyte, or embed a whole earlier history. Pri
 
 ## 2. Locating a session
 
-**Claude Code's own folder is `$CLAUDE_CONFIG_DIR` where that variable is set, and `~/.claude` otherwise**: read `~/.claude/projects/` as `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/` wherever this section names it. The case directory, under `~/.claude/workflows-core/`, never moves with it.
+**Claude Code's own folder is the one the `CLAUDE_CONFIG_DIR` variable names where it is set, and `~/.claude` otherwise**: wherever this section says `~/.claude/projects/`, use that folder's `projects/`. The case directory, under `~/.claude/workflows-core/`, never moves with it.
 
 **Resolve each session to verified absolute paths.** A transcript path the user supplies is used as given where it names an existing file. A session id is looked for under the harness's session store — for Claude Code, as `~/.claude/projects/*/<session-id>.jsonl`, under any `<cwd-slug>` (below), since a past session may have run in another working directory. A path that names no file, and an id the store does not hold, name no session to read: `/diagnose-session` stops on either (its Phase 0), and never reads the current session, or a session whose path or id is merely close, in its place. With neither a path nor an id, the session is the current one.
 
