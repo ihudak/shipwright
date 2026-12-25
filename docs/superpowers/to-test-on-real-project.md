@@ -1154,7 +1154,7 @@ Install the three together. No agent has followed these texts yet. Make each on 
 - **READINESS-NAMES — `/dev-workflows:ready` with one repository cloned and one not.** Expect each by its name in `_readiness.md`, and each finding's file from the specs repository's top level.
 - **What a miss looks like**: a line of a tool's output, or a folder of your machine, in one of these texts. A miss is a defect for `docs/superpowers/to-fix.md`.
 
-## The coverage table is written by a script — `workflows-core` 1.164.0, `product-workflows` 3.122.0
+## The coverage table is written by a script — `workflows-core` 1.165.0, `product-workflows` 3.122.0
 
 Install both together.
 

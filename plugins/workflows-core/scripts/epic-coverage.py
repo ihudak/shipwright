@@ -59,7 +59,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _KEY = r"[A-Z][A-Z0-9_]*(?:-\d+)+"
 KEY = re.compile(_KEY + r"\Z")
 TYPES = {"US": "story", "AC": "criterion", "SM": "metric", "SMC": "metric", "UC": "use-case", "FR": "functional"}
-GAP, DONE = "❌ gap", "✅"
+GAP, DONE, NONE = "❌ gap", "✅", "—"
 
 
 class NotRun(Exception):
@@ -111,10 +111,10 @@ def norm(cited):
 
 _ID = r"\[((?:US|UC|FR|SM|SMC|AC)#\d+)\]"
 _DATE = r"(?:\s+\d{4}-\d\d-\d\d)?"
-_BY = re.compile(r"Superseded by:?(?:\*\*)?:?\s+((?:\[[^\]]*\]/?)+)")
+_BY = re.compile(r"Superseded by:?(?:\*\*)?:?\s+((?:\[[^\]]*\]/?)+|[A-Z]+#?\d+)")
 # What prd-format puts into the text of a requirement that binds nothing, `**Superseded by:** [AC#9]` and `**Withdrawn:** why`,
 # in the ways people write it. The bold word alone is a status a screen shows, and plain prose is prose.
-_DEAD = re.compile(r"\*\*Superseded by:?\*\*:?\s*\[|\*\*Superseded by:?\s*\[[^\]]*\][^*]*\*\*|\*\*Withdrawn%s:\*\*|\*\*Withdrawn%s\*\*:"
+_DEAD = re.compile(r"\*\*Superseded by:?\*\*:?\s*(?:\[|[A-Z]+#\d)|\*\*Superseded by:?\s*\[?[A-Z]+#\d+\]?[^*]*\*\*|\*\*Withdrawn%s:\*\*|\*\*Withdrawn%s\*\*:"
                    r"| \u2014 Superseded by \[| \u2014 Withdrawn \d{4}-" % (_DATE, _DATE))
 _OPENS = re.compile(r"^(?:#{2,6}\s+|\s*(?:[-*+]|\d+[.)])\s+|(?=\*\*))(\*\*)?" + _ID)  # a heading, a list item or a bold lead
 _IN_TABLE = re.compile(r"^\s*\|\s*(\*\*)?" + _ID)
@@ -123,14 +123,15 @@ _IN_TABLE = re.compile(r"^\s*\|\s*(\*\*)?" + _ID)
 def _prd_items(text):
     """([(id, its text, whether it binds nothing)] in the PRD's order, [each id the PRD names that opens no item]). An item
     runs from the line that opens it to the next that opens one, a heading, a label over a group, or a rule. An id may open
-    several, a list of the scope and the requirement itself: the longest is its text, and a mark in any one counts. A
-    table's row opens one only where nothing else does."""
+    several, a list of the scope and the requirement itself. The requirement is the first that is a heading; else the first
+    in a section of requirements; else the first list item; else the first row of a table. Its text and its mark are read
+    there, and nowhere else."""
     row = L.kinds()["prd"]
     label = re.compile(row["label"])
     notes = [re.compile(p) for p in row["notes"]]
     lines = L._strip_frontmatter(text).split("\n")
     code = L._coded(lines, lambda ln: bool(_OPENS.search(ln)))
-    found, rows, at, below = [], [], None, None  # found: [id, where it opens, its lines]
+    found, at, below, home = [], None, None, False  # found: [how sure it is the requirement, where it opens, id, its lines]
     for i, line in enumerate(lines):
         h = None if i in code else L.HEADING.match(line)
         if h and (below is None or len(h.group(1)) <= below):
@@ -138,30 +139,27 @@ def _prd_items(text):
         if below is not None:
             at = None
             continue
+        if h and len(h.group(1)) == 2:
+            home = bool(re.search(r"stor|criteri|requirement|metric|use case", line, re.I))
         m = None if i in code else _OPENS.search(line)
         cell = None if i in code or m else _IN_TABLE.search(line)
         if m:
-            at = [m.group(2), i, [(m.group(1) or "") + line[m.end():].strip().lstrip(":\u2014\u2013- ").strip()]]
-            if m.group(1) and at[2][0].startswith("****"):  # **[AC#1]** The system: the bold held the id alone
-                at[2][0] = at[2][0][4:].strip()
+            words = (m.group(1) or "") + line[m.end():].strip().lstrip(":\u2014\u2013- ").strip()
+            if m.group(1) and words.startswith("****"):  # **[AC#1]** The system: the bold held the id alone
+                words = words[4:].strip().lstrip(":\u2014\u2013- ").strip()
+            at = [0 if h else 1 if home else 2, i, m.group(2), [words]]
             found.append(at)
         elif cell:
-            rows.append([cell.group(2), i, [" ".join(c for c in cells(line)[1:] if c)]])
+            found.append([3, i, cell.group(2), [" ".join(c for c in cells(line)[1:] if c)]])
             at = None
         elif h or i not in code and (label.match(line) or L.RULE.match(line)):
             at = None
         elif at is not None:
-            at[2].append(line.strip())
-    held = {f[0] for f in found}
+            at[3].append(line.strip())
     out = {}
-    for rid, i, words in found + [w for w in rows if w[0] not in held]:
+    for _, i, rid, words in sorted(found, key=lambda f: f[:2]):
         said = " ".join(w for w in words if w)
-        dead = bool(_DEAD.search(said))
-        if rid not in out:
-            out[rid] = [i, said, dead]
-        else:
-            was = out[rid]
-            out[rid] = [i, said, dead or was[2]] if (dead, len(said)) > (was[2], len(was[1])) else [was[0], was[1], dead or was[2]]
+        out.setdefault(rid, (i, said, bool(_DEAD.search(said))))
     named = {m.group(1) for i, line in enumerate(lines) if i not in code for m in re.finditer(_ID, line)}
     order = sorted(out, key=lambda k: out[k][0])
     return [(k, out[k][1], out[k][2]) for k in order], sorted(named - set(out), key=_natural)
@@ -268,7 +266,7 @@ def epic(text, path):
     elif ids is None:
         why = "an id in a form that cannot be read: " + _culprit(text, covers)
     elif ids.wider:
-        why = "its `## Covers` takes a whole set in words"
+        ids, why = None, "its `## Covers` takes a whole set in words"
     title = re.search(r"(?m)^# (.+)$", L._strip_frontmatter(text))
     return {"key": _front(text, "key"), "title": title.group(1).strip() if title else "", "path": path,
             "criteria": _count(text, "Acceptance criteria"), "stories": _count(text, "Suggested stories"),
@@ -317,6 +315,10 @@ def _keyed(found):
             raise NotRun(f"two Epics assert {e['key']}: {out[e['key']]['path']} and {e['path']}")
         out[e["key"]] = e
     return out
+
+
+def _folder(e):
+    return os.path.basename(os.path.dirname(e["path"]))
 
 
 def _same(a, b):
@@ -384,20 +386,25 @@ def compare(inv, epics, text=None):
     covered = sum(1 for v in by.values() if v)
     out = [{**{k: v for k, v in e.items() if k != "ids"}, "covers": len(e["ids"] or ())} for e in epics.values()]
     waiting = {}  # what the table says an Epic still has to take of a requirement another one takes
-    parsed = parse(text) if text else None
+    parsed, unread = None, None
+    try:
+        parsed = parse(text) if text and text.strip() else None
+    except NotRun as exc:
+        unread = str(exc)
     for r in inv["requirements"] if parsed else ():
         line = parsed[1].get(norm(r["id"]))
         for k in entries(cells(line)[3], epics)[1] if line and by[r["id"]] else ():
             if k in epics and k not in by[r["id"]]:
                 waiting.setdefault(k, []).append(r["id"])
     return {"epics": out, "uncovered": [i for i, v in by.items() if not v], "waiting": waiting, "replaced": replaced, "unknown": unknown,
-            "counts": {"requirements": len(by), "covered": covered, "uncovered": len(by) - covered}}
+            "table": unread, "counts": {"requirements": len(by), "covered": covered, "uncovered": len(by) - covered}}
 
 
 # ---------------------------------------------------------------- the table
 
 COLUMNS = ["req", "type", "text (short)", "covered by", "status"]
-_ROW = re.compile(r"^\s{0,3}\|\s*(?:\*\*)?(\[?[A-Z]+#?\d+[^|]*?)(?:\*\*)?\s*\|")  # [US#1], [U01/AC02], [U01]/[AC02], and U01/AC02 as some runs wrote it
+_DASHED = re.compile(r"\b(US|AC|SMC?|UC|FR)-(\d+)\b")  # the form ids had once
+_ROW = re.compile(r"^\s{0,3}\|\s*(?:\*\*)?(\[?[A-Z]+[#-]?\d+[^|]*?)(?:\*\*)?\s*\|")  # [US#1], [U01/AC02], [U01]/[AC02], and U01/AC02 as some runs wrote it
 _LINKED = r"(\[\[" + _KEY + r"(?:\\?\|[^\]]*)?\]\]|" + _KEY + r"(?![\w-]))"
 _ENTRY = re.compile(r"^((?:[^:]*:\s*)?)" + _LINKED + r"\s*(?:\((new|refined|exist)\))?(.*)$", re.S)
 _LATER = re.compile(r"^to add by refining\s+" + _LINKED + r"(.*)$", re.S)
@@ -408,6 +415,12 @@ _SOURCE = re.compile(r"(?m)^_source:.*$")
 def cells(line):
     """A row's cells; a `\\|` inside one is its text."""
     return [c.strip() for c in re.split(r"(?<!\\)\|", re.sub(r"(?<!\\)\|\s*$", "", line.strip()).removeprefix("|"))]
+
+
+def _row_id(line):
+    """The id path a table's line opens with, or ()."""
+    m = _ROW.match(line)
+    return norm(_DASHED.sub(r"\1#\2", m.group(1))) if m else ()
 
 
 def _key_in(link):
@@ -429,16 +442,25 @@ def entries(cell, known):
         m = _ENTRY.match(part)
         plain = m and re.fullmatch(r"(?:Epics?:\s*)?", m.group(1))
         if m and (m.group(3) or plain and _key_in(m.group(2)) in known):
-            named[_key_in(m.group(2))] = (m.group(3), m.group(1), m.group(4).rstrip(), m.group(2))
+            key, more = _key_in(m.group(2)), m.group(4).rstrip()
+            named[key] = (*named[key][:2], _both(named[key][2], more), named[key][3]) if key in named else (m.group(3), m.group(1), more, m.group(2))
         else:
             other.append(part)
     return named, later, other
+
+
+def _both(a, b):
+    """The words two entries put after one Epic, each once."""
+    return a if not b.strip(" ,") or b.strip(" ,") in a else b if not a.strip(" ,") else f"{a.rstrip(' ,')}, {b.strip(' ,')}"
 
 
 def parse(text):
     """(the lines above the rows, {id path: its line}, the lines below) of the one coverage table a text holds. NotRun
     where it holds none, two, or a row this cannot read: writing it then would lose what stands there."""
     lines = text.split("\n")
+    for i, l in enumerate(lines):
+        if re.match(r"<{7}|>{7}", l):
+            raise NotRun(f"line {i + 1} of _coverage.md is the mark of a merge conflict; take one side whole and write it again")
     heads = [i for i, l in enumerate(lines) if [c.lower() for c in cells(l)] == COLUMNS]
     if len(heads) != 1:
         raise NotRun(f"_coverage.md holds {'no' if not heads else 'more than one'} table headed | Req | Type | Text (short) | Covered by | Status |; "
@@ -448,14 +470,16 @@ def parse(text):
         first += 1
     rows, i = {}, first
     while i < len(lines) and lines[i].lstrip().startswith("|"):
-        m = _ROW.match(lines[i])
-        if not m or not norm(m.group(1)) or len(cells(lines[i])) != 5:
+        path = _row_id(lines[i])
+        if not path or len(cells(lines[i])) != 5:
             raise NotRun(f"line {i + 1} of _coverage.md is no row of five cells that opens with a requirement's id; put it right by hand and write it again")
-        path = norm(m.group(1))
         if path in rows:
             raise NotRun(f"line {i + 1} of _coverage.md is a second row for {shown(path)}; bring the two together by hand and write it again")
         rows[path] = lines[i]
         i += 1
+    for k in range(i, len(lines)):
+        if _row_id(lines[k]) and len(cells(lines[k])) == 5:
+            raise NotRun(f"line {k + 1} of _coverage.md is a row that stands apart from its table; put it back by hand and write it again")
     return lines[:first], rows, lines[i:]
 
 
@@ -476,14 +500,22 @@ def table(inv, epics, text, new=(), refined=(), later=(), settled=(), other_text
     and <fork_text> the one both started from: what this run added to its copy since is laid on theirs."""
     rows, own = inv["requirements"], set(new) | set(refined)
     if text and text.strip():
-        head, old, tail = parse(text)
+        try:
+            head, old, tail = parse(text)
+        except NotRun as exc:
+            raise NotRun(f"{exc} (the copy the other run merged)" if other_text is not None else exc)
     else:
         head = [f"# Requirement coverage \u2014 {key}".rstrip(" \u2014"), "", "_source: prd_", "**Roll-up: **", "",
                 "| Req | Type | Text (short) | Covered by | Status |", "|---|---|---|---|---|"]
         old, tail = {}, [""]
     joining = other_text is not None and bool(other_text.strip())
     m_head, mine, m_tail = parse(other_text) if joining else ([], {}, [])
-    f_head, fork, f_tail = parse(fork_text) if joining and fork_text and fork_text.strip() else ([], {}, [])
+    f_head, fork, f_tail = [], {}, []
+    if joining and fork_text and fork_text.strip():
+        try:
+            f_head, fork, f_tail = parse(fork_text)
+        except NotRun:  # nobody can put right what both started from: what differs then counts as added since
+            pass
     if joining:
         cut = next(i for i, l in enumerate(head) if [c.lower() for c in cells(l)] == COLUMNS)
         head = _around(head[:cut], m_head[:-2], f_head) + head[cut:]
@@ -499,7 +531,7 @@ def table(inv, epics, text, new=(), refined=(), later=(), settled=(), other_text
             raise NotRun(f"{shown(path)} is no live requirement")
     link = not old or any("[[" in l for l in old.values())
     did = {"laid_on": joining, "changed": [], "added": [], "dropped": [], "newer": [], "removed": {}, "kept_gap": [], "gaps": {},
-           "gone": {}, "unowned": []}
+           "gone": {}, "unowned": [], "not_settled": []}
     unread = {k for k, e in epics.items() if e["ids"] is None}
     out = {}
     for p in old:  # an id neither document holds, live or replaced, is of a PRD newer than this run's, where another run wrote it
@@ -524,13 +556,25 @@ def table(inv, epics, text, new=(), refined=(), later=(), settled=(), other_text
             theirs = cells(mine[path])
             n2, l2, w2 = entries(theirs[3], epics)
             n3, l3, w3 = entries(cells(fork[path])[3], epics) if path in fork else ({}, {}, [])
-            left_open += [set(n2)] if n2 and not theirs[4].startswith(DONE) and w2 != w3 else []
+            ours_done, fork_done = theirs[4].startswith(DONE), path in fork and cells(fork[path])[4].startswith(DONE)
+            left_open += [set(n2)] if n2 and not ours_done and w2 != w3 else []
+            if ours_done and path in fork and not fork_done:  # this run ended what stood open there
+                left_open = []
+            notes = {k: v for k, v in notes.items() if k in l2 or k not in l3}  # what this run took out stays out
             notes.update({k: v for k, v in l2.items() if k not in notes and k not in l3})
-            words = words + [w for w in w2 if w not in words and w not in w3]
-            named.update({k: v for k, v in n2.items() if k not in named or k in own})
+            words = [w for w in words if w in w2 or w not in w3] + [w for w in w2 if w not in words and w not in w3]
+            for k, v in n2.items():
+                if k not in named:
+                    named[k] = v
+                    continue
+                a, b = (v, named[k]) if k in own else (named[k], v)  # the run that wrote the Epic first, and the other's words
+                was_ = n3.get(k, ("", "", "", ""))[2]
+                named[k] = (*a[:2], _both(a[2], b[2]) if b[2] != was_ else a[2], a[3])
         for k in asked.get(path, ()):
             notes.setdefault(k, ("", f"[[{k}]]" if link else k))
-        if path in whole and by[r["id"]]:
+        if path in whole and not any(k in own for k in by[r["id"]]):
+            did["not_settled"].append(r["id"])
+        elif path in whole:
             gone = [f"to add by refining {k}{v[0]}" for k, v in notes.items() if k not in asked.get(path, ())] + words
             if gone:
                 did["removed"][r["id"]] = gone
@@ -547,6 +591,9 @@ def table(inv, epics, text, new=(), refined=(), later=(), settled=(), other_text
         for k in keep:
             if k in own:
                 keep[k] = ("new" if k in new else "refined", *keep[k][1:])
+        for k, v in notes.items():
+            if k in keep and v[0].strip(" ,"):
+                did["removed"].setdefault(r["id"], []).append(f"to add by refining {k}{v[0]}")
         notes = {k: v for k, v in notes.items() if k not in keep}
         said = [f"{first}{link_}{f' ({lab})' if lab else ''}{more}" for lab, first, more, link_ in keep.values()] \
             + [f"to add by refining {link_}{more}" for more, link_ in notes.values()] + words
@@ -554,11 +601,12 @@ def table(inv, epics, text, new=(), refined=(), later=(), settled=(), other_text
         if not open_ and any(set(keep) <= s for s in left_open):
             open_ = True  # an Epic takes it and a run left it open in words this does not read, so it stays so
             did["kept_gap"].append(r["id"])
-        if was and entries(was[3], epics) == (keep, notes, words) and open_ != done:
+        if was and entries(was[3], epics) == (keep, notes, words) and open_ != done and not _DASHED.search(was[0]):
             out[path] = line
         else:
             first, kind, short = was[:3] if was else (r["id"], r["type"], r["title"])
-            out[path] = f"| {first} | {kind} | {short} | {'; '.join(said) or '\u2014'} | {GAP if open_ else DONE} |"
+            first = r["id"] if _DASHED.search(first) else first
+            out[path] = f"| {first} | {kind} | {short} | {'; '.join(said) or NONE} | {GAP if open_ else DONE} |"
             did["changed" if line else "added"].append(r["id"])
         if open_ and r["id"] not in did["kept_gap"]:
             for k in notes:
@@ -824,6 +872,10 @@ def _reads(check, refused, tree):
     for name, words in (("a status in bold", "the status shows **Withdrawn** and the row stays."), ("plain prose", "an offer is superseded by [AC#2] or withdrawn.")):
         check(f"{name} is no mark", got(f"- [AC#1] {words}\n- [AC#2] y\n")[0], ["[AC#1]", "[AC#2]"])
     check("a mark counts wherever the id stands", got("- [US#1] export\n\n### [US#1] Export\nx **Superseded by:** [US#4]\n\n### [US#4] Export all\n")[:2], (["[US#4]"], {"[US#1]": "[US#4]"}))
+    impact = "## Acceptance criteria\n- [AC#1] The export shall be a CSV file.\n\n## Documentation impact\n- [AC#1] needs a new page in the user guide, and a screenshot of the dialog.\n\n## History\n- [AC#1] stays; another was **Withdrawn:** on 3 May.\n"
+    check("a later remark is neither its text nor its mark", [r["text"] for r in inventory(impact)["requirements"]], ["The export shall be a CSV file."])
+    check("a mark with a bare id", got("- [AC#1] x **Superseded by:** AC#2\n- [AC#2] y\n")[1], {"[AC#1]": "[AC#2]"})
+    check("a heading with a bold id has its title", inventory("### **[US#1]**: Export\nAs a clerk.\n")["requirements"][0]["title"], "Export As a clerk")
     check("the end of a chain", got("- [AC#1] x **Superseded by:** [AC#2]\n- [AC#2] x **Superseded by:** [AC#3]\n- [AC#3] y\n- [AC#4] x **Superseded by:** [AC#5]\n- [AC#5] x **Withdrawn:** z\n")[1],
           {"[AC#1]": "[AC#3]", "[AC#2]": "[AC#3]", "[AC#4]": None, "[AC#5]": None})
     check("a chain that runs in a circle", got("- [AC#1] x **Superseded by:** [AC#2]\n- [AC#2] x **Superseded by:** [AC#1]\n- [AC#3] y\n")[1], {"[AC#1]": None, "[AC#2]": None})
@@ -858,6 +910,18 @@ def _keeps(check, refused, tree, inv, eps, text, one, two):
     bare = "\n".join(l for l in text.split("\n") if not l.startswith("**Roll-up"))
     check("a table without one gets one", "**Roll-up: NEEDS WORK \u2014 4/7" in table(inv, eps, bare)[0], True)
 
+    lone = text.replace(row, "\n" + row)
+    refused("a row apart from its table is refused", lambda: table(inv, eps, lone), "stands apart from its table")
+    refused("the mark of a conflict is refused", lambda: table(inv, eps, text.replace(row, "<<<<<<< HEAD\n" + row)), "merge conflict")
+    check("compare goes on beside a table it cannot read, and says why", (compare(inv, eps, lone)["uncovered"], compare(inv, eps, lone)["waiting"], "apart" in compare(inv, eps, lone)["table"]),
+          (["[AC#3]", "[SM#1]", "[UC#1]"], {}, True))
+    dashed = re.sub(r"\[(US|AC|SM|UC)#(\d)\]", r"\1-\2", text)
+    check("the ids of an early release are brought up to date", table(inv, eps, dashed)[0], text)
+    wide = _epic("ACME-7-01", ["All requirements of the PRD except [AC#3]"])
+    check("an Epic that takes a set in words takes nothing it names", compare(inv, tree(wide, two))["uncovered"], ["[US#1]", "[AC#1]", "[AC#3]", "[SM#1]", "[UC#1]"])
+    twice = text.replace(row, row.replace("(new)", "(new), file side; [[ACME-7-01]] (new), mail side waits for Mia"))
+    check("an Epic twice in a cell keeps both words", "[[ACME-7-01]] (refined), file side, mail side waits for Mia | " in table(inv, eps, twice, refined=("ACME-7-01",))[0], True)
+
     # a part still to take, and what ends it
     waits = text.replace("| Limit | \u2014 |", "| Limit | [[ACME-7-01]] (exist), file side; to add by refining [[ACME-7-02]] |")
     part = tree(_epic("ACME-7-01", ["[US#1], [AC#1], [AC#3]"]), two)
@@ -865,10 +929,24 @@ def _keeps(check, refused, tree, inv, eps, text, one, two):
     done, did = table(inv, part, waits, refined=("ACME-7-01",), settled=("[AC#3]",))
     check("--settled ends it, and says what it took away", ([l for l in done.split("\n") if "[AC#3]" in l], did["removed"]),
           (["| [AC#3] | criterion | Limit | [[ACME-7-01]] (refined), file side | \u2705 |"], {"[AC#3]": ["to add by refining ACME-7-02"]}))
+    left = table(inv, part, waits, refined=("ACME-7-02",), settled=("[AC#3]",))
+    check("--settled ends nothing an Epic of the run did not take", (left[1]["not_settled"], left[1]["gaps"], "to add by refining [[ACME-7-02]]" in left[0]),
+          (["[AC#3]"], {"ACME-7-02": ["[AC#3]"]}, True))
+    taken = tree(_epic("ACME-7-01", ["[US#1], [AC#1], [AC#3]"]), _epic("ACME-7-02", ["[US#2], [AC#5], [AC#3]"]))
+    check("words after a part go by name when it is taken", table(inv, taken, waits.replace("ACME-7-02]] |", "ACME-7-02]], once legal has signed |"), refined=("ACME-7-02",))[1]["removed"],
+          {"[AC#3]": ["to add by refining ACME-7-02, once legal has signed"]})
+    joined, did = table(inv, part, waits + "\n## Theirs\n", refined=("ACME-7-01",), other_text=done, fork_text=waits)
+    check("what this run settled stays so on the other's table", [cells(l)[3:] for l in joined.split("\n") if l.startswith("| [AC#3]")], [["[[ACME-7-01]] (refined), file side", "\u2705"]])
+    sign, bank = (text.replace(row, row.replace("(new)", f"(new), {w}")) for w in ("legal must sign", "waits for the bank"))
+    for own_ in ((), ("ACME-7-01",)):
+        said = table(inv, eps, bank, refined=own_, other_text=sign, fork_text=text)[0]
+        check(f"what both runs wrote after one Epic stands, {'its own' if own_ else 'another'}'s", ["legal must sign" in said, "waits for the bank" in said], [True, True])
+    refused("the other run's copy is named where it cannot be read", lambda: table(inv, eps, lone, other_text=text, fork_text=text), "the copy the other run merged")
+    check("one both started from may be unreadable", table(inv, eps, text + "\n- more\n", other_text=text, fork_text=lone)[1]["laid_on"], True)
     words = waits.replace("to add by refining [[ACME-7-02]]", "the page is open")
     did = table(inv, part, words, refined=("ACME-7-01",))[1]
     check("a row left open in words is named, and is no gap to ask about", (did["kept_gap"], "[AC#3]" in did["unowned"]), (["[AC#3]"], False))
-    check("--settled ends that too", table(inv, part, words, settled=("[AC#3]",))[1]["removed"], {"[AC#3]": ["the page is open"]})
+    check("--settled ends that too", table(inv, part, words, refined=("ACME-7-01",), settled=("[AC#3]",))[1]["removed"], {"[AC#3]": ["the page is open"]})
     did = table(inv, part, waits.replace("ACME-7-02]] |", "ACME-7-09]] |"))[1]
     check("an Epic that is gone is named", (did["gone"], "[AC#3]" in did["unowned"], did["gaps"]), ({"ACME-7-09": ["[AC#3]"]}, True, {}))
     did = table(inv, tree(_epic("ACME-7-01", ["[US#1]"]), two), text.replace(row, row.replace("(new)", "(new), file side only")))[1]
@@ -971,6 +1049,26 @@ def _states(check):
         write("--specs", root, "--onto", "theirs")
         check("nor where another run changed it meanwhile", "ACME-7-01" in read(table_), False)
         git("checkout", "-q", "--", ".")
+        git("checkout", "-qb", "without", "main")
+        git("rm", "-qr", "--", os.path.dirname(epic_))
+        write()
+        git("commit", "-qam", "without")
+        git("checkout", "-q", "main")
+        write("--specs", root, "--onto", "without")
+        check("an Epic another run took away covers nothing", "ACME-7-01" in read(table_), False)
+        git("checkout", "-q", "--", ".")
+        for branch, name in (("three", "EPIC-ACME-7-03-theirs"), (None, "EPIC-ACME-7-03-ours")):
+            if branch:
+                git("checkout", "-qb", branch)
+            os.makedirs(os.path.join(folder, name))
+            _put(os.path.join(folder, name, "epic.md"), _epic("ACME-7-03", ["[AC#3]"]))
+            if branch:
+                git("add", "-A")
+                git("commit", "-qm", branch)
+                git("checkout", "-q", "main")
+        held = _raw(table_)
+        check("one key for two Epics is refused, and nothing is written", (write("--new", "ACME-7-03", "--specs", root, "--onto", "three"), _raw(table_) == held), (2, True))
+        os.unlink(os.path.join(folder, "EPIC-ACME-7-03-ours", "epic.md"))
         import unicodedata
         typed = os.path.join(root, "x", unicodedata.normalize("NFD", os.path.basename(folder)))
         if os.path.isdir(typed):  # a file system that takes both spellings for one folder, as macOS's does
@@ -1086,7 +1184,12 @@ def _run(args):
             raise NotRun(f"this clone holds no commit that HEAD and {args.onto} share; fetch more of its history (git fetch --unshallow)")
         was, stood = at_ref(args.specs, fork.decode().strip(), args.dir)
         own = set(args.new) | set(args.refined)
+        for k in [k for k in was if k not in theirs and k not in own and k in epics and _same(epics[k], was[k])]:
+            del epics[k]  # another run took it away
         for k, e in theirs.items():  # another run's copy counts where that run changed it and this checkout did not
+            here = epics.get(k)
+            if here and k not in was and _folder(here) != _folder(e):
+                raise NotRun(f"two runs gave the key {k} to an Epic each: {_folder(here)} here and {_folder(e)} on {args.onto}; this one needs another key")
             if k in own or _same(e, was.get(k)) or k in was and (k not in epics or not _same(epics[k], was[k])):
                 continue
             epics[k] = e

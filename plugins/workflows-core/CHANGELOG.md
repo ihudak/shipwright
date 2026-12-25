@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.164.0] — 2026-12-25
+## [1.165.0] — 2026-12-25
 
 Install with `product-workflows` 3.122.0, which needs it.
 
