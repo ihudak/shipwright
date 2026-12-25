@@ -226,7 +226,7 @@ def documents(root, sha, parent, own, folder, heads=None):
         for (k, n), (blob, path) in now.items():
             if ours(k, path) or past(now, k, n) or past(held, k, n) or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
                 continue
-            if (git(root, "log", "-1", "--format=%H", "--find-object=" + blob, sha, "--", parent) or "").strip():
+            if (git(root, "log", "-1", "--format=%H", "--find-object=" + blob, sha, "--", ":(top,literal)" + parent) or "").strip():
                 continue  # it landed, and has been revised or moved since
             found.append((k, n, "branch", short if mine else "origin/" + short, blob, mine))
     order = lambda d: (natural(d[0]), DOCUMENTS.index(d[1]), d[2] != "merged", d[5], d[3] or "")
@@ -400,9 +400,9 @@ def fetched(specs, cap=FETCH):
 def collect(specs, ref, key, folder, out, draft, since):
     if not os.path.isdir(specs):
         raise Stop("--specs is not a directory")
-    top = git(specs, "rev-parse", "--show-toplevel")
-    if top is None or not os.path.samefile(top.strip("\n"), specs):
-        raise Stop("--specs is not the top level of a git work tree")
+    inside = git(specs, "rev-parse", "--show-prefix")  # the specs tree can be a folder of a larger repository
+    if inside is None or git(specs, "rev-parse", "--show-toplevel") is None:
+        raise Stop("--specs is not in a git work tree")
     if not re.match(r"^[A-Za-z0-9][\w./+-]*$", ref):
         raise Stop("--ref is not a plain ref name")
     sha = (git(specs, "rev-parse", "--verify", "--quiet", ref + "^{commit}") or "").strip()
@@ -416,7 +416,10 @@ def collect(specs, ref, key, folder, out, draft, since):
         raise Stop("--epic is not a key")
     if not os.path.isdir(out):
         raise Stop("--out is not a directory")
+    folder = inside.rstrip("\n") + folder  # from the repository's top level, as every path below is
     parent = folder.rpartition("/")[0]
+    if inside.strip() and git(specs, "rev-parse", "--verify", "--quiet", sha + ":" + parent) is None:
+        raise Stop("--ref holds no such PRD folder in --specs")
     known = set()
     if since:
         try:
@@ -763,7 +766,9 @@ def selftest():
         z.git("switch", "-q", "main")
         z.commit({folder("04") + "/specification.md": "# S\n\n## Scope\n\nACME-1-02 comes first.\n"})
         check([(d["key"], d["name"], d["state"]) for d in z.run()["documents"]] == [("ACME-1-04", "specification.md", "merged")], "an epic.md on an old branch, its Epic specified since: %r" % z.run()["documents"])
-        # a repository another user owns, its safe.directory given by the environment, is read and its origin asked
+        # a repository another user owns, its safe.directory given by the environment, is read and its origin asked. The switch that
+        # makes it another user's is not origin's: an older git (2.43) asks that of a local origin too, and hands it no setting of
+        # the environment's, so a plain git fetch is refused there as well
         x = World(tmp, "owned", dict({folder("08") + "/design.md": design("## Data flow\n\nACME-1-02 owned.")}, **ME))
         far, bare = os.path.join(tmp, "owned-origin.git"), os.path.join(tmp, "owned-git")
         subprocess.run(["git", "clone", "-q", "--bare", "-c", "maintenance.auto=false", x.root, far], check=True)
@@ -771,7 +776,11 @@ def selftest():
         os.mkdir(bare)
         with open(os.path.join(bare, "git"), "w") as fh:
             fh.write("#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1; export GIT_TEST_ASSUME_DIFFERENT_OWNER\nexec '%s' \"$@\"\n" % shutil.which("git"))
-        os.chmod(os.path.join(bare, "git"), 0o755)
+        with open(os.path.join(bare, "its-own"), "w") as fh:
+            fh.write("#!/bin/sh\nunset GIT_TEST_ASSUME_DIFFERENT_OWNER\nexec git-upload-pack \"$@\"\n")
+        for name in ("git", "its-own"):
+            os.chmod(os.path.join(bare, name), 0o755)
+        x.git("config", "remote.origin.uploadpack", os.path.join(bare, "its-own"))
         kept = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_") or k in ("PATH", "HOME", "XDG_CONFIG_HOME")}
         os.environ.update(PATH=bare + os.pathsep + kept["PATH"], HOME=bare, GIT_CONFIG_NOSYSTEM="1")
         if subprocess.run(["git", "-C", x.root, "rev-parse", "HEAD"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:  # else git asks for none
@@ -810,6 +819,20 @@ def selftest():
         # what it cannot read, and what it is not run on
         for more, what in ((dict(epic="specifications/PRD-ACME-1-shop"), "no Epic's folder"), (dict(epic="../EPIC-ACME-1-02-x"), "a path outside"), (dict(ref="nope"), "a ref that names nothing"), (dict(specs=tmp), "no repository"), (dict(key="acme"), "a key that is none"), (dict(specs=os.path.join(w.root, "specifications")), "a folder inside a repository"), (dict(ref="-x"), "a ref that is an option")):
             check(re.fullmatch(r"sibling-epics: not run \([^\n]+\)\n", str(w.run(code=2, **more))), "%s: one line of its own: %r" % (what, w.run(code=2, **more)))
+        # a specs tree that is a folder of a larger repository
+        below = World(tmp, "below", {"docs/specs/" + p: text for p, text in {folder("01") + "/design.md": design("## Data flow\n\nACME-1-02 first."), folder("02") + "/design.md": DRAFT}.items()})
+        below.git("switch", "-q", "-c", "design/ACME-1-03-x")
+        below.commit({"docs/specs/" + folder("03") + "/design.md": design("## Data flow\n\nACME-1-02 on a branch.")})
+        below.git("switch", "-q", "main")
+        below.git("switch", "-q", "-c", "design/ACME-1-04-x")
+        below.commit({"docs/specs/" + folder("04") + "/design.md": design("## Data flow\n\nACME-1-02 landed since.")})
+        below.git("switch", "-q", "main")
+        below.git("merge", "-q", "--squash", "design/ACME-1-04-x")
+        below.git("commit", "-q", "-m", "c")
+        below.commit({"docs/specs/" + folder("04") + "/design.md": design("## Data flow\n\nACME-1-02 revised since.")})
+        o = below.run(specs=os.path.join(below.root, "docs/specs"))
+        got = [(d["key"], d["state"]) for d in o["documents"]] if isinstance(o, dict) else o
+        check(got == [("ACME-1-01", "merged"), ("ACME-1-03", "branch"), ("ACME-1-04", "merged")], "a specs tree below the top level: %r" % (got,))
         w = World(tmp, "alone", {folder("02") + "/epic.md": "x\n"})
         o = w.run()
         check((o["documents"], o["names"], o["shared"], o["threats"]) == ([], [], [], []), "an Epic alone: %r" % o)

@@ -316,7 +316,7 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 3 | Documents to review | the manifest, by its bundled filename, then every other document the bundle admits, by the bundled filename it carries — the names the manifest lists |
 | 4 | Code baselines and the verification procedure | `baselines.md`, with the three pin commands written out |
 | 5 | The single most important claim to verify first | the live finding most standing decisions rest on, else the most-relied-on open assumption, else the finding most held `[C]` questions bear on — or a statement that there is none |
-| 6 | Review scope | this slice's ledger rows, what they added, every `in-scope` `[CDF#n]`; listed, not for review: an orphan row (one the parent withdrew), `<PARENT-KEY> [BR#n]`, and what is settled or waits for you |
+| 6 | Review scope | this slice's ledger rows, what they added, every `in-scope` `[CDF#n]`; listed only: an orphan row (one the parent withdrew), `<PARENT-KEY> [BR#n]`, and what is settled, waiting or turned down |
 | 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` set; decisions of yours they rejected and you decided again since; your answer on findings they disputed; every open `[AS#n]`; every escalated `[SR#n]` |
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
@@ -339,6 +339,12 @@ sentence you took it in as, which the PRD's story is made from. They answer in s
 `withdrawn`. So they see that it was taken in, and do not add it a second time. One they dropped or put off since is
 listed with what is settled. One you had recorded for a person is listed as waiting for your answer, and the final
 report names the run that puts it to you again.
+
+**Part 6 tells them, once, which of those you will not build**, under *Requirements you added that we will not build*: the
+date, their own words, and your reason as you typed it for them in [`/brd-reconcile`](brd-reconcile.md). It asks nothing
+of them, and no PRD waits for it. It is told in each package until their review of one that tells it has been taken in. Until then you can put your reason right: run `/brd-reconcile` again on the review that asked for it, then package again. If
+they ask for it again, you are asked again, with your last reason beside their new words. A row you answered with *No request here* is not named,
+and no reason you gave for that is shown.
 
 **Parts 8 and 9 are the two that are easy to lose and expensive to omit.** A package that names its
 own weak points gets a review worth having; one that does not gets a rubber stamp. And a customer

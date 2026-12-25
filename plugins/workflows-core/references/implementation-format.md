@@ -48,7 +48,7 @@ One block per run that committed (below) — headed `## <YYYY-MM-DD> — /implem
 replacing one. This is the shape `grounding/baselines.md` already uses, one layer up. The one hand
 edit this file names is the operator's move below.
 
-**An entry may carry `accepted:`** — the lineage links the run went on past when `workflows-core:document-lineage` §6 asked, each an upstream's path and the blob accepted, indented under the field:
+**An entry may carry `accepted:`** — the lineage links the run went on past when `workflows-core:document-lineage` §6 asked, each an upstream's path and the blob accepted, and beside them each Epic they were read for, its `epic.md` at the copy read (`document-lineage` §6 step 1), indented under the field:
 
 ```markdown
 ## 2026-11-03 — /implement

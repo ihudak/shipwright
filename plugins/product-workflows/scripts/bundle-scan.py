@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """bundle-scan.py — /brd-package's plugin-free scan (tokens), citation check (citations) and set check (sets), the
 same two reads of the self-review's findings (findings), the bundle's copies (place), a prerequisite's package as it
-landed (landed), the list of the bundle's files a handoff declares (declare) and the archive of them (pack); and, for
-/brd-intake, the home folders' paths a document holds before it is captured (home-paths).
+landed (landed), the list of the bundle's files a handoff declares (declare) and the archive of them (pack); and the
+home folders' paths a file holds (home-paths), for /brd-intake a document before it is captured, for /idea the idea.md
+it wrote.
 
   bundle-scan.py tokens <file-or-directory>... [--prereq-key KEY]... [--captured NAME]...
                         [--captured-path PATH]... [--local-path DIR]... [--record FILE] [--source-dir DIR]
@@ -91,7 +92,7 @@ discharged and unchecked counts, dead, mismatch, ambiguous, unqualified, unknown
 unrendered, customer with its groups, prerequisite_external, prerequisite_dead, prerequisite_mismatch and
 prerequisite_unreadable.
 
-home-paths: the home-path tokens of the files its stdin names, read whole in any encoding, before any is captured. Prints
+home-paths: the home-path tokens of the files its stdin names, read whole in any encoding. Prints
 {"files", "groups": [{file, token, lines}]}.
 
 findings: every token tokens and citations would report of the finished package in <file>, which holds the words of the

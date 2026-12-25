@@ -20,7 +20,7 @@ described rather than listed**, because a list of its members went stale twice a
 reading each hit for which of the two it is, if either: the paragraphs a change to the
 `AskUserQuestion` arity constraint would touch — *The cap*, its remainder option's description, and
 the rule resolving a typed answer against the items listed — are read by every member of either set,
-not only by the three above.
+not only by the commands named above.
 
 ## The picker
 
@@ -165,18 +165,18 @@ printed. Five Epics, with no option added:
     Epics under PRD-ACME-77 orders:
       ◐ ACME-77-02  order intake       (in progress)
       ○ ACME-77-03  billing hand-off
-      ○ ACME-77-05  refund path
       ○ ACME-77-04  tax rules
+      ○ ACME-77-05  refund path
       ● ACME-77-01  catalogue sync     (done — selecting it does what the command's ● rule says)
 
-    choices: ["◐ ACME-77-02 order intake (Recommended)", "○ ACME-77-03 billing hand-off", "○ ACME-77-05 refund path", "Another Epic (you'll be prompted for its key)"]
-    description of the last option: "Not shown as an option: ○ ACME-77-04 tax rules; ● ACME-77-01 catalogue sync (done)"
+    choices: ["◐ ACME-77-02 order intake (Recommended)", "○ ACME-77-03 billing hand-off", "○ ACME-77-04 tax rules", "Another Epic (you'll be prompted for its key)"]
+    description of the last option: "Not shown as an option: ○ ACME-77-05 refund path; ● ACME-77-01 catalogue sync (done)"
 
 Choosing the last option asks for the key in plain text, and a key typed straight into the
 harness's free-text option is taken as given (`${CLAUDE_PLUGIN_ROOT}/references/escalation-rules.md`
 §0, *A selection carries no text*); either way the run first reads the typed token with `read-key`
-(`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §1), so that `EPIC-ACME-77-04` and `ACME-77-04`
-both yield the key `ACME-77-04`, and then resolves that key **against the keys the picker listed** —
+(`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §1), so that `EPIC-ACME-77-05` and `ACME-77-05`
+both yield the key `ACME-77-05`, and then resolves that key **against the keys the picker listed** —
 the array's rows and the remainder option's description — never by parsing one out of the answer.
 
 **The description rule binds every picker built from a listing, not only this one** — every member

@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.120.0] — 2026-12-25
+
+**You can tell your customer in the next package which of their requests you will not build, and why; and a run asks about a changed document once.** Update it with `workflows-core` 1.162.0, `dev-workflows` 4.85.0 and `docs-workflows` 1.67.0, then restart Claude Code. **Everybody who runs `/idea` on one specifications repository updates together**: an older `/idea` can overwrite a copy that a newer one made. Not run live.
+
+### Added
+
+- **Turn a customer's request down, with your reason.** Where they add a requirement in their review and you will not build it, choose *Turn it down* in `/brd-reconcile` and type why. You see the sentence they will read before you type. The next package tells them, once, beside their own words. It asks nothing of them and holds no PRD back. You can put the reason right until their review of a package that told them is taken in: run `/brd-reconcile` again on the review that asked for it, then package again.
+
+### Changed
+
+- On a requirement the customer calls missing, *Reject* is now *No request here*, for a row that asks for nothing or takes a request back. It says that the customer is told nothing. The other three options open with what they mean: we will build it, we will not, not decided yet.
+- **`/idea` never overwrites a copy in the folder without asking.** Where a copy of that name holds other text, it asks once whether to keep both or replace it.
+- **`idea.md`, `prd.md` and `ard.md` name no folder of your machine.** A file stands there by its path in the specifications repository, or, outside it, by its name. A web address in `idea.md` holds no user name, password or access token. A file an earlier release wrote is read as before, and the next run that writes it shortens such a path. What you pushed stays in git's history.
+- `/epics <PRD>` asks about a document that is out of date even where you accepted it for an existing Epic, since it drafts new ones. It does not ask where you accepted it while the PRD's own documents were written.
+- The commands on a PRD, a BRD slice or an Epic no longer repeat what another of them has asked about a changed document. `workflows-core` 1.162.0 says how.
+
+### Fixed
+
+- **`/update-spec`: where nothing in the specification has to change, the run records that and offers it for merging**, so `/design` stops asking about the same change.
+- `/update-spec` also checks an input that is new since the specification was written, such as a first grounding, and asks where it is out of date.
+- `/update-prd` and `/update-spec` find what a document was built on after a folder was renamed.
+
 ## [3.119.0] — 2026-12-25
 
 **Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about, and holds most of the rest. Not run live.

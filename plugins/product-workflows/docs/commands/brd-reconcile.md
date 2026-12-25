@@ -471,7 +471,7 @@ Each answers one of six things, and is matched against what is on file for it.
 | an `[SR#n]` | a self-review finding `/brd-package` disposed `escalated-to-customer` |
 | a `[BR#n]` the slice claims | any row saying what the customer wants of it, such as section 4's `corrected` or `withdrawn`; on one you will still not build, also `confirmed`, their agreement, or a row rejecting that decision |
 | a `[VD#n]` | a row that rejects or amends one of your decisions, or accepts one you have decided again since |
-| a missing requirement | section 4's `missing` rows, and any other row that says the package left one out |
+| a missing requirement | section 4's `missing` rows, any other row that says the package left one out, and a row on one the package lists with no id |
 
 `/brd-package` puts an escalated finding to the customer under its own `[SR#n]` rather than as a `[C]`,
 since a `[C]` minted for it would have skipped the tag test. A row that names a requirement by the
@@ -604,11 +604,13 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   numbers them, up to four to a screen ([*Up to four to a screen*](#up-to-four-to-a-screen)); a walk cut short keeps its answers for the next run ([*Stopping and resuming*](#stopping-and-resuming)). Each question shows every row that gives the
   answer, whole above the question where the dialog cannot hold it, any other decision it pulls against, and what confirming it does. The four values are
   `confirm`, `correct`, `reject` and `ask-the-customer`. A requirement the customer calls missing takes
-  one of three — taken in as a `[CD#n]` with no `[BR#n]` of its own, recorded for a human, or rejected —
-  once you have said whether an earlier review already brought it, taken in or recorded. Reject is also the answer where you will not
-  build it: no package tells them so, so tell them yourself. One you had recorded, and they speak of again in a later
-  review, is shown with all they said of it, and your answer settles all of it: Reject ends the wait, so it is no answer to
-  a row that only repeats the wish. An
+  one of four — taken in as a `[CD#n]` with no `[BR#n]` of its own, turned down, recorded for a human, or no request at all.
+  Where an earlier review brought any, you are first asked, for each new one, whether it is one of those, turned-down ones
+  included: whether two rows ask for one thing is yours to say, and no comparison of their words can. *Turn it down* where you will not build it: you type the
+  end of the sentence *… we will not build it, because …*, leaving out names, prices and documents of yours, which nothing checks for, and the next [`/brd-package`](brd-package.md) tells them, once. It
+  asks nothing of them and holds no PRD back. Where no package follows, tell them yourself. *No request here* is for a row that asks for nothing, or takes a request back: they are told nothing. One you had recorded or turned down, and they speak of again in a later
+  review, is shown with all they said of it and what you answered, and your answer settles all of it: *No request here* ends the wait, so it is no answer to
+  a row that only repeats the wish. A row that only agrees with your turning it down is not put to you. An
   `unmatched` answer takes one of two — recorded for a human,
   quoting the customer, or rejected — and is never frozen on that form, save that a free-text answer
   naming what it does answer re-points it onto the options its target takes; the four-option picker carries no bulk
@@ -976,7 +978,7 @@ only in a report.
 - **It never writes into another BRD's ledger, and it never mints a `[BR#n]`.** A requirement the
   customer calls missing is taken in as a `[CD#n]`, which reaches the PRD at once but is never checked
   against the code and is counted by nothing that counts rows, and which each later package shows them for
-  their word; or it is recorded as needing a human,
+  their word; or you turn it down, and the next package tells them why; or it is recorded as needing a human,
   naming the one route that gives it a row — a revised source document from the customer, intaken over
   the root BRD with [`/brd-intake`](brd-intake.md), which returns every row of the root's ledger to
   `unallocated`.
@@ -1054,7 +1056,7 @@ Phase 14 presents one of two lists, decided by what this run left behind, and ru
   - a code defect their review disputes, or another flagged one no round has answered → another [`/brd-interview`](brd-interview.md) round;
   - a code or design finding their review disputes → [`/prd-ground <BRD-KEY>`](prd-ground.md) first, with `--rebaseline` where the repository has moved since, which derives the finding again without reading their words, then another [`/brd-interview`](brd-interview.md) round, which puts their words to you: it stands, or they are right. The round does not wait for the grounding run;
   - a row on a requirement or on a decision of yours that you sent back → the customer's written reply, taken in with `/brd-reconcile <BRD-KEY> @<reply> --free-text`, and, where this review was reconciled with `--sent`, the `--sent` paths the run prints with it; a reply that only takes the row back leaves nothing to take in, so run this command on the same review again and reject the row there;
-  - a requirement they call missing that you recorded for a person → this command again on the same review, to take it in or reject it;
+  - a requirement they call missing that you recorded for a person → this command again on the same review, to take it in or turn it down;
   - a `not-approved` verdict or a blocker → the customer, in a written reply that says they approve, or in the review of another package; the run prints their words on what would clear it;
   - a requirement they want built that your ledger does not build → another [`/brd-interview`](brd-interview.md) round, which asks you: build it, or still not, and why. Still not, the next [`/brd-package`](brd-package.md) gives the customer your reason and asks for their word. Only their agreement ends the hold — `confirmed` in their review's section 4, or a written reply — and their silence does not. Once two packages have given your reason and they still have not agreed, the run prints the command to go on without them: the PRD then names the requirement, their word and your answer, and builds nothing of it. To build it after all, re-open the round that said no, with `/brd-interview <BRD-KEY> --round <N>`. A row the run was to move and could not write holds the three back too: set it by hand to what the run names, and land it;
   - a decision of yours they rejected and you have decided again since → another package, which shows them the new decision and asks. Their word on it settles it. Where you gave them all they asked, one package that shows it is enough, whether or not they answer: the package judges that, and says under the decision what it does not give them, if anything. Where they have refused it more than once and nothing else is open, the run also says that [`/create-prd`](create-prd.md), or [`/update-prd`](update-prd.md) where the slice has its PRD, typed by hand, goes on: the PRD names the disagreement by both ids and settles it for neither side. Where that and a requirement you still will not build are all that is open, one line says so for both.

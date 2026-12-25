@@ -863,9 +863,10 @@ package:
 - in `coverage-ledger.md`, a row's `text`, treated exactly as the inventory's — a prose row's
   whole, an image-drawn row's only in the element it quotes — because each ledger row's `text`
   mirrors its inventory row's (`references/coverage-ledger-format.md` §2);
-- in the prompt's review scope part, under `Requirements waiting for our answer`, the words quoted on a
-  requirement with no id yet, as the `- **Not frozen:**` lines of the slice's reconciliation records hold
-  them (`commands/brd-package.md`'s part 6);
+- in the prompt's review scope part, under `Requirements waiting for our answer` and `Requirements you added
+  that we will not build`, the words quoted on a requirement with no id, as the `- **Not frozen:**` lines of
+  the slice's reconciliation records hold them: the quotation alone, never our reason beside it
+  (`commands/brd-package.md`'s part 6);
 - in the prompt's decisions part, under `Findings you disputed, and our answer`, the words quoted from
   the customer's review, as the `- **Hit:**` line of the slice's reconciliation record holds them: the
   quotation alone, never our answer beside it (`commands/brd-package.md`'s part 7);
@@ -1182,7 +1183,7 @@ inside the scope above**: it names records by id, filtered on their `disposition
 out-of-scope parts restate, and the delivery boundary itself. The requirements it names as another BRD's do carry
 ids, each `<PARENT-KEY> [BR#n]` (`commands/brd-package.md`'s part 6), and so do the ones it lists as
 settled by the customer or as waiting for our answer, or puts as corrected, each bare, and the ones the
-customer added, each by its `[CD#n]`, while one nobody has taken in yet has none; none of these is inside this
+customer added, each by its `[CD#n]`, while one nobody has taken in has none; none of these is inside this
 relation (§7.2). The decisions part is mostly the interview's own questions, which carry **no
 minted identifier at all**, so only the assumption fraction of it is testable and the part as a
 whole is not — the escalated findings come from the self-review, outside the bundle, and are outside
@@ -1286,7 +1287,8 @@ because that is a read failure wearing the shape of a discrepancy.
   a record that does not say so, is review's to catch.
 - **The review scope part's list of requirements the customer added.** Each names a register record, picked by
   the words its `statement` opens with and by what the statement then says, dropped, put off or in scope, which
-  no field holds, so one left off is review's to catch.
+  no field holds, so one left off is review's to catch. Those we will not build come from reconciliation records
+  the bundle does not carry, so one left off, or told with another reason, is review's to catch too.
 - **The decisions part's list of our decisions the customer rejected and we have decided again since.** Each
   names a register record, by what reconciliation records the bundle does not carry say of it, so one left
   off, or listed as kept where it changed, is review's to catch.

@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.85.0] — 2026-12-25
+
+**What you accepted about a changed document is not asked again.** Update it with `workflows-core` 1.162.0, which holds the rule, then restart Claude Code. Not run live.
+
+### Changed
+
+- **`/design`, `/implement` and `/conformance` no longer repeat what another command on the same Epic has asked**, nor each other's questions on a PRD's own documents.
+- **`/ready` shows a change you accepted in `/epics` or `/create-ard` for the same Epic as accepted**, so it no longer lowers the verdict to `PARTIAL`.
+- `/ready` names three more cases, each as a note that lowers no verdict: a document that came after one built without it, one that is no longer on the default branch, and an architecture decision that no ARD takes in.
+- A change found in a renamed folder, or to a component the Epic builds in, is a finding like any other, so it lowers the verdict of `/ready` where nothing was said before.
+
 ## [4.84.5] — 2026-12-25
 
 **Part of a security release: update every plugin of the family on every machine**, with `workflows-core` 1.160.1 and `docs-workflows` 1.66.8, then restart Claude Code. Not run live.

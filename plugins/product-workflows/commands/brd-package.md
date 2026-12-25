@@ -1052,7 +1052,7 @@ mechanically by the field rather than by reading — which is the whole point of
 
 **Work out what the customer has settled first**, by *Part 6 — Review scope*'s rules (*Render the
 customer prompt*), from what Phase 0 step 10 read: each requirement that part will list as settled or
-put as corrected, and each they added, which the dispatch passes as `settled`, and each that waits for our answer or that we will still not build, which is no entry of it. Part 6
+put as corrected, and each they added, those we turned down included, which the dispatch passes as `settled`, and each that waits for our answer or that we will still not build, which is no entry of it. Part 6
 renders this result and works out no second one.
 
 Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus chain
@@ -1070,7 +1070,7 @@ Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus
   >   defects:        [path to code-defect-log.md, or omit when the folder holds none]
   >   questions:      [path to interview/customer-questions.md, or omit when the folder holds none]
   >   prior_reviews:  [paths to every self-review-<YYYYMMDD>.md dated before this run's, or omit when none]
-  > settled:    [each [BR#n] Part 6 will list as settled or put as corrected, as "[BR#n] — dropped | put off | agreed | corrected — [CD#n]", the record left out where none reads `decided`; each requirement they added, as "[CD#n] — added | dropped | put off"; or none]"
+  > settled:    [each [BR#n] Part 6 will list as settled or put as corrected, as "[BR#n] — dropped | put off | agreed | corrected — [CD#n]", the record left out where none reads `decided`; each requirement they added, as "[CD#n] — added | dropped | put off"; each of theirs we turned down, as "turned down — <their words> — <our reason>"; or none]"
 
 Supply the package **exactly as the agent's own Inputs contract declares it**, and supply all of it:
 that agent refuses to run without `brd_dir`, `package.decisions` and `package.grounding`, returning
@@ -1150,7 +1150,12 @@ dispositions are admissible only on a condition the table below states, and both
 from the finding itself:
 
 - **Can `fixed` apply?** Only where the finding's `target` names one of the five artifacts this
-  command may change (the `fixed` row) — a test of membership in the five, never a judgement.
+  command may change (the `fixed` row) — a test of membership in the five, never a judgement. Our
+  reason for a requirement we turned down is none of the five, though the prompt will show it: it
+  stands in a reconciliation record, and part 6 prints it word for word. A finding on it takes the
+  second array, `<writer>` being `/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in
+  this folder>`, and the line above the question says that a typed `cancel` now, that run, and then
+  this one again put the reason right before the customer reads it.
 - **Can it be escalated?** Only where `interview-tagging.md` §2's test holds of what would settle it:
   an authority only the customer holds (the `escalated-to-customer` row).
 
@@ -1506,12 +1511,12 @@ as an empty part does. **Whatever a part carries after one of these lists goes u
 sub-heading of its own** — part 9's accepted-risk findings among them — because a list runs to the
 next heading of its level or higher, and a record rendered as a `####` heading must not end it.
 
-**Nine more sub-headings are fixed, and rule 9 compares none of them**: part 6's `Requirements you added`, `Requirements waiting
+**Ten more sub-headings are fixed, and rule 9 compares none of them**: part 6's `Requirements you added`, `Requirements you added that we will not build`, `Requirements waiting
 for our answer` and `Requirements you have already settled` (*Part 6 — Review scope*), part 7's three question sub-headings, its `Decisions of ours you did not accept, and what we have decided since` and its `Findings you disputed, and our answer`, which come before its `Open assumptions` list (*Part 7 — the decisions the customer must make*, below), and part 8's `Positions that follow another BRD's decision`, which comes after
 its `Positions and assumptions that could still move` list (*Part 8 — what could still move*). A
-question carries no minted identifier, so there is no record set to compare its list with, and part 6's three lists, the rejected decisions', the disputed findings' and the applied positions' are outside the closed scope relation 1 opens
+question carries no minted identifier, so there is no record set to compare its list with, and part 6's four lists, the rejected decisions', the disputed findings' and the applied positions' are outside the closed scope relation 1 opens
 with (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §7.2). Each keeps its sub-heading where it
-has nothing to list, and says `None` and why, as the six above do, save part 6's three, the rejected decisions' and the disputed findings', which are left out: before a first review the customer has added, settled, rejected and disputed nothing, and nothing waits.
+has nothing to list, and says `None` and why, as the six above do, save part 6's four, the rejected decisions' and the disputed findings', which are left out: before a first review the customer has added, settled, rejected and disputed nothing, and nothing waits.
 
 **Part 1 — Setup.** States, in this order: the one-line capability set the prompt assumes — *this
 prompt assumes an agent that can read files in a folder and search for a file by name; the pin check
@@ -1609,13 +1614,25 @@ rejection, a drop or a deferral, its line says so in each package:
 
 **One they added and nobody has taken in yet stands under `Requirements waiting for our answer` too**: a `missing`
 row of theirs that a pass of this slice's reconciliation records lists as `recorded for a human` on a
-`- **Not frozen:**` line. It stands there until a later pass over the same review freezes or rejects it, or a line of a
+`- **Not frozen:**` line. It stands there until a later pass over the same review answers it otherwise, or a line of a
 pass over another review names it after `was`: whatever that line gives the row then holds in its place, a freeze, a
-rejection, or a wait of its own. One that a record on file states by now is not listed. It has no id, and its line says so:
+rejection, our refusal (next), or a wait of its own. One that a record on file states by now is not listed. It has no id, and its line says so:
 `No id yet — you asked for this on 12 October 2026: "<their words>"`, and, for one that was asked for before,
 `…, and again on 3 November 2026: "<their words>"`. It is
-`/product-workflows:brd-reconcile`, run again on the review of the last such line, that takes it in or rejects it, and the
+`/product-workflows:brd-reconcile`, run again on the review of the last such line, that takes it in, turns it down or rejects it, and the
 Final report names it with that run.
+
+**One they added and we turned down is told to them once**, under a sub-heading of its own,
+`### 6.<n> Requirements you added that we will not build`, left out where there is none: a `missing` row of theirs
+whose last line, read as the one before reads it, gives it the fate `turned down`, and that neither a row of this slice's inventory nor a record on file states by now. It stands there until a pass of
+this slice's reconciliation records is over a review of a package whose prompt lists it there with the same dates and with
+the same reason, or with none where the check below left it out, whatever that review says. One line each, with no id:
+`You asked for this on 12 October 2026: "<their words>" — we will not build it, because <our reason>`, a second asking
+written `…, and again on …` as above. Our reason is all that stands after the quotation mark that closes the rows, a ` — ` in it included, word for word,
+since it was typed for them to read; the reason of any other fate was written for us, is never shown, and a requirement *rejected* is
+not listed. The list closes on one fixed line: *This is our answer to something you asked for, so have your agent show
+it to you as it stands. Nothing is asked of you, and none of these needs a row in your section 4. If you see one
+otherwise, give it a row marked* `corrected` *that quotes it, and say why.*
 
 **A requirement they corrected stays in scope and is put as corrected**: a row that is none of the
 above, where a `- **Frozen:**` line names against it a `decided` record whose `chosen` is
@@ -1637,8 +1654,8 @@ listed as settled instead (above); one reading `reopened` is not listed, since t
 asks about it, in part 7; and one that a revised document of theirs has brought into this slice's inventory is
 put as that row alone.
 
-**Where each stands.** The three sub-headings come after `Code defects we will repair`, in this order: what
-they added, what waits for our answer, what they have settled; and each holds its list and one fixed line, nothing else. The settled
+**Where each stands.** The four sub-headings come after `Code defects we will repair`, in this order: what
+they added, what of it we will not build, what waits for our answer, what they have settled; and each holds its list and one fixed line, nothing else. The settled
 list's is: *Your earlier answers settle these, so they need no row in your section 4; where you want one
 of these requirements after all, give it a row marked* `corrected` *that says so.* A requirement put as corrected, a ledger row in scope as they asked and one we will still not build stand in the scope statement, before the sub-headings, each on a line
 of its own that opens with its id.
@@ -1661,20 +1678,22 @@ id's place, and its marking, which the line says already; where it closes on suc
 taken `contract` gives neither a review's date nor a quotation: in place of
 `on <date>` its line reads `in your <document>[, <its version or date>]`, the first two members of its
 `contract_source`, the second left out where it is `""`. Where no record of a drop is on file, the line
-says that they dropped it and no more. One with no id yet has no record: its date is off the heading of the pass holding its line, and its words are the
+says that they dropped it and no more. One with no id, waiting or turned down, has no record: its date is off the heading of the pass holding its line, and its words are the
 rows of that line and of every line it leads back to by `was`, each with its own date, in the order of the dates. One that only an `- **Agreed:**` line names has no record either: its
 date is off the heading of the latest pass that names it, it quotes nothing, and, while the question
 about it is still held, its line reads
 `[BR#n] — not built; you confirmed this on <date>, and the question about it below is still open`.
 
-**Check their words before they are rendered.** Write what this part, and part 7's lists of the decisions they rejected and the findings they disputed, quote of theirs, their words and a contract document's title and version, each under a `## BR#<n>`, `## CD#<n>`, `## VD#<n>`, `## CG#<n>` or `## DG#<n>` heading, or `## No id`, to a file in a directory of its
+**Check their words before they are rendered.** Write what this part, and part 7's lists of the decisions they rejected and the findings they disputed, quote of theirs, their words and a contract document's title and version, each under a `## BR#<n>`, `## CD#<n>`, `## VD#<n>`, `## CG#<n>` or `## DG#<n>` heading, or `## No id`, and our reason for each requirement we turned down under `## Our reason`, to a file in a directory of its
 own (`command mktemp -d -t brd-package-words-XXXXXX`), run *The adversarial self-review*'s
 `bundle-scan.py findings` call over it with the same arguments, and remove the directory. Where a hit is
 one the citation check would report, its `why` being no class of
 `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1.2, that line is rendered without the
 quotation — one with no id, which would then name nothing, with what it asks for in one short clause in its place — and the Final report names it: in this prompt that check reads an id or a file name inside
 the quotation as naming nothing, and stops the run on the file name (*Assemble the bundle* rule 8), in a
-part this run generates, which no operator edit can repair.
+part this run generates, which no operator edit can repair. Any hit in our reason, whatever its `why`, leaves that
+line ending at `we will not build it.`, and the Final report names it with the token, since the operator then gives the reason
+themselves.
 
 **Part 4 — Code baselines and the verification procedure.** One row per repository: the repository,
 the commit it is pinned to, and how that pin was verified. Then the three `baseline-integrity`
@@ -2107,7 +2126,7 @@ scan. Every group is read by its `span`:
   words and a stop;
 - `none` — a stop, save where the hit sits in a span §6.3 names that position alone cannot place: a
   figures section's *Text*, *Says* or *Flow*, or its heading or *Linked from* line; a manifest map
-  line; a `[CD#n]`'s quoted `argumentation`, its `chosen` where that quotes an answer, or the first two members of its `contract_source`, never its place, which is the operator's words; the customer's words part 6 quotes on a requirement with no id yet, and part 7 on a finding they disputed; for a model
+  line; a `[CD#n]`'s quoted `argumentation`, its `chosen` where that quotes an answer, or the first two members of its `contract_source`, never its place, which is the operator's words; the customer's words part 6 quotes on a requirement with no id, and part 7 on a finding they disputed; for a model
   id, a bare `D<n>` or an agent's filename alone, a grounding block's `claim`, an
   evidence entry's `path` or a value one of its fields quotes, and for a path variable or a `§` alone that
   `claim`, a value quoted from a file of theirs or a command's search pattern, and for a `§` a file's or a folder's own
@@ -2168,7 +2187,7 @@ names is no exception to either: it is theirs, and removing it would falsify the
 so rather than deadlock.** `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §6.3 defines both
 sets of span this covers: **verbatim customer content** — the customer's own files, copied byte for
 byte and immutable by rule (§2.1 there, `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1), and
-the parts of the figures file, the inventory, the coverage ledger and the register that transcribe or quote their words, and the words part 6 quotes on a requirement with no id yet and part 7 on a finding they disputed — and **customer-derived locators**, the customer's names for their own files,
+the parts of the figures file, the inventory, the coverage ledger and the register that transcribe or quote their words, and the words part 6 quotes on a requirement with no id and part 7 on a finding they disputed — and **customer-derived locators**, the customer's names for their own files,
 headings and links, in the positions §6.3 recognises them in, this package's own writing included.
 For a model id, a bare `D<n>`, an agent's filename, a path variable and a `§` alone it covers a third span, which §6.3 defines too: **the customer's naming a grounding
 block records** — a block's `claim`, an evidence entry's `path`, save for a path variable, which is never theirs there, and a `§` outside a file's or a folder's own name, and what a field of it quotes from the customer's code,
@@ -3178,7 +3197,7 @@ withdrawn, by its question's `<round>/<position>`, with the decision it follows 
 status that decision reads, the `Reopened` paragraph another BRD's decision carries, why it could
 not be read, or the withdrawal line — and, on a strategic
 question, that its planned answer stood in — plugin-internal; every requirement part 6 names as waiting
-for our answer, with the record that asks for it: `/product-workflows:brd-interview` puts it to the team, or, where a round answered it `build it` and its row does not read `covered-here` yet, the next run of that command sets the row, named here — plugin-internal; every requirement part 6 says we will still not build, with our `[VD#n]`; every requirement they added, by its `[CD#n]`; every one part 6 lists with no id yet, by their words, with the run that puts it to you again, `'/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in this folder>'`; every requirement part 6, and every decision and finding part 7, rendered without the customer's quotation, by its id, with the token that kept it out — plugin-internal
+for our answer, with the record that asks for it: `/product-workflows:brd-interview` puts it to the team, or, where a round answered it `build it` and its row does not read `covered-here` yet, the next run of that command sets the row, named here — plugin-internal; every requirement part 6 says we will still not build, with our `[VD#n]`; every requirement they added, by its `[CD#n]`; every one part 6 lists with no id yet, by their words, with the run that puts it to you again, `'/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in this folder>'`; every one of theirs part 6 tells them we will not build, by their words, with our reason, and, for one whose reason is wrong, that `'/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in this folder>'` asks for it again, until their review of a package that tells it is taken in; every requirement part 6, and every decision and finding part 7, rendered without the customer's quotation, by its id, with the token that kept it out — plugin-internal
 too; where Phase 0 step 7a's *Ship anyway*
 was taken, `Shipped unanswered: <each>`, naming each as that step printed it — plugin-internal, and in no customer artifact; every `[V]` Phase 0 step 7 admitted
 as deferred only on questions held for the customer, by its round and position, with each question
