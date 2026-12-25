@@ -139,7 +139,7 @@ folder's and each `EPIC-*/` subfolder's — and each Epic's `epic.md`; read
 `prompt.md`, and any rendered HTML mirrors.
 
 ```bash
-grep -rn "<claim-keyword>" <spec_dir> \
+grep -rn -e '<claim-keyword>' '<spec_dir>' \
   --include="*.md" 2>/dev/null \
   | grep -E "/(specification|design|epic)\.md:"
 ```
@@ -151,8 +151,8 @@ recorded as `(no spec)`.
 ### 3.1 Settings schema JSON (highest signal)
 
 ```bash
-find -H <repo_path> -name "*.schema.json" 2>/dev/null \
-  | xargs grep -l "<schema-id-or-keyword>" 2>/dev/null
+find -H '<repo_path>' -name "*.schema.json" -print0 2>/dev/null \
+  | xargs -0 grep -l -e '<schema-id-or-keyword>' 2>/dev/null
 ```
 
 Then read the file. Schema JSON declares the canonical enums, defaults,
@@ -166,7 +166,7 @@ in the schema), the runtime options come from a Java/TypeScript class
 referenced by the schema's `datasource.identifier`:
 
 ```bash
-grep -rn "DATA_SOURCE_ID = \"<identifier>\"" <repo_path> --include="*.java"
+grep -rn 'DATA_SOURCE_ID = "<identifier>"' '<repo_path>' --include="*.java"
 ```
 
 Read the class to find the actual option values and their display names.
@@ -174,13 +174,13 @@ Read the class to find the actual option values and their display names.
 ### 3.3 Constant declarations
 
 ```bash
-grep -rn "public static final String <NAME>\|const <NAME> =" <repo_path>
+grep -rn 'public static final String <NAME>\|const <NAME> =' '<repo_path>'
 ```
 
 ### 3.4 OpenAPI specs
 
 ```bash
-find -H <repo_path> -name "openapi*.yaml" -o -name "openapi*.json" 2>/dev/null
+find -H '<repo_path>' -name "openapi*.yaml" -o -name "openapi*.json" 2>/dev/null
 ```
 
 For REST endpoint documentation, the OpenAPI spec is authoritative for
@@ -191,7 +191,7 @@ paths, params, request/response shapes, and enum values.
 For button labels, menu items, and React/Angular templates:
 
 ```bash
-grep -rn "<exact-string-the-doc-uses>" <repo_path>/ui --include="*.ts" --include="*.tsx" --include="*.html"
+grep -rn -e '<exact-string-the-doc-uses>' '<repo_path>/ui' --include="*.ts" --include="*.tsx" --include="*.html"
 ```
 
 ### 3.6 Tests as a fallback
@@ -200,7 +200,7 @@ If neither schema nor code yields the answer, test files often encode the
 shipped behaviour:
 
 ```bash
-grep -rn "<feature-name>" <repo_path> --include="*Test.java" --include="*.spec.ts"
+grep -rn -e '<feature-name>' '<repo_path>' --include="*Test.java" --include="*.spec.ts"
 ```
 
 ### 3.7 Commands and fenced code blocks
@@ -210,13 +210,13 @@ customer-facing defect with no recovery. Verify every command the docs introduce
 
 ```bash
 # the artifact's own definition
-find -H <repo_path> \( -name Chart.yaml -o -name values.yaml \) 2>/dev/null
+find -H '<repo_path>' \( -name Chart.yaml -o -name values.yaml \) 2>/dev/null
 
 # the published name/path, as the release pipeline writes it
-grep -rn "<chart-or-image-name>" <repo_path>/.github/workflows <repo_path>/.ci 2>/dev/null
+grep -rn -e '<chart-or-image-name>' '<repo_path>/.github/workflows' '<repo_path>/.ci' 2>/dev/null
 
 # what the docs already say elsewhere — sibling pages are strong corroboration
-grep -rn "<command-head>" <docs_repo_path> --include="*.md" 2>/dev/null
+grep -rn -e '<command-head>' '<docs_repo_path>' --include="*.md" 2>/dev/null
 ```
 
 A command that no source confirms is `NOT_FOUND`, not "probably fine". Record it as a
@@ -638,4 +638,4 @@ Nothing shows the code lagging, so that choice draws no §7.6 marker and no
 
 **Saying so.** The run's report names each entry a decision was taken from, as `<KEY>/[DD#n]`, with what its claim became, and marks one whose `status:` was `proposed` as a proposal.
 
-**How far the code has moved since.** A record traced the code at the commit each line of its header's `Code checked:` names — `<repo> at <ref> @ <commit>`, one line per repository — and a decision taken then may since have been overtaken. The run reports how far, asks nothing about it, and changes no decision for it. **The commit is text a committed record holds**, so before any command names it, it is tested against a commit's shape as `workflows-core:implementation-format` §5's *A recorded branch name* tests a block's `commit`, the value handed as one single-quoted argument; a commit outside the shape is read as one the clone does not hold, never named in a command or printed, the report calling it `a recorded commit outside a commit's shape`. `<ref>` enters no command: it is compared as text with the default branch's two names, below. `/document` measures against each repository's default branch: for each record in scope and each repository its `Code checked:` names, in the clone the run already resolved for that repository, `git -C <clone> rev-list --count <recorded commit>..refs/remotes/origin/<default>`, where `origin/<default>` is the ref `workflows-core:read-only-repos` §3's chain yields in that clone, and it reports the count. Where the line's ref is not that default branch by either of its names, `origin/<default>` or `<default>` — an Epic run's branch, traced before its pull request merged — the count says how far the code *may* have moved: a squash merge leaves the recorded commit out of the default branch's history, so the count also takes in work the record did see. Where the run resolved no clone of the repository, it says `not measured`; where the chain yields no ref, the recorded commit does not resolve in the clone, or the count fails, it says `not measured` with the reason — git's first error line, where git gave one. `/release-notes` keeps its own test (its Phase 5): whether the recorded commit already holds each commit its note read, since what a note covers is the commits it read, not the default branch.
+**How far the code has moved since.** A record traced the code at the commit each line of its header's `Code checked:` names — `<repo> at <ref> @ <commit>`, one line per repository — and a decision taken then may since have been overtaken. The run reports how far, asks nothing about it, and changes no decision for it. **The commit is text a committed record holds**, so before any command names it, it is tested against a commit's shape as `workflows-core:implementation-format` §5's *A recorded branch name* tests a block's `commit`, the value handed as one single-quoted argument; a commit outside the shape is read as one the clone does not hold, never named in a command or printed, the report calling it `a recorded commit outside a commit's shape`. `<ref>` enters no command: it is compared as text with the default branch's two names, below. `/document` measures against each repository's default branch: for each record in scope and each repository its `Code checked:` names, in the clone the run already resolved for that repository, `git -C '<clone>' rev-list --count '<recorded commit>..refs/remotes/origin/<default>'`, where `origin/<default>` is the ref `workflows-core:read-only-repos` §3's chain yields in that clone, and it reports the count. Where the line's ref is not that default branch by either of its names, `origin/<default>` or `<default>` — an Epic run's branch, traced before its pull request merged — the count says how far the code *may* have moved: a squash merge leaves the recorded commit out of the default branch's history, so the count also takes in work the record did see. Where the run resolved no clone of the repository, it says `not measured`; where the chain yields no ref, the recorded commit does not resolve in the clone, or the count fails, it says `not measured` with the reason — git's first error line, where git gave one. `/release-notes` keeps its own test (its Phase 5): whether the recorded commit already holds each commit its note read, since what a note covers is the commits it read, not the default branch.

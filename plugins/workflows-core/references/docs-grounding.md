@@ -64,7 +64,7 @@ documentation does not inform that decision.
              "Turn docs grounding off for this run"]
    ```
 
-   On "Build": `qmd collection add "<docs_root>" --name docs` then `qmd embed`, **uncapped** — killing a consented build wastes the work it has already done — reporting elapsed time on completion. The prompt disappears permanently once the index exists.
+   On "Build": `qmd collection add '<docs_root>' --name docs` then `qmd embed`, **uncapped** — killing a consented build wastes the work it has already done — reporting elapsed time on completion. The prompt disappears permanently once the index exists.
 
    **Index building NEVER happens inside `docs-grounder`.** An agent cannot ask, so an agent told to self-heal has only two options: burn many minutes silently, or abort on its own judgment. This step exists because the orchestrator can ask.
    **Embedding coverage is a proportion, not a boolean.** `qmd status` reports both a document count and a vector count, so the `qmd-vector` rung is selected on *partial* coverage exactly as on full — and a collection that is, say, two-thirds embedded returns low-relevance noise from `qmd vsearch` for most queries while the digest in fact comes from lexical `qmd search`. Reporting full semantic retrieval while delivering little of it is the defect, not the degradation itself. When the index has embeddings but fewer than the document count, keep `retrieval: qmd-vector` — vector search does work for the embedded slice — and append the partial-coverage clause to the plan-approval line, naming both numbers.
@@ -86,7 +86,7 @@ docs grounding: ON <root> (retrieval: qmd-vector; index refresh exceeded 60s —
 docs grounding: ON <root> (retrieval: qmd-vector; docs checkout <N> days old — refresh on the host)
 docs grounding: ON <root> (retrieval: fallback — qmd absent)
 docs grounding: ON <root> (retrieval: fallback — probe failed: <which call, exit or timeout>)
-docs grounding: ON <root> (retrieval: fallback — no collection covers this docs root; build once: qmd collection add "<root>" --name docs && qmd embed)
+docs grounding: ON <root> (retrieval: fallback — no collection covers this docs root; build once: qmd collection add '<root>' --name docs && qmd embed)
 docs grounding: ON <root> (retrieval: fallback — the index holds <D> documents but no collections; a rebuild may duplicate them — check `qmd status` first)
 docs grounding: ON <root> (retrieval: qmd-vector; index <M> of <N> documents embedded — vector search covers only part of the corpus)
 docs grounding: ON <root> (retrieval: fallback — a project-local .qmd index in <cwd> is shadowing the user-scope one; run from another directory or remove it)
@@ -130,10 +130,10 @@ changed — `feature_summary` and `themes` as the caller wrote them with `put` w
 them (`workflows-core:run-folder` §5), so a resumed run passes the same bytes. It names the docs root
 by version with `--attach scratch/<prefix>-docs-grounder/docs-version.txt`, written before each
 `dispatch` call:
-- a line `commit <sha>`, `<sha>` being what `git -C "<docs_root>" rev-parse HEAD` prints, where it
+- a line `commit <sha>`, `<sha>` being what `git -C '<docs_root>' rev-parse HEAD` prints, where it
   prints one and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<docs_root>' changes -- .` prints nothing and
   exits 0; otherwise a line `files`, then the blob of each markdown file under the root, from
-  `(builtin cd "<docs_root>" && find . -type f -name '*.md' -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done)`;
+  `(builtin cd '<docs_root>' && find . -type f -name '*.md' -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done)`;
 - then a line `index <retrieval> <documents> <vectors>`: the `retrieval` step 4 returned, and the
   document and vector counts step 3.5's `qmd status` printed, `none` for each it did not print.
 

@@ -469,11 +469,11 @@ machine.** On the BRD route they go to the customer in the review bundle as writ
 decision-row id or model id it finds in them, save a model id, or another name or a section sign of the customer's that reads like one of this family's own, in what a finding quotes from them (below), a home folder's path their code names, and a model's name in words, which it puts to you to rule on. A path variable of this family's in an evidence path is never the customer's, and stops the package. So every note, heading and lead-in the run writes says
 what happened in plain words; nothing it writes names the model or the tier the corpus was ground at
 — that goes on its own line of the final report — or a directory of your machine: a command run
-against a repository names its checkout `"<repo>"`, and a path in your code repository is written
+against a repository names its checkout `'<repo>'`, and a path in your code repository is written
 from the repository's root. Before writing, Phase 8 scans everything it is about to write for those
 tokens, and for the paths of the repositories it resolved, `$SPECS_PATH`, the documentation root,
 the run's own folder, the session's scratchpad where it names one and each temporary file handed to an agent by their literal value, and rewrites a sentence
-that has one — a local path replaced by `"<repo>"`
+that has one — a local path replaced by `'<repo>'`
 in a command, by the path from the root it lies under where it names a file, so an evidence path
 still names the same file, and by words such as *the checkout* in prose, and a path into the run's
 folder, the scratchpad or such a temporary file, which no reader can open, reworded out — the
@@ -482,7 +482,7 @@ file left out by the citation check below —
 changing no id, verdict, outcome, line or control result. The final report lists every rewrite.
 **Naming that a finding records is left as written**, since rewording it would break the record: a path,
 line or route in your code repository, a command run against your repository
-(`git -C "<repo>" grep …`), a frame path or label, a documentation page's path, the requirement
+(`git -C '<repo>' grep …`), a frame path or label, a documentation page's path, the requirement
 text a finding quotes. A path your code names counts as such naming whatever its shape — `/tmp/…`
 in a script, `/api/v1/…` — so the run leaves it alone; only the literal value of one of the run's
 own paths marks a path as your machine's. A model your requirement, code, configuration or documents

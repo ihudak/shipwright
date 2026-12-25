@@ -113,7 +113,7 @@ tagged line not — dividing it:
 with, a red check's expected failure included. One Bash call makes it, runs in it and removes it, since
 no shell variable survives from one call to the next — its `mktemp` call written
 `command mktemp -d "<scratchpad>/dw-bug-XXXXXX"` where the session names a scratchpad directory that exists:
-`( d=$(command mktemp -d -t dw-bug-XXXXXX) && trap 'case "$d" in */dw-bug-*) command rm -rf -- "$d" ;; esac' EXIT && command mkdir -- "$d/tree" && GIT_INDEX_FILE="$d/index" git -C "<top level>" -c core.hooksPath=/dev/null --work-tree="$d/tree" checkout HEAD -- . && cd -- "$d/tree/<the directory the run needs>" && <the run> )`.
+`( d=$(command mktemp -d -t dw-bug-XXXXXX) && trap 'case "$d" in */dw-bug-*) command rm -rf -- "$d" ;; esac' EXIT && command mkdir -- "$d/tree" && GIT_INDEX_FILE="$d/index" git -C '<top level>' -c core.hooksPath=/dev/null --work-tree="$d/tree" checkout HEAD -- . && cd -- "$d"/'tree/<the directory the run needs>' && <the run> )`.
 The checkout reads `HEAD`'s tree through an index file of its own into `"$d/tree"`, so nothing is
 written into the working tree, its index or its refs; it keeps the `export-ignore` paths a
 `git archive` would drop, a test bootstrap among them; and with `core.hooksPath` pointed at nothing,

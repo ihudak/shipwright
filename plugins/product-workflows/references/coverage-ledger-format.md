@@ -691,7 +691,7 @@ left standing as the slice's own earlier decision can read `covered-here` (§2's
 making the slice eligible, for that same reason.
 
 **The tests are read as the default branch holds the files** — the slice's `brd-link.md` and
-`coverage-ledger.md`, each with `show "<default-ref>:./<path>"`, `<path>` its path relative to
+`coverage-ledger.md`, each with `show '<default-ref>:./<path>'`, `<path>` its path relative to
 `$SPECS_PATH`, made as the reading command's *Git reads* paragraph has every read of the specs
 repository made, and never from the working tree. The two are
 `/product-workflows:brd-split`'s, `/product-workflows:prd-ground`'s and
@@ -841,7 +841,7 @@ command creates a root BRD under a `PRD-` prefix: `/product-workflows:brd-intake
 (`CREATE_PRD_BRD_LINK_NO_PARENT`, `BRD_PACKAGE_BRD_LINK_NO_PARENT`, and so on), and the message
 carries `workflows-core:phase-handoff` §4.4's four parts, in order:
 
-`<ID>: <SLICE-KEY>'s brd-link.md at <path> names no parent:, so this run cannot read the BRD that carved the slice — /product-workflows:brd-split writes a parent: into every slice's brd-link.md, and no command writes one without it. This run read nothing through it and wrote nothing. Restore the line from the ref that carried it: 'git -C "<SPECS_PATH>" log -p -- "<path>"' prints every commit that changed the file, the parent: line among them; commit the restored file and land it on the default branch with the commands printed beneath this message, then re-run '<re-run>'. Where no ref carried the line, write it by hand as parent: <the key the coverage-ledger.md of the BRD folder this slice sits in records> and land it the same way, or report it. Ignored, every run of a command that reads this slice's parent: stops here until its brd-link.md names one.`
+`<ID>: <SLICE-KEY>'s brd-link.md at <path> names no parent:, so this run cannot read the BRD that carved the slice — /product-workflows:brd-split writes a parent: into every slice's brd-link.md, and no command writes one without it. This run read nothing through it and wrote nothing. Restore the line from the ref that carried it: git -C "<SPECS_PATH>" log -p -- '<path>' prints every commit that changed the file, the parent: line among them; commit the restored file and land it on the default branch with the commands printed beneath this message, then re-run '<re-run>'. Where no ref carried the line, write it by hand as parent: <the key the coverage-ledger.md of the BRD folder this slice sits in records> and land it the same way, or report it. Ignored, every run of a command that reads this slice's parent: stops here until its brd-link.md names one.`
 
 `<SLICE-KEY>` is the slice's resolved key, `<path>` its `brd-link.md`'s path relative to
 `$SPECS_PATH`, and `<re-run>` the stopping command with the address and the arguments it was given —
@@ -856,8 +856,8 @@ run, so the re-run goes straight to it.
 `<the key the coverage-ledger.md of the BRD folder this slice sits in records>` stays literal, since
 the run reads nothing above the slice. **The commands printed beneath it** commit `<path>` and land it
 as `workflows-core:phase-handoff` §4.4 words a landing for the branch the checkout stands on, each on
-a line of its own with no `#` comment and `$SPECS_PATH` substituted: `git -C "<SPECS_PATH>" add -f -- "<path>"`
-and `git -C "<SPECS_PATH>" commit -m "<SLICE-KEY> restore parent:" -- "<path>"`, then, on `<default>`, row C″'s commands for an uncommitted change after that commit — the pull where
+a line of its own with no `#` comment and `$SPECS_PATH` substituted: `git -C "<SPECS_PATH>" add -f -- '<path>'`
+and `git -C "<SPECS_PATH>" commit -m "<SLICE-KEY> restore parent:" -- '<path>'`, then, on `<default>`, row C″'s commands for an uncommitted change after that commit — the pull where
 `origin` holds a commit the local `<default>` lacks, the push and its protected-branch alternative,
 none where there is no `origin`, the commit being the whole landing there — and, on any other
 branch inside `workflows-core:specs-repo-git` §3.2's safe class, row E's — row D's where a pull request from it is open: the push and, in prose, the pull

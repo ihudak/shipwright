@@ -10,7 +10,7 @@ Ground the BRD's requirement inventory against code and design: $ARGUMENTS
 
 These shared references load by part — `escalation-rules`, `finding-triage`, `next-phase-offer` and `session-hygiene`. A citation of one names a rule: before applying it, load the part that holds it, `Skill(skill: "workflows-core:reference", args: "<name> <part>")`, the part its rule index names, unless that part is already in this conversation word for word; never guess a part's name — until you hold the index (every part carries it), load it with `args: "<name> index"`. A citation that names no rule the index holds loads the whole reference, `args: "<name>"`. Never apply a rule of these references from memory.
 
-**Git reads.** Each git read this command makes through `${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py` is `workflows-core:read-only-repos` §9's inert read: it runs no program the repository's configuration names, no filter among them, and fetches nothing. One of the specs repository takes `2>/dev/null`, since a message of git's can quote an address with a credential in it: none is shown, and the run says in its own words what git could not read. **Where there is nothing to ask, no such read is made**: on a specs tree that is no git repository, and of a folder outside that repository's work tree, no ref holds a file and nothing is tracked; and a `<default-ref>` for which `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` prints nothing holds no file. **A read git did not make is no answer**: one that exits 125, or with any code but 0, the 1 of a `diff --quiet` that found a difference, and a code the step itself names. It never counts as an absent file, an unchanged copy, an empty list or no commit, whatever it printed — save that a `HEAD` whose branch has no commit yet holds no file. **A `show` fails on a file the ref does not hold too**, so where the step names no test of its own, ask first with the same script's `ls-tree --name-only "<ref>" -- "./<path>"`: exit 0 and nothing printed is a file that ref does not hold. Where the step decides something by that read and does not say what it does then, the run stops there, as *Ending early* ends a stop: `Git could not read <what> here, so this run cannot tell <what the step decides by it>.`, then, in a partial clone, the command `workflows-core:phase-handoff` §4.4's row G gives for a read that failed in one (load that reference whole for it, there and not before: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`), then the re-run. Where the step only shows the answer, it shows `could not be read here` in its place. **Where a `diff` finds a working copy changed**, ask the same script for `changes -- "./<path>"`: no filter runs, so a file one covers, as git-lfs does, can show in a `diff` with nothing changed. Where that prints no line for the file, its copy is the one HEAD holds, and differs from another ref's only where `diff --name-only --no-renames HEAD "<ref>" -- "./<path>"` prints it; where the line ends `(in doubt: …)`, it may hold nothing new, so the run says that the copy may differ, never that it does.
+**Git reads.** Each git read this command makes through `${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py` is `workflows-core:read-only-repos` §9's inert read: it runs no program the repository's configuration names, no filter among them, and fetches nothing. One of the specs repository takes `2>/dev/null`, since a message of git's can quote an address with a credential in it: none is shown, and the run says in its own words what git could not read. **Where there is nothing to ask, no such read is made**: on a specs tree that is no git repository, and of a folder outside that repository's work tree, no ref holds a file and nothing is tracked; and a `<default-ref>` for which `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` prints nothing holds no file. **A read git did not make is no answer**: one that exits 125, or with any code but 0, the 1 of a `diff --quiet` that found a difference, and a code the step itself names. It never counts as an absent file, an unchanged copy, an empty list or no commit, whatever it printed — save that a `HEAD` whose branch has no commit yet holds no file. **A `show` fails on a file the ref does not hold too**, so where the step names no test of its own, ask first with the same script's `ls-tree --name-only "<ref>" -- './<path>'`: exit 0 and nothing printed is a file that ref does not hold. Where the step decides something by that read and does not say what it does then, the run stops there, as *Ending early* ends a stop: `Git could not read <what> here, so this run cannot tell <what the step decides by it>.`, then, in a partial clone, the command `workflows-core:phase-handoff` §4.4's row G gives for a read that failed in one (load that reference whole for it, there and not before: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`), then the re-run. Where the step only shows the answer, it shows `could not be read here` in its place. **Where a `diff` finds a working copy changed**, ask the same script for `changes -- './<path>'`: no filter runs, so a file one covers, as git-lfs does, can show in a `diff` with nothing changed. Where that prints no line for the file, its copy is the one HEAD holds, and differs from another ref's only where `diff --name-only --no-renames HEAD "<ref>" -- './<path>'` prints it; where the line ends `(in doubt: …)`, it may hold nothing new, so the run says that the copy may differ, never that it does.
 
 `/prd-ground` is the **BRD-to-PRD route's grounding step** (a PM phase — a PA or PE runs it where the PM cannot clone the code repositories), run once per slice
 `/brd-split` carves — and **again on an already-ground slice a later re-cut gave a new row, or a revised document a row's new wording**, the third of the three cases `commands/brd-split.md` Phase 7 distinguishes when it offers this command, because no `[CG#n]` on file was derived against what arrived after them — it takes the `[BR#n]` inventory that slice's own `brd/brd-inventory.md`
@@ -241,7 +241,7 @@ behaviour, not the behaviour.
         other file. That is most often a slice whose `brd-link.md` was lost after it was written, and
         whatever it holds may be grounding, decisions and rounds nothing else records, so **never
         name its removal**. Look for `brd-link.md` on a ref:
-        `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log --all --diff-filter=AM --format=%H -1 -- "<path>/brd-link.md" 2>/dev/null` names
+        `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log --all --diff-filter=AM --format=%H -1 -- '<path>/brd-link.md' 2>/dev/null` names
         the newest commit on any ref that wrote it, whose tree therefore holds it; where git could not make that read, the stop's `No ref holds it` reads `Whether a ref holds it could not be read here`. Name what the file must say, off records rather than prose:
         `kind: brd`, `key: <KEY>`, `parent: <PARENT-KEY>`, and as `claims:` the `[BR#n]` of every row
         of `<PARENT-KEY>`'s ledger whose `disposition` reads exactly `covered-by: <KEY>`. Stop:
@@ -356,18 +356,18 @@ behaviour, not the behaviour.
      already on disk, and **name no `/brd-intake` run**: that command refuses a slice
      (`BRD_INTAKE_SLICE`) and any folder that is not a container (`BRD_INTAKE_NOT_A_BRD`), and
      every container was refused as a root at step 5a. Which of the stop's two forms to print
-     turns on the HEAD test, made before it prints: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<path>" 2>/dev/null`,
+     turns on the HEAD test, made before it prints: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<path>' 2>/dev/null`,
      `<path>` the inventory's path relative to `$SPECS_PATH` — the gate's own `path` input, written `./<path>` so that git reads it from `$SPECS_PATH` — whatever form the stop later prints the
      path in, the read printing a line where HEAD holds the file and nothing where it does not. Where HEAD does not hold it — an untracked file, or
      one staged and never committed — the uncommitted form:
      `PRD_GROUND_INVENTORY_NOT_HANDED_OFF: <BRD-KEY>'s brd/brd-inventory.md is written at <path> but is on no branch this plugin hands off — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run read none of it and grounded nothing. Commit and merge it to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:prd-ground <BRD-KEY>'. This names no /product-workflows:brd-intake run: that command refuses a slice and any folder that is not a container. Ignored, every /prd-ground run on this folder stops here until brd/brd-inventory.md is on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
-     git -C "<SPECS_PATH>" add -f -- "<path>"
-     git -C "<SPECS_PATH>" commit -m "<BRD-KEY> brd inventory" -- "<path>"
+     git -C "<SPECS_PATH>" add -f -- '<path>'
+     git -C "<SPECS_PATH>" commit -m "<BRD-KEY> brd inventory" -- '<path>'
      git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
      ```
-     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is the inventory's path. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is the inventory's path. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
      Where HEAD holds the inventory — committed on a branch no plugin prefix names, or on a local
      `<default>` that `origin` does not hold — the commands above do not apply, since the switch
@@ -482,17 +482,17 @@ behaviour, not the behaviour.
      Which of its two forms to print turns on the HEAD test, made before it prints as §4.4's row F
      makes it for a stop that lands several files: on each of `<BRD-dir>/brd/brd-inventory.md` and
      `<BRD-dir>/coverage-ledger.md` that `<default-ref>` does not hold,
-     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<path>" 2>/dev/null`, `<path>` that file's path
+     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<path>' 2>/dev/null`, `<path>` that file's path
      relative to `$SPECS_PATH`, the read printing a line where HEAD holds it and nothing where it does not, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of them —
      untracked, or staged and never committed — the uncommitted form:
    `PRD_GROUND_NOT_HANDED_OFF: <BRD-KEY>'s coverage-ledger.md is written at <BRD-dir> but is on no branch this plugin hands off, so nothing is missing but the commit — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run grounded nothing and wrote nothing. Commit brd/brd-inventory.md and coverage-ledger.md to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:prd-ground <BRD-KEY>'. <the clause below> Ignored, every /prd-ground run on this slice stops here until coverage-ledger.md is on <default>.`
    ```
    git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
-   git -C "<SPECS_PATH>" add -f -- "<BRD-dir>/brd/brd-inventory.md" "<BRD-dir>/coverage-ledger.md"
-   git -C "<SPECS_PATH>" commit -m "<BRD-KEY> coverage ledger" -- "<BRD-dir>/brd/brd-inventory.md" "<BRD-dir>/coverage-ledger.md"
+   git -C "<SPECS_PATH>" add -f -- '<BRD-dir>/brd/brd-inventory.md' '<BRD-dir>/coverage-ledger.md'
+   git -C "<SPECS_PATH>" commit -m "<BRD-KEY> coverage ledger" -- '<BRD-dir>/brd/brd-inventory.md' '<BRD-dir>/coverage-ledger.md'
    git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
    ```
-   `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. **Either file, where `<default-ref>` holds it and HEAD does not and its copy is untracked or staged**, is one the `switch` line would meet — the inventory can be, an untracked copy identical to `<default-ref>`'s passing its gate — and is moved aside as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands both files too, and the line opening it printed in place of the commands above. `<BRD-dir>` is the folder this message names. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+   `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. **Either file, where `<default-ref>` holds it and HEAD does not and its copy is untracked or staged**, is one the `switch` line would meet — the inventory can be, an untracked copy identical to `<default-ref>`'s passing its gate — and is moved aside as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands both files too, and the line opening it printed in place of the commands above. `<BRD-dir>` is the folder this message names. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
    Where HEAD holds all of them, or some — committed on a branch no plugin prefix names, or on a
    local `<default>` that `origin` does not hold — the commands above do not apply, since the switch
@@ -574,7 +574,7 @@ behaviour, not the behaviour.
 
     **Its form for a file on no branch this plugin hands off** — printed from step 6's row-F branch (b), where the ledger
     is on no branch this plugin hands off and the inventory may be too: for the ledger, and for the inventory where none
-    holds it either — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<path>" 2>/dev/null` prints nothing and no plugin branch §3.2 scans holds it — `or restore it from the ref that carried it` reads
+    holds it either — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- './<path>' 2>/dev/null` prints nothing and no plugin branch §3.2 scans holds it — `or restore it from the ref that carried it` reads
     `or, since neither the default branch nor a branch this plugin hands off holds it and no command re-creates it, report it where its content is lost`.
 
     Read three sets of
@@ -594,7 +594,7 @@ behaviour, not the behaviour.
     cannot see every such child, since a missing inventory empties set (b) while a missing ledger
     empties none of the three — which is why step 6's inventory gate and ledger gate report it
     wherever the file is not on the default branch, and this step's worktree check above reports it
-    wherever the file is, before any set is read. So where they are equal, compare the wording: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" check --brd "<the parent's folder>" --key <PARENT-KEY>`,
+    wherever the file is, before any set is read. So where they are equal, compare the wording: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" check --brd '<the parent's folder>' --key <PARENT-KEY>`,
     which writes nothing, and proceed unless this slice's entry of its `children` has a `reworded` row
     whose `cells` names `text` — a requirement the parent's inventory words otherwise. An exit other
     than 0, or an entry whose `unreconcilable` is not `null`, compared no wording: proceed, and the
@@ -639,18 +639,18 @@ behaviour, not the behaviour.
       what is missing is its landing on the default branch. Land what is already on disk, and **do
       not name `/product-workflows:create-prd`** — re-running it would author a second PRD over the
       one already written rather than land it. Which of the stop's two forms to print turns on the
-      HEAD test, made before it prints: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<path>" 2>/dev/null`,
+      HEAD test, made before it prints: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<path>' 2>/dev/null`,
       `<path>` the `prd.md`'s path relative to `$SPECS_PATH` — the gate's own `path` input, written `./<path>` so that git reads it from `$SPECS_PATH` — whatever form the stop later prints the
       path in, the read printing a line where HEAD holds the file and nothing where it does not. Where HEAD does not hold it — an untracked file, or
       one staged and never committed — the uncommitted form:
       `PRD_GROUND_PRD_NOT_HANDED_OFF: <KEY>'s prd.md is written at <path> but is on no branch this plugin hands off, so nothing is missing but the commit — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run read none of it and grounded nothing. Commit and merge it to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:prd-ground <KEY>'. Do not re-run /product-workflows:create-prd, which would rewrite the PRD rather than land the one on disk. Ignored, every /prd-ground run on this folder stops here until prd.md is on <default>.`
       ```
       git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
-      git -C "<SPECS_PATH>" add -f -- "<path>"
-      git -C "<SPECS_PATH>" commit -m "<KEY> prd" -- "<path>"
+      git -C "<SPECS_PATH>" add -f -- '<path>'
+      git -C "<SPECS_PATH>" commit -m "<KEY> prd" -- '<path>'
       git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
       ```
-      `<new-branch>` is `prd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is the prd.md this message names. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+      `<new-branch>` is `prd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is the prd.md this message names. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
       Where HEAD holds the `prd.md` — committed on a branch no plugin prefix names, or on a local
       `<default>` that `origin` does not hold — the commands above do not apply, since the switch they open with
@@ -817,7 +817,7 @@ behaviour, not the behaviour.
     grounds nothing again. Each name in
     `summary.facts` that begins `pin:` is a pin this run logged (Phase 3, *This run's own pins*):
     read it, `fact <folder> 'pin:<slug>'`, its value the pinned commit, a space, and the clone's
-    absolute path. Where `git -C "<path>" rev-parse HEAD` prints another commit, that repository
+    absolute path. Where `git -C '<path>' rev-parse HEAD` prints another commit, that repository
     moved: count its saved results, the ids `results <folder> --match 'cg-<id form>'` returns in
     which `cg-<id form>` begins the id or follows a `-`, and ends the id or is followed by `-`,
     `<id form>` being its slug's (below). Where that `git` call fails, the clone cannot be read at
@@ -915,8 +915,8 @@ behaviour, not the behaviour.
       already written as an earlier run's, verify them again as inherited, and write them a second
       time. Read the record fact `phase8` names — a path relative to the run folder,
       `<folder>/scratch/phase8.json` (Phase 8, *The record*), its index — then test each part the
-      index names, one at a time, reading none of it into the conversation: `test -f "<folder>/<its path>"`,
-      `missing` where it fails, then `python3 -I -X utf8 -c 'import json, sys; sys.exit(0 if isinstance(json.load(open(sys.argv[1], encoding="utf-8")), dict) else 1)' "<folder>/<its path>"`,
+      index names, one at a time, reading none of it into the conversation: `test -f '<folder>/<its path>'`,
+      `missing` where it fails, then `python3 -I -X utf8 -c 'import json, sys; sys.exit(0 if isinstance(json.load(open(sys.argv[1], encoding="utf-8")), dict) else 1)' '<folder>/<its path>'`,
       which tests no field's value, only that the file is one JSON object, any exit but 0 saying it
       is `not one JSON object`. Hold the index alone, and go on at Phase 9 — or
       at Phase 10 where `effect <folder> p9-handoff state` reads `done`, Phase 9's `Phase handoff:`
@@ -1205,7 +1205,7 @@ Invoke `Skill(skill: "workflows-core:reference", args: "grounding-format")` and 
 written**:
 
 ```bash
-git -C "<repo>" rev-parse HEAD
+git -C '<repo>' rev-parse HEAD
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --ignore-cr-at-eol --stat HEAD --
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' changes
 ```
@@ -1220,7 +1220,7 @@ written since git last looked at it, and then ends its line `(in doubt: …)`.
 2. `diff --ignore-cr-at-eol --stat HEAD --` must exit 0 and name no file that `changes` lists too. **A file the `diff` names and `changes` does not is unchanged, and stops nothing**: match the two by file and not by spelling, since `--stat` shortens a long path with `...`. A file both name → **non-empty content diff, stop**:
    `PRD_GROUND_DIRTY_TREE: <repo> has content changes at <sha> — grounding it would cite an unidentifiable snapshot. Settle that repository's working tree and re-run '/product-workflows:prd-ground <KEY>': commit the changes, stash them, or check out a clean copy — the plugin will not do it for you, because these are your files in a code repository this route never writes to. If the changes are what you want grounded, commit them first and re-run with --rebaseline so the new commit becomes the recorded pin.`
 
-   **Where `changes` marks every file both name in doubt**, the stop reads instead: `PRD_GROUND_DIRTY_TREE: <repo> may hold content changes at <sha>: git-lfs or another filter covers <paths>, they were written since git last looked at them, and this run runs no filter, so it cannot tell. Run 'git -C "<repo>" status' yourself, where that clone can be written, since git then records what it saw: where it lists none of them, nothing changed, and re-running '/product-workflows:prd-ground <KEY>' goes on; settle each it does list — commit it, stash it, or check out a clean copy.`
+   **Where `changes` marks every file both name in doubt**, the stop reads instead: `PRD_GROUND_DIRTY_TREE: <repo> may hold content changes at <sha>: git-lfs or another filter covers <paths>, they were written since git last looked at them, and this run runs no filter, so it cannot tell. Where that clone can be written, run this yourself, since git then records what it saw: git -C '<repo>' status. Then, where it lists none of them, nothing changed, and re-running '/product-workflows:prd-ground <KEY>' goes on; settle each it does list — commit it, stash it, or check out a clean copy.`
 
    **Under `--no-code`, drop the final sentence of the first form and name the re-run without the flag instead** — `--rebaseline` is refused in that mode (Phase 0 step 2), so a message ending in it sends the operator into a second stop: `… commit them first and re-run '/product-workflows:prd-ground <KEY> --rebaseline' without --no-code, so the new commit becomes the recorded pin.`
 
@@ -1239,7 +1239,7 @@ written since git last looked at it, and then ends its line `(in doubt: …)`.
    in it is no dirty-pin signal, as one in the repository is none.
 
    **A read of steps 2 and 3 that exits other than 0 was not made, and is never a clean tree**: stop,
-   `PRD_GROUND_DIRTY_TREE: git could not read <repo>'s working tree, or a file of it at <sha>, here, so this run cannot tell whether it holds content changes. Grounding it could cite an unidentifiable snapshot, so nothing was grounded. Where the clone was made without its file contents ('git clone --filter=…'), 'git -C "<repo>" fetch --refetch --no-filter origin' brings them all, where it can be written; then re-run '/product-workflows:prd-ground <KEY>'.`,
+   `PRD_GROUND_DIRTY_TREE: git could not read <repo>'s working tree, or a file of it at <sha>, here, so this run cannot tell whether it holds content changes. Grounding it could cite an unidentifiable snapshot, so nothing was grounded. Where the clone was made without its file contents ('git clone --filter=…'), git -C '<repo>' fetch --refetch --no-filter origin brings them all, where it can be written; then re-run '/product-workflows:prd-ground <KEY>'.`,
    with none of git's own message, which can quote an address with a credential in it.
 
 **This gate is the orchestrator's, never delegated.** `code-grounder` and `grounding-verifier`
@@ -1261,8 +1261,8 @@ repository this run resolved, nor a slug in Phase 1 step 2's map, nor the basena
 directory carrying `.git` under an entry of `$REPOS_PATH` — so an origin-less clone this run left
 unnamed, which that map skips, is never one — and for which some entry records a `commit` that is
 this clone's pinned commit, an ancestor of it or a descendant of it in this clone
-(`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' merge-base --is-ancestor <commit> HEAD 2>/dev/null` or
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' merge-base --is-ancestor HEAD <commit> 2>/dev/null`, either exiting 0, any other
+(`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' merge-base --is-ancestor '<commit>' HEAD 2>/dev/null` or
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' merge-base --is-ancestor HEAD '<commit>' 2>/dev/null`, either exiting 0, any other
 exit of both, as for a commit this clone does not hold, being no match, so a clone checked out
 at a commit older than the recorded pin is found too). Where there is one, ask, naming
 the clone's path, and each candidate with its latest recorded commit, in the question's own text:
@@ -1290,7 +1290,7 @@ in its frontmatter whose `path` ends in `/brd/brd-inventory.md`, held to
 ```bash
 w=$(command mktemp -t prd-ground-was-XXXXXX) && {
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<blob>' 2>/dev/null >| "$w" &&
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" reworded --was "$w" --now "<BRD-dir>/brd/brd-inventory.md" &&
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" reworded --was "$w" --now '<BRD-dir>/brd/brd-inventory.md' &&
   command grep -o -E '^\| *\[BR#[0-9]+\]' "$w" | command tr -d '| \n'
   r=$?; command rm -f -- "$w"; (exit "$r")
 }
@@ -1400,11 +1400,11 @@ unmodified commit"; `verdict: CONFIRMED` (a repository that failed this gate nev
 finding — it stopped the run instead); `evidence` — the three command outputs, as three entries
 with no `path`, in this order and in exactly these words, so that a later session builds the same
 finding from the same tree (Phase 5, *Saved dispatches*):
-`- note: git -C "<repo>" rev-parse HEAD printed <the pinned commit>`,
-`- note: nothing was printed by git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD --`, and
-`- note: git -C "<repo>" status --porcelain printed nothing` — or, where it listed entries,
-`- note: git -C "<repo>" status --porcelain listed <the paths step 3 read, in the order `changes` lists them, separated by ", ">, each absent at the pinned commit or holding as many lines as it holds there`
-— `"<repo>"` written so, and each note naming the plain git command its check stands for, as the
+`- note: git -C '<repo>' rev-parse HEAD printed <the pinned commit>`,
+`- note: nothing was printed by git -C '<repo>' diff --ignore-cr-at-eol --stat HEAD --`, and
+`- note: git -C '<repo>' status --porcelain printed nothing` — or, where it listed entries,
+`- note: git -C '<repo>' status --porcelain listed <the paths step 3 read, in the order `changes` lists them, separated by ", ">, each absent at the pinned commit or holding as many lines as it holds there`
+— `'<repo>'` written so, and each note naming the plain git command its check stands for, as the
 customer's reviewer runs it, never the script: `changes` lists what that `status` lists; `commit` — the same pinned SHA;
 `altitude: implementation`; `horizon: current`; `consumed_by: none` — which on a baseline finding is
 permanent and reports no gap, per `workflows-core:grounding-format` §4.1: there is nothing for a PRD, an ARD or a
@@ -1455,13 +1455,13 @@ the list holds it, say so and leave it for the operator to remove by hand):
 
 1. `resolve-address <PREREQ-KEY>`. Absent → report `<PREREQ-KEY> — BRD not found`.
 2. Found → read its folder's `decisions.md` **as landed**: as `<default-ref>` holds it,
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<default-ref>:./<path>" 2>/dev/null`'s standard output where
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<path>" 2>/dev/null` prints it, `<path>` its
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<default-ref>:./<path>' 2>/dev/null`'s standard output where
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- './<path>' 2>/dev/null` prints it, `<path>` its
    path relative to `$SPECS_PATH`. Where the folder holds one and `<default-ref>` does not, print
    `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`;
-   where the working copy differs from `<default-ref>`'s — where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<path>" 2>/dev/null` prints nothing, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>" 2>/dev/null` exits 1, and where it prints the path, an untracked copy, `test -h
-   "$SPECS_PATH/<path>"` exits 0 or `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<path>" 2>/dev/null` prints other than
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>" 2>/dev/null` prints
+   where the working copy differs from `<default-ref>`'s — where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- './<path>' 2>/dev/null` prints nothing, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet "<default-ref>" -- './<path>' 2>/dev/null` exits 1, and where it prints the path, an untracked copy, `test -h
+   "$SPECS_PATH"/'<path>'` exits 0 or `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- '<path>' 2>/dev/null` prints other than
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet '<default-ref>:./<path>' 2>/dev/null` prints
    (`workflows-core:phase-handoff` §3.2's *Worktree matches the ref*) — print `Landed copy: <path>
    differs from the default branch's copy — the default branch's copy is read; merge the working copy
    first for this run to read it`. On a specs tree that is no git repository, read the file where it
@@ -1481,7 +1481,7 @@ the list holds it, say so and leave it for the operator to remove by hand):
    does a torn write** (§8) — a record a `/brd-interview` run left when it stopped before writing the
    round record that would name it, read here from the prerequisite's own `interview/` records as
    landed, as step 2 reads the register: those `<default-ref>` holds, listed by
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<its folder>/interview/" 2>/dev/null`,
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- '<its folder>/interview/' 2>/dev/null`,
    `<its folder>` relative to `$SPECS_PATH`, each name held to `workflows-core:addressing` §2's class
    as Phase 6's record holds one, or, on a specs tree that is no git repository, those the folder
    holds — which
@@ -1710,21 +1710,21 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   claims a `code-grounder` input carries are copied from the claim-list files (*Bounded parts*,
   below), each claim's lines as those files hold them; `inventory_paths` lists every
   claim-list file's absolute path, in their order, and the dispatch attaches each,
-  `--attach scratch/claims/<its name>`, so its bytes count in the fingerprint; `claim_ids` lists the
+  `--attach 'scratch/claims/<its name>'`, so its bytes count in the fingerprint; `claim_ids` lists the
   requirement ids of a design chunk pass's claims (*A frame set's design passes*, below), each as
   the claim-list files hold it, in claim-list order; `cg_findings_paths` lists the absolute path of
   each `cg_findings` part the design pass attaches (*Bounded parts*, below), in their order, and the
-  dispatch attaches each, `--attach scratch/cg/<its name>`; a finding's fields
+  dispatch attaches each, `--attach 'scratch/cg/<its name>'`; a finding's fields
   are as the saved result, or the block on file, it was taken from holds them — a baseline's as Phase 3
   fixes them, word for word — and every finding the input names is named by its stable number
   (below), the findings Phase 6 supersedes being the ones fact `successors` names (*Bounded parts*,
   below, *Phase 6's judgement*). A repository is named by version already, by its
-  commit. **A frame set is named by version** with `--attach scratch/frames/<frame set>.txt`, a
+  commit. **A frame set is named by version** with `--attach 'scratch/frames/<frame set>.txt'`, a
   listing of the blob of each file the directory holds, written before this session's first
   dispatch that names it — `<frame_set_dir>` a set *The frame sets on disk* (below) lists in the
   class, the only kind a dispatch names, and each file's name in it reaching the shell only as the
   variable `$f`, never as text a command is built from:
-  `mkdir -p "<folder>/scratch/frames" && (builtin cd "<frame_set_dir>" && find . -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done) >| "<folder>/scratch/frames/<frame set>.txt"`.
+  `mkdir -p "<folder>/scratch/frames" && (builtin cd '<frame_set_dir>' && find . -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done) >| '<folder>/scratch/frames/<frame set>.txt'`.
   No prompt names that file: the agent reads the directory itself, and a derive dispatch reads
   nothing in the run folder but the claim-list files its dispatch attaches, and writes only its own
   result and its temporary file. So
@@ -1734,7 +1734,7 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   puts after its receipt to `<folder>/scratch/notices/<name>.txt`, before `done`, `<name>` being the name of the
   file `dispatch` returned as `result` without its `.md` — `<id>.<nonce>`, which no other dispatch
   takes — through a here-document of `workflows-core:run-folder` §1's
-  (`cat >| "<folder>/scratch/notices/<name>.txt" <<'<delimiter>'`, `mkdir -p` of its directory
+  (`cat >| '<folder>/scratch/notices/<name>.txt' <<'<delimiter>'`, `mkdir -p` of its directory
   first). A reused result's notices are read from the file
   so named after the `result` its `dispatch` returned, so notices written for another dispatch of
   the id — by a session that died before its `done`, or that another session took over — are never
@@ -1801,10 +1801,10 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
   where that line of the text is empty — and nothing else. Its name is
   `scratch/claims/<blob>-<n>.yaml`, `<n>` its place counted from 1 and `<blob>` the first 12 hex
   digits of the blob of the claim list's source — `<BRD-dir>/brd/brd-inventory.md` on `route: brd`,
-  `<PRD-dir>/prd.md` on `route: idea` — as `git hash-object --no-filters -- "<that file>"` prints it
+  `<PRD-dir>/prd.md` on `route: idea` — as `git hash-object --no-filters -- '<that file>'` prints it
   when this step runs. Write each with `put <folder> 'scratch/claims/<blob>-<n>.yaml' --from -`, its
   content in a quoted here-document — save one already at its path, where
-  `test -f "<folder>/scratch/claims/<blob>-<n>.yaml"` succeeds, which an earlier invocation of this
+  `test -f '<folder>/scratch/claims/<blob>-<n>.yaml'` succeeds, which an earlier invocation of this
   run wrote: it is read as it stands and never written again, since `put` would replace it. So a
   source that has changed since an earlier invocation wrote its files has another blob, and new
   files: each dispatch that attaches them, or copies its claims from them, is built from the new
@@ -1864,7 +1864,7 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
   first part its first 30, the next the next 30, and so on, the last the rest — in the same shape, each `id` and
   each reference as the file holds it, since a finding on file is named by its own id; and each is
   named `scratch/cg/<blob>-<n>.yaml`, `<n>` its place counted from 1 and `<blob>` the first 12 hex
-  digits of `git hash-object --no-filters -- "<BRD-dir>/grounding/code-grounding.md"` as it prints
+  digits of `git hash-object --no-filters -- '<BRD-dir>/grounding/code-grounding.md'` as it prints
   when this step runs, so a file that has changed since an earlier invocation makes new parts.
   **Which parts the design pass attaches.** Where the run folder is open, once every part is written
   or read, record their paths, replacing what an earlier invocation recorded:
@@ -2084,7 +2084,7 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
 - **Phase 8's writes, one part or one block at a time.** Phase 8 writes its staged parts into the
   grounding files: an append copies a part and types none of its bytes again, and an Edit types only
   the lines it changes and the few beside them that make them unique. **A file is appended to one part at a
-  time**, in the parts' order, one call for each: `[ ! -L "<the file>" ] && command touch -- "<the file>" && command cat -- "<the part>" >> "<the file>"`, the `touch` since zsh under `noclobber` appends to no file that is not there yet. **A
+  time**, in the parts' order, one call for each: `[ ! -L '<the file>' ] && command touch -- '<the file>' && command cat -- '<the part>' >> '<the file>'`, the `touch` since zsh under `noclobber` appends to no file that is not there yet. **A
   block on file is edited where it stands, one Edit for each run of contiguous lines it changes**
   — a supersession's `verdict` and the `prior_verdict` written after it one run, its note another; an
   `extend`'s `outcome` and `notes` one run, and each run of the evidence entries it adds or widens
@@ -2109,7 +2109,7 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
   holds none; and, where it replaces one on file, by copying the file's lines outside every section
   of that name, with `sed -n`, and the staged parts in the first one's place, into a `mktemp` file,
   then that file over the grounding file, an exit other than 0 being a section not written,
-  `t=$(command mktemp -t prd-ground-p8-XXXXXX) && { command sed -n '1,<a>p' -- "<the file>"; command cat -- "<part 1>" "<part 2>" …; command sed -n '<b>,$p' -- "<the file>"; } >| "$t" && [ ! -L "<the file>" ] && command cat -- "$t" >| "<the file>"; s=$?; command rm -f -- "$t"; ( exit "$s" )`
+  `t=$(command mktemp -t prd-ground-p8-XXXXXX) && { command sed -n '1,<a>p' -- '<the file>'; command cat -- '<part 1>' '<part 2>' …; command sed -n '<b>,$p' -- '<the file>'; } >| "$t" && [ ! -L '<the file>' ] && command cat -- "$t" >| '<the file>'; s=$?; command rm -f -- "$t"; ( exit "$s" )`
   — `<a>` the last line before the section and `<b>` the first line after it, as `grep -n` locates
   them, the first `sed -n` left out where the section opens the file, and each later section of
   that name left out the same way, between two slices. The derivation matrix's rows are reconciled
@@ -2119,7 +2119,7 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
   grounding files at a time, and hands it to the script in parts (Phase 8, *Write the coverage
   ledger's `evidence` column*). List each file's `id:` and `claim:` lines once, with their line
   numbers, a listing the run makes where it reads it —
-  `command grep -n -E '^[[:space:]]*(- )?(id|claim):' -- "<the file>" >| "<folder>/scratch/p8/lines-<code or design>.txt"`
+  `command grep -n -E '^[[:space:]]*(- )?(id|claim):' -- '<the file>' >| '<folder>/scratch/p8/lines-<code or design>.txt'`
   — and read the listing **250** lines at a time with `sed -n`: at about 260 bytes a block's two
   lines, about 32,500 bytes. Read a block itself, with `sed -n`, wherever its listed lines do not
   show the requirement id its `claim` names. For each slice, write a **pairs part**,
@@ -2337,7 +2337,7 @@ wherever Phase 6, 7 or 8 applies it, and Phase 8's census and held-image test; s
 subdirectories and tests each name itself, so no command is built from a name it has not passed:
 
 ```bash
-python3 -I -X utf8 - "<BRD-dir>" sets <<'EOF'
+python3 -I -X utf8 - '<BRD-dir>' sets <<'EOF'
 import hashlib, os, stat, sys, unicodedata
 FRAME = (b".png", b".jpg", b".jpeg", b".gif", b".svg", b".webp")  # workflows-core:grounding-format §6.2 step 1's frame extensions
 def ok(name):  # workflows-core:addressing §2's class, on a name's bytes read as UTF-8
@@ -2424,8 +2424,7 @@ out("status: " + ("none" if names is None else "unreadable" if names is False el
 EOF
 ```
 
-`<BRD-dir>` is the resolved folder, double-quoted as §2 says a path built from folder names stays,
-and the mode is `sets` or `held`. **Each ends with one terminal line**: `status: listed`,
+`<BRD-dir>` is the resolved folder, and the mode is `sets` or `held`. **Each ends with one terminal line**: `status: listed`,
 `status: none` where `design/` is not a directory — a symbolic link is none — or
 `status: unreadable` where it cannot be listed. **`sets`** prints, before it, one line per
 subdirectory in the order §2's listing of `design/`'s folders prints them: `set <name>` for a name
@@ -2631,8 +2630,8 @@ one JSON object holding `generation`, a whole number counted from 1, `decisions`
 file Phase 4 read its frozen set from, which is its `decisions.md` and each file under its
 `interview/` (the round records that tell a torn write, Phase 4 step 3), and the three that step reads for
 what is left unbuilt, each by its path relative
-to `$SPECS_PATH` and its blob — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<its path>" 2>/dev/null`,
-the copy Phase 4 read, or, on a specs tree that is no git repository, `git hash-object --no-filters -- "<its path>"` — each file's name
+to `$SPECS_PATH` and its blob — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet '<default-ref>:./<its path>' 2>/dev/null`,
+the copy Phase 4 read, or, on a specs tree that is no git repository, `git hash-object --no-filters -- '<its path>'` — each file's name
 under `interview/` held first to `workflows-core:addressing` §2's class, checked as text for a `'`,
 then with §2's program, and one outside it recorded by its position alone, `entry <n> of the
 checkout's listing of <P>'s files` (§2, *A file refused by its name*) — or, where Phase 4 listed the
@@ -3233,7 +3232,7 @@ The run never reaches this phase with the effect `done` (Phase 0 step 10, *A run
 
 **None of these files is written through a symbolic link.** Before `start`, or, with no run folder,
 before the phase's first write, and again before Phase 0 step 10's *Restore the files …* puts one back, for each file listed under `none`, whether it exists or not:
-`python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" "<the file, absolute>"` (`workflows-core:read-only-repos` §10's path test, which needs no load). Where one exits other than 0, stop, having written nothing:
+`python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" '<the file, absolute>'` (`workflows-core:read-only-repos` §10's path test, which needs no load). Where one exits other than 0, stop, having written nothing:
 `PRD_GROUND_WRITE_LINK: <name> in the specs repository is a symbolic link, and git keeps a link and never what it points to, so no finding was written. Put the folder or the file itself there, then re-run '/product-workflows:prd-ground <KEY>' with the flags this run was given: it takes up what this run saved.`,
 its last clause left out where the run folder is unavailable. `<name>` is what the test printed.
 **Each write is owner-checked**: before every step below that writes a file — each grounding file's
@@ -3280,7 +3279,7 @@ but the same agents write both:
    id or its family's name, and no record of a tier, the `ground_tier` Phase 2 records in
    this run's own record included; and no checkout's path, no `$SPECS_PATH` or documentation root
    by its value, and no scratch or home directory, a command run against a repository naming its
-   checkout only as `"<repo>"`, as Phase 3's `git -C "<repo>"` commands do
+   checkout only as `'<repo>'`, as Phase 3's `git -C '<repo>'` commands do
    (`workflows-core:grounding-format` §2.3). A path or a route the customer's code, configuration or
    documents name is none of these, whatever its shape — save one that is, or lies under, a path
    point 2 scans for, to the letter, which point 3 replaces wherever it sits. Nor is a model id or a
@@ -3326,7 +3325,7 @@ but the same agents write both:
    are, the line Phase 7 draws when it calls a reworded note no difference, so a rewrite settles
    nothing again and dispatches nothing. **A hit of point 2's literal-value scan is never the
    customer's naming, wherever it sits** — prose, a note, a command or an evidence `path`: replace
-   it with `"<repo>"` where a command names a checkout; with the path from the root it lies under —
+   it with `'<repo>'` where a command names a checkout; with the path from the root it lies under —
    the repository's, the specs repository's or the documentation root's — where it names a file
    under one, so that an evidence `path` still names the same file and line; and with words naming
    the directory — *the checkout*, *the specs repository*, *the documentation root* — where prose
@@ -3354,7 +3353,7 @@ but the same agents write both:
    as the pattern a command searched for, a `§` in a file's or a folder's own name in an evidence `path` or in `control`'s result, a model's name and version in words, `Claude Opus 4.6`, a
    home folder's path the customer's code names, and a route or a path through a `references/`
    directory that the package's scanner cannot tell from the plugin's own, go to that ruling, and any
-   other class in that naming stops the package — so it is found here rather than days later; on `route: idea`, as left standing, that route bundling nothing. A path variable in an evidence `path`, or naming the folder a command ran in, is this run's own: write the `path` from the repository's root, or `"<repo>"` in the command, as for a hit of the literal-value scan; and where the line does not show whose it is, report it as one that will stop the package. A model id, a `D30`, a file, a `$DOCS_PATH` or the `§` of a law that the customer's material names and that stands loose in a sentence
+   other class in that naming stops the package — so it is found here rather than days later; on `route: idea`, as left standing, that route bundling nothing. A path variable in an evidence `path`, or naming the folder a command ran in, is this run's own: write the `path` from the repository's root, or `'<repo>'` in the command, as for a hit of the literal-value scan; and where the line does not show whose it is, report it as one that will stop the package. A model id, a `D30`, a file, a `$DOCS_PATH` or the `§` of a law that the customer's material names and that stands loose in a sentence
    of this run's own is rewritten to quote it beside the requirement id or the path it comes from,
    as point 1 says, never removed; one that records what a run of the operator's ran on is reworded
    out. Record every rewrite for the Final report, by finding id, or
@@ -3386,7 +3385,7 @@ but the same agents write both:
 
    **Exit 4 refused a part above 65,536 bytes**, checking nothing in it: cut it in two between findings, half its findings in each, and run each; a part of one finding refused so is written unchecked, each entry as it stands, and the Final report names it as not checked. **Exit 3 refused the part**, which is this run's own input: rebuild it from the blocks by the rules above and run it once more; a second refusal is met as any other non-zero exit. **Any other non-zero exit** — exit 2, or 128 or more where a signal killed `python3` — and a call that comes back with no exit status at all, the Bash tool having stopped it at its `timeout`, checked nothing the run can read in that part: its entries are written as they would be without the check, and the Final report carries `Evidence citations not checked: <the part's finding ids>: <the line the script or the shell printed, or "the check did not finish in time">`. Every other part's result stands. **No miss, and no exit, stops the run**: a resumed run builds the same manifest from its saved results and would meet the same stop, which only *Start over* would clear.
 
-**First make the folder the writes go into**: `mkdir -p "<BRD-dir>/grounding"`.
+**First make the folder the writes go into**: `mkdir -p '<BRD-dir>/grounding'`.
 
 **Every write below copies the staged parts** (*Stage what this phase writes*, above), as *Bounded
 parts* (Phase 5, *Phase 8's writes, one part or one block at a time*) says: each grounding file is
@@ -3732,8 +3731,8 @@ finding** — the same rule `workflows-core:grounding-format` §2.1 states for e
 records, and the reason the write is a rebuild rather than an append: a run that appended would
 double every id a re-run re-derived.
 
-Then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger-evidence.py" write --ledger "<BRD-dir>/coverage-ledger.md"`
-with one `--map "<the map part's path>"` for each map part, in their order — each part one JSON
+Then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger-evidence.py" write --ledger '<BRD-dir>/coverage-ledger.md'`
+with one `--map '<the map part's path>'` for each map part, in their order — each part one JSON
 object, `{"[BR#1]": ["[CG#2]", "[DG#1]"], "[BR#2]": ["[CG#3]"]}`, which the script reads as one map,
 their union, and so reads nothing on its standard input —
 **and never write the column any other way.** The script orders each row's ids as §2 requires,
@@ -3880,7 +3879,7 @@ resolved in Phase 0; `deliverable_paths` = every file this run wrote or updated 
   other two are untouched, and naming an unchanged path in a handoff is how a commit comes to claim
   work it did not do. **`brd-link.md` is conditional in both modes for that reason, and the test is
   the file's state, never what this run's Phase 4 did**: it is in the set where
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes --untracked-files=all -- "<BRD-dir>/brd-link.md" 2>/dev/null` prints a line, or git
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" changes --untracked-files=all -- '<BRD-dir>/brd-link.md' 2>/dev/null` prints a line, or git
   could not read it there, the handoff reading its state again. Phase 4
   changes the file only where a `--depends-on` key adds a prerequisite it did not already carry, and
   a run that stopped after Phase 4 leaves that change uncommitted (Phase 11) — the re-run with the
@@ -4245,7 +4244,7 @@ run as below, unguarded, and no `scratch/tail-maintenance/report.md` is written.
    point names and end the run there: no step 5, since nothing more is written once another
    session owns the run (`workflows-core:run-folder` §2), and no last part of the Final report: its
    earlier parts, printed at step 4, stand, and the `NOTE:` ends the run in that part's place.
-5. **Commit session artifacts (terminal).** First, where this run holds claim-list files, `cg_findings` parts, Phase 6's findings parts, Phase 7's state files, unresolved-reference parts or Phase 8's parts that are `mktemp` files (Phase 5, *Bounded parts*), remove them, `command rm -f -- "<path>"` for each path `mktemp` printed, since they serve no resume; those in a run folder are left to it. Then invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages
+5. **Commit session artifacts (terminal).** First, where this run holds claim-list files, `cg_findings` parts, Phase 6's findings parts, Phase 7's state files, unresolved-reference parts or Phase 8's parts that are `mktemp` files (Phase 5, *Bounded parts*), remove them, `command rm -f -- '<path>'` for each path `mktemp` printed, since they serve no resume; those in a run folder are left to it. Then invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages
    ONLY the §2.1 bounded artifact paths inside `$SPECS_PATH`, commits
    `<BRD-KEY> Add dev-workflows session artifacts (/prd-ground)` with no `Co-Authored-By` trailer, and pushes the branch Phase 9's handoff created per §4 step 5. NEVER touches a code repo, or the current working directory, where it is not the specs repository; NEVER force-pushes; NEVER fails the run; skips entirely when the run
    carries `specs_git: blocked` or `specs_git: misrooted`, re-emitting that notice. Hold its §6 outcome line for the final

@@ -445,10 +445,11 @@ jobs:
         # this machine has a locale for.
         run: python3 scripts/check-inline-python.py --selftest
 
-      - name: No inline Python program a plugin's text runs can import from the working folder, and each shipped script reads its arguments as UTF-8
+      - name: No inline Python program a plugin's text runs can import from the working folder, each shipped script reads its arguments as UTF-8, and no path or search word in a command stands between double quotes
         # The step above that runs every hook sees the hooks alone; this reads every place a program can
         # stand: commands, agents, references, skills and docs, and the hooks' text again. And it fails a
-        # script that lacks the block, which decodes an argument by the locale's codec.
+        # script that lacks the block, which decodes an argument by the locale's codec, and a markdown that
+        # shows a path or a search word in a command between double quotes, where a shell runs what the name holds.
         run: python3 scripts/check-inline-python.py --root .
 
       - name: Self-test the commands that read origin's URL

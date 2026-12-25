@@ -5,6 +5,32 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.155.2] — 2026-12-25
+
+**A security release of seven plugins**: with `product-workflows` 3.117.2, `dev-workflows` 4.83.3, `docs-workflows` 1.66.3, `security-workflows` 0.15.7, `prose-style` 0.10.4 and `guideline-reviewers` 1.3.3. Update all of them on every machine, then restart Claude Code. None of it has been run live; some 350 of the lines it changes were run old and new, each with six to nine kinds of name.
+
+**What it is about.** A command builds shell lines from names other people choose: a file or a folder in a repository, a package, a commit in a record, a word in a document. Many lines showed such a name bare or between double quotes, where a shell runs a command the name holds. Those named here and in the other six changelogs now show it in single quotes, and the commands and agents are told to write every name so.
+
+**To see whether a repository holds such names**, run these in it. The first lists the names of the branch you stand on, the second those ever committed, the ones since removed among them:
+
+```
+git -c core.quotePath=false ls-files | grep -E '\$\(|[`";|]'
+git -c core.quotePath=false log --all --name-only --format= | sort -u | grep -E '\$\(|[`";|]'
+```
+
+Read each name it lists. One that holds a command nobody should run has perhaps run with your rights, in a session on that repository: look at what that session did, and at what the command would do.
+
+### Security
+
+- **SECURITY: the code scanner, the documentation grounding and the check of a claim against the source no longer let a name run as a command.** The names are a scanned file's, a documentation page's and a word a run searches for, taken from the document it works on. **Exposed:** whoever ran a command that scans or grounds on a repository somebody else can commit to, or on a document somebody else wrote. The check against the source: `dev-workflows` 1.6.0 (16 June 2026) to 3.25.0, and every release of this plugin. The documentation grounding: `dev-workflows` 2.35.0 (18 July 2026) to 3.25.0, and every release of this plugin. The scanner's count of a file's lines: since 1.57.0 (26 October 2026). **What to do now:** update, and look for such names, as above. Nothing on disk needs repair.
+- The path of a clone is written the same way (`dev-workflows` 1.4.0, 15 June 2026, to 3.25.0, and every release of this plugin), and so is the architecture repository's (since 1.14.0, 5 October 2026). It took a folder of such a name among your own; a clone does not get one by itself.
+- **The commands a stop prints for you to paste hold every path in single quotes too**, and paste as they stand.
+
+### Fixed
+
+- **The check of a claim against the source finds a settings schema where one schema's file name holds a quote or a space.** It then found none at all, and said nothing.
+- **A scan that reads a branch without checking it out finds the files at the top of a searched folder.** It passed them over, and could so call something missing that is there. The reviewers of a design and of an ARD, `/create-ard` and `/design`'s interface step search the same way, and are mended with it.
+
 ## [1.155.1] — 2026-12-25
 
 On its own; nothing breaks where one side lags.

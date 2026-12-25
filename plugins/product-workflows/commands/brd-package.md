@@ -11,7 +11,7 @@ Turn the decided BRD into a package a customer can actually review: $ARGUMENTS
 
 These shared references load by part — `escalation-rules`, `finding-triage`, `next-phase-offer` and `session-hygiene`. A citation of one names a rule: before applying it, load the part that holds it, `Skill(skill: "workflows-core:reference", args: "<name> <part>")`, the part its rule index names, unless that part is already in this conversation word for word; never guess a part's name — until you hold the index (every part carries it), load it with `args: "<name> index"`. A citation that names no rule the index holds loads the whole reference, `args: "<name>"`. Never apply a rule of these references from memory.
 
-**Git reads.** Each git read this command makes through `${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py` is `workflows-core:read-only-repos` §9's inert read: it runs no program the repository's configuration names, no filter among them, and fetches nothing. One of the specs repository takes `2>/dev/null`, since a message of git's can quote an address with a credential in it: none is shown, and the run says in its own words what git could not read. **Where there is nothing to ask, no such read is made**: on a specs tree that is no git repository, and of a folder outside that repository's work tree, no ref holds a file and nothing is tracked; and a `<default-ref>` for which `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` prints nothing holds no file. **A read git did not make is no answer**: one that exits 125, or with any code but 0, the 1 of a `diff --quiet` that found a difference, and a code the step itself names. It never counts as an absent file, an unchanged copy, an empty list or no commit, whatever it printed — save that a `HEAD` whose branch has no commit yet holds no file. **A `show` fails on a file the ref does not hold too**, so where the step names no test of its own, ask first with the same script's `ls-tree --name-only "<ref>" -- "./<path>"`: exit 0 and nothing printed is a file that ref does not hold. Where the step decides something by that read and does not say what it does then, the run stops there, as *Ending early* ends a stop: `Git could not read <what> here, so this run cannot tell <what the step decides by it>.`, then, in a partial clone, the command `workflows-core:phase-handoff` §4.4's row G gives for a read that failed in one (load that reference whole for it, there and not before: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`), then the re-run. Where the step only shows the answer, it shows `could not be read here` in its place. **Where a `diff` finds a working copy changed**, ask the same script for `changes -- "./<path>"`: no filter runs, so a file one covers, as git-lfs does, can show in a `diff` with nothing changed. Where that prints no line for the file, its copy is the one HEAD holds, and differs from another ref's only where `diff --name-only --no-renames HEAD "<ref>" -- "./<path>"` prints it; where the line ends `(in doubt: …)`, it may hold nothing new, so the run says that the copy may differ, never that it does.
+**Git reads.** Each git read this command makes through `${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py` is `workflows-core:read-only-repos` §9's inert read: it runs no program the repository's configuration names, no filter among them, and fetches nothing. One of the specs repository takes `2>/dev/null`, since a message of git's can quote an address with a credential in it: none is shown, and the run says in its own words what git could not read. **Where there is nothing to ask, no such read is made**: on a specs tree that is no git repository, and of a folder outside that repository's work tree, no ref holds a file and nothing is tracked; and a `<default-ref>` for which `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` prints nothing holds no file. **A read git did not make is no answer**: one that exits 125, or with any code but 0, the 1 of a `diff --quiet` that found a difference, and a code the step itself names. It never counts as an absent file, an unchanged copy, an empty list or no commit, whatever it printed — save that a `HEAD` whose branch has no commit yet holds no file. **A `show` fails on a file the ref does not hold too**, so where the step names no test of its own, ask first with the same script's `ls-tree --name-only "<ref>" -- './<path>'`: exit 0 and nothing printed is a file that ref does not hold. Where the step decides something by that read and does not say what it does then, the run stops there, as *Ending early* ends a stop: `Git could not read <what> here, so this run cannot tell <what the step decides by it>.`, then, in a partial clone, the command `workflows-core:phase-handoff` §4.4's row G gives for a read that failed in one (load that reference whole for it, there and not before: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`), then the re-run. Where the step only shows the answer, it shows `could not be read here` in its place. **Where a `diff` finds a working copy changed**, ask the same script for `changes -- './<path>'`: no filter runs, so a file one covers, as git-lfs does, can show in a `diff` with nothing changed. Where that prints no line for the file, its copy is the one HEAD holds, and differs from another ref's only where `diff --name-only --no-renames HEAD "<ref>" -- './<path>'` prints it; where the line ends `(in doubt: …)`, it may hold nothing new, so the run says that the copy may differ, never that it does.
 
 `/brd-package` is the **BRD-to-PRD route's customer-packaging step** (PM phase) — it takes the register
 `/brd-interview` wrote and the `[C]` questions it held, attacks the package before the customer
@@ -269,7 +269,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
     that holds:
     - **A round record that exists and cannot be read** — it decides nothing about the items that
       claim its round, and no `/brd-interview` run repairs it:
-      `BRD_PACKAGE_ROUND_UNREADABLE: <BRD-KEY>'s <path> exists and cannot be read, so whether the items claiming round <N> (<each, by id or heading>) are torn writes cannot be decided. Repair or restore that file from the specs repo's history (git -C "<SPECS_PATH>" log -- <path>), then re-run. Nothing was written.`
+      `BRD_PACKAGE_ROUND_UNREADABLE: <BRD-KEY>'s <path> exists and cannot be read, so whether the items claiming round <N> (<each, by id or heading>) are torn writes cannot be decided. Repair or restore that file from the specs repo's history (git -C "<SPECS_PATH>" log -- '<path>'), then re-run. Nothing was written.`
     - **A slice every row of whose `coverage-ledger.md` is an orphan row** — one that kept no
       requirement of its own, where `/brd-interview` stops with `BRD_INTERVIEW_ALL_DELEGATED` before
       it removes anything. Its *Resolve inputs* phase does complete a half-applied re-disposition
@@ -328,17 +328,17 @@ cannot review, and they will not tell you that — they will review it anyway, b
      the stop's two forms to print turns on the HEAD test, made before it prints as
      `workflows-core:phase-handoff` §4.4's row F makes it for a stop that lands several files: on
      each of `decisions.md`, the `interview/round-<N>.md` files, `interview/customer-questions.md`
-     and `code-defect-log.md` in the folder that `<default-ref>` does not hold, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<file>" 2>/dev/null`, `<file>` that
+     and `code-defect-log.md` in the folder that `<default-ref>` does not hold, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<file>' 2>/dev/null`, `<file>` that
      file's path relative to `$SPECS_PATH`, the read printing a line where HEAD holds it and nothing where it does not, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of
      them — untracked, or staged and never committed — the uncommitted form:
      `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register is written at <path> but is on no branch this plugin hands off — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run built no package and wrote nothing. Commit and merge decisions.md, the interview/ round records and, where the folder holds them and <default> does not, interview/customer-questions.md and code-defect-log.md to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
-     git -C "<SPECS_PATH>" add -f -- "<path>" "<round-file>" …
-     git -C "<SPECS_PATH>" commit -m "<BRD-KEY> decision register" -- "<path>" "<round-file>" …
+     git -C "<SPECS_PATH>" add -f -- '<path>' '<round-file>' …
+     git -C "<SPECS_PATH>" commit -m "<BRD-KEY> decision register" -- '<path>' '<round-file>' …
      git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
      ```
-     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is decisions.md's path and `<round-file>` is each `interview/round-<N>.md` in the folder, and each of `interview/customer-questions.md` and `code-defect-log.md` that is in the folder and that `<default-ref>` does not hold, one quoted path each in place of the `…`. **A file of them that `<default-ref>` holds and HEAD does not, its copy untracked or staged** — a round record among them, since `<round-file>` takes every round in the folder — is one the `switch` line would meet, and is moved aside as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file too, and the line opening it printed in place of the commands above. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is decisions.md's path and `<round-file>` is each `interview/round-<N>.md` in the folder, and each of `interview/customer-questions.md` and `code-defect-log.md` that is in the folder and that `<default-ref>` does not hold, one quoted path each in place of the `…`. **A file of them that `<default-ref>` holds and HEAD does not, its copy untracked or staged** — a round record among them, since `<round-file>` takes every round in the folder — is one the `switch` line would meet, and is moved aside as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file too, and the line opening it printed in place of the commands above. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
      Where HEAD holds all of them, or some — committed on a branch no plugin prefix names, or on a
      local `<default>` that `origin` does not hold — the commands above do not apply, since the
@@ -348,7 +348,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      ```
      <the commands §4.4's row F gives for a file HEAD holds, as the slot rules below say>
      ```
-     **The committed form's slot rules — this stop's, and step 6b's and step 7's and step 7a's committed forms take them too.** `<branch>` is the branch `git -C "$SPECS_PATH" branch --show-current` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says the files it names are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps any warning it carries not to re-run another command. **Where HEAD holds some of the files the test is made on and not the others** — row F's *some* — the stop opens with row F's commit, over every one of them HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- "<path>" 2>/dev/null` exiting 1: the first sentence names, folder-relative, the files HEAD holds in place of the file or files it names, and says the others are not committed and, where that commit takes a file HEAD holds, `<those files> changed in the folder since and are not committed`; the sentence opening `Land that branch` opens `Commit <the files that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, the commit message the uncommitted form's. A path, the `#` rule and the `…` are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
+     **The committed form's slot rules — this stop's, and step 6b's and step 7's and step 7a's committed forms take them too.** `<branch>` is the branch `git -C "$SPECS_PATH" branch --show-current` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says the files it names are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps any warning it carries not to re-run another command. **Where HEAD holds some of the files the test is made on and not the others** — row F's *some* — the stop opens with row F's commit, over every one of them HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- '<path>' 2>/dev/null` exiting 1: the first sentence names, folder-relative, the files HEAD holds in place of the file or files it names, and says the others are not committed and, where that commit takes a file HEAD holds, `<those files> changed in the folder since and are not committed`; the sentence opening `Land that branch` opens `Commit <the files that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, the commit message the uncommitted form's. A path, the `#` rule and the `…` are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
 
    **Row C″ — the register on `<default>` and changed in the checkout of `<default>` — lands the
    round's other files with it.** This is the form for C″'s first finding alone (step 6's mapping,
@@ -361,21 +361,21 @@ cannot review, and they will not tell you that — they will review it anyway, b
    other files one after the other, each landed by a pull request of its own. So this stop names,
    beside `decisions.md`, each other file of the round in the folder and not as `<default-ref>`
    holds it — each `interview/round-<N>.md`, and `interview/customer-questions.md` and
-   `code-defect-log.md`, for which `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<file>" 2>/dev/null` prints nothing or its copy differs from `<default-ref>`'s — where
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- "./<file>" 2>/dev/null` prints nothing,
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<file>" 2>/dev/null` exits 1, and where it prints the
+   `code-defect-log.md`, for which `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- './<file>' 2>/dev/null` prints nothing or its copy differs from `<default-ref>`'s — where
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-files --others -- './<file>' 2>/dev/null` prints nothing,
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet "<default-ref>" -- './<file>' 2>/dev/null` exits 1, and where it prints the
    path, an untracked copy, which `diff` reads as deleted whatever its bytes,
-   `test -h "$SPECS_PATH/<file>"` exits 0 — a symbolic link, whatever it points at — or
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<file>" 2>/dev/null` prints other than
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<file>" 2>/dev/null` prints —
+   `test -h "$SPECS_PATH"/'<file>'` exits 0 — a symbolic link, whatever it points at — or
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- '<file>' 2>/dev/null` prints other than
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-parse --verify --quiet '<default-ref>:./<file>' 2>/dev/null` prints —
    `<file>` its path relative to `$SPECS_PATH` — and prints §4.4's row-C″ commands with every one of
    them wherever a command names a file, each on a line of its own and each alternative introduced
-   by a line saying when it applies: the commit — `git -C "<SPECS_PATH>" add -f -- "<path>" "<file>" …`
-   then `git -C "<SPECS_PATH>" commit -m "<BRD-KEY> decision register" -- "<path>" "<file>" …`, the
+   by a line saying when it applies: the commit — `git -C "<SPECS_PATH>" add -f -- '<path>' '<file>' …`
+   then `git -C "<SPECS_PATH>" commit -m "<BRD-KEY> decision register" -- '<path>' '<file>' …`, the
    `add -f` printed whatever ignore rules hold, since a round record HEAD lacks is untracked and
    `commit -- <path>` refuses a path git does not know — naming each file whose working copy HEAD
-   does not hold (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<file>" 2>/dev/null` printing nothing, or
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- "./<file>" 2>/dev/null` exiting 1), and left out where HEAD holds
+   does not hold (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<file>' 2>/dev/null` printing nothing, or
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" diff --quiet HEAD -- './<file>' 2>/dev/null` exiting 1), and left out where HEAD holds
    them all; then, where `origin` exists, the pull §4.4 gives row C″ where `origin` holds a commit
    the local `<default>` lacks, and the push §4.4 gives for a commit the default branch holds and
    `origin` does not, and its protected-branch alternative, `<new-branch>` named as the uncommitted
@@ -387,7 +387,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register at <path> is on <default>, and your checkout of <default> holds a change to it that <default-ref> does not — ordinarily a later /product-workflows:brd-interview round whose handoff was declined — beside <files>, which <default-ref> does not hold as the folder does. This run built no package and wrote nothing. Commit and push them together with the first commands printed beneath this message — where <default> is protected, the alternative printed after them, then open a pull request from <new-branch> into <default> and merge it — and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. To package without the change instead, set the files aside or discard them with the last commands. Ignored, every /brd-package run on this slice stops here until the register on <default> is the one your checkout holds.`
    `<files>` is those other files, folder-relative, and the clause opening `beside` is left out where
    there are none — a register edited by hand, say. Where `git -C "$SPECS_PATH" rev-list <default-ref>..refs/heads/<default>`
-   lists a commit that `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-list <default-ref>..refs/heads/<default> -- "<file>" … 2>/dev/null`,
+   lists a commit that `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" rev-list <default-ref>..refs/heads/<default> -- '<file>' … 2>/dev/null`,
    over the files the stop names, does not, the message says, before the sentence opening `Ignored`,
    that the push, or the alternative's pull request, publishes those commits too, naming each as
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log --oneline -1 <commit> 2>/dev/null` prints it (§4.4's row C″). Where the specs repository has no `origin`, the
@@ -405,17 +405,17 @@ cannot review, and they will not tell you that — they will review it anyway, b
     it reports; `pass` / `pass_amending` / `unmanaged` → proceed as step 6 does; `absent` (row F — in
     the folder and on no branch this plugin hands off) → collect it, and stop once after both naming every file collected,
     in the form the HEAD test selects — made before the stop prints, as §4.4's row F makes it for a
-    stop that lands several files, on each file collected, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<file>" 2>/dev/null`,
+    stop that lands several files, on each file collected, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<file>' 2>/dev/null`,
     `<file>` that file's path relative to `$SPECS_PATH`, the read printing a line where HEAD holds it and nothing where it does not. Where HEAD holds
     none of them — untracked, or staged and never committed — the uncommitted form:
     `BRD_PACKAGE_SHIPPED_NOT_HANDED_OFF: <BRD-KEY>'s <files> are written in the folder but on no branch this plugin hands off, while its decisions.md is on the default branch — the run that wrote them never handed them off (a declined handoff, a hand edit or a specs repository whose .git cannot be written leaves files so), or a later run landed the register without them. This package would ship what neither the default branch nor a branch this plugin hands off holds. This run built no package and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview for this, which stages only the files it writes itself. Ignored, every /brd-package run on this slice stops here until <files> are on <default>.`
     ```
     git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
-    git -C "<SPECS_PATH>" add -f -- "<file>" …
-    git -C "<SPECS_PATH>" commit -m "<BRD-KEY> question set and defect log" -- "<file>" …
+    git -C "<SPECS_PATH>" add -f -- '<file>' …
+    git -C "<SPECS_PATH>" commit -m "<BRD-KEY> question set and defect log" -- '<file>' …
     git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
     ```
-    `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<file>` is each of `<files>` as `<BRD-dir>/<file>` (step 6b names them folder-relative), one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+    `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<file>` is each of `<files>` as `<BRD-dir>/<file>` (step 6b names them folder-relative), one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
     Where HEAD holds all of them, or some, the committed form, under step 6's committed-form slot
     rules, its commit message `"<BRD-KEY> question set and defect log"`:
     `BRD_PACKAGE_SHIPPED_NOT_HANDED_OFF: <BRD-KEY>'s <files> are committed on <branch>, a branch this plugin does not hand off, and are not on <default>, while its decisions.md is on the default branch. This package would ship what <default> does not hold. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview for this, which stages only the files it writes itself. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until <files> are on <default>.`
@@ -464,17 +464,17 @@ cannot review, and they will not tell you that — they will review it anyway, b
    - **Present in the worktree, on no branch this plugin hands off** — the record was written and never handed off (its handoff declined, say), or
      the run stopped after writing it; landing it is the fix, in the form the HEAD test selects —
      made before the stop prints, as §4.4's row F makes it for a stop that lands several files, on
-     each such `interview/round-<N>.md`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- "./<file>" 2>/dev/null`,
+     each such `interview/round-<N>.md`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only HEAD -- './<file>' 2>/dev/null`,
      `<file>` its path relative to `$SPECS_PATH`, the read printing a line where HEAD holds it and nothing where it does not. Where HEAD holds none
      of them — untracked, or staged and never committed — the uncommitted form:
      `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but <these> have no interview/round-<N>.md on the default branch or a branch this plugin hands off — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land them on the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
-     git -C "<SPECS_PATH>" add -f -- "<round-file>" …
-     git -C "<SPECS_PATH>" commit -m "<BRD-KEY> round records" -- "<round-file>" …
+     git -C "<SPECS_PATH>" add -f -- '<round-file>' …
+     git -C "<SPECS_PATH>" commit -m "<BRD-KEY> round records" -- '<round-file>' …
      git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
      ```
-     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<round-file>` is each `interview/round-<N>.md` named in `<these>`, one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<round-file>` is each `interview/round-<N>.md` named in `<these>`, one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
      Where HEAD holds all of them, or some, the committed form, under step 6's committed-form slot
      rules, its commit message `"<BRD-KEY> round records"`:
      `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but the interview/round-<N>.md records of <these> are committed on <branch>, a branch this plugin does not hand off, and are not on <default> — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message; do not re-run /product-workflows:brd-interview, whose no-new-round path stages the round records already on disk only beside a ledger row it set. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
@@ -608,11 +608,11 @@ cannot review, and they will not tell you that — they will review it anyway, b
    `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s round(s) <list> answered code-defect flags, but their interview/round-<N>.md is on no branch this plugin hands off — the records never merged. This run built no package and wrote nothing. Land them on the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until those records are on <default>.`
    ```
    git -C "<SPECS_PATH>" switch --no-track --no-overwrite-ignore -c <new-branch> <default-ref>
-   git -C "<SPECS_PATH>" add -f -- "<round-file>" …
-   git -C "<SPECS_PATH>" commit -m "<BRD-KEY> round records" -- "<round-file>" …
+   git -C "<SPECS_PATH>" add -f -- '<round-file>' …
+   git -C "<SPECS_PATH>" commit -m "<BRD-KEY> round records" -- '<round-file>' …
    git -C "<SPECS_PATH>" push -u origin refs/heads/<new-branch>
    ```
-   `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<round-file>` is each `interview/round-<N>.md` named in `<list>`, one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+   `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<round-file>` is each `interview/round-<N>.md` named in `<list>`, one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, stands in single quotes, each `'` it holds written `'\''`, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>` then `git -C "<SPECS_PATH>" merge refs/heads/<new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
    Where HEAD holds all of them, or some, the committed form, under step 6's committed-form slot
    rules, its commit message `"<BRD-KEY> round records"`:
    `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s round(s) <list> answered code-defect flags, but their interview/round-<N>.md is committed on <branch>, a branch this plugin does not hand off, and is not on <default> — the records never merged. This run built no package and wrote nothing. Land that branch with the commands printed beneath this message. Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until those records are on <default>.`
@@ -682,7 +682,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    **The round records tested are the ones a package reads**: step 7 gates a round only where a
    record of the register or a held `[C]` entry names it, and step 10 reads every other only as
    `<default-ref>` holds it, so a round on no branch this plugin hands off puts nothing into a package. On a git tree, list
-   them as step 10 does — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<dir>/interview/" 2>/dev/null`,
+   them as step 10 does — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- '<dir>/interview/' 2>/dev/null`,
    `<dir>` this folder relative to `$SPECS_PATH`, taking each name whose last component is
    `round-<N>.md`, each held to `workflows-core:addressing` §2's class — and stop where it takes
    none. **Where the folder holds a round record that ref does not**, the slice has been
@@ -735,8 +735,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
    holds is its own landed copy, read where it stands, and nothing else in this step runs — no
    directory, no line printed, no stop.
    **On a git tree**, make a directory with `command mktemp -d -t brd-package-landed-XXXXXX`, and for
-   each of the five that `<default-ref>` holds — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<path>" 2>/dev/null` prints it, `<path>` its path relative to `$SPECS_PATH` — write
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<default-ref>:./<path>" 2>/dev/null`'s standard output to its path relative to the
+   each of the five that `<default-ref>` holds — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- './<path>' 2>/dev/null` prints it, `<path>` its path relative to `$SPECS_PATH` — write
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<default-ref>:./<path>' 2>/dev/null`'s standard output to its path relative to the
    folder under that directory, creating `grounding/` and `brd/` there first: that file is its
    landed copy. Then, for each the folder holds: where `<default-ref>` holds none, print `Landed
    copy: <path> is not on the default branch — not read and not shipped; merge it first for this
@@ -791,10 +791,10 @@ cannot review, and they will not tell you that — they will review it anyway, b
     outside step 7's set, so no gate covers it, and this run writes no round record: it is
     `/product-workflows:brd-interview`'s deliverable, read here only as landed. On a git tree, list
     the round records `<default-ref>` holds with
-    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<dir>/interview/" 2>/dev/null`, `<dir>`
+    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- '<dir>/interview/' 2>/dev/null`, `<dir>`
     this folder relative to `$SPECS_PATH`, taking each name whose last component is
     `round-<N>.md`, each held to `workflows-core:addressing` §2's class before anything is read
-    through it, and read each outside the set with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<default-ref>:./<path>" 2>/dev/null`
+    through it, and read each outside the set with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<default-ref>:./<path>' 2>/dev/null`
     — a ref read, which adds nothing to `inputs_read`. Then, for each `interview/round-<N>.md` the
     folder holds outside the set: where `<default-ref>` holds none, print
     `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`;
@@ -870,7 +870,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
     `— follows <decision-id>`, read the decision it follows: a bare id in this slice's
     `decisions.md`, read above; `<BRD-KEY> [VD#n]` in that BRD's `decisions.md`, its folder resolved
     with `resolve-address` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`,
-    §3) and **read as landed**: as `<default-ref>` holds it, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<default-ref>:./<path>" 2>/dev/null`'s standard output where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<path>" 2>/dev/null` prints it, `<path>` relative to `$SPECS_PATH`, printing
+    §3) and **read as landed**: as `<default-ref>` holds it, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show '<default-ref>:./<path>' 2>/dev/null`'s standard output where `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- './<path>' 2>/dev/null` prints it, `<path>` relative to `$SPECS_PATH`, printing
     `Landed copy: <path> is not on the default branch — not read; merge it first for this package to
     read it` where `<default-ref>` holds none and the folder does, and `Landed copy: <path> differs
     from the default branch's copy — the default branch's copy is read; merge the working copy first
@@ -894,7 +894,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
 
     **A same-dated self-review, prompt or delivery note beside no `bundle-<YYYYMMDD>/` is told apart
     by whether the self-review is on any ref** —
-    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log --all -1 --format=%h -- "<the self-review's repo-relative path>" 2>/dev/null`. **On
+    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log --all -1 --format=%h -- '<the self-review's repo-relative path>' 2>/dev/null`. **On
     a ref, it is a finished run's**: only the handoff that follows the bundle commits it, and
     `commit-artifacts` never stages it, so a bundle of this date was built and the directory has since
     been moved or renamed. **So is one where any directory in the folder holds a prompt whose
@@ -922,7 +922,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
     Phase 6 or 8 it costs the whole walk over the self-review's findings:
 
     ```
-    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens "<file or directory>"… --source-dir "<the folder holding brd/source/>" --local-path "$SPECS_PATH"
+    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens '<file or directory>'… --source-dir '<the folder holding brd/source/>' --local-path "$SPECS_PATH"
     ```
 
     Give it step 8a's directory — on a specs tree that is no git repository, each of that step's five
@@ -996,7 +996,7 @@ the scanner refuses: where the list holds it, say so and leave it for the operat
    and not answered, a folder with `[VD#n]` records only — is **not** customer-reviewed.
 3. Found → look for its own most recent `bundle-<YYYYMMDD>/`, **as landed**:
    ```
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" landed "<its folder>" --key <PREREQ-KEY> [--specs "$SPECS_PATH" --ref "<default-ref>"]
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" landed '<its folder>' --key <PREREQ-KEY> [--specs "$SPECS_PATH" --ref "<default-ref>"]
    ```
    Leave `--specs` and `--ref` out on a specs tree that is no git repository, where the folder's own latest is the
    one. `bundle` is the latest that ref holds, or `null`; `later`, a later one the folder alone has, for which print
@@ -1007,7 +1007,7 @@ the scanner refuses: where the list holds it, say so and leave it for the operat
    `pointers`: `BRD_PACKAGE_LFS_POINTER` as *Assemble the bundle* words it, ending `, then re-run '/product-workflows:brd-package <BRD-KEY>'. No package was built.`
    `changed` or `added` — a file that differs in its line endings alone is in neither:
    `BRD_PACKAGE_PREREQ_BUNDLE_CHANGED: <PREREQ-KEY>'s <path> differs, in this checkout, from the package the default branch holds: <each file>. A package is copied in as it was built. Move every file you added or changed there out of that folder, put the default branch's copy back with the command beneath this message, then re-run '/product-workflows:brd-package <BRD-KEY>'. No package was built.`,
-   and beneath it `git -C "<SPECS_PATH>" restore --ignore-skip-worktree-bits --source=<default-ref> --staged --worktree -- "<path>"`.
+   and beneath it `git -C "<SPECS_PATH>" restore --ignore-skip-worktree-bits --source=<default-ref> --staged --worktree -- '<path>'`.
    Present → its own files are copied
    into this bundle by the *Assemble the bundle* phase (rule 5) and marked **not for re-review**. Absent → record
    `<PREREQ-KEY> — no package on file; nothing to copy in`, and say so in the prompt's part naming
@@ -1022,7 +1022,7 @@ the scanner refuses: where the list holds it, say so and leave it for the operat
    its `refused` or its `pointers` holds an entry, it names no copy: put that entry now, as *Assemble the bundle*
    words each. Then:
    ```
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens "<its bundle-YYYYMMDD/>" --prereq-copied --prereq-key <PREREQ-KEY> --local-path "$SPECS_PATH" --record "<that call's record>"
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens '<its bundle-YYYYMMDD/>' --prereq-copied --prereq-key <PREREQ-KEY> --local-path "$SPECS_PATH" --record '<that call's record>'
    ```
    `--prereq-copied` reads the files that call would copy and no other there. Read the groups as *The
    plugin-free scan* (Phase 6) says. What goes to the operator's ruling, and a model id, wait for Phase 8.
@@ -1105,7 +1105,7 @@ a directory of its own (`command mktemp -d -t brd-package-findings-XXXXXX`), wit
 run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" findings "<that file>" --key <BRD-KEY> --source-dir "<the folder holding brd/source/>" --local-path "$SPECS_PATH" [--known-key <KEY>]… [--corpus "<file>"]…
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" findings '<that file>' --key <BRD-KEY> --source-dir '<the folder holding brd/source/>' --local-path "$SPECS_PATH" [--known-key <KEY>]… [--corpus '<file>']…
 ```
 
 `--source-dir` is as Phase 8's `place` call takes it; `--known-key` is each prerequisite's key and
@@ -1433,7 +1433,7 @@ paragraph says, here rather than there, so the two calls read one plan — and m
 and `--record` naming a file of its own, from `command mktemp -t brd-package-names-XXXXXX`:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" place - --key <BRD-KEY> --source-dir "<the folder holding brd/source/>" --brd-dir "<BRD-dir>" --plan "<plan file>" [--prereq <PREREQ-KEY>="<its bundle-YYYYMMDD/>"]… --reserve '<bundled name>' … --dry-run --record "<that file>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" place - --key <BRD-KEY> --source-dir '<the folder holding brd/source/>' --brd-dir '<BRD-dir>' --plan '<plan file>' [--prereq <PREREQ-KEY>='<its bundle-YYYYMMDD/>']… --reserve '<bundled name>' … --dry-run --record '<that file>'
 ```
 
 its other arguments as that call gives them, each prerequisite whose package Phase 2 found among its
@@ -1446,7 +1446,7 @@ entry stops the run with that call's `BRD_PACKAGE_NAME_REFUSED`, a `pointers` en
 says, and any other exit than 0 stops it
 naming its stderr. A working file the bundle does not carry, named in a statement or a reason a part
 restates, is written here too as *Assemble the bundle* rule 1 says. The record is also the one this phase's scan reads (*The plugin-free scan*). It
-is removed, with `command rm -f -- "<that file>"`, where the run ends, and the plan's directory with
+is removed, with `command rm -f -- '<that file>'`, where the run ends, and the plan's directory with
 `command rm -rf -- "<the path mktemp printed>"` once Phase 8 has moved the bundle into place or the
 run has ended.
 
@@ -1654,9 +1654,9 @@ rather than a reference to follow — `workflows-core:grounding-format` §4 is t
 citable in the customer's copy, which is exactly why they are inlined:
 
 ```
-git -C "<repo>" rev-parse HEAD
-git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD --
-git -C "<repo>" status --porcelain
+git -C '<repo>' rev-parse HEAD
+git -C '<repo>' diff --ignore-cr-at-eol --stat HEAD --
+git -C '<repo>' status --porcelain
 ```
 
 Write the block into the customer's copy with the commands alone and no trailing `#` comment: a customer pastes it into a shell, and zsh, macOS's default, treats `#` as an ordinary word unless its `interactivecomments` option is on, so a comment there reaches the command as arguments and an apostrophe in it leaves a quote open. What each command is for goes in prose beside the block, keyed to the command: `rev-parse HEAD` must print <the commit this package cites>, substituted; `diff --ignore-cr-at-eol --stat HEAD --` must print nothing; and any entry `status --porcelain` prints needs a line-count comparison, save an untracked one, marked `??`.
@@ -2043,7 +2043,7 @@ wrote their own scan could scan one bundle differently, and a hand-written one h
 a commit and broken on a wrapped line.
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens "<file or directory>"… [--prereq-key <KEY>]… --local-path "$SPECS_PATH" --record "<the place record>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens '<file or directory>'… [--prereq-key <KEY>]… --local-path "$SPECS_PATH" --record '<the place record>'
 ```
 
 Over the prompt, give it the prompt file this phase wrote; over the delivery note, the note's file;
@@ -2116,7 +2116,7 @@ Every group whose `certain` is `true` is read by its span as above. A `§` the s
 out, counted in `omitted_locator_sections`, sits in §6.3 rule 1's fixed position and is no hit at
 all.
 
-`BRD_PACKAGE_PROMPT_LEAK: <where> carries <token>, from <artifact> — <why>. Where <token> is a § by which a sentence of the package names a section of the customer's own document, write it as the path and the section, source/<basename> › § <n>, which bundle-packaging.md §6.3 rule 1 exempts. Where <token> is a model id that records what a run, a pass or a tool of yours ran on — a tier line, a note saying which model a pass used — remove the line or the clause naming it from <artifact> by hand: no field of the record holds that model, so nothing else changes, and workflows-core:grounding-format §2.3 sanctions the edit in a grounding file. Where <token> is a path variable that opens a path or names a command's folder, write the path from the repository's root, or "<repo>" in the command. Where <token> is a model, a D<n>, a file, a path variable or the § of a law or a standard that the customer's own requirement, code, configuration or documents name, it is theirs and is never removed: in a grounding file, quote it beside the requirement id, or the path, it comes from, which bundle-packaging.md §6.3 puts to your ruling, or, for a § in the name of a file a note gives, name the evidence entry that cites the file; anywhere else, reword the sentence around it to say the same without the token, by the record that names it. Either way, commit the edit to the specs repository's default branch, and re-run.`
+`BRD_PACKAGE_PROMPT_LEAK: <where> carries <token>, from <artifact> — <why>. Where <token> is a § by which a sentence of the package names a section of the customer's own document, write it as the path and the section, source/<basename> › § <n>, which bundle-packaging.md §6.3 rule 1 exempts. Where <token> is a model id that records what a run, a pass or a tool of yours ran on — a tier line, a note saying which model a pass used — remove the line or the clause naming it from <artifact> by hand: no field of the record holds that model, so nothing else changes, and workflows-core:grounding-format §2.3 sanctions the edit in a grounding file. Where <token> is a path variable that opens a path or names a command's folder, write the path from the repository's root, or '<repo>' in the command. Where <token> is a model, a D<n>, a file, a path variable or the § of a law or a standard that the customer's own requirement, code, configuration or documents name, it is theirs and is never removed: in a grounding file, quote it beside the requirement id, or the path, it comes from, which bundle-packaging.md §6.3 puts to your ruling, or, for a § in the name of a file a note gives, name the evidence entry that cites the file; anywhere else, reword the sentence around it to say the same without the token, by the record that names it. Either way, commit the edit to the specs repository's default branch, and re-run.`
 
 `<where>` is `the rendered prompt, in part <n>` here, `the delivery note` over the note, what Phase 0
 step 12 says over the documents the package is built from, and the
@@ -2344,12 +2344,12 @@ the working directory, write the plan and make one call, which reads the tree it
 copy by rule 1 and copies each byte for byte:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" place "<the path mktemp printed>" --key <BRD-KEY> --source-dir "<the folder holding brd/source/>" --brd-dir "<BRD-dir>" --plan "<plan file>" --record "<record file>" [--prereq <PREREQ-KEY>="<its bundle-YYYYMMDD/>"]… --reserve '<bundled name>' …
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" place "<the path mktemp printed>" --key <BRD-KEY> --source-dir '<the folder holding brd/source/>' --brd-dir '<BRD-dir>' --plan '<plan file>' --record '<record file>' [--prereq <PREREQ-KEY>='<its bundle-YYYYMMDD/>']… --reserve '<bundled name>' …
 ```
 
 `--source-dir` is the folder whose `brd/` holds the capture — **the parent's on a slice**, one hop,
 as §1.1 admits its files — and `--brd-dir` this slice's folder: both are folders resolution held to
-`workflows-core:addressing` §2's class, which is why they may stand in double quotes. `--prereq`
+`workflows-core:addressing` §2's class. `--prereq`
 names each prerequisite rule 5 copies in, with the `bundle-<YYYYMMDD>/` Phase 2 step 3 found.
 `--reserve` is the bundled name of each document this run renders into the bundle — the rendered
 prompt, the manifest and each working document §1.1 admits, `<BRD-KEY>-` and its working basename —
@@ -2481,7 +2481,7 @@ or a copy that failed, among its causes.
    by rule; and they are the customer's own writing going back to them. Anything in them a plain
    reader cannot open is named **in the manifest**, never fixed in the file. For every *other*
    document: copy the file it is rendered from into the working directory under its bundled name,
-   `[ ! -L "<the folder of its source>" ] && [ ! -L "<its source>" ] && command cp -- "<its source>" "<the working directory>/<BRD-KEY>-<its working basename>"`, both names
+   `[ ! -L '<the folder of its source>' ] && [ ! -L '<its source>' ] && command cp -- '<its source>' '<the working directory>/<BRD-KEY>-<its working basename>'`, both names
    being this plugin's own — a source, or its folder, that has become a symbolic link is step 8a's `BRD_PACKAGE_SOURCE_LINK` — and change that copy with the Edit tool, which leaves no second file beside it, never writing the
    document out again, which can lose a record; rewrite wikilinks to plain filename references — save a `[[…]]` or a link quoted in an
    inventory or ledger `text` cell, in a `[CD#n]`'s quoted `argumentation`, `chosen` or `contract_source` title and version or date, or inside
@@ -2611,7 +2611,7 @@ or a copy that failed, among its causes.
 
    **Run it with the scanner, as rule 7 runs its scan**, never with code of your own:
    ```
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" citations "<the working directory>" --key <BRD-KEY> [--prereq-key <KEY>]… [--copied-key <KEY>]… [--known-key <KEY>]… --record "<the place record>" --manifest "<the manifest's bundled name>" [--prereq-source <KEY>="<its bundle-YYYYMMDD/>"]…
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" citations "<the working directory>" --key <BRD-KEY> [--prereq-key <KEY>]… [--copied-key <KEY>]… [--known-key <KEY>]… --record '<the place record>' --manifest '<the manifest's bundled name>' [--prereq-source <KEY>='<its bundle-YYYYMMDD/>']…
    ```
    Every argument is something this run already holds, and none is derived from a filename:
    `--prereq-key` for every prerequisite Phase 2 carried and `--copied-key` for each whose package
@@ -2777,7 +2777,7 @@ or a copy that failed, among its causes.
 
    **Run it with the scanner, as rules 7 and 8 run theirs**, never with code of your own:
    ```
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" sets "<the working directory>" --key <BRD-KEY> --date <YYYYMMDD> --manifest "<the manifest's bundled name>" --note "<BRD-dir>/customer-delivery-note-<YYYYMMDD>.md" --record "<the place record>" --set "<the set file>" [--unreviewed-prereq <KEY>]… [--source "<file>"]…
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" sets "<the working directory>" --key <BRD-KEY> --date <YYYYMMDD> --manifest '<the manifest's bundled name>' --note '<BRD-dir>/customer-delivery-note-<YYYYMMDD>.md' --record '<the place record>' --set '<the set file>' [--unreviewed-prereq <KEY>]… [--source '<file>']…
    ```
    `--date` is the run's stamp, `--manifest` the manifest rule 6 wrote, `--note` the note *Render the
    delivery note* wrote, and `--unreviewed-prereq` every prerequisite Phase 2 did **not** find
@@ -2819,13 +2819,13 @@ or a copy that failed, among its causes.
    A commit the note abbreviates too far to name one stops with:
    `BRD_PACKAGE_SET_AMBIGUOUS: the delivery note's commit <token> prefixes <N> different baseline commits (<commits>) — a reviewer told to check out that pin cannot tell which snapshot was ground. Write enough of the commit to name one.`
 
-**Then move it into place.** Create the target first, with `command mkdir -- "<BRD-dir>/bundle-<YYYYMMDD>"`,
+**Then move it into place.** Create the target first, with `command mkdir -- '<BRD-dir>/bundle-<YYYYMMDD>'`,
 which fails where the path exists: another run can have written it since Phase 0 step 11 looked, and
 a `mv` onto an existing directory would put the bundle inside it and report success. Where `mkdir`
 fails, remove the working directory and stop — with step 11's first `BRD_PACKAGE_BUNDLE_EXISTS` where
 the path now exists, and otherwise naming `mkdir`'s error.
 Otherwise move every entry of the working directory into the target — `command mv -- "<the path
-mktemp printed>"/* "<BRD-dir>/bundle-<YYYYMMDD>"/`, every bundled name starting with its key, so the
+mktemp printed>"/* '<BRD-dir>/bundle-<YYYYMMDD>'/`, every bundled name starting with its key, so the
 glob misses none, and the glob handing `mv` each name as an argument, never as text the shell reads
 again, so a name holding `$(` is moved as it stands — and remove the now-empty working directory, with
 `command rmdir`, which takes an empty one alone — where it finds something there, leave the directory and name it in the
@@ -2843,7 +2843,7 @@ merges, and an archive of it would be a second copy nobody asked for.
 On the archive route, make it here, once the bundle stands in place, in a folder of its own beside the bundle; the delivery-route item names it (*Next steps*):
 
 ```
-[ ! -L "<BRD-dir>/bundle-<YYYYMMDD>-archive" ] && [ ! -L "<BRD-dir>/bundle-<YYYYMMDD>-archive/.gitignore" ] && command mkdir -p -- "<BRD-dir>/bundle-<YYYYMMDD>-archive" && printf '*\n' >| "<BRD-dir>/bundle-<YYYYMMDD>-archive/.gitignore" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" pack "<BRD-dir>/bundle-<YYYYMMDD>" --set "<the set file>" --out "<BRD-dir>/bundle-<YYYYMMDD>-archive/<BRD-KEY>-bundle-<YYYYMMDD>.zip"
+[ ! -L '<BRD-dir>/bundle-<YYYYMMDD>-archive' ] && [ ! -L '<BRD-dir>/bundle-<YYYYMMDD>-archive/.gitignore' ] && command mkdir -p -- '<BRD-dir>/bundle-<YYYYMMDD>-archive' && printf '*\n' >| '<BRD-dir>/bundle-<YYYYMMDD>-archive/.gitignore' && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" pack '<BRD-dir>/bundle-<YYYYMMDD>' --set '<the set file>' --out '<BRD-dir>/bundle-<YYYYMMDD>-archive/<BRD-KEY>-bundle-<YYYYMMDD>.zip'
 ```
 
 **That folder's `.gitignore` hides all it holds, itself among it, and is written before the archive.** Beside the bundle
@@ -2889,8 +2889,8 @@ shares), `feature_folder` as resolved in the *Resolve inputs and gate the decide
 (`self-review-<YYYYMMDD>.md`, `customer-review-prompt-<YYYYMMDD>.md`,
 `customer-delivery-note-<YYYYMMDD>.md`, and `brd-link.md` when this run added a prerequisite to it),
 `deliverable_paths_file` = every file under `bundle-<YYYYMMDD>/`, listed by the scanner — `python3
-"${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" declare "<BRD-dir>/bundle-<YYYYMMDD>" --specs
-"$SPECS_PATH" --set "<the set file>" --out "<file>"`, `<file>` from `command mktemp -t brd-package-declared-XXXXXX` —
+"${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" declare '<BRD-dir>/bundle-<YYYYMMDD>' --specs
+"$SPECS_PATH" --set '<the set file>' --out '<file>'`, `<file>` from `command mktemp -t brd-package-declared-XXXXXX` —
 since a bundled name carries a customer's or a designer's own and is never typed into a command
 (`workflows-core:phase-handoff` §2.9), `title: <BRD-KEY> Package for customer review
 <YYYYMMDD>`, `inputs_read` = the files the *Resolve inputs and gate the decided BRD* phase's
@@ -2901,7 +2901,7 @@ still move*; and the repo→SHA table.
 **First make the declared-paths file**, by that `declare` call, before either answer is acted on: it
 serves the decline's record too (§4.3), and is kept until this run's `commit-artifacts` has run — the
 end's fallback can take it as `--declined-from` (`workflows-core:specs-git`) — then removed, with
-`command rm -f -- "<file>"`.
+`command rm -f -- '<file>'`.
 
 **Where `declare`'s `stray` holds an entry**, it wrote nothing: that entry came to stand in the bundle since
 *Assemble the bundle* rule 9 read it. Print that rule's message with this call's folder and `commands`, put its question, and make the
@@ -3218,4 +3218,4 @@ resolves a parent's delegated rows, so on a slice this line also reads the paren
 its claims — provisional, committed, or settled here before the parent re-allocated it, the three
 routes to an orphan row (§2) — never as a property of being a slice.
 
-Then remove the one folder Phase 0 step 8a's `mktemp` printed, `command rm -rf -- "<that path>"`, and nothing else. On a specs tree that is no git repository that step made none: remove nothing.
+Then remove the one folder Phase 0 step 8a's `mktemp` printed, `command rm -rf -- '<that path>'`, and nothing else. On a specs tree that is no git repository that step made none: remove nothing.

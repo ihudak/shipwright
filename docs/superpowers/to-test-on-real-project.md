@@ -1067,6 +1067,19 @@ Install the five together. No item below has been run by an agent: the commands 
 - **ONE-CONSENT — one question, not two** (UPDATE-PRD-SCREENS). `/product-workflows:update-prd` on a slice with an `unallocated` row, *Go on*: expect the interview next, with no *Proceed*.
 - **What a miss looks like**: a marker's text in a commit, a bundle, a site or a report; a marker file changed; a stop that names what a link points to and not the link; an answer lost to such a stop; an ordinary folder or file taken for a link. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## Names somebody else chose, and a scan of a branch — `workflows-core` 1.155.2, `product-workflows` 3.117.2, `dev-workflows` 4.83.3, `docs-workflows` 1.66.3, `security-workflows` 0.15.7, `prose-style` 0.10.4, `guideline-reviewers` 1.3.3
+
+Install the seven together. No item below has been run by an agent: some 350 of the changed lines were run old and new, and how a run fills a line in was read. Make each on a throwaway copy, and where an item asks for a name that holds a command, let that command make an empty marker file of your own and nothing else.
+
+- **NAME-SCANNED — a file with such a name in a scanned repository.** `/product-workflows:create-ard` on a PRD whose component is that repository: expect the scan's report to give the name as it stands, and no marker.
+- **NAME-MEMBER — a package with a quote and a space in its name.** `/dev-workflows:implement` on a repository with workspaces: expect the baseline to run that member, by its name.
+- **NAME-PAGE — a page with a quote in its name.** `/docs-workflows:document` on it: expect the page changed, committed and named in the report.
+- **PASTE-STOP — the commands a stop prints.** Decline a handoff, then run the next command: paste what the stop prints, once in bash and once in zsh, and expect each line to run as it stands.
+- **WORD-SEARCHED — a term with a `$` or a hyphen at its start.** A PRD that names a flag `--dry-run` and a price in `$`: expect the documentation grounding and the check against the source to search for them, and no error in the report.
+- **REPO-SPACE — a repository in a folder with a space.** `/security-workflows:scan <that path>`: expect it to run to its end.
+- **REF-GLOB — a file at the top of a searched folder.** Stand on another branch than the default, with the capability in a file at the repository's top, and answer the refresh question with the read of the default branch: expect the scan to find it.
+- **What a miss looks like**: a marker file; a name cut off or changed in a report; a printed command that fails as pasted; a capability called absent that is there. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

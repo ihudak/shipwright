@@ -8,8 +8,8 @@ The rules `/diagnose-session` and `session-analyst` follow when they read a sess
 
 One transcript line can exceed a megabyte, or embed a whole earlier history. Printing one can overflow the context of whoever reads it. Every reader of a session file, the command and every analyst alike, follows these rules for every file, every time:
 
-1. **Measure before reading.** `wc -lc "<file>"`, and the long lines: `awk '{ if (length($0) > 100000) print NR, length($0) }' "<file>"`.
-2. **Never print a record whole.** Never `cat` a session file, and never `grep` one for its content. Find line numbers and counts first (`grep -n … | cut -d: -f1`, `jq -r '.type' "<file>" | sort | uniq -c`), then extract small fields from named lines (`sed -n '<N>p' "<file>" | jq -c '{…}'`, or `| cut -c1-500`), using the extraction commands the case file records (§3).
+1. **Measure before reading.** `wc -lc '<file>'`, and the long lines: `awk '{ if (length($0) > 100000) print NR, length($0) }' '<file>'`.
+2. **Never print a record whole.** Never `cat` a session file, and never `grep` one for its content. Find line numbers and counts first (`grep -n … | cut -d: -f1`, `jq -r '.type' '<file>' | sort | uniq -c`), then extract small fields from named lines (`sed -n '<N>p' '<file>' | jq -c '{…}'`, or `| cut -c1-500`), using the extraction commands the case file records (§3).
 3. **Narrow anything over 500 characters.** A command that returns more than 500 characters for one record gets a tighter field or a shorter slice.
 4. **Read-only.** Never modify, move or delete a session file.
 

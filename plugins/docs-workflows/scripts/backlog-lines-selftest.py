@@ -4885,12 +4885,17 @@ def case_capture_export_line_pinned(tmp):
           "the line opens so, on one line")
 
 
-def _read_linear(tmp, big, small, name):
+def _read_linear(tmp, big, small, name, within=30):
     """_wshape of `big` and of `small`, a tenth of its size, interleaved, each read twice and the fastest of each
     kept: (big's object, big's time, small's time). Read back to back, the two meet the same load, so their ratio
-    measures the reader and not the machine: about 10 where the reader is linear, about 100 where it is quadratic."""
+    measures the reader and not the machine: about 10 where the reader is linear, about 100 where it is quadratic.
+    A tenth takes a few hundredths of a second, so one stall of a loaded runner in both long reads is enough to pass
+    `within`: there the two are read again, up to six times in all. A load only ever slows a read, so the fastest of
+    more reads comes nearer to the reader's own time, and a quadratic one stays about 100."""
     took, tenth, got = [], [], None
-    for _ in range(2):
+    for turn in range(6):
+        if turn > 1 and min(took) < within * min(tenth):
+            break
         started = time.monotonic()
         _wshape(tmp, small, name + "-tenth")
         tenth.append(time.monotonic() - started)

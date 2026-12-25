@@ -193,7 +193,7 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    *Go on* leaves the document given now unread: `fact <folder> source-kept --set '<its SHA-256>'`, so a resume given the same one asks nothing. *Stop* ends the run:
    `BRD_INTAKE_SOURCE_CHANGED: <brd-file> is not the document this run read. Run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>' again and choose Start over: the new run reads it, keeps every [BR#n] and [DEF#n] on file, and asks again what this run's defect walk had not logged.`
 
-   **No file of the intake is written through a symbolic link.** Where the folder exists, test now, before anything is asked, `<BRD-dir>/brd/brd-inventory.md` and `<BRD-dir>/brd/brd-defect-log.md`, whether they exist or not: `python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" "<the file, absolute>"` (`workflows-core:read-only-repos` §10's path test, which needs no load). Where one exits other than 0, stop:
+   **No file of the intake is written through a symbolic link.** Where the folder exists, test now, before anything is asked, `<BRD-dir>/brd/brd-inventory.md` and `<BRD-dir>/brd/brd-defect-log.md`, whether they exist or not: `python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" '<the file, absolute>'` (`workflows-core:read-only-repos` §10's path test, which needs no load). Where one exits other than 0, stop:
    `BRD_INTAKE_WRITE_LINK: <the name it printed> in the specs repository is a symbolic link, and git keeps a link and never what it points to. Put the folder or the file itself there, then re-run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>'.`
    Every copy of one of the two over its file, below and in Phases 3 and 4, is made behind the same test, in the same Bash call, and a link met there is the same stop.
 
@@ -591,7 +591,7 @@ Where `$SPECS_PATH` is no git repository it reads no git at all, as `workflows-c
 first intake neither folder exists yet, and it finds nothing.
 
 ```bash
-python3 -I -X utf8 - "$SPECS_PATH" "<BRD-dir>" "<the file mktemp printed>" "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" <<'EOF'
+python3 -I -X utf8 - "$SPECS_PATH" '<BRD-dir>' "<the file mktemp printed>" "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" <<'EOF'
 import importlib.util, json, os, stat, subprocess, sys, unicodedata
 specs, brd, out = (os.fsencode(a) for a in sys.argv[1:4])
 sys.dont_write_bytecode = True
