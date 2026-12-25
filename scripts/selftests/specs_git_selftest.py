@@ -39885,7 +39885,7 @@ exit 3
                     def leave():
                         os.rename(full, aside)
                         if what != "gone":
-                            timers.append(threading.Timer(.1, os.rename, (aside, full)))
+                            timers.append(threading.Timer(.25, os.rename, (aside, full)))
                             timers[-1].start()
                     way = {"away": between(globals(), "status", leave), "gone": between(globals(), "status", leave),
                            "away as it is stored": between(sb, "store_blob", leave, lambda a, k: a[1] == rel, before=True)}.get(what, contextlib.nullcontext())
@@ -39901,6 +39901,19 @@ exit 3
                     check(said == "" and got["status"] == "landed" and on(r, rel, "main") == want and on(r, FU, "main") == "- [ ] a\n- [ ] b\n",
                           "mw_landed: %s: a file away for a moment is taken off the branch, or a removal is not made (here form %s: %r, %r, %r)" % (
                               what, here, on(r, rel, "main"), got, said))
+            # one that is gone uses up no other's time: the other is away as the wait for the first ends
+            r = repo({COST: "cost\n", IMPL: TITLE + ONE})
+            r.git("switch", "-q", "-c", "work")
+            r.write(IMPL, TITLE + ONE + TWO)
+            os.unlink(os.path.join(r.path, COST))
+            full, aside = os.path.join(r.path, IMPL), os.path.join(base, "aside")
+            timers = [threading.Timer(.3, os.rename, (full, aside)), threading.Timer(.7, os.rename, (aside, full))]
+            with between(globals(), "status", lambda: [t.start() for t in timers]):
+                got, said = asked(lambda: land(r.path, "work", "main", "main", "m", {}))
+            for t in timers:
+                t.join()
+            check(said == "" and on(r, COST, "main") is None and on(r, IMPL, "main") == TITLE + ONE + TWO,
+                  "mw_landed_beside: a file away for a moment is taken off the branch beside one that is gone (%r, %r, %r)" % (on(r, IMPL, "main"), got, said))
         case("mw_landed", landed)
 
         tail = _load_module("specs_git_tail")

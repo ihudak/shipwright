@@ -5723,24 +5723,24 @@
     "id": "mw_landed",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            until[0] = until[0] or time.monotonic() + AWAY",
-    "new": "            until[0] = time.monotonic()",
-    "fails": "mw_landed: away:"
+    "old": "        until = until or time.monotonic() + AWAY",
+    "new": "        until = time.monotonic()",
+    "fails": "mw_landed: away as it is stored:"
   },
   {
     "id": "mw_landed_stored",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                    if stored:",
-    "new": "                    if True:",
+    "old": "        return stored and \"%s %s\\t%s\" % (mode, stored, p)",
+    "new": "        return \"%s %s\\t%s\" % (mode, stored, p)",
     "fails": "mw_landed: away as it is stored:"
   },
   {
     "id": "mw_landed_saved",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                except (sb.KeptOn, FileNotFoundError) as e:",
-    "new": "                except FileNotFoundError as e:",
+    "old": "        except (sb.KeptOn, FileNotFoundError):",
+    "new": "        except FileNotFoundError:",
     "fails": "mw_landed: saved as it is stored:"
   },
   {

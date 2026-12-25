@@ -6200,10 +6200,10 @@ def _own_commits(root, snap, message):
     started, it is the branch's (S1), left out of the change -- neither landed, lifted nor committed here -- and stays
     in the working tree for a later commit on the branch; an appended file's entries added since the start go with the
     change. A <snap> path at False, of any class, whose version at the start no read could tell, is in neither c1 nor
-    c2 and is kept while status lists it. A file that is not there, or changes as it is stored, is looked for again, AWAY
-    seconds in all, since an editor's own save can have it gone for a moment, and landed as removed it would stay so: at the
-    next run's start it counts as the branch's. Not so a pending cost file, which a run moves (sb.RUN_DELETES), and one that
-    was gone at the start. NotRun where one still changes after that. Returns (c1, c2, kept): c2 None where the two trees are
+    c2 and is kept while status lists it. A file that is not there, or changes as it is stored, is looked for again once all
+    others are taken, AWAY seconds in all, since an editor's own save can have it gone for a moment, and landed as removed it
+    would stay so: at the next run's start it counts as the branch's. Not so one that was gone at the start. NotRun where one
+    still changes after that. Returns (c1, c2, kept): c2 None where the two trees are
     one, nothing of the run's; kept the paths the guard left out whose working copy differs from the snapshot's version,
     and each path at False that status lists, sorted."""
     head = _commit(root, "HEAD")
@@ -6214,26 +6214,18 @@ def _own_commits(root, snap, message):
              for p, b in sorted(snap.items()) if b is not False]
     t1 = sb.tree_with(root, base, taken) if taken else base
     c1 = sb.commit_tree(root, t1, [head], SNAPSHOT_MESSAGE)
-    entries, kept, until = [], [], [None]
+    own, kept = [], []
 
-    def taken_now(p):
-        """<p>'s entry, by its working copy."""
+    def now(p):
+        """<p>'s entry by its working copy, stored; None where the file is gone, or changed as it was stored."""
         full = os.path.join(root, p)
-        while True:
-            late, changing = until[0] is not None and time.monotonic() >= until[0], None
-            if os.path.isfile(full) and not os.path.islink(full):
-                try:
-                    mode, stored = "100755" if os.stat(full).st_mode & 0o100 else "100644", sb.store_blob(root, p)
-                    if stored:
-                        return "%s %s\t%s" % (mode, stored, p)
-                except (sb.KeptOn, FileNotFoundError) as e:
-                    changing = e
-                if late:
-                    raise NotRun("%s: something else is writing it (%s)" % (p, changing or "it was gone as it was read"))
-            elif late or os.path.lexists(full) or sb.RUN_DELETES.search(p) or snap.get(p, "") is None:
-                return "0 %s\t%s" % (sb.ZERO, p)
-            until[0] = until[0] or time.monotonic() + AWAY
-            time.sleep(.01)
+        if not os.path.isfile(full) or os.path.islink(full):
+            return "0 %s\t%s" % (sb.ZERO, p) if os.path.lexists(full) or snap.get(p, "") is None else None
+        try:
+            mode, stored = "100755" if os.stat(full).st_mode & 0o100 else "100644", sb.store_blob(root, p)
+        except (sb.KeptOn, FileNotFoundError):
+            return None
+        return stored and "%s %s\t%s" % (mode, stored, p)
     listed = status(root)["artifact"]
     sb.refuse_undefined(root, [p for p in listed if snap.get(p) is not False and os.path.isfile(os.path.join(root, p))])
     for p in listed:
@@ -6244,8 +6236,19 @@ def _own_commits(root, snap, message):
             if not _copy_is(root, p, snap[p]):
                 kept.append(p)
             continue
-        entries.append(taken_now(p))
-    t2 = sb.tree_with(root, t1, entries) if entries else t1
+        own.append(p)
+    entries, until = {p: now(p) for p in own}, None
+    while None in entries.values():
+        until = until or time.monotonic() + AWAY
+        late = time.monotonic() >= until
+        for p in [p for p in own if entries[p] is None]:
+            entries[p] = now(p)
+            if late and entries[p] is None:
+                if os.path.lexists(os.path.join(root, p)):
+                    raise NotRun("%s: something else writes it each time it is stored" % p)
+                entries[p] = "0 %s\t%s" % (sb.ZERO, p)
+        time.sleep(.01)
+    t2 = sb.tree_with(root, t1, list(entries.values())) if entries else t1
     if t2 == t1:
         return c1, None, sorted(kept)
     return c1, sb.commit_tree(root, t2, [c1], message if message.endswith("\n") else message + "\n"), sorted(kept)
