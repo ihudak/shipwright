@@ -12,7 +12,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 ### Changed
 
 - **On one Epic the code scan is asked about once, and *off* is recommended.** The run asked twice, recommended *on* and then *off*, and in between asked how to refresh repositories it did not read.
-- **The plan shows how large each new Epic will be, and asks once how to cut those over the size limit.** The question says how many Epics each answer gives, since each one needs a specification, a design and a build of its own. Keeping them whole is recommended: people chose that for nine Epics out of ten. The run used to ask Epic by Epic, after you had approved the plan, and recommended the split. An Epic that comes out larger than estimated is still asked about, with *keep it whole* recommended up to twice the limit.
+- **The plan shows how large each new Epic will be, and asks once how to cut those over the size limit.** Where no ARD lists the components, the question comes after the code scan has settled them. It says how many Epics each answer gives, since each one needs a specification, a design and a build of its own. Keeping them whole is recommended: people chose that for nine Epics out of ten. The run used to ask Epic by Epic, after you had approved the plan, and recommended the split. An Epic that comes out larger than estimated is still asked about, with *keep it whole* recommended up to twice the limit.
 - **A review finding that needs a decision is put to you**, with the alternatives as options and *Leave it open* as the last. The run wrote it into the Epic as an open question while you were there answering others.
 - An estimate counts a use case only where no criterion of the Epic states the same behaviour.
 

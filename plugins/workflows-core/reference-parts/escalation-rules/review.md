@@ -435,7 +435,8 @@ on a defect the fix wrote.
 
 Used by the commands that fix inline — `/create-prd`, `/update-prd`, `/create-ard`, `/specify`,
 `/update-spec`, `/design`, `/prd-proposal` and `/brd-proposal` — at their own fix steps, and by `/epics` at the
-edits it makes on the offer to apply what a review leaves open.
+edits it makes itself — on the offer to apply what a review leaves open, and for a decision a finding needed —
+and, before a re-review, at every edit of the cycle, `doc-fixer`'s among them.
 
 ## A finding left open that needs a decision is recorded in the artifact
 
