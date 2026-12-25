@@ -634,8 +634,10 @@ deletes a requirement. Where the run folder is open (Phase 0 step 3a), nothing b
   (created at the end of the document where it has none) on the document holding the requirement —
   `specification.md`, `prd.md`, `epic.md`, or, for an `[AD#n]` Rule, the ARD file holding its decision, as its identity (Phase 1 (b)) or `conformance-format.md` §3's legacy match names it, whatever `document:` the entry keeps — naming the requirement,
   what shipped and `<KEY>/[DD#n]`, and, on a `specification.md`, setting its `- **Open questions**:`
-  header to the number of `- [ ]` items it then holds, and recommending `/product-workflows:update-spec`,
-  `/product-workflows:update-prd`, `/product-workflows:epics` or `/product-workflows:create-ard`.
+  header to the number of `- [ ]` items it then holds, and recommending the run that takes the note up, by
+  its document: `/product-workflows:update-spec`, `/product-workflows:update-prd`,
+  `/product-workflows:epics <EPIC-KEY>`, the Epic's own address, since no run on the PRD changes an Epic that
+  exists, or `/product-workflows:create-ard`.
 - **Amend the document — on an Epic run**, a `[DT#N]` aside → recorded as a proposal only. The documents are the PE's and
   the PM's; the PE's PRD run writes the note when it confirms the proposal.
 - **Accept** → recorded with its rationale; never on a mitigation (Phase 4).
@@ -952,7 +954,7 @@ The `### Next step` follows `Skill(skill: "workflows-core:reference", args: "nex
   *`/dev-workflows:implement` precondition* terms; for
   an `amend-document` decision,
   `/product-workflows:update-prd <PRD-KEY>`, `/product-workflows:update-spec <KEY>`,
-  `/product-workflows:epics <PRD-KEY>` or `/product-workflows:create-ard <KEY>`, as the note names —
+  `/product-workflows:epics <EPIC-KEY>` or `/product-workflows:create-ard <KEY>`, as the note names —
   `/product-workflows:update-spec <KEY>` only where `<KEY>`'s `specification.md` is on the default
   branch, Phase 0 step 4's return for it `pass` or `pass_amending`, since it stops on one that is not
   and on every specs tree that is no git repository (`UPDATE_SPEC_NO_BASE`), and on a `PRD-` slice
@@ -979,7 +981,8 @@ An offer carries `<merge-clause>`, in a span of its own after the command's, res
 `Phase handoff:` line per `workflows-core:next-phase-offer`'s *resolution table*, where the set Phase 6 offered to hand off holds a document the
 offered command gates — one its own `require-on-main` runs on, or the ARD for a command that resolves
 one through `workflows-core:ard-resolution` — or, on the offer of a documentation command, an annotated
-document that command takes its content from. The two documentation commands gate none, so neither
+document that command takes its content from, or, on the offer of the run that takes a note up, the document
+that holds the note. The two documentation commands gate none, so neither
 stops on one that has not merged; but neither reads this run's copy of it until it merges, so a run before
 then works from the text without this run's note:
 - `/docs-workflows:document <PRD-KEY>` takes its content from `prd.md`, `specification.md` and `epic.md`;
@@ -992,8 +995,10 @@ where `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>" 2>/dev/nu
 that is no git repository, both read each document as it stands in its folder, so neither offer carries a
 clause.
 
-An annotated document is the only path of that set that gives an offer a clause:
-`/product-workflows:update-prd` gates none, and an Epic run hands off only its record and the edits at
+An annotated document is the only path of that set that gives an offer a clause.
+`/product-workflows:update-prd` gates no `prd.md` and `/product-workflows:epics` no `epic.md` it refines, but
+from a checkout that lacks the note each asks whether to go on without it, so, where `<default-ref>` names a
+ref, the offer names the merge. An Epic run hands off only its record and the edits at
 Phase 5.5's `maintenance_paths`, none of which a command gates, so its offers carry none.
 
 Where more routes apply than a prompt can carry, the offer's overflow rule applies.
