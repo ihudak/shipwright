@@ -35963,7 +35963,9 @@ exit 3
             """[(what is wrong, or None)] for each cell of <kind>, and how many of its calls had the program print the key."""
             ready, settings, args = KINDS[kind]
             r, config, text = world("leak-" + re.sub(r"\W+", "-", kind))
-            config, text = ready and ready(r) or (config, text)
+            made = ready(r) if ready else None
+            if kind.startswith(THERE):  # the program is configured where the hook's git works
+                config, text = made
             found, spoke, unsaid = [], 0, 0
             for how, program in WAYS.items():
                 if not re.match(ONLY.get(how, ""), kind.replace(THERE, "")):
