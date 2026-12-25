@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.122.0] — 2026-12-25
+
+**`/epics` no longer writes the coverage table by hand.** Install with `workflows-core` 1.165.0, on every machine that shares a specs repository, then restart Claude Code: beside an older `workflows-core` the command stops. The script was run on the tables of three real PRDs; no whole run has been made with it.
+
+### Changed
+
+- **A script takes the list of requirements, compares every Epic's `## Covers` with it and writes `_coverage.md`.** Runs on a large PRD used to write programs of their own for this, and the agent that writes the Epics copied a table of several hundred rows on every run.
+- **A run changes only the rows its own Epics change.** Notes in a cell or around the table stay, and so does every other row, word for word.
+- **Two runs on one PRD no longer undo each other's table.** Before its handoff, a run lays its rows on a table another run has merged meanwhile. The merge can still show a conflict in the file: keep that branch's side whole, it holds both.
+- **A requirement of which an Epic builds only a part stays a gap** until the Epic named for the rest has it. A run on that Epic shows it in its plan, and no other run asks about it.
+- An Epic whose requirements cannot be read, such as one that lists a range, is named with the line. It counted as covering nothing, or everything, without a word. A table the script cannot read is left as it is, and the run names the line to put right.
+- The review now checks that an Epic's text delivers what its `## Covers` lists, in place of checking the table.
+
 ## [3.121.1] — 2026-12-25
 
 ### Changed

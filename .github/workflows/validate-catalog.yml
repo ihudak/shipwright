@@ -328,6 +328,13 @@ jobs:
         # designs change that neither run shows, or a branch's stale copy read as news.
         run: python3 plugins/workflows-core/scripts/sibling-epics.py --selftest
 
+      - name: Self-test the coverage of a PRD by its Epics
+        # It says which requirements a PRD has, which Epic takes each, and writes the table. Its failure
+        # modes are silent: a replaced requirement counted as live, a use case missed, a half-built
+        # requirement shown as covered, a note somebody wrote lost, or one run's rows written over
+        # another's. Repositories are built at run time.
+        run: python3 plugins/workflows-core/scripts/epic-coverage.py --selftest
+
       - name: Self-test the report on a PRD's Epics
         # It says where each Epic of a PRD stands, whose it is and what comes next. Its failure modes
         # are silent: a copy in attachments/ read as a PRD, a squashed branch read as not merged, a
