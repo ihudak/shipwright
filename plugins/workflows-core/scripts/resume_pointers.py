@@ -12,6 +12,9 @@ import re
 NEEDED = ("Last completed", "Next step", "Carry-forward decisions", "Read")
 LEGACY_DAYS = 14  # how long the legacy file must have stood unchanged: an older release's open branch may still edit it
 _LEGACY = re.compile(r"resume\.md \((.*)\)\Z")
+_COMMAND = re.compile(r"/([a-z0-9-]+:[a-z0-9-]+)[ \t`']*")
+# A flag behind the key that makes another run of a command, as --triage does of /scan. Those left out here make the same.
+_MODE = re.compile(r"[ \t`']*(--(?!effort\b|skip-|enforce-model\b)[a-z][a-z-]*)")
 _WHOSE = re.compile(r"(?<![A-Za-z0-9_-])[A-Z][A-Z0-9_]*(?:-[0-9]+)+(?![A-Za-z0-9_-])")  # a key, whole
 
 
@@ -57,33 +60,56 @@ def _instant(stamp):
     return when.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _items(text):
-    """How many open items a pointer's Carry-forward decisions hold: its bullets, and the words above them where those
+def _notes(text):
+    """The items of a pointer's Carry-forward decisions, one string each: its bullets, and the words above them where those
     are an item too, or, without a bullet, its lines."""
-    lines = [line for line in _block(text, "Carry-forward decisions") if line.strip(" .`*").lower() != "none"]
-    bullets = [line for line in lines if re.match(r"(?:[-*+]|[0-9]+[.)])\s", line)]
-    return len(bullets) + (lines[0] not in bullets and not lines[0].endswith(":")) if bullets else len(lines)
+    lines, bullet = [line for line in _block(text, "Carry-forward decisions") if line.strip(" .`*").lower() != "none"], \
+        re.compile(r"(?:[-*+]|[0-9]+[.)])\s")
+    if not any(map(bullet.match, lines)):
+        return lines
+    out = []
+    for line in lines:
+        if bullet.match(line) or not out:
+            out.append(line)
+        else:
+            out[-1] += " " + line
+    return out[1:] if not bullet.match(lines[0]) and lines[0].endswith(":") else out
+
+
+def _asked(text, commands):
+    """[(each of <commands>, a set of full names, that <text> names, the key after it or None, the _MODE after that or
+    None)]."""
+    out = []
+    for m in _COMMAND.finditer(text):
+        key = _WHOSE.match(text, m.end())
+        mode = _MODE.match(text, key.end()) if key else None
+        if "/" + m.group(1) in commands:
+            out.append(("/" + m.group(1), key and key.group(0), mode and mode.group(1)))
+    return out
 
 
 def about(text, commands):
     """What a report says of the pointer <text>: {title, key: the last its title names, role: the lane it ends on, at: its Last completed instant,
     None where that cannot be read, day: that line's date as it reads, or "", next: its Next step line, commands: [each
     of <commands>, a set of full names, that this line names, the key after it or None], opens: whether the line opens
-    with one of them, last: the command that wrote it, by its Last completed line, without its plugin, or None, items: how
-    many items it carries}."""
+    with one of them, mode: that one's flag where it makes another run of it (_MODE), or None, last: the command that wrote
+    it, by its Last completed line, without its plugin, or None, items: how many items it carries, carried: [each command on
+    a key that these name, the key, its mode, whether the item says since when it waits, as one that asks for a run does]}."""
     title = re.match(r"# Resume \u2014 (.+)", text)
     title = title.group(1).strip() if title else ""
     named, ahead = _WHOSE.findall(title.partition("(")[0]), " ".join(_block(text, "Next step"))
     stamp = _datetime(text) or ""
-    ran = [("/" + m.group(1), _WHOSE.match(ahead, m.end())) for m in re.finditer(r"/([a-z0-9-]+:[a-z0-9-]+)[ \t`']*", ahead)]
+    notes, asked = _notes(text), _asked(ahead, commands)
     first = re.match(r"[ `]*(/[a-z0-9-]+:[a-z0-9-]+)", ahead)
     last = re.match(r"[ `]*/(?:[a-z0-9-]+:)?([a-z0-9-]+)", " ".join(_block(text, "Last completed")))
     return {"title": title or "no title", "key": named[-1] if named else None, "at": _instant(stamp),
             "role": title.rpartition("(")[2].rstrip(")") if title.endswith(")") else None,
             "day": stamp[:10] if re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", stamp) else "", "next": ahead,
-            "commands": [(name, key.group(0) if key else None) for name, key in ran if name in commands],
+            "commands": [(name, key) for name, key, _ in asked],
             "opens": bool(first) and first.group(1) in commands, "last": last and last.group(1),
-            "items": _items(text)}
+            "mode": asked[0][2] if first and first.group(1) in commands else None, "items": len(notes),
+            "carried": [(name, key, mode, "(waiting since" in note) for note in notes
+                        for name, key, mode in _asked(note, commands) if key]}
 
 
 def classify(files, legacy, legacy_age_days):

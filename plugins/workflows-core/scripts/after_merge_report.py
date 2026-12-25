@@ -13,8 +13,9 @@ A unit is the key of a merged item whose folder is known, or one whose newest co
 Every command of the family leaves a resume pointer, so its step is the first of these there is:
   - while its newest code in a repository has still to merge, whatever else of it has merged: _to_merge's, the first check that
     has not run there, which belongs before that merge, or else what that pull request needs. Not where the unit's own
-    pointer, below, opens with other work on its key, such as the fix a conformance run asked for, and is no older than that
-    code: it is not ready to merge. A unit of which nothing has merged gets no step for the merge alone: the lines on what is
+    pointer, below, opens with other work on its key, such as the fix a conformance run asked for or a check in a mode of its
+    own (resume_pointers.py's _MODE), and is no older than that code: it is not ready to merge. Nor where such work stands in
+    a note of any open pointer there (_noted), which a run that took the unit's own over left it in. A unit of which nothing has merged gets no step for the merge alone: the lines on what is
     open say that, and Next: does where no unit has another (_nothing_merged);
   - its own newest open resume pointer's, the one whose title ends on its key. A Next step line that opens with a command
     is the step, as it is written there, without a clause of CLAUSES known to be settled. Where that command is a check
@@ -41,6 +42,7 @@ ROLES.update({"/product-workflows:" + name: ("brd", "PM") for name in (
 ROLES.update({"/product-workflows:" + name: ("proposals", "PM") for name in ("prd-proposal", "brd-proposal")})
 ROLES.update({name: ("dev", "Dev") for name in (
     *BUILT_BY, "/dev-workflows:design", "/dev-workflows:ready", "/docs-workflows:document", CONFORM, SCAN, NOTES)})
+WITHOUT = " (without the security-workflows plugin, pass over it)"  # behind a scan: which plugins there are, nobody here sees
 UNKNOWN = "cannot be told: no record names the command this work came from"
 TITLED = {"pm": "PM", "pa": "PA", "pe": "PE", "dev": "Dev"}  # the lane a pointer's title ends on, as a role
 ASKABLE = ("answered", "gitlab")  # the host_answers by which a cleanup pull request can be offered
@@ -657,11 +659,18 @@ def _first(plan):
 def _ran(plan, command, key, since):
     """Whether an item of this run, or a resume pointer (ran), says that <command> ran on <key> after the instant <since>. A
     record holds a branch's newest push alone, so /fix's says that /implement ran."""
+    since = _by(since)
     names = BUILT_BY if command == BUILT_BY[0] else (command,)
     left = [folder["ran"].get("%s %s" % (name.rpartition(":")[2], key), "") for name in names
             for folder in plan["looked"]["folders"].values()]
     return any(i["command"] in names and i["key"] == key and i["state"] != "closed"
                and (not i["at"] or not since or i["at"] > since) for i in plan["items"]) or bool(since) and max(left, default="") > since
+
+
+def _by(at):
+    """The latest instant that <at>, when a pointer was written, can stand for: one that gives a day alone reads as midnight,
+    and can be of any hour of it."""
+    return at[:11] + "23:59:59Z" if at and at.endswith("T00:00:00Z") else at
 
 
 def _own_pointer(plan, key):
@@ -741,23 +750,49 @@ def _role(plan, command, key):
 
 
 def _overtaken(pointer, items):
-    """Whether each of <items>, a unit's code, was pushed after its <pointer> was written, by a run of which that one says
-    nothing. One that gives a day alone, which reads as midnight, can be of any hour of it."""
-    at = pointer["at"]
-    return bool(at) and not at.endswith("T00:00:00Z") and all(i["at"] and i["at"] > at for i in items)
+    """Whether each of <items>, a unit's code, was pushed after <pointer> was written, by a run of which that one says
+    nothing."""
+    at = _by(pointer["at"])
+    return bool(at) and all(i["at"] and i["at"] > at for i in items)
+
+
+def _noted(plan, key, items):
+    """[(what a note asks for on the unit <key> before its code <items> merges, as a line, its command as _role takes it,
+    whether it surely does)] off the open pointers of the folder, the newest first. A run that reads an open pointer takes
+    it over, whatever unit it is of, and carries what is open there as a note, so any of them can hold the fix that a scan
+    queued. A note that does not say since when it waits can speak of a run that is over, and a /dev-workflows:implement can
+    be meant for another repository."""
+    out, folder = [], plan["looked"]["folders"].get(_folder(plan, key), {"pointers": []})
+    for pointer in sorted(folder["pointers"], key=lambda p: p["at"] or "", reverse=True):
+        for name, on, mode, waits in pointer["carried"]:
+            if on != key or not (name in BUILT_BY or name == SCAN and mode) or _overtaken(pointer, items) or (
+                    not mode and _ran(plan, name, key, pointer["at"])):
+                continue
+            command, sure = (name, None if mode else key), waits and name != BUILT_BY[0]
+            line = "%s (%s)" % (" ".join(filter(None, (name, key, mode))), _role(plan, *command))
+            out.append(((line + ", which %s above still asks for" if sure else "where %s above still asks for it: " + line)
+                        % pointer["name"], command, sure))
+    return out
 
 
 def _to_merge(plan, key, item, waiting):
     """(the step of the unit <key>, whose code <item> has still to merge, its commands). A merge that comes first loses what
     belongs before it, the scan of a unit's own change for good, so it is the step only where each check is known to have run:
-    before it stand the first that has not, then what keeps this run from looking, then the first that git cannot tell of."""
+    before it stand the work that a note asks for, then the first check that has not run, then what keeps this run from
+    looking, then the first that git cannot tell of, and last a note that may ask for work."""
+    if _no_merge(item):
+        return _wants(item), []
+    code = [i for i, _ in _code(plan, key) if i["state"] != "merged" and not _no_merge(i)]
     line, owed, command = _missing(plan, key)[2] or (None, False, None)
     unseen = next((u for u in _unlooked(plan) if u["key"] == key), None)
+    noted = sorted(_noted(plan, key, code), key=lambda n: not n[2])
+    if noted and (noted[0][2] or not line and not unseen):
+        return _with_merge(waiting, (noted[0][1][0], key), noted[0][0] + _before(item)), [noted[0][1]]
     if line and (owed or not unseen):
         # A conformance run gates its unit's documents, and a scan none.
-        line = _with_merge(waiting, (command, key), line) if command == CONFORM else line
+        line = _with_merge(waiting, (command, key), line) if command == CONFORM else line + WITHOUT
         return line if owed else "where it has not run yet: " + line, [(command, key)]
-    if unseen and not _no_merge(item):
+    if unseen:
         return unseen["way"] + (", then run %s again" % _command(plan) if unseen["later"] else "") + _before(item), []
     return _wants(item), []
 
@@ -778,10 +813,12 @@ def _steps(plan):
                "commands": [], "command": command, "role": _role(plan, command, key), "pointer": None, "why": None}
         pointer = _own_pointer(plan, key)
         lead = tuple(pointer["commands"][0]) if pointer and pointer["opens"] else None
-        since = lead and _ran(plan, *lead, pointer["at"])
+        # A check in a mode of its own is other work: that the check has run says nothing of it, nor does a later run's name.
+        mode = lead and pointer["mode"]
+        check, since = lead and lead[0] in (CONFORM, SCAN) and not mode, lead and not mode and _ran(plan, *lead, pointer["at"])
         got["role"] = got["role"] or pointer and TITLED.get(pointer["role"]) or (
             _role(plan, to_merge[0]["command"], key) if to_merge else None)
-        work = lead and lead[1] == key and lead[0] not in (CONFORM, SCAN, COMMAND) and not since and not _overtaken(pointer, to_merge)
+        work = lead and lead[1] == key and not check and lead[0] != COMMAND and not since and not _overtaken(pointer, to_merge)
         if to_merge and not work:
             got["text"], got["commands"] = _to_merge(plan, key, to_merge[0], waiting)
             got["step"] = got["text"]
@@ -797,19 +834,20 @@ def _steps(plan):
                 got["step"] = got["text"] = "what %s above still leaves to do%s" % (
                     "the resume pointer" if _open(plan) == 1 else pointer["name"],
                     "; %s, which it names, ha%s merged" % (_and(done), "s" if len(done) == 1 else "ve") if done else "")
-            elif lead[0] in (CONFORM, SCAN) and lead[1] == key and code:
+            elif check and lead[1] == key and code:
                 lines = _missing(plan, key)[0]
-                check = next(iter(lines["not-run"] + lines["unknown"]), None)
-                got["why"] = "its next step is a check, named above" if check else over
-                if check:
-                    got["commands"] = [(check.split(" ")[0], key if " %s (" % key in check else None)]
-                    got["step"] = got["text"] = _with_merge(waiting, got["commands"][0], check)
+                line = next(iter(lines["not-run"] + lines["unknown"]), None)
+                got["why"] = "its next step is a check, named above" if line else over
+                if line:
+                    got["commands"] = [(line.split(" ")[0], key if " %s (" % key in line else None)]
+                    got["step"] = got["text"] = _with_merge(waiting, got["commands"][0], line)
             elif since:
                 got["why"] = over
             elif lead[0] == COMMAND:
                 got["pointer"] = None
             else:
                 got["why"], got["commands"] = "its next step stands below", [tuple(c) for c in pointer["commands"]]
+                got["commands"][:1] = [(lead[0], None)] if mode else [lead]  # which is not the role a scan of a key has
                 text = _stands(plan, key, pointer, lead)
                 got["text"] = _with_merge(waiting, lead, text)
                 got["step"] = got["text"] + _source(plan, key, pointer, text)
