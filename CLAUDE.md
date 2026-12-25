@@ -160,7 +160,7 @@ Each reference below is the **single source of truth** for what it owns; `<plugi
 - `workflows-core:phase-handoff` — `handoff-to-main`, `require-on-main`, `branch-check`, the branch-prefix authority, the handoff consent choice → `workflows-core-handoff.md`
 - `workflows-core:document-lineage` — the lineage record, the moved rule, the kind table, `record`, `upstream-check`, `inputs-check`, `session-inputs` and `built-inputs` → `workflows-core.md`
 - `workflows-core:sibling-epics` — what a run on one Epic reads of the PRD's other Epics, and how each finding is asked about → `workflows-core.md`
-- `workflows-core:read-only-repos` — read-only mount detection, the clone test, write-free ref reading, the inert read, the `prep` output contract → `workflows-core-read-only.md`
+- `workflows-core:read-only-repos` — read-only mount detection, the clone test, write-free ref reading, the inert read, the link test, the `prep` output contract → `workflows-core-read-only.md`
 - `workflows-core:docs-grounding` — `$DOCS_PATH` grounding: the resolution gate, `resolve-docs-grounding`, grill-rank / writer-attach → `docs-grounding.md`
 - `dev-workflows:bug-diagnosis` — repro first, ranked hypotheses, tagged instrumentation, a regression test at a seam → `dev-workflows-authorities.md`
 - `dev-workflows:code-handoff` — the code repo's `finish-code-branch`: commit, consent-gated push and pull request; a unit's revert (§6) → `dev-workflows-authorities.md`

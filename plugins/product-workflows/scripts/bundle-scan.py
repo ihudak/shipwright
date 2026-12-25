@@ -6,6 +6,7 @@ landed (landed), the list of the bundle's files a handoff declares (declare) and
 
   bundle-scan.py tokens <file-or-directory>... [--prereq-key KEY]... [--captured NAME]...
                         [--captured-path PATH]... [--local-path DIR]... [--record FILE] [--source-dir DIR]
+                        [--prereq-copied]
   bundle-scan.py home-paths < <absolute paths, one to a line>
   bundle-scan.py findings <file> --key KEY --source-dir DIR [--corpus FILE]... [--known-key KEY]...
                         [--local-path DIR]...
@@ -140,6 +141,10 @@ to brd/, and every path of it a --captured-path, what it cannot read there liste
 and a frontmatter block that opens a file given is not read, since
 the rendered copy loses it.
 
+--prereq-copied reads, of a prerequisite's package given as a directory, only the files --record's copied names of it, so
+that a place --dry-run and this read what place will copy of it before anything is built, and nothing else there. A
+record that holds a refused entry or a pointer names no copy, and is refused (exit 2).
+
 and prerequisite: true where the file's name begins with a --prereq-key key and "-". An inventory
 or ledger text hit carries image_row: true where the row's source_anchor names an image before its
 first separator, false where it names none, and null on a ledger row, which carries no anchor. A
@@ -216,6 +221,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import stat
 import subprocess
@@ -715,11 +721,11 @@ def home_paths(paths):
     return {"files": len(paths), "groups": [{"file": p, "token": tok, "lines": n} for (p, tok), n in groups.items()]}
 
 
-def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_paths=(), source_dir=None, machine=machine):
+def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None, local_paths=(), source_dir=None, machine=machine, only=None):
     pats = _patterns(family() if fam is None else fam, local_paths)
     own_re = _own_home_re(machine() if callable(machine) else machine)
     captured, captured_paths = set(captured), list(captured_paths)
-    files = [(name, full, captured, source_dir is not None) for name, full in _files(paths)]
+    files = [(name, full, captured, source_dir is not None) for name, full in _files(paths) if only is None or name in only]
     if source_dir is not None:
         brd = os.path.join(os.path.abspath(source_dir), "brd")
         held, refused = _captured(brd)
@@ -3151,6 +3157,7 @@ def place_selftest(check):
         check("tokens --record: a captured file is captured-file, and a captured path's tail section is omitted (%r)"
               % (scanned,), code == 0 and ("K-1-it's.md", "captured-file") in spans
               and (scanned or {}).get("omitted_locator_sections", 0) >= 1)
+        prereq_copied_selftest(check, call, put, os.path.join(t, "early"))
         # declare: the bundle's files as a NUL-terminated list of paths relative to SPECS_PATH
         out = os.path.join(t, "declared")
         moved = os.path.join(slice_, "bundle-20261127")  # declare runs once the bundle is moved into place
@@ -3379,6 +3386,37 @@ def findings(path, key, source_dir, corpora=(), known_keys=(), local_paths=(), f
                   h.get("span") or "none") for h in cited[field] if h["file"] == name]
     return {"hits": [{"finding": heads[line - 1], "line": line, "token": tok, "why": why, "certain": sure, "span": span}
                      for line, tok, why, sure, span in sorted(set(hits))]}
+
+
+def prereq_copied_selftest(check, call, put, top):
+    """tokens --prereq-copied: of a prerequisite's package, the documents place would copy and no others, before any copy."""
+    pre, plan, record = (os.path.join(top, n) for n in ("b/PRD-K-2/bundle-20261001", "plan.json", "record.json"))
+    put(os.path.join(top, "b/brd/source/brief.md"), b"theirs\n")
+    put(os.path.join(pre, "P-2-brief.md"), "their \u00a7 5\n".encode("utf-16"))
+    put(os.path.join(pre, "P-2-decisions.md"), "source/brief.md \u203a \u00a7 4\nread under $SPECS_PATH\n".encode("utf-8"))
+    put(os.path.join(pre, "P-2-prompt.md"), b"D12\n")
+    put(os.path.join(pre, "Q-9-brief.md"), "their D3\n".encode("utf-16"))
+    put(plan, json.dumps({"prereq_aux": {"P-2": ["P-2-prompt.md"]},
+                          "prereq_captured": {"P-2": [{"path": "source/brief.md", "name": "P-2-brief.md"}]}}).encode("utf-8"))
+    code, dry, err = call(["place", "-", "--key", "K-1", "--source-dir", os.path.join(top, "b"), "--brd-dir", os.path.join(top, "b/PRD-K-2"),
+                           "--plan", plan, "--prereq", "P-2=" + pre, "--dry-run", "--record", record])
+    code, r, err = call(["tokens", pre, "--prereq-copied", "--prereq-key", "P-2", "--record", record]) if code == 0 else (code, dry, err)
+    check("tokens --prereq-copied: only what place copies of the package is read, a file under another key in any encoding aside (%r)"
+          % (r or err,), code == 0 and r["files"] == 2 and r["omitted_locator_sections"] == 1
+          and sorted((g["file"], g["token"], g["span"]) for g in r["groups"])
+          == [("P-2-brief.md", SECTION, "captured-file"), ("P-2-decisions.md", "$SPECS_PATH", "none")])
+    code, r, err = call(["tokens", pre, "--prereq-copied"])
+    check("tokens --prereq-copied without a record is refused (exit 2)", code == 2 and r is None)
+    for what, put_it in (("a folder in the package", lambda: put(os.path.join(pre, "sub/x.md"))),
+                         ("a git-lfs pointer in the capture", lambda: put(os.path.join(top, "b/brd/source/p.md"),
+                                                                 LFS_LINE + b"\noid sha256:" + b"a" * 64 + b"\nsize 9\n"))):
+        put_it()
+        code, dry, _ = call(["place", "-", "--key", "K-1", "--source-dir", os.path.join(top, "b"), "--brd-dir", os.path.join(top, "b/PRD-K-2"),
+                             "--plan", plan, "--prereq", "P-2=" + pre, "--dry-run", "--record", record])
+        copied, (code, r, err) = (dry or {}).get("copied"), call(["tokens", pre, "--prereq-copied", "--prereq-key", "P-2", "--record", record])
+        check("tokens --prereq-copied: a record that names no copy, here for %s, is refused and never read as clean (%r)"
+              % (what, (code, r or err)), copied == [] and code == 2 and r is None)
+        shutil.rmtree(os.path.join(pre, "sub"), ignore_errors=True)
 
 
 def findings_selftest(check):
@@ -3956,6 +3994,7 @@ def main(argv=None):
     t.add_argument("--local-path", action="append", default=[])
     t.add_argument("--record")
     t.add_argument("--source-dir")
+    t.add_argument("--prereq-copied", action="store_true")
     sub.add_parser("home-paths")
     la = sub.add_parser("landed")
     la.add_argument("folder")
@@ -4053,8 +4092,16 @@ def main(argv=None):
                                a.prereq_aux + aux, prereq_sources=sources)
         else:
             cap, cap_paths, _, _ = _from_record(a.record)
+            only = None
+            if a.prereq_copied:
+                if a.record is None:
+                    raise Refused("--prereq-copied reads what --record names, and none was given")
+                rec = _record(a.record)
+                if rec.get("refused") or rec.get("pointers"):
+                    raise Refused("--prereq-copied: the record names no copy, since place refused an entry or met a git-lfs pointer")
+                only = {c["path"] for c in rec.get("copied", []) if c.get("kind") == "prerequisite"}
             result = scan(a.paths, a.prereq_key, a.captured + cap, a.captured_path + cap_paths,
-                          local_paths=a.local_path, source_dir=a.source_dir)
+                          local_paths=a.local_path, source_dir=a.source_dir, only=only)
     except Refused as e:
         print("bundle-scan.py: " + str(e), file=sys.stderr)
         return 2

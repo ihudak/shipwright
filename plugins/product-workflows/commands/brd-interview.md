@@ -4281,13 +4281,16 @@ resumed run never writes a round's deliverables twice. Compose each file's whole
 where this phase writes it; `round-<N>.md` for the worked round and for each other round this write
 adds a line to; and `code-defect-log.final.md`, the log with the re-dispositions applied,
 where this run takes any — with `scratch/p9/report.md`, the final report's items from Phases 0 to 9
-as that section words them, the account `account` printed among them. Then
+as that section words them, the account `account` printed among them. **None is written through a
+symbolic link**: for each file under `<BRD-dir>` they go over, whether it exists or not,
+`python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" "<the file, absolute>"` (`workflows-core:read-only-repos` §10's path test, which needs no load). Where one exits other than 0, stop, having written none:
+`BRD_INTERVIEW_WRITE_LINK: <the name it printed> in the specs repository is a symbolic link, and git keeps a link and never what it points to, so nothing of this sitting is written yet. Put the folder or the file itself there, then re-run '/product-workflows:brd-interview <BRD-KEY>': it takes up every answer given.` Then
 `effect <folder> p9-write start`; copy each over its file under `<BRD-dir>` in the order above — the
 log, the register, the question set, the worked round's record, each other round's record, then the
 log's final text; stamp the register as above; and `effect <folder> p9-write done`. **Found
 `started`** (Phase 0 step 8c): copy the files under `scratch/p9/` over theirs again, in the same
-order, stamp, and record `done` — each copy is of a whole text this run composed, so making it
-again is safe. Where the run folder is unavailable, the files are written as above, unguarded.
+order, behind the same test, stamp, and record `done` — each copy is of a whole text this run composed, so making it
+again is safe. Where the run folder is unavailable, the files are written as above, unguarded, once the same test has passed on each.
 
 ---
 

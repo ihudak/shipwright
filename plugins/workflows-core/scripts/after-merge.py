@@ -862,12 +862,11 @@ def _carrier_at(sg, root, commit, folder):
 @contextlib.contextmanager
 def _laid_out(sg, root, commit, paths):
     """A temporary directory with the files <paths> name at <commit> (_held), since specs-git.py reads a carrier off the
-    disk."""
+    disk. A path that would leave it is left out (ordinary), and none is written through a link (_write_file)."""
     with tempfile.TemporaryDirectory(prefix="after-merge-") as tree:
         for path, texts in _held(sg, root, [commit], paths)[0].items():
-            os.makedirs(os.path.dirname(os.path.join(tree, path)), exist_ok=True)
-            with open(os.path.join(tree, path), "w", encoding="utf-8") as fh:
-                fh.write(texts[0] or "")
+            if sg.sb.ordinary(path):
+                sg.sb._write_file(tree, path, (texts[0] or "").encode("utf-8"))
         yield tree
 
 
@@ -3880,6 +3879,33 @@ def group_check_folders(tmp):
     check({(i["folder"], i["unit_folder"]) for i in _check(tmp)["items"]} == {(None, None)}, "none without --specs")
     got = _check(tmp, "--specs", tmp)
     check((len(got["items"]), got["elsewhere"]) == (len(want), []), "where --specs is no repository, every record is taken")
+
+    # A commit whose tree holds a path that leads out of the folder its files are laid out in: git makes none, and takes it.
+    def tree(rows):
+        order = sorted(rows, key=lambda x: x[1] + b"/" * (x[0] == b"40000"))
+        return subprocess.run(["git", "-C", specs, "hash-object", "-w", "-t", "tree", "--literally", "--stdin"], check=True,
+                              input=b"".join(mode + b" " + name + b"\0" + bytes.fromhex(oid) for mode, name, oid in order),
+                              stdout=subprocess.PIPE, env=_env(tmp)).stdout.decode().strip()
+
+    blob = lambda text: subprocess.run(["git", "-C", specs, "hash-object", "-w", "--stdin"], input=text, check=True,
+                                       stdout=subprocess.PIPE, env=_env(tmp)).stdout.decode().strip()
+    out, theirs = os.path.join(tmp, "victim"), blob(b"planted\n")
+    os.makedirs(out)
+    way = os.path.relpath(os.path.join(out, "planted.md"), "/").encode()  # after enough of .. to stand at the root
+    down = theirs
+    for name in reversed([b".."] * 24 + way.split(b"/")):
+        down = tree([(b"100644" if down == theirs else b"40000", name, down)])
+    for what, entry in (("a name with slashes", (b"100644", b"../" * 25 + way, theirs)), ("folders named ..", (b"40000", b"..", down)),
+                        ("an absolute name", (b"100644", b"/" + way, theirs))):
+        unit = tree([(b"100644", b"prd.md", blob(b"---\nkind: prd\nkey: PRD-12\n---\n")), entry])
+        root = tree([(b"40000", b"specifications", tree([(b"40000", b"PRD-PRD-12-orders", unit)]))])
+        _git(tmp, specs, "push", "-qf", "origin", _out(tmp, specs, "commit-tree", root, "-m", "crafted") + ":refs/heads/main")
+        got = {i["key"]: i["folder"] for i in _check(tmp, "--specs", specs)["items"]}
+        wrote = os.listdir(out)
+        for name in wrote:  # each row speaks for itself
+            os.unlink(os.path.join(out, name))
+        check(wrote == [], "%s in a unit's folder: no file is written outside the run's own" % what)
+        check(got.get("PRD-12") == orders, "%s is left out alone, and the unit's folder is found all the same" % what)
 
 
 def group_check_specs(tmp):

@@ -153,6 +153,16 @@ save one that sets `noclobber` itself (`set -C`, `set -o noclobber`) or says tha
 overwritten: there the refusal is the point, and the form stays as it stands. bash, zsh and a POSIX
 `sh` take `>|` alike, with or without that option.
 
+**A path the Write or the Edit tool refuses because it is a symbolic link is not written at all.** The
+refusal names the file the link points to as the one to write instead: never write there, by either
+tool or by a shell command. **Save where git tracks that file in the same repository**, as an `AGENTS.md`
+that `CLAUDE.md` points to:
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<the repository>' ls-files --error-unmatch -- '<the file it names>' >/dev/null 2>&1`
+exits 0. Then write that file, and stage and name it by its own path. Any other link in a repository can
+be anyone's who can commit to it, and points at any file of the user's it likes. There, take the step as
+one whose file could not be written, name the link by its own path, and say that the file itself has to
+stand in its place (`references/read-only-repos.md` §10, which this rule does not need loaded).
+
 **A file that a process outliving the session goes on writing is not this run's temporary file**,
 and keeps the system's temporary directory: the scratchpad is the session's own, and the file must
 still be there for the run that ends that process. A server's log is the case — the call that

@@ -66,9 +66,10 @@ PRD offer back is settled, to be offered it ([*What it offers next*](#what-it-of
 - **`--sent <path>`** (optional, repeatable) — the material the customer was *actually* sent, for a
   review that answers a package this plugin did not build: one authored by hand outside this route,
   or sent out of band. Each path may be a file or a directory and may sit anywhere; one that cannot be read stops
-  the run with `BRD_RECONCILE_SENT_NOT_READABLE`. The
+  the run with `BRD_RECONCILE_SENT_NOT_READABLE`, and one that is or holds a symbolic link, or anything else that is neither a file nor a folder, with `BRD_RECONCILE_SENT_HOLDS_LINK`. The
   run copies every path verbatim into the BRD folder's **customer-sent-`<YYYYMMDD>`/** and commits
-  it beside the review, before anything reads either.
+  it beside the review, before anything reads either. A `.git` in it is passed over and named in the report, since git would take the
+  copy for a repository of its own.
 
   Without it, such a review cannot be reconciled at all. The ordinary gate requires a
   `customer-review-prompt-<YYYYMMDD>.md` that `/brd-package` built and handed off, and there is no
@@ -163,6 +164,12 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
 - **`<BRD-KEY>`, and a review — or `--contract` in its place** ([An answer already given in a contract document](#an-answer-already-given-in-a-contract-document) says what that mode needs instead) — a key absent — with no `@<path>` address naming the folder — or malformed stops with `BRD_RECONCILE_NEEDS_KEY`; an
   `@<review-file>` that is not a readable file, or no path and no review committed beside the
   bundle, stops with `BRD_RECONCILE_NEEDS_REVIEW`.
+- **The review as a file, never a symbolic link.** A review that comes back as a link, in an archive or committed by a pull
+  request, would have the run read and commit whatever file of yours it points to, and your customer can read that repository. So
+  the run stops with `BRD_RECONCILE_REVIEW_NOT_A_FILE` before it reads anything: ask the customer for the file itself, or, where
+  you made the link, give the path it points to. The same holds for `--sent` material: a link among it, at any depth, stops the run with
+  `BRD_RECONCILE_SENT_HOLDS_LINK`, naming each one. Where a folder the copies go into is a link, the run stops with
+  `BRD_RECONCILE_WRITE_LINK` and copies nothing.
 - **What else a committed review's pull request changed.** Where the review came in by the
   customer's pull request, the run lists anything else that pull request changed in the slice's
   folder — a package document, the register, the ledger — with the commits that changed it and

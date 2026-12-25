@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.153.2] — 2026-12-25
+## [1.154.2] — 2026-12-25
 
 On its own; nothing breaks where one side lags.
 
@@ -13,6 +13,33 @@ On its own; nothing breaks where one side lags.
 
 - **`/workflows-core:after-merge` no longer takes a file that git-lfs or another filter covers for unchanged where a program wrote it in the same instant as git.** On Linux the disk's clock goes in ticks of some milliseconds, so such a file, at the same size, still had the time git had noted. The run then switched the checkout to your default branch with that change uncommitted in it, and did not say so. The change was not lost: the file kept its content, and where the default branch changed that file too, git refused the switch. The run now counts such a file as one it cannot tell of, and names the `git status` that tells. Right after git has written a file, it can say so of one that nobody changed, too.
 - The command's self-test no longer fails now and then on a fast Linux machine.
+
+## [1.154.1] — 2026-12-25
+
+Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **SECURITY: update, first where other people can push to your specifications repository.** Somebody who could push there, and did it on purpose, could make a run of yours write a file outside that repository, anywhere you may write, with a text of their choice. `/workflows-core:after-merge` could do it since 1.152.0, over a file of yours too. In session-branch mode, since 1.25.0, every command that starts on that repository could: it created files, also inside a `.git` folder, but changed and removed none that stood there. A path of a commit that leaves the repository, or goes into a `.git` folder, is left out now, and the rest of the commit is read as before. There is nothing to set or to change.
+
+## [1.154.0] — 2026-12-25
+
+**A security release of five plugins**: with `product-workflows` 3.117.0, `docs-workflows` 1.66.1, `dev-workflows` 4.83.1 and `security-workflows` 0.15.6. Update the five on every machine, then restart Claude Code. None of it has been run live.
+
+**What it is about.** Git keeps symbolic links. Somebody who can commit to a repository you work in, or who sends you files, can put a link where a command expects a file or a folder, and it can point anywhere on your machine. Several commands copied what such a link points to, or wrote through it. They no longer do: they name the link, write nothing there and say what to put in its place.
+
+**To see whether a repository holds links**, run this in it: `git ls-files -s | grep '^120000'`. It lists each link of the branch you stand on. `git log --all --raw --format= | grep ' 120000 '` lists the links that were ever committed, those since taken away among them. Look at every one you did not make, and at the file it points to.
+
+### Security
+
+- **SECURITY: an address no longer goes through a symbolic link.** A folder given as `@<path>` below `$SPECS_PATH` that is a link, or lies behind one, stops the run with `ADDRESS_FOLDER_NAME`, which names the link; so does a `specifications/` that is one. Without this, whoever can commit to your specs repository could have a run read, and write its documents, in another folder of yours. **Exposed:** every release that takes an `@<path>`, `dev-workflows` 3.5.0 (31 August 2026) before this plugin, and every release of this one. The search for a key passed over linked folders already, and was led only by a linked `specifications/`.
+- **`lineage.py` no longer writes a document's version record through a link.** It could change the file the link pointed to. Exposed since 1.73.0 (3 November 2026).
+- **`/frames` takes no picture that is a symbolic link.** It described the picture the link pointed to, and offered to push the description. Exposed in every release, and in `dev-workflows` since 3.19.0 (1 September 2026).
+- **A run does not take the advice of a refused write.** Claude Code's own Write and Edit tools refuse a file that is a link, and name the file behind it as the one to write instead. Every command that writes is now told not to, save where git tracks that file in the same repository, as an `AGENTS.md` that `CLAUDE.md` points to.
+
+### Changed
+
+- **If you use such a link yourself**, a run that worked through it now stops. Give it the path of the folder the link points to; for a linked `specifications/`, set `SPECS_PATH` to the folder that holds the real one. A `SPECS_PATH` that is itself a link works as before, and so does a folder outside it.
 
 ## [1.153.0] — 2026-12-24
 

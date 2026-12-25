@@ -31,7 +31,7 @@ questions it held, are what this command gates on and packages.
   additively to `brd-link.md`, never replacing what is already there. Any key at any level is
   admissible as the value, so a slice depending on a source-owning BRD and a slice depending on a
   sibling express identically; the declarer is always the slice being packaged, whose own key is dropped with a warning. Each resolved prerequisite's own files are copied into the bundle, from the latest package of its that the default branch holds, and marked *not
-  for re-review* — the run stops with `BRD_PACKAGE_PREREQ_BUNDLE_CHANGED` where your checkout's copy of that package differs, line endings aside, naming the files and the command that puts them back, with `BRD_PACKAGE_PREREQ_BUNDLE_LINK` where the default branch itself holds a symbolic link there, and with `BRD_PACKAGE_LFS_POINTER` where a git-lfs file was never fetched — and each one whose decisions are not yet customer-reviewed is named to the
+  for re-review* — the run stops with `BRD_PACKAGE_PREREQ_BUNDLE_CHANGED` where your checkout's copy of that package differs, line endings aside, naming the files and the command that puts them back, with `BRD_PACKAGE_PREREQ_BUNDLE_LINK` where the default branch itself holds a symbolic link there, with `BRD_PACKAGE_PREREQ_BUNDLE_TOKEN` where that package holds a name of this family's own that the release which built it let through, a command's, say, since only a new package of that BRD cures it, and with `BRD_PACKAGE_LFS_POINTER` where a git-lfs file was never fetched — and each one whose decisions are not yet customer-reviewed is named to the
   customer under *what could still move* — the test read off its register as the default branch
   holds it, so a customer decision only your working tree holds does not count.
 
@@ -231,8 +231,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   pin-verification commands are handed to the customer's reviewer to run rather than re-run here.
 - **`python3`** — for the bundled scripts, standard library only: `scripts/git-read.py`, which makes the
   run's reads of the specs repository from Phase 0 on, and `scripts/bundle-scan.py`, which checks the self-review's words in Phase 3, runs
-  the plugin-free scan in Phases 0, 6, 7 and 8 and the citation-resolution and set-resolution checks in Phase 8, and makes and names the bundle's copies in Phase 8 and lists its files for the handoff. Without it the run stops at its start, having written
+  the plugin-free scan in Phases 0, 2, 6, 7 and 8 and the citation-resolution and set-resolution checks in Phase 8, and makes and names the bundle's copies in Phase 8 and lists its files for the handoff. Without it the run stops at its start, having written
   nothing, before any of the three checks.
+- **The files themselves, never symbolic links.** The customer receives a copy of the register, the question set, the defect log and the figures file, and a copy of a link would be a copy of whatever it points to, a private file of yours if somebody committed it so. Where one of them, or the folder it stands in, is a link, the run stops with `BRD_PACKAGE_SOURCE_LINK` before the self-review, naming it: put the file or the folder itself there, land it, and run it again.
 
 ## What it produces
 
@@ -521,14 +522,14 @@ mark on it.
   under the capture is ever removed by a command, `/brd-intake`'s re-runs included. Names that differ
   only in case or Unicode normalisation are told apart as two, as a filesystem that folds them would
   open them as one.
-- **Phases 0, 6, 7 and 8 — the plugin-free scan.** Run over the documents the package is built from, the finished prompt, the finished note and
+- **Phases 0, 2, 6, 7 and 8 — the plugin-free scan.** Run over the documents the package is built from, each prerequisite's package before the self-review, the finished prompt, the finished note and
   every bundle document, by `scripts/bundle-scan.py tokens`, so every run finds the same tokens: it
   reports each hit with its file, line and the span its position places it in — a captured file, an
   inventory or ledger `text` cell, an inventory row's anchor, a captured path and the heading path
   after it, a captured file's bundled name — and whether it sits in a prerequisite's file, and the run
   rules on the spans position cannot place, such as a transcription's quoted text. A hit stops the run with `BRD_PACKAGE_PROMPT_LEAK`, naming the token, where
   it landed — a part of the prompt, the note, a bundle document and its line, or a document the package is built from and its line — and the artifact it
-  came from. The scan stops on a model id too, which needs no plugin to read but, where it records
+  came from; in a prerequisite's package, whose files nobody may edit, with `BRD_PACKAGE_PREREQ_BUNDLE_TOKEN`, which names the new package it needs. The scan stops on a model id too, which needs no plugin to read but, where it records
   what your tooling ran on, tells your customer which tooling produced the package: a grounding file
   an earlier `/prd-ground` run wrote can carry its tier line, and the stop's repair for such a model
   id is to remove that line or clause from the file it names by hand, commit the edit to the specs
@@ -540,7 +541,7 @@ mark on it.
   model by it. The same goes for four more things your customer's material can hold: a section sign, as in a requirement that cites a law by its section; a name made of a D and a number,
   as in *D30 retention*; <!-- docs-vocab-ok: a retention period as a customer writes it, no decision id --> a file named as one of this family's agents is, `docs/code-review.md`; and
   `$DOCS_PATH`, `$REPOS_PATH` or `$SPECS_PATH` in their own scripts. A finding's evidence path counts as quoting
-  the D name and the file name. A variable or a section sign there is this family's own, and stops the run, as does one the finding does not
+  the D name, the file name and a section sign in a file's or a folder's own name, which counts in a code defect's basis too. A variable there is this family's own, and stops the run, as does a variable or a section sign the finding does not
   show to be quoted from a requirement or a file of theirs or searched for in their code; so does a section sign in a sentence of the finding's own. Two exceptions. A
   model id inside a prerequisite's package copied in is not a stop: that package is never
   rewritten, so its text reaches your customer as written whether or not it already has, and the

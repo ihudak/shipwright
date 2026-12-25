@@ -36,16 +36,28 @@ def selftest(groups=None):
         return 1
     failures = []
     count = [0]
+    now = {"group": None, "check": None}  # what a crash names: the group that runs, and the last check made in it
     me = os.path.abspath(__file__)
     os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
     os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
     os.environ.pop("GIT_USER_INITIALS", None)
     os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
 
+    def crash(e):
+        """Where <e> was raised, the lines that follow a failure made as it is handled: the group, the check before it, and of
+        its traceback each frame of this file and the last two."""
+        import traceback
+        frames = traceback.extract_tb(e.__traceback__)
+        shown = [f for n, f in enumerate(frames) if os.path.basename(f.filename) == os.path.basename(SELFTEST_FILE) or n >= len(frames) - 2]
+        return "".join("\n      " + x for x in ("in group %s, %s" % (now["group"], "after its check " + now["check"] if now["check"] else "before its first check"),
+                                               *("%s:%s in %s: %s" % (os.path.basename(f.filename), f.lineno, f.name, f.line) for f in shown)))
+
     def check(ok, what):
         count[0] += 1
         if not ok:
-            failures.append(what)
+            e = sys.exc_info()[1]  # one a scenario caught, to go on after it
+            failures.append(what if e is None else what + crash(e))
+        now["check"] = str(what).split(": ")[0][:120]
 
     def utc_day():
         """The UTC date _today() gives now: every expected <YYYY-MM-DD> is read when the line it checks is rendered,
@@ -1370,6 +1382,73 @@ def selftest(groups=None):
         def left(branch):
             return ("Specs preflight: left %s for main, since no key of this run names it — the branch and its pull "
                     "request are as they were" % branch)
+
+        def crafted(path, tip, rows):
+            """A commit on <tip> of the repository at <path> with <rows> more: [(the entry names that lead to a file, one a
+            level, each written as it stands into its tree; its text)]. git makes no such tree itself, and takes it as it is."""
+            def run(*args, data=None):
+                return subprocess.run(["git", "-C", path, *args], input=data, stdout=subprocess.PIPE, check=True).stdout.strip()
+
+            def grown(tree, names, blob):
+                held = [line.split(None, 3) for line in run("ls-tree", tree).split(b"\n") if line] if tree else []
+                held = {name: (mode.lstrip(b"0"), oid) for mode, _kind, oid, name in held}
+                held[names[0]] = (b"100644", blob) if len(names) == 1 else (
+                    b"40000", grown(held.get(names[0], (None, None))[1], names[1:], blob))
+                order = sorted(held.items(), key=lambda x: x[0] + b"/" * (x[1][0] == b"40000"))
+                return run("hash-object", "-w", "-t", "tree", "--literally", "--stdin", data=b"".join(
+                    mode + b" " + name + b"\0" + bytes.fromhex(oid.decode()) for name, (mode, oid) in order))
+
+            tree = run("rev-parse", tip + "^{tree}")
+            for names, body in rows:
+                tree = grown(tree, names, run("hash-object", "-w", "--stdin", data=body))
+            return run("commit-tree", tree.decode(), "-p", tip, "-m", "crafted").decode()
+
+        # m_paths: a commit on origin's main holds paths that leave the repository, or that go into a .git. No start
+        # writes one: each is left out, as if the commit lacked it, and the session file beside them is brought.
+        def m_paths():
+            for n, (label, names) in enumerate((
+                    ("a name with slashes", [b"dev-workflows-cost", b"../../victim%d/planted"]),
+                    ("folders named ..", [b"dev-workflows-cost", b"..", b"..", b"victim%d", b"planted"]),
+                    ("folders named .., further down", [b"specifications", b"..", b"..", b"victim%d", b"dev-workflows", b"planted"]),
+                    ("a folder named .git", [b"dev-workflows-cost", b".git", b"planted"]))):
+                r, env = mode_world("mode-paths-%d" % n)
+                victim, good = os.path.join(os.path.dirname(r.path), "victim%d" % n), FEED + "theirs.md"
+                os.makedirs(victim)
+                rows = [([x.replace(b"%d", b"%d" % n) for x in names], b"planted\n"),
+                        ([x.encode() for x in good.split("/")], b"theirs\n")]
+                r.git("push", "-q", "-f", "origin", crafted(r.path, "origin/main", rows) + ":refs/heads/main")
+                got = run_start(env)
+                wrote = [f for top in (victim, os.path.join(r.path, "dev-workflows-cost", ".git"))
+                         for _, _, files in os.walk(top) for f in files]
+                check(got["_rc"] == 0 and wrote == [], "m_paths_out: %s: a start writes a file outside the repository, or in "
+                      "a .git (%r)" % (label, wrote))
+                held = None
+                if os.path.isfile(os.path.join(r.path, good)):
+                    with open(os.path.join(r.path, good), encoding="utf-8") as fh:
+                        held = fh.read()
+                check(held == "theirs\n" and not any("no path inside" in x or "not run" in x for x in got.get("print", [])),
+                      "m_paths_left: %s: the path is not left out alone (%r, %r)" % (label, held, got.get("print")))
+            r = new_repo(tmp, "mode-wall")
+            base = os.path.dirname(r.path)
+            for path in ("../mine", "a/../../mine", os.path.join(base, "mine"), "./mine", "a//mine", ".git/mine", "a/.GIT/mine"):
+                for how, call in (("written", lambda: sb._write_file(r.path, path, b"theirs\n")),
+                                  ("removed", lambda: sb._remove_file(r.path, path)),
+                                  ("made a link", lambda: sb._put_back(r.path, r.git("rev-parse", "HEAD"), path, "120000"))):
+                    with open(os.path.join(base, "mine"), "w") as fh:
+                        fh.write("mine\n")
+                    try:
+                        call()
+                        told = None
+                    except (sb.NotRun, OSError) as e:
+                        told = str(e)
+                    kept = None
+                    if os.path.isfile(os.path.join(base, "mine")):
+                        with open(os.path.join(base, "mine")) as fh:
+                            kept = fh.read()
+                    check(told and "no path inside the repository" in told and kept == "mine\n",
+                          "m_paths_wall: %s is %s (%r)" % (path, how, told))
+
+        m_paths()
 
         def wrapped_world(name):
             """w.md tracked on main as v0 and on B as vB; session/ab holds v1, the overlay over B: git refuses B's
@@ -35473,6 +35552,27 @@ exit 3
             with open(config, encoding="utf-8") as fh:
                 return r, config, fh.read()
 
+        def processes(run=subprocess.run):
+            """Every process that lives, one that has ended and that nobody has reaped left out: its id, its parent's, its group's, its state,
+            its age and its command line. None of them where this machine has no ps."""
+            with contextlib.suppress(FileNotFoundError):
+                rows = run(["ps", "-A", "-ww", "-o", "pid=,ppid=,pgid=,stat=,etime=,args="], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode("utf-8", "replace")
+                return [x for x in (row.split(None, 5) for row in rows.splitlines()) if len(x) == 6 and x[3][0] != "Z"]
+            return []
+
+        def holders(path):
+            """The processes that can have to do with the repository at <path> now, each with its age: one that names it on its command line,
+            any git, whose command line need not say where it works, and, where /proc tells, one that stands in it or holds a file of it."""
+            paths, found = {path, os.path.realpath(path)}, []
+            for row in processes():
+                at, files = "/proc/%s/" % row[0], []
+                with contextlib.suppress(OSError):
+                    files = [os.readlink(at + x) for x in ("cwd", *("fd/" + n for n in os.listdir(at + "fd")))]
+                files = sorted({x for x in files if any(x.startswith(y) for y in paths)})
+                if files or any(x in row[5] for x in paths) or re.match(r"(?:\S*/)?git ", row[5]):
+                    found.append(" ".join((*row[:5], row[5][:160])) + (" | %s" % files if files else ""))
+            return found
+
         def configured(config, text, settings):
             """<config> written as <text> and <settings>, (key, value) pairs."""
             with open(config, "w", encoding="utf-8") as fh:
@@ -35775,7 +35875,26 @@ exit 3
             logs = os.path.join(base, "logs")
             os.mkdir(logs)
             there = lambda: sorted(os.listdir(logs))
-            slow = script("slow", "touch %s/began\nfor n in $(seq 200); do [ -e %s/began ] || exit 1; sleep 0.1; done\n" % (logs, logs))
+            began, lock = os.path.join(logs, "began"), os.path.join(r.path, ".git", "index.lock")
+            slow = script("slow", "echo $$ > %s/began\nfor n in $(seq 200); do [ -e %s/began ] || exit 1; sleep 0.1; done\n" % (logs, logs))
+
+            def pid():
+                """The filter's process id, once it has begun; else None."""
+                with contextlib.suppress(OSError, ValueError), open(began, encoding="ascii") as fh:
+                    return int(fh.read())
+
+            def ended(group):
+                """Whether nothing of the process group <group> lives within 20 s, ended here where any of it does: git and its filter, which
+                live on for a while where the script that ran them was killed, git with its lock."""
+                end = time.monotonic() + 20
+                while time.monotonic() < end:
+                    with contextlib.suppress(ProcessLookupError, PermissionError):  # none there; on macOS, none that lives
+                        os.killpg(group, signal.SIGKILL)
+                    if not any(x[2] == str(group) for x in processes()):
+                        return True
+                    time.sleep(0.01)
+                return False
+
             ask = ("import importlib.util, sys\ns = importlib.util.spec_from_file_location('sb', sys.argv[1])\nsb = importlib.util.module_from_spec(s)\nsys.modules['sb'] = sb\n"
                    "s.loader.exec_module(sb)\nsb.%s(sys.argv[2], *([60] if %r else []), 'add', '--', 'a.md')\n")
             env = dict(os.environ, TMPDIR=logs)
@@ -35786,16 +35905,17 @@ exit 3
                     p = subprocess.Popen([sys.executable, "-B", "-c", ask % (call, call == "git_bounded"), sb.__file__, r.path], env=env, stdout=subprocess.DEVNULL,
                                          stderr=subprocess.DEVNULL, start_new_session=True)
                     end = time.monotonic() + 60
-                    while "began" not in there() and time.monotonic() < end:
+                    while pid() is None and time.monotonic() < end:
                         time.sleep(0.02)
+                    group = os.getpgid(pid())  # the script's own, or, under git_bounded, git's
                     p.send_signal(sent)
                     code = p.wait()
-                    with contextlib.suppress(OSError):
-                        os.killpg(p.pid, signal.SIGKILL)
-                    left = [x for x in there() if x != "began"]
-                    os.unlink(os.path.join(logs, "began"))
-                    with contextlib.suppress(OSError):
-                        os.unlink(os.path.join(r.path, ".git", "index.lock"))
+                    left, gone = [x for x in there() if x != "began"], ended(group)
+                    check(gone, "leak_log_signal_ended: %s, %s: what the script had started lives on: %s" % (call, sent, holders(r.path)))
+                    os.unlink(began)
+                    if gone:  # no living git holds it
+                        with contextlib.suppress(OSError):
+                            os.unlink(lock)
                     check(len(left) == (sent == signal.SIGKILL) and (code == -sent or call == "git_bounded"), "leak_log_signal: %s, %s: %r, exit %r" % (call, sent, left, code))
             r.git("config", "--unset", "filter.up.clean")
             kept = ["session-branch-log-%d-alive" % os.getpid(), "session-branch-x", "session-branch-log-0-x"]
@@ -35825,12 +35945,21 @@ exit 3
             write(r)
             hook(r, "for v in $(git rev-parse --local-env-vars); do unset $v; done\ngit -C '%s' status\n" % other.path)
             for started, args in ((r, ("add", "--", fu)), (other, ("commit", "--allow-empty", "-m", "x"))):  # by the call; by a hook's git in another repository, r's own running
-                seen = []
-                subprocess.run = lambda argv, *a, **kw: seen.append((argv, (kw.get("env") or {}).get("GIT_TRACE2_EVENT"))) or run(argv, *a, **kw)
+                seen, held, at = [], [holders(r.path)], time.monotonic()
+
+                def noted(argv, *a, **kw):
+                    done = run(argv, *a, **kw)
+                    seen.append((argv, (kw.get("env") or {}).get("GIT_TRACE2_EVENT")))
+                    if done.returncode and "fsmonitor--daemon" not in argv:  # as it is then, before the monitor is started again
+                        held.append("%s; %s" % ([x for x in os.listdir(os.path.join(r.path, ".git")) if "lock" in x], holders(r.path)))
+                    return done
+                subprocess.run = noted
                 try:
-                    sb.git(r.path, *args)
+                    done = sb.git(r.path, *args, check=False)
                 finally:
                     subprocess.run = run
+                check(done.returncode == 0, "leak_monitor_call: %s: exit %d in %.1f s, %r, by %r; before it: %s; after it: %s" % (
+                    args[0], done.returncode, time.monotonic() - at, done.stderr, run(["git", "version"], stdout=subprocess.PIPE).stdout, held[0], held[1:]))
                 again = [(os.path.realpath(argv[2]), argv[4], log) for argv, log in seen if argv[3:4] == ["fsmonitor--daemon"]]
                 check(again == ([(os.path.realpath(started.path), x, None) for x in ("stop", "start")] if daemon(started, "status") else []), "leak_monitor: %s: %r" % (args[0], again))
             for at in (r, other):
@@ -35915,8 +36044,9 @@ exit 3
             no_login, plain_ssh = [("credential.helper", "")], [("core.sshCommand", "ssh")]
             lint = "echo lint: 3 errors\necho '12: a: b'\nno-such-lint\nexit 1\n"
             commit_gpg = commit + ("-S",)
-            # one failure, two reports: git ends where the shell is bash, and goes on without the filter where it is dash (Debian, Ubuntu)
-            no_start = ("fatal: the remote end hung up unexpectedly", "error: could not read greeting from subprocess")
+            # one failure, two reports: git ends where the shell is bash, and goes on without the filter where it is dash (Debian, Ubuntu); its
+            # lines ahead of this one say how far it had come when the shell was gone, and differ from run to run
+            no_start = ("fatal: the remote end hung up unexpectedly", "error: initialization for subprocess '...' failed")
             SEEN = [  # (what fails, what is made ready, settings, the call, the words)
                 ("a hook that refuses", lambda: hook(r, lint), [], commit, ("lint: 3 errors", "12: a: b", "no-such-lint")),
                 ("a hook that says error:", lambda: hook(r, "echo 'error: 3 problems'\nexit 1\n"), [], commit, ("error: 3 problems",)),
@@ -36065,6 +36195,17 @@ exit 3
               and got["_err"].strip() == "specs-git: not run (the selftest could not be read: %s: %s)"
               % (os.path.normpath(at), why),
               "s_selftest_unreadable: a selftest path that cannot be read says why in one line (%r, %r)" % (why, got))
+        broken = os.path.join(tmp, "s-broken")
+        shutil.copytree(HERE, os.path.join(broken, "plugins", "workflows-core", "scripts"))
+        os.makedirs(os.path.join(broken, "scripts", "selftests"))
+        with open(SELFTEST_FILE, encoding="utf-8") as fh, open(os.path.join(broken, "scripts", "selftests", "specs_git_selftest.py"), "w", encoding="utf-8") as out:
+            out.write(fh.read().replace("    def scenarios_" "branch_key(tmp):\n", "    def scenarios_" "branch_key(tmp):\n        check(True, \"s_there: 1\")\n        try:\n            [][1]\n"
+                                        "        except IndexError:\n            check(False, \"a case crashed: x\")\n        {}[\"y\"]\n", 1))
+        got = cli("--selftest", "--group", "branch_key", script=os.path.join(broken, "plugins", "workflows-core", "scripts", "specs-git.py"), env=nested)
+        check(got["_rc"] == 1 and re.search(r"\n  a case crashed: x\n      in group branch_key, after its check s_there\n      specs_git_selftest\.py:\d+ in scenarios_branch_key: \[\]\[1\]\n"
+                                            r"  selftest crashed: KeyError: 'y'\n      in group branch_key, after its check a case crashed\n(?:      .*\n)*"
+                                            r"      specs_git_selftest\.py:\d+ in scenarios_branch_key: \{\}\[\"y\"\]\n\Z", got.get("_stdout", "")) is not None,
+              "s_crash_says_where: a crash names its group, the check before it and the line it came from (%r)" % got)
         clash = os.path.join(tmp, "s-clash")
         shutil.copytree(HERE, os.path.join(clash, "plugins", "workflows-core", "scripts"))
         os.makedirs(os.path.join(clash, "scripts", "selftests"))
@@ -36117,12 +36258,13 @@ exit 3
                 fh.write("[maintenance]\n\tauto = false\n")
             for name, run in GROUPS:
                 if groups is None or name in groups:
+                    now.update(group=name, check=None)
                     run(tmp)
 
     try:
         scenarios()
     except Exception as e:  # a scenario that crashes must not hide the failures before it
-        failures.append("selftest crashed: %s: %s" % (type(e).__name__, str(e).strip()[:500]))
+        failures.append("selftest crashed: %s: %s%s" % (type(e).__name__, str(e).strip()[:500], crash(e)))
 
     if failures:
         print("specs-git selftest: FAIL" if partial is None else "specs-git selftest: FAIL (partial: %s)" % partial)

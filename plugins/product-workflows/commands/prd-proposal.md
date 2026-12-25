@@ -378,7 +378,9 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    its unspent re-review offer included, since a re-review reads these copies too — and by every stop
    after this step, before it reports.
 
-7. **Bring in the proposal profile, where this checkout holds none.** The run that priced another slice
+7. **First, a symbolic link where this run writes; then the proposal profile, where this checkout holds none.** Where `test -L` succeeds on `proposal.md`, `proposal-brief.md` or `revisions` in the resolved folder, or, where no profile stands (`test -e` fails on it), on `$SPECS_PATH/.dev-workflows` or `$SPECS_PATH/.dev-workflows/proposal-profile.yml`, stop here, before anything more is asked, with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2), its cause `<that path, below SPECS_PATH> is a symbolic link, and git keeps a link and never what it points to: put the file or the folder itself in its place`. Nothing is removed, and nothing is written through it.
+
+   **Bring in the proposal profile, where this checkout holds none.** The run that priced another slice
    before this one wrote it, and a second grill would write a second file that conflicts with it; and the
    `check` below reads the profile where it stands. So on a git tree where no
    `.dev-workflows/proposal-profile.yml` stands, run `require-on-main`
@@ -396,13 +398,13 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    Then write that copy's bytes to the file:
 
    ```bash
-   command mkdir -p -- "$SPECS_PATH/.dev-workflows" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null >| "$SPECS_PATH/.dev-workflows/proposal-profile.yml"
+   [ ! -L "$SPECS_PATH/.dev-workflows" ] && [ ! -L "$SPECS_PATH/.dev-workflows/proposal-profile.yml" ] && command mkdir -p -- "$SPECS_PATH/.dev-workflows" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<ref>:./.dev-workflows/proposal-profile.yml" 2>/dev/null >| "$SPECS_PATH/.dev-workflows/proposal-profile.yml"
    ```
 
    Where it exits 0, print `Proposal profile: read from <branch>, where it waits to be merged.`, or, for
    `<default-ref>`, `Proposal profile: read from the default branch, since this checkout holds none.`
    Phase 2 shows it back as any profile that was there, and the handoff adds the same bytes that branch
-   adds, so the two merge in either order. Where it exits otherwise, remove the file it opened, print
+   adds, so the two merge in either order. Where it exits otherwise, remove the file it opened, never a symbolic link standing there, print
    `Proposal profile: <branch, or the default branch> holds one that could not be read here. A new one is asked for, and git will stop on the file when both are merged.`,
    and go on without one. **An end of the run before the handoff removes a profile brought in here**, and
    so does a handoff that was declined or committed nothing, unless it was corrected or grilled again:
@@ -485,9 +487,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" figures --proposal "<
   `mismatches` and those `deviations`.
 - **Neither the folder nor the default branch holds one** — a first proposal, with nothing to say here.
 
-**Settle what this run revises**, last, by that file's §2 (*The predecessor is the copy the customer
-has*), which says which copy is **the anchor** and holds the question to put where two differ. It goes by
-the first call above. The date and the hours of the default branch's copy, which the question gives, are
+**Settle what this run revises**, last, by that file's §2: first the look its *Another version may wait
+on another branch* asks for, then *The predecessor is the copy the customer has*, which says which copy
+is **the anchor** and holds the question to put where two differ. That goes by the first call above. The date and the hours of the default branch's copy, which the question gives, are
 read as Phase 4 reads that copy. Phase 4 opens the anchor before any id is given, Phase 7 archives it,
 and Phase 6 step 7 puts to the person each correction that stands only in a copy that is not the anchor.
 
@@ -932,11 +934,13 @@ Phase 10 hands off the paths it produced. Where the anchor is the default branch
 disk is another, or gone, the archive is that copy's bytes, `revisions/` made first where it is missing:
 
 ```bash
+python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" "<the resolved folder's absolute path>/revisions/<the name §2 gives>" &&
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" show "<the commit Phase 0 step 6's land printed>:./<path>/proposal.md" 2>/dev/null >| "<the resolved folder's absolute path>/revisions/<the name §2 gives>"
 ```
 
-The file on disk is then overwritten and archived nowhere. Where that `show` fails, remove the file it
-opened and stop with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2). Whichever copy was archived, see then
+The file on disk is then overwritten and archived nowhere. Where the first line prints `stopped at '<name>'`, a
+symbolic link stands there, and nothing was written; where that `show` fails, remove the file it
+opened. Either way stop with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2). Whichever copy was archived, see then
 whether `revisions/` held its bytes already, as §2 says. Where there is no anchor, or it is a copy an
 earlier run archived, nothing is archived.
 
@@ -1419,7 +1423,7 @@ what it came to; every live requirement section 20 names as not priced, with its
 reasons applied** — the tier, or `--no-brief` — and, where a prior brief is left standing beside a
 newly written proposal, that it describes an earlier proposal and not this one; whether this run was
 a revision, the archived paths, which copy was the anchor and whether the operator named it, each file
-earlier runs left in `revisions/` that no run hands off (§2),
+earlier runs left in `revisions/` that no run hands off (§2), each branch another version waits on (§2),
 and whether `--redo` was given; **the `priced-against` record** — stamped, and every input Phase 7's `check` found moved during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the `--baseline` path where
 one was given, cited as the operator gave it; the profile's `engagement_model` and whether the profile
 was read back, corrected, re-grilled, or grilled because there was none, and where Phase 0 step 7 brought
