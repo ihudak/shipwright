@@ -6835,24 +6835,24 @@
     "id": "paths_up",
     "group": "mode",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.lower().split(\"/\"))",
-    "new": "    return \"\\0\" not in path and not {\"\", \".\", \".git\"}.intersection(path.lower().split(\"/\"))",
+    "old": "    return (\"\\0\" not in path and not {\"\", \".\", \"..\"}.intersection(path.split(\"/\"))",
+    "new": "    return (\"\\0\" not in path and not {\"\", \".\"}.intersection(path.split(\"/\"))",
     "fails": "m_paths_out: a name with slashes"
   },
   {
     "id": "paths_dotgit",
     "group": "mode",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.lower().split(\"/\"))",
-    "new": "    return \"\\0\" not in path and not {\"\", \".\", \"..\"}.intersection(path.lower().split(\"/\"))",
+    "old": "            and not any(map(_DOT_GIT.fullmatch, re.split(r\"[/\\\\]\", _UNSEEN.sub(\"\", path)))))",
+    "new": "            )",
     "fails": "m_paths_out: a folder named .git"
   },
   {
     "id": "paths_dotgit_case",
     "group": "mode",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.lower().split(\"/\"))",
-    "new": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.split(\"/\"))",
+    "old": "_DOT_GIT = re.compile(r\"(?:\\.git|git~1)[. ]*(?::.*)?\", re.IGNORECASE | re.ASCII | re.DOTALL)",
+    "new": "_DOT_GIT = re.compile(r\"(?:\\.git|git~1)[. ]*(?::.*)?\", re.ASCII | re.DOTALL)",
     "fails": "m_paths_wall: a/.GIT/mine"
   },
   {
@@ -6870,5 +6870,45 @@
     "old": "        raise NotRun(\"%s: no path inside the repository, so nothing is written or removed there\" % path)",
     "new": "        pass",
     "fails": "m_paths_wall: ../mine"
+  },
+  {
+    "id": "paths_unseen",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            and not any(map(_DOT_GIT.fullmatch, re.split(r\"[/\\\\]\", _UNSEEN.sub(\"\", path)))))",
+    "new": "            and not any(map(_DOT_GIT.fullmatch, re.split(r\"[/\\\\]\", path))))",
+    "fails": "m_paths_out: a folder that HFS+ takes for .git"
+  },
+  {
+    "id": "paths_backslash",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            and not any(map(_DOT_GIT.fullmatch, re.split(r\"[/\\\\]\", _UNSEEN.sub(\"\", path)))))",
+    "new": "            and not any(map(_DOT_GIT.fullmatch, re.split(\"/\", _UNSEEN.sub(\"\", path)))))",
+    "fails": "m_paths_names: 'a"
+  },
+  {
+    "id": "paths_windows",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "_DOT_GIT = re.compile(r\"(?:\\.git|git~1)[. ]*(?::.*)?\", re.IGNORECASE | re.ASCII | re.DOTALL)",
+    "new": "_DOT_GIT = re.compile(r\"\\.git\", re.IGNORECASE | re.ASCII | re.DOTALL)",
+    "fails": "m_paths_names: '.git.'"
+  },
+  {
+    "id": "paths_ascii",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "_DOT_GIT = re.compile(r\"(?:\\.git|git~1)[. ]*(?::.*)?\", re.IGNORECASE | re.ASCII | re.DOTALL)",
+    "new": "_DOT_GIT = re.compile(r\"(?:\\.git|git~1)[. ]*(?::.*)?\", re.IGNORECASE | re.DOTALL)",
+    "fails": "m_paths_names: '.gı"
+  },
+  {
+    "id": "paths_look",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if ordinary(p):",
+    "new": "        if True:",
+    "fails": "m_paths_look:"
   }
 ]

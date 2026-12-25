@@ -898,7 +898,8 @@ def _all_units(sg, specs):
     with contextlib.suppress(Exception):  # the checkout alone, then
         tip = sg.sb.rev(specs, _full(_default(sg, specs)["default_ref"]))
         paths = [path for path in sg.sb.nul_list(sg.sb.git(specs, "ls-tree", "-r", "-z", "--name-only", tip, "--",
-                                                           "specifications/")) if path.endswith(".md")]
+                                                           "specifications/")) if path.endswith(".md")
+                 and sg.sb.ordinary(path)]  # for one that is not, git would answer for none of them
         with _laid_out(sg, specs, tip, paths) as tree:
             more = _units(sg, tree)
         return keys | more[0], records + more[1], unread
@@ -3906,6 +3907,13 @@ def group_check_folders(tmp):
             os.unlink(os.path.join(out, name))
         check(wrote == [], "%s in a unit's folder: no file is written outside the run's own" % what)
         check(got.get("PRD-12") == orders, "%s is left out alone, and the unit's folder is found all the same" % what)
+    units = [tree([(b"100644", b"prd.md", blob(b"---\nkind: prd\nkey: %s\n---\n" % key))]) for key in (b"PRD-12", b"PRD-13")]
+    root = tree([(b"40000", b"specifications", tree([(b"40000", b"PRD-PRD-12-orders", units[0]), (
+        b"40000", b"PRD-PRD-13-bills", units[1]), (b"100644", b"../../victim/planted.md", theirs)]))])
+    _git(tmp, specs, "push", "-qf", "origin", _out(tmp, specs, "commit-tree", root, "-m", "crafted") + ":refs/heads/main")
+    with _environment(_env(tmp)):
+        keys = _all_units(_sg(), specs)[0]
+    check(keys == {"PRD-12", "PRD-13"}, "nor does one such name keep the units of that commit from being read: %s" % sorted(keys))
 
 
 def group_check_specs(tmp):
