@@ -137,6 +137,28 @@ A MAJOR or less holds nothing back. Nor does a check that could not run or that 
 
 **Only a person marks it ready.** A finding accepted over the review is settled once whoever reviews the pull request agrees; every other fact, once it is mended. A later run with nothing to hold back leaves an open draft a draft and says so (§3.1 step 3); on GitLab it cannot tell, since git shows no draft.
 
+### 3.4 An earlier run's pages, not merged yet
+
+`/document` keyed mode alone, before its plan is approved, where that plan says `Branch: yes`. Each run writes its pages afresh on a branch cut from the base, so while an earlier run's pull request is open — held back as a draft (§3.3), or only waiting for its review — a second run ends in a second pull request of the same pages, and whichever merges first leaves the other in conflict. The plan says so before anything is written.
+
+1. **The branches**, as this clone holds them, with no fetch: `<base ref>` the ref `workflows-core:read-only-repos` §3's chain gives for `<repo>`, `<KEY>` the run's key:
+
+   ```bash
+   r='<repo>'; b='<base ref>'; k='<KEY>'; g="${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py"
+   python3 "$g" -C "$r" log --branches --remotes=origin --not "$b" --fixed-strings --grep="$k" --format='%H %s' 2>/dev/null \
+     | command grep -E "^[0-9a-f]+ (.*[^A-Za-z0-9_-])?$k([^A-Za-z0-9_-]|\$)" | command grep -vF " [$k]" | cut -d' ' -f1 \
+     | while read -r c; do python3 "$g" -C "$r" for-each-ref --contains "$c" --format='%(refname)' refs/heads refs/remotes/origin 2>/dev/null; done \
+     | command grep -vx 'refs/remotes/origin/HEAD' | sort -u \
+     | while read -r ref; do
+         [ "$(python3 "$g" -C "$r" merge-tree --write-tree "$b" "$ref" 2>/dev/null)" = "$(python3 "$g" -C "$r" rev-parse "$b^{tree}" 2>/dev/null)" ] || printf '%s\n' "$ref"
+       done
+   ```
+
+   It prints each branch holding a commit that names the key, whole, in its subject and is not on the base, save one whose change the base holds already, as after a squash merge. A subject that ends in `[<KEY>]` is a code commit's (`workflows-core:implementation-format` §3), in a repository that holds the code beside its documentation, and is passed over. A branch and `origin`'s copy of it are one; one whose name is outside `workflows-core:read-only-repos` §3's *Branch names* class is told of as `a branch whose name is outside the safe class` and is in no command below.
+2. **Its pull request**, on GitHub, where §3.1 step 2 gives an `<owner/repo>` and `gh` is installed: `gh pr list -R '<owner/repo>' --head '<branch>' --state all --limit 100 --json number,url,state,isDraft,isCrossRepository`, less each entry whose `isCrossRepository` is not `false`. The newest one left decides: `OPEN` → the line below names its `url`, with `, a draft` where `isDraft` is true; `MERGED` or `CLOSED` → nothing waits on that branch, and it has no line; none left → `branch <branch>, with no pull request`. On any other host, without `gh`, and where the call exits other than 0 → `branch <branch>, whose pull request was not looked up`.
+3. **The line**, one for each, in the plan; where there is none, the plan carries nothing of this: `Earlier pages of <KEY>, not merged: <what step 2 gives>. This run does not go on from them: it writes its pages afresh from <base>, and its pull request takes the place of that one. Close that one once this run's is open. To keep its pages and build on them, cancel, settle what holds it back, merge it, and run this again.`
+4. **It is said again where it is acted on**: §3's question names each beside what *Push* does, as the one to close; the body of this run's draft carries `Replaces <url, or branch <branch>>.`, after its banner where it has one; and the report's *Git state* ends `Close <url, or branch <branch>>: this run's pages replace it.`, or, where this run opened no pull request, `<url, or branch <branch>> is still open: close it once this run's branch has a pull request of its own.` The run itself closes none and deletes no branch.
+
 ## 4. Host detection
 
 Classify the docs repo's `origin` by its host and path, read with one command that prints those and none of the URL, since that URL can carry a credential — `git -C '<repo>' remote get-url origin 2>/dev/null | sed -E -n '$!q; \,^[^/]*[Tt][Pp][Ss]?://,{\,[?#].*@,q; s,[?#].*,,;}; s#^[A-Za-z][A-Za-z0-9+.-]*://##; s#^.*@##; s#^([^/:]+)[:/]#\1 #p'`, `<repo>` the docs repository's top level §3's caller names — `<docs_repo_path>` for `/document` — single-quoted, each `'` it holds written `'\''`, which prints `<host> <path>`, everything through the URL's last `@` stripped first, and nothing where there is no `origin`, no path, or a URL holding a line break, or an `@` after a `?` or `#`, which is *other* — never `git remote get-url origin` on its own; the host first resolved through an SSH alias as `workflows-core:phase-handoff` §2.6.1's `owner-repo` resolves it — `git@github-ig.com:…`, where `github-ig.com` is a `~/.ssh/config` alias whose `HostName` is `github.com`, is GitHub:
