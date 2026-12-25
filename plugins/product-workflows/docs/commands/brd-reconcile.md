@@ -200,7 +200,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted. A dependent BRD under another `BRD-` folder
   is checked too, but only before the run writes into it, and what that check finds never stops the
   run (*Gates*, below).
-- **A review the reader could read.** Where `customer-review-reader` returns no decisions, no
+- **A review the reader could read.** A section with nothing in it says `none`, as the prompt asks. That
+  holds for section 7 too, where the package put no question, and it does not make the review prose. Where section 7 or 8 says `none` and the package did ask, the run names each question or assumption left
+  without an answer. Where `customer-review-reader` returns no decisions, no
   required changes, no challenges and no blockers, the run reads **section 2's verdict** to tell two states
   apart: `approved` beside four empty sets is a customer who approved and asked for nothing, and is
   recorded as the approval it is; any other verdict — or an absent one — beside four empty sets is
@@ -602,7 +604,10 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   answer, whole above the question where the dialog cannot hold it, any other decision it pulls against, and what confirming it does. The four values are
   `confirm`, `correct`, `reject` and `ask-the-customer`. A requirement the customer calls missing takes
   one of three — taken in as a `[CD#n]` with no `[BR#n]` of its own, recorded for a human, or rejected —
-  once you have said whether an earlier review already brought it. An
+  once you have said whether an earlier review already brought it, taken in or recorded. Reject is also the answer where you will not
+  build it: no package tells them so, so tell them yourself. One you had recorded, and they speak of again in a later
+  review, is shown with all they said of it, and your answer settles all of it: Reject ends the wait, so it is no answer to
+  a row that only repeats the wish. An
   `unmatched` answer takes one of two — recorded for a human,
   quoting the customer, or rejected — and is never frozen on that form, save that a free-text answer
   naming what it does answer re-points it onto the options its target takes; the four-option picker carries no bulk
@@ -969,7 +974,8 @@ only in a report.
   `--sent` review of a slice never interviewed can.
 - **It never writes into another BRD's ledger, and it never mints a `[BR#n]`.** A requirement the
   customer calls missing is taken in as a `[CD#n]`, which reaches the PRD at once but is never checked
-  against the code and is counted by nothing that counts rows; or it is recorded as needing a human,
+  against the code and is counted by nothing that counts rows, and which each later package shows them for
+  their word; or it is recorded as needing a human,
   naming the one route that gives it a row — a revised source document from the customer, intaken over
   the root BRD with [`/brd-intake`](brd-intake.md), which returns every row of the root's ledger to
   `unallocated`.

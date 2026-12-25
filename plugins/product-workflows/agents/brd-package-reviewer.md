@@ -52,7 +52,7 @@ package:
   defects:          <path to code-defect-log.md, when the folder holds one>
   questions:        <path to the [C] question set held for the customer>
   prior_reviews:    <paths to earlier self-review-<date>.md, when this is a re-package>
-settled:    <each requirement the prompt lists as settled by the customer, or puts as they corrected it, as "[BR#n] — dropped | put off | agreed | corrected — [CD#n]", the record left out where none reads `decided`; or none>
+settled:    <each requirement the prompt lists as settled by the customer, or puts as they corrected it, as "[BR#n] — dropped | put off | agreed | corrected — [CD#n]", the record left out where none reads `decided`; each requirement they added in a review, as "[CD#n] — added | dropped | put off", which is its only id; or none>
 reword:     <the file holding your findings' words, and each hit found in it, when they cannot ship as they stand>
 ```
 
@@ -110,6 +110,9 @@ deliberately, in this order, and record the class on every finding.
    word it as that record does — asks for an answer already on record, and is a finding. A question
    that only touches such a requirement is none, nor is the held question on one `settled` names with
    no record. An entry of `settled` whose record does not say what the entry claims is a finding.
+   **One `settled` names as added** stands in no inventory row, no ledger row and no grounding finding, by
+   design, and that is no finding: the prompt shows the customer our sentence for it beside their words, and
+   asks for theirs on it.
 
 3. **An assumption presented as a fact.** Two shapes. An `[AS#n]` whose `statement` reads like a
    settled finding, or whose `evidence` field does not actually account for why no evidence exists

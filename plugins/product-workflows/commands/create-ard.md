@@ -690,7 +690,7 @@ there.
 same**, `product` as its altitude is: each `decided` `[CD#n]` whose `statement` drops, puts off,
 corrects or extends a `[BR#n]`, or opens `A requirement the package left out: `. A requirement it drops
 or puts off is out of scope: a finding on it seeds no theme and grounds nothing. One it corrects or
-extends is read as amended, and a finding on it is cited as made on the earlier words. One the package
+extends is read as amended, and a finding on it is cited as made on the earlier words. Any other one the package
 left out is in scope. The final report names each.
 
 ### grounding — read wherever `prd_dir` holds it, on either route

@@ -180,7 +180,7 @@ the review's; the table below is the review's spine.)
 | 8 | Accepted assumptions and rejected alternatives | One row per assumption the package surfaced — accepted or corrected, each with the reason, or cannot-say — and every alternative the customer rules out, with the reason |
 | 9 | Ownership | Who on the customer side owns each approved area and each decision, and who to ask when a later question arises |
 | 10 | Unresolved blockers | What prevents this proceeding, what would clear it, and who clears it |
-| 11 | Readiness statement | One explicit sentence: what the delivery team is clear to proceed with, and what it is not |
+| 11 | Readiness statement | One explicit sentence in two halves: what the delivery team is clear to proceed with, and what it is not, or that nothing is held back |
 | 12 | Required changes to downstream documents | Per change: which document, which section or identifier, and what must change — instructions, not edits |
 
 **Every section is present, even when it is empty.** An omitted section is indistinguishable from an
@@ -216,7 +216,7 @@ review does not set the delivery team's coverage bookkeeping.
 
 **Section 4 — the pre-fill rule.** For each requirement the package puts for review, the reviewer's
 agent compares the package's reading with the customer's own source text, or, where the package says
-the customer corrected it in an earlier review, with that correction. Where the two match, it
+the customer corrected or added it in an earlier review, with what they said there. Where the two match, it
 proposes `confirmed`, and puts every such row to the reviewer as one table — accept them all, or name
 the ones to look at; each row where it sees a mismatch, and each row the reviewer names, it asks about
 on its own. A requirement the package says will not be built is never proposed: the agent asks about
@@ -277,8 +277,9 @@ re-proposed next round by somebody who never learned why it was ruled out.
 approved area and per decision, so a question three weeks from now has a destination.
 
 **Section 11 — the readiness statement is not the verdict again.** The verdict judges the package;
-the readiness statement authorises work. It says what may start, and it says what may not, and it is
-one sentence long so it can be quoted without being softened.
+the readiness statement authorises work. It says what may start, and it says what may not — where nothing
+is held back, the second half says that, *and nothing is held back*, since a sentence that names only what
+may start leaves it open — and it is one sentence long so it can be quoted without being softened.
 
 **Section 12 — this is the only channel for a change to a package document.** The one-new-file rule
 closes every other one. Each row names the document by filename, the section or identifier inside
@@ -293,7 +294,7 @@ section 3 states which of its approvals are contingent on that prerequisite, sec
 assumptions it accepts are contingent on it, and section 10 does **not** list
 the prerequisite as a blocker — it is not blocking, it is unsettled, and the two get very different
 treatment on the delivery side. A decision of the customer's own the prompt names among what could still
-move, a `[CD#n]`, takes no row and no mark: it is named so the reviewer knows it could move, and a
+move, a `[CD#n]`, takes no row and no mark for that: it is named so the reviewer knows it could move, and a
 contingent mark qualifies an approval or an acceptance this review gives.
 
 A reviewer who was told nothing could move marks nothing contingent, and the absence of such a mark

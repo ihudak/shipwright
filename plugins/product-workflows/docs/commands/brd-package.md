@@ -316,7 +316,7 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 3 | Documents to review | the manifest, by its bundled filename, then every other document the bundle admits, by the bundled filename it carries — the names the manifest lists |
 | 4 | Code baselines and the verification procedure | `baselines.md`, with the three pin commands written out |
 | 5 | The single most important claim to verify first | the live finding most standing decisions rest on, else the most-relied-on open assumption, else the finding most held `[C]` questions bear on — or a statement that there is none |
-| 6 | Review scope | the ledger's rows this slice answers for, and every `in-scope` `[CDF#n]`; listed, not for review: an orphan row (one the parent withdrew), `<PARENT-KEY> [BR#n]`, and what is settled or waits for you |
+| 6 | Review scope | this slice's ledger rows, what they added, every `in-scope` `[CDF#n]`; listed, not for review: an orphan row (one the parent withdrew), `<PARENT-KEY> [BR#n]`, and what is settled or waits for you |
 | 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` set; decisions of yours they rejected and you decided again since; your answer on findings they disputed; every open `[AS#n]`; every escalated `[SR#n]` |
 | 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
@@ -332,6 +332,13 @@ package, as they asked. Still not built, the next package gives them your reason
 section 4: `confirmed` if they agree, `corrected` if they still want it, and why. Each package asks again until they
 answer, and the PRD waits for it. Where their words name a file or an id the package does not hold, and so could
 stop it, the line leaves the words out and the final report names it.
+
+**Part 6 shows them each requirement they added.** A requirement they called missing, and you took in, has no row
+in the ledger. It stands under *Requirements you added*, by its `[CD#n]`: the date, their own words, and the one
+sentence you took it in as, which the PRD's story is made from. They answer in section 4: `confirmed`, `corrected` or
+`withdrawn`. So they see that it was taken in, and do not add it a second time. One they dropped or put off since is
+listed with what is settled. One you had recorded for a person is listed as waiting for your answer, and the final
+report names the run that puts it to you again.
 
 **Parts 8 and 9 are the two that are easy to lose and expensive to omit.** A package that names its
 own weak points gets a review worth having; one that does not gets a rubber stamp. And a customer
