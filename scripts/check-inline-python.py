@@ -96,10 +96,6 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 '''
-# A script whose session has not taken START's form for Python 3.9 yet, and what it holds till then. Drop it once it has.
-BEFORE = {os.path.join("plugins", "workflows-core", "scripts", "specs-git.py"): START[:START.index("            _words =")] + """\
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\\0")[-len(sys.orig_argv):-1])
-""" + START[START.index("    except"):]}
 
 
 def programs(text):
@@ -179,7 +175,7 @@ def scripts(root):
                         text = fh.read()
                     if text.startswith("#!") or re.search(r"""(?m)^if __name__\s*==\s*["']__main__["']""", text):
                         own = os.path.relpath(path, root)
-                        yield own, _start(text.replace(BEFORE[own], START) if own in BEFORE else text)
+                        yield own, _start(text)
 
 
 def _start(text):
@@ -443,10 +439,6 @@ def selftest():
                 ("no os", "import sys\n\n" + START + main, "imports os or sys only after the start in UTF-8 mode"),
                 ("more imports after", "import os\nimport sys\n\n" + START + "\nimport json\n" + main, None)):
             expect("a script, " + name, _start(text), want)
-        for own, text in BEFORE.items():
-            for name, held, want in ((own, text, None), (own, START, None), ("plugins/a/scripts/x.py", text, "holds the start in UTF-8 mode nowhere")):
-                put(name.replace(os.sep, "/"), ("import os\nimport sys\n\n" + held + main).encode())
-                expect("the start of before, in %s" % name, dict(scripts(tmp))[name], want)
         started(put, tmp, expect)
     print("check-inline-python selftest: %s" % ("FAIL (%d)" % failed if failed else "PASS (%d rows)" % (len(ROWS) + len(PATHS))))
     return 1 if failed else 0

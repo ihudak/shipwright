@@ -1812,14 +1812,14 @@ def _bc_out(**kw):
     return out
 
 
-def _bc_rel(specs, folder):
-    """<folder> -- absolute, or relative to SPECS_PATH <specs> -- as a path relative to <specs>, or None where it lies
-    outside it."""
+def _bc_rel(sb, specs, folder):
+    """<folder> -- absolute, or relative to SPECS_PATH <specs> -- as a path relative to <specs>, as git there spells it
+    (session-branch.py's as_git), or None where it lies outside it."""
     if os.path.isabs(folder):
         rel = os.path.relpath(os.path.realpath(folder), os.path.realpath(specs)).replace(os.sep, "/")
     else:
         rel = posixpath.normpath(folder)
-    return None if rel in (".", "..") or rel.startswith(("../", "/")) else rel
+    return None if rel in (".", "..") or rel.startswith(("../", "/")) else sb.as_git(specs, [rel])[0]
 
 
 def _bc_root(rel):
@@ -2112,7 +2112,7 @@ def _bc_ctx(host, root, command, folders, started, prefix, reuse_later, notice, 
     head = host.head_branch(root)
     if r.get("specs_git") == "blocked" or head is None:
         return None
-    rels = [_bc_rel(root, f) for f in folders]
+    rels = [_bc_rel(sb, root, f) for f in folders]
     roots = list(dict.fromkeys(x for x in (_bc_root(rel) for rel in rels) if x))
     return types.SimpleNamespace(
         host=host, sb=sb, lines=host.lines, root=root, top=g["top"], read_only=g["state"] == "read-only",
@@ -2642,18 +2642,20 @@ def _loc_find(ctx, commit):
     alone, where it has none. One with none whose name goes on after the key with a number, ACME-7-01-child for ACME-7, may
     as well be a longer key's (§5): it is left out wherever another survives, on this commit or on another (_locate). So
     the key is compared as a member of the set of keys the carriers assert, never matched against a name. _Unread where the listing or a candidate's carrier cannot be read. Where the call was given a path
-    in place of a key (ctx.path), that path, where the commit's tree holds a file there; a symbolic link is none, and its commit
-    is kept in ctx.links. The folder comes with the entry its key stands on, (folder, entry, sure): its carrier -- itself
+    in place of a key (ctx.path), that path as the commit's tree spells it, where it holds a file there; a symbolic link is none,
+    and that spelling is kept in ctx.links under its commit.
+    The folder comes with the entry its key stands on, (folder, entry, sure): its carrier -- itself
     where it has none -- or the path; sure is False for that doubtful name alone."""
     sb, key, kind = ctx.sb, ctx.key, ctx.kind
     if ctx.path is not None:
         r = sb.git(ctx.root, "ls-tree", "-z", commit, "--", _spec(ctx.path), check=False)
         if r.returncode != 0:
             raise _Unread(ctx.host.first_line(r, error=True))
-        entry = (sb.nul_list(r) or [""])[0].split(" ")
+        entry, _, at = (sb.nul_list(r) or [""])[0].partition("\t")
+        entry = entry.split(" ")
         if entry[0] == "120000":  # no file to merge, to pull or to bring back
-            ctx.links.append(commit)
-        return (ctx.path, ctx.path, True) if entry[1:2] == ["blob"] and entry[0] != "120000" else None
+            ctx.links[commit] = at
+        return (at, at, True) if entry[1:2] == ["blob"] and entry[0] != "120000" else None
     r = sb.git(ctx.root, "ls-tree", "-r", "-d", "-z", "--name-only", commit, "--", ":(literal)./specifications/",
                check=False)
     if r.returncode != 0:
@@ -2789,8 +2791,9 @@ def _loc_move(ctx, here, shown):
             paths += sb.nul_list(r)
         paths = list(dict.fromkeys(paths))
         hidden = in_the_way(host, root, paths, targets)
+        asked = ctx.path and sb.as_git(root, [ctx.path])[0]
         warn = [_render(ctx, "rom.ignored", {"<rule>": lines.Shown(lines.shown_path(hidden[p])), "<path>": p})
-                if p == ctx.path else _keep_out(ctx, p, hidden[p]).text for p in hidden]
+                if p == asked else _keep_out(ctx, p, hidden[p]).text for p in hidden]
     except (_Unread, host.not_run, OSError) as e:
         first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
         warn = [_render(ctx, "loc.ignored.unread", {"<git's first line>": first})]
@@ -2960,7 +2963,7 @@ def _locate(ctx, out):
     if hit is None and not unread:
         for shown, commit in [s[:2] for s in steps] + [b[:2] for b in others]:
             if commit in ctx.links and (commit == sb.rev(root, ctx.ref) or shown == "HEAD"
-                                        or not _inherited(ctx.host, root, ctx.ref, commit, ctx.path)):
+                                        or not _inherited(ctx.host, root, ctx.ref, commit, ctx.links[commit])):
                 return _loc_linked(lines, out, ctx.path, ctx.path, shown)
     if hit is None:
         return _loc_none(ctx, out, unread)
@@ -3067,7 +3070,7 @@ def locate(host, root, command, key, kind=None, fetch=True, started=None, misroo
     out["fetched"] = asked is not None and not asked.unfetched
     head = host.head_branch(root)
     ctx = types.SimpleNamespace(
-        host=host, sb=host.sb, lines=host.lines, root=root, top=g["top"], read_only=read_only, command=command, links=[],
+        host=host, sb=host.sb, lines=host.lines, root=root, top=g["top"], read_only=read_only, command=command, links={},
         started=started, rec=rec, misrooted=notice, key=key, kind=kind, path=path, create=create, asked=asked, head=head,
         default=d["default"],
         ref=d["default_ref"], remote=d["remote"], notes=[],
@@ -3196,7 +3199,7 @@ def _rb_open(host, root, name, ref, folder, remote, default_ref, heads):
     origin, where it was pushed there -- its remote-tracking ref stands here, or, once that one is pruned, its upstream
     still names it -- and can be asked, has it still, since one deleted there was closed or merged. False where no fork
     point tells what it changed."""
-    top = _bc_root(_bc_rel(root, folder)) if folder else None
+    top = _bc_root(_bc_rel(host.sb, root, folder)) if folder else None
     mb = host.sb.git(root, "merge-base", ref, default_ref, check=False)
     if top is None or mb.returncode != 0 or not host.sb.nul_list(host.sb.git(
             root, "diff", "--name-only", "-z", "--no-renames", "--relative", host.sb.text(mb), ref, "--",
@@ -3245,7 +3248,7 @@ def intended_name(host, root, prefix, folder=None, keyless=None):
     if keyless is not None:
         name = "%s/%s-%s" % (prefix, keyless, host.today())
     else:
-        rel = _bc_rel(root, folder) if folder else None
+        rel = _bc_rel(host.sb, root, folder) if folder else None
         if rel is None:
             raise host.not_run("the handoff's folder lies outside SPECS_PATH")
         name = "%s/%s" % (prefix, _bc_ks(host, root, rel))

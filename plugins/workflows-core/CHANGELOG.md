@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.174.1] — 2026-12-25
+## [1.175.1] — 2026-12-25
 
 **On a Mac, a run no longer overlooks a version that waits on a branch where the folder's name has an accented letter.** Everybody else will see no difference. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, on a Mac too; no whole command was run.
 
@@ -13,6 +13,23 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - **A folder such as `PRD-Z-3-auslösung` is found in either spelling of its `ö`.** That letter can be one character or two, `o` and its dots. On a Mac, git keeps the one, while the folder on disk can have the other. The look for a newer version of a document that waits on a branch then found nothing and said nothing, and so did the one for a folder's first PRD, ARD or specification. A correction you typed could go to the copy in front of you while another branch held the open one.
 - Two tests that failed on a Mac since 1.169.0 and 1.172.0 pass, and each spelling is now tested on Linux as well.
+
+## [1.175.0] — 2026-12-25
+
+**On a Mac, a document whose name or folder holds an accent is handed off.** This is about names such as `Übersicht.png` or a folder `PRD-ACME-1-zahlungsauslösung`. The Finder can save the accent as a sign of its own, and git then knows the file by another spelling. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run on a Linux disk that takes both spellings for one file, as a Mac's does, with a git that behaves as the source code of git for macOS says; not on a Mac, and no whole command was run. On Linux such names were right already.
+
+### Fixed
+
+- **Such a document goes into the pull request.** Until now the run committed nothing and said that the deliverable was on the default branch already, which was not so. If you have seen that line on a Mac, look whether the document reached your default branch. If it did not, it still stands in your checkout, not committed.
+- **The next command finds it.** It took a document that had landed for one that is not there.
+- Where the default branch had moved on, a run on the branch of your own Epic told you to leave that branch. It now says to merge the default branch into it.
+- The last line of a run names a document that you chose not to commit, and a copy that an ignore rule hides is found.
+- A run that stops puts a session file back as it was, also where the folder that holds the repository has such a name.
+- On Python 3.9, `specs-git.py` too reads a path with a letter such as `é` rightly where the system's language setting is not UTF-8.
+
+### Known limits
+
+- Where a colleague committed such a name from Linux with the accent as a sign of its own, git on a Mac can show the file twice, and this release changes nothing there.
 
 ## [1.174.0] — 2026-12-25
 

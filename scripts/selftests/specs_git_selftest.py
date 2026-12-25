@@ -1488,6 +1488,18 @@ def selftest(groups=None):
         got = cli("redact-url", "--session-file", accented, "--undo")
         with open(accented, "rb") as fh:
             check(got["_rc"] == 0 and b"FAKE0000" in fh.read() and r.git("status", "--porcelain") == "", "redact-url: --undo under an accented name (%r)" % got)
+        # and one whose path spells a folder above the repository otherwise than git prints it, as macOS lets a composed and a
+        # decomposed name be one: a link plays the other spelling, os.path.realpath kept from following it
+        cli("redact-url", "--session-file", held)
+        real_path, spelled = os.path.realpath, os.path.join(os.path.realpath(tmp), "redact-spelled")
+        os.symlink(r.path, spelled)
+        os.path.realpath = lambda path, **kw: path if path.startswith(spelled) else real_path(path, **kw)
+        try:
+            _undo_session_file(os.path.join(spelled, "specifications", "K-1", "_design-session.md"))
+        finally:
+            os.path.realpath = real_path
+        with open(held, "rb") as fh:
+            check(fh.read() == head_bytes, "redact-url: --undo by another spelling of the way to the repository")
         cli("redact-url", "--session-file", held)
         # a link in one repository to such a file of another: the file is left as it is
         linked = os.path.join(tmp, "redact-session", "_session.md")
@@ -25943,6 +25955,185 @@ exec '%s' "$@"
 
         case("loc_carriers", carriers)
 
+    def scenarios_names(tmp):
+        """A name git composes, as on macOS, where a caller gives it decomposed, as the Finder saves an accent
+        (session-branch.py's as_git, asked where a path comes in): the handoff's stage and commit, the gate, the read for an
+        ignored copy, branch-check's folders, the end's declined paths and locate's. And what stays as it is given: a name
+        the index holds decomposed, and, where git composes nothing, every name, since the two are two files there."""
+        lines, real = _flow()[1], shutil.which("git")
+        apart = lambda s: unicodedata.normalize("NFD", s)
+        # git as on macOS (its git.c, builtin/diff.c and compat/precompose_utf8.c): it composes what it is given and what it finds
+        # on the disk, save under core.precomposeunicode=false, and save for rev-parse and hash-object, which know no
+        # repository yet when it would. The disk that takes both spellings for one file is played by a file under both names
+        # (both), of which this git sees one.
+        mac = os.path.join(tmp, "names-bin")
+        os.makedirs(mac)
+        with open(os.path.join(mac, "git.py"), "w", encoding="utf-8") as fh:
+            fh.write("import os, subprocess, sys, unicodedata\nREAL = %r\n" % real + '''one = lambda s: unicodedata.normalize("NFC", s)
+args, n = sys.argv[1:], 0
+while n < len(args) and args[n].startswith("-"):
+    n += 2 if args[n] in ("-C", "-c", "--git-dir", "--work-tree") else 1
+top, sub, rest = args[:n], args[n:n + 1], args[n + 1:]
+if not sub or sub[0] in ("rev-parse", "hash-object", "config", "init", "clone") or "core.precomposeunicode=false" in top:
+    os.execv(REAL, [REAL, *args])
+rest = [one(a) for a in rest]
+if "-z" not in rest or sub[0] != "status" and not (sub[0] == "ls-files" and "--others" in rest):
+    os.execv(REAL, [REAL, *top, *sub, *rest])
+names = lambda *a: subprocess.run([REAL, *top, *a], stdout=subprocess.PIPE).stdout.decode("utf-8", "surrogateescape").split("\\0")[:-1]
+seen, out = set(names("ls-files", "-z")), []
+for field in names(*sub, *rest):
+    mark = 3 if sub[0] == "status" else 0
+    if not mark or field[:3] in ("?? ", "!! "):
+        field = field[:mark] + one(field[mark:])
+        if field[mark:] in seen:
+            continue
+        seen.add(field[mark:])
+    out.append(field + "\\0")
+sys.stdout.buffer.write("".join(out).encode("utf-8", "surrogateescape"))
+''')
+        hook(os.path.join(mac, "git"), "exec %s -I -S -X utf8 %s \"$@\"\n" % (shlex.quote(sys.executable), shlex.quote(os.path.join(mac, "git.py"))))
+        DIR = "specifications/PRD-ACME-1-zahlungsauslösung"
+        DOC, BODY = DIR + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n"
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def both(r, path, body=BODY):
+            """<path> decomposed, one file under both spellings, as a Mac's disk has it; a disk that takes them for one has it so already."""
+            r.write(apart(path), body)
+            if not os.path.lexists(os.path.join(r.path, path)):
+                os.makedirs(os.path.dirname(os.path.join(r.path, path)), exist_ok=True)
+                os.link(os.path.join(r.path, apart(path)), os.path.join(r.path, path))
+            return apart(path)
+
+        def mac_world(name, *held):
+            """A pushed main that holds <held>, composed, each under both names here; and the environment of a run whose git composes."""
+            r = with_origin(tmp, "names-" + name)
+            r.git("config", "core.precomposeunicode", "true")
+            for path, body in held:
+                r.write(path, body)
+            if held:
+                r.commit_all("ACME-1 on main")
+                r.git("push", "-q", "origin", "main")
+            home = os.path.join(tmp, "home-names-" + name)
+            os.makedirs(home)
+            return r, {"HOME": home, "CLAUDE_CODE_SESSION_ID": "names-" + name, "SPECS_PATH": r.path,
+                       "PATH": mac + os.pathsep + os.environ["PATH"]}
+
+        def handoff():
+            r, env = mac_world("handoff")
+            pic = DIR + "/Übersicht.png"
+            paths, message = os.path.join(tmp, "names-paths"), os.path.join(tmp, "names-message")
+            with open(paths, "wb") as fh:
+                fh.write(both(r, pic, "png\n").encode("utf-8") + b"\0" + pic.encode("utf-8") + b"\0")
+            with open(message, "w") as fh:
+                fh.write("ACME-1 Add the PRD\n")
+            asked = ("--path=" + both(r, DOC), "--paths-from", paths)
+            got = cli("--specs", r.path, "handoff-stage", *asked, env=env)
+            check((got.get("staged"), got.get("unaccounted")) == ([DOC, pic], []), "names_stage: each is staged once, under git's name (%r)" % got)
+            got = cli("--specs", r.path, "handoff-commit", *asked, "--message-file", message, env=env)
+            check(got.get("status") == "committed" and sorted(got.get("paths") or []) == sorted([DOC, pic]) and got.get("hook_paths") == [],
+                  "names_commit: and committed, none taken for a hook's (%r)" % got)
+            r, env = mac_world("act")
+            run = ("--command", "/create-prd", "--started", cli("--specs", r.path, "start", "--command", "/create-prd", "--key", "ACME-1", env=env)["started"])
+            where, path = ("--prefix", "prd", "--folder=" + apart(DIR)), "--path=" + both(r, DOC)
+            cli("--specs", r.path, "handoff", "prepare", *run, "--class", "gated-stopping", *where, path, env=env)
+            cli("--specs", r.path, "handoff", "answer", *run, "--option", "1", path, env=env)
+            got = cli("--specs", r.path, "handoff", "act", *run, *where, path, "--message-file", message, env=env)
+            check((got.get("row"), got.get("branch"), got.get("paths"), got.get("clauses")) == ("pushed", "prd/ACME-1-zahlungsauslosung", [DOC], []),
+                  "names_act: the whole handoff hands it off (%r)" % got)
+
+        def kept():
+            r, env = mac_world("kept")
+            sha = subprocess.run([real, "-C", r.path, "hash-object", "-w", "--stdin"], input=BODY.encode(), stdout=subprocess.PIPE).stdout.decode().strip()
+            r.git("-c", "core.precomposeunicode=false", "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (sha, apart(DOC)))
+            r.git("commit", "-q", "-m", "as a colleague's Linux wrote it")
+            r.write(apart(DOC), BODY)
+            got = cli("--specs", r.path, "handoff-stage", "--path=" + apart(DOC), env=env)
+            check((got.get("staged"), got.get("unaccounted")) == ([], []), "names_held: a name the index holds decomposed is no other one's (%r)" % got)
+            r.write(DIR + "/über/a.md", "a\n")
+            if os.path.lexists(os.path.join(r.path, apart(DIR + "/über"))):
+                print("specs-git selftest: names_two skipped: this disk takes the two spellings for one file")
+                return
+            r.commit_all("composed")
+            r.write(DIR + "/über/a.md", "changed\n")
+            r.write(apart(DIR + "/über/a.md"), "another file\n")
+            for path in (DIR + "/über/a.md", apart(DIR + "/über/a.md")):
+                got = cli("--specs", r.path, "handoff-stage", "--path=" + path)
+                check((got.get("staged"), got.get("unaccounted")) == ([path], []), "names_two: with a git that composes nothing each spelling is a file of its own (%r)" % got)
+
+        def gate():
+            r, env = mac_world("gate", (DOC, BODY), (".gitignore", "*.local.md\n"))
+            rom = lambda: cli("--specs", r.path, "require-on-main", "--command", "/specify", "--path=" + apart(DOC), "--prefix", "spec", env=env)
+            both(r, DOC)
+            got = rom()
+            check((got.get("row"), got.get("on_main")) == ("A", "pass"), "names_gate: the document on main passes (%r)" % got)
+            r.git("switch", "-q", "-c", "own")
+            r.write(DOC, "changed\n")
+            got = rom()
+            check((got.get("row"), got.get("files")) == ("C′", [DOC]), "names_gate: a change to it is named once (%r)" % got)
+            hidden = DIR + "/entwürfe.local.md"
+            got = cli("--specs", r.path, "ignored", "--path=" + both(r, hidden, "x\n"), env=env)
+            check(got.get("ignored") == {hidden: ".gitignore:1:*.local.md"}, "names_ignored: the rule that hides a copy is found (%r)" % got)
+
+        def branch():
+            epic = DIR + "/EPIC-ACME-1-01-übersicht"
+            r, env = mac_world("branch", (DOC, BODY))
+            r.git("switch", "-q", "-c", "spec/ACME-1-01-ubersicht")
+            r.write(epic + "/epic.md", BODY.replace("prd", "epic").replace("ACME-1", "ACME-1-01"))
+            r.write(epic + "/specification.md", "spec\n")
+            r.commit_all("ACME-1-01 Add the specification")
+            both(r, epic + "/epic.md", BODY.replace("prd", "epic").replace("ACME-1", "ACME-1-01"))
+            other = Repo(os.path.join(tmp, "names-branch-other"))
+            subprocess.run(["git", "clone", "-q", os.path.join(tmp, "names-branch.git"), other.path], check=True)
+            for k, v in (("user.name", "t"), ("user.email", "t@example.invalid")):
+                other.git("config", k, v)
+            other.write(DOC, BODY + "\nMore.\n")
+            other.commit_all("ACME-1 Change the PRD")
+            other.git("push", "-q", "origin", "main")
+            r.git("fetch", "-q", "origin")
+            for how in (apart(epic), os.path.join(r.path, apart(epic))):
+                got = cli("--specs", r.path, "branch-check", "--command", "/design", "--folder=" + how, "--prefix", "design", "--reuse-later", env=env)
+                check(got.get("stopped") is True and "merge main into spec/ACME-1-01-ubersicht" in (got.get("finding") or ""),
+                      "names_branch: the branch holds the run's own Epic, so the stop says to merge, not to leave it (%r)" % got)
+
+        def declined():
+            r, env = mac_world("declined")
+            both(r, DOC)
+            want = lines.fill("app.declined", {"<path>": lines.artifacts([DOC])})
+            got = cli("--specs", r.path, "end", "--command", "/create-prd", "--no-preflight", "--declined", apart(DOC), env=env)
+            check(want in (got.get("line") or ""), "names_declined: the end names a deliverable the user kept back (%r)" % got)
+            seed(env, "/create-prd", declined=[apart(DOC)])
+            got = cli("--specs", r.path, "end", "--command", "/create-prd", env=env)
+            check(want in (got.get("line") or ""), "names_declined: and one the run's record holds as it was given (%r)" % got)
+
+        def locate():
+            r, env = mac_world("locate", (DOC, BODY))
+            find = lambda: cli("--specs", r.path, "locate", "--command", "/specify", "--path=" + apart(DOC), "--no-fetch", env=env)
+            r.git("switch", "-q", "-c", "idea/ACME-2-x")
+            r.write("specifications/PRD-ACME-2-x/idea.md", "idea\n")
+            r.commit_all("ACME-2 Add the idea")
+            r.git("switch", "-q", "main")
+            r.git("rm", "-q", DOC)
+            r.git("commit", "-q", "-m", "ACME-1 Drop the PRD")
+            r.git("push", "-q", "origin", "main")
+            got = find()
+            check((got.get("where"), got.get("branch")) == ("none", None), "names_locate: a branch that only has it from main is not named for it (%r)" % got)
+            r.git("push", "-q", "-f", "origin", "main~1:main")
+            r.git("reset", "-q", "--hard", "main~2")
+            r.write(".git/info/exclude", "prd.md\n")
+            both(r, DOC)
+            got = find()
+            check(got.get("where") == "default" and any(x.startswith("An ignore rule (.git/info/exclude:1:prd.md) hides the copy of %s these commands meet" % DOC) for x in got.get("print") or []),
+                  "names_locate: a copy of it that an ignore rule hides here is the document's own (%r)" % got)
+
+        for name, fn in (("names_handoff", handoff), ("names_kept", kept), ("names_gate", gate), ("names_branch", branch),
+                         ("names_declined", declined), ("names_locate", locate)):
+            case(name, fn)
+
     def scenarios_links(tmp):
         """workflows-core:read-only-repos §10 in the scripts: a symbolic link is never taken for the document whose name it
         bears (session-branch.py's link_on). require-on-main stops on row G where one stands at the gated path or at a folder
@@ -39916,7 +40107,7 @@ exit 3
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
               ("ask", scenarios_ask), ("rom", scenarios_rom), ("rom_stop", scenarios_rom_stop),
               ("rom_repair", scenarios_rom_repair), ("bcheck", scenarios_bcheck), ("locate", scenarios_locate),
-              ("links", scenarios_links), ("ahead", scenarios_ahead),
+              ("links", scenarios_links), ("names", scenarios_names), ("ahead", scenarios_ahead),
               ("hprep", scenarios_hprep), ("hact", scenarios_hact), ("hpr", scenarios_hpr),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
