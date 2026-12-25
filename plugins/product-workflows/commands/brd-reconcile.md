@@ -5306,7 +5306,7 @@ runs `require-on-main` on this slice's `decisions.md` before it reads the regist
 (`workflows-core:phase-handoff` §3.4's rows for them), and `decisions.md` is one of the files this
 run's *Handoff* phase lands — so until that merge each stops where the default branch holds no
 register yet, and otherwise asks whether to go on without this review, naming the branch it waits on
-(`${CLAUDE_PLUGIN_ROOT}/references/waiting-versions.md`); an offer that did not name the merge would
+(the `workflows-core:waiting-versions` skill); an offer that did not name the merge would
 send the operator into either one unwarned. This run emits two
 `Phase handoff:` lines, and the clause resolves from the *Handoff* phase's — the one reporting the
 artifact those gates target — never from the canonicalised review's

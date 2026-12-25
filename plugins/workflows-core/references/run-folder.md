@@ -241,7 +241,7 @@ Where the run folder is unavailable, or the run did not resume: skip it.
 
 ### Entry point: `run-stop-line`
 
-On every stop the command takes after `open-run` — a refusal, a `NEEDS HUMAN`, the user ending the run, a stop `run-effect` asked for — save the taken-over stop (§2):
+On every stop the command takes after `open-run` — a refusal, a `NEEDS HUMAN`, the user ending the run, a stop `run-effect` asked for — save the taken-over stop (§2), and the stop of a look for newer versions in a run just opened, which closes the folder (the `waiting-versions` skill, *The stop*):
 
 1. `log <folder> 'stop <CODE>'`, `<CODE>` being the stop's code. A stop with no code logs `stop: <the first line of its message>`, or `stop: ended by the user` where the user ended the run.
 2. After the command's own stop message, print `Run folder kept: <folder> — run <command> again to resume.`, `<command>` being the command with the arguments this run goes on with, as they were typed (`/product-workflows:prd-ground MWC-001-01 --repos api,web`). On a stop the command names as one a resume meets again — its own message says to start over — print `Run folder kept: <folder> — resuming it meets this stop again; run <command> again and choose Start over.` instead.

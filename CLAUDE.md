@@ -30,13 +30,13 @@ plugins/
 
 `plugins/dev-workflows/` provides seven slash commands — `/design`, `/implement`, `/fix`, `/ready`, `/conformance`, `/upgrade`, and `/vuln` — plus fifteen reusable subagents (`ls plugins/dev-workflows/agents | wc -l`), one hook, twenty reference files (`find plugins/dev-workflows/references -type f | wc -l`), and no bundled skill. It depends only on `workflows-core`, and does not use `prose-style` at all.
 
-`plugins/product-workflows/` provides nineteen slash commands — the idea→PRD→ARD→specification ladder (`/idea` → `/create-prd` → `/update-prd` → `/create-ard` → `/specify`), `/update-spec`, which revises a merged specification in place, `/epics`, `/harvest-decisions`, `/promote-decisions`, `/apply-decisions`, `/init-architecture`, which sets an architecture repository up, a six-command BRD-to-PRD route (`/brd-intake`, `/brd-split`, `/prd-ground`, `/brd-interview`, `/brd-package`, `/brd-reconcile`), and the effort proposals `/prd-proposal` and `/brd-proposal` — plus fifteen subagents (`ls plugins/product-workflows/agents | wc -l`), fifteen reference files (`find plugins/product-workflows/references -type f | wc -l`), one hook, no bundled skill, and four user-settable environment variables (`SPECS_PATH`, `REPOS_PATH`, `DOCS_PATH`, `ARCHITECTURE_REPO_PATH`: the `$VAR`s its commands, agents, references, hooks and skills read, as `scripts/check-docs.sh` check 9 counts them). It depends on `workflows-core` and `prose-style`, with no absent case for the second. `dev-workflows` does not depend on `product-workflows`.
+`plugins/product-workflows/` provides nineteen slash commands — the idea→PRD→ARD→specification ladder (`/idea` → `/create-prd` → `/update-prd` → `/create-ard` → `/specify`), `/update-spec`, which revises a merged specification in place, `/epics`, `/harvest-decisions`, `/promote-decisions`, `/apply-decisions`, `/init-architecture`, which sets an architecture repository up, a six-command BRD-to-PRD route (`/brd-intake`, `/brd-split`, `/prd-ground`, `/brd-interview`, `/brd-package`, `/brd-reconcile`), and the effort proposals `/prd-proposal` and `/brd-proposal` — plus fifteen subagents (`ls plugins/product-workflows/agents | wc -l`), fourteen reference files (`find plugins/product-workflows/references -type f | wc -l`), one hook, no bundled skill, and four user-settable environment variables (`SPECS_PATH`, `REPOS_PATH`, `DOCS_PATH`, `ARCHITECTURE_REPO_PATH`: the `$VAR`s its commands, agents, references, hooks and skills read, as `scripts/check-docs.sh` check 9 counts them). It depends on `workflows-core` and `prose-style`, with no absent case for the second. `dev-workflows` does not depend on `product-workflows`.
 
 `plugins/docs-workflows/` provides eleven slash commands (`ls plugins/docs-workflows/commands`) plus sixteen subagents, twenty-nine reference files, one bundled skill (`docs-frontmatter`), and two hooks. It depends on `workflows-core` and `prose-style`, and carries no absent case for its style gate: `docs-style-checker` dispatches `prose-style-checker` on every run — roles in `.claude/rules/docs-workflows.md`. Neither `dev-workflows` nor `product-workflows` depends on `docs-workflows` ([why](docs/maintainers/rationale.md#docs-workflows-not-a-dependency)). `/docs-serve` writes no deliverable, so it is absent from every caller list; the rest of its pure-utility rule is in `.claude/rules/docs-serve.md`.
 
 `plugins/security-workflows/` provides one slash command, `/security-workflows:scan`, which records Claude Security's scans in a findings register in the specs repository. It depends on `workflows-core` and on `claude-security@claude-plugins-official`, which Claude Code installs only because `marketplace.json` allowlists `claude-plugins-official` (`allowCrossMarketplaceDependenciesOn`); no other family plugin depends on it. Facts, map and invariants: `.claude/rules/security-workflows.md`.
 
-`plugins/workflows-core/` carries the family's shared foundation — reference corpus, agents, skills, five hooks, and ten family-meta commands (listed in `.claude/rules/workflows-core.md`). **All four of `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` name it in `dependencies`**; an unsatisfied dependency disables the plugin that named it rather than letting it half-run, and there is no degraded mode to fall back to.
+`plugins/workflows-core/` carries the family's shared foundation — reference corpus, agents, skills, six hooks, and ten family-meta commands (listed in `.claude/rules/workflows-core.md`). **All four of `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` name it in `dependencies`**; an unsatisfied dependency disables the plugin that named it rather than letting it half-run, and there is no degraded mode to fall back to.
 
 The catalog also ships `prose-style`, `guideline-reviewers` and `acli`; none has a rules file of its own.
 
@@ -66,7 +66,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 
 | Rules file | `paths:` | Holds |
 |---|---|---|
-| `gates.md`, `gates-*.md` | `scripts/**`, `.github/**` (repo root) | the gates: each `check-docs.sh` check, and the ID-grammar, `validate-catalog.py`, mermaid, inline-Python and reference-parts gates; `gates.md` names each file |
+| `gates.md`, `gates-*.md` | `scripts/**`, `.github/**` (repo root) | the gates, each `check-docs.sh` check among them; `gates.md` names each file |
 | `specs-git-selftest.md` | `scripts/selftests/**` (repo root); `workflows-core/scripts/`: `specs-git.py`, `specs_git_*.py`, `session-branch.py` | where `specs-git.py`'s selftest lives, how it runs, group runs, the mutants |
 | `dev-workflows.md`, `-authorities.md` | `dev-workflows/**` | invariants, map, callers; three authorities |
 | `dev-workflows-implement.md`, `-fix.md` | `dev-workflows/**` | `/implement` invariants; `/fix`'s map line and invariants |
@@ -84,12 +84,13 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `docs-serve.md` | `docs-workflows/`: `commands/docs-serve.md`, `docs/commands/docs-serve.md`, `references/docs-profiles/render-verification.md`, `references/toolchain-preflight.md` | `/docs-serve` |
 | `release-notes.md` | `docs-workflows/`: `commands/release-notes.md`, `agents/release-notes-writer.md`, `references/release-note-types.md`, `docs/commands/release-notes.md` | `/release-notes` and its authority |
 | `security-workflows.md` | `security-workflows/**`; `workflows-core/`: `references/security-register-format.md`, `scripts/weakness-classes.py`, `docs/family-map.md` | plugin facts, map, register invariants |
-| `threat-model.md`, `-2.md` | `workflows-core/`: `references/threat-*.md`, `references/pre-lint.md`, `scripts/lineage-kinds.json`; and files in `product-workflows/` and `dev-workflows/` (the rules file's `paths:` names each) | the threat model and the design threat review: authority, invariants, readers |
-| `docs-grounding.md` | `workflows-core/`: `references/*-grounding.md`, `agents/*-grounder.md`; the architecture KB's and promotion's files; and 30 command files (the rules file's `paths:` names each) | docs/architecture grounding; the architecture KB and promotion authorities |
+| `threat-model.md`, `-2.md` | `workflows-core/`: `references/threat-*.md`, `references/pre-lint.md`, `scripts/lineage-kinds.json`; and files in `product-workflows/` and `dev-workflows/` | the threat model and the design threat review: authority, invariants, readers |
+| `docs-grounding.md` | `workflows-core/`: `references/*-grounding.md`, `agents/*-grounder.md`; the architecture KB's and promotion's files; and 30 command files | docs/architecture grounding; the architecture KB and promotion authorities |
 | `workflows-core.md` | `workflows-core/**`, `*/commands/*.md`, `*/agents/*.md` | plugin facts, authorities, map |
 | `workflows-core-model-routing.md` | as `workflows-core.md` | the model-routing authority and its callers |
 | `workflows-core-bounded-run.md` | `*/scripts/`: `bounded.py`, `tree-snapshot.py`, `run-folder.py`, `git-read.py`; `*/commands/*.md`, `*/agents/*.md`, `*/references/**`; `.github/workflows/validate-catalog.yml` (repo root) | the bounded-run authority and the copied-scripts rule |
 | `workflows-core-run-folder.md` | `*/scripts/run-folder.py`, `*/commands/*.md`, `*/agents/*.md`, `*/references/**` | the run-folder authority and its invariants |
+| `workflows-core-after-compaction.md` | `workflows-core/hooks/**`, three scripts | the note after a compaction |
 | `workflows-core-triage.md` | as `workflows-core.md` | the finding-triage authority |
 | `workflows-core-implementation-format.md` | as `workflows-core.md`, plus `*/references/**` | the implementation-format authority |
 | `workflows-core-git.md` | `workflows-core/scripts/`: `session-branch.py`, `specs-git.py`, `specs_git_*.py`; `workflows-core/skills/specs-git/**`; `*/commands/*.md`, `*/references/**` (the git references among them), `*/agents/*.md` | git authorities and invariants |
@@ -98,8 +99,8 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `workflows-core-tail.md` | `workflows-core/scripts/`: `specs_git_tail.py`, `specs_git_handoff.py`, `specs-git.py`; `scripts/selftests/specs_git_selftest.py` (repo root) | the end-of-run tail and its calls |
 | `claim-sweep.md` | `**` (any file) | the claim-expiry sweep's refinements |
 | `plugin-updates.md` | `**` (any file) | updating installed plugins after editing |
-| `plugin-authoring.md` | `**` (any file) | the command, agent and skill taxonomy; the Karpathy notes; adding a new plugin |
-| `plugin-updates-coupling.md` | `*/.claude-plugin/plugin.json`, `*/CHANGELOG.md`; `.claude-plugin/marketplace.json` (repo root) | what breaks when one side of a recent release pair lags, one bullet per pair |
+| `plugin-authoring.md` | `**` (any file) | command, agent and skill taxonomy; Karpathy notes; adding a plugin |
+| `plugin-updates-coupling.md` | `*/.claude-plugin/plugin.json`, `*/CHANGELOG.md`; `.claude-plugin/marketplace.json` (repo root) | what breaks when one side of a recent release pair lags |
 
 The evidence behind the rules — measured cases, refused widenings, history — is in `docs/maintainers/rationale.md`, reached by each rule's `why` link. It is never auto-loaded; read a rule's section before proposing to change the rule.
 

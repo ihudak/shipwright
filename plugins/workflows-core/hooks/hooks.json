@@ -1,5 +1,5 @@
 {
-  "description": "workflows-core plugin hooks — session-wide completion and test-run notification, the status line's refresh at session start, a word where skill descriptions are missing, and the recommended answers where a session switched them on, shared by every plugin that depends on this one",
+  "description": "workflows-core plugin hooks — session-wide completion and test-run notification, the status line's refresh at session start, a word where skill descriptions are missing, the way back to a command's text after a compaction, and the recommended answers where a session switched them on, shared by every plugin that depends on this one",
   "hooks": {
     "SessionStart": [
       {
@@ -7,6 +7,16 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/statusline-refresh.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/after-compaction.sh\"",
+            "timeout": 10
           }
         ]
       }

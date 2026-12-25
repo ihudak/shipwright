@@ -9,13 +9,7 @@
 ## 1. Look
 
 1. Call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--path='<folder>/<file>'`, `--create` and `--started`, as that skill's *The call* gives them. Keep its `print` for step 3: its line for a branch says to merge that branch, which is wrong for a document nobody has finished.
-2. Where its `where` is `branch`, or is `none` with `unread` empty, and the specs tree is a git repository, run
-
-   ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/branch-copies.py" look --specs "$SPECS_PATH" --ref "<default-ref>" --key <KEY> --path='<folder>/<file>'
-   ```
-
-   with `--areas` behind it for an Epic's ARD. It says of each copy whether it is finished, and it finds two that `locate` cannot: one on a branch cut before the folder was renamed, by the key the copy itself carries, and an Epic's ARD split by area. On exit 2 print its line on stderr, and on any other exit but 0 `branch-copies: did not finish`, with `: whether a branch holds an unfinished <file>, or one in a folder of another name, is not known here.` behind it, and take `copies` as empty.
+2. Where its `where` is `branch`, or is `none` with `unread` empty, and the specs tree is a git repository, make the call `Skill(skill: "workflows-core:waiting-versions", args: "")` for `first`, with `--areas` for an Epic's ARD. Its script says of each copy whether it is finished, and it finds two that `locate` cannot: one on a branch cut before the folder was renamed, by the key the copy itself carries, and an Epic's ARD split by area. On exit 2 print its line on stderr — save once, where it begins `waiting-versions: not run (usage:`: your call was wrong, so correct it and make it again —, and on any other exit but 0 `waiting-versions: did not finish`, with `: whether a branch holds an unfinished <file>, or one in a folder of another name, is not known here.` behind it, and take `copies` as empty; so too, with no line, where the Skill tool answers `Unknown skill`.
 3. Take the first of these that holds:
    - **`where` is `head`, `default` or `link`, or `locate`'s `unread` is not empty** → print every line of `locate`'s `print`, and stop, §2's first form.
    - **`where` is `none`, and `copies` holds an entry or `unnamed` is not null; or an entry for a branch `locate`'s lines name — the one it found, or the second one it names behind it — is not `finished`** → print none of `locate`'s lines, and stop, §2's second form.

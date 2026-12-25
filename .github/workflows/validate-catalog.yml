@@ -298,20 +298,6 @@ jobs:
         # answer standing on a decision that was reopened. Fixtures are built at run time.
         run: python3 plugins/product-workflows/scripts/question-registry.py --selftest
 
-      - name: Self-test the waiting-versions script
-        # waiting-versions.py finds the branches on which a newer version of a document waits, for the commands that
-        # build on it. Its failure modes are silent: a PRD written without the customer's last review, or a question
-        # about a branch that merged long ago. Its cases merge by squash, rebase, merge commit and fast-forward, write
-        # over what landed, and read a shallow clone.
-        run: python3 plugins/product-workflows/scripts/waiting-versions.py --selftest
-
-      - name: Self-test the branch-copies script
-        # branch-copies.py finds the branches that hold a folder's first PRD, ARD or specification, for the commands
-        # that would write one. Its failure modes are silent: a second document that conflicts with the first, or a
-        # draft that is merged and then binds as if it were finished. Its cases rename the folder after the branch was
-        # cut, merge by squash, merge commit and fast-forward, and read a shallow and a treeless clone.
-        run: python3 plugins/product-workflows/scripts/branch-copies.py --selftest
-
       - name: Self-test the bundle scanner
         # /product-workflows:brd-package runs its plugin-free scan (tokens), its citation check
         # (citations) and its set-resolution check (sets) with it. Their failure modes are silent: a
@@ -369,6 +355,15 @@ jobs:
         # Repositories are built at run time, and the commands it prints are run in them.
         run: python3 plugins/workflows-core/scripts/open-copies.py --selftest
 
+      - name: Self-test the look for versions that wait
+        # It finds the branches on which a newer version of a document waits, or a first one, and words the
+        # question a run asks about them. Its failure modes are silent: a design built on the specification
+        # before the last, a question about a branch that merged long ago or about a note, or a switch the
+        # question never named. Its cases merge in each way there is, rename folders, and read shallow and
+        # partial clones; which lines are notes is held against lineage.py, and how often git is started is
+        # counted on 20 and on 200 branches. Its groups run side by side, four at most.
+        run: python3 plugins/workflows-core/scripts/waiting-versions.py --selftest
+
       - name: Self-test the word on missing skill descriptions
         # It reads, at the end of a turn, the list of skills Claude Code gave the model, and tells the
         # user where descriptions are missing. Its failure modes are silent: the form where every
@@ -381,6 +376,14 @@ jobs:
         # modes are silent: an answer in a session that never switched it on, an approval or a
         # deletion taken by itself, or one question answered for ever. It runs the hook too.
         run: python3 plugins/workflows-core/scripts/answer-recommended.py --selftest
+
+      - name: Self-test the way back to a command's text after a compaction
+        # After a compaction it tells Claude which file holds the text of the command under way, and
+        # on which lines each section stands. Its failure modes are silent: a subagent told that it
+        # runs its parent's command, a run that ended or a pasted transcript taken for one under way,
+        # a wrong line, or words of the transcript repeated as its own. It builds the note for every
+        # shipped command over 20,000 characters, and runs the hook too.
+        run: python3 plugins/workflows-core/scripts/after-compaction.py --selftest
 
       - name: Self-test the merge request a push opens
         # On a GitLab origin it pushes a branch so that the push opens the merge request. Its
