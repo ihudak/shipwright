@@ -241,7 +241,8 @@ to settle**, before the run asks anything of its own; each command says where am
 - **A change that departs from what settles the requirement is not this rule's to recommend.** On a BRD
   slice a requirement can rest on the customer's own words, and a change to those is theirs to answer.
   There `/update-prd` puts, in place of the question above, its own on a change that states otherwise than a
-  built row or a `decided` product record, which recommends keeping it; and a refine by `/create-ard` adopts
+  built row or a `decided` product record, which recommends keeping it, the reason its tick then gives being that
+  row's or record's id; and a refine by `/create-ard` adopts
   one that contradicts a `decided` record only with the answer the slice's `decisions.md` holds by now, as
   `/update-spec` does. `/epics` adopts none that contradicts a live requirement of the PRD: the PRD changes
   first, by `/update-prd`, and the note stays open until it has.
@@ -253,8 +254,10 @@ to settle**, before the run asks anything of its own; each command says where am
   asks nothing. One left open stays as it is, and the next run offers it again.
 - **The final report and the handoff's `body_facts` name each with what became of it.** Of a declined one the
   report says that the code still differs from the document, that `/dev-workflows:conformance` does not put
-  `<KEY>/[DD#n]` again while it does, and that `/dev-workflows:fix <EPIC-KEY>` is the run that makes the code
-  follow the document.
+  `<KEY>/[DD#n]` again while it does, and that
+  `/dev-workflows:fix <EPIC-KEY> "<the requirement, and what the code does instead>"` is the run that makes the
+  code follow the document — `<PRD-KEY>` where the PRD has no Epics. The words are needed: the PE's decision
+  queued no fix for that run to find.
 
 **An `ARD deviation:` line** (`workflows-core:ard-resolution`, *Deviation-record convention*) stands under
 the `Open questions` sub-heading of the stage, story or criterion it concerns. It is a decision, so it is a
