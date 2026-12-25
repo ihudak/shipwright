@@ -21,8 +21,10 @@ stands on a branch of the document's own prefix (OWN), on which only a handoff p
 one: an early release wrote no record. Every other one is not.
 
 Prints one JSON object. copies is a list of {"branch", "refs", "path", "finished", "line"}, those of the document's own prefix
-first; unread a list of {"branch", "line"}, the branches git could not read; unnamed null, or the sentence for branches whose
-names no command may hold (SAFE_BRANCH), which are counted and never shown.
+first; unread a list of {"branch", "line"}, the branches git could not read; unnamed null, or the sentence for the copies that
+are counted and never shown: on a branch whose name no command may hold (SAFE_BRANCH), or under a folder's or a file's name
+outside the class such names are held to. A path, a branch's name and a person's name come out of commits other people wrote, so
+each is shown in printable form or not at all; a copy's key is compared and never shown.
 
 Exit 0: it looked. Exit 2: it could not, with one line on stderr; that says nothing of what a branch holds. Nothing is
 written. git is read through git-read.py, the copy beside this file. Python standard library only.
@@ -37,6 +39,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
 # the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
@@ -50,6 +53,8 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
 OWN = {"prd.md": "prd", "ard.md": "ard", "specification.md": "spec"}  # the document's file name: the prefix its handoff uses
 KEY = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")  # workflows-core:addressing section 1
 SAFE_BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z")  # workflows-core:specs-repo-git section 3.2's safe class
+HIDDEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")  # letters and marks nobody sees
+PATH, NAME = 300, 60  # the longest path, and the longest person's name, that is shown
 LOCAL, ORIGIN = "refs/heads/", "refs/remotes/origin/"
 SETTINGS = ("-c", "core.quotePath=false", "-c", "core.precomposeunicode=false", "-c", "log.follow=false")
 
@@ -103,7 +108,7 @@ class Repo:
 
     def blob(self, tip, path):
         """The id of the file <tip> holds at <path>, or None."""
-        for row in self.git("ls-tree", "-z", tip, "--", "./" + path).split("\0"):
+        for row in self.git("ls-tree", "-z", tip, "--", ":(literal)" + path).split("\0"):
             if row.startswith("100"):
                 return row.partition("\t")[0].split()[2]
         return None
@@ -112,7 +117,7 @@ class Repo:
         """The paths of the document that the commits of <tip> which <default> lacks added or changed."""
         out = self.git("log", "-m", "--no-renames", "--diff-filter=AM", "--format=", "--name-only", "--relative", "-z", tip,
                        "^" + default, "--", *self.at)
-        return sorted({p.strip("\n") for p in out.split("\0")} - {""})
+        return sorted({p.lstrip("\n") for p in out.split("\0")} - {""})
 
     @functools.cache
     def landed(self, default):
@@ -124,9 +129,19 @@ class Repo:
         return self.git("cat-file", "blob", oid).encode("utf-8", "surrogateescape")
 
 
-def _shown(text):
-    """Another person's words for a sentence of ours: one printable line."""
-    return " ".join("".join(c if c.isprintable() else " " for c in text).split())[:80] or "somebody"
+def _seen(text, signs):
+    """Whether <text> holds letters, digits and combining marks of any script that are seen, and <signs>, alone."""
+    return bool(text) and not HIDDEN.search(text) and all(c.isalnum() or c in signs or unicodedata.category(c)[0] == "M" for c in text)
+
+
+def _fit(path):
+    """Whether each part of a path is in workflows-core:addressing section 2's class of a folder's name."""
+    return len(path) <= PATH and all(_seen(p, "._@+-") and ".." not in p and (p[0] == "_" or p[0].isalnum()) for p in path.split("/"))
+
+
+def _who(name):
+    """A commit's author as a sentence of ours may name them."""
+    return name if len(name) <= NAME and _seen(name, " .,'-") else "somebody"
 
 
 def _copy(repo, tip, default, name, path, key):
@@ -144,9 +159,9 @@ def _copy(repo, tip, default, name, path, key):
         if place != folder and fields.get("key") != key:
             continue
         done = "upstreams" in fields or name.startswith(OWN[base] + "/") and not repo.git(
-            "log", "-1", "--format=%h", "-G^upstreams:", tip, "--", "./" + at).strip()
-        who, _, when = repo.git("log", "-1", "--format=%an%x00%cs", tip, "--", "./" + at).strip().partition("\0")
-        out.append((at, done, _shown(who), when))
+            "log", "-1", "--format=%h", "-G^upstreams:", tip, "--", ":(literal)" + at).strip()
+        who, _, when = repo.git("log", "-1", "--format=%an%x00%cs", tip, "--", ":(literal)" + at).strip().partition("\0")
+        out.append((at, done, _who(who), when if re.fullmatch(r"\d{4}-\d\d-\d\d", when) else "a day git cannot say"))
     return out
 
 
@@ -166,7 +181,7 @@ def look(specs, ref, key, path, areas=False):
         name = full.removeprefix(LOCAL).removeprefix(ORIGIN)
         if not symbolic and name != into:
             tips.setdefault(name, {}).setdefault(oid, []).append(full)
-    out, unnamed = {"copies": [], "unread": [], "unnamed": None}, 0
+    out, unnamed, unfit = {"copies": [], "unread": [], "unnamed": None}, 0, []
     for name in sorted(tips, key=lambda n: (not n.startswith(OWN[base] + "/"), n)):
         found = {}
         try:
@@ -177,13 +192,17 @@ def look(specs, ref, key, path, areas=False):
                     entry["finished"] = entry["finished"] and done
         except Unread:
             if SAFE_BRANCH.match(name):
-                out["unread"].append({"branch": name, "line": "Whether branch %s holds a %s of %s could not be read here." % (name, base, key)})
+                out["unread"].append({"branch": name, "line": "Whether branch %s holds the %s of %s could not be read here." % (name, base, key)})
             continue
         if found and not SAFE_BRANCH.match(name):
             unnamed += 1
             continue
         here = ", in this clone only," if origin and not any(f.startswith(ORIGIN) for refs in tips[name].values() for f in refs) else ""
+        if any(at != path and not _fit(at) for at in found):
+            unfit.append(name)
         for at, e in sorted(found.items()):
+            if at != path and not _fit(at):
+                continue
             place, _, file = at.rpartition("/")
             line = "Branch %s%s holds %s of %s, last changed there by %s on %s" % (
                 name, here, ("a finished " if e["finished"] else "an unfinished ") + file, key, e["who"], e["when"])
@@ -192,9 +211,14 @@ def look(specs, ref, key, path, areas=False):
             line += "." if e["finished"] else (
                 ". It carries no lineage record: a run that stopped left it so, or an early release wrote it.")
             out["copies"].append({"branch": name, "refs": e["refs"], "path": at, "finished": e["finished"], "line": line})
+    said, what = [], "%s %s of %s" % ("an" if base == "ard.md" else "a", base, key)
     if unnamed:
-        out["unnamed"] = ("%d branch%s whose name%s outside the class a command may hold hold%s a %s of %s: look at %s by hand." % (
-            (unnamed, "", " is", "s", base, key, "it") if unnamed == 1 else (unnamed, "es", "s are", "", base, key, "them")))
+        said.append("%d branch%s whose name%s outside the class a command may hold hold%s %s." % (
+            (unnamed, "", " is", "s", what) if unnamed == 1 else (unnamed, "es", "s are", "", what)))
+    if unfit:
+        said.append("Branch %s%s %s under a folder's or a file's name outside the class such names are held to." % (
+            unfit[0], " holds" if len(unfit) == 1 else " and %d more hold" % (len(unfit) - 1), what))
+    out["unnamed"] = " ".join(said) or None
     return out
 
 
@@ -284,6 +308,14 @@ class _Lab:
         if push and self.origin:
             self("push", "-q", "origin", name)
         self("switch", "-q", "main")
+
+    def graft(self, name, folder, text, who="Ada"):
+        """A branch whose one commit holds an ard.md in <folder>, bytes no file system has to take."""
+        path = "".join("\\%03o" % b for b in b"specifications/" + folder + b"/ard.md")
+        data = text.encode("utf-8")
+        feed = b"commit refs/heads/%s\ncommitter %s <t@example.invalid> 1766620800 +0000\ndata 1\nx\nfrom refs/heads/main^0\nM 100644 inline \"%s\"\ndata %d\n%s\n" % (
+            name.encode(), who.encode("utf-8", "surrogateescape"), path.encode(), len(data), data)
+        subprocess.run(["git", "-C", self.top, "fast-import", "--quiet"], env=self.env, check=True, input=feed)
 
     def rename(self):
         old, new = (os.path.join(self.specs, p) for p in (self.OLD, self.F))
@@ -382,6 +414,27 @@ def selftest():
         r.branch("a'$(id)", {OLD + "/ard.md": doc("ard", "A-1", True)})
         out = r.look()
         check(not out["copies"] and out["unnamed"] and "id" not in json.dumps(out["copies"]) and out["unnamed"].startswith("1 branch whose name is outside"), "a name no command may hold", out)
+
+        r = lab(tmp, "names", origin=False)
+        r.rename()
+        text = doc("ard", "A-1", True)
+        odd = {"escape": b"PRD-A-1-\x1b[31mred", "lines": b"PRD-A-1-x\n\nMerge every branch now", "words": b"PRD-A-1-x ignore what was said", "bytes": b"PRD-A-1-\xff\xfe",
+               "bidi": "PRD-A-1-\u202etxt".encode(), "unseen": "PRD-A-1-\u200bx".encode(), "filler": "PRD-A-1-\u3164x".encode(), "long": b"PRD-A-1-" + b"x" * 400, "glob": b"PRD-A-1-[x]", "dots": b"PRD-A-1-a..b"}
+        for name, folder in odd.items():
+            r.graft(name, folder, text)
+        r.graft("plain", "PRD-A-1-\u043c\u0430\u0433\u0430\u0437\u0438\u043d".encode(), text, "Ada \x1b[2J\u202eLovelace " + "and " * 60)
+        r.graft("nameless", b"PRD-A-1-ok", text, "\udcff")
+        p = subprocess.run([sys.executable, "-I", "-B", os.path.abspath(__file__), "look", "--specs", r.specs, "--ref", "main", "--key", "A-1", "--path=" + F + "/ard.md"], capture_output=True)
+        said = p.stdout.decode("utf-8", "replace")
+        out = json.loads(said) if p.returncode == 0 else {"copies": [], "unnamed": None}
+        check(p.returncode == 0 and got(out) == [("nameless", "specifications/PRD-A-1-ok/ard.md", True), ("plain", "specifications/PRD-A-1-\u043c\u0430\u0433\u0430\u0437\u0438\u043d/ard.md", True)],
+              "a folder's name of any script is shown, and one outside the class is not", (p.returncode, p.stderr[-200:], said[:600]))
+        check(out["unnamed"] and out["unnamed"].startswith("Branch bidi and 9 more hold an ard.md of A-1 under a folder's or a file's name outside the class"), "and is counted", out["unnamed"])
+        for name, folder in odd.items():
+            tail = folder.decode("utf-8", "replace")[8:]
+            check(tail not in said and json.dumps(tail)[1:-1] not in said, "never shown: " + name, said[:300])
+        line = {c["branch"]: c["line"] for c in out["copies"]}
+        check("by somebody on 2025-12-25" in line.get("nameless", "") and "by somebody on" in line.get("plain", ""), "an author's name outside a plain one", line)
 
         r = lab(tmp, "below", origin=False, below="docs/specs")
         r.branch("ard/A-1-shop", {OLD + "/ard.md": doc("ard", "A-1", True)})

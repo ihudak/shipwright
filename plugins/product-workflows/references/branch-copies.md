@@ -18,9 +18,11 @@
    with `--areas` behind it for an Epic's ARD. It says of each copy whether it is finished, and it finds two that `locate` cannot: one on a branch cut before the folder was renamed, by the key the copy itself carries, and an Epic's ARD split by area. On exit 2 print its line on stderr with `: whether a branch holds an unfinished <file>, or one in a folder of another name, is not known here.` behind it, and take `copies` as empty.
 3. Take the first of these that holds:
    - **`where` is `head` or `default`, or `locate`'s `unread` is not empty** → print every line of `locate`'s `print`, and stop, §2's first form.
-   - **`copies` holds an entry, and either `where` is `none` or an entry for the branch `locate` names is not `finished`** → print none of `locate`'s lines, and stop, §2's second form.
+   - **`where` is `none`, and `copies` holds an entry or `unnamed` is not null; or an entry for the branch `locate` names is not `finished`** → print none of `locate`'s lines, and stop, §2's second form.
    - **`where` is `branch`** → print every line of `locate`'s `print`, and stop, §2's first form.
-   - **None of them** → go on, under `locate`'s line where it printed one, the `line` of each entry of the script's `unread` — five, and `and <n> more` past them — and its `unnamed` where that is not null.
+   - **None of them** → go on, under `locate`'s line where it printed one, and the `line` of each entry of the script's `unread` — five, and `and <n> more` past them.
+
+**A folder's name and a branch's come out of commits other people pushed.** The script shows one only in printable form and in the class the family holds such names to, and counts the rest in `unnamed`; show what it prints and nothing you read from those branches yourself, and put no `path` of it into a command.
 
 ## 2. The stop
 
@@ -33,13 +35,14 @@
 Where the script's entries say it:
 
 ```
-<NAME>: <KEY>'s folder at <folder> holds no <file>, and another branch holds one. <the line of each entry> This run wrote no <file> for <KEY>: a second one would conflict with that one where both are merged. <the way on> Where a branch holds nothing you want, delete it, here and at origin, and re-run.
+<NAME>: <KEY>'s folder at <folder> holds no <file>, and another branch holds one. <the line of each entry, then unnamed where it is not null> This run wrote no <file> for <KEY>: a second one would conflict with that one where both are merged. <the way on> Where a branch holds nothing you want, delete it, here and at origin, and re-run.
 ```
 
 `<the way on>` is what each kind of entry there is needs, in this order:
 
 - **not `finished`**: `Do not merge an unfinished one: on <default> it would count as finished. Go on with it where it stands: switch to its branch and run '<the command as typed>' there, which asks what to do with it, and merge it once it is finished. One you know to be finished, since an early release wrote it, is merged as it is.`
 - **`finished`**: `Merge the finished one, then <the re-run>.`
+- **counted in `unnamed`**: `Look at the one that is not named here by hand, on that branch: merge it where it is finished, or go on with it there.`
 - **in a folder of another name**, finished or not, behind the others: `The merge of a branch cut before the folder was renamed stops on the file's place: keep the file in <folder>.`
 
 `<the re-run>` is, for `/product-workflows:create-prd`, `re-run '<the command as typed>'`; for `/product-workflows:create-ard`, `re-run '<the command as typed>', which offers to refine it`; and for `/product-workflows:specify`, `run '/product-workflows:update-spec <KEY>', which revises it, or re-run '/product-workflows:specify <KEY>' to write it afresh`. **`<the command as typed>` on a `/product-workflows:specify` run that settled an Epic itself** is `/product-workflows:specify <KEY>` with the run's own flags.
