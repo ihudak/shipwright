@@ -604,7 +604,9 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   answer, whole above the question where the dialog cannot hold it, any other decision it pulls against, and what confirming it does. The four values are
   `confirm`, `correct`, `reject` and `ask-the-customer`. A requirement the customer calls missing takes
   one of three — taken in as a `[CD#n]` with no `[BR#n]` of its own, recorded for a human, or rejected —
-  once you have said whether an earlier review already brought it. An
+  once you have said whether an earlier review already brought it, taken in or recorded. Reject is also the answer where you will not
+  build it: no package tells them so, so tell them yourself. One you had recorded, and they speak of again in a later
+  review, is shown with their first words, and your answer there settles both. An
   `unmatched` answer takes one of two — recorded for a human,
   quoting the customer, or rejected — and is never frozen on that form, save that a free-text answer
   naming what it does answer re-points it onto the options its target takes; the four-option picker carries no bulk

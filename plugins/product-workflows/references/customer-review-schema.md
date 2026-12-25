@@ -180,7 +180,7 @@ the review's; the table below is the review's spine.)
 | 8 | Accepted assumptions and rejected alternatives | One row per assumption the package surfaced — accepted or corrected, each with the reason, or cannot-say — and every alternative the customer rules out, with the reason |
 | 9 | Ownership | Who on the customer side owns each approved area and each decision, and who to ask when a later question arises |
 | 10 | Unresolved blockers | What prevents this proceeding, what would clear it, and who clears it |
-| 11 | Readiness statement | One explicit sentence: what the delivery team is clear to proceed with, and what it is not |
+| 11 | Readiness statement | One explicit sentence in two halves: what the delivery team is clear to proceed with, and what it is not, or that nothing is held back |
 | 12 | Required changes to downstream documents | Per change: which document, which section or identifier, and what must change — instructions, not edits |
 
 **Every section is present, even when it is empty.** An omitted section is indistinguishable from an
@@ -277,8 +277,9 @@ re-proposed next round by somebody who never learned why it was ruled out.
 approved area and per decision, so a question three weeks from now has a destination.
 
 **Section 11 — the readiness statement is not the verdict again.** The verdict judges the package;
-the readiness statement authorises work. It says what may start, and it says what may not, and it is
-one sentence long so it can be quoted without being softened.
+the readiness statement authorises work. It says what may start, and it says what may not — where nothing
+is held back, the second half says that, *and nothing is held back*, since a sentence that names only what
+may start leaves it open — and it is one sentence long so it can be quoted without being softened.
 
 **Section 12 — this is the only channel for a change to a package document.** The one-new-file rule
 closes every other one. Each row names the document by filename, the section or identifier inside

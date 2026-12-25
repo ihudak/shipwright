@@ -179,7 +179,10 @@ finding.
    same, and the missing reason goes under `anomalies`. **Read what stands beside a `none` before you
    call the section empty**: a sentence there that gives a decision (step 4), or challenges the package
    or asks for a change to a document of it (step 5), is read as a row is, and the section is not
-   empty; in section 7 it is prose where rows belong, so the review is free text. A heading with
+   empty; in section 7 it is prose where rows belong, so the review is free text. **A sentence that only
+   points to another section, or repeats or agrees with what a row of another section says, gives nothing
+   of its own**, and the section is empty all the same: `none: no question was put; we accept [VD#n], see
+   section 6`, where section 6 holds that row. One that decides what no other section does gives a decision. A heading with
    nothing at all under it does not say `none`, and section 7 so left is no match.
 
 2. **Read the whole review before extracting anything.** A verdict in section 2 is qualified by

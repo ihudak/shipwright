@@ -1609,11 +1609,13 @@ rejection, a drop or a deferral, its line says so in each package:
 
 **One they added and nobody has taken in yet stands under `Requirements waiting for our answer` too**: a `missing`
 row of theirs that a pass of this slice's reconciliation records lists as `recorded for a human` on a
-`- **Not frozen:**` line, that no later pass over the same review freezes or rejects, and that no record on file
-states by now. It has no id, and its line says so:
-`No id yet — you asked for this on 12 October 2026: "<their words>"`. It is
-`/product-workflows:brd-reconcile`, run again on that review, that takes it in or rejects it, and the Final
-report names it with that run.
+`- **Not frozen:**` line. It stands there until a later pass over the same review freezes or rejects it, or a line of a
+pass over another review names it after `was`: whatever that line gives the row then holds in its place, a freeze, a
+rejection, or a wait of its own. One that a record on file states by now is not listed. It has no id, and its line says so:
+`No id yet — you asked for this on 12 October 2026: "<their words>"`, and, for one that was asked for before,
+`…, and again on 3 November 2026: "<their words>"`. It is
+`/product-workflows:brd-reconcile`, run again on the review of the last such line, that takes it in or rejects it, and the
+Final report names it with that run.
 
 **A requirement they corrected stays in scope and is put as corrected**: a row that is none of the
 above, where a `- **Frozen:**` line names against it a `decided` record whose `chosen` is
@@ -1630,7 +1632,7 @@ own, `### 6.<n> Requirements you added`, left out where there is none, one line 
 those opening words>`. The list closes on one fixed line: *You added these, and they are in scope like the
 requirements above. Give each a row in your section 4, by its id:* `confirmed` *where our sentence says what
 you mean;* `corrected` *where it does not, with what you mean;* `withdrawn` *where you no longer want it, and
-why. None of them is* `missing` *any more.* One whose `statement` drops the requirement or puts it off is
+why. Do not list them as* `missing` *again.* One whose `statement` drops the requirement or puts it off is
 listed as settled instead (above); one reading `reopened` is not listed, since the question that puts it again
 asks about it, in part 7; and one that a revised document of theirs has brought into this slice's inventory is
 put as that row alone.
@@ -1638,7 +1640,7 @@ put as that row alone.
 **Where each stands.** The three sub-headings come after `Code defects we will repair`, in this order: what
 they added, what waits for our answer, what they have settled; and each holds its list and one fixed line, nothing else. The settled
 list's is: *Your earlier answers settle these, so they need no row in your section 4; where you want one
-of these requirements after all, give it a row marked* `corrected` *that says so.* A requirement put as corrected, one in scope as they asked and one we will still not build stand in the scope statement, before the sub-headings, each on a line
+of these requirements after all, give it a row marked* `corrected` *that says so.* A requirement put as corrected, a ledger row in scope as they asked and one we will still not build stand in the scope statement, before the sub-headings, each on a line
 of its own that opens with its id.
 
 **The record, its date and its words.** The record is the first that reads `decided` of the one the row
@@ -1660,7 +1662,7 @@ taken `contract` gives neither a review's date nor a quotation: in place of
 `on <date>` its line reads `in your <document>[, <its version or date>]`, the first two members of its
 `contract_source`, the second left out where it is `""`. Where no record of a drop is on file, the line
 says that they dropped it and no more. One with no id yet has no record: its date is off the heading of the pass holding its line, and its words are the
-rows that line quotes. One that only an `- **Agreed:**` line names has no record either: its
+rows that line quotes, after those, each with its own date, of every earlier line it leads back to by `was`. One that only an `- **Agreed:**` line names has no record either: its
 date is off the heading of the latest pass that names it, it quotes nothing, and, while the question
 about it is still held, its line reads
 `[BR#n] — not built; you confirmed this on <date>, and the question about it below is still open`.

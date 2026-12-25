@@ -864,7 +864,7 @@ package:
   whole, an image-drawn row's only in the element it quotes — because each ledger row's `text`
   mirrors its inventory row's (`references/coverage-ledger-format.md` §2);
 - in the prompt's review scope part, under `Requirements waiting for our answer`, the words quoted on a
-  requirement with no id yet, as the `- **Not frozen:**` line of the slice's reconciliation record holds
+  requirement with no id yet, as the `- **Not frozen:**` lines of the slice's reconciliation records hold
   them (`commands/brd-package.md`'s part 6);
 - in the prompt's decisions part, under `Findings you disputed, and our answer`, the words quoted from
   the customer's review, as the `- **Hit:**` line of the slice's reconciliation record holds them: the
