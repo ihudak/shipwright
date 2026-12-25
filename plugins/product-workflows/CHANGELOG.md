@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.118.1] — 2026-12-25
+
+Update it with `workflows-core` 1.157.0, a security release. Not run live.
+
+### Changed
+
+- `/update-spec`'s text says what `workflows-core` 1.157.0 does with an input that is a symbolic link: it takes none in.
+
 ## [3.118.0] — 2026-12-25
 
 Install with `workflows-core` 1.156.0. **None of this has been run live**: the scripts and the git commands were run on scratch repositories, and what a run then asks and prints was read.

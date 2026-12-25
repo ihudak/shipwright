@@ -199,6 +199,8 @@ It exits 0 where `<path>` lies below `<top>` and no name of it there is a link, 
 
 **A folder below `$SPECS_PATH` that an address resolved to is reached through no link** (`workflows-core:addressing` §3, `reason: link`), so a test written out names only what lies below it. The path test still starts at `$SPECS_PATH`, at no cost, since a switch or a pull made after the address was resolved can put a link where the folder stood.
 
+**In a git repository, a document `require-on-main` let a run read is reached through none either**: that gate stops on a link at the path or on the way to it, and on one the default branch, or the branch it would name for landing, holds there (`workflows-core:phase-handoff` §3.3, row G).
+
 **What the test leaves out**: a hard link, which git does not keep, and the moment between the test and the command, which is one call long and open only to a process on the same machine.
 
 **The Write and the Edit tool** refuse a path whose last name is a link and name the file it points to as the one to write instead. **A run never writes to the file such a refusal names**, save one git tracks in the same repository, which `workflows-core:run-flags` §7 lets it write: it takes the refusal as this section's test having failed.

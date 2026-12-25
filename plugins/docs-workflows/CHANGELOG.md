@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.66.5] — 2026-12-25
+
+With `workflows-core` 1.157.0; nothing breaks where one side lags. Not run live.
+
+### Fixed
+
+- On a read-only mount of a specs repository that has an `origin`, the branch the mount stands on is no longer read as the default one where the clone records none and holds no `main` or `master`. The run says so, names the command that records the branch, and reads no document at a default branch it does not know (`backlog-run.md` §8). `/docs-audit`'s stop there names that command too.
+
 ## [1.66.4] — 2026-12-25
 
 With `workflows-core` 1.156.0; nothing breaks where one side lags. Not run live.

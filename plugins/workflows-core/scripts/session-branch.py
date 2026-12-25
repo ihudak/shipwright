@@ -1421,6 +1421,18 @@ def blob(root, commit, path):
     return None
 
 
+def blobs(root, commit, paths):
+    """{path: what blob() answers for it at the commit id <commit>}, read by one call for every 500 of <paths>. In a partial
+    clone, where a tree can be missing, blob() answers for each."""
+    paths = list(paths)
+    if commit is None or partial(root):
+        return {p: blob(root, commit, p) for p in paths}
+    out = dict.fromkeys(paths)
+    for i in range(0, len(paths), 500):
+        out.update((p, sha) for p, (_mode, sha) in _tree_entries(root, commit, paths[i:i + 500]).items())
+    return out
+
+
 def partial(root):
     """Whether the repository at <root> is a partial clone, which holds not every object its commits name:
     extensions.partialClone set, or a remote's promisor or partialclonefilter key. The configuration is listed whole
@@ -1476,6 +1488,16 @@ def _folder_link(root, path):
         except FileNotFoundError:
             return None
     return None
+
+
+def link_on(root, path):
+    """workflows-core:read-only-repos §10's path test: the first name on <path>, its last one included, that is a symbolic
+    link here, by its path under <root>; None where none is one. <path> is relative to <root> and normalised; one that comes
+    out of a commit is asked ordinary() first. A link in or above <root> is the user's own and not looked at, and nothing is
+    read of what a link points to."""
+    names = path.split("/")
+    return next((at for at in ("/".join(names[:n]) for n in range(1, len(names) + 1))
+                 if os.path.islink(os.path.join(root, at))), None)
 
 
 def _refuse_folder_link(root, path):
@@ -1857,9 +1879,7 @@ def store_blob(root, path):
     try:
         return worktree_blob(root, path, write=True)
     except Filtered:
-        if os.path.islink(os.path.join(root, path)):
-            raise
-    return _filter_stores(root, path)
+        return _filter_stores(root, path)
 
 
 def _filter_stores(root, path):
@@ -1933,9 +1953,12 @@ def worktree_blob(root, path, write=False):
     written here (_made_from), else Filtered: no filter is run, so what git would store is not known. A folder on
     <path> that is a symbolic link raises NotRun (_refuse_folder_link), before anything is read: what
     it points at lies outside the repository, and a commit would carry it onto a branch that is
-    pushed."""
+    pushed. Where <path> itself is one, the blob is its link text's, as git stores a link: nothing is read of what it
+    points to, whether that is there or not."""
     _refuse_folder_link(root, path)
     full = os.path.join(root, path)
+    if os.path.islink(full):
+        return text(git(root, "hash-object", *(["-w"] if write else []), "--stdin", data=os.fsencode(os.readlink(full))))
     if not os.path.isfile(full):
         return None
     spec = ":(literal)" + path
@@ -1953,10 +1976,16 @@ def worktree_blob(root, path, write=False):
     return text(git(root, "hash-object", *(["-w"] if write else []), "--path", path, "--", path))
 
 
+def linked(root, path):
+    """Whether a symbolic link stands at a session file's <path> here. No run writes one, so it is no session file (§2.1 step 2):
+    it is neither stored, nor read as the file's removal, nor taken away, and stops no lift."""
+    return os.path.islink(os.path.join(root, path))
+
+
 def dirty_session_paths(root):
     """Every session-file path git status reports: modified, deleted, staged or untracked; a transient one (§2.1 step
-    1) passed over."""
-    return sorted({r.path for r in status_records(root) if classify(r.path) and not transient(r.path)})
+    1) passed over, and one where a symbolic link stands (linked)."""
+    return sorted({r.path for r in status_records(root) if classify(r.path) and not transient(r.path) and not linked(root, r.path)})
 
 
 def config(root, key, as_bool=False):
@@ -2037,12 +2066,13 @@ def mode(root, default):
 
 
 def ensure_attributes(root):
-    """Keep exactly one marked block of ATTRIBUTES in the repository's info/attributes, other lines untouched."""
+    """Keep exactly one marked block of ATTRIBUTES in the repository's info/attributes, other lines untouched, byte for
+    byte: their line ends, and text that is not UTF-8."""
     path = text(git(root, "rev-parse", "--git-path", "info/attributes"))
     if not os.path.isabs(path):
         path = os.path.join(root, path)
     try:
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8", errors="surrogateescape", newline="") as fh:
             old = fh.read()
     except FileNotFoundError:
         old = ""
@@ -2050,13 +2080,12 @@ def ensure_attributes(root):
     if ATTR_BEGIN in old and ATTR_END in old:
         a = old.index(ATTR_BEGIN)
         b = old.index(ATTR_END) + len(ATTR_END)
-        rest = old[b:]
-        new = old[:a] + block + (rest[1:] if rest.startswith("\n") else rest)
+        new = old[:a] + block + re.sub(r"\A\r?\n", "", old[b:])
     else:
         new = old + ("\n" if old and not old.endswith("\n") else "") + block
     if new != old:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as fh:
+        with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
             fh.write(new)
 
 
@@ -2086,9 +2115,9 @@ def placed_file(root):
     return path if os.path.isabs(path) else os.path.join(root, path)
 
 
-def read_placed(root):
+def read_placed(root, path=None):
     try:
-        with open(placed_file(root), encoding="utf-8") as fh:
+        with open(path or placed_file(root), encoding="utf-8") as fh:
             value = json.load(fh)
     except (OSError, ValueError):
         return {}
@@ -2096,13 +2125,13 @@ def read_placed(root):
 
 
 def mark(root, put=None, drop=(), clear=False):
-    placed = {} if clear else read_placed(root)
-    new = dict(placed)
+    path = placed_file(root)
+    placed = read_placed(root, path)
+    new = {} if clear else dict(placed)
     new.update(put or {})
     for p in drop:
         new.pop(p, None)
-    if new != read_placed(root):
-        path = placed_file(root)
+    if new != placed:
         with open(path + ".tmp", "w", encoding="utf-8") as fh:
             json.dump(new, fh, sort_keys=True)
         os.replace(path + ".tmp", path)
@@ -2133,9 +2162,11 @@ def unpreserved(root, tip):
         return dirty_session_paths(root)
     placed = read_placed(root)
     out = []
-    for p in overlay_paths(root, tip):
-        w, t = worktree_blob(root, p), blob(root, tip, p)
-        if w != t and not not_in_place(w, blob(root, "HEAD", p), p, placed.get(p)):
+    paths = [p for p in overlay_paths(root, tip) if not linked(root, p)]
+    at_tip, at_head = blobs(root, tip, paths), blobs(root, rev(root, "HEAD"), paths)
+    for p in paths:
+        w = worktree_blob(root, p)
+        if w != at_tip[p] and not not_in_place(w, at_head[p], p, placed.get(p)):
             out.append(p)
     return out
 
@@ -2557,7 +2588,9 @@ def sync(root, branch, default_ref):
     """Bring <default-ref>, and the session branch's own copy on origin where one exists (pushed from
     another clone), into the session branch without a checkout: a fast-forward where the branch holds
     nothing of its own, else merge-tree -X ours with the block-shaped files and follow-ups.md settled
-    from their three blobs (settle_merge); then align the overlay. A source that cannot be settled so
+    from their three blobs (settle_merge); then align the overlay. A file the branch added in a folder the source
+    renamed stays in it: moved along, git would report it as a conflict, and the source would never be merged
+    (folders_gone says so). A source that cannot be settled so
     is not merged at all: its paths are listed in conflict, and each with that source -- <default-ref>
     or origin/<branch>, as given -- in conflicts."""
     refuse_checked_out(root, branch)
@@ -2593,7 +2626,7 @@ def sync(root, branch, default_ref):
         if not merge_tree_ok(root):
             raise NotRun("this git cannot merge without a checkout (merge-tree --write-tree -X)")
         r = git(root, "merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", "-X", "ours", tip, c,
-                check=False)
+                check=False, settings=("-c", "merge.directoryRenames=false"))
         out = nul_list(r)
         if r.returncode not in (0, 1) or not out:
             raise _refused(r, "merge-tree: ", fetch_note(root, ("merge-tree",), r))
@@ -2610,6 +2643,32 @@ def sync(root, branch, default_ref):
     if tip != start:
         result["aligned"] = align(root, start, tip)
     return result
+
+
+def folders_gone(root, branch, default_ref):
+    """{folder: the session files <branch> would add there} for each specification folder <default-ref> held once and holds
+    no more, a teammate having renamed or removed it: merged, <branch> would bring it back. A folder <default-ref> never
+    held is a run's own, whose pull request is open. Empty too where a read fails, since this only informs."""
+    out = {}
+    try:
+        tip, onto = rev(root, "refs/heads/" + branch), rev(root, default_ref)
+        base = git(root, "merge-base", tip or "", onto or "", check=False)
+        added = [p for p in nul_list(git(root, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=d", text(base), tip))
+                 if classify(p)] if base.returncode == 0 else []
+        held = {}
+        for p in _directories_gone(root, tip, onto, added):
+            parts = p.split("/")
+            for d in ("/".join(parts[:i]) for i in range(2, len(parts))):
+                if d not in held:
+                    held[d] = ("there" if text(git(root, "ls-tree", onto, "--", d)) else
+                               "gone" if text(git(root, "log", "-1", "--format=%H", onto, "--", ":(top,literal)" + d)) else "never")
+                if held[d] != "there":
+                    break
+            if held[d] == "gone":
+                out.setdefault(d, []).append(p)
+    except NotRun:
+        return {}
+    return out
 
 
 def create_at(root, branch, default_ref):
@@ -2694,8 +2753,10 @@ def commit(root, branch, default_ref, message, include_ahead=False):
         stranded = [] if not_session else ahead
         paths = sorted(set(paths) | set(extra))
     placed = read_placed(root)
-    kept = []
+    kept, links = [], [p for p in paths if linked(root, p)]
     for p in paths:
+        if p in links:
+            continue
         w, t = worktree_blob(root, p), blob(root, tip, p)
         if p in extra or (w != t and not not_in_place(w, blob(root, "HEAD", p), p, placed.get(p))):
             kept.append(p)
@@ -2709,7 +2770,7 @@ def commit(root, branch, default_ref, message, include_ahead=False):
         entries = []
         for p in paths:
             full = os.path.join(root, p)
-            if os.path.isfile(full) and not os.path.islink(full):
+            if os.path.isfile(full):
                 t = blob(root, tip, p)
                 given = placed[p] if p in placed else blob(root, "HEAD", p)
                 cls = merge_class(p)
@@ -2766,7 +2827,7 @@ def commit(root, branch, default_ref, message, include_ahead=False):
         synced = {"error": str(e)}
     return {"committed": committed, "files": len(changed), "paths": changed, "created": created,
             # what drops the ahead commits would drop the only copy of a file of theirs that is not on the branch
-            "stranded": 0 if set(unsettled) & set(extra) else len(stranded),
+            "stranded": 0 if {*unsettled, *links} & set(extra) else len(stranded),
             "ahead_not_session": not_session, "unsettled": unsettled, "filtered": through, "sync": synced}
 
 
@@ -2782,10 +2843,10 @@ def lift(root, branch):
         return {"lifted": [], "unpreserved": held}
     dirty = dirty_session_paths(root)
     filtered, until = set(filtered_paths(root, dirty)), time.monotonic() + WRITE_BACK
-    restore, remove = [], []
+    restore, remove, at_head = [], [], blobs(root, rev(root, "HEAD"), dirty)
     for p in dirty:
-        tracked = git(root, "ls-files", "--error-unmatch", "--", ":(literal)" + p, check=False).returncode == 0
-        (restore if tracked or blob(root, "HEAD", p) is not None else remove).append(p)
+        tracked = at_head[p] is not None or git(root, "ls-files", "--error-unmatch", "--", ":(literal)" + p, check=False).returncode == 0
+        (restore if tracked else remove).append(p)
     for p in restore:
         mark(root, drop=[p])
         _restore(root, p, "--source=HEAD", "--staged", "--worktree", strict="HEAD:" + p if p in filtered else None, until=until)
@@ -2817,10 +2878,10 @@ def put_back(root, branch, default_ref):
     placed = read_placed(root)
     written, removed, skipped, merged, failed = [], [], [], [], []
     paths = set(nul_list(git(root, "diff", "--name-only", "-z", "--no-renames", "HEAD", tip))) | set(placed)
-    filtered, until = set(filtered_paths(root, [p for p in sorted(paths) if classify(p)])), time.monotonic() + WRITE_BACK
-    for p in sorted(paths):  # the recorded ones too: a stale copy of a file neither HEAD nor the tip has
-        if not classify(p):
-            continue
+    paths = [p for p in sorted(paths) if classify(p) and not linked(root, p)]  # the recorded ones too: a stale copy of a file neither HEAD nor the tip has
+    filtered, until = set(filtered_paths(root, paths)), time.monotonic() + WRITE_BACK
+    at_tip, at_head = blobs(root, tip, paths), blobs(root, rev(root, "HEAD"), paths)
+    for p in paths:
         try:
             have = worktree_blob(root, p)
         except NotRun:
@@ -2828,7 +2889,7 @@ def put_back(root, branch, default_ref):
                 raise
             skipped.append(p)
             continue
-        want, head, pv = blob(root, tip, p), blob(root, "HEAD", p), placed.get(p)
+        want, head, pv = at_tip[p], at_head[p], placed.get(p)
         if have == want:
             if want is not None and want != head and want != pv:
                 mark(root, put={p: want})  # in place already, so record it: a later relocation is then a deletion
@@ -3795,18 +3856,10 @@ def _undo_partial(root, old, tip):
 
 
 def _link_aware_blob(root, path):
-    """The blob id git would store for the working copy of <path>, or None where nothing stands there:
-    where it is a symbolic link, the hash of the link's own text, as git stores a link -- worktree_blob
-    follows a link (os.path.isfile, hash-object --path), hashing what it points at, or None where that
-    is missing (measured: a link read-tree wrote never matched the tip's blob); None where a folder on
-    <path> is a link (_folder_link) -- a link the tip put there, which the undo removes before it puts
-    <path> back under a real folder; else worktree_blob."""
-    if _folder_link(root, path) is not None:
-        return None
-    full = os.path.join(root, path)
-    if os.path.islink(full):
-        return text(git(root, "hash-object", "--stdin", data=os.fsencode(os.readlink(full))))
-    return worktree_blob(root, path)
+    """The blob id git would store for the working copy of <path>, a symbolic link's its own text's (worktree_blob), or
+    None where nothing stands there, and None where a folder on <path> is a link (_folder_link) -- a link the tip put
+    there, which the undo removes before it puts <path> back under a real folder."""
+    return worktree_blob(root, path) if _folder_link(root, path) is None else None
 
 
 def _put_back(root, old, path, mode, folders=None, free=None):

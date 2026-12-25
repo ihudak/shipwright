@@ -314,7 +314,8 @@ def status(root):
     quoted; a rename or copy record carries its original path as a second field, consumed with it --
     and, where the record is a rename (R in either status column: the index's, or the working tree's for
     an intent-to-add file) and that original is OTHER, listed in OTHER too, so G1 names, and its Fix line
-    commits, both halves of the user's rename. A transient path (session-branch.py's transient, §2.1 step 1) is in
+    commits, both halves of the user's rename. A session file's path where a symbolic link stands (session-branch.py's
+    linked) is OTHER. A transient path (session-branch.py's transient, §2.1 step 1) is in
     neither list. The records are session-branch.py's status_records; unread lists those paths of either list that a
     filter driver applies to and no read could tell were changed, so each stays in its list too."""
     artifact, other, unread = set(), set(), set()
@@ -323,7 +324,7 @@ def status(root):
             other.add(r.original)  # its removal, staged or in the working tree, is the user's as much as the new path
         if sb.transient(r.path):
             continue  # a tail write's temporary file, left by a process killed part way: in neither list
-        (artifact if sb.classify(r.path) else other).add(r.path)
+        (artifact if sb.classify(r.path) and not sb.linked(root, r.path) else other).add(r.path)
         if r.unread:
             unread.add(r.path)
     return {"artifact": sorted(artifact), "other": sorted(other), "unread": sorted(unread)}
@@ -496,6 +497,21 @@ def _hidden_rules(root, paths):
         return {}
 
 
+def refuse_links(root, declared):
+    """NotRun where one of <declared>, a path inside the repository, is reached through a symbolic link here
+    (session-branch.py's link_on): git would commit the link, or nothing, and never the document. A link HEAD holds just as it
+    stands is passed over: nothing of it is staged, it is unaccounted for, and it keeps nothing else from being handed off."""
+    for p in declared:
+        at = None if _outside(p) else sb.link_on(root, posixpath.normpath(p))
+        if at is not None:
+            held = sb._tree_entries(root, "HEAD", [at]).get(at) if sb.rev(root, "HEAD") else None
+            if held and held[0] == "120000" and held[1] == sb.worktree_blob(root, at):
+                continue
+            shown = _flow()[1].shown_path
+            raise NotRun("%s is a symbolic link, and git keeps a link and never what it points to, so %s is not handed off: "
+                         "put the file or the folder itself in the link's place" % (shown(at), shown(p)))
+
+
 def handoff_stage(root, declared, hidden=None):
     """phase-handoff §2.3 steps 1-4 over <declared>: status -z with every untracked file, each record's path classified
     against the declared paths (a rename's or copy's original consumed with its record, as status() does), the
@@ -509,9 +525,11 @@ def handoff_stage(root, declared, hidden=None):
     unaccounted: the declared paths neither staged, nor on HEAD as a blob, nor hidden by a rule -- one nothing wrote, a
     directory, an absolute path, a glob; unreadable: each record that is not two status bytes and a space, as it
     stands; ignored: {path, rule} for each declared path a rule hides; ignored_error: add -f's first line where it
-    refused, none of those then staged; error: update-index's first line where it failed, nothing then staged."""
+    refused, none of those then staged; error: update-index's first line where it failed, nothing then staged. NotRun,
+    nothing staged, where a declared path is reached through a symbolic link (refuse_links)."""
     if not declared:
         raise NotRun("usage: handoff-stage needs at least one --path or --paths-from entry")
+    refuse_links(root, declared)
     records = sb.status_records(root)
     reported, unreadable = {r.path for r in records if not r.bad}, [r.raw for r in records if r.bad]
     staged = [p for p in declared if p in reported]
@@ -520,7 +538,8 @@ def handoff_stage(root, declared, hidden=None):
     if left and sb.rev(root, "HEAD") is not None:  # an unborn HEAD holds nothing
         for p in left:
             norm = posixpath.normpath(p)
-            if not _outside(p) and norm not in reported:  # a change under another spelling stays unaccounted
+            if not _outside(p) and norm not in reported and sb.link_on(root, norm) is None:  # a change under another spelling
+                # stays unaccounted, and so does a link HEAD holds, which is no copy of what was declared
                 entry = sb._tree_entries(root, "HEAD", [norm]).get(norm)
                 if entry and entry[0] in ("100644", "100755", "120000"):
                     held.add(p)
@@ -1105,11 +1124,10 @@ def _names(directory):
 def _carrier(folder):
     """addressing §4's carrier of <folder>: (kind, key) off the first of its top-level files named in §2's class, in
     byte-wise order, whose frontmatter holds a key: §1's grammar holds and a kind: of brd, prd or epic, else off
-    brd/brd-inventory.md; None where none."""
-    candidates = [os.path.join(folder, n) for n in _names(folder)
-                  if _in_class(n) and os.path.isfile(os.path.join(folder, n))]
-    for path in candidates + [os.path.join(folder, "brd", "brd-inventory.md")]:
-        fm = _frontmatter(path)
+    brd/brd-inventory.md; None where none. A symbolic link is no such file, as §3's program lists none."""
+    for name in [n for n in _names(folder) if _in_class(n)] + ["brd/brd-inventory.md"]:
+        path = os.path.join(folder, name)
+        fm = _frontmatter(path) if sb.link_on(folder, name) is None and os.path.isfile(path) else {}
         if _KEY.fullmatch(fm.get("key", "")) and fm.get("kind") in FOLDER_KINDS:
             return fm["kind"], fm["key"]
     return None
@@ -1382,38 +1400,89 @@ def _swap(text, old, new):
     return text.replace(old, new)
 
 
-def resolve_default(root, fetch, fetched=None):
+def resolve_default(root, fetch, fetched=None, found=None):
     """specs-repo-git §3.2: the default branch's name, the ref that represents it, and whether a fetch freshened it.
-    The name is the one origin/HEAD names, where origin/<name> resolves and the name is in the safe class
-    (safe_branch); else main, then master, where either is a local or an origin branch; else the branch HEAD stands
-    on (None on a detached HEAD, or on a branch outside the class: _head_branch). <default-ref> is
+    The name is the one origin/HEAD names, where origin/<name> resolves and the name can be one (_may_be_default); else,
+    with <fetch>, the one origin names, asked of it (_asked_default), where that can; else main, then master, where
+    either is a local or an origin branch. The branch HEAD stands on (None on a detached HEAD, or on a branch outside the
+    class: _head_branch) comes last, and only where there is nobody to ask and nothing else to take: there is no origin, HEAD's
+    branch has no commit, or origin said that it has no branch. Else the name is None: no default branch is known, and
+    none stands in for it, since a document on the branch HEAD stands on would pass every gate, its pull request open.
+    <default-ref> is
     origin/<default> where `remote get-url origin` prints a URL -- in full, refs/remotes/origin/<default>, where a tag or
     a local branch bears that very name, since git reads the short one as that --, else refs/heads/<default>. With <fetch>, where that
-    remote exists, origin's <default> is fetched, capped at 60 s; offline where the fetch fails. The fetch names the ref
+    remote exists, origin's <default> is fetched, capped at 60 s; offline where the fetch fails, or origin, asked, gave no
+    answer, after which none is made. The fetch names the ref
     it writes, since `fetch origin <default>` exits 0 and leaves origin/<default> as it stood where the clone's refspecs
     leave that branch out, or where origin has a tag of its name; and it brings no tag, as that form brings none unless
-    remote.origin.tagOpt asks for them. Where <fetched> is a list, the fetch's CompletedProcess is appended to it, so start can read its stderr (_fetch, the
-    host-key line)."""
-    named = _origin_head(root)
-    name = named if safe_branch(named) else None
+    remote.origin.tagOpt asks for them. None is made where origin/<default> stands at the commit origin's answer gave.
+    A fetch that fails because origin has no such branch any more, as after a rename there, has origin asked too, and the
+    branch it names fetched in its place. Where <fetched> is a list, the CompletedProcess of each of these calls is
+    appended to it, so start can read its stderr (_fetch, the host-key line). Where <found> is a dict, it takes refused,
+    whether the name origin/HEAD or origin gave is outside the safe class; passed, whether a name was given that cannot be
+    one; and renamed, origin/HEAD's name where origin named another in its place."""
+    fetched, found = [] if fetched is None else fetched, {} if found is None else found
+    named, said = _origin_head(root), None
+    url = sb.git(root, "remote", "get-url", "origin", check=False)
+    remote = "origin" if url.returncode == 0 and sb.text(url) else "none"
+    fetch = fetch and remote == "origin"
+    offline = False
+    if fetch and not _may_be_default(named):
+        said = _asked_default(root, fetched)
+        offline = said is None
+        named = said["name"] if said and said["name"] else named
+    name = named if _may_be_default(named) else None
+    found.update(refused=named is not None and not safe_branch(named), passed=named is not None and name is None, renamed=None)
     for candidate in ("main", "master"):
         if name is None and (sb.rev(root, "refs/heads/" + candidate) or sb.rev(root, "refs/remotes/origin/" + candidate)):
             name = candidate
-    if name is None:
+    if name is None and (remote == "none" or sb.rev(root, "HEAD") is None or said and not said["heads"]):
         name = _head_branch(root)
-    url = sb.git(root, "remote", "get-url", "origin", check=False)
-    remote = "origin" if url.returncode == 0 and sb.text(url) else "none"
+
+    def bring():  # whether origin/<name> is up to date now
+        mine, theirs = "refs/heads/" + name, "refs/remotes/origin/" + name
+        if said and name in said["heads"] and said["heads"][name] == sb.rev(root, theirs):
+            sb.bring_changed(root, CAP, ("HEAD", mine, theirs))  # as sb.fetch does after a fetch, in a partial clone
+            return True
+        fetched.append(sb.fetch(root, CAP, "--no-tags", "origin", "+%s:%s" % (mine, theirs), refs=("HEAD", mine, theirs)))
+        return fetched[-1].returncode == 0
+
+    if fetch and name is not None and not offline:
+        offline = not bring()
+        # git names the branch in its message where origin answered without it, in every language; nothing else there does
+        if offline and said is None and ("refs/heads/" + name).encode() in fetched[-1].stderr:
+            said = _asked_default(root, fetched)
+            if said and _may_be_default(said["name"]) and said["name"] != name:
+                found["renamed"], name = name, said["name"]
+                offline = not bring()
     ref = None if name is None else ("origin/" + name if remote == "origin" else "refs/heads/" + name)
     if name is not None and remote == "origin" and any(sb.rev(root, x + ref) for x in ("refs/tags/", "refs/heads/")):
         ref = "refs/remotes/" + ref
-    offline = False
-    if fetch and remote == "origin" and name is not None:
-        mine, theirs = "refs/heads/" + name, "refs/remotes/origin/" + name
-        done = sb.fetch(root, CAP, "--no-tags", "origin", "+%s:%s" % (mine, theirs), refs=("HEAD", mine, theirs))
-        offline = done.returncode != 0
-        if fetched is not None:
-            fetched.append(done)
     return {"default": name, "default_ref": ref, "remote": remote, "offline": offline}
+
+
+def _may_be_default(name):
+    """Whether <name>, which origin/HEAD or origin gives, can be the default branch: in the safe class, and no plugin branch,
+    which a host makes the default where a handoff pushed the first branch it got (hand.no-remote.no-default)."""
+    return safe_branch(name) and not branch_key(name, [])["plugin_branch"]
+
+
+def _asked_default(root, asked):
+    """What origin says of its default branch, asked of it (ls-remote --symref, capped at LS_REMOTE_CAP), which writes
+    nothing: {name, the branch its HEAD names, else None; heads, {branch: commit} of each it has}; None where it gives no
+    answer. The call's CompletedProcess is appended to <asked>."""
+    r = sb.git_bounded(root, LS_REMOTE_CAP, "ls-remote", "--symref", "origin", "HEAD", "refs/heads/*")
+    asked.append(r)
+    if r.returncode != 0:
+        return None
+    out = {"name": None, "heads": {}}
+    for line in r.stdout.decode("utf-8", "surrogateescape").split("\n"):
+        value, _, ref = line.partition("\t")
+        if ref == "HEAD" and value.startswith("ref: refs/heads/"):
+            out["name"] = value[len("ref: refs/heads/"):]
+        elif ref.startswith("refs/heads/"):
+            out["heads"][ref[len("refs/heads/"):]] = value
+    return out
 
 
 def _origin_head(root):
@@ -1423,13 +1492,6 @@ def _origin_head(root):
     if named.startswith("refs/remotes/origin/") and sb.rev(root, named):
         return named[len("refs/remotes/origin/"):]
     return None
-
-
-def default_refused(root):
-    """Whether origin/HEAD names an origin branch that resolves and whose name is outside §3.2's safe class, which
-    resolve_default passes over for the rest of the ladder (§3.2, pre.default-refused)."""
-    named = _origin_head(root)
-    return named is not None and not safe_branch(named)
 
 
 SB_SCRIPT = os.path.join(HERE, "session-branch.py")  # <the script's path> in specs-repo-git §6's session-branch remedies
@@ -1792,7 +1854,9 @@ def push_check(root, branch, default, session_branch=None, measure=None, default
     """specs-repo-git §4 step 5's three conditions, in its order, before a push of <branch>: row None where all hold,
     else the §6 row of the first that fails -- not-ours (neither the default branch, nor a plugin branch, nor the
     session branch); no-remote; the four states that leave nowhere to push, elsewhere (remote: where the user's
-    configuration pushes it), remote-deleted (ls-remote, 30 s, exits 2 for a branch read as pushed), refused-before
+    configuration pushes it), remote-deleted (ls-remote, 30 s, exits 2 for a branch read as pushed; where it names a commit
+    this clone holds, origin/<branch> is moved to it, as a fetch would, since a clone whose refspecs leave the branch out
+    never moves it), refused-before
     (record and record_kind: the push-refusal file, else the configuration key; date) and origin-lacks (a plugin
     branch read as never pushed); then scope (push_scope's result, whose failed commit the row names). set_upstream:
     -u where the branch has no upstream, or one under another branch's name on a remote. <measure>, where given,
@@ -1818,6 +1882,10 @@ def push_check(root, branch, default, session_branch=None, measure=None, default
         gone = sb.git_bounded(root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin", "refs/heads/" + branch)
         if gone.returncode == 2:
             return dict(out, row="remote-deleted")
+        named, _, ref = sb.text(gone).partition("\t")
+        was = sb.rev(root, own)
+        if gone.returncode == 0 and ref == "refs/heads/" + branch and was and named != was and sb.rev(root, named):
+            sb.git(root, "update-ref", own, named, was, check=False)
     date = sb.refusal_record(root, branch)
     if date is not None:
         path = sb.refusal_path(root, branch)
@@ -1872,6 +1940,7 @@ def push(root, branch, set_upstream, src=None):
         target = "refs/heads/" + branch if sb.rev(root, "refs/heads/" + branch) else branch
     else:
         target = "%s:refs/heads/%s" % (src, branch)
+    was, ours = sb.rev(root, "refs/remotes/origin/" + branch), src or sb.rev(root, "refs/heads/" + branch)  # as it is pushed
     p = sb.git_bounded(root, CAP, "push", "--porcelain", *(["-u"] if set_upstream else []), "origin", target)
     if p.returncode == 124:
         return dict(out, reason=lines.T["text.push-capped"])
@@ -1880,6 +1949,8 @@ def push(root, branch, set_upstream, src=None):
         return dict(out, reason=_first_line(p, error=True))
     flag, summary = found.split("\t")[0], _summary(found)
     if flag in PUSHED_FLAGS:
+        if was and ours and was != ours:  # git moves no ref the clone's refspecs leave out; one it moved stays (_ha_push)
+            sb.git(root, "update-ref", "refs/remotes/origin/" + branch, ours, was, check=False)
         return dict(out, outcome="pushed")
     if summary.startswith("[rejected]"):
         return dict(out, outcome="rejected", reason=summary)
@@ -1923,7 +1994,7 @@ def _row_line(lines, row, f):
          "<SPECS_PATH>": f.get("specs"), "<YYYY-MM-DD>": _today(), "<identity>": _identity(f.get("session_branch"))}
     t, tail = T["row.session-rejected" if row == "rejected" else "row." + row], ""
     if row == "remote-deleted" and f.get("branch") == f.get("default"):
-        tail = lines.fill("row.remote-deleted.default-tail", v)
+        tail = lines.fill("row.remote-deleted.default-tail", {"<SPECS_PATH>": lines.sq_path(f.get("specs") or "")})
     elif row == "elsewhere":
         v["<remote>"] = f.get("remote")
     elif row == "failed":
@@ -1989,7 +2060,8 @@ def _appends(lines, f):
     """specs-repo-git §6's session-branch appends to the outcome line, in §6's order: the created clause
     (f's created, where f names a session branch), sync.conflict by source -- <default-ref>'s paths, then
     origin/<session branch>'s, each in sync.conflicts' order -- sync.error, each unsettled path then the closing clause
-    once, those a filter covers (filtered) after them in clauses of their own, stranded, and unsupported where f's mode is. f: specs, default, default_ref, session_branch, branch (where
+    once, those a filter covers (filtered) after them in clauses of their own, each folder gone from <default> that the
+    session branch would bring back (gone, sb.folders_gone's), stranded, and unsupported where f's mode is. f: specs, default, default_ref, session_branch, branch (where
     the files stay, for unsupported), mode, and the last sb.commit's sync, unsettled and stranded. The declined append,
     which §6 puts after these, is _declined's, which finish_end and the blocked rows add. The blocked rows and a line on
     a detached HEAD pass the created clause's facts alone, since §6 gives them no other session append; the misrooted
@@ -2018,6 +2090,8 @@ def _appends(lines, f):
         out += "".join(left("app.session.unsettled.filtered", path) for path in through)
         if through:
             out += lines.fill("app.session.unsettled.filtered.close", v)
+        for folder, paths in (f.get("gone") or {}).items():
+            out += lines.fill("app.session.folder-gone", dict(v, **{"<folder>": lines.shown_path(folder), "<path>": paths}))
         if f.get("stranded"):
             out += lines.fill("app.session.stranded", dict(v, **{"<K>": f["stranded"]}))
     if f.get("mode") == "unsupported":
@@ -2678,6 +2752,8 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
         d = {k: rec.get(k) for k in ("default", "default_ref", "remote")}
     else:
         d = resolve_default(specs, False)
+        if d["default"] is None and branch is not None:  # no name here: origin is asked, which may answer now
+            d = resolve_default(specs, True)
     # §8.1's mode and session branch: the record's, which start resolved, else resolved here (step 1, on a run that ran
     # no preflight); the session branch is carried only where the mode is on, and is null there with no identity.
     if found and rec.get("mode"):
@@ -2695,6 +2771,18 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
         line = lines.fill("row.nothing", {}) + _appends(lines, {"session_branch": session_branch, "created": (
             session_branch_created or (keep or {}).get("session_branch_created"))})
         return finish_end(run, "nothing", line, _end_view(lines, keep, view, d["default"], specs, None, False))
+
+    if d["default"] is None:  # §3.2's *No default branch is known*: nothing tells on which branch the files belong
+        left = status(specs)["artifact"]
+        kept = sb.rev(specs, "refs/heads/session/%s" % sb.identity(specs)[0]) if left else None
+        if kept:  # whether session-branch mode is on cannot be told: what its branch holds is committed
+            try:
+                left = sb.unpreserved(specs, kept)
+            except NotRun:  # a filter's file, which no read tells: the whole list stands
+                pass
+        row = "no-default" if left else "nothing"
+        line = lines.fill("row." + row, {"<SPECS_PATH>": lines.sq_path(specs)})
+        return finish_end(run, row, line, _end_view(lines, keep, view, None, specs, None, False), branch=branch)
 
     # §3.5's end with no start (P5): with no snapshot to tell this run's files from an open run's, where any record of
     # the session but the one --started names is an open run on HEAD's branch, nothing is written and nothing removed
@@ -3001,12 +3089,13 @@ def _held_committed(lines, specs, changed, carried, default):
 def _unfinished_stay(specs, rec, branch, d, mode, commit_key):
     """specs-repo-git §4 step 1's stay for a start that never finished its preflight -- its record at one of start's own
     stages (START_STAGES): its last call stopped early, was cut off, or returned a next the run never made, at its
-    budget or for a replay, so it ended before B2's or B4's switch and may have ended before G1's test. Where HEAD stands
+    budget or for a replay, so it ended before B2's or B4's switch and may have ended before G1's test -- or that knew no
+    default branch, where <d> does now. Where HEAD stands
     on <branch>, the plugin branch that call returned on (the record's branch), off the default branch and outside
     session-branch mode, ask what G1's test asks: branch-merged HEAD -- read unmerged, with no report, where it cannot
     answer (§3.5) -- then the stay's kind (_stay_kind), against the run key set with the end's <commit_key> beside it;
     return the stay it gives, with the early stop's reason (_stay_record), or None."""
-    if (rec.get("stage") not in START_STAGES or mode == "on" or branch is None or branch != rec.get("branch")
+    if (rec.get("stage") not in START_STAGES and rec.get("default") or mode == "on" or branch is None or branch != rec.get("branch")
             or branch == d["default"] or not d["default_ref"] or not branch_key(branch, [])["plugin_branch"]):
         return None
     try:
@@ -3147,8 +3236,10 @@ def _end_session(run, saved, d, head, message, view, boundary, catch=True):
         pulled = catch_up(specs, d["default"], d["default_ref"], on_write=boundary) if catch else None
         if pulled:
             run["pre"].append(pulled)
-        row = "no-identity" if status(specs)["artifact"] else "nothing"
-        return ending(row, lines.fill("row." + row, {}))
+        if not status(specs)["artifact"]:
+            return ending("nothing", lines.fill("row.nothing", {}))
+        return ending("no-identity", lines.fill("row.no-identity", {lines.placeholder(
+            "row.no-identity", "<no identity"): {"env": 1, "config": 2}.get(sb.identity(specs)[1], 0)}))
 
     def report(err):
         run["pre"].append(lines.fill("end.session-not-run", {"<the first line of its stderr>": err}))
@@ -3179,7 +3270,7 @@ def _end_session(run, saved, d, head, message, view, boundary, catch=True):
         report(err)
     last = c or (sess.commits or [{}])[-1]
     facts = {"sync": last.get("sync"), "unsettled": last.get("unsettled"), "filtered": last.get("filtered"),
-             "stranded": last.get("stranded")}
+             "stranded": last.get("stranded"), "gone": sb.folders_gone(specs, session_branch, d["default_ref"])}
     if not made:
         return ending("nothing", lines.fill("row.nothing", {}), facts)
     paths = _unique([p for x in made for p in x.get("paths") or []])
@@ -3602,6 +3693,11 @@ def _advance(run, stage):
     _save(run)
 
 
+def _session_links(specs, paths):
+    """Those of <paths> that are a session file's by their shape, where a symbolic link stands."""
+    return [p for p in paths if sb.classify(p) and sb.linked(specs, p)]
+
+
 def _g1_fix_lists(specs, paths):
     """specs-repo-git §5's lists for G1's Fix line over the OTHER <paths>, in their order: (staged, committed, embedded).
     embedded: each path status lists as a directory (?? <dir>/), which --untracked-files=all does only for a repository
@@ -3614,9 +3710,11 @@ def _g1_fix_lists(specs, paths):
     repository: a path neither holds -- the new name of a rename since deleted (RD), a staged file since deleted (AD) --
     is left out, and so is a file that became a folder, whose removal the commit carries with the files under it. Where a
     submodule is new at its path, added or moved there, .gitmodules, each path a submodule has left and each file that
-    stood under the new one are in neither list, as it is: a commit of those alone would hold half of the change. Where HEAD or the index cannot be listed (no repository, say), every path but an embedded one is staged and committed."""
+    stood under the new one are in neither list, as it is: a commit of those alone would hold half of the change. A symbolic link in a session file's place (session-branch.py's
+    linked) is in neither list: committed, it would stand there for every clone. Where HEAD or the index cannot be listed (no repository, say), every path but an embedded one is staged and committed."""
     embedded = [p for p in paths if p.endswith("/")]
-    rest = [p for p in paths if not p.endswith("/")]
+    links = _session_links(specs, paths)
+    rest = [p for p in paths if not p.endswith("/") and p not in links]
     if not os.path.isdir(specs):
         return rest, list(rest), embedded
     head = sb.git(specs, "ls-tree", "-r", "-z", "HEAD", check=False)
@@ -3692,6 +3790,9 @@ def _g1_block(lines, specs, paths, in_progress=None, unread=()):
     elif unread:
         block = _block_part(block, "Found:", lines.fill("g1.unread.found", dict(
             v, **{"<path list>": shown, "<path>": list(unread)})))
+    elif _session_links(specs, paths):
+        block = _block_part(block, "Found:", lines.fill("g1.linked.found", dict(
+            v, **{"<path list>": shown, "<path>": _session_links(specs, paths)})))
     if not staged or set(paths) <= set(unread):
         block = _block_part(block, "Fix:", lines.fill("g1.by-hand.fix", v))
     elif not committed:
@@ -4460,14 +4561,20 @@ def _fetch(run):
     if rec["gate"] != "pass":
         return _advance(run, "done")
     run["budget"].check(FETCH_COST)
-    fetched = []
-    rec.update(resolve_default(specs, fetch=True, fetched=fetched))
-    if rec["offline"] and fetched and host_key_failed(fetched[0].stderr):
+    fetched, found = [], {}
+    rec.update(resolve_default(specs, fetch=True, fetched=fetched, found=found))
+    if rec["offline"] and any(host_key_failed(call.stderr) for call in fetched):
         _host_key_line(run)
-    if rec["default"] and default_refused(specs):
-        _once(run, "pre.default-refused", "pre.default-refused", {"<default>": rec["default"]})
     misrooted = rec["specs_git"] == "misrooted"
-    if not misrooted and rec["default"]:
+    if rec["default"] is None:
+        return _no_default(run, found["passed"], misrooted)
+    if found["passed"]:
+        _once(run, "pre.default-refused", "pre.default-refused", {"<default>": rec["default"], run["lines"].placeholder(
+            "pre.default-refused", "<has a name"): 0 if found["refused"] else 1})
+    if found["renamed"] and not rec["offline"]:
+        _once(run, "pre.default-renamed", "pre.default-renamed", {
+            "<old>": found["renamed"], "<default>": rec["default"], "<SPECS_PATH>": run["lines"].sq_path(specs)})
+    if not misrooted:
         m = sb.mode(specs, rec["default"])
         rec["mode"], rec["session_branch"] = m["mode"], m["branch"] if m["mode"] == "on" else None
         if rec["session_branch"] and rec["remote"] == "origin":  # one fetch naming both would fail whole while origin lacks it
@@ -4496,6 +4603,18 @@ def _fetch(run):
                 _emit(run, run["lines"].fill("pre.rerun-failed", {
                     "<branch>": left, "<git's first error line>": why, "<current>": current()}))
     _advance(run, "disposition" if misrooted else "held")
+
+
+def _no_default(run, passed, misrooted):
+    """specs-repo-git §3.2's *No default branch is known*, the end of the preflight there: pre.default-unknown, once in the
+    run, its reason the third where origin gave a name that cannot be one (<passed>) -- save under misrooted, whose notice
+    says what the run does, and on a detached HEAD, which goes on to G0's block."""
+    rec, lines, head = run["rec"], run["lines"], _head_branch(run["specs"])
+    if head is not None and not misrooted:
+        _once(run, "pre.default-unknown", "pre.default-unknown", {
+            "<branch>": head, "<SPECS_PATH>": lines.sq_path(run["specs"]), lines.placeholder("pre.default-unknown", "<gave no answer"): (
+                2 if passed else 0 if rec["offline"] else 1)})
+    _advance(run, "done" if misrooted or head is not None else "guards")
 
 
 def _held_stage(run):
@@ -5047,7 +5166,7 @@ def _take_snapshot(run):
     snapshot apart (§3.5) -- snapshot() of the session files dirty now, each path's blob written, saved at once so a
     kill in the fetch that follows keeps it. Where status cannot run, _status reports it, once in the run (§2.1), and
     no snapshot is taken; where git cannot read the default branch, the mode or a blob, none either: start_dirty stays
-    null. Any other exception is a fault, and reaches start's error, as one in a stage does."""
+    null. Where the clone names no default branch, the mode is not known yet: one is taken, which the mode leaves unread. Any other exception is a fault, and reaches start's error, as one in a stage does."""
     rec, specs = run["rec"], run["specs"]
     if rec.get("gate") != "pass" or rec.get("specs_git") == "misrooted":
         return
@@ -5807,6 +5926,11 @@ def _still_held(root, entries):
     earlier entry's path."""
     keep = {e["c2"]: set() for e in entries}
     for p in sorted({p for e in entries for p in e["paths"]}):
+        if sb.linked(root, p):  # nobody's edit of the file
+            for e in entries:
+                if e["paths"].get(p, sb.ZERO) not in (sb.ZERO, sb.blob(root, "HEAD", p)):
+                    keep[e["c2"]].add(p)
+            continue
         try:
             wc = sb.worktree_blob(root, p)
         except sb.Filtered:
@@ -6562,7 +6686,8 @@ def _handoff_host():
     of a name and §1's grammar, by which locate reads a carrier off a ref's tree; record_opened (_record_opened), the
     record of a branch left to merge, which phase-handoff §2.6 writes; handoff_diff, phase-handoff §2.2's
     three-dot test of the branch a cut leaves and §2.3's two tests that place a deliverable, handoff_stage and
-    handoff_commit, §2.3's stage and §2.4's commit, and g0_block (_g0_block), the G0 block a handoff re-emits where HEAD
+    handoff_commit, §2.3's stage and §2.4's commit, refuse_links, §2.3's test of the declared paths for a symbolic link,
+    and g0_block (_g0_block), the G0 block a handoff re-emits where HEAD
     is one no command may name; forge, the module that tells a GitLab origin and opens its merge request by the push
     (§2.6.2); and not_run (NotRun)."""
     state, lines = _flow()
@@ -6577,7 +6702,7 @@ def _handoff_host():
                                  carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
                                  reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
                                  key_re=KEY_RE, record_opened=_record_opened, handoff_diff=handoff_diff,
-                                 handoff_stage=handoff_stage, handoff_commit=handoff_commit,
+                                 handoff_stage=handoff_stage, handoff_commit=handoff_commit, refuse_links=refuse_links,
                                  forge=lambda: _load_module("forge"),
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 

@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.84.1] — 2026-12-25
+
+**A security release, with `workflows-core` 1.157.0**, whose changelog says what it is about. Update the plugins of the family on every machine, then restart Claude Code. Not run live.
+
+### Security
+
+- **`/ready` reads no specification, design, ARD or `implementation.md` that is a symbolic link**, or that stands in a folder that is one. It reports the document as not read, names the link, and hands its path to no agent. Before, it searched the file the link points to and had the reviewer read it. **Exposed:** whoever ran `/ready` on a specs repository somebody else can commit to, since 2.24.0 (12 July 2026), the first release that has the command.
+
+### Fixed
+
+- **`/ready` takes the branch your specs checkout stands on for the default one only where the repository has no `origin`.** Beside an `origin`, a run's start asks it which branch that is; where it gives no answer or names none, and the clone holds no `main` or `master`, `/ready` warns and asks, as it does on another branch. A document with its pull request still open could read as landed there.
+
 ## [4.84.0] — 2026-12-25
 
 With `workflows-core` 1.156.0 and `product-workflows` 3.118.0; nothing breaks where one side lags. Not run live.

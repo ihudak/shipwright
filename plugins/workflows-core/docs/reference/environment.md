@@ -28,6 +28,8 @@ Nor are two that only the [status line](../commands/statusline.md) reads: `WORKF
 
 **When it points somewhere unreadable or unwritable.** The same degradation, never fatal. A `.git` that resolves but is not writable is a read-only specs mount, a normal state, and degrades silently — save where it is a folder of a larger repository, or one inside the specs tree: `specs-preflight` names that in the same notice as in a clone that can be written, and the run treats `$SPECS_PATH` as misplaced (below). A path that is not a directory, or not a git repository at all, is never supported, so `specs-preflight` reports it in a notice, one line naming the variable and the path. Where that path is a `specifications/` directory mounted on its own, the line also names which of the two signals under *When it points inside the specs tree* below it matches, and the notice adds the stop's second line where it has one.
 
+**The default branch of a clone that does not record it.** A clone made with `--branch` and `--depth` or `--single-branch`, or one whose `origin` you added by hand, does not say which branch is `origin`'s default. A run's start then asks `origin`. Where `origin` cannot say either, and the clone holds no `main` or `master`, the start says that no default branch is known: until one is, no document passes its gate, a handoff is refused, and the session files stay uncommitted in your working tree. The line names the command that records the branch.
+
 **When it points inside the specs tree.** `$SPECS_PATH` must name the root of a dedicated specs repository — the directory that holds `specifications/` — never `specifications/` itself, nor a folder inside it. Two layouts are unsupported: a specs tree inside a larger repository, and a specs root that is itself a subdirectory named `specifications`. Pointed inside the tree, a run that resolves an address stops with `SPECS_PATH_INSIDE_TREE`, and any other run prints a `specs-preflight` notice and goes on — save on a checkout whose `.git` is read-only, where the preflight does nothing and prints none; a specs tree inside a larger repository draws a notice too, and either way the run commits nothing to the specs repository. To fix it, point `SPECS_PATH` at the root of a dedicated specs repository where the variable is set — the stop names the value to set, or the folders to move — and re-run.
 
 - **A specs tree inside a larger repository** is unsupported because the plugin switches branches and commits in the repository `$SPECS_PATH` belongs to, which there would move the checkout of everything else that repository holds. A `$SPECS_PATH` below its repository's top level that the inside-tree check (below) does not stop draws a `specs-preflight` notice naming the top level, and the run goes on, treated as misplaced (below).
@@ -97,13 +99,13 @@ A repository can name programs for git to run, in its `.git/config` and in its `
 
 ## `$GIT_USER_INITIALS`
 
-- **`$GIT_USER_INITIALS`** — your branch identity string; no default, and nothing fails when it is absent.
+- **`$GIT_USER_INITIALS`** — your branch identity string: lowercase letters, digits and `-`, starting with a letter or a digit, such as `ig`; no default, and nothing fails when it is absent.
 
 **Resolution.** It is rung 1 of the identity ladder every command applies wherever it creates a git branch. The rungs run in order, stopping at the first non-empty result: this variable, then `git config user.initials`, then inference from existing branch names, then a prompt.
 
 **When unset.** The ladder falls through — there is no error, only degradation to a less certain source. Where the target repo's documented convention has no name-or-initials segment, the variable is simply unused for that repo.
 
-**Session branch.** In session-branch mode (see `$SPECS_PATH` above) the same ladder names your session branch, `session/<identity>`, but stops before its prompt, since the steps that commit those files ask you nothing but whether another run of this session is still open: with no identity, the run leaves its session files uncommitted and its `Specs repo:` line says to set this variable.
+**Session branch.** In session-branch mode (see `$SPECS_PATH` above) the same ladder names your session branch, `session/<identity>`, but stops before its prompt, since the steps that commit those files ask you nothing but whether another run of this session is still open: with no identity, or with a value of another form, such as `IG`, the run leaves its session files uncommitted and its `Specs repo:` line says what to set.
 
 **When it points somewhere unreadable.** Not applicable — this variable holds a literal string, not a path.
 
