@@ -272,7 +272,8 @@ import unicodedata
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+            _words = _words.read().split(b"\0")  # Python 3.9 has no orig_argv: all but the first word are its own there
+        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words[-len(getattr(sys, "orig_argv", _words[1:])):-1])
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
@@ -498,10 +499,11 @@ def push_scope(root, branch, session_default_ref=None):
     return {"base": base, "commits": commits, "in_scope": failed is None, "failed": failed}
 
 
-def _declared(paths, files=(), unread=None):
+def _declared(paths, files=(), unread=None, root=None):
     """The paths a caller hands over: each of <paths> (--path), then each NUL-terminated entry of each of <files>
     (--paths-from), in that order, each once; an empty entry is no path. A file that cannot be read is NotRun -- or,
-    where <unread> is a list, appended to it as (file, reason) and passed over, as end's --declined-from is."""
+    where <unread> is a list, appended to it as (file, reason) and passed over, as end's --declined-from is. With <root>,
+    each as git there spells it (session-branch.py's as_git), for a call that holds them against the paths git prints."""
     out = []
     for p in paths:
         if p and p not in out:
@@ -519,7 +521,7 @@ def _declared(paths, files=(), unread=None):
             p = raw.decode("utf-8", "surrogateescape")
             if p and p not in out:
                 out.append(p)
-    return out
+    return list(dict.fromkeys(sb.as_git(root, out)))
 
 
 def _hidden_rules(root, paths):
@@ -1120,12 +1122,8 @@ def _undo_session_file(path):
     target = os.path.realpath(path)
     if not os.path.lexists(target):
         return 0
-    top = sb.git(os.path.dirname(target), "rev-parse", "--show-toplevel", check=False)
-    if top.returncode != 0:
-        return 0
-    root = top.stdout.decode("utf-8", "surrogateescape").rstrip("\n")
-    rel = os.path.relpath(target, os.path.realpath(root))
-    head = sb.git(root, "cat-file", "blob", "HEAD:" + rel.replace(os.sep, "/"), check=False)
+    folder, name = os.path.split(target)  # by its name in that folder, since git can spell the way there otherwise (as_git)
+    head = sb.git(folder, "cat-file", "blob", "HEAD:./" + name, check=False)
     if head.returncode != 0:
         return 0
     try:
@@ -2414,11 +2412,12 @@ def _unique(paths):
     return out
 
 
-def _view(rec, declined=()):
-    """What step 7 renders from a record besides the row: the declined paths (the record's, then the call's), and the
-    §5 block of a guard its start fired (G0's prints with the blocked row instead) with the paths that block lists."""
+def _view(specs, rec, declined=()):
+    """What step 7 renders from a record besides the row: the declined paths (the record's, then the call's), each as git at
+    <specs> spells it (session-branch.py's as_git), and the §5 block of a guard its start fired (G0's prints with the
+    blocked row instead) with the paths that block lists."""
     rec = rec or {}
-    return {"declined": _unique(list(rec.get("declined") or []) + list(declined)),
+    return {"declined": _unique(sb.as_git(specs, list(rec.get("declined") or []) + list(declined))),
             "guard_block": None if rec.get("specs_git") == "blocked" else rec.get("guard_block"),
             "guard_paths": list(rec.get("guard_paths") or [])}
 
@@ -2909,7 +2908,7 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
         landing = pending.get("landing")
         here = pending.get("here")
         if isinstance(here, dict) and not pending.get("sha7"):  # §4 step 1's here form, cut off before its row
-            view = _view(rec, declined)
+            view = _view(specs, rec, declined)
             run["view"] = _end_view(lines, rec, view, rec.get("default"), specs, None, False)  # first, as below
             run["wrote"] = True
             run["record"] = "found"
@@ -2918,7 +2917,7 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
                 return got
             # the journal dropped: step 1 goes on, from HEAD's branch (§4 step 1's here form)
         elif isinstance(landing, dict) and not pending.get("sha7"):  # §4 step 1's landing, cut off before it was saved
-            view = _view(rec, declined)
+            view = _view(specs, rec, declined)
             # first, so a stop from here on repeats the record's block (§6), in the form for an early stop (§5)
             run["view"] = _end_view(lines, rec, view, rec.get("default"), specs, rec.get("stay"), False)
             run["wrote"] = True
@@ -2931,7 +2930,7 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
             commit = (pending if pending.get("sha7") else _landed_session(specs, rec) if "session" in pending
                       else _landed(specs, pending))
             if commit is not None:  # the run's commit is made: what follows is past its first write
-                view = _view(rec, declined)
+                view = _view(specs, rec, declined)
                 stay = rec.get("stay") if isinstance(landing, dict) else None
                 run["view"] = _end_view(lines, rec, view, rec.get("default"), specs, stay, False)  # first, as above
                 run["wrote"] = True
@@ -2966,7 +2965,7 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
     run["record"] = kind
     found = kind == "found"
     keep = rec if kind in ("found", "declined-only") else None
-    view = run["view"] = _view(keep, declined)
+    view = run["view"] = _view(specs, keep, declined)
 
     # Step 1: the flags, in order, the first that holds deciding; a flag's outcome comes before the gate's.
     # A notice is printed redacted (redact_text): one handed on stdin, or recorded, can quote origin's URL whole.
@@ -3855,7 +3854,7 @@ def replay(specs, for_, command, branch, set_upstream=False, timed_out=False, st
         commit = run["commit"] or {}
         landing = (rec.get("end_commit") or {}).get("landing")
         # §6: a G1 or G2 block follows the outcome line, this one too, in the form §5 gives an early stop
-        block = _end_view(lines, rec, _view(rec), rec.get("default"), specs, rec.get("stay") if landing else None,
+        block = _end_view(lines, rec, _view(specs, rec), rec.get("default"), specs, rec.get("stay") if landing else None,
                           False)["guard_block"]
         return _end_result(print=[line] + ([block] if block else []), line=line, sha7=commit.get("sha7"),
                            files=commit.get("files"), branch=commit.get("branch"), record="found", error=error)
@@ -3878,7 +3877,7 @@ def _replay_end(run, rec, branch, set_upstream, timed_out):
     stay = rec.get("stay") if landing else None
     opened = None if timed_out else _open_there(run, branch)  # one can have been typed since end's push was rejected
     if opened is not None:
-        view = _end_view(lines, rec, _view(rec), rec.get("default"), run["specs"], None, True)
+        view = _end_view(lines, rec, _view(run["specs"], rec), rec.get("default"), run["specs"], None, True)
         return finish_end(run, "beside", _beside_line(run, rec, commit, opened), view, commit=commit, branch=branch)
     result, error, partial = _run_replay(run["specs"], branch, rec.get("register_rebuild"), set_upstream, timed_out)
     cls = classify_replay(result, error, partial, timed_out)
@@ -3887,7 +3886,7 @@ def _replay_end(run, rec, branch, set_upstream, timed_out):
     line = (_replay_line(lines, cls, result, f) + _landing_append(lines, commit, rec)
             + _kept_append(lines, commit.get(KEPT), branch)
             + _appends(lines, _append_facts(run["specs"], rec, branch)))
-    view = _end_view(lines, rec, _view(rec), rec.get("default"), run["specs"], stay, not (landing or {}).get("stuck"))
+    view = _end_view(lines, rec, _view(run["specs"], rec), rec.get("default"), run["specs"], stay, not (landing or {}).get("stuck"))
     return finish_end(run, cls["row"], line, view, commit=shown, branch=branch, pushed=cls["row"] == "replayed")
 
 
@@ -7241,7 +7240,8 @@ def _run_capped(seconds, argv, env):
 
 def require_on_main_cli(a):
     """The require-on-main subcommand (phase-handoff §3): its flags checked, then specs_git_handoff.require_on_main,
-    whose JSON it returns, the --path= value handed on normalised (posixpath.normpath). Before anything is read, each is
+    whose JSON it returns, the --path= value handed on normalised (posixpath.normpath) and as git spells it
+    (session-branch.py's as_git). Before anything is read, each is
     a usage error: a --command outside /<name>; a --path= not given once, empty, absolute, or leaving SPECS_PATH; a
     --prefix outside specs-repo-git §2.2's eleven; --own-branch, which is retired, row B reading the branches the run's
     handoffs stood on from its record (phase-handoff §3.3); a --started or --ended that is no started stamp; a call with
@@ -7259,6 +7259,7 @@ def require_on_main_cli(a):
     norm = posixpath.normpath(a.path[0]) if len(a.path) == 1 and a.path[0] else ""
     if not norm or norm.startswith("/") or norm == ".." or norm.startswith("../") or "\0" in a.path[0]:
         raise NotRun("usage: require-on-main takes one --path=<path>, relative to SPECS_PATH and inside it")
+    norm = sb.as_git(a.specs, [norm])[0]
     for prefix in a.prefix:
         if prefix not in PREFIXES:
             raise NotRun("usage: --prefix takes one of %s" % ", ".join(PREFIXES))
@@ -7385,7 +7386,7 @@ def ignored_cli(a):
     apply theirs to what they do with its answer. No path, or one that is empty, absolute or leaves --specs, is a usage
     error."""
     paths = []
-    for p in _declared(a.path, a.paths_from):
+    for p in _declared(a.path, a.paths_from, root=a.specs):
         norm = posixpath.normpath(p)
         if norm.startswith("/") or norm == ".." or norm.startswith("../") or norm == "." or "\0" in p:
             raise NotRun("usage: ignored takes --path=<path> or --paths-from entries, each relative to --specs and "
@@ -7494,7 +7495,7 @@ def handoff_cli(a):
                              "or --keyless harvest|promote" % a.handoff_cmd)
             folder = a.folder[0]
             handoff = _load_module("specs_git_handoff")
-            if a.specs and handoff._bc_rel(a.specs, folder) is None:
+            if a.specs and handoff._bc_rel(sb, a.specs, folder) is None:
                 raise NotRun("usage: --folder= lies outside SPECS_PATH")
         if a.recorded_branch is not None and not branch_key(a.recorded_branch, [])["plugin_branch"]:
             raise NotRun("usage: --recorded-branch takes a plugin branch inside specs-repo-git §3.2's safe class")
@@ -7502,7 +7503,7 @@ def handoff_cli(a):
             raise NotRun("usage: --not-offered takes one printable line of at most 200 characters, no space at either "
                          "end")
         try:  # a file the call names that cannot be read is the call built wrong, never a by-hand handoff
-            declared = _declared(a.path, a.paths_from)
+            declared = _declared(a.path, a.paths_from, root=a.specs)
             inputs = _declared([], [a.inputs_from]) if a.inputs_from else []
         except NotRun as e:
             raise NotRun("usage: handoff %s: a --paths-from or --inputs-from file cannot be read (%s); write it "
@@ -7925,9 +7926,9 @@ def dispatch(a):
     if a.cmd == "snapshot":
         return snapshot(a.specs)
     if a.cmd == "handoff-stage":
-        return handoff_stage(a.specs, _declared(a.path, a.paths_from))
+        return handoff_stage(a.specs, _declared(a.path, a.paths_from, root=a.specs))
     if a.cmd == "handoff-commit":
-        return handoff_commit(a.specs, _declared(a.path, a.paths_from), a.message_file)
+        return handoff_commit(a.specs, _declared(a.path, a.paths_from, root=a.specs), a.message_file)
     if a.cmd == "handoff-diff":
         return handoff_diff(a.specs, _declared(a.path, a.paths_from), a.base, a.fork)
     if a.cmd == "ignored":

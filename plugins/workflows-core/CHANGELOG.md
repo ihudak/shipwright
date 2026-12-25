@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.174.1] — 2026-12-25
+## [1.175.2] — 2026-12-25
 
 **What you saved in the very moment a run wrote or removed the same file could be lost, without a word.** Nothing has to be done but to update the plugin and restart Claude Code; there is nothing to look for or to repair. On its own; nothing breaks where one side lags. None of it has been run live.
 
@@ -23,6 +23,32 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **A session file or a docs profile whose recorded address is rid of a password** keeps a line you add meanwhile. So does a file that is put back as it was.
 - **What you stage right after a run's commit stays staged.** A commit hook of your repository can change what a commit carries, and a run then brings git's index into step with it. A file of that commit which you had just added with `git add` was unstaged by this, also where no hook had run; the file itself kept what you wrote. This is so for session files and for a document that is handed off. One case is left: where the hook changed that very file and you, in the few hundredths of a second after the commit, stage it and save it again, stage a part of it, or take it out of the index, that is undone. It no longer ends with git's error, after the commit, where the hook put a file in a folder's place, or where a `git add` of yours is still running: it waits for that, three seconds at most. If git is still busy after that, `git status` can show a file that your hook added as removed: `git restore --staged <file>` puts that right.
 - `specs-git.py`'s calls that write follow-ups and move a waiting cost file, which no command uses yet, work the same way.
+
+## [1.175.1] — 2026-12-25
+
+**On a Mac, a run no longer overlooks a version that waits on a branch where the folder's name has an accented letter.** Everybody else will see no difference. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, on a Mac too; no whole command was run.
+
+### Fixed
+
+- **A folder such as `PRD-Z-3-auslösung` is found in either spelling of its `ö`.** That letter can be one character or two, `o` and its dots. On a Mac, git keeps the one, while the folder on disk can have the other. The look for a newer version of a document that waits on a branch then found nothing and said nothing, and so did the one for a folder's first PRD, ARD or specification. A correction you typed could go to the copy in front of you while another branch held the open one.
+- Two tests that failed on a Mac since 1.169.0 and 1.172.0 pass, and each spelling is now tested on Linux as well.
+
+## [1.175.0] — 2026-12-25
+
+**On a Mac, a document whose name or folder holds an accent is handed off.** This is about names such as `Übersicht.png` or a folder `PRD-ACME-1-zahlungsauslösung`. The Finder can save the accent as a sign of its own, and git then knows the file by another spelling. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run on a Linux disk that takes both spellings for one file, as a Mac's does, with a git that behaves as the source code of git for macOS says; not on a Mac, and no whole command was run. On Linux such names were right already.
+
+### Fixed
+
+- **Such a document goes into the pull request.** Until now the run committed nothing and said that the deliverable was on the default branch already, which was not so. If you have seen that line on a Mac, look whether the document reached your default branch. If it did not, it still stands in your checkout, not committed.
+- **The next command finds it.** It took a document that had landed for one that is not there.
+- Where the default branch had moved on, a run on the branch of your own Epic told you to leave that branch. It now says to merge the default branch into it.
+- The last line of a run names a document that you chose not to commit, and a copy that an ignore rule hides is found.
+- A run that stops puts a session file back as it was, also where the folder that holds the repository has such a name.
+- On Python 3.9, `specs-git.py` too reads a path with a letter such as `é` rightly where the system's language setting is not UTF-8.
+
+### Known limits
+
+- Where a colleague committed such a name from Linux with the accent as a sign of its own, git on a Mac can show the file twice, and this release changes nothing there.
 
 ## [1.174.0] — 2026-12-25
 

@@ -16,6 +16,8 @@ stacked on it does; one whose conflict a person settled by hand is not. A note c
 the document. The document is followed where its folder was renamed: over the renames git sees, on the default branch or on
 the branch itself, and by its own key: to a file of its name below specifications/ whose frontmatter holds that key, whole. It
 is never followed over a copy, nor to a file under another key: that is another document, written after the same template.
+<path> is found in either spelling of an accented letter, one character or two, as this checkout's commit or the default branch
+holds it: on a Mac, git holds the one and a folder on disk can have the other.
 Local branches and origin's are read as this clone holds them, less those whose every ref a --gone names, which origin has no
 longer: nothing is fetched and no remote is asked. A local branch that was pushed, is on origin no longer and was pruned here
 is passed over: its pull request was closed.
@@ -107,6 +109,12 @@ def _fit(path):
     return len(path) <= PATH and all(_seen(p, "._@+-") and ".." not in p and (p[0] == "_" or p[0].isalnum()) for p in path.split("/"))
 
 
+def _forms(path):
+    """A path as it is given, then composed, then decomposed. git on a Mac composes a path it commits, while the folder on disk
+    keeps the spelling it was made with; elsewhere a tree can hold either. SETTINGS has git take each as it is spelled."""
+    return list(dict.fromkeys([path] + ([] if path.isascii() else [unicodedata.normalize(form, path) for form in ("NFC", "NFD")])))
+
+
 def _branch(name):
     """Whether a branch's name may be shown and put in a command."""
     return len(name) <= BRANCH and bool(SAFE_BRANCH.match(name))
@@ -157,6 +165,11 @@ class Copies:
         if self.key:
             found = {path: oid for path, oid in found.items() if path == self.path or _key(self.text(oid)) in (None, self.key)}
         return next(((found[n], n) for n in names if n in found), (None, None))
+
+    def spell(self, *revs):
+        """Takes the document's path as the first of <revs> that holds it spells it; as it was given, where none does."""
+        self.path = next((form for rev in revs for form in _forms(self.path) if self._held(rev, (form,))[0]), self.path)
+        self.names = (self.path,)
 
     def held(self, rev):
         """The document's blob on <rev>, or None."""
@@ -256,10 +269,11 @@ class Copies:
         if prefix not in PREFIXES or not rest:
             return ""
         top = self.path.partition("/")[0]
+        own_path = {part for form in _forms(self.path) for part in form.split("/")}
         folders = sorted({os.path.basename(p) for p in self.said("ls-tree", "-r", "-d", "-z", "--name-only", tip, "--", "./" + top + "/").split("\0") if p})
         for wanted in (rest, re.sub(r"-[0-9]+\Z", "", rest)):  # phase-handoff section 2.2 adds -<n> where a name is taken
             key = wanted[:-len("-folder")] if wanted.endswith("-folder") else None
-            for folder in sorted(folders, key=lambda f: f not in self.path.split("/")):
+            for folder in sorted(folders, key=lambda f: f not in own_path):
                 own = re.sub(r"\A(?:BRD|PRD|EPIC)-", "", folder)
                 if own == wanted or not own.isascii() and _fit(folder) and _load("specs_git_handoff")._bc_ascii(own, key) == wanted:
                     return folder
@@ -303,6 +317,8 @@ def look(specs, default_ref, path, gone=()):
         listed = copies.gr.run(copies.read, "for-each-ref", "--format=%(objectname) %(refname) %(upstream) %(symref)", LOCAL, ORIGIN,
                                settings=SETTINGS, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         origin = bool(copies.git("config", "--get-regexp", r"^remote\.origin\.", codes=(0, 1)))
+        copies.spell(here, tip)
+        path = copies.path
         dirty = bool(copies.gr.changes(copies.read, ":(literal)" + path)[0])
         copies.follow(here, tip)
     except (Unread, IndexError):
@@ -550,6 +566,11 @@ class _Lab:
         self("add", "-A")
         self("commit", "-q", "-m", "moved")
 
+    def held(self, name):
+        """A folder's name as git here holds it once it is committed: composed on a Mac."""
+        on = self("config", "--default", "false", "core.precomposeunicode").stdout.strip() == b"true"
+        return unicodedata.normalize("NFC", name) if on else name
+
     def look(self, path=DOC, **kw):
         return look(self.top, "origin/main", path, **kw)
 
@@ -653,7 +674,32 @@ def selftest():
             r.write(lines(l5="theirs"), there)
             r("switch", "-q", "main")
             out = r.look(there)
-            check("the folder %a of branch %s" % (name, branch), is_(out, "elsewhere", branch=branch, name=None if rest in ("orders", "a-b") else "PRD-BOOK-2-1-" + name), out)
+            check("the folder %a of branch %s" % (name, branch), is_(out, "elsewhere", branch=branch, name=None if rest in ("orders", "a-b") else r.held("PRD-BOOK-2-1-" + name)), out)
+
+        # a path spelled composed where git holds it decomposed, and the reverse: git on a Mac composes what it commits
+        for held, asked in (("NFC", "NFD"), ("NFD", "NFC")):
+            r = lab()
+            name = "PRD-BOOK-2-1-ausl\u00f6sung"
+            folder, typed = (unicodedata.normalize(form, ROOT + "/" + name) for form in (held, asked))
+            branch, doc = "prd/BOOK-2-1-auslosung", typed + "/prd.md"
+            r("config", "core.precomposeunicode", "false")  # else a Mac's git holds no decomposed name
+            r.move(folder)
+            r.push("main")
+            out = r.look(doc)
+            check("asked for as %s, nothing open" % asked, is_(out, "edit", also=[], notes=[], dirty=False), out)
+            r("switch", "-q", "-c", branch)
+            r.write(lines(l5="theirs"), folder + "/prd.md")
+            r("switch", "-q", "main")
+            out = r.look(doc)
+            check("asked for as %s, held as %s" % (asked, held), is_(out, "elsewhere", branch=branch, at=None, name=os.path.basename(folder))
+                  and "renamed" not in out["lines"][0], out)
+            out = r.follow(out)  # on the branch now
+            check("and its command leads to it", is_(out, "edit", also=[], dirty=False), out)
+            other = unicodedata.normalize(held, ROOT + "/PRD-BOOK-2-1-ausl\u00f3sung")  # its branch would have the same name, and it sorts first
+            r.write("another\n", other + "/prd.md")
+            r("switch", "-q", "main")
+            out = reach(r.top, doc, branch)
+            check("reached as %s: of two such folders its own is named" % asked, out["name"] == os.path.basename(folder), out)
 
         # two folders whose branches would have one name: the document's own is named, though the other sorts before it
         r = lab()

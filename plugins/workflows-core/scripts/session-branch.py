@@ -2959,6 +2959,30 @@ def same_folder(a, b):
         return False
 
 
+def as_git(root, paths):
+    """<paths>, which a caller, a file of its or a run's record gives, each spelled as git at <root> prints it: asked once,
+    where a path comes in, so that every later comparison with a path git printed is one of two equal texts. On macOS one
+    file can be named by an accent composed and decomposed. The Finder saves it decomposed, and git, where
+    core.precomposeUnicode is set, as its init and clone set it there, composes the names it is given and those it finds on
+    the disk, save that rev-parse and hash-object take a name as it is: <ref>:./<path> names nothing then. So git is asked,
+    by check-attr, which prints each name as it took it. Anywhere else, where the two are two files, that is the name as it
+    was given. A path the index holds as given, or one with files under it, stays, since git prints that one so; and so does
+    one that is ASCII or no path inside the repository, and each one where git cannot be asked."""
+    asked = [p for p in dict.fromkeys(paths) if root and not p.isascii() and ordinary(posixpath.normpath(p))]
+    spelled = {}
+    try:
+        for i in range(0, len(asked), 500):
+            batch = asked[i:i + 500]
+            said = git(root, "check-attr", "-z", "filter", "--", *batch).stdout.decode("utf-8", "surrogateescape").split("\0")[0:-1:3]
+            other = {p: q for p, q in zip(batch, said) if p != q} if len(said) == len(batch) else {}
+            held = nul_list(git(root, "ls-files", "-z", "--", *[":(literal)" + posixpath.normpath(p) for p in other],
+                                settings=("-c", "core.precomposeunicode=false"))) if other else []
+            spelled.update((p, q) for p, q in other.items() if not any((h + "/").startswith(posixpath.normpath(p) + "/") for h in held))
+    except (NotRun, OSError, ValueError):
+        pass
+    return [spelled.get(p, p) for p in paths]
+
+
 def checked_out_at(root, branch):
     """Every worktree path that holds refs/heads/<branch> checked out, as git lists it (worktree_fields), in its order. The
     checkout at <root> holds it where one of them is the same_folder as rev-parse --show-toplevel."""

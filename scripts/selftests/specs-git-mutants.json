@@ -5867,8 +5867,8 @@
     "id": "locate_path_folder",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return (ctx.path, ctx.path, True) if entry[1:2] == [\"blob\"] and entry[0] != \"120000\" else None",
-    "new": "        return (ctx.path, ctx.path, True) if entry[1:2] and entry[0] != \"120000\" else None",
+    "old": "        return (at, at, True) if entry[1:2] == [\"blob\"] and entry[0] != \"120000\" else None",
+    "new": "        return (at, at, True) if entry[1:2] and entry[0] != \"120000\" else None",
     "fails": "loc_path_folder:"
   },
   {
@@ -7619,7 +7619,7 @@
     "id": "keep_out_locate_any",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                if p == ctx.path else _keep_out(ctx, p, hidden[p]).text for p in hidden]",
+    "old": "                if p == asked else _keep_out(ctx, p, hidden[p]).text for p in hidden]",
     "new": "                if True else _keep_out(ctx, p, hidden[p]).text for p in hidden]",
     "fails": "loc_default_ignored: an ignored file"
   },
@@ -8019,7 +8019,7 @@
     "id": "links_locate_inherited",
     "group": "links",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                                        or not _inherited(ctx.host, root, ctx.ref, commit, ctx.path)):",
+    "old": "                                        or not _inherited(ctx.host, root, ctx.ref, commit, ctx.links[commit])):",
     "new": "                                        or True):",
     "fails": "links_branch: a branch that only inherited the link"
   },
@@ -9502,5 +9502,117 @@
     "old": "origin_gone=None, origin_whole=False)",
     "new": "origin_gone=None)",
     "fails": "ask_origin_record: a question that got no answer"
+  },
+  {
+    "id": "names_as_given",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return [spelled.get(p, p) for p in paths]",
+    "new": "    return list(paths)",
+    "fails": "names_stage:"
+  },
+  {
+    "id": "names_index_not_asked",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "for p, q in other.items() if not any((h + \"/\").startswith(posixpath.normpath(p) + \"/\") for h in held))",
+    "new": "for p, q in other.items())",
+    "fails": "names_held:"
+  },
+  {
+    "id": "names_composed_anywhere",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            other = {p: q for p, q in zip(batch, said) if p != q} if len(said) == len(batch) else {}",
+    "new": "            other = {p: __import__(\"unicodedata\").normalize(\"NFC\", p) for p in batch}",
+    "fails": "names_two:"
+  },
+  {
+    "id": "names_declared_twice",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return list(dict.fromkeys(sb.as_git(root, out)))",
+    "new": "    return sb.as_git(root, out)",
+    "fails": "names_stage:"
+  },
+  {
+    "id": "names_stage_root",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "return handoff_stage(a.specs, _declared(a.path, a.paths_from, root=a.specs))",
+    "new": "return handoff_stage(a.specs, _declared(a.path, a.paths_from))",
+    "fails": "names_stage:"
+  },
+  {
+    "id": "names_commit_root",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "_declared(a.path, a.paths_from, root=a.specs), a.message_file",
+    "new": "_declared(a.path, a.paths_from), a.message_file",
+    "fails": "names_commit:"
+  },
+  {
+    "id": "names_act_root",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            declared = _declared(a.path, a.paths_from, root=a.specs)",
+    "new": "            declared = _declared(a.path, a.paths_from)",
+    "fails": "names_act:"
+  },
+  {
+    "id": "names_ignored_root",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "for p in _declared(a.path, a.paths_from, root=a.specs):",
+    "new": "for p in _declared(a.path, a.paths_from):",
+    "fails": "names_ignored:"
+  },
+  {
+    "id": "names_gate_path",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    norm = sb.as_git(a.specs, [norm])[0]",
+    "new": "    pass",
+    "fails": "names_gate:"
+  },
+  {
+    "id": "names_declined_view",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "_unique(sb.as_git(specs, list(rec.get(\"declined\") or []) + list(declined)))",
+    "new": "_unique(list(rec.get(\"declined\") or []) + list(declined))",
+    "fails": "names_declined:"
+  },
+  {
+    "id": "names_folder",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "else sb.as_git(specs, [rel])[0]",
+    "new": "else rel",
+    "fails": "names_branch:"
+  },
+  {
+    "id": "names_locate_entry",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return (at, at, True) if entry[1:2]",
+    "new": "        return (ctx.path, ctx.path, True) if entry[1:2]",
+    "fails": "names_locate: a branch"
+  },
+  {
+    "id": "names_locate_hidden",
+    "group": "names",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        asked = ctx.path and sb.as_git(root, [ctx.path])[0]",
+    "new": "        asked = ctx.path",
+    "fails": "names_locate: a copy"
+  },
+  {
+    "id": "redact_undo_by_top",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    head = sb.git(folder, \"cat-file\", \"blob\", \"HEAD:./\" + name, check=False)",
+    "new": "    head = sb.git(folder, \"cat-file\", \"blob\", \"HEAD:\" + os.path.relpath(target, os.path.realpath(sb.text(sb.git(folder, \"rev-parse\", \"--show-toplevel\")))), check=False)",
+    "fails": "redact-url: --undo by another spelling"
   }
 ]
