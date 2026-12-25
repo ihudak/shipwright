@@ -45,6 +45,8 @@ Only what is on the default branch counts. Where a branch of the specs repositor
 
 **A document that is out of date comes first.** Where a specification changed after the design was made from it, say, the next command is the one that revises the design, and the one after it is named too. It is the same check every command makes before it builds, so what you accepted there counts here.
 
+**Then come open questions**, of the document the next command builds on: a specification's before `/dev-workflows:design`, a design's before `/dev-workflows:implement`. Questions left in the specification of an Epic that is already designed are counted, and hold nothing up: `/dev-workflows:implement` goes on past them, and answering them now would make the design out of date.
+
 ## Who owns an Epic
 
 The first of these that names somebody:

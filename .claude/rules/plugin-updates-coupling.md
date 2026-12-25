@@ -13,6 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
+- **`workflows-core` 1.165.1 stands alone**: a fix of `/epic-report`'s next command, which no other plugin reads.
 - **Update `product-workflows` 3.122.0 with `workflows-core` 1.165.0, on every machine that shares one specs repository**: beside an older `workflows-core`, `/epics` finds no `epic-coverage` reference and stops after its first questions, having written nothing. An older `/epics` beside a newer one goes on writing `_coverage.md` whole by its agent, and can drop the notes and relabel the rows the newer one keeps. An older `product-workflows` beside the newer `workflows-core` works as before.
 - **`workflows-core` 1.164.0 stands alone**: nothing breaks beside an older plugin of the family. `dev-workflows` 4.85.1 and `product-workflows` 3.121.1 only name its two new commands. The scripts were run, the texts not.
 - **Update `workflows-core` 1.163.0 with `product-workflows` 3.121.0**: nothing breaks where one side lags. Beside an older `workflows-core`, `/epics` still puts a decision a review finding needs to the user, its own text saying so, while `escalation-rules` leaves it out of the asking set; and a link between two requirement ids still makes an Epic unreadable to the question about a changed document. Beside an older `product-workflows`, `/epics` writes such a decision as a marker, as before.
