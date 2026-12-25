@@ -670,6 +670,7 @@ def _in_a_repository(check, tmp, folder, inv_file, out, one, two):
         subprocess.run(["git", "-C", tmp, *a], check=True, capture_output=True, env=env)
 
     git("init", "-q", "-b", "main")
+    git("config", "maintenance.auto", "false")
     git("add", "-A")
     git("commit", "-qm", "start")
     git("checkout", "-qb", "theirs")

@@ -97,6 +97,12 @@
 # regenerating: the census at the parent commit matched this file, per-file counts differ in those two files alone,
 # by exactly those six placeholders, and no other placeholder or concrete ID moved.
 #
+# 2026-12-25 (the coverage script): regenerated at -2 [ACxx], -1 [TCxx] and -1 [Uxx], from two
+# files. plugins/product-workflows/commands/epics.md no longer parses a PRD-level specification
+# itself (Phase 2.6 step 3: -2 [Uxx], -2 [ACxx], -1 [TCxx]); the reference that now says what a
+# requirement is, plugins/workflows-core/references/epic-coverage.md, names a story once (+1 [Uxx]).
+# Every concrete identifier is unmoved.
+#
 # Regenerate, preserving this header:
 #   ( grep '^#' scripts/spec-id-baseline.txt; \
 #     grep -rhoE '\[U0[0-9]+\]|\[AC0[0-9]+\]|\[TC0[0-9]+\]|\[Uxx\]|\[ACxx\]|\[TCxx\]' \
@@ -109,15 +115,15 @@
 #   grep -rhoE '\[U0[0-9]+\]|\[AC0[0-9]+\]|\[TC0[0-9]+\]|\[Uxx\]|\[ACxx\]|\[TCxx\]' \
 #     --include='*.md' --exclude='CHANGELOG.md' plugins/ CLAUDE.md .claude/rules/ docs/maintainers/ 2>/dev/null | sort | uniq -c \
 #   | diff <(grep -v '^#' scripts/spec-id-baseline.txt) -
-      5 [AC01]
-      2 [AC02]
-      2 [AC03]
-      2 [AC04]
-     41 [ACxx]
-      2 [TC01]
-      1 [TC03]
-      1 [TC07]
-     33 [TCxx]
-      6 [U01]
-      3 [U02]
-     43 [Uxx]
+   5 [AC01]
+   2 [AC02]
+   2 [AC03]
+   2 [AC04]
+  39 [ACxx]
+   2 [TC01]
+   1 [TC03]
+   1 [TC07]
+  32 [TCxx]
+   6 [U01]
+   3 [U02]
+  42 [Uxx]
