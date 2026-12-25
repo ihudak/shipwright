@@ -1413,6 +1413,7 @@ def selftest(groups=None):
                     ("a folder named .git", [b"dev-workflows-cost", b".git", b"planted"]),
                     ("a folder that HFS+ takes for .git", [b"dev-workflows-cost", ".g\u200cit".encode(), b"planted"]))):
                 r, env = mode_world("mode-paths-%d" % n)
+                r.git("config", "core.protectHFS", "true")  # as on a Mac: elsewhere git itself checks the last of them out
                 victim, good = os.path.join(os.path.dirname(r.path), "victim%d" % n), FEED + "theirs.md"
                 os.makedirs(victim)
                 rows = [([x.replace(b"%d", b"%d" % n) for x in names], b"planted\n"),
