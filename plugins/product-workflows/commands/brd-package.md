@@ -1662,7 +1662,7 @@ taken `contract` gives neither a review's date nor a quotation: in place of
 `on <date>` its line reads `in your <document>[, <its version or date>]`, the first two members of its
 `contract_source`, the second left out where it is `""`. Where no record of a drop is on file, the line
 says that they dropped it and no more. One with no id yet has no record: its date is off the heading of the pass holding its line, and its words are the
-rows that line quotes, after those, each with its own date, of every earlier line it leads back to by `was`. One that only an `- **Agreed:**` line names has no record either: its
+rows of that line and of every line it leads back to by `was`, each with its own date, in the order of the dates. One that only an `- **Agreed:**` line names has no record either: its
 date is off the heading of the latest pass that names it, it quotes nothing, and, while the question
 about it is still held, its line reads
 `[BR#n] — not built; you confirmed this on <date>, and the question about it below is still open`.

@@ -1509,7 +1509,7 @@ drafted reason as the customer's own is the failure this flag exists to prevent.
 | an `[SR#n]` | a self-review finding disposed `escalated-to-customer` | that finding's record in `self-review-<YYYYMMDD>.md` |
 | a `[BR#n]` | a row saying what the customer wants of the requirement, section 4's `corrected` and `withdrawn` among them, or agreeing that one `standing` names is not built | the slice's inventory and its `brd-link.md` `claims:`, as landed: a requirement this slice claims |
 | a `[VD#n]` | a row rejecting a position the package takes, or accepting one that `standing` names | this slice's register: a record reading neither `superseded` nor `withdrawn`, and no torn write |
-| `missing <n>` | the n-th `missing` row of section 4, then those elsewhere, in the review's order, a row returned `unmatched` that speaks of a requirement the resolved package's prompt lists as `No id yet` among them | nothing on file; *Confirm every candidate* finds one taken in before; or a row that names, or plainly speaks of, a `[CD#n]` an earlier pass froze against a `missing` row: that record is its live record, and the first array is not asked |
+| `missing <n>` | the n-th `missing` row of section 4, then those elsewhere, in the review's order, a row returned `unmatched` that speaks of a requirement the resolved package's prompt lists as `No id yet` among them | nothing on file; *Confirm every candidate* finds one they asked for before; or a row that names, or plainly speaks of, a `[CD#n]` an earlier pass froze against a `missing` row: that record is its live record, and the first array is not asked |
 
 An escalated finding is put to the customer under its own `[SR#n]` rather than as a `[C]`, because a
 `[C]` minted for it would have skipped the tag test (`interview-tagging.md` §2). A decision whose id
@@ -1809,13 +1809,15 @@ the reader's. A typed answer naming nothing of those sets is normalised into one
 the candidate is re-asked, as above; it never becomes a `[CD#n]` on this form.
 
 **A requirement the customer calls missing takes an array of its own.** Where an earlier pass's
-`- **Frozen:**` line names a record against a `missing` row, or an earlier pass over another review recorded one
-for a human and no later line names it after `was` (below), first ask whether this row is one of
+`- **Frozen:**` line names a record against a `missing` row, or one that an earlier pass over another review recorded
+for a human still waits, as `/product-workflows:brd-package`'s *Part 6 — Review scope* reads it, first ask whether this row is one of
 those, each shown with its `statement`, where it has one, and its quoted row — save where that pass is over this same
-review and both read it in schema mode, when the place names the same row:
+review and both read it in schema mode, when the place names the same row. A row that fits one `No id yet` line of the
+package's prompt and no other, or whose line an earlier pass over this same review wrote `was` on, is not asked about
+here (below). The question:
 
 ```
-choices: ["None of these — a requirement they had not asked for before", "One of these (you'll be prompted for which)"]
+choices: ["None of these — it asks for something else", "One of these — the same requirement, or more of it (you'll be prompted for which)"]
 ```
 
 A record so named is the row's live record. Frozen by an earlier pass over this same review, it is
@@ -1833,12 +1835,7 @@ it in* is its *Confirm* wherever this phase names one. On neither array is an op
 `(Recommended)`, and the question's own text says so: whether two rows ask for one requirement, and
 whether one is to be priced first, is the operator's to judge.
 
-**A row on one an earlier pass recorded for a human** — the operator named it above, or the row speaks of one the
-package's prompt lists as `No id yet`, when the first array is not asked — is shown with the rows that pass's line
-quotes. This run's line for it adds `was missing <n> of <that review>` (*Freeze the customer decisions*), which takes
-the earlier line's place, whatever the answer. Taken in, its `statement` holds what both ask for, save what the new
-row takes back, and both rows stand in the `argumentation`, the earlier first. Where the row takes the requirement
-back, *Reject* is its answer, and the question says so.
+**A row on one an earlier pass recorded for a human** — the operator named it above; or, the first array not being asked, the row speaks of the one `No id yet` line of the package's prompt that fits it, or an earlier pass over this same review wrote `was` on its line for it — is shown with the rows of that line and of every line it leads back to by `was`, each with the date of its review, the oldest first. This run's line for it adds `was missing <n> of <that review>` (*Freeze the customer decisions*), the same as an earlier pass over this review wrote where one did, and takes the earlier line's place, whatever the answer. **So the question says that the answer settles every row shown**: *Reject* ends the wait, *Record it for a human* keeps it, and a row that only repeats the wish is no ground for *Reject*. Taken in, its `statement` holds what all of them ask for, save what a later one takes back, and all of them stand in the `argumentation`, the oldest first. Where the row takes the requirement back, *Reject* is its answer, and the question says so.
 
 **A row on a requirement already taken in**, one that names its `[CD#n]` or that the reader's `notes` ties
 to it, has that record as its live record. It takes in nothing new, so the first array is not asked and it
@@ -1936,7 +1933,7 @@ already, with its words. Nor is one offered whose target's chain — below — h
 record that a pass over another file froze after the first pass over this review: it is reported as
 *answered since by* `[CD#m]`, its own words beside that record's `statement`, so that a person sees what
 the later word leaves out, since an earlier review never replaces a later word. Nor is a `missing <n>` offered that a
-later pass over another review names after `was`: it is reported as *answered since in* that review, with the record or
+later pass over another review names after `was`, or, in free text, whose rows are the ones the line so named quotes: it is reported as *answered since in* that review, with the record or
 the fate its line gives. **A pass's list, here
 and wherever an earlier reconciliation record's list is read** — the chain starts below among them —
 **excludes every entry a later pass's `- **Adopts:**` line names as not written**, whatever either
@@ -2462,7 +2459,7 @@ every field `decision-register-format.md` §1 defines:
 | `statement` | the decision, one sentence, as confirmed — on a target that is no question, a `[BR#n]`, a `[VD#n]` or a missing requirement, what the customer wants, as *Confirm every candidate* words it; on an answer to an entry with a `- **Rejected row:**` line, it names that `[BR#n]`; on one to an entry that puts again a record for a requirement the package left out, it opens as that record's does; and on any answer that drops, puts off, corrects or extends a requirement, it names each such `[BR#n]` |
 | `options_considered` | what the package actually put in front of the customer, taken from the `[C]` question, the `[AS#n]`, or the escalated `[SR#n]` — in contract mode, which sends no package, the options the question set lists under the `[C]` question, what a package would put (`decision-register-format.md` §10) — never reconstructed from the answer, and never widened to take in an answer outside it. A `[C]` question put as yes or no, listing no options, records `["yes", "no"]`; an `[AS#n]`, which puts no options, records `["as assumed", "not as assumed"]`; an escalated `[SR#n]` records `["as the package states", "as the finding argues"]`; and a target that is no question records `["as the package states", "not as the package states"]` (`decision-register-format.md` §1) |
 | `chosen` | the customer's answer as the confirmed row maps it — an escalated `[SR#n]`'s, and one on a target that is no question, by *Confirm every candidate*'s mapping rules: one member of `options_considered`, or, where the customer answered outside them (*Confirm every candidate*), their answer quoted after the fixed marker `decision-register-format.md` §1 gives that case, in the quoting form it fixes for an answer spanning lines or carrying a `"` or a `\` — in contract mode, the option the operator named, or the passage after that marker (`decision-register-format.md` §10) |
-| `argumentation` | **the customer's own reason, quoted**, never paraphrased and never supplied; on a target that is no question, every row that gives the answer, quoted whole, a blank line between two, after the rows of an earlier record, or of the line its own names after `was`, that the `statement` keeps (*Confirm every candidate*; `decision-register-format.md` §2) — in contract mode, the passage the customer's document holds, verbatim, and nothing else (`decision-register-format.md` §10) |
+| `argumentation` | **the customer's own reason, quoted**, never paraphrased and never supplied; on a target that is no question, every row that gives the answer, quoted whole, a blank line between two, after the rows of an earlier record, or of every line its own leads back to by `was`, that the `statement` keeps (*Confirm every candidate*; `decision-register-format.md` §2) — in contract mode, the passage the customer's document holds, verbatim, and nothing else (`decision-register-format.md` §10) |
 | `evidence` | the `[CG#n]`/`[DG#n]` the question was put against, as the question set recorded them — for a `[C]` candidate, the ids on the answered question's `- **Findings:**` line in `interview/customer-questions.md` and nothing else in the entry, whose context may name other findings (`/product-workflows:brd-interview`, *Hold every `[C]`*); an entry written before 3.7.0 carries no such line, and its findings are read from its prose where it names them; for an `[AS#n]` candidate, none, since an assumption's `evidence` holds no finding id (`decision-register-format.md` §7) — an id its why-no-evidence prose mentions is never copied; for an escalated `[SR#n]`, the `[CG#n]` and `[DG#n]` ids of its `rests_on`, never a `[VD#n]` or an `[AS#n]` it names; and on a target that is no question, `[]`. `evidence: []` where what is read recorded none, never omitted (`decision-register-format.md` §1), and never `[]` because a line that was there could not be parsed. **On a record taken `applied`, `[]`**: it rests on the decision its `applied_from` names and on no finding of its own (§1), so the will-change rule below never fires on it |
 | `defects` | the `[CDF#n]` the answered position turns on, as the `[C]` question, the `[AS#n]` or the escalated `[SR#n]` recorded them; omitted when none. Never in `evidence` (§1), and **never minted here** — `${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` makes `/product-workflows:brd-interview` the log's only writer, so this phase carries an existing id forward and writes no entry |
 | `settles` | every `[DEF#n]` on the answered `[C]` question's `- **Requirement defect:**` lines in `interview/customer-questions.md`, one line each, copied from those lines and from nothing else in the entry, whose context may name other `[DEF#n]`s (`references/decision-register-format.md` §1); omitted where the entry has no such line, and on a target that is no question. **Never inferred from the review**: which question an answer answers is already fixed by the round and position it cites, and the entry is the record of what that question was raised by or carries |

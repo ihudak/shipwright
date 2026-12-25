@@ -606,7 +606,8 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   one of three — taken in as a `[CD#n]` with no `[BR#n]` of its own, recorded for a human, or rejected —
   once you have said whether an earlier review already brought it, taken in or recorded. Reject is also the answer where you will not
   build it: no package tells them so, so tell them yourself. One you had recorded, and they speak of again in a later
-  review, is shown with their first words, and your answer there settles both. An
+  review, is shown with all they said of it, and your answer settles all of it: Reject ends the wait, so it is no answer to
+  a row that only repeats the wish. An
   `unmatched` answer takes one of two — recorded for a human,
   quoting the customer, or rejected — and is never frozen on that form, save that a free-text answer
   naming what it does answer re-points it onto the options its target takes; the four-option picker carries no bulk
