@@ -19,6 +19,8 @@ project. Target-project tooling advice does not belong here (see
 
 Usage: `/feedback [<note>] [--skip-costs]`
 
+**Ending early.** Every stop of this run — a run flag's, one a shared reference's return leads to — and every answer that ends it, at Phase 1's question for the note or at Phase 2's prompt, takes `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §4's refusal tail: Phase 3's session cost (unless `--skip-costs`) and its terminal `commit-artifacts`, which prints the run's `Specs repo:` line after the stop message — with no feedback entry, and a line saying that the note was not logged. Where the user leaves Phase 2's metadata unconfirmed but does not end the run, the inferred values stand and the note is logged. A stop before the specs-repo preflight takes the same tail, skipping only the preflight. A start `python3` cannot run, or any other stop that §4 names as taking no tail, takes none.
+
 ---
 
 ## Phase 0 — Specs-repo preflight

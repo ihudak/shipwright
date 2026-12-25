@@ -120,6 +120,12 @@ def load_prices(path):
     return root
 
 
+# The model Claude Code names on a record it writes itself, in place of an answer the API did not
+# give (an error, an interrupted turn). It carries a usage block of zeros and was billed nothing, so
+# a row for it would only read as a model missing from the price table.
+SYNTHETIC_MODEL = "<synthetic>"
+
+
 def extract_usage(obj):
     """Return (model, usage) for an assistant message with usage, else (None, None)."""
     msg = obj.get("message") if isinstance(obj, dict) else None
@@ -129,6 +135,8 @@ def extract_usage(obj):
     if not isinstance(usage, dict):
         return None, None
     model = msg.get("model")
+    if model == SYNTHETIC_MODEL:
+        return None, None
     # Coerced to str deliberately: a transcript is not a schema we control, and a
     # non-string model (a number, a dict) used to reach sorted() and acc[] and
     # raise -- a hard failure in a script whose contract is that it never fails.
@@ -300,28 +308,38 @@ def load_namespace_map(path):
     return ns_map or None
 
 
-# `/compact` is Claude Code's own built-in context-compaction operation. It is a
-# well-formed envelope by every structural test command_envelope applies below --
-# and it is STILL excluded, by NAME, from cutting a window. A cost window exists
-# to attribute spend to the thing that CAUSED it; /compact does not start a new
-# unit of work, it is housekeeping Claude Code performs on the conversation that
-# is ALREADY running, mid-task and often automatic. Cutting there would not
-# attribute its own tokens to /compact -- nothing ever claims it, since it has no
-# namespace and claimable_command rejects every bare name -- it would sever the
-# window of whatever command WAS already open, stranding the rest of THAT
-# command's own spend in the remainder instead of in its rightful claim. That is
-# the very misattribution section 8.7 exists to prevent, just aimed inward at the
-# window's own command instead of outward at a sibling's.
+# The built-ins of Claude Code that never cut a window. Each is a well-formed
+# envelope by every structural test command_envelope applies below -- and is
+# STILL excluded, by NAME. A cost window exists to attribute spend to the thing
+# that CAUSED it, and none of these starts a new unit of work: `/compact` is
+# housekeeping on the conversation that is ALREADY running, mid-task and often
+# automatic; the others set or show something of the session itself -- its model,
+# its effort, its login, its plugins -- and ask the model for nothing; and
+# `/exit` with `/resume` leaves and re-enters the same conversation. Cutting
+# there would not attribute any tokens to them -- nothing ever claims one, since
+# it has no namespace and claimable_command rejects every bare name -- it would
+# sever the window of whatever command WAS already open, stranding the rest of
+# THAT command's own spend in the remainder instead of in its rightful claim: a
+# grill whose user typed /model halfway handed its second half to the next
+# command. That is the very misattribution section 8.7 exists to prevent, just
+# aimed inward at the window's own command instead of outward at a sibling's.
 #
 # This is a DECISION, not a derivation, and it does not fall out of "any
-# well-formed envelope cuts" by itself -- it is the one deliberate exception,
-# named here rather than inferred from shape. Bare-vs-namespaced is explicitly
-# NOT the test: a bare `/upgrade` built-in DOES cut (see command_envelope), and
-# for the opposite reason /compact does not -- /upgrade represents the user
-# doing something genuinely separate (a subscription action), /compact does not.
-# A held ONE-ELEMENT set, tested by membership, not parsed -- the same
-# discipline every other name test in this file uses.
-NON_CUTTING_BUILTINS = frozenset({"compact"})
+# well-formed envelope cuts" by itself -- the exceptions are named here rather
+# than inferred from shape. Bare-vs-namespaced is explicitly NOT the test: a
+# bare `/upgrade` built-in DOES cut (see command_envelope), as does every
+# built-in not named here -- one the list does not name, `/init`, `/review` or
+# what a later Claude Code adds, may put the model to work of its own, and a cut
+# too many costs a claim part of its spend, where a cut too few hands it another
+# command's.
+# A held set, tested by membership, not parsed -- the same discipline every
+# other name test in this file uses.
+NON_CUTTING_BUILTINS = frozenset({
+    "add-dir", "autocompact", "color", "compact", "config", "context", "copy",
+    "cost", "effort", "exit", "export", "fast", "help", "hooks", "login",
+    "logout", "mcp", "memory", "model", "permissions", "plugin",
+    "reload-plugins", "remote-control", "rename", "resume", "status", "theme",
+    "usage"})
 
 
 def _skill_invocation(obj, ns_map):
@@ -392,7 +410,7 @@ def command_envelope(obj, ns_map=None):
     Two disciplines survive the split intact. The marker must START the
     message content: the same `<command-name>` text appears inside quoted file
     content elsewhere in a transcript, and an unanchored search matches that
-    too. And exactly one name is excluded, by deliberate decision rather than
+    too. And a few names are excluded, by deliberate decision rather than
     by parsed shape -- see NON_CUTTING_BUILTINS."""
     if not isinstance(obj, dict):
         return None
@@ -840,7 +858,7 @@ def _st_rows():
     a `/vuln` boundary between the ceding run and the replaying one (positional
     pairing filed its spend under a PRD phase); a FOREIGN namespace over a
     shared bare name (never claimable, but now cuts too -- the section 8.7
-    defect this file exists to fix); `/compact`, the one deliberate exception
+    defect this file exists to fix); `/compact`, a deliberate exception
     that does NOT cut despite being just as well-formed an envelope as every
     other built-in (see NON_CUTTING_BUILTINS); the SAME command ceding twice (a
     cursor that does not advance pairs both claims to one boundary); SUB-SECOND
@@ -872,7 +890,7 @@ def _st_rows():
         {"type": "user", "timestamp": "2026-09-01T10:02:40.000Z",
          "message": {"role": "user", "content": "a doc quoting " + MARKER_OPEN +
                      "/dev-workflows:implement" + MARKER_CLOSE + " inline"}},
-        builtin("2026-09-01T10:02:50.000Z", "/compact"),  # the ONE deliberate non-cut
+        builtin("2026-09-01T10:02:50.000Z", "/compact"),  # a deliberate non-cut
         asst("2026-09-01T10:03:00.200Z", 300),           # still cede #1 (before edge)
         plugin_cmd("2026-09-01T10:03:00.500Z", G),       # cede #2 -- SAME name
         asst("2026-09-01T10:03:00.500Z", 100),           # exactly ON cede #1's END
@@ -1346,7 +1364,7 @@ def _selftest_body(tmp):
           "plugin of this marketplace ships that name -- but it is never "
           "marked claimable")
     check("/compact" not in names,
-          "/compact is not a boundary at all -- the one deliberate exception "
+          "/compact is not a boundary at all -- one of the deliberate exceptions "
           "to 'every well-formed envelope cuts' (NON_CUTTING_BUILTINS)")
     check(names.count("/implement") == 1,
           "a FOREIGN namespace (/superpowers:implement) is never resolved down "
@@ -1652,6 +1670,70 @@ def _selftest_body(tmp):
     check(whole.get("compactions") == 0,
           "a window with no compaction reports 0, so a caller never branches on absence")
 
+    # A command typed, stopped with Esc and typed again: two boundaries, one record. The claim
+    # says when its run ceded, and takes the last boundary of its name by then, never the run
+    # that was stopped.
+    _G = "/workflows-core:prompt-grill-me"
+    _nock = os.path.join(tmp, "no-such-checkpoint.json")
+
+    def _window(name, *rows):
+        path = os.path.join(tmp, name)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(r) + "\n" for r in rows)
+        return lambda *claims: run(*[a for c in claims for a in ("--claim", c)],
+                                   transcript=path, subagents=False, checkpoint=_nock)
+
+    def _split(out):
+        """The claims' tokens, in order, then the remainder's."""
+        return None if out is None else ([tokens(c["models"]) for c in out["claims"]],
+                                         tokens(out["models"]))
+    _typed = "/prompt-grill-me"
+    _twice = _window("typed-twice.jsonl",
+                     _st_plugin_cmd("2026-09-01T10:00:00.000Z", _G),
+                     _st_asst("2026-09-01T10:00:05.000Z", 100),          # then Esc
+                     _st_plugin_cmd("2026-09-01T10:01:00.000Z", _G),
+                     _st_asst("2026-09-01T10:01:30.000Z", 50000),        # the grill
+                     _st_plugin_cmd("2026-09-01T10:04:00.000Z", "/dev-workflows:implement"),
+                     _st_asst("2026-09-01T10:04:30.000Z", 7000))
+    got = _split(_twice(_typed + "@2026-09-01T10:01:20Z"))
+    check(got == ([50000], 7100),
+          "a claim takes the run that ceded, not the one stopped and typed again (got %r)" % (got,))
+    got = _twice(_typed + "@2026-09-01T10:01:20Z")
+    check(got is not None and got["claims"][0]["command"] == _typed and got["unmatched_claims"] == [],
+          "...and is reported by its bare name, as a claim with no moment is")
+    for stamp in ("", "@", "@yesterday", "@2026-09-01T09:00:00Z"):
+        got = _split(_twice(_typed + stamp))
+        check(got == ([100], 57000),
+              "a claim with no moment, or one no boundary precedes, takes the first (%r, got %r)" % (stamp, got))
+    got = _split(_twice(_typed + "@2026-09-01T23:00:00Z", _typed + "@2026-09-01T23:00:00Z"))
+    check(got == ([100, 50000], 7000),
+          "a moment too late takes no boundary a later claim of the name needs (got %r)" % (got,))
+
+    # The session's own controls, typed during a grill, start no work of their own and leave its
+    # segment whole; a built-in that is not one of them still cuts.
+    _controls = _window("controls.jsonl",
+                        _st_plugin_cmd("2026-09-01T10:00:00.000Z", _G),
+                        _st_asst("2026-09-01T10:00:10.000Z", 1000),
+                        *[_st_builtin("2026-09-01T10:00:%02d.000Z" % (11 + i), "/" + b)
+                          for i, b in enumerate(sorted(NON_CUTTING_BUILTINS))],
+                        _st_asst("2026-09-01T10:01:00.000Z", 50000),
+                        _st_builtin("2026-09-01T10:02:00.000Z", "/init"),
+                        _st_asst("2026-09-01T10:02:10.000Z", 300),
+                        _st_plugin_cmd("2026-09-01T10:04:00.000Z", "/dev-workflows:implement"),
+                        _st_asst("2026-09-01T10:04:30.000Z", 7000))
+    got = _split(_controls(_typed))
+    check(got == ([51000], 7300) and {"model", "effort", "context", "login", "plugin", "exit", "resume", "rename", "help", "autocompact"} <= NON_CUTTING_BUILTINS,
+          "/model, /effort, /login, /exit and their like leave a grill's segment whole, and "
+          "/init ends it (got %r)" % (got,))
+
+    # A record Claude Code writes itself where the API gave no answer was billed nothing: no row.
+    _zero = dict(_st_asst("2026-09-01T10:00:20.000Z", 0))
+    _zero["message"] = dict(_zero["message"], model="<synthetic>")
+    got = _window("synthetic.jsonl", _st_asst("2026-09-01T10:00:10.000Z", 1000), _zero)()
+    check(got is not None and [m["model"] for m in got["models"]] == ["claude-opus-5"],
+          "an API error leaves no <synthetic> row, marked as a model with no price (got %r)"
+          % ([m["model"] for m in (got or {}).get("models", [])],))
+
     # split -> ground -> ground: /brd-split's Ground now runs /prd-ground through the Skill
     # tool, once per chosen slice, after the split has emitted its own entry. Each run's
     # window must open where the one before closed (section 3), every Skill-started run
@@ -1748,8 +1830,22 @@ def selftest():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-def match_claims(claim_names, boundaries):
-    """Pair each claimed command name with the boundary it actually ran at.
+def split_claim(claim):
+    """(name, moment) of a --claim, "/name" or "/name@<ceded_at>": the moment as
+    parse_ts reads it, None where there is none or it reads as no time."""
+    name, _, stamp = claim.partition("@")
+    return name, parse_ts(stamp)
+
+
+def match_claims(claims, boundaries):
+    """Pair each claim, as split_claim reads it, with the boundary it ran at.
+
+    A claim that says when its run ceded takes the LAST boundary of its name at or
+    before that moment: a command typed, stopped and typed again leaves two
+    boundaries and one record, and the first of them is the run that was stopped.
+    It never takes a boundary a later claim of the same name needs, so a record
+    stamped too late costs no other its match. A claim that gives no moment, or
+    one no boundary of its name precedes, takes the first boundary of its name.
 
     Matching is BY NAME, scanning forward, never by position. A window routinely
     contains boundaries no claim corresponds to -- `/vuln`, `/upgrade`,
@@ -1772,15 +1868,17 @@ def match_claims(claim_names, boundaries):
     non-claimable command genuinely closes the window it interrupts."""
     matched, unmatched = [], []
     cursor = 0
-    for name in claim_names:
-        hit = None
-        for i in range(cursor, len(boundaries)):
-            if boundaries[i].get("claimable") and boundaries[i]["command"] == name:
-                hit = i
-                break
-        if hit is None:
+    for n, (name, ceded) in enumerate(claims):
+        own = [i for i in range(cursor, len(boundaries))
+               if boundaries[i].get("claimable") and boundaries[i]["command"] == name]
+        if not own:
             unmatched.append(name)
             continue
+        later = sum(1 for other, _ in claims[n + 1:] if other == name)
+        free = own[:max(1, len(own) - later)]
+        before = [i for i in free if ceded is not None
+                  and parse_ts(boundaries[i]["ts"]) <= ceded]
+        hit = before[-1] if before else own[0]
         cursor = hit + 1
         start = parse_ts(boundaries[hit]["ts"])
         end = parse_ts(boundaries[hit + 1]["ts"]) if hit + 1 < len(boundaries) else None
@@ -1831,11 +1929,12 @@ def main():
                          "caller-supplied plugin path names whichever plugin READ the "
                          "reference, not the one that ran. Point it elsewhere only to "
                          "test; where it resolves to nothing, no boundary is reported.")
-    ap.add_argument("--claim", action="append", default=[], metavar="/COMMAND",
+    ap.add_argument("--claim", action="append", default=[], metavar="/COMMAND[@CEDED_AT]",
                     help="A deferred run to carve out of this window, oldest "
                          "first (cost-emission.md section 13). Repeatable. Each "
-                         "is matched to a boundary BY NAME; the remainder stays "
-                         "with this run.")
+                         "is matched to a boundary BY NAME, the last one at or "
+                         "before CEDED_AT where that is given; the remainder "
+                         "stays with this run.")
     ap.add_argument("--advance-only", action="store_true",
                     help="Write new_checkpoint to --checkpoint and exit, pricing "
                          "nothing: the --skip-costs path (run-flags.md skip-cost). "
@@ -1915,7 +2014,7 @@ def main():
     sub_first_ts = read_subagents(args.subagents_dir, last_dt, now_dt, records, by_id=by_id,
                                   compactions=compactions)
 
-    matched, unmatched = match_claims(args.claim, boundaries)
+    matched, unmatched = match_claims([split_claim(c) for c in args.claim], boundaries)
 
     notes = []
     if args.claim and ns_map is None:

@@ -421,6 +421,11 @@ check "sr: an install with no refresh hook runs nothing"             '[ -z "$R_s
 check "sr: a registry that does not parse runs nothing"              '[ -z "$R_sr_bad" ]'
 check "sr: a relative install path runs nothing"                     '[ -z "$R_sr_relative" ]'
 check "sr: another project's entry is passed over for the user one"  '[ "$R_sr_proj" = "$work/newroot" ]'
+# A render stopped in a slow read has brought the next script by then: the hook runs before git does.
+mkdir -p "$work/gitfirst"
+printf '#!/bin/sh\n[ -e "%s/ran" ] && echo after >> "%s/order" || echo before >> "%s/order"\nexit 1\n' "$work" "$work" "$work" > "$work/gitfirst/git"; chmod +x "$work/gitfirst/git"
+rm -f "$work/ran"; idr sr_upd PATH="$work/gitfirst:$work/idbin:$work/bin:$PATH"
+check "sr: the new install's hook runs before the first git call"     '[ "$(sort -u "$work/order")" = after ]'
 
 # jq absent: a PATH holding only symlinks to the tools the script runs, jq left out. The four
 # lines below the identity line read every field with jq; the script stands a silent jq in
@@ -674,11 +679,71 @@ ARIN=$(jq -cn --arg m "$work/ran-arith" '{rate_limits: {five_hour: {used_percent
 rm -f "$work"/ran-*
 render_raw "$ARIN"
 check "arith: a reset time is never evaluated"                              '! ls "$work"/ran-* >/dev/null 2>&1'
-# The transcript's line counts are drawn as digits only: jq passes a string through.
+# The line counts are drawn as digits only: jq passes a string through.
+render_raw '{"cost":{"total_lines_added":"\u001b]0;pwn\u0007","total_lines_removed":"4\u001b[2J"}}'
+check "esc: line counts that are no number are not drawn"                   '! osc && [ -z "$ERR" ] && ! has "lines|pwn|2J"'
+
+# The lines added and removed come from the input, and the segment is left out where the input has none.
+render_raw '{"cost":{"total_lines_added":120,"total_lines_removed":30}}'
+check "in: the lines Claude added and removed are drawn from the input"     'has "\+120 -30 lines" && [ -z "$ERR" ]'
+render_raw '{"cost":{"total_lines_added":0,"total_lines_removed":2}}'
+check "in: lines removed alone are drawn"                                   'has "\+0 -2 lines"'
+render_raw '{"cost":{"total_lines_added":0,"total_lines_removed":0}}'
+check "in: no lines changed draws no such segment"                          '! has "lines" && [ -z "$ERR" ]'
+render_raw '{"cost":{"total_cost_usd":1.5}}'
+check "in: an input with no line counts draws no such segment"              'has "[$]1[.]5000" && ! has "lines" && [ -z "$ERR" ]'
+
+# A transcript grows to hundreds of megabytes and the line renders all the time, so no render reads
+# it whole: nothing that stands past its first 256 KB reaches the line, and the one program given
+# it is `head -c`. Stand-ins for each program that could read it log every call that names it.
 tfile="$work/transcript.jsonl"
-printf '{"linesAdded":"\\u001b]0;pwn\\u0007","linesRemoved":"\\u001b[2J"}\n' > "$tfile"
-render_raw "$(jq -cn --arg t "$tfile" '{transcript_path: $t}')"
-check "esc: the transcript's line counts carry no control byte"             '! osc && ! printf "%s" "$RAW" | LC_ALL=C grep -qa "${esc}\[2J"'
+ts_ago=$(python3 -c 'import datetime as d; print((d.datetime.now(d.timezone.utc) - d.timedelta(minutes=125)).strftime("%Y-%m-%dT%H:%M:%S.000Z"))')
+TIN=$(jq -cn --arg t "$tfile" '{transcript_path: $t, session_id: "tail"}')
+long_tail() { python3 -c 'import sys; sys.stdout.write(("{\"pad\":\"" + "x" * 1000 + "\"}\n") * 400)'
+  printf '{"type":"x","costUSD":7.25,"linesAdded":71,"linesRemoved":72,"timestamp":"%s"}\n' "$ts_ago"; }
+{ printf '{"type":"mode"}\n{"type":"user","timestamp":"%s"}\n' "$ts_ago"; long_tail; } > "$tfile"
+mkdir -p "$work/reads"
+for tool in jq grep head tail cat sed awk cut tr wc od dd python3 perl; do
+  p=$(command -v "$tool" 2>/dev/null); case "$p" in /*) ;; *) continue ;; esac
+  printf '#!/bin/sh\nfor a do [ "$a" = "%s" ] && echo "%s $1 $2" >> "%s/reads.log"; done\nexec "%s" "$@"\n' "$tfile" "$tool" "$work" "$p" > "$work/reads/$tool"
+  chmod +x "$work/reads/$tool"
+done
+rm -f "$work/reads.log"
+PATH="$work/reads:$PATH" render_raw "$TIN"
+check "tr: the session's start is read from the transcript's first lines"   'has "⏱️  2h5m" && [ -z "$ERR" ]'
+check "tr: nothing past its first 256 KB is drawn, no cost and no lines"    '! has "7[.]25|71|72"'
+check "tr: its first 256 KB are read, once, and nothing else of it"         '[ "$(cat "$work/reads.log")" = "head -c 262144" ]'
+{ printf '{"type":"mode"}\n'; long_tail; } > "$tfile"
+render_raw "$TIN"
+check "tr: a first time past them draws no duration"                        '! has "⏱" && [ -z "$ERR" ]'
+render_raw "$(printf '%s' "$TIN" | jq -c '.cost = {total_duration_ms: 5400500}')"
+check "tr: save the one the input holds"                                    'has "⏱️  1h30m" && [ -z "$ERR" ]'
+render_raw '{"cost":{"total_duration_ms":"a[$(id)]"}}'
+check "in: a duration that is no number is not drawn"                       '! has "⏱" && [ -z "$ERR" ]'
+
+# Under a locale with a decimal comma bash's printf refuses 12.8765 and prints 12.0000. Where this
+# system has no such locale, one is built, if localedef has its sources.
+# comma <locale>: 0 where it takes a decimal comma; bash falls back to C, silently, on one it lacks
+comma() { LC_ALL=$1 bash -c 'printf %.1f 1,5' >/dev/null 2>&1; }
+cloc=""
+for loc in $(locale -a 2>/dev/null | grep -E '^(de_DE|fr_FR|it_IT)\.'); do comma "$loc" && { cloc=$loc; break; }; done
+if [ -z "$cloc" ] && mkdir -p "$work/loc" && localedef -i de_DE -f UTF-8 "$work/loc/de_DE.utf8" >/dev/null 2>&1; then
+  export LOCPATH="$work/loc"; comma de_DE.utf8 && cloc=de_DE.utf8
+fi
+if [ -n "$cloc" ]; then
+  CIN='{"session_id":"comma","context_window":{"used_percentage":45.6,"total_input_tokens":1500},"cost":{"total_cost_usd":12.8765},"rate_limits":{"five_hour":{"used_percentage":8.6}}}'
+  for var in LC_ALL LANG LC_NUMERIC; do
+    h=$(mktemp -d "$work/home.XXXXXX")
+    OUT=$(printf '%s' "$CIN" | env -u LC_ALL -u LC_NUMERIC -u CLAUDE_CONFIG_DIR "$var=$cloc" PATH="$work/bin:$PATH" HOME="$h" bash "$SCRIPT" 2>"$h/stderr" \
+          | sed "s/${esc}\[[0-9;]*m//g"); ERR=$(cat "$h/stderr")
+    SNAP=$(sed 's/.*"cost_usd"://' "$h/.claude/dev-workflows/cost-snapshots/comma.json" 2>/dev/null); rm -rf "$h"
+    check "loc: with $var=$cloc the cost and the percentages are whole"     '[ -z "$ERR" ] && has "[$]12[.]8765" && has " 46%" && has "5h [^ ]+ 9%" && has "in:1[.]5k"'
+    check "loc: and the cost saved for the cost entry is"                   '[ "$SNAP" = "12.8765}" ]'
+  done
+else
+  echo "note no locale with a decimal comma here, and none could be built: its cases are not run"
+fi
+unset LOCPATH
 
 check "no case ran curl or security" '! ls "$work"/called-* >/dev/null 2>&1'
 
