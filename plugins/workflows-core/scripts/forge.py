@@ -79,7 +79,7 @@ def _run(argv, cap=PROBE_CAP):
     nothing it starts can prompt, and the cap ends all of it. The clone's own ssh settings hold."""
     try:
         p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
-                             env=dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="", GLAB_CHECK_UPDATE="false", NO_PROMPT="1"))
+                             env=dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="", GLAB_CHECK_UPDATE="false", GLAB_NO_PROMPT="1", NO_PROMPT="1"))
     except OSError:
         return None
     try:
@@ -240,15 +240,24 @@ def _settled(root, branch, tip):
 STATES = {"opened": "open", "locked": "open", "closed": "closed", "merged": "merged"}  # locked: while it is being merged
 
 
-def _glab(at, rest):
-    """GitLab's answer about origin's project, asked by glab, the user's own client, with the login it holds for that host;
-    None where it is not installed, holds none, or gave no JSON. It only reads. The host is given without a port, which glab
-    refuses there: a server on a port of its own is told to it once, at `glab auth login --api-host`."""
+def asked(at, rest):
+    """("answered", GitLab's answer about origin's project), asked by glab, the user's own client, with the login it holds for
+    that host; or, with None, why there is none: "capped", it is not installed or did not end in time, so that asking again
+    is no use; "no-answer", it failed, as where it holds no login there or nothing of that kind is; "malformed", no JSON. It
+    only reads. The host is given without a port, which glab refuses there: a server on a port of its own is told to it once,
+    at `glab auth login --api-host`."""
     r = _run(["glab", "api", "--hostname", at["host"], "projects/%s/%s" % (urllib.parse.quote(at["slug"], safe=""), rest)]) if shutil.which("glab") else None
+    if r is None or r.returncode:
+        return "capped" if r is None else "no-answer", None
     try:
-        return json.loads(r.stdout) if r and r.returncode == 0 else None
-    except ValueError:
-        return None
+        return "answered", json.loads(r.stdout)
+    except (ValueError, RecursionError):
+        return "malformed", None
+
+
+def _glab(at, rest):
+    """asked's answer, None where there is none."""
+    return asked(at, rest)[1]
 
 
 def _inside(x):

@@ -74,7 +74,7 @@ FORMS = [re.compile(form.replace("AT", "git -C " + _WORD).replace("WORD", _WORD)
     r"WORD",
     r"Put each back with AT reset -- <file>, which touches no file, only what is staged of that one",
     r"AT fetch --refmap= --no-prune origin '\+refs/heads/\*:refs/remotes/origin/\*' && AT remote set-head origin -a",
-    r"AT config --remove-section branch\.WORD", r"gh auth status",
+    r"AT config --remove-section branch\.WORD", r"gh auth status", r"glab auth status",
     r"git [a-z][a-z-]*(?:(?!\bgit )[^;()])*?(?: exited \d+|, which runs the filter that applies to it, could not store it)?: "
     r"(?:fatal: |error: |git exited \d|the \d+ seconds for writing )")]
 # What a command writes behind the next step of its pointer: each value next-phase-offer's table gives <merge-clause>, word for
@@ -107,8 +107,9 @@ UNANSWERED = {"no-answer": "The hosting service did not answer, so git alone was
               "malformed": "The hosting service's answer could not be read, so git alone was asked.",
               "cut": "There are 100 or more pull requests from branches of that name, forks' among them, and the newest 100 do "
                      "not settle it, so git alone was asked.",
-              "gitlab": "On GitLab git alone is asked: it shows what has reached the default branch, not whether a merge "
-                        "request is open or closed."}
+              "gitlab": "GitLab did not answer, so git alone was asked: it shows what has reached the default branch, not whether a "
+                        "merge request is open or closed. GitLab answers through glab, its own client, logged in there: glab auth "
+                        "status"}
 # What a terminal obeys rather than shows: control characters, the marks that turn or join text, and lone surrogates.
 _UNPRINTABLE = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ud800-\udfff]+")
 
@@ -159,7 +160,7 @@ def _and(names):
 
 def _name(item):
     """What the report calls <item>: its pull request's number, else its branch."""
-    return ("!%d" if item["host_answer"] == "gitlab" else "#%d") % item["pr"] if item["pr"] else item["branch"]
+    return ("!%d" if item.get("gitlab") else "#%d") % item["pr"] if item["pr"] else item["branch"]
 
 
 # ---- one item ----
@@ -230,7 +231,7 @@ def _look(item, got, gone):
     """Why the branch stays though git, or the hosting service, shows it merged, and the commits to read before it goes: an
     amended one looks no other than one that was dropped in review, and one that was taken back is no work of the sum."""
     (n, alone), default, branch = got["look"], item["default"], item["branch"]
-    host, them = item["evidence"] == "host" and not got["replaced"], "it" if n == 1 else "them"
+    host, them = item["evidence"] == "host" and not (got["replaced"] or got["refused"]), "it" if n == 1 else "them"
     why = "%d later commit%s on it, which%s nothing that %s lacks" % (
         n, *(("", " changes") if n == 1 else ("s", " together change")), default) if host else "%s, and %d commit%s here %s not on " \
         "%s %s" % ("its pull request got other commits before it merged" if got["replaced"] else

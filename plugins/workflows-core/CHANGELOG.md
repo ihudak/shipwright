@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.176.0] — 2026-12-26
+
+**On GitLab, `/workflows-core:after-merge` now asks GitLab itself what became of your merge requests**, through `glab`, GitLab's own client, as it asks GitHub through `gh`. Until now it went by git alone there, which shows what has reached the default branch and nothing else. What you need is `glab`, logged in to your host: `glab auth login --hostname <your GitLab>`. Without it nothing changes, save that the report says what would bring GitLab's word. On GitHub nothing changes. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The script was run against a public project on gitlab.com, without a login; the command itself was not run, nor the script on a self-managed GitLab.
+
+### Added
+
+- **The report says `OPEN`, `OPEN, a draft` or `closed without merging`** of a merge request, where it said that git does not show its work and listed what that could mean.
+- **A merge is recognised however long ago it was.** GitLab drops a merge request's ref 14 days after the merge, and a request that was changed in review and squashed then read as not merged. The commit itself stays on the server, and the run now asks for it by name.
+- **More branches are cleaned up**: one whose lines a later merge or a revert has touched since, and one that merged by fast-forward and has no record on this machine.
+- **The clean-up of resume pointers** is offered beside the branch of an earlier one that was closed. That branch blocked it, since git cannot tell a closed request from an open one.
+- **In session-branch mode** the report names the session branch's open merge request, as it does on GitHub.
+
+### Changed
+
+- Where `glab` gives no answer, the report's note says so, and how to look into it: `glab auth status`. It is called for that repository no more once it is not installed or does not answer in time.
+
 ## [1.175.3] — 2026-12-25
 
 **What you saved in the very moment a run wrote or removed the same file could be lost, without a word.** Nothing has to be done but to update the plugin and restart Claude Code; there is nothing to look for or to repair. On its own; nothing breaks where one side lags. None of it has been run live.
