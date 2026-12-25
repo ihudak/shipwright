@@ -1187,6 +1187,16 @@ Install the four together. Not run live: the scripts were run on scratch reposit
 - **IDEA-LINKS — a note with links.** `/product-workflows:idea` on a note that links a PDF by its whole path, a web address with a token and a share link: expect the PDF's name alone and no token. Then `/product-workflows:create-ard <EPIC>`: expect `inherits` to name its file by a path in the specs repository.
 - **What a miss looks like**: the same change asked about twice on one Epic; a requirement that changed and that nobody was told of; a refused request the customer is never told about, or told twice; a copy overwritten without a question; a folder of your machine in a pushed file. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## The report on Epics, and the recommended answers — `workflows-core` 1.164.0
+
+Not run live: the scripts were run, the report's on two real specs repositories, and no agent has followed the two command texts yet.
+
+- **EPIC-REPORT — `/workflows-core:epic-report <PRD>` on a PRD with several people's Epics**, once without a second word, once with `team`: expect each Epic once, what waits for what as `## Dependencies` says it, a design that is older than its specification named with the command that revises it, and no e-mail address.
+- **EPIC-OWNER — an `assignee:` line in the head of an `epic.md`, merged**: expect that person as the owner, and the line still there after `/product-workflows:epics <EPIC>`.
+- **ANSWERS-ON — `/workflows-core:answer-recommended`, then `/dev-workflows:design <EPIC>`** in one session: expect a line for each answer taken, the approval of the plan and *Revise this design* still asked, and in the pull request that the recommended options were taken automatically. In a second session beside it, every question is asked.
+- **ANSWERS-CLEAR — `/clear`, then `/workflows-core:answer-recommended status`**: expect OFF.
+- **What a miss looks like**: an answer in a session that never switched it on; an approval, a deletion or a merge taken by itself; an answer that replaced one you gave in person; an Epic told as ready that waits for another. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

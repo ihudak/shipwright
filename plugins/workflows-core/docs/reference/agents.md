@@ -25,7 +25,7 @@ Most live here rather than beside any one pipeline because more than one plugin 
 
 Seven of them — `docs-grounder`, `architecture-grounder`, `promotion-scout`, `adr-drafter`, `chapter-planner`, `chapter-reviewer` and `sibling-reader` — are dispatched indirectly: their calling commands run a named dispatch procedure that a shared reference defines ([References](references.md)) rather than writing a `subagent_type:` inline, but each procedure resolves to exactly the `subagent_type` above.
 
-Two of this plugin's own commands dispatch an agent of their own: `/frames` dispatches `frame-describer`, one per frame set, and `/diagnose-session` dispatches `session-analyst`, one per dimension. The other six — `/feedback`, `/prompt`, `/prompt-brainstorm`, `/prompt-grill-me`, `/statusline` and `/after-merge` — dispatch none.
+Two of this plugin's own commands dispatch an agent of their own: `/frames` dispatches `frame-describer`, one per frame set, and `/diagnose-session` dispatches `session-analyst`, one per dimension. The other eight — `/feedback`, `/prompt`, `/prompt-brainstorm`, `/prompt-grill-me`, `/statusline`, `/after-merge`, `/epic-report` and `/answer-recommended` — dispatch none.
 
 ## What every agent does with what it reads
 

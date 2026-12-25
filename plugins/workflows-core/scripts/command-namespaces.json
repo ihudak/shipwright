@@ -56,7 +56,9 @@
   ],
   "workflows-core": [
     "after-merge",
+    "answer-recommended",
     "diagnose-session",
+    "epic-report",
     "feedback",
     "frames",
     "prompt",

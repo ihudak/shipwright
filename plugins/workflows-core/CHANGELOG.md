@@ -17,6 +17,17 @@ Install with `product-workflows` 3.122.0, which needs it.
 
 - `phase-handoff` lists `_coverage.md` among the files a later run of the same command reads.
 
+## [1.164.0] — 2026-12-25
+
+**Two commands for a PRD with many Epics: one shows where each of them stands, the other lets a long run go on without you.** Update it with `dev-workflows` 4.85.1 and `product-workflows` 3.121.1, which only name them, then restart Claude Code.
+
+### Added
+
+- **`/workflows-core:epic-report <PRD-KEY> [me|team|unassigned|<name>]`** shows where every Epic of a PRD stands, whose it is, which can start now and which wait for what, with the next command for each, and the requirements that no Epic covers. A design that is older than its specification is named, and the command that revises it comes first. It reads the default branches with git, asks no hosting service and no tracker, and changes nothing. Tried on two real specs repositories, one with 59 Epics.
+- **An Epic's owner** is the person an `assignee:` line in the head of its `epic.md` names. Write it by hand and merge it. Without one, the report takes whoever wrote the Epic's documents, and says so.
+- **`/workflows-core:answer-recommended [on|off|status]`** has the session take the option marked `(Recommended)` of each question by itself. You are still asked to approve a plan, to start the next Epic, before anything is thrown away or merged, where the answer needs a text or says that you did something, and when one question comes back for the third time. It is off until you type it, and holds for that session alone. **With it, a run also commits, pushes and opens its pull request without asking**, where that is recommended. Every answer it took is listed in a file on your machine.
+- A fifth hook, `answer-recommended`, which does the answering. It does nothing in a session that did not switch it on. An earlier version of it, on the maintainer's machine, gave about 140 answers in three long runs; this version was run by its self-test, not yet in a live session.
+
 ## [1.163.0] — 2026-12-25
 
 Update it with `product-workflows` 3.121.0; nothing breaks where one of the two lags.

@@ -9,6 +9,8 @@
 | tell the plugin family it got something wrong | [`/feedback`](commands/feedback.md), [`/prompt`](commands/prompt.md) |
 | turn a correction into a redesign or a grilling | [`/prompt-brainstorm`](commands/prompt-brainstorm.md), [`/prompt-grill-me`](commands/prompt-grill-me.md) |
 | tidy up after merging a run's pull requests, and see what comes next | [`/after-merge`](commands/after-merge.md) |
+| see where every Epic of a PRD stands, whose it is, and what comes next | [`/epic-report`](commands/epic-report.md) |
+| let a long command take its recommended answers by itself | [`/answer-recommended`](commands/answer-recommended.md) |
 | find out, with evidence, why a run went wrong | [`/diagnose-session`](commands/diagnose-session.md) |
 | skip cost or feedback, or pin one model for a run | [Run flags](reference/environment.md#run-flags) |
 | see live cost and context while you work | [`/statusline`](commands/statusline.md) — **run this first** |
@@ -19,7 +21,9 @@
 ## Commands
 
 - [`/after-merge`](commands/after-merge.md) — check that the pull requests a run opened are merged, bring each repository back to its default branch, delete the merged branches, and name the next command.
+- [`/answer-recommended`](commands/answer-recommended.md) — in this session, have each question answered with its recommended option, save those that need you.
 - [`/diagnose-session`](commands/diagnose-session.md) — read a session's transcripts and report what happened in a run that went wrong, a `path:line` behind every finding.
+- [`/epic-report`](commands/epic-report.md) — show where the Epics of a PRD stand, whose they are, what can start now, and the next command for each.
 - [`/feedback`](commands/feedback.md) — log a note about the plugin itself, for the maintainer to aggregate.
 - [`/frames`](commands/frames.md) — (re)build the index every `design/<frame-set>/` of one resolved folder must carry before anything can read it.
 - [`/prompt`](commands/prompt.md) — log a correction you just made to a command's output, then apply the fix directly.
@@ -34,10 +38,10 @@
 - [Skills](reference/references.md#skills) — the nine bundled skills, `agent-file`, `forge`, `model-routing`, `opened-pr`, `origin-url`, `reference`, `sibling-epics`, `specs-git` and `weakness-classes`: what each is for, and whether it is user-invocable.
 - [Environment](reference/environment.md) — every environment variable this plugin reads, and what it configures, and the three run flags — `--skip-costs`, `--skip-feedback` and `--enforce-model` — whose defaults three of them set.
 - [Grounding sources](reference/grounding.md) — every source the family's authoring commands ground on — shipped docs, the architecture repository and the team's decision records, mounted code, design frames — what turns each on, its status line and its off switch.
-- [Hooks](reference/hooks.md) — the four session-wide hooks this plugin bundles, and why they live here rather than in a pipeline plugin.
+- [Hooks](reference/hooks.md) — the five hooks this plugin bundles, and why they live here rather than in a pipeline plugin.
 - [Session cost](reference/session-cost.md) — how a run's dollar cost is computed, attributed, and persisted.
 - [Session feedback](reference/session-feedback.md) — what `/feedback` and the three `/prompt*` commands record, and where it lands.
 
 ## Status
 
-This plugin ships 8 slash commands, 16 agents, and 48 reference files. Most of what it carries is not a command: it is the shared corpus and the agents the sibling plugins in this family — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` — read and dispatch, kept here so more than one plugin can depend on one copy. All four declare it, which is what makes it shared rather than merely reused.
+This plugin ships 10 slash commands, 16 agents, and 48 reference files. Most of what it carries is not a command: it is the shared corpus and the agents the sibling plugins in this family — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` — read and dispatch, kept here so more than one plugin can depend on one copy. All four declare it, which is what makes it shared rather than merely reused.

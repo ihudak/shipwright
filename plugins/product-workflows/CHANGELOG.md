@@ -18,6 +18,12 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - An Epic whose requirements cannot be read, such as one that lists a range, is named with the line. It counted as covering nothing, or everything, without a word. A table the script cannot read is left as it is, and the run names the line to put right.
 - The review now checks that an Epic's text delivers what its `## Covers` lists, in place of checking the table.
 
+## [3.121.1] — 2026-12-25
+
+### Changed
+
+- The [Workflow overview](docs/workflow.md) names two new commands of `workflows-core` 1.164.0: `/workflows-core:epic-report`, which shows where the Epics of a PRD stand and which command comes next, and `/workflows-core:answer-recommended`, which has a session take the recommended answers by itself.
+
 ## [3.121.0] — 2026-12-25
 
 **`/epics` asks fewer questions, and asks them where your answer still counts.** Update it with `workflows-core` 1.163.0, then restart Claude Code. The writer's comparison was tried on three real Epics; no whole run has been made with it.
