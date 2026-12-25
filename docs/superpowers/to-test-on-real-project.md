@@ -796,6 +796,13 @@ Not run. The selftest covers the scripts; what it cannot show is a session that 
 - **LOCAL-COMMITS — the command that drops local commits.** Setup: a specs repository whose default branch takes no push, your session branch there already. Commit an entry of `follow-ups.md` on your local default branch by hand, leave some other file uncommitted, and run any command. Expect the entry in the checkout throughout, and an end that names the commit and `drop-ahead`. Before you run that line, commit another session file by hand: expect it to refuse, naming the file. End one more run, then run the line: expect the commits gone from the default branch, and both entries on `session/<identity>` and in the checkout.
 - **LINKED-SESSION — a session file that is a link.** Put a link in the place of a unit's `_design-session.md` and run `/dev-workflows:design <KEY>`: expect a stop that names the link, and, in the transcript, no read of the file it leads to. Put another into the unit's `dev-workflows/cost/` and run `/dev-workflows:ready <KEY>`: expect it under *Assumptions & limitations*, and no read of it by the reviewer.
 
+## A handoff beside commits of your own — `workflows-core` 1.160.0
+
+Not run. The selftest covers the scripts; what it cannot show is whether a person reads the line above the choice and knows what to pick.
+
+- **OWN-COMMITS — the line above the handoff's choice.** Setup: a throwaway specs repository on GitHub. Commit a note of your own on `main` and do not push it. Run `/product-workflows:create-prd` on a new PRD. Expect one line above the handoff's question that names your commit and says that the branch leaves it out. Pick the first option. Expect the pull request to hold the PRD alone, and your commit to stand on your local `main` as before. Then change that same PRD in a commit on `main`, do not push it, and run `/product-workflows:update-prd`: expect the line to say that the pull request carries the commit, and why.
+- **OWN-BRANCH — the same from a branch of your own.** Expect the notice at the start to say that a handoff moves the run to a branch of its own, and the session files on that branch at the end.
+
 ## A document that is a symbolic link — `workflows-core` 1.157.0, `dev-workflows` 4.84.1
 
 Not run. The selftest covers the script's side; what it cannot show is a session that meets the stop.
@@ -1130,6 +1137,14 @@ Install the five together. No item below has been run by an agent: the scripts a
 - **SCAFFOLD-LINK — `/docs-workflows:docs-init` in a repository with a linked `.github/`.** Expect the stop, and no new branch.
 - **FRAME-LINK — one linked picture in a frame set.** `/product-workflows:prd-ground <SLICE>`: expect no finding on it, and the report to name it.
 - **What a miss looks like**: a file read or written behind a link somebody else made; an index merged without its pictures; a correction that is in no pull request, with no word on it; a clone that stands on another branch after *fetch only*; "no team decision prevents it" where one does; a folder made a second time. A miss is a defect for `docs/superpowers/to-fix.md`.
+
+## A failure told in the run's own words — `workflows-core` 1.160.1, `dev-workflows` 4.84.5, `docs-workflows` 1.66.8
+
+Install the three together. No agent has followed these texts yet. Make each on a throwaway repository, with invented values.
+
+- **FAILURE-TOLD — a pull request after a failure.** `/dev-workflows:implement` on a unit whose test prints a long message and stays red: expect the test, its exit, and the file and line in the commit message and in the pull request, no line of the message, and the whole output in the report on the screen. The same with `/docs-workflows:document` and a page with a broken link, on a site whose build is strict.
+- **READINESS-NAMES — `/dev-workflows:ready` with one repository cloned and one not.** Expect each by its name in `_readiness.md`, and each finding's file from the specs repository's top level.
+- **What a miss looks like**: a line of a tool's output, or a folder of your machine, in one of these texts. A miss is a defect for `docs/superpowers/to-fix.md`.
 
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 

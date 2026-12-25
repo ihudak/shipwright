@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.66.8] — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, with `workflows-core` 1.160.1 and `dev-workflows` 4.84.5, then restart Claude Code. Not run live.
+
+### Security
+
+- **A pull request no longer repeats what a build, a server or a linter printed.** `/document`, `/docs-init`, `/docs-brand` and `/docs-write` name what failed, its exit, and the file and line, and leave the tool's own output in the report on your screen. `/document`'s draft names no folder of your machine either. **Exposed:** whoever pushed such a run after a failed build or check. `/document` in every release, and in `dev-workflows` from 1.14.0 (27 June 2026) before it; `/docs-init` since 1.2.0 (18 September 2026); `/docs-brand` since 1.2.1 (18 September 2026); `/docs-write --batch` since 1.43.0 (17 November 2026). **What to do now:** update every plugin of the family, then check what these runs published, as `workflows-core` 1.160.1 says in its changelog.
+
+## [1.66.7] — 2026-12-25
+
+With `workflows-core` 1.160.0; nothing breaks where one side lags. Not run live.
+
+### Fixed
+
+- On a read-only mount of a specs repository with no `origin`, `main` or `master`, a branch a handoff made is not read as the default one. The run says so and asks you to switch to your default branch where the repository can be written (`backlog-run.md` §8). Beside an `origin` whose own default branch is one a handoff made, the line says to give `origin` another first.
+
 ## [1.66.6] — 2026-12-25
 
 **Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about, and the second line here needs it. Not run live.

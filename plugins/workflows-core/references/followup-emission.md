@@ -29,6 +29,8 @@ into the specs repo now, where none of that renders and all of it is noise a rea
 `<KEY>-implementation-gaps.md`, a report section — the line links it rather than summarising it. A summary
 in two places is a summary that drifts in one of them.
 
+**A tool's own words stay out.** This file is committed and pushed, so a line, and a note beneath the checklist (§3), name a failure by its step, its exit, and the file and line in the repository, in the run's own words, as `${CLAUDE_PLUGIN_ROOT}/references/feedback-emission.md` §1.2 says: never what a build, a test runner or git printed.
+
 ## 2. Where it lands
 
 **`follow-ups.md` in the folder the run resolved**, appended — or, where the caller names a

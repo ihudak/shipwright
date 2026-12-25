@@ -3031,7 +3031,7 @@ def selftest(groups=None):
         DOCDG1_OPTION = "Just write the files — I'll handle git (no command stops on this; what reads it reads your working copy)"
         # l_hand_ids: every line and option the scripted handoff's consent step and its act call print or present is a
         # PH_T template of the handoff's prefix, each one line, and consent_choices builds the four arrays from them
-        hand_ids = ["hand." + i for i in ("flags", "no-default", "gate.no-default", "no-remote.none", "no-remote.unreachable", "no-remote.fetch-failed",
+        hand_ids = ["hand." + i for i in ("flags", "no-default", "no-default.local", "own", "held", "held.notice", "hook-path", "gate.no-default", "no-remote.none", "no-remote.unreachable", "no-remote.fetch-failed",
                                           "no-remote.no-default", "no-remote.no-slug", "no-remote.not-github",
                                           "not-offered", "switch.move", "choice.go", "choice.gated-stopping",
                                           "choice.gated-fallback", "choice.advisory", "choice.unread",
@@ -5930,6 +5930,10 @@ def selftest(groups=None):
         fresh = new_repo(tmp, "e-asked-fresh")
         fresh.git("branch", "-m", "main", "work")
         fresh.git("remote", "add", "origin", bare)
+        fresh.git("switch", "-q", "-c", "prd/ACME-1-x")
+        check(asked(fresh.path)[0]["default"] is None, "e_resolve_asked: an origin with no branch, HEAD on a branch a handoff "
+              "made: not taken for the default one (%r)" % (asked(fresh.path),))
+        fresh.git("switch", "-q", "work")
         check(asked(fresh.path)[0]["default"] == "work" and asked(fresh.path, False)[0] == unknown,
               "e_resolve_asked: an origin with no branch: the one HEAD stands on, where origin said so (%r)" % (asked(fresh.path),))
         unborn = os.path.join(tmp, "e-asked-unborn")
@@ -5952,6 +5956,11 @@ def selftest(groups=None):
         check(resolve_default(loc.path, False)["default"] == "master", "e_resolve_default: then master")
         loc.git("branch", "-m", "master", "work")
         check(resolve_default(loc.path, False)["default"] == "work", "e_resolve_default: then the current branch")
+        loc.git("switch", "-q", "-c", "prd/ACME-1-x")
+        check(resolve_default(loc.path, True) == {"default": None, "default_ref": None, "remote": "none", "offline": False},
+              "e_resolve_default: no remote, HEAD on a branch a handoff made: never taken for the default one")
+        loc.git("switch", "-q", "work")
+        loc.git("branch", "-D", "prd/ACME-1-x")
 
         # e_head_branch_tag: symbolic-ref --short gives heads/<branch> where a tag has the branch's name (HEAD-BRANCH-TAG)
         loc.git("tag", "work")
@@ -10113,6 +10122,45 @@ def selftest(groups=None):
                                                                                      "dropped", "error"},
                   "l_cli_land: --retry-held prints its object (%r)" % got)
 
+        def l_no_z():
+            """A git before 2.36, whose worktree list takes no -z and exits 129 on it, as on any switch it does not know:
+            the same worktrees are read, and a change lands; any other failure of the call stays one."""
+            r = lworld("l-no-z")
+            r.git("worktree", "add", "-q", os.path.join(tmp, "l-no-z wt"), "-b", "prd/OTHER-1-x")
+            want = sb.worktree_fields(r.path)
+            real = sb.git
+
+            def old(root, *args, **kw):
+                got = real(root, *args, **dict(kw, check=kw.get("check", True) and args[-1] != "-z"))
+                if args[:2] == ("worktree", "list") and args[-1] == "-z":
+                    got.returncode, got.stdout, got.stderr = rc, b"", b"error: unknown switch `z'\n"
+                return got
+            rc = 129
+            with patched("git", old):
+                try:
+                    got = sb.worktree_fields(r.path), sb.checked_out_at(r.path, "prd/OTHER-1-x")
+                except sb.NotRun as e:
+                    got = str(e)
+            check(got == (want, [os.path.join(os.path.realpath(tmp), "l-no-z wt")]) and len(want) > 5,
+                  "l_no_z: the same list, line by line (%r)" % (got,))
+            rc = 128
+            got = None
+            with patched("git", old):
+                try:
+                    sb.worktree_fields(r.path)
+                except sb.NotRun as e:
+                    got = str(e)
+            check(got is not None and "git worktree list" in got, "l_no_z: another failure stays one (%r)" % got)
+            bin_ = os.path.join(tmp, "l-no-z-bin")
+            os.makedirs(bin_)
+            hook(os.path.join(bin_, "git"), """case " $* " in *" worktree list "*" -z "*) echo "error: unknown switch \\`z'" >&2; exit 129;; esac
+exec '%s' "$@"
+""" % shutil.which("git"))
+            r.write(FB, ENTRY % "mine")
+            got = cli("--specs", r.path, "land", "--branch", LB, "--default-ref", "origin/main", "--command", "/feedback",
+                      env=dict(r.env, PATH=bin_ + os.pathsep + os.environ.get("PATH", "")))
+            check(got.get("status") == "landed" and changed(r, main_of(r)) == [FB], "l_no_z: a change lands (%r)" % got)
+
         def l_cli_start_dirty():
             """§4 step 1 (1)'s guard by hand (specs-repo-git §4 step 1's *By hand*): land --snapshot leaves the
             overwritten snapshot paths out of the change, in the landing and the here form, and prints them as kept; an
@@ -11483,6 +11531,44 @@ def selftest(groups=None):
             check(got.get("sha7") and got.get("branch") == branch and got.get("row") == (
                 "pushed-plugin" if branch.startswith("prd/") else "not-ours"),
                 "t_default_unknown: %s: origin answers the end (%r)" % (branch, got))
+        # t_default_local: no origin, no main or master, HEAD on the branch a handoff left it on: the start and the end say
+        # to switch to the default branch, and from there the next run knows it
+        r, env = world(tmp, "t-default-local")
+        r.git("remote", "remove", "origin")
+        r.git("branch", "-m", "main", "trunk")
+        r.git("switch", "-q", "-c", "prd/ACME-1-x")
+        r.write("specifications/PRD-ACME-1-x/follow-ups.md", "- [ ] one\n")
+        got = run_start(env, "/feedback")
+        check(got.get("print") == [env_line(r.path), lines.fill("pre.default-unknown.local", {
+            "<branch>": "prd/ACME-1-x", lines.placeholder("pre.default-unknown.local", "<Switch"): 0})]
+              and got.get("default") is None and got.get("next") is None and got.get("error") is None,
+              "t_default_local: the start's line (%r)" % got)
+        got = run_end(env, "/feedback", "--started", got.get("started"))
+        check(got.get("row") == "no-default" and got.get("print") == [lines.fill("row.no-default.local", {
+            lines.placeholder("row.no-default.local", "<switch"): 0})],
+              "t_default_local: the end commits nothing and says what to do (%r)" % got)
+        r.git("switch", "-q", "trunk")
+        got = run_start(env, "/feedback")
+        check(got.get("default") == "trunk" and got.get("default_ref") == "refs/heads/trunk",
+              "t_default_local: on the default branch, the next start takes it (%r)" % got)
+        # ... and where that repository had no commit when a handoff made its first, there is none to switch to: the line gives
+        # the command that makes one
+        r.git("switch", "-q", "-C", "prd/ACME-1-x")
+        r.git("branch", "-D", "trunk")
+        r.git("branch", "session/ab")
+        got = run_start(env, "/feedback")
+        line = lines.fill("pre.default-unknown.local", {"<branch>": "prd/ACME-1-x", "<SPECS_PATH>": r.path,
+                                                        lines.placeholder("pre.default-unknown.local", "<Switch"): 1})
+        check(got.get("print") == [env_line(r.path), line], "t_default_none: the start's line (%r)" % got)
+        r.write("specifications/PRD-ACME-1-x/follow-ups.md", "- [ ] one\n- [ ] two\n")
+        got = run_end(env, "/feedback", "--started", got.get("started"))
+        check(got.get("print") == [lines.fill("row.no-default.local", {"<branch>": "prd/ACME-1-x", "<SPECS_PATH>": r.path,
+              lines.placeholder("row.no-default.local", "<switch"): 1})], "t_default_none: the end's (%r)" % got)
+        found = re.search(r"git -C '([^']+)' (branch main prd/ACME-1-x)", line)
+        r.git(*(found.group(2).split() if found else ["none"]))
+        got = run_start(env, "/feedback")
+        check(found and found.group(1) == r.path and got.get("default") == "main",
+              "t_default_none: its command, run, makes the branch the next start takes (%r)" % got)
         r, env = one_branch("t-default-unknown-g1", "prd/B-2-y")
         r.write("notes.txt", "mine\n")
         got = run_start(env, "/feedback")
@@ -18459,6 +18545,27 @@ def selftest(groups=None):
                 "branch, and set-head", stop_ok(rom(env, "--prefix", "spec"), "G", lines.fill(PT["rom.finding.g.unknown"], v),
                                                 [C("rom.stop.g.fetch-all"), C("rom.stop.g.set-head"),
                                                  S("rom.stop.g.set-head.say")], v))
+            r2, env2 = world(tmp, "rs-g-local")
+            r2.git("remote", "remove", "origin")
+            r2.git("branch", "-m", "main", "trunk")
+            r2.git("switch", "-q", "-c", "spec/ACME-1-x")
+            r2.write(PRD, "---\nkind: prd\nkey: ACME-1\n---\n\nnot merged\n")
+            r2.commit_all("ACME-1 a change nobody merged")
+            which = lines.placeholder("rom.stop.g.switch.say", "<switch")
+            v2 = V(r2, **{"<default>": "your default branch", "<branch>": "spec/ACME-1-x", which: 0})
+            say("rom_stop_g_local: no origin, HEAD on the branch a handoff left it on: its document passes for no landed one, "
+                "and the stop says to switch to the default branch",
+                stop_ok(rom(env2, "--prefix", "ard"), "G", lines.fill(PT["rom.finding.g.unknown"], v2),
+                        [S("rom.stop.g.switch.say")], v2))
+            r2.git("switch", "-q", "trunk")
+            got = rom(env2, "--prefix", "ard")
+            say("rom_stop_g_local: switched there, the gate reads the default branch's copy", (got.get("row") == "A", repr(got)))
+            r2.git("switch", "-q", "spec/ACME-1-x")
+            r2.git("branch", "-D", "trunk")
+            v2[which] = 1
+            say("rom_stop_g_local: with no other branch here, the command that makes main",
+                stop_ok(rom(env2, "--prefix", "ard"), "G", lines.fill(PT["rom.finding.g.unknown"], v2),
+                        [S("rom.stop.g.switch.say"), C("rom.stop.g.make-main")], v2))
             Repo(r.bare).git("symbolic-ref", "HEAD", "refs/heads/work")
             got = [shell(c, env)["_rc"] for c in rom(env, "--prefix", "spec").get("remedy") or []]
             say("rom_stop_g_unknown: its two commands, run, record the branch, and the gate reads it",
@@ -25836,6 +25943,127 @@ def selftest(groups=None):
 
         case("hprep_class", classes)
 
+        # hprep_own_*: PH §4.3's notice on commits of the user's own, after the others: named where the first option would cut
+        # a branch from the default branch, or from one of the user's, that holds some
+        def own():
+            OWNLINE = block("on the commits §2.2 names for it:")
+            MINE = "notes/mine.md"
+            NOTGH_URL = "git@example.com:acme/specs.git"
+
+            def alt(text, opening, k):
+                """<text> with the alternation that opens with <opening> replaced by its <k>th alternative."""
+                i = text.index(opening)
+                depth, parts, at = 0, [], i + 1
+                for n in range(i, len(text)):
+                    depth += {"<": 1, ">": -1}.get(text[n], 0)
+                    if depth == 0:
+                        parts.append(text[at:n])
+                        return text[:i] + parts[k] + text[n + 1:]
+                    if depth == 1 and text.startswith(" | ", n):
+                        parts.append(text[at:n])
+                        at = n + 3
+
+            named = alt(OWNLINE, "<Your", 0)
+            FIRST = alt(alt(named, "<cuts this run", 0), "<it changed", 0)
+            UNREAD = alt(alt(alt(OWNLINE, "<Your", 1), "<cuts this run", 0), "<it changed", 1)
+            SECOND = re.sub(r"\[, and with them .*?\]", "", alt(named, "<cuts this run", 1))
+            BESIDE = alt(named, "<cuts this run", 1).replace("[, and", ", and").replace("<branch>]", "<branch>").replace("<n>", "1")
+            HELD = alt(block("and that branch holds commits `origin` lacks"), "<This", 0)
+
+            def mine(r, path=MINE, subject="a note of my own"):
+                r.write(path, "%s\n" % subject)
+                r.commit_all(subject)
+
+            def draft(r):
+                r.git("switch", "-q", "-c", "my-draft")
+                mine(r)
+
+            def want(text, r, branch, **more):
+                text = text.replace("<commits>", r.git("log", "--oneline", "-1")).replace("<branch>", branch).replace(
+                    "<default-ref>", "origin/main")
+                for k, v in more.items():
+                    text = text.replace("<%s>" % k, v)
+                return text
+
+            here = "--path=" + D + "/prd.md"
+            for name, setup, at in (("main", mine, "main"), ("branch", draft, "my-draft")):
+                r, env, s = hp_world("own-" + name, GITHUB, setup=setup)
+                say("hprep_own_left_out: a commit of the user's on %s that the run builds nothing on: the notice says it is left "
+                    "out where it can be" % at, consent_ok(prep(env, s, here), "gated-stopping", [want(SECOND, r, at)]))
+                say("hprep_own_left_out: ... and with no path handed over",
+                    consent_ok(prep(env, s), "gated-stopping", [want(SECOND, r, at)]))
+                mine(r, D + "/dev-workflows/cost/one.md", "ACME-1 session files")
+                r.git("config", "color.ui", "always")
+                r.git("config", "log.decorate", "short")
+                own = r.git("log", "--format=%h %s", "--no-color", "-1", "HEAD~1")
+                say("hprep_own_beside: session files committed after it stay behind too, and the notice says so; the user's own "
+                    "log settings change nothing in it", consent_ok(prep(env, s, here), "gated-stopping", [
+                        BESIDE.replace("<commits>", own).replace("<branch>", at).replace("<default-ref>", "origin/main")]))
+                r.git("reset", "-q", "--hard", "HEAD~1")
+                r.git("config", "--unset", "color.ui")
+                r.git("config", "--unset", "log.decorate")
+                say("hprep_own_carried: ... and one that changed a file the handoff declares, or the run read, goes with it",
+                    consent_ok(prep(env, s, here, "--path=" + MINE), "gated-stopping", [want(FIRST, r, at, path=MINE)]))
+            lst = os.path.join(tmp, "hp-own-inputs")
+            with open(lst, "wb") as fh:
+                fh.write(MINE.encode() + b"\0")
+            r, env, s = hp_world("own-forge", NOTGH_URL, setup=mine)
+            say("hprep_own_carried: after the forge's notice, in the one line",
+                consent_ok(prep(env, s, here, "--inputs-from=" + lst), "gated-stopping",
+                           [NOTGH + " " + want(FIRST, r, "main", path=MINE)]))
+            r, env, s = hp_world("own-unread", GITHUB, setup=mine, default_ref="origin/gone")
+            why = "origin/gone names no commit here"
+            line = (UNREAD.replace("<why>", why).replace("<why not>", "origin/gone does not resolve to a commit")
+                    .replace("<branch>", "main").replace("<default-ref>", "origin/gone"))
+            say("hprep_own_unread: nothing to compare with is said, and is no answer that there are none",
+                consent_ok(prep(env, s, here), "gated-stopping", [line]))
+            def shallow(r):
+                o = clone(r, "hp-own-shallow-mate")
+                o.write("notes/theirs.md", "theirs\n")
+                o.commit_all("a teammate's")
+                o.git("push", "-q", "origin", "main")
+                r.git("fetch", "-q", "--depth", "1", "origin", "+refs/heads/main:refs/remotes/origin/main")
+
+            r, env, s = hp_world("own-shallow", setup=shallow)
+            printed = " ".join((prep(env, s, here).get("ask") or {}).get("print") or [])
+            say("hprep_own_unread: in a shallow clone that holds no commit the two share, no commit of main's is called the user's",
+                ("Whether your main holds commits that origin/main lacks could not be read (this clone is shallow" in printed,
+                 printed))
+            quiet = (("session", dict(setup=lambda r: mine(r, D + "/dev-workflows/cost/one.md", "ACME-1 session files"))),
+                     ("reuse", dict(setup=lambda r: (r.git("branch", OWN), mine(r), r.git("switch", "-q", OWN), mine(
+                         r, D + "/notes/own.md", "the run's"), r.git("push", "-q", "origin", OWN), r.git("switch", "-q", "main")))),
+                     ("plugin", dict(setup=lambda r: (r.git("switch", "-q", "-c", "epics/B-2-y"), mine(r),
+                                                      r.git("push", "-q", "origin", "epics/B-2-y")))),
+                     ("flag", dict(setup=mine, specs_git="blocked")))
+            for name, fields in quiet:
+                r, env, s = hp_world("own-quiet-" + name, None if name == "reuse" else GITHUB, **fields)  # reuse asks origin
+                got = prep(env, s, here)
+                printed = " ".join((got.get("ask") or {}).get("print") or [])
+                say("hprep_own_quiet: %s: no notice of the user's commits" % name,
+                    (got.get("_rc") == 0 and (printed == NOSLUG if name == "reuse" else "holds commits" not in printed and (
+                        name == "flag") == bool(printed)), repr(got)))
+            r, env, s = hp_world("own-plugin", GITHUB, setup=lambda r: (r.git("switch", "-q", "-c", "epics/B-2-y"), mine(r)))
+            say("hprep_own_plugin: on another plugin branch, a commit it holds and origin's copy of it lacks is named too",
+                consent_ok(prep(env, s, here, "--path=" + MINE), "gated-stopping", [want(FIRST, r, "epics/B-2-y", path=MINE)]))
+            # a branch of the run's own that is there already: HEAD on it, or elsewhere
+            for name, on in (("here", OWN), ("away", "main")):
+                r, env, s = hp_world("held-" + name, GITHUB, setup=lambda r: (
+                    mine(r), r.git("switch", "-q", "-c", OWN), r.git("switch", "-q", on)))
+                say("hprep_held: %s: what the run's open branch holds and origin lacks goes with its push, whoever put it there" % name,
+                    consent_ok(prep(env, s, here), "gated-stopping", [HELD.replace("<branch>", OWN).replace(
+                        "<commits>", r.git("log", "--oneline", "-1", OWN))]))
+            r, env, s = hp_world("held-alone", GITHUB, setup=lambda r: (
+                r.git("switch", "-q", "-c", OWN), mine(r), r.git("switch", "-q", "main")))
+            say("hprep_held: alone: so it is where HEAD's branch holds nothing of the user's",
+                consent_ok(prep(env, s, here), "gated-stopping", [HELD.replace("<branch>", OWN).replace(
+                    "<commits>", r.git("log", "--oneline", "-1", OWN))]))
+            r, env, s = hp_world("own-usage", GITHUB)
+            got = prep(env, s, "--inputs-from=" + os.path.join(tmp, "nowhere"))
+            say("hprep_own_usage: an inputs file it cannot read is a usage error",
+                (got["_rc"] == 2 and got["_err"].startswith("specs-git: not run (usage: handoff prepare: a --paths-from"), repr(got)))
+
+        case("hprep_own", own)
+
         # hprep_no_default: no default branch known (specs-repo-git §3.2): one line above the array, no notice of the
         # probe's, and act, on the first option, refuses with nothing moved until the clone records one
         def no_default():
@@ -25862,6 +26090,18 @@ def selftest(groups=None):
             got = act()
             check(got.get("branch") == OWN and got.get("committed") is True,
                   "hact_no_default: once the clone records one, the handoff goes on (%r)" % got)
+            r, env, s = hp_world("no-default-local", drop_origin=True, setup=lambda r: (
+                r.git("branch", "-m", "main", "trunk"), r.git("switch", "-q", "-c", "prd/B-2-y")),
+                default=None, default_ref=None, remote="none")
+            say("hprep_no_default: with no origin, the line says to switch to the default branch",
+                consent_ok(prep(env, s), "gated-stopping", [re.sub(r"<(switched [^|]*?) \| .*>", r"\1", block(
+                    "or, with no `origin`, in its second form"))], remote="none"))
+            answer(env, s, 1)
+            r.git("switch", "-q", "trunk")
+            r.write(D + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n\nnew\n")
+            got = act()
+            check(got.get("branch") == OWN and got.get("committed") is True and got.get("row") == "no-remote",
+                  "hact_no_default: switched there before the choice, the handoff goes on (%r)" % got)
 
         case("hprep_no_default", no_default)
 
@@ -26634,7 +26874,7 @@ def selftest(groups=None):
         NEW = D + "/notes/update.md"  # the deliverable ha_world has the run write: in no branch, so no move meets it
         OUT_KEYS = {"row", "print", "ask", "label", "branch", "intended", "how", "substituted", "head", "moved",
                     "cut_at", "stacked", "clauses", "remote", "noted", "acted", "error", "committed", "pushed", "sha", "asked",
-                    "paths", "nothing_at", "unaccounted", "unreadable", "ignored", "next"}
+                    "paths", "hook_paths", "nothing_at", "unaccounted", "unreadable", "ignored", "next"}
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
         with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
@@ -26686,9 +26926,11 @@ def selftest(groups=None):
         GATE = {k: span("Phase handoff: NOT handed off — " + v) for k, v in (
             ("unset", "SPECS_PATH is unset"), ("not-a-repo", "<SPECS_PATH> is not"), ("blocked", "specs_git: blocked"),
             ("misrooted", "specs_git: misrooted"), ("cut", "git would not create"))}
-        SWITCH_REFUSED = row("Switch refused (§2.2 rule 3)")
-        STACKED = re.search(r"^\| Stacked on another phase's branch \| append `(.+?)` \(§2\.2", ph, re.M)
+        SWITCH_ROW = row("Switch refused (§2.2 rule 3)")
+        SWITCH_REFUSED = alt(SWITCH_ROW, "<Merge", 0)
+        STACKED = re.search(r"^\| Stacked on another branch \| append `(.+?)` \(§2\.2", ph, re.M)
         STACKED = STACKED.group(1).replace("\\|", "|") if STACKED else "<no Stacked row in PH>"
+        STACKED = STACKED.replace("[: <commits>]", "")  # hact_own_named has the form with it
         COPY = span("<path> is untracked here and holds <default>'s own copy")
         MORE = "…and <n> more" if "`…and <n> more`" in ph else "<no …and <n> more in PH>"
         MOVING = None
@@ -26705,14 +26947,16 @@ def selftest(groups=None):
             m = re.search(r"^\| %s \| append `(.+?)`" % re.escape(case_name), ph, re.M)
             return m.group(1).replace("\\|", "|") if m else "<no %s clause in PH>" % case_name
 
+        HOOKED = span("<path> — added by a commit hook")
         NOTHING = row("Nothing to commit")
         COMMIT_FAILED = row("Commit failed")
-        PUSH_FAILED = row("Push failed")
+        PUSH_APART, PUSH_FAILED = (alt(row("Push failed"), "<Origin's", k) for k in (0, 1))
         PUSH_REFUSED = row("Push refused for access (§2.5)")
         NO_REMOTE = row("No remote")
         UNREACHABLE = row("Origin unreachable (§2.5)")
         SUBST = clause_row("Branch name substituted")
         UNFETCHED = clause_row("Reused unfetched")
+        HELD = clause_row("Commits of a reused branch (§2.2)")
         IGNORED = clause_row("Ignored declaration (§2.3 step 4)")
         UNACC = clause_row("Declaration unaccounted for")
 
@@ -27021,7 +27265,8 @@ exec '%s' "$@"
             r, env, s = ha_world("rule3-local", setup=lambda r: at_branch(r, OWN, {D + "/notes/own.md": "open\n"}))
             got = act(env, s)
             say("hact_rule3_reuse_local: the run's own unmerged branch, local only: rule 3 switches to it",
-                (moved(got, OWN, "reuse") and head(r) == OWN and recorded(env, OWN, "reuse"), repr(got)))
+                (moved(got, OWN, "reuse", clauses=[alt(HELD, "<this branch", 0).replace("<commits>", r.git(
+                    "log", "--oneline", "-1", OWN + "~1"))]) and head(r) == OWN and recorded(env, OWN, "reuse"), repr(got)))
             r, env, s = ha_world("rule3-remote", setup=lambda r: elsewhere(r, OWN, {D + "/notes/own.md": "open\n"}),
                                  remote="none")  # no push: so no push -u writes the upstream checked here
             got = act(env, s)
@@ -27223,6 +27468,112 @@ exec '%s' "$@"
 
         case("hact_cut_refused", cut_refused)
 
+        # hact_own_*: *Where a new branch is cut*, from the default branch and from a branch of the user's: commits of
+        # their own that origin's default branch lacks stay out of the branch where they can, and are named where not
+        def own_commits():
+            MINE = "notes/mine.md"
+            LOG = "specifications/PRD-ACME-1-x/dev-workflows/cost/one.md"
+            STACKED_OWN = STACKED.replace(" — <it changed", ": <commits> — <it changed")
+            read = os.path.join(tmp, "ha-own-inputs")
+            with open(read, "wb") as fh:
+                fh.write(MINE.encode() + b"\0")
+
+            def mine(r, path=MINE, body="mine\n", subject="a note of my own"):
+                r.write(path, body)
+                r.commit_all(subject)
+
+            def oneline(r, *commits):
+                return "; ".join(r.git("log", "--oneline", "-1", c) for c in commits)
+
+            def cut_from(r, ref):
+                return r.git("rev-parse", OWN + "~1") == r.git("rev-parse", ref)
+
+            def ahead(r):
+                mine(r)
+
+            def draft(r):
+                """HEAD on the user's my-draft, one commit of theirs on it, and origin's main moved on since."""
+                r.git("switch", "-q", "-c", "my-draft")
+                mine(r)
+                r.git("switch", "-q", "main")
+                r.write("specifications/PRD-B-2-y/prd.md", "B's\n")
+                r.commit_all("main moves on")
+                r.git("push", "-q", "origin", "main")
+                r.git("switch", "-q", "my-draft")
+
+            for name, setup, at in (("main", ahead, "main"), ("branch", draft, "my-draft")):
+                r, env, s = ha_world("own-" + name, setup=setup)
+                own = r.git("rev-parse", at)
+                got = act(env, s)
+                say("hact_own_left_out: HEAD on %s, which holds a commit of the user's that changed nothing the run builds on: "
+                    "cut at origin/main, nothing of theirs on the branch or on origin, their branch as it was" % at,
+                    (moved(got, OWN, "create", "default-ref") and cut_from(r, "origin/main") and got.get("stacked") is None
+                     and on_origin(r, OWN) == r.git("rev-parse", "HEAD") and r.git("rev-parse", at) == own
+                     and not r.git("ls-tree", "-r", "--name-only", "origin/" + OWN, "--", MINE), repr(got)))
+                r, env, s = ha_world("own-read-" + name, setup=setup)
+                own = r.git("rev-parse", at)
+                got = act(env, s, "--inputs-from=" + read)
+                clause = (alt(STACKED_OWN, "<it changed", 0).replace("<HEAD's branch>", at).replace("<path>", MINE)
+                          .replace("<commits>", oneline(r, own)))
+                say("hact_own_named: the same commit changed a file the run read: cut at HEAD, the clause naming the commit "
+                    "and the file", (moved(got, OWN, "create", "head", clauses=[clause]) and cut_from(r, at)
+                                     and got.get("stacked") == {"from": at, "path": MINE}, repr(got)))
+            r, env, s = ha_world("own-refused", setup=ahead)
+            r.write(MINE, "an edit not committed\n")
+            got = act(env, s)
+            clause = (alt(STACKED_OWN, "<it changed", 1).replace("<HEAD's branch>", "main").replace("<default-ref>", "origin/main")
+                      .replace("<commits>", oneline(r, "main")).replace("<git's first line>", "error: Your local changes to the "
+                      "following files would be overwritten by checkout:"))
+            say("hact_own_refused: git refuses the cut at origin/main over an uncommitted edit: at HEAD, the commit named",
+                (moved(got, OWN, "create", "head", clauses=[clause]) and cut_from(r, "main"), repr(got)))
+            r, env, s = ha_world("own-session", setup=lambda r: mine(r, LOG, "c\n", "ACME-1 session files"))
+            got = act(env, s, "--inputs-from=" + read)
+            say("hact_own_session: main ahead by a session-file commit alone, the plugin's own: at HEAD, nothing named",
+                (moved(got, OWN, "create", "head") and cut_from(r, "main"), repr(got)))
+            r, env, s = ha_world("own-behind", setup=lambda r: (elsewhere(r, "main-next", {MINE: "theirs\n"}), r.git(
+                "update-ref", "refs/remotes/origin/main", "refs/remotes/origin/main-next")))
+            got = act(env, s)
+            say("hact_own_none: main behind origin's, holding nothing of its own: at HEAD, nothing named",
+                (moved(got, OWN, "create", "head") and cut_from(r, "main"), repr(got)))
+            r, env, s = ha_world("own-unread", setup=ahead, default_ref="origin/gone")
+            got = act(env, s)
+            clause = alt(STACKED, "<it changed", 2).replace("<HEAD's branch>", "main").replace(
+                "<why>", "origin/gone does not resolve to a commit")
+            say("hact_own_unread: no <default-ref> to compare with is never read as nothing of the user's: at HEAD, the "
+                "clause saying why", (moved(got, OWN, "create", "head", clauses=[clause]) and cut_from(r, "main"), repr(got)))
+            r, env, s = ha_world("own-reuse", setup=lambda r: (at_branch(r, OWN, {D + "/notes/own.md": "open\n"}, push=True), mine(r)))
+            got = act(env, s, "--inputs-from=" + read)
+            say("hact_own_reuse: the run's own open branch is reused: nothing of HEAD's branch goes with it, nothing named",
+                (moved(got, OWN, "reuse") and not r.git("ls-tree", "-r", "--name-only", OWN, "--", MINE), repr(got)))
+            r, env, s = ha_world("own-none", setup=lambda r: (draft(r), r.git("remote", "remove", "origin")),
+                                 remote="none", default_ref="refs/heads/main")
+            got = act(env, s)
+            say("hact_own_no_remote: no origin, HEAD on the user's branch: cut at the local main",
+                (moved(got, OWN, "create", "default-ref", row="no-remote") and cut_from(r, "main"), repr(got)))
+            r, env, s = ha_world("own-many", setup=lambda r: [mine(r, body="%d\n" % i, subject="note %d of ghp@x, y" % i)
+                                                              for i in range(11)])
+            got = act(env, s, "--inputs-from=" + read)
+            c = (got.get("clauses") or [""])[0]
+            say("hact_own_named: eleven commits: the newest eight, then …and 3 more, a comma in a subject escaped",
+                (c.count("; ") == 9 and "note 10 of" in c and "note 3 of ghp@x\\, y; " + MORE.replace("<n>", "3") + " — " in c
+                 and "note 2 of" not in c, repr(got)))
+
+            r, env, s = ha_world("own-then", setup=lambda r: (ahead(r), r.git("switch", "-q", "-c", OWN)))
+            got = act(env, s)
+            clause = alt(HELD, "<this branch", 0).replace("<commits>", oneline(r, "main"))
+            say("hact_held: a branch an earlier handoff cut on the user's commit and left there: its push names the commit",
+                (got.get("row") == "pushed" and got.get("how") == "reuse" and got.get("clauses") == [clause], repr(got)))
+            got = act(env, s)
+            say("hact_held: once origin has it, nothing is named", (got.get("clauses") == [], repr(got)))
+            r, env, s = ha_world("own-gone", setup=lambda r: at_branch(r, OWN, {MINE: "mine\n"}, push=True))
+            Repo(r.bare).git("branch", "-D", OWN)
+            clause = alt(HELD, "<this branch", 0).replace("<commits>", oneline(r, OWN))
+            got = act(env, s)
+            say("hact_held: a branch deleted on origin, whose copy still stands here: its push names what it brings back",
+                (got.get("row") == "pushed" and got.get("clauses") == [clause], repr(got)))
+
+        case("hact_own", own_commits)
+
         # hact_switch_refused, hact_switch_refused_default_copy: §4.1's Switch refused row, nothing moved
         def switch_refused():
             r, env, s = ha_world("sw-refused", setup=lambda r: at_branch(r, OWN, {DECL: prd("the branch's\n")}))
@@ -27267,6 +27618,27 @@ exec '%s' "$@"
                 "one word",
                 (shape(got) and got.get("row") == "switch-refused" and text.startswith(head_ + "(error:")
                  and text.endswith(")" + tail_) and ok and standing(r) == before, repr((got, why))))
+            wt = os.path.join(os.path.realpath(tmp), "ha-wt it's $(touch pwned) \"q\"")
+            for k, name, gone in ((1, "held", False), (2, "pruned", True)):
+                r, env, s = ha_world("sw-" + name, setup=lambda r: (
+                    at_branch(r, OWN, {D + "/notes/own.md": "open\n"}), r.git("worktree", "add", "-q", wt, OWN)))
+                if gone:
+                    shutil.rmtree(wt)
+                before = standing(r)
+                got = act(env, s)
+                line = (alt(alt(SWITCH_ROW, "<Merge", k), "<, naming", 1).replace("'<worktree>'", "'%s'" % lines.sq_path(wt))
+                        .replace("<branch>", OWN).replace("<current>", "main").replace("<SPECS_PATH>", r.path))
+                ok, _said = around(line, "<git's first line>", (got.get("print") or [""])[0])
+                say("hact_switch_refused_held: another worktree has the branch, %s: the line names it, and no pull request to "
+                    "close" % name, (ok and got.get("row") == "switch-refused" and standing(r) == before, repr((got, line))))
+                shutil.rmtree(wt, ignore_errors=True)
+            r, env, s = ha_world("sw-locked", setup=lambda r: at_branch(r, OWN, {D + "/notes/own.md": "open\n"}))
+            open(os.path.join(r.path, ".git", "index.lock"), "w").close()
+            got = act(env, s)
+            line = (alt(alt(SWITCH_ROW, "<Merge", 3), "<, naming", 1).replace("<branch>", OWN).replace("<current>", "main"))
+            ok, _said = around(line, "<git's first line>", (got.get("print") or [""])[0])
+            say("hact_switch_refused_locked: git's index.lock stands: what git says is to be put right, and no pull request "
+                "closed", (ok and got.get("row") == "switch-refused" and "index.lock" in (_said or ""), repr((got, line))))
             r, env, s = ha_world("sw-more", setup=lambda r: at_branch(
                 r, OWN, {D + "/m/%02d.md" % i: "theirs\n" for i in range(11)}))
             for i in range(11):
@@ -27311,7 +27683,7 @@ exec '%s' "$@"
                 r.write(fw, "v0\n")
                 r.commit_all("NOISSUE v0")
                 r.git("push", "-q", "origin", "main")
-                at_branch(r, OWN, {fw: "vS\n", D + "/notes/open.md": "open work\n"})
+                at_branch(r, OWN, {fw: "vS\n", D + "/notes/open.md": "open work\n"}, push=True)
                 r.write(fw, "v1\n")
 
             r, env, s = ha_world("session", setup=setup, mode="on", session_branch="session/ab")
@@ -27767,17 +28139,29 @@ exec '%s' "$@"
             theirs = on_origin(r, OWN)
             got = act(env, s)
             sha = tip(r)
-            ok, reason = around(filled(PUSH_FAILED, r, sha), "<reason>", (got.get("print") or [""])[0])
+            ok, reason = around(filled(PUSH_APART, r, sha), "<reason>", (got.get("print") or [""])[0])
             calls = logged_for(r)
             at = next((i for i, x in enumerate(calls) if " push " in " %s " % x), len(calls))
             replay = [x for i, x in enumerate(calls) for w in ("fetch", "pull", "merge", "rebase")
                       if " %s " % w in " %s " % x and (w != "fetch" or i > at)]
             say("hact_push_rejected: origin holds the branch at a commit this clone never fetched: the push rejected, "
-                "reported on PH's Push failed line naming git's rejection, never replayed -- one push, nothing fetched "
-                "after it, nothing pulled, merged or rebased",
+                "reported on PH's Push failed line naming git's rejection and the merge it needs, never replayed -- one push, "
+                "nothing fetched after it, nothing pulled, merged or rebased",
                 (moved(got, OWN, "create", "head", row="push-failed") and ok and (reason or "").startswith("! [rejected]")
                  and (got.get("print") or [])[1:] == beneath([NEW]) and on_origin(r, OWN) == theirs
                  and len([x for x in calls if " push " in " %s " % x]) == 1 and replay == [], repr((got, calls))))
+            pull = re.search(r"\(git -C (\S+) (pull [^)]*)\)", (got.get("print") or [""])[0])
+            r.git(*shlex.split(pull.group(2) if pull else "pull"))
+            r.git("push", "-q", "origin", "refs/heads/" + OWN)
+            say("hact_push_rejected: the merge the line names, run, lets the push through, both commits on it",
+                (on_origin(r, OWN) == tip(r) and all(r.git("merge-base", "--is-ancestor", c, tip(r), check=False) == ""
+                                                     for c in (theirs, sha)), repr(pull)))
+            r, env, s = ha_world("hookrefused")
+            hook(os.path.join(r.bare, "hooks", "pre-receive"), "echo 'not on a Friday' >&2\nexit 1\n")
+            got = act(env, s)
+            ok, reason = around(filled(PUSH_FAILED, r, tip(r)), "<reason>", (got.get("print") or [""])[0])
+            say("hact_push_hook: origin's hook refuses the push, its branch no further than ours: no merge is named",
+                (ok and got.get("row") == "push-failed" and (reason or "").startswith("! "), repr(got)))
             r, env, s = ha_world("pushfail")
             shutil.rmtree(r.bare)  # origin's URL unchanged, so the environment is the start's; the push fails
             got = act(env, s)
@@ -27809,7 +28193,74 @@ exec '%s' "$@"
                  and got.get("committed") is False and got.get("pushed") is False and head(r) == OWN
                  and r.git("diff", "--cached", "--name-only") == NEW and on_origin(r, OWN) is None, repr(got)))
 
+            r, env, s = ha_world("hookbidi", remote="none")
+            hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), "printf 'no \\342\\200\\256yadnom\\n' >&2\nexit 1\n")
+            got = act(env, s)
+            say("hact_commit_failed: a control that turns the text round, in a hook's words, is shown as its escape",
+                ("(no \\u202eyadnom)" in (got.get("print") or [""])[0], repr(got)))
+            r, env, s = ha_world("hookadds", remote="none")
+            hook(os.path.join(r.path, ".git", "hooks", "pre-commit"),
+                 "for i in 1 2 3 4 5 6 7 8 9; do echo x > gen-$i.md; git add gen-$i.md; done\n")
+            got = act(env, s)
+            added = ["gen-%d.md" % i for i in range(1, 10)]
+            say("hact_hook_adds: files a commit hook adds to the commit are named beneath the line, after the run's own, "
+                "marked, the first eight and how many more",
+                (got.get("paths") == [NEW] and got.get("hook_paths") == added and got.get("print") == [
+                    filled(NO_REMOTE, r, tip(r)), "  " + NEW] + ["  " + HOOKED.replace("<path>", p) for p in added[:8]]
+                 + ["  " + MORE.replace("<n>", "1")] and entry_branch(env).get("hook_paths") == added, repr(got)))
+
         case("hact_failures", failures)
+
+        # hact_in_progress: a merge, a revert or a cherry-pick of the user's stands on the run's own branch: nothing is
+        # staged, the line names it, and it can still be finished or aborted
+        def in_progress():
+            def on_own(r, start):
+                at_branch(r, OWN, {"notes/a.md": "one\n"})
+                at_branch(r, "side", {"notes/a.md": "two\n"})
+                r.git("switch", "-q", OWN)
+                r.git(*start, check=False)
+
+            for name, start, marker, abort in (
+                    ("revert", ("revert", "--no-commit", "HEAD"), "REVERT_HEAD", ("revert", "--abort")),
+                    ("cherry-pick", ("cherry-pick", "side"), "CHERRY_PICK_HEAD", ("cherry-pick", "--abort")),
+                    ("merge", ("merge", "side"), "MERGE_HEAD", ("merge", "--abort"))):
+                r, env, s = ha_world("busy-" + name, setup=lambda r: on_own(r, start))
+                was = (r.git("status", "--porcelain"), tip(r))
+                got = act(env, s)
+                line = (got.get("print") or [""])[0]
+                same = was == (r.git("status", "--porcelain"), tip(r))
+                stands = os.path.exists(os.path.join(r.path, ".git", marker))
+                os.remove(os.path.join(r.path, NEW))
+                done = subprocess.run(["git", "-C", r.path, *abort], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                say("hact_in_progress: a %s not finished: Gate failed, naming what shows it, nothing staged or committed, and "
+                    "it can still be aborted" % name,
+                    (got.get("row") == "gate-failed" and line.startswith("Phase handoff: NOT handed off — the staging could "
+                                                                         "not run (") and ".git/" + marker in line
+                     and same and stands and done.returncode == 0, repr((got, done.stderr))))
+
+            def popped(r):
+                r.write("notes/a.md", "one\n")
+                r.commit_all("a note")
+                r.git("push", "-q", "origin", "main")
+                r.write("notes/a.md", "two\n")
+                r.git("stash", "push", "-q", "-m", "mine")
+                r.write("notes/a.md", "three\n")
+                r.commit_all("another")
+                r.git("push", "-q", "origin", "main")
+                r.git("stash", "pop", "-q", check=False)
+
+            r, env, s = ha_world("busy-stash", setup=popped)
+            got = act(env, s)
+            say("hact_in_progress: a conflict a stash pop left in another file is in no way of the handoff",
+                (got.get("row") == "pushed" and got.get("paths") == [NEW] and bool(r.git("ls-files", "-u")), repr(got)))
+            r, env, s = ha_world("busy-own-file", setup=popped)
+            was = r.git("ls-files", "-u")
+            got = act(env, s, paths=(DECL, NEW, "notes/a.md"))
+            say("hact_in_progress: a conflict in a declared path stops it, the file named, and stays the user's to settle",
+                (got.get("row") == "gate-failed" and "notes/a.md holds a conflict" in (got.get("print") or [""])[0]
+                 and r.git("ls-files", "-u") == was != "" and got.get("committed") is False, repr(got)))
+
+        case("hact_in_progress", in_progress)
 
         # hact_nothing_switch_back, hact_nothing_kept, hact_nothing_at_<default, branch_unmerged, changed_after_cut,
         # behind>, hact_nothing_reused_on_origin, hact_nothing_earlier_session, hact_republish: §2.3's Nothing staged
@@ -27927,7 +28378,7 @@ exec '%s' "$@"
         # hact_reused_unfetched_clause, hact_ignored_declared [M7], hact_hostile_paths, hact_paths_from
         def clauses_and_paths():
             own = {D + "/notes/own.md": "open\n"}
-            r, env, s = ha_world("unfetched-unreach", setup=lambda r: at_branch(r, OWN, own), remote="unreachable")
+            r, env, s = ha_world("unfetched-unreach", setup=lambda r: at_branch(r, OWN, own, push=True), remote="unreachable")
             got = act(env, s)
             sha = tip(r)
             cl = alt(UNFETCHED, "< before you push it", 0).replace("<branch>", OWN).replace("<default>", "main")
@@ -27936,7 +28387,7 @@ exec '%s' "$@"
                 (moved(got, OWN, "reuse", row="unreachable", clauses=[cl])
                  and got.get("print") == [with_clauses(filled(UNREACHABLE, r, sha), [cl])] + beneath([NEW]),
                  repr(got)))
-            r, env, s = ha_world("unfetched-origin", setup=lambda r: at_branch(r, OWN, own), noted="fetch-failed")
+            r, env, s = ha_world("unfetched-origin", setup=lambda r: at_branch(r, OWN, own, push=True), noted="fetch-failed")
             got = act(env, s)
             cl = alt(UNFETCHED, "< before you push it", 1).replace("<branch>", OWN).replace("<default>", "main")
             say("hact_reused_unfetched_clause: origin answers though the fetch failed: pushed, the clause without its "
@@ -28386,8 +28837,9 @@ exec '%s' "$@"
         NOT_OPENED = row("PR not opened")
         NOT_OPENED_ND = row("PR not opened, origin holding no `<default>` (§2.1)")
         NOTHING = row("Nothing to commit")
-        STACKED = re.search(r"^\| Stacked on another phase's branch \| append `(.+?)` \(§2\.2", ph, re.M)
+        STACKED = re.search(r"^\| Stacked on another branch \| append `(.+?)` \(§2\.2", ph, re.M)
         STACKED = STACKED.group(1).replace("\\|", "|") if STACKED else "<no Stacked row in PH>"
+        STACKED = STACKED.replace("[: <commits>]", "")  # hact_own_named has the form with it
         COPY = span("<path> is untracked here and holds <default>'s own copy")
         CLOSED = span("; its pull request #<n> is <merged")
         OTHER_HEAD = span("; pull request #<n>, opened for another commit")
@@ -28839,6 +29291,17 @@ exit 3
                                                                                           logged(env2)))))
 
         case("hpr_opened", new_opened)
+
+        # hpr_hooked: a file a commit hook of the repository adds to the commit stands beneath the pull request's line
+        def new_hooked():
+            r, env, s = act_world("hooked")
+            hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), "echo x > index.md; git add index.md\n")
+            out = run_next(act(env, s), dict(env, **gh()))
+            say("hpr_hooked: it is named after the run's own paths, marked",
+                (out.get("print") == [opened(12)] + beneath([NEW]) + ["  index.md — added by a commit hook of this repository", HINT],
+                 repr(out)))
+
+        case("hpr_hooked", new_hooked)
 
         # hpr_open_exists: one open: PR already existed, no gh auth status, no create
         def open_exists():

@@ -164,7 +164,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "${SPECS_PATH-}" ha
 - `--class <class>` — the array your command's text presents (§4.3): `gated-stopping`, `gated-fallback`, `advisory` or `unread`.
 - `--prefix <prefix>` and `--folder='<folder>'` — the handoff's `prefix` and `feature_folder`; for a `kb` handoff, which has no folder, `--prefix kb` with `--keyless harvest` or `--keyless promote` (`/harvest-decisions`, `/promote-decisions`).
 - `--label='<the handoff>'` — where your command can offer more than one handoff in a run — `/brd-reconcile`'s two, and each Epic's of the *Next Epic* loops of `/design` and `/specify`, the Epic's key — the name its lines give this one, on every call of it, from its first offer on.
-- `--recorded-branch <branch>` — where your command found the effect guarding this handoff `started` and its `branch_fact` names a branch: that branch, which `prepare` checks and `handoff act` tests first.
+- `--recorded-branch <branch>` — where your command found the effect guarding this handoff `started` and its `branch_fact` names a branch: that branch, which `handoff act` tests first.
+- `--path='<path>'`, `--paths-from='<file>'` and `--inputs-from='<file>'` — as for `handoff act`, as far as your run knows them now: they decide what the question says of commits of the user's own that the branch would carry.
 - `--not-offered='<reason>'` — where your command's text names a reason to make no offer: its `print` is that line, and no other call follows.
 - `--misrooted-stdin` — as *Gates* passes it.
 
@@ -198,7 +199,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "${SPECS_PATH-}" ha
 - `--body-file='<file>'` — where `prepare`'s `forge` is `gitlab`: *`handoff pr`*'s body, written before this call.
 - `--misrooted-stdin` — as *Gates* passes it; `--ended <stamp>`, never yours to add.
 
-Its JSON: `ask`, the moving question, by *The question at the start* — on *Still in progress* nothing moves, and your end prints the handoff's line, §4.1's *Stopped before the handoff ran*; `print`; `branch`; `next`, null or the call below; `asked`, GitLab's answer; and `row`, `committed`, `pushed`, `sha`, `paths`, `clauses`, `nothing_at`, `acted` and `error`.
+Its JSON: `ask`, the moving question, by *The question at the start* — on *Still in progress* nothing moves, and your end prints the handoff's line, §4.1's *Stopped before the handoff ran*; `print`; `branch`; `next`, null or the call below; `asked`, GitLab's answer; and `row`, `committed`, `pushed`, `sha`, `paths`, `hook_paths`, `clauses`, `nothing_at`, `acted` and `error`.
 
 Once `act` returns no `ask`, set your command's branch fact, where it passes one, to a non-null `branch` (`run-folder.md`), and `command rm -f --` the message and inputs files, which an `ask`'s answer call reads. Where `act` exits 2 on a line that is neither a usage error nor one naming `no session id` or `no record of this run`, exits 128 or more, or the harness stops it at its timeout, it stopped part-way: print `Phase handoff: NOT handed off — handoff act stopped part-way (<the first line of its stderr>) — what it did stands as it left it`, `handoff act did not finish` where it printed none, labelled as the call was, and neither make it again nor undo anything. Its other exits are *Where python3 cannot run the script*'s.
 

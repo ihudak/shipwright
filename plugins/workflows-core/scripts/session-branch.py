@@ -2737,12 +2737,24 @@ def commit_tree(root, tree, parents, message, env=None):
     return text(git(root, "commit-tree", *sign, tree, *parent_args, "-F", "-", data=data, env=env))
 
 
+def worktree_fields(root):
+    """The lines git worktree list --porcelain prints for <root>'s repository, in git's order, read with -z. A git before
+    2.36, which has no -z there, exits 129 on it, as on any switch it does not know: there, and only there, the list is asked
+    for again without it and read line by line, where only a path that holds a line break reads wrong. NotRun where git
+    cannot list them."""
+    r = git(root, "worktree", "list", "--porcelain", "-z", check=False)
+    if r.returncode == 129:
+        return [x for x in git(root, "worktree", "list", "--porcelain").stdout.decode("utf-8", "surrogateescape").split("\n") if x]
+    if r.returncode != 0:
+        raise _refused(r, "git worktree list: ")
+    return nul_list(r)
+
+
 def checked_out_at(root, branch):
-    """Every worktree path that holds refs/heads/<branch> checked out, as worktree list --porcelain -z
-    prints it, in its order. The checkout at <root> holds it where the list holds
-    realpath(rev-parse --show-toplevel)."""
+    """Every worktree path that holds refs/heads/<branch> checked out, as git lists it (worktree_fields), in its order. The
+    checkout at <root> holds it where the list holds realpath(rev-parse --show-toplevel)."""
     where, want, out = None, "branch refs/heads/" + branch, []
-    for field in nul_list(git(root, "worktree", "list", "--porcelain", "-z")):
+    for field in worktree_fields(root):
         if field.startswith("worktree "):
             where = field[len("worktree "):]
         elif field == want:

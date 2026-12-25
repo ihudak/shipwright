@@ -225,6 +225,8 @@ The run looks at the branches your clone holds, and on GitHub asks `gh` whether 
 
 Before the push, the question names each of these. **You mark the pull request ready yourself**, by *Ready for review* on GitHub or *Mark as ready* on GitLab, once each is settled: an accepted finding, once whoever reviews the pull request agrees; anything else, once it is mended. No run does it for you. A smaller finding, or a check that could not run, leaves an ordinary pull request, whose text names it.
 
+**The pull request's text says which build or check failed, its exit, and the file and line.** What the tool printed stays in the report on your screen, since it can hold an address with a password in it, or a path of your machine.
+
 On another host, or where the repository has no drafts, you open the pull request from the printed text, whose first line says the same.
 
 [`/docs-write`](docs-write.md), [`/docs-verify`](docs-verify.md), [`/docs-init`](docs-init.md) and [`/docs-brand`](docs-brand.md) do the same where you accept a blocking finding over the reviewer, `/docs-write` and `/docs-verify` also where one of the linter's is left, and `/docs-init` where one of its checks still fails. Where one of these runs continues on a branch whose pull request is open already, that one becomes a draft too, also where somebody had marked it ready, and on GitHub a comment in your name says why. The question says so first, and *Skip* leaves it as it is. On another host you do that by hand.
