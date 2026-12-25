@@ -9463,6 +9463,8 @@ def group_report_next(tmp):
             (pushed, dict(alone, **neither), fix + day, "a fix that the unit's own pointer asks for comes before both"),
             (i("open"), dict(alone, **neither), conformance, "but not one that is older than the code: a run has pushed since"),
             (i("open", command="/dev-workflows:fix"), dict(alone, **neither), conformance, "that fix among them"),
+            (i("open"), dict(neither, pointers=[dict(alone["pointers"][0], at="2026-12-22T00:00:00Z", day="2026-12-22")]), fix
+             + day[:-2] + "22", "one of the code's day, with no hour, can be the later"),
             (i("open", draft=True), neither, conformance, "a draft has its checks as well"),
             (i("none", evidence="git", host_answer="no-answer"), neither, conformance + ", if it is still open", "where nobody "
              "could say that it is open, the line says so"),
@@ -9483,6 +9485,7 @@ def group_report_next(tmp):
             ([i("open")], {}, "merge #97", "each check has run: the merge"),
             ([i("open", key=None)], neither, "merge #97", "code with no key has no checks"),
             ([i("open", command="/dev-workflows:upgrade")], neither, "merge #97", "nor has an upgrade's"),
+            ([i("open", above=True, **broad)], neither, "merge #97", "nor code of a folder above the key: that is another run's"),
             ([i("none", pr=None)], neither, "delete feat/x here and on origin", "nor a branch with nothing left to merge"),
             ([i("none", host_answer="no-answer")], neither, "look at #97", "nor, until that is known, one that was closed and may "
              "have been replaced")):
@@ -9507,6 +9510,11 @@ def group_report_next(tmp):
         "merged: the other's is not lost")
     p["looked"]["checks"]["PRD-12-4 acme/api"]["conformance"] = "run"
     _same(end(p)[-1], "Next: " + then + day + dev, "which is not said where it is the merge alone")
+    p = plan(i(), pointers=[pointer(ahead="/docs-workflows:release-notes PRD-12")])
+    p["looked"]["folders"][PRD]["built"] = False
+    p["looked"]["folders"]["specifications/PRD-PRD-20-x"] = dict(p["looked"]["folders"][PRD], built=True, key="PRD-20", pointers=[])
+    _same(end(p)[-1].split("\n")[1], "Context: handing to the PM \u2192 /clear", "nor does the other's folder say who writes this one's "
+          "release notes")
     # What could not be looked at.
     unset = {"path": None, "why": "$SPECS_PATH is not set", "default": None, "ref": None}
     nowhere = dict(folder=None, unit_folder=None)
@@ -9520,7 +9528,7 @@ def group_report_next(tmp):
             (i("open"), dict(ran=None), unseen % "" + "it could not be read", "put right what the line on PRD-12-3 names%s, before you "
              "merge #97" % merging)):
         p = _worded_plan(item, **dict(dict(repo={}, ran=neither["said"]), **kw))
-        _same((end(p), ar.asked(p)), ([why, "Next: " + want], []), "no merge is named over checks nobody has looked at, and nothing is "
+        _same((end(p), ar.asked(dict(p, settled=None))), ([why, "Next: " + want], []), "no merge is named over checks nobody has looked at, and nothing is "
               "asked, since nothing goes: " + why)
     _same(end(plan(i(**broad), pointers=[pointer("PRD-12 (dev)", free)], **neither))[0].split("\n")[1],
           "  /dev-workflows:conformance PRD-12 (PE)", "a PRD built whole: the PE's")

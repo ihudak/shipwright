@@ -740,6 +740,13 @@ def _role(plan, command, key):
     return ROLES.get(command, (None, None))[1]
 
 
+def _overtaken(pointer, items):
+    """Whether each of <items>, a unit's code, was pushed after its <pointer> was written, by a run of which that one says
+    nothing. One that gives a day alone, which reads as midnight, can be of any hour of it."""
+    at = pointer["at"]
+    return bool(at) and not at.endswith("T00:00:00Z") and all(i["at"] and i["at"] > at for i in items)
+
+
 def _to_merge(plan, key, item, waiting):
     """(the step of the unit <key>, whose code <item> has still to merge, its commands). A merge that comes first loses what
     belongs before it, the scan of a unit's own change for good, so it is the step only where each check is known to have run:
@@ -774,8 +781,7 @@ def _steps(plan):
         since = lead and _ran(plan, *lead, pointer["at"])
         got["role"] = got["role"] or pointer and TITLED.get(pointer["role"]) or (
             _role(plan, to_merge[0]["command"], key) if to_merge else None)
-        work = lead and lead[1] == key and lead[0] not in (CONFORM, SCAN, COMMAND) and not since and not (
-            pointer["at"] and all(i["at"] and i["at"] > pointer["at"] for i in to_merge))
+        work = lead and lead[1] == key and lead[0] not in (CONFORM, SCAN, COMMAND) and not since and not _overtaken(pointer, to_merge)
         if to_merge and not work:
             got["text"], got["commands"] = _to_merge(plan, key, to_merge[0], waiting)
             got["step"] = got["text"]
