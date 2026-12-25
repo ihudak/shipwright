@@ -9453,18 +9453,21 @@ def group_report_next(tmp):
           + scan + "PRD-12 (Dev), from ~/api, before you merge #97", "whose conformance run traces merged work alone")
     p = plan(i(kind="specs", command="/dev-workflows:design"), pointers=[pointer()])
     p["looked"]["repos"] = {"PRD-12-3": ["api", "web"]}
-    code = "The code of PRD-12-3 is in api and web: no pull request of it is recorded here, so its checks, conformance and " \
-        "the security scan, were not looked at."
-    look = " Run /workflows-core:after-merge PRD-12-3 in that repository's checkout to look for its branches."
-    _same(end(p)[0], code + look.replace("that repository's checkout", "a checkout of each"), "no code item, and what to do")
+    code = "The code of PRD-12-3 is in api and web: no pull request of it is recorded here, as after a clean-up, so its checks, " \
+        "conformance and the security scan, were not looked at."
+    look = " Where a merged branch of it still stands in that repository's checkout, run /workflows-core:after-merge PRD-12-3 there."
+    _same(end(p)[0], code + look.replace("that repository's checkout", "a checkout of one"), "no code item: a clean-up leaves none, so "
+          "nobody is sent to look but for a branch that stands")
     p["here"] = "api"
     _same(end(p)[0], code + look.replace("that repository's checkout", "a checkout of web"), "but not in the one where this run "
           "stands and has looked for them")
     p["looked"]["repos"] = {"PRD-12-3": ["api"]}
     _same(end(p)[0], code.replace("api and web", "api"), "and nowhere, where that is the only one")
-    p["looked"]["repos"], p["here"] = {"PRD-12-3": ["api", "web"]}, None
+    p["here"] = None
+    _same(end(p)[0], code.replace("api and web", "api") + look, "but where it is another")
+    p["looked"]["repos"] = {"PRD-12-3": ["api", "web"]}
     p["key"] = None
-    _same(end(p)[0], code + look.replace("that repository's checkout", "a checkout of each"), "by the unit's key where none "
+    _same(end(p)[0], code + look.replace("that repository's checkout", "a checkout of one"), "by the unit's key where none "
           "was typed, so that another unit's record is not in the way")
     p["items"].append(i("open", kind="specs", key="PRD-12-4", pr=9))
     check(look[:30] in end(p)[0], "nor one that is still open")

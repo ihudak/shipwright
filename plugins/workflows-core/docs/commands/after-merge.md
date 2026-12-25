@@ -135,7 +135,7 @@ The last part of the report names the next command, with its role. It runs none 
 - **Work with no key** — an architecture repository's, a decision harvest, or a documentation portal's — gets the step that follows the command that made it. After `/product-workflows:init-architecture`, for one, that is setting `ARCHITECTURE_REPO_PATH`, where it is not set yet.
 - **`Context:`** says whether to `/compact`, for the same role, or to `/clear`, for another one.
 
-A unit whose code is in a repository no pull request is recorded for gets a line that says so, since its checks, conformance and the security scan, were not looked at there.
+A unit whose code is in a repository no pull request is recorded for gets a line that says so, since its checks, conformance and the security scan, were not looked at there. Every later run on a unit says it once its code was cleaned up, since that takes the record, and the run that cleaned up has named what was missing. You need to run the command in that repository's checkout only where a merged branch of the unit still stands there.
 
 With nothing newly merged, `Next:` is what comes before the merge of a unit's code, as above, or else the merge itself, or whatever an unmerged branch needs. No other step is made up. The open pointers of such a unit's folder are named, or, given a key, those of its folder.
 

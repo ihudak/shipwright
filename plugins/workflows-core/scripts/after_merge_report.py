@@ -531,11 +531,11 @@ def _check_lines(plan):
     for key, names in plan["looked"]["repos"].items():
         if names and not _code(plan, key):
             away = [name for name in names if name != plan["here"]]  # where this run has not looked for them
-            where = "a checkout of " + _and(away) if away != names else "a checkout of each" if away[1:] else \
+            where = "a checkout of " + _and(away) if away != names else "a checkout of one" if away[1:] else \
                 "that repository's checkout"
-            out.append("The code of %s is in %s: no pull request of it is recorded here, so its checks, conformance and the "
-                       "security scan, were not looked at.%s" % (key, _and(names), "" if left(key) or not away else
-                                                                 " Run %s %s in %s to look for its branches." % (COMMAND, key, where)))
+            out.append("The code of %s is in %s: no pull request of it is recorded here, as after a clean-up, so its checks, "
+                       "conformance and the security scan, were not looked at.%s" % (key, _and(names), "" if left(key) or not away
+                       else " Where a merged branch of it still stands in %s, run %s %s there." % (where, COMMAND, key)))
     return out
 
 
