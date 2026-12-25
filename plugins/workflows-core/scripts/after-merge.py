@@ -172,7 +172,8 @@ branch origin/HEAD contradicts, is skipped. settled holds {"repos": [...], "skip
   notes         what else the reader should know: a default branch created or moved though the switch was refused, a
                 record or configuration left behind, a session file's trouble, a submodule that submodule.recurse would
                 have moved, since no call here lets git write into one, and what git left of a move it broke off half way
-  branches      {"branch", "deleted", "kept", "ahead", "session", "replaced", "look", "at", "first", "held", "record"} each:
+  branches      {"branch", "deleted", "kept", "ahead", "session", "replaced", "look", "at", "first", "held", "elsewhere",
+                "record"} each:
                 kept says why the branch is still here, null where it was deleted or was not here at all; ahead counts the
                 commits that keep it: those neither the merged head nor the default branch holds, or that the default branch
                 lacks where git alone answered. It is 0 where those together change nothing that branch lacks, as after a
@@ -183,7 +184,9 @@ branch origin/HEAD contradicts, is skipped. settled holds {"repos": [...], "skip
                 that stays though ahead is 0, or that git shows merged and branch -d refused, the counts for a user who reads
                 its commits and then deletes it or not (_to_read). at is the worktree it is checked out in, held what to do
                 about that before a later run (_held_there), and first is null, or, where the item's checkout stands on it,
-                what git would remove on the way to the default branch and what to do before (_in_the_way);
+                what git would remove on the way to the default branch and what to do before (_in_the_way); elsewhere is
+                true where neither the branch nor the recorded commit is here, so that the record can be of another clone that
+                stands at the same path in another container: it stays;
                 record is removed or kept, or null where there was none
 A branch is force-deleted only where the hosting service named the merged head, and each commit of the branch is in that
 head or on the default branch. So none is lost: the hosting service keeps the head of a pull request, and origin has the
@@ -196,8 +199,8 @@ judged, the branch stays. The branch's own tip is read last, so that only a comm
 Where git alone answered, one goes only where the default branch holds its lines as they stand on it, and by git branch -d
 unless origin's default branch holds each of its commits: a patch id, by which git can call it merged, skips blanks. A closed
 item with a null pr, or on a GitLab, keeps its record where the branch stands here again.
-A merged branch's record goes once the branch is deleted, is not here, or is kept for commits neither of the two holds,
-save where the user is to read its commits first and it is checked out: that takes a later run. Where the line lets them
+A merged branch's record goes once the branch is deleted, is not here (save where elsewhere is true), or is kept for commits
+neither of the two holds, save where the user is to read its commits first and it is checked out: that takes a later run. Where the line lets them
 remove the worktree at hand, each record that names it goes on to another that is here, and the next run starts from there.
 With a branch that is deleted or not here goes its tracking ref, where origin had no such branch when check asked and the
 merged head or origin's default branch holds the ref's commit.
@@ -1336,7 +1339,10 @@ def _worktrees(sg, root):
       other   its .git and an entry of another repository lead to one another, most often of the one this was copied from
       taken   anything else, such as a new clone or another worktree of this repository"""
     out, common = [], _common(sg, root)
-    for field in sg.sb.nul_list(sg.sb.git(root, "worktree", "list", "--porcelain", "-z")):
+    got = sg.sb.git(root, "worktree", "list", "--porcelain", "-z", check=False)
+    # A git before 2.36 has no -z there: line by line, where only a path that holds a line break reads wrong.
+    for field in sg.sb.nul_list(got) if got.returncode == 0 else sg.sb.text(
+            sg.sb.git(root, "worktree", "list", "--porcelain")).split("\n"):
         name, _, value = field.partition(" ")
         if name == "worktree":
             out.append({"path": value, "branch": None, "locked": False, "own": False, "state": None})
@@ -1969,6 +1975,9 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
             entry["stayed"], entry["way"] = why, GIT_SAYS
     else:
         _move(sg, root, at, switch, unfetched, entry, before)
+    if entry["switched"] and not listed[0]["own"]:
+        entry["notes"].append("%s is checked out in this linked worktree now, so no other checkout of the repository can switch to "
+                              "it: once you need it there, remove this worktree or check out another branch in it" % at["default"])
     if entry["stayed"] is None:
         with contextlib.suppress(Exception):  # the checkout has moved, whatever can be said of it
             entry["notes"] += _left_behind(sg, root, at["default"]) if sg.sb.rev(root, "HEAD") != was else []
@@ -1989,8 +1998,9 @@ def _delete(sg, root, item, tip, seen, fetch, notes):
             return "%s could not be fetched again before the delete: %s" % (item["default_ref"], unfetched), None
         if not sg.sb.is_ancestor(root, seen, onto):
             return "%s was rewritten since it was judged" % item["default_ref"], None
-    if sg.sb.rev(root, "refs/heads/" + branch) != tip:  # last, with nothing between it and the delete
-        return "it changed while it was being settled", None
+    now = sg.sb.rev(root, "refs/heads/" + branch)  # last, with nothing between it and the delete
+    if now != tip:  # gone is what another run of this command, going on at the same time, leaves of it
+        return "it changed while it was being settled" if now else None, None
     force = host or sg.sb.is_ancestor(root, tip, onto)  # which is where origin has each commit of it
     r = sg.sb.git(root, "branch", "-D" if force else "-d", branch, check=False)
     if sg.sb.rev(root, "refs/heads/" + branch):  # not its exit code: git reports a config it could not write
@@ -2037,7 +2047,7 @@ def _settle_repo(sg, op, root, specs, items, seen, known):
     judgements = {id(item): judged for item, judged in merged}
     for item in items:
         got = {"branch": item["branch"], "deleted": False, "kept": None, "ahead": 0, "look": None, "record": None,
-               "session": False, "at": None, "replaced": False, "first": None, "held": None}
+               "session": False, "at": None, "replaced": False, "first": None, "held": None, "elsewhere": False}
         entry["branches"].append(got)
         try:
             if item["state"] == "closed":
@@ -2054,7 +2064,11 @@ def _settle_repo(sg, op, root, specs, items, seen, known):
                         got["deleted"] = got["kept"] is None
                     else:
                         got["kept"] = "nothing is deleted while the checkout cannot be settled"
-                done = go and (got["kept"] is None or judged["over"])
+                # Where the commit that was pushed is not here either, the branch never was: the record is another clone's at
+                # the same path, which still needs it.
+                got["elsewhere"] = bool(judged["tip"] is None and got["kept"] is None and item["path"] and item["head"]
+                                        and not sg.sb.rev(root, item["head"]))
+                done = go and (got["kept"] is None or judged["over"]) and not got["elsewhere"]
                 if go and got["kept"] is None:
                     _untrack(sg, root, item)
         except Exception as e:  # one branch's trouble is its own
@@ -4978,11 +4992,11 @@ def _merged(tmp, name, extra=0, work=None):
     return repo, head
 
 
-def _planning(repo, head, **kw):
+def _planning(repo, head, pushed=None, **kw):
     """The item check prints for pull request 7 of FEAT merged at <head>, or by git's word alone where that is None,
-    <kw> laid over it; its record is written."""
+    <kw> laid over it; its record is written, of the commit <pushed>, <head> where that is not given."""
     name = os.path.basename(repo)
-    rec = _rec(repo_path=repo, slug="acme/" + name, pr=7, url=URL % (name, 7))
+    rec = _rec(repo_path=repo, slug="acme/" + name, pr=7, url=URL % (name, 7), **({"head": pushed or head} if pushed or head else {}))
     rec.update({k: v for k, v in kw.items() if k in rec})
     return dict(rec, **dict({"path": _op().write(rec), "state": "merged", "evidence": "host" if head else "git",
                              "host_answer": "answered" if head else "no-answer", "merged_head": head,
@@ -5166,7 +5180,7 @@ def group_settle(tmp):
     check(s == {"repo_path": repo, "kind": "code", "switched": True, "stayed": "", "stopped": False, "way": None,
                 "default_at": None, "pulled": True, "pull_error": "", "notes": [], "branches": [
                     {"branch": FEAT, "deleted": True, "kept": "", "ahead": 0, "look": None, "record": "removed",
-                     "session": False, "at": None, "replaced": False, "first": None, "held": None}]},
+                     "session": False, "at": None, "replaced": False, "first": None, "held": None, "elsewhere": False}]},
           "a repo's entry has its shape")
     check(len(_lines(tmp, "ssh.log")) == calls + 1, "a repository is pulled once, and nothing else is asked of it")
     s, b, on, tip, rec = settle(repo, head)
@@ -7309,6 +7323,75 @@ def group_settle_meanwhile(tmp):
                   "from %s, %s: a move that git refused is not told as broken off: %s" % (on, mark, entry["notes"]))
 
 
+def group_settle_beside(tmp):
+    """after-merge.py settle beside another worktree, another run and another clone, and with an older git."""
+    _tools(tmp)
+
+    def settle(repo, head, patch=None, **kw):
+        """(the repo's entry, its first branch's, what the report says of the pull request)"""
+        said = []
+        entry = _settle(tmp, _planning(repo, head, **kw), patch=patch, said=said)["repos"][0]
+        return entry, entry["branches"][0], next((x for x in said if x.startswith("  #7  ")), "")
+
+    # git 2.34, Ubuntu 22.04's: -z of git worktree list came with 2.36.
+    real, own = shutil.which("git"), os.path.join(tmp, "bin", "git")
+    _write(own, """#!/bin/sh
+case " $* " in *" worktree list "*" -z "*) echo "error: unknown switch \\`z'" >&2; exit 129;; esac
+exec '%s' "$@"
+""" % real, 0o755)
+    r = subprocess.run([own, "-C", tmp, "worktree", "list", "--porcelain", "-z"], env=_env(tmp), capture_output=True, text=True)
+    _same((r.returncode, r.stderr), (129, "error: unknown switch `z'\n"), "the stand-in for an older git refuses it, or this shows "
+          "nothing")
+    repo, head = _merged(tmp, "older")
+    s, b, _ = settle(repo, head)
+    _same((s["switched"], s["stayed"], b["deleted"], b["record"], s["notes"]), (True, None, True, "removed", []), "with a git before "
+          "2.36 the clean-up is made")
+    repo, head = _merged(tmp, "olderhad")
+    _git(tmp, repo, "checkout", "-q", "main")
+    tree = os.path.join(tmp, "a tree")
+    _git(tmp, repo, "worktree", "add", "-q", tree, FEAT)
+    _git(tmp, repo, "worktree", "add", "-q", "--detach", os.path.join(tmp, "a last"))
+    s, b, _ = settle(repo, head)
+    _same((s["stayed"], b["deleted"], b["at"], b["record"]), (None, False, tree, "kept"), "and a worktree that has the branch is "
+          "found, a blank in its path and another after it")
+    os.unlink(own)
+
+    # In a linked worktree, with the main checkout on work of its own.
+    repo, head = _merged(tmp, "linked")
+    _git(tmp, repo, "checkout", "-qb", "feat/other", "main")
+    tree = os.path.join(tmp, "linked-tree")
+    _git(tmp, repo, "worktree", "add", "-q", tree, FEAT)
+    s, b, _ = settle(tree, head, slug="acme/linked")
+    _same((_out(tmp, tree, "branch", "--show-current"), b["deleted"], s["notes"]), ("main", True, [
+        "main is checked out in this linked worktree now, so no other checkout of the repository can switch to it: once you need it "
+        "there, remove this worktree or check out another branch in it"]), "the worktree takes the name main, which is said")
+
+    # Two runs at once: the other one deletes the branch between this one's look at it and its own delete.
+    repo, head = _merged(tmp, "race")
+    _git(tmp, repo, "checkout", "-q", "main")
+    s, b, said = settle(repo, head, patch="""
+real = m._count
+def count(sg, root, *args):
+    sg.sb.git(root, "update-ref", "-d", "refs/heads/%s", check=False)
+    return real(sg, root, *args)
+m._count = count
+""" % FEAT)
+    _same((b["deleted"], b["kept"], b["record"], said), (True, None, "removed", "  #7  merged \u2014 deleted " + FEAT), "a branch that "
+          "is gone by then is not said to stay")
+
+    # Two containers share the records, and each has a clone of its own at one path.
+    repo, head = _merged(tmp, "apart")
+    _git(tmp, repo, "checkout", "-q", "main")
+    _git(tmp, repo, "branch", "-qD", FEAT)
+    s, b, said = settle(repo, head, pushed="d" * 40, loose=False)
+    _same((b["record"], said), ("kept", "  #7  merged \u2014 not in this clone, nor the commit that was pushed: another clone at this "
+                                "path, as another container's, may have it"), "a record of a branch that never was in this clone stays "
+          "for the other one")
+    s, b, said = settle(repo, head)
+    _same((b["record"], said), ("removed", "  #7  merged \u2014 %s is gone here already" % FEAT), "and goes where the pushed commit is "
+          "here")
+
+
 def group_settle_gone(tmp):
     """after-merge.py settle where git lists a worktree whose folder is not there: it holds its branch for ever, so the line
     says how to end that, as printed, for one that was deleted and for one that was moved, locked or not."""
@@ -8938,7 +9021,7 @@ def _worded_plan(*items, repo=None, branch=None, ran=None, **kw):
                 "branches": [
                     dict({"branch": i["branch"], "deleted": i["state"] == "merged", "kept": None, "ahead": 0,
                           "look": None, "record": "removed", "session": False, "at": None, "replaced": False, "first": None,
-                          "held": None},
+                          "held": None, "elsewhere": False},
                          **(branch or {}))
                     for i in items if i["repo_path"] == path]}, **(repo or {})))
     plan.update(kw)
@@ -9002,10 +9085,12 @@ def group_report_items(tmp):
     one("#97  merged \u2014 kept feat/x: it is checked out at ~/b", i(), "any other reason as settle gives it", deleted=False,
         kept="it is checked out at %s/b" % home, record="kept")
     one("feat/x  merged, as git shows it: there is no pull request \u2014 deleted", i(**by_hand), "merged by hand")
+    one("#97  merged \u2014 not in this clone, nor the commit that was pushed: another clone at this path, as another container's, may "
+        "have it", i(), "a record that another clone may need", deleted=False, elsewhere=True, record="kept")
     one("feat/x  merged, as git shows it: there is no pull request \u2014 kept it: 1 later commit on it, not merged \u2014 "
-        "push it and open a pull request for them", i(later=1, **by_hand), "with a commit since", ahead=2, record="kept", **kept)
+        "push it and open a pull request for it", i(later=1, **by_hand), "with a commit since", ahead=2, record="kept", **kept)
     one("feat/x  merged, as git shows it: there is no pull request \u2014 gone here already; 1 later commit on it, on "
-        "origin, not merged: open a pull request for them (not named again)", i(later=1, **by_hand), "which is on origin "
+        "origin, not merged: open a pull request for it (not named again)", i(later=1, **by_hand), "which is on origin "
         "alone", deleted=False)
     one("#97  merged, as git shows it, on refs as last fetched \u2014 deleted feat/x", i(
         evidence="git", host_answer="no-answer", offline=True), "merged, on git's word and old refs")
@@ -9275,6 +9360,11 @@ def group_report_rest(tmp):
           "each repository to its up-to-date default branch and deletes these branches here."
           and _ar().asked(found)[0]["stop"][-1] == "Next: run /workflows-core:after-merge again to clean these up \u2014 "
           "nothing was changed", "the branches found without a record: numbers, and each repository once")
+    above = _worded_plan(i(kind="specs", pr=4, branch="design/a", command=None), i("open", kind="specs", key="PRD-12", pr=5, above=True),
+                         fallback=True)
+    _same(_ar().asked(above)[0]["text"].split("\n")[:-1], ["No recorded pull request of PRD-12-3 has merged. These branches have "
+          "merged, and nothing proves that a workflow command made them:", "  ~/api: #4 design/a"], "an open one of a folder above "
+          "is among none of them, though it was checked")
     lab_only = _worded_plan(i(kind="specs", pr=27, branch="design/a", evidence="git", host_answer="gitlab", repo_path=home
                               + "/a\u202epi"), fallback=True, key=None)
     check("\n  ~/a pi: !27 design/a\n" in _ar().asked(lab_only)[0]["text"], "a merge request by its own sign, and no character "
@@ -9826,7 +9916,7 @@ GROUPS = (group_settle_folders, group_settle, group_settle_random, group_report_
           group_check_partial, group_check_records, group_check_folders, group_check_specs, group_check_unhosted,
           group_check_reached, group_check_no_pull_request, group_check_reused_name, group_check_replaced, group_gitlab,
           group_check_fallback, group_settle_unread, group_secrets, group_settle_held, group_settle_gone,
-          group_settle_broken, group_settle_meanwhile, group_english, group_fetches, group_foreign_refs,
+          group_settle_beside, group_settle_broken, group_settle_meanwhile, group_english, group_fetches, group_foreign_refs,
           group_settle_trouble, group_settle_specs, group_pointers, group_prune, group_next, group_waits,
           group_next_merges, group_to_merge, group_selftest)
 AT_MOST = 4  # groups side by side: each runs git by the hundred

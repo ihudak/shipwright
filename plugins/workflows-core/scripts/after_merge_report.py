@@ -247,13 +247,15 @@ def _done(item, got):
     """What settle did with the branch of the merged <item>; <got> is that branch's entry."""
     branch, origin = item["branch"], item["evidence"] == "host"
     it, n = branch if item["pr"] else "it", item["later"] or got["ahead"]
-    later = "%d later commit%s on it" % (n, "" if n == 1 else "s")
+    later, them = "%d later commit%s on it" % (n, "" if n == 1 else "s"), "it" if n == 1 else "them"
     gone = " (not named again)" if got["record"] == "removed" else ""
     if got["deleted"]:
         return "deleted " + it if item["pr"] else "deleted"
+    if got["elsewhere"]:
+        return "not in this clone, nor the commit that was pushed: another clone at this path, as another container's, may have it"
     if got["kept"] is None:
         said = "%s is gone here already" % it if item["pr"] else "gone here already"
-        return said + ("; %s, on origin, not merged: open a pull request for them%s" % (later, gone) if item["later"]
+        return said + ("; %s, on origin, not merged: open a pull request for %s%s" % (later, them, gone) if item["later"]
                        else "")
     if item.get("lacks"):  # so what is later on it is not known either; _lacking has the way on
         return "kept %s: %s" % (it, got["kept"])
@@ -261,7 +263,7 @@ def _done(item, got):
         return "kept %s: %s" % (it, _look(item, got, gone))
     if item["later"] or got["ahead"] and origin:
         return "kept %s: %s, %s \u2014 push it and open a pull request %s%s" % (
-            it, later, *(("session files only", "to keep them") if got["session"] else ("not merged", "for them")), gone)
+            it, later, *(("session files only", "to keep them") if got["session"] else ("not merged", "for " + them)), gone)
     look = "" if not (item["loose"] and item["url"]) else (
         ". Where %s shows it merged with all your commits, or you no longer need them, delete %s here yourself" % (
             item["url"], branch) + _before_leaving(item, got))
@@ -1002,9 +1004,11 @@ def asked(plan):
             *("  %s: %d" % (_last(folder), n) for folder, n in got["due"].items()),
             "The pull request deletes those files alone and touches no checkout."])]
     if plan["fallback"] and merged:
-        text = [("No recorded pull request could be checked" if plan["recorded"] else _unrecorded(plan)) + ". These branches "
+        # An item above the key was checked, and is no branch that this run would touch.
+        text = [("No recorded pull request of %s has merged" % plan["key"] if any(i["above"] for i in plan["items"]) else
+                 "No recorded pull request could be checked" if plan["recorded"] else _unrecorded(plan)) + ". These branches "
                 "have merged, and nothing proves that a workflow command made them:"]
-        for items in _groups(plan):
+        for items in filter(None, ([i for i in some if i["state"] == "merged"] for some in _groups(plan))):
             text.append("  %s: %s" % (short(items[0]["repo_path"]), ", ".join(
                 "%s %s" % (_name(i), i["branch"]) if i["pr"] else i["branch"] for i in items)))
         text.append("Cleaning up brings each repository to its up-to-date default branch and deletes these branches here.")
