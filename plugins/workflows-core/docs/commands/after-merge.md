@@ -43,7 +43,7 @@ flowchart TD
     merged["You merge the pull requests"] --> found{"Is there a recorded pull request it can check?"}
     found -->|"yes"| check["Check each one — the hosting service first, git where that cannot say"]
     found -->|"no"| search["Look for merged branches in the places these commands work in"]
-    check --> look["Read what the merged work left open: checks that did not run, resume pointers"]
+    check --> look["Read what the merged work, and code still to merge, left open: checks that did not run, resume pointers"]
     search --> look
     look --> ask{"Anything to ask? Branches no record names, or work it could not look at"}
     ask -->|"you choose to stop"| kept["Report: nothing was changed"]
@@ -128,7 +128,8 @@ Where a folder of the work you merged holds 20 or more of them, the run asks: *O
 
 The last part of the report names the next command, with its role. It runs none of them.
 
-- **Checks that did not run.** For each unit, the run says whether `/dev-workflows:conformance` and `/security-workflows:scan` have run on its latest recorded work. `Could not tell whether these ran on …` stands there where git or a record leaves it open: a scan of a part of the repository or of a single commit, for one, or a scan that Claude Security calls unverified. Where a code pull request of it is still open, those checks belong before its merge, and the unit's next step is the first of them, or the merge. A fix that the unit's own newest pointer asks for comes before both.
+- **Checks that did not run.** For each unit whose work has merged, or whose code has still to merge, the run says whether `/dev-workflows:conformance` and `/security-workflows:scan` have run on its latest recorded work. `Could not tell whether these ran on …` stands there where git or a record leaves it open: a scan of a part of the repository or of a single commit, for one, or a scan that Claude Security calls unverified.
+- **Checks come before the merge of the code.** Where a code pull request of a unit has still to merge, whatever else of it has merged, its next step is the first check that has not run, and the merge only once both have: the scan of a unit's own change is refused after it. A step that opens `where it has not run yet:` is a check git cannot tell of. Where the run could not look, it says what to put right before you merge. A fix that the unit's own newest pointer asks for comes before both checks, save where that pointer is older than the code's last recorded push. The report cannot see which plugins you have: without `security-workflows`, pass over its scan.
 - **The open resume pointers**, one line each: whose it is, its date, the next step it names, and how many notes it carries: decisions the next step needs, and what is still open. The notes are not copied, since they lean on each other: read them in the pointer before you act on it.
 - **`Next:`** is the next step of your unit's own newest pointer, where that opens with a command, as every command of the family writes it: that command, or the first check that has not run, where it is a check. What such a command writes behind it, that its own pull request has to merge first, is left out where the run knows that this very one has merged; any other condition stays, with the date it was written and what merged since. It can stay though you have met it: on a GitLab project that merges by fast-forward, git shows no time of the merge. A step in any other words can ask for the very merge you just made, so `Next:` sends you to it instead, and says which pull request it names has merged by now. Where the command has been run since, or only other pointers are open in the folder, the line sends you to them. Where none is open there at all, it is what the pipeline puts after the command that made the pull request. Where another pull request has to merge first, the line says so.
 - **Work with no key** — an architecture repository's, a decision harvest, or a documentation portal's — gets the step that follows the command that made it. After `/product-workflows:init-architecture`, for one, that is setting `ARCHITECTURE_REPO_PATH`, where it is not set yet.
@@ -136,7 +137,7 @@ The last part of the report names the next command, with its role. It runs none 
 
 A unit whose code is in a repository no pull request is recorded for gets a line that says so, since its checks, conformance and the security scan, were not looked at there.
 
-With nothing newly merged, no next step is made up. Given a key, the run then still names that folder's open pointers.
+With nothing newly merged, `Next:` is what comes before the merge of a unit's code, as above, or else the merge itself, or whatever an unmerged branch needs. No other step is made up. The open pointers of such a unit's folder are named, or, given a key, those of its folder.
 
 ## What it needs
 

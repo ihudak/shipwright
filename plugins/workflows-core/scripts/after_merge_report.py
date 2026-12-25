@@ -9,11 +9,13 @@ compare, Context:, save where next_step(plan) gives the facts by which next-phas
 step. asked(plan) are the questions to ask now, {"ask", "text", "stop"} each: ask names the command file's options, and
 stop is the report of a run that ends there, where one of the options does.
 
-A unit is the key of a merged item whose folder is known. Every command of the family leaves a resume pointer, so its step
-is the first of these there is:
-  - while its newest code pull request in a repository has still to merge: the first check that has not run there, which
-    belongs before that merge, or else what that pull request needs. Not where the unit's own pointer, below, opens with
-    other work on its key, such as the fix a conformance run asked for: that code is not ready to merge;
+A unit is the key of a merged item whose folder is known, or one whose newest code in a repository has still to merge (units).
+Every command of the family leaves a resume pointer, so its step is the first of these there is:
+  - while its newest code in a repository has still to merge, whatever else of it has merged: _to_merge's, the first check that
+    has not run there, which belongs before that merge, or else what that pull request needs. Not where the unit's own
+    pointer, below, opens with other work on its key, such as the fix a conformance run asked for, and is no older than that
+    code: it is not ready to merge. A unit of which nothing has merged gets no step for the merge alone: the lines on what is
+    open say that, and Next: does where no unit has another (_nothing_merged);
   - its own newest open resume pointer's, the one whose title ends on its key. A Next step line that opens with a command
     is the step, as it is written there, without a clause of CLAUSES known to be settled. Where that command is a check
     of work that has merged, the first that has not run stands for it, in the form that still works. Not where it has run
@@ -347,6 +349,17 @@ def _wants(item):
         % item["branch"]
 
 
+def _before(item):
+    """Behind a check, that it belongs before <item>'s merge, which may have come where the hosting service was silent."""
+    if item["state"] == "open":
+        return ", before you merge " + _name(item)
+    if item["state"] == "merged-elsewhere":
+        return ", before you bring %s into %s" % (item["merged_into"], item["default"])
+    if item["host_answer"] not in ("answered", "gitlab"):
+        return ", before you merge %s, if it is still open" % (_name(item) if item["pr"] else "a pull request of " + item["branch"])
+    return ", before you " + _waits(item)
+
+
 def _waits(item):
     """What has to come before a command that needs <item> merged, as an imperative."""
     return "merge %s, if it is still open" % _name(item) if item["host_answer"] == "gitlab" and item["pr"] else _wants(item)
@@ -357,11 +370,16 @@ def _nothing_left(item):
     return item["state"] == "none" and item["host_answer"] == "answered" and item["later"] == 0 and not item["offline"]
 
 
-def _again(plan):
-    """The line that says when to run this command again, where something merged and something else is left."""
+def _no_merge(item):
+    """Whether nothing of <item> is known to be left to merge, so that no check comes before that: what it needs comes first."""
+    return _nothing_left(item) or _unsure(item)
+
+
+def _again(plan, steps):
+    """The line that says when to run this command again, where something is left. Not where Next: says it."""
     left = [i for i in plan["items"] if i["state"] not in ("merged", "closed") and not i["above"]]
     stopped = any(e["stopped"] for e in _repos(plan))
-    if not left and not stopped or not _merged(plan):
+    if not left and not stopped or not _merged(plan) and not any(s["commands"] for s in steps):
         return []
     opened = [_name(i) for i in left if i["state"] == "open"]
     when = "%s ha%s merged" % (_and(opened), "s" if len(opened) == 1 else "ve") if len(opened) == len(left) \
@@ -423,9 +441,21 @@ def _merged(plan):
     return [i for i in plan["items"] if i["state"] == "merged"]
 
 
-def _units(plan):
-    """The units, the one of the newest merged item first."""
-    return list(dict.fromkeys(i["key"] for i in reversed(_merged(plan)) if i["key"] and i["folder"]))
+def units(items):
+    """The keys of the merged <items>, the newest first, then those whose newest code in a repository has still to merge."""
+    waiting = [i["key"] for i in items if i["key"] and not i["above"] and i["state"] != "merged" and not _no_merge(i)
+               and i in newest_code(items, i["key"])]
+    return list(dict.fromkeys([i["key"] for i in reversed(items) if i["key"] and i["state"] == "merged"] + waiting[::-1]))
+
+
+def placed(items, key):
+    """Those of <items> that say where the folder of <key>, one of units, is: its merged ones, or any where none is."""
+    own = [i for i in items if i["key"] == key and i["state"] != "closed"]
+    return [i for i in own if i["state"] == "merged"] or own
+
+
+def _folder(plan, key):
+    return next((i["folder"] for i in placed(plan["items"], key) if i["folder"]), None)
 
 
 def newest_code(items, key):
@@ -445,10 +475,6 @@ def _epic(plan, key):
         i["key"] for i in plan["items"] if i["folder"] and i["folder"] == i["unit_folder"]]
 
 
-def _before(item):
-    return ", before you " + _waits(item)
-
-
 def _scan_of(plan, item):
     """The scan of merged work: it reads the checkout as it stands, so the line says where that is not enough."""
     entry, _ = _entry(plan, item)
@@ -463,26 +489,24 @@ def _scan_of(plan, item):
 
 
 def _missing(plan, key):
-    """({"not-run": [line], "unknown": [line]}, the roles those lines name, the first line of a check that has to run
-    before a merge) for the unit <key>."""
+    """({"not-run": [line], "unknown": [line]}, the roles those lines name, the first check that has to run before a merge, one
+    that has not run before one that may have: (its line, whether it has not run, its command), or None) for the unit <key>."""
     lines, roles, first = {"not-run": [], "unknown": []}, [], None
     code, epic = [(i, said) for i, said in _code(plan, key) if said], _epic(plan, key)
     waits = {id(i): i["state"] != "merged" for i, _ in code}
     for answer in ("not-run", "unknown"):
-        # A branch with nothing left to merge gets no check: what it needs comes first.
-        here = [i for i, said in code if said["conformance"] == answer and (epic or not waits[id(i)])
-                and not _nothing_left(i)]
+        here = [i for i, said in code if said["conformance"] == answer and (epic or not waits[id(i)]) and not _no_merge(i)]
         if here:
             role = "Dev" if epic else "PE"
             where = " for " + _and(i["slug"].rpartition("/")[2] for i in here) if len(code) > 1 else ""
             before = next((_before(i) for i in here if waits[id(i)]), "")
             lines[answer].append("%s %s (%s)%s%s" % (CONFORM, key, role, where, before))
             roles.append(role)
-            first = first or (lines[answer][-1] if before and answer == "not-run" else None)
-        for item in [i for i, said in code if said["scan"] == answer and not _nothing_left(i)]:
+            first = first or ((lines[answer][-1], answer == "not-run", CONFORM) if before else None)
+        for item in [i for i, said in code if said["scan"] == answer and not _no_merge(i)]:
             if waits[id(item)]:
                 line = "%s %s (Dev), from %s%s" % (SCAN, key, short(item["repo_path"]), _before(item))
-                first = first or (line if answer == "not-run" else None)
+                first = first or (line, answer == "not-run", SCAN)
             else:
                 line = _scan_of(plan, item)
             lines[answer].append(line)
@@ -492,7 +516,7 @@ def _missing(plan, key):
 
 def _check_lines(plan):
     out, stale = [], " (as last fetched)" if plan["specs_offline"] else ""
-    for key in _units(plan):
+    for key in units(plan["items"]):
         lines = _missing(plan, key)[0]
         for answer, opening in (("not-run", "Not run on"), ("unknown", "Could not tell whether these ran on")):
             if lines[answer]:
@@ -516,12 +540,12 @@ def _check_lines(plan):
 
 
 def _unlooked(plan):
-    """[(key, what of it could not be looked at, why, the way on, whether a later run could)], for each key of a merged
-    item, the newest first."""
+    """[{key, what: what of it could not be looked at, why, way: the way on, later: whether a later run could, ask: whether a
+    clean-up can take what such a run would need}], for each of units."""
     out, specs, looked = [], plan["specs"], plan["looked"]
-    for key in dict.fromkeys(i["key"] for i in reversed(_merged(plan)) if i["key"]):
-        code = [i for i, said in _code(plan, key) if said is None]
-        own = [i for i in _merged(plan) if i["key"] == key]
+    for key in units(plan["items"]):
+        code = [i for i, said in _code(plan, key) if said is None and not _no_merge(i)]
+        own = placed(plan["items"], key)
         blind = not any(i["folder"] and not looked["folders"][i["folder"]]["failed"] for i in own)
         what = ["missed checks in " + _and(i["slug"].rpartition("/")[2] for i in code)] * bool(code)
         what += ["resume pointers"] * blind
@@ -544,13 +568,13 @@ def _unlooked(plan):
         else:
             why, way, later = failed or "it could not be read", LOOK % key, True
         out.append({"key": key, "what": _and(what), "why": _tilde(why), "way": way, "later": later,
-                    "ask": blind or any(i["state"] == "merged" for i in code)})
+                    "ask": any(i["state"] == "merged" for i in (own if blind else code))})
     return out
 
 
 def _folders(plan):
-    """The folders whose open resume pointers the report names: the merged units', or, with nothing merged, the key's."""
-    found = list(dict.fromkeys(i["folder"] for i in reversed(_merged(plan)) if i["folder"]))
+    """The folders whose open resume pointers the report names: those of units, or, with nothing merged, the key's."""
+    found = list(dict.fromkeys(filter(None, (_folder(plan, key) for key in units(plan["items"])))))
     return found or ([] if _merged(plan) else list(plan["looked"]["folders"]))
 
 
@@ -640,8 +664,8 @@ def _ran(plan, command, key, since):
 
 def _own_pointer(plan, key):
     """The unit's own newest open pointer, or None."""
-    folder = next(i["folder"] for i in _merged(plan) if i["key"] == key and i["folder"])
-    own = [p for p in plan["looked"]["folders"][folder]["pointers"] if p["key"] == key]
+    folder = _folder(plan, key)
+    own = [p for p in plan["looked"]["folders"][folder]["pointers"] if p["key"] == key] if folder else []
     return max(enumerate(own), key=lambda p: (p[1]["at"] or "", p[0]))[1] if own else None
 
 
@@ -708,33 +732,53 @@ def _role(plan, command, key):
     if command == SCAN:
         return "Dev" if key else "Security Engineer"
     if command == NOTES:
-        built = any(f["built"] for f in plan["looked"]["folders"].values())
-        return "Dev" if built else "PM"
+        folders = plan["looked"]["folders"].values()
+        built = [f["built"] for f in folders if f["key"] == key] or [f["built"] for f in folders]
+        return "Dev" if any(built) else "PM"
     return ROLES.get(command, (None, None))[1]
 
 
+def _to_merge(plan, key, item, waiting):
+    """(the step of the unit <key>, whose code <item> has still to merge, its commands). A merge that comes first loses what
+    belongs before it, the scan of a unit's own change for good, so it is the step only where each check is known to have run:
+    before it stand the first that has not, then what keeps this run from looking, then the first that git cannot tell of."""
+    line, owed, command = _missing(plan, key)[2] or (None, False, None)
+    unseen = next((u for u in _unlooked(plan) if u["key"] == key), None)
+    if line and (owed or not unseen):
+        # A conformance run gates its unit's documents, and a scan none.
+        line = _with_merge(waiting, (command, key), line) if command == CONFORM else line
+        return line if owed else "where it has not run yet: " + line, [(command, key)]
+    if unseen and not _no_merge(item):
+        return unseen["way"] + (", then run %s again" % _command(plan) if unseen["later"] else "") + _before(item), []
+    return _wants(item), []
+
+
 def _steps(plan):
-    """The step of each unit, the newest first: {key, folder, step, text, commands, command, role, pointer, why}. step is
+    """The step of each unit, in the order of units: {key, folder, step, text, commands, command, role, pointer, why}. step is
     the line the report prints, None where the routing graph decides; text is that line without its source; command is the
     unit's recorded one, and role who ran it, or else whose pointer the step is from; why says, in the pointer's own line,
     what became of its next step."""
     out, waiting = [], _first(plan)
-    for key in _units(plan):
-        items = [i for i in plan["items"] if i["key"] == key]
+    for key in units(plan["items"]):
+        items, code = [i for i in plan["items"] if i["key"] == key], _code(plan, key)
+        to_merge = sorted((i for i, _ in code if i["state"] != "merged"), key=_no_merge)
+        if not to_merge and not _folder(plan, key):
+            continue
         command = next((i["command"] for i in reversed(items) if i["state"] == "merged" and i["command"] in ROLES), None)
-        got = {"key": key, "folder": next(i["folder"] for i in items if i["folder"]), "step": None, "text": None,
+        got = {"key": key, "folder": _folder(plan, key), "step": None, "text": None,
                "commands": [], "command": command, "role": _role(plan, command, key), "pointer": None, "why": None}
-        out.append(got)
-        code = _code(plan, key)
-        unmerged = next((i for i, _ in code if i["state"] != "merged"), None)
         pointer = _own_pointer(plan, key)
         lead = tuple(pointer["commands"][0]) if pointer and pointer["opens"] else None
         since = lead and _ran(plan, *lead, pointer["at"])
-        got["role"] = got["role"] or pointer and TITLED.get(pointer["role"])
-        if unmerged and not (lead and lead[1] == key and lead[0] not in (CONFORM, SCAN, COMMAND) and not since):
-            first = _missing(plan, key)[2]
-            got["step"] = got["text"] = first or _wants(unmerged)
-            got["commands"] = [(first.split(" ")[0], key)] if first else []
+        got["role"] = got["role"] or pointer and TITLED.get(pointer["role"]) or (
+            _role(plan, to_merge[0]["command"], key) if to_merge else None)
+        work = lead and lead[1] == key and lead[0] not in (CONFORM, SCAN, COMMAND) and not since and not (
+            pointer["at"] and all(i["at"] and i["at"] > pointer["at"] for i in to_merge))
+        if to_merge and not work:
+            got["text"], got["commands"] = _to_merge(plan, key, to_merge[0], waiting)
+            got["step"] = got["text"]
+            if got["text"] == _wants(to_merge[0]) and not any(i["state"] == "merged" for i in items):
+                continue
         elif pointer:
             got["pointer"], over = pointer["name"], "its next step has run since: " + _shown(pointer["next"])
             if pointer["next"] == "PRD fully processed":
@@ -766,6 +810,7 @@ def _steps(plan):
         elif got["step"] is None and command is None:
             named = any(i["state"] == "merged" and i["command"] for i in items)
             got["step"] = got["text"] = "nothing follows in the pipeline" if named else UNKNOWN
+        out.append(got)
     return out
 
 
@@ -807,7 +852,7 @@ def next_step(plan):
 
 
 def _nothing_merged(plan):
-    """What Next: says on a run that found nothing merged."""
+    """What Next: says on a run that found nothing merged, and no unit with a step before its merge."""
     needs = _needs(plan)
     if needs:
         return "%s, then run %s again" % (needs[0], _command(plan))
@@ -823,7 +868,7 @@ def _nothing_merged(plan):
 
 def _next_lines(plan, steps):
     """The Next: line, the other units' and Context:, on a run whose step is known."""
-    if not _merged(plan):
+    if not _merged(plan) and not steps:
         return ["Next: " + _nothing_merged(plan)]
     blind = [i for i in reversed(_merged(plan)) if i["key"]]
     if not steps and not blind:
@@ -879,7 +924,7 @@ def report(plan, ending=None):
     said = {i["host_answer"] for i in plan["items"] if not _unsure(i)}
     stale = "The specs repository could not be fetched: checks and resume pointers are as last fetched."
     session = "New resume pointers reach %s only once %s has merged." % (plan["specs"]["default"], plan["session_pr"])
-    blocks = [[title], _nothing_found(plan), _repositories(plan), [] if ending else _again(plan),
+    blocks = [[title], _nothing_found(plan), _repositories(plan), [] if ending else _again(plan, steps),
               [text for answer, text in UNANSWERED.items() if answer in said], _lacking(plan), _records(plan),
               _left_alone(plan),
               unlooked, [] if ending else _cleanup_lines(plan), checks,
