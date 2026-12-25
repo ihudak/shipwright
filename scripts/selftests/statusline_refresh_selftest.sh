@@ -20,7 +20,7 @@ pass=0
 fail=0
 
 mkdir -p "$work/bin"
-for tool in bash sed grep awk head cut tr cmp cp mv rm chmod cat mkdir shasum sha256sum; do
+for tool in bash sed grep awk head cut tr cmp cp mv rm touch chmod cat mkdir shasum sha256sum; do
   p=$(command -v "$tool" 2>/dev/null)
   case "$p" in /*) ln -s "$p" "$work/bin/$tool" ;; esac
 done
@@ -177,6 +177,15 @@ check "h24 another edition's version numbers are never compared" 'cmp -s "$root/
 fresh; plugin "$root" "9.10.0" "## [9.10.0] — 2026-01-03" Shipwright; home "$root" "$h" stale-recorded
 printf '%s\n' "$seed" | sed 's/1\.0\.0/9.9.0/' > "$h/.claude/dev-workflows/statusline-identity"; run
 check "h23 versions are compared as numbers" 'grep -qx "installed_version=9.10.0" <<<"$SIDE"'
+
+# /clear and a compaction run the hook of the version the session started with: after an update it leaves the record older
+# than the registry, which is where the status line looks for one
+fresh; plugin "$root" "$v" "$H" Shipwright; home "$root" "$h" same; run
+side="$h/.claude/dev-workflows/statusline-identity"; reg="$h/.claude/plugins/installed_plugins.json"; mkdir -p "$h/.claude/plugins"
+touch -t 202601010000 "$side"; printf '{"plugins": {"workflows-core@m": [{"installPath": "%s"}]}}\n' "$work/c$n/newer" > "$reg"; run
+check "h27 an older session's hook, run after an update, does not hide the update" '[ "$reg" -nt "$side" ] && [ "$SIDE" = "$cur" ]'
+touch -t 202601010000 "$side"; printf '{"plugins": {"workflows-core@m": [{"installPath": "%s"}]}}\n' "$root" > "$reg"; run
+check "h28 the version installed now dates the record anew" '[ ! "$reg" -nt "$side" ] && [ "$SIDE" = "$cur" ]'
 
 # last, so that it covers every run above, h15's included
 check "h2 the hook printed nothing and exited 0 on every run" '[ -z "$ALL_OUT" ] && [ "$ALL_RC" = 0 ]'
