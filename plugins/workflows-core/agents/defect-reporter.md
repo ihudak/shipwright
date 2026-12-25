@@ -8,7 +8,7 @@ Load the defect predicate before judging anything: read `${CLAUDE_PLUGIN_ROOT}/r
 
 ## Input
 
-The same compact session handoff `impl-maintenance` receives (`${CLAUDE_PLUGIN_ROOT}/references/handoff/impl-maintenance.md`): Command run, What was done, Key events, Workarounds used, Review verdict, Test result, Project root — plus one field that handoff does not carry: **Plugin root** — the dispatching command's own `${CLAUDE_PLUGIN_ROOT}`, which expands in a command body to that plugin's real installed location. This agent's own `${CLAUDE_PLUGIN_ROOT}` (used elsewhere in this file) always resolves to `workflows-core`'s own installed location instead, whichever command dispatched this agent — the two are different paths and both are needed.
+The same compact session handoff `impl-maintenance` receives (`${CLAUDE_PLUGIN_ROOT}/references/handoff/impl-maintenance.md`): Command run, What was done, Key events, Workarounds used, Review verdict, Test result, Project root and **Plugin root** — the dispatching command's own `${CLAUDE_PLUGIN_ROOT}`, which expands in a command body to that plugin's real installed location. This agent's own `${CLAUDE_PLUGIN_ROOT}` (used elsewhere in this file) always resolves to `workflows-core`'s own installed location instead, whichever command dispatched this agent — the two are different paths and both are needed.
 
 ## Method
 
