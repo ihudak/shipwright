@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.164.0] — 2026-12-25
+
+Install with `product-workflows` 3.122.0, which needs it.
+
+### Added
+
+- `epic-coverage`, a reference, and `scripts/epic-coverage.py`: the requirements a PRD and its specification hold, which Epic takes each, and `_coverage.md`, for `/product-workflows:epics`. On a PRD of 449 requirements and 59 Epics it gives the counts the runs had worked out by hand, and finds five rows that named an Epic which does not list the requirement.
+
+### Changed
+
+- `phase-handoff` lists `_coverage.md` among the files a later run of the same command reads.
+
 ## [1.163.0] — 2026-12-25
 
 Update it with `product-workflows` 3.121.0; nothing breaks where one of the two lags.

@@ -25,8 +25,10 @@ write brings `_coverage.md` in step with every `## Covers` and changes nothing e
 change keeps its bytes, and the text around the table stands. In a row's *Covered by*, `; `-separated, stand the Epics
 that cover it, each with a label and whatever a run wrote after it, and `to add by refining <KEY>` for a part, or the
 whole, an Epic still has to take: while one stands there the row is a gap, and it goes once that Epic covers the id.
---later writes one. --new and --refined name the Epics this run wrote. With --onto, the table and every other Epic are
-read as <ref> holds them, and what this run says is laid on them: that is how two runs on one PRD are brought together.
+--later writes one. --new and --refined name the Epics this run wrote. With --onto, a table another run
+has changed on <ref> since this branch left it is taken from there, and this run's rows and notes are laid on it, with each
+Epic only that run changed read as <ref> holds it: that is how two runs on one PRD are brought together. Where nobody
+changed it, --onto changes nothing.
 It says {counts, changed, added, dropped, kept_gap, gaps: {KEY: [ids]}, unowned: [ids], unreadable}; kept_gap are the
 rows an Epic covers and a note of a run keeps open in words this script does not read.
 
@@ -236,6 +238,7 @@ def _culprit(text):
 
 
 def epics_on_disk(folder):
+    """The Epics under a PRD folder, by key; one whose folder's name is outside addressing §2's class is not read."""
     out = []
     try:
         names = sorted(os.listdir(folder))
@@ -243,7 +246,7 @@ def epics_on_disk(folder):
         raise NotRun(f"cannot list {folder}: {exc}")
     for name in names:
         path = os.path.join(folder, name, "epic.md")
-        if name.startswith("EPIC-") and os.path.isfile(path) and not os.path.islink(path):
+        if name.startswith("EPIC-") and L._path_in_class(name) and os.path.isfile(path) and not os.path.islink(path):
             out.append(epic(read(path), path))
     return _keyed(out)
 
@@ -251,12 +254,17 @@ def epics_on_disk(folder):
 def _keyed(found):
     out = {}
     for e in found:
-        if not KEY.match(e["key"]):
-            raise NotRun(f"{e['path']} asserts no key")
+        if not KEY.match(e["key"]):  # its row says so, and nothing is said to be covered by it
+            out[e["path"]] = {**e, "key": "", "ids": None, "unreadable": "it asserts no key"}
+            continue
         if e["key"] in out:
             raise NotRun(f"two Epics assert {e['key']}: {out[e['key']]['path']} and {e['path']}")
         out[e["key"]] = e
     return out
+
+
+def _same(a, b):
+    return a is not None and b is not None and a["ids"] == b["ids"]
 
 
 def at_ref(specs, ref, folder):
@@ -272,7 +280,7 @@ def at_ref(specs, ref, folder):
         for name in (n for n in out.decode("utf-8", "surrogateescape").split("\0") if n):
             base = name.rstrip("/").rsplit("/", 1)[-1]
             path = f"{rel}/{base}" + ("/epic.md" if base.startswith("EPIC-") else "")
-            if not (base.startswith("EPIC-") or base == "_coverage.md"):
+            if not (base.startswith("EPIC-") and L._path_in_class(base) or base == "_coverage.md"):
                 continue
             blob = L._blob_at(specs, ref, path)
             if blob is None:
@@ -403,7 +411,7 @@ def table(inv, epics, text, new=(), refined=(), later=(), other_text=None, key="
                 left_open += [set(n2)] if n2 and theirs[4] != DONE else []
                 notes = {**l2, **notes}
                 words += [w for w in w2 if w not in words]
-                named = {**{k: v for k, v in n2.items() if k in set(new) | set(refined)}, **named}
+                named.update({k: v for k, v in n2.items() if k not in named})  # one that takes it no more goes below
         for k in asked.get(path, ()):
             notes.setdefault(k, "")
         keep = {k: v for k, v in named.items() if k in by[r["id"]] or k in unread}
@@ -452,7 +460,7 @@ def table(inv, epics, text, new=(), refined=(), later=(), other_text=None, key="
     top = _ROLL.sub(lambda m: roll, top, 1) if before else top
     top = _SOURCE.sub(lambda m: f"_source: {inv['source']}_", top, 1)
     did["counts"] = {"requirements": total, "covered": total - gaps, "gaps": gaps}
-    did["unreadable"] = {k: e["unreadable"] for k, e in epics.items() if e["unreadable"]}
+    did["unreadable"] = {k: e["unreadable"] for k, e in epics.items() if e["unreadable"]}  # one with no key by its path
     return "\n".join([top] + [out[p] for p in order] + tail), did
 
 
@@ -552,6 +560,16 @@ def selftest():
     check("words that take a set are named", compare(inv, tree(_epic("ACME-7-05", ["[US#1] and the rest of the PRD"])))["epics"][0]["unreadable"],
           "its `## Covers` takes a whole set in words")
 
+    odd = tree(one, two, _epic("", ["[AC#3]"]))
+    c = compare(inv, odd)
+    check("an Epic with no key covers nothing, and is named", (c["uncovered"], [e["unreadable"] for e in c["epics"]]),
+          (["[AC#3]", "[SM#1]", "[UC#1]"], [None, None, "it asserts no key"]))
+    try:
+        tree(one, one)
+        check("two Epics with one key are refused", False, True)
+    except NotRun:
+        ran.append("two Epics with one key are refused")
+
     # a new table
     text, did = table(inv, eps, None, new=("ACME-7-01", "ACME-7-02"), key="ACME-7")
     check("a new table", text.split("\n")[:4], ["# Requirement coverage — ACME-7", "", "_source: prd_",
@@ -634,6 +652,9 @@ def selftest():
         check("write's table", read(os.path.join(folder, "_coverage.md")), text)
         check("a missing PRD is one line and exit 2", main_(["inventory", "--prd", os.path.join(tmp, "none.md"), "--out", out], quiet=True), 2)
         check("an unknown key is refused", main_(["write", "--dir", folder, "--inventory", inv_file, "--new", "ACME-7-09", "--out", out], quiet=True), 2)
+        os.makedirs(os.path.join(folder, "EPIC-ACME-7-03-it's"))
+        _put(os.path.join(folder, "EPIC-ACME-7-03-it's", "epic.md"), _epic("ACME-7-03", ["[AC#3]"]))
+        check("a folder outside the class of names is not read", sorted(epics_on_disk(folder)), ["ACME-7-01", "ACME-7-02"])
         _in_a_repository(check, tmp, folder, inv_file, out, one, two)
     print(f"selftest: {len(ran)} passed")
     return 0
@@ -661,6 +682,23 @@ def _in_a_repository(check, tmp, folder, inv_file, out, one, two):
     check("laid on the other run's table", main_(["write", "--dir", folder, "--inventory", inv_file, "--refined", "ACME-7-02",
                                                   "--specs", tmp, "--onto", "theirs", "--out", out]), 0)
     rows = {cells(l)[0]: cells(l)[3:] for l in read(os.path.join(folder, "_coverage.md")).split("\n") if _ROW.match(l)}
+    earlier = os.path.join(folder, "EPIC-ACME-7-04-x")  # an Epic of this branch alone, and one it refined before this run
+    os.makedirs(earlier)
+    _put(os.path.join(earlier, "epic.md"), _epic("ACME-7-04", ["[UC#1]"]))
+    git("add", "-A")
+    git("commit", "-qm", "this branch")
+    _put(os.path.join(folder, "EPIC-ACME-7-04-x", "epic.md"), _epic("ACME-7-04", ["[UC#1], [AC#1]"]))
+    main_(["write", "--dir", folder, "--inventory", inv_file, "--refined", "ACME-7-04", "--specs", tmp, "--onto", "theirs", "--out", out])
+    now = {cells(l)[0]: cells(l)[3] for l in read(os.path.join(folder, "_coverage.md")).split("\n") if _ROW.match(l)}
+    check("an Epic this branch changed before the run is read here", (now["[SM#1]"], now["[UC#1]"], now["[AC#3]"]),
+          ("[[ACME-7-02]] (refined)", "[[ACME-7-04]] (refined)", "[[ACME-7-01]] (refined)"))
+    git("commit", "-qam", "this branch again")
+    git("checkout", "-qb", "ahead")
+    call = ["write", "--dir", folder, "--inventory", inv_file, "--refined", "ACME-7-04", "--out", out]
+    main_(call)
+    held = read(os.path.join(folder, "_coverage.md"))
+    main_(call + ["--specs", tmp, "--onto", "main"])
+    check("where nobody else moved, --onto changes nothing", read(os.path.join(folder, "_coverage.md")), held)
     check("both runs' rows, one table", (rows["[AC#3]"], rows["[SM#1]"], rows["[AC#1]"]),
           (["[[ACME-7-01]] (refined)", "✅"], ["[[ACME-7-02]] (refined)", "✅"], ["[[ACME-7-01]] (refined)", "✅"]))
 
@@ -750,11 +788,15 @@ def _run(args):
     if args.onto:
         if not args.specs:
             raise NotRun("--onto needs --specs")
-        theirs, table_there = at_ref(args.specs, args.onto, args.dir)
+        theirs, there = at_ref(args.specs, args.onto, args.dir)
+        rc, fork = L._git(args.specs, "merge-base", "HEAD", args.onto)
+        was, stood = at_ref(args.specs, fork.decode().strip(), args.dir) if rc == 0 else ({}, None)
         own = set(args.new) | set(args.refined)
-        epics = {**{k: e for k, e in epics.items() if k in own or k not in theirs}, **{k: e for k, e in theirs.items() if k not in own}}
-        if table_there is not None:
-            base, other = table_there, ours
+        for k, e in theirs.items():  # another run's copy counts where that run changed it and this checkout did not
+            if k not in own and (k not in epics or not _same(e, was.get(k)) and (k not in was or _same(epics[k], was[k]))):
+                epics[k] = e
+        if there is not None and there != stood:
+            base, other = there, ours
     text, did = table(inv, epics, base, set(args.new), set(args.refined), args.later, other, args.key)
     _put(path, text)
     _put(args.out, json.dumps(did, ensure_ascii=False, indent=1) + "\n")
