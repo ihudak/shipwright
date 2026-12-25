@@ -1,7 +1,8 @@
 # example-docs changelog entries — writing guidelines
 
 Single source of truth for writing `changelog:` frontmatter entries on
-example-docs pages. Applied by the `docs-frontmatter` skill and, in the `/document` write path, read directly by `doc-planner`, `doc-writer`, and `doc-reviewer`.
+example-docs pages, and on any other site whose pages carry the field: a site whose pages
+carry none takes no entry. Applied by the `docs-frontmatter` skill and, in the `/document` write path, read directly by `doc-planner`, `doc-writer`, and `doc-reviewer`.
 
 ## Format
 

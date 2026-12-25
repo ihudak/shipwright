@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.85.2] — 2026-12-25
+
+### Fixed
+
+- The follow-ups page tells of a question `/docs-workflows:document` left on a page, and of a fault of the product it met.
+
 ## [4.85.1] — 2026-12-25
 
 ### Changed

@@ -38,7 +38,8 @@ de-duplicate by binary name.
    builtin, so `command -v cd` exits 0 on every host and every command it leads would read as
    runnable. This is the one definition of a command's tool, and §3 says how each is tested;
    `docs-profiles/render-verification.md` §1 and §2, `/document` Phase 6.5 Steps 1 and 2 and
-   `/docs-serve` Phase 4 cite both. Where the profile records any `dev_servers.servers[]` entry, add
+   `/docs-serve` Phase 4 cite both. In a repository that holds an Antora component, §3 first asks
+   whether Antora itself is there. Where the profile records any `dev_servers.servers[]` entry, add
    `bash` and `curl` too, and `ps` where `test -r /proc/net/tcp` fails — off Linux: the render smoke
    check that boots those servers starts and stops them under `bash`, probes their ports with `curl`,
    and reads their process groups from `/proc` on Linux and with `ps` elsewhere, and cannot run
@@ -148,7 +149,7 @@ de-duplicate by binary name.
    **installed-dependencies** signal. A present `pnpm` with absent dependencies fails just as
    completely as a missing `pnpm`.
 3. **The repo's documented prerequisites.** Grep `repo_root`'s `CONTRIBUTING.md`, `CONTRIBUTION.md`,
-   and `README.md` for a heading matching `Prerequisites` (case-insensitive) and read that section.
+   and `README.md`, each also as `.adoc`, for a heading matching `Prerequisites` (case-insensitive) and read that section.
    Best-effort: extract named tools and minimum versions where stated. Nothing found ⇒ contribute
    nothing. Never fail the preflight on an unparseable Prerequisites section.
 
@@ -168,6 +169,11 @@ sources **2 and 3 only**. It anchored on cwd unconditionally until a live run sh
   servers rest on cite this split: `/docs-serve`'s Mode dispatch and Phase 4, `/document` Phase
   6.5's Steps 1 and 2 with `docs-profiles/render-verification.md` §1 and §2, `docs-style-checker`'s
   third rung, and this preflight, `/docs-init`'s included.
+  - **Where the repository holds an Antora component, Antora is looked for before a recorded command's
+    tool**: `npx` on `PATH` does not say whether it is there. Where
+    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adoc-page.py" components --repo '<repo_root>'` exits 0 and
+    lists one, do what `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/component-build.md` §1 says, for
+    each command that source 1 takes. Otherwise there is no more of this, and nothing is said.
   - **A tool the run starts through an explicit `bash -c`, or runs as `command <name>`** — of
     those checked for here: `bash`, which runs every call on a process group as
     `command bash -c`; `curl`, which every probe and request runs as `command curl`; off Linux,

@@ -38,6 +38,7 @@ It prints the path of a JSON file. Read that file whole, in consecutive ranges w
 - `step` says where an Epic stands and `next` what comes next. Take both as they are.
 - **An Epic waits for another** only where the text of `depends_on` says so and the other's step, in `names_epics`, is neither `done` nor `code merged, not checked`. The text can also say that it does not wait, or that the other Epic follows.
 - `out_of_date` names a document that was built on an older copy of another one. `next` is then the command that revises it, and `then` the one after it.
+- `open_questions` counts what a specification or a design still leaves open. `next` has taken it into account. For an Epic that is designed, those of its specification hold nothing up.
 - `tracker` is the ID the team gave the Epic elsewhere.
 
 ## Phase 3 — Report
@@ -45,7 +46,7 @@ It prints the path of a JSON file. Read that file whole, in consecutive ranges w
 Write in short, plain sentences, in the language of the user. Name each Epic by its key and a title of a few words, with its `tracker` ID in brackets where it has one. Write each command fully qualified, as `next` has it. Leave out a part that would be empty.
 
 1. **First line:** how many Epics the report is for, how many of them are done, and how many can be worked on now. Under it each of `notes`.
-2. **Can start now:** a table of the Epics that wait for nobody, those closest to done first: Epic, where it stands, repository, next command; for `team` and `unassigned`, the owner too. Where `out_of_date` gave the command, say in a few words which document is behind which. Where one such document holds several Epics up, say it once above the table, with its command, and show `then` in their rows.
+2. **Can start now:** a table of the Epics that wait for nobody, those closest to done first: Epic, where it stands, repository, next command; for `team` and `unassigned`, the owner too. Where `out_of_date` gave the command, say in a few words which document is behind which. Where a specification has open questions and `next` is `/dev-workflows:implement`, give their number in the row. Where one document that is out of date holds several Epics up, say it once above the table, with its command, and show `then` in their rows.
 3. **Has to wait:** a table with the same columns, and what each one waits for: which Epic, and which work of it. An Epic whose next command only writes a document, `/product-workflows:specify` or `/dev-workflows:design`, can often start all the same: say so in its row.
 4. **Built, and still something to do:** the Epics whose code exists and that have open follow-ups, a missing check, or code that is not merged. One line each, with the command.
 5. **Without an owner:** for `me` or a person, at most five that fit them best, each with the reason: it depends on one of their Epics, one of theirs depends on it, or it continues the same work in the same repository. An Epic with none of these does not fit. For `team`, all of them.

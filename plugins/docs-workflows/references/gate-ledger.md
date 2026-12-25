@@ -26,8 +26,8 @@ ends in one of six outcomes, and every non-run path terminates in a **named miss
 | Outcome | Means | Assignable by |
 |---|---|---|
 | `RAN` | The gate's primary mechanism executed. | evidence only |
-| `DEGRADED` | Only a fallback executed. Records what did not run, why, and what CI will still check, or that nothing will. | evidence only |
-| `FAILED` | Ran and found blocking problems. Feeds the caller's existing fix loops. A `build_check` or `render_smoke_check` row left so at the end of a `/document` run makes its pull request a draft (`finish-and-handoff.md` §3.3). | evidence only |
+| `DEGRADED` | Only a fallback executed, or, for an Antora component's build, the build ran and the page-read proof failed, or it failed on errors alone that are proved to have stood there before the run. Records what did not run, why, and what CI will still check, or that nothing will. | evidence only |
+| `FAILED` | Ran and found blocking problems. Feeds the caller's existing fix loops. A `build_check`, `page_form_check` or `render_smoke_check` row left so at the end of a `/document` run makes its pull request a draft (`finish-and-handoff.md` §3.3). | evidence only |
 | `UNAVAILABLE` | Neither the primary nor a fallback ran, with the precondition met. **Not a resting state** — see §5. | the orchestrator, but never as a final answer |
 | `SKIPPED_BY_USER` | The user chose to skip. Carries their decision quoted verbatim. | the user only |
 | `NOT_APPLICABLE` | A named precondition is unmet. | evidence only |
@@ -93,21 +93,22 @@ So: **read a `findings` count as "what this run reported", never as "how many de
 | `toolchain_preflight` | 0 | always (runs after profile resolution) | the required set's checks, as `toolchain-preflight.md` §2–§3 define them | none |
 | `source_truth_verification` | 5.8 | ≥1 entry of `code_repos` with a `path` (`key-discovery.md` §7) | claim-class verification per `workflows-core:source-truth` §2–§3 | one supplementary grep of the commit that `path` was read at |
 | `style_check` | 6.4 | ≥1 text file written in the docs repository | the repo linter ladder **plus** `prose-style-checker` complementary | `prose-style-checker` alone |
-| `repo_checklist` | 6.4 | the repo publishes authoring/verification guidance | `repo_verification_gates` applied to the written files | none |
+| `repo_checklist` | 6.4 | the repo publishes a pre-PR checklist | `repo_verification_gates` applied to the written files | none |
 | `build_check` | 6.5 S1 | write context is a buildable repo — `docs_repo`, or a confirmed `non_docs_repo` — with ≥1 file written in it, whose profile records a build command for a space written into, or a dev server for one a page was written into; one that records a server and no build command still meets it | every `builds[]` entry's `command` where the profile records `builds[]`; else `commands.per_space.<space>.build` for every space in the render verification set, else whole-repo `commands.build` (`docs-profiles/render-verification.md` §1–§2) | the Step 2 dev-server boot |
 | `render_smoke_check` | 6.5 S2 | buildable repo with ≥1 affected page in a space a dev server is recorded for | the dev server that publishes each affected page — one per page, never picked by space alone (`docs-profiles/render-verification.md` §2) | the manual pages-to-visit table |
 | `image_review` | 5.6 | ≥1 candidate image (to add or possibly-stale) | the two-list review with per-occurrence decisions | none |
+| `page_form_check` | 6.4 | ≥1 AsciiDoc file written in the docs repository | `adoc-page.py check` over each, again after every later edit of one | none |
 
-The registry mixes three shapes. Most entries are **output-verification** gates — they hold written (or about-to-be-written) content against a source of truth: `source_truth_verification`, `style_check`, `repo_checklist`, `build_check`, `render_smoke_check`. `toolchain_preflight` is an **environment preflight** — it runs before the run has any content at all, and checks the tools the other gates need rather than any output. `image_review` is an **input-side** gate — it accounts for a decision about what goes in, not a check on what came out. All three shapes are registered because the accountability need is identical: an unattributed image skip, like an unattributed missing tool, is exactly the failure mode this ledger exists to prevent.
+The registry mixes three shapes. Most entries are **output-verification** gates — they hold written (or about-to-be-written) content against a source of truth: `source_truth_verification`, `style_check`, `repo_checklist`, `build_check`, `render_smoke_check`. `toolchain_preflight` is an **environment preflight** — it runs before the run has any content at all, and checks the tools the other gates need rather than any output. `image_review` is an **input-side** gate — it accounts for a decision about what goes in, not a check on what came out. All three shapes are registered because the accountability need is identical: an unattributed image skip, like an unattributed missing tool, is exactly the failure mode this ledger exists to prevent. `page_form_check`, over AsciiDoc files, is an output-verification gate as well, which keyed mode completes at Phase 6.4 and direct mode at Phase 3.5. For an Antora component's space, `build_check` needs a build command, and no dev server stands in for one (`docs-profiles/render-verification.md` §1, *A component's build*).
 
 The **Phase** column above is keyed mode's. Direct mode runs the same gate ids at different phases — `toolchain_preflight` at Phase 0, and both `style_check` and `repo_checklist` at Phase 3.5 (the checklist is *extracted* at Phase 0 but its row completes when the written files are held against it) — as the paragraph below sets out. A row's `phase:` field always names the phase where the gate **completes**, not where its inputs were gathered.
 
 A gate whose precondition is unmet records `NOT_APPLICABLE` with the precondition named. It is never
 silently absent from the ledger.
 
-**Direct mode** (`/document` Mode B) registers exactly three gates: `toolchain_preflight` (Phase 0),
-`repo_checklist` (Phase 0 extraction, checked at Phase 3.5), and `style_check` (Phase 3.5). The
-other **four** ids never appear in a direct-mode ledger — not even as `NOT_APPLICABLE`:
+**Direct mode** (`/document` Mode B) registers exactly four gates: `toolchain_preflight` (Phase 0),
+`repo_checklist` (Phase 0 extraction, checked at Phase 3.5), `style_check` (Phase 3.5), and
+`page_form_check` (Phase 3.5). The other **four** ids never appear in a direct-mode ledger — not even as `NOT_APPLICABLE`:
 
 - `source_truth_verification` — direct mode has no Phase 5.8, no folder read, and no `code_repos`.
 - `build_check` and `render_smoke_check` — direct mode has no Phase 6.5 and no resolved profile to take build or dev-server commands from.
@@ -133,7 +134,7 @@ choices: ["Install <named tool> and retry this gate", "Proceed without this chec
 - "Cancel the run" → stop.
 
 Where a timeout ended the gate's build, no tool is missing: the question's own text names the build and says that it did not
-finish in time, and the first choice reads `Run this build again`, which does so.
+finish in time, and the first choice reads `Run this build again`, which does so. For an AsciiDoc page check that could not be made, it reads `Run the page check again` (`docs-profiles/asciidoc-page.md` §6).
 
 The orchestrator never selects among these on the user's behalf.
 
@@ -183,7 +184,7 @@ block to its review gate with the §6 contract. Nothing in §2, §3, or §5 is `
 | Gate id | Phase | Precondition | Primary | Fallback |
 |---|---|---|---|---|
 | `toolchain_preflight` | 0 | always (runs after the profile is read) | the required set's checks, as `toolchain-preflight.md` §2–§3 define them | none |
-| `repo_checklist` | 6 | the repo publishes authoring/verification guidance | `repo_verification_gates` applied to the written files | none |
+| `repo_checklist` | 6 | the repo publishes a pre-PR checklist | `repo_verification_gates` applied to the written files | none |
 | `style_check` | 6 | ≥1 file written | the repo linter ladder **plus** `prose-style-checker` complementary | `prose-style-checker` alone |
 | `build_check` | 7 | the profile records a build command for the page's own space at one of `render-verification.md` §1's three levels — a `builds[]` entry, `commands.per_space.<space>.build` for the space whose `content_root` holds the page, or `commands.build` | every `builds[]` entry's `command` where the profile records `builds[]`; else `commands.per_space.<space>.build` for the page's space, else whole-repo `commands.build` (`docs-profiles/render-verification.md` §1) | none |
 

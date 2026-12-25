@@ -55,10 +55,10 @@ The authoritative file set, when a spec is provided:
 
 The user might decide:
 
-- **"Document as actual (code)"** — the implementation is the spec in practice;
-  update the spec or the PRD separately. The recommended choice: what is
-  published describes what ships, and often the implementer found extra value
-  or the intended phrasing was simplified for stakeholder consumption.
+- **"Document as actual (code)"** — the recommended choice: what is published
+  describes what ships. It settles the published text alone. Which side is wrong
+  stays open, and where the PRD or the specification gives another value, the
+  gaps file (§7.5) puts that question to whoever owns the document or the code.
 - **"Document as intended (spec)"** — describe the agreed contract. When a
   spec is present this is the spec phrasing; when it is absent it is the PRD
   phrasing. Right where the spec is the current agreement and the code must be
@@ -271,6 +271,13 @@ present, falling back to the PRD when absent.** doc-planner MUST:
    - **`AMBIGUOUS`** — multiple plausible source matches with different
      phrasing; verification can't pick one. Record each phrasing with its
      location.
+   **A claim with one source alone** is checked like any other. One the code
+   alone shows is `VERIFIED`, its `prd_phrasing` `(not stated)` and its
+   `requirement` null: that no document mentions it is no discrepancy. One a
+   person's answer alone states has that answer for its intended phrasing,
+   `prd_phrasing: "(your answer) <the answer>"`, a mark that is written on no
+   page, and gets an entry only where
+   the code confirms or contradicts it; elsewhere the answer is its source.
    In every case record `spec_phrasing` verbatim alongside `prd_phrasing`
    and `source_phrasing`. **When no spec was provided, record
    `spec_phrasing: "(no spec)"`** — behaviour is then unchanged (intended =
@@ -287,10 +294,13 @@ present, falling back to the PRD when absent.** doc-planner MUST:
 The orchestrator also passes the same `code_repos:` to the reviewer, read by
 the same rule (§4.2). The reviewer
 runs the **Source-code accuracy** dimension: spot-check 3–5 user-visible
-claims per file against the source using §3 techniques. **Severity rule
-(updated v1.8.0):** a documented claim that does NOT appear in the source
-is a **BLOCKER** UNLESS the doc contains an explicit intentional-discrepancy
-marker explaining the gap. See §7 for the marker format.
+claims per file against the source using §3 techniques. **Severity rule:**
+a documented claim the source contradicts, or that stands nowhere in it, is a
+**BLOCKER** where the files read can show that (`docs-workflows:key-discovery`
+§7, *What an entry can show*), and a **MAJOR**, not verifiable, where they
+cannot — UNLESS the doc contains an explicit intentional-discrepancy
+marker explaining the gap. See §7 for the marker format. A claim with one
+source alone (§4.2) is no finding where that source has it.
 
 **Note on `release-notes-writer`:** This agent applies the same source-truth verification to the specific option/label/count claims its draft makes (when `code_repos` is provided), and on every run checks its conditional and quantitative claims against the acceptance criteria it was handed. Its `gaps[]` separates `kind: acceptance-criteria` (draft versus cited criterion, an authoring discrepancy) from `kind: source-truth` (PRD-supported intent versus verified code). The release-notes command resolves the criteria kind first without an implementation-gap report; only a separate source-truth gap with code evidence reaches this reference's intended-versus-actual decision flow. A claim a conformance entry settled raises a gap of neither kind: the writer words it as §7.8 and `docs-workflows:release-note-types` §8 say.
 
@@ -313,8 +323,8 @@ marker explaining the gap. See §7 for the marker format.
   `technique: "no-source-evidence"` — never silently emit unverified
   user-visible claims.
 - Reviewer severity rule: a customer-visible option / label / count
-  that does not appear in the source is a **BLOCKER**, never a lower grade —
-  unless an intentional-discrepancy marker is present (§7).
+  that the files read show to be missing from the source is a **BLOCKER**, as
+  §4.3 grades it, unless an intentional-discrepancy marker is present (§7).
 - Bug-report draft destination is the same PRD folder used for
   the release-notes draft (auto-discovered by the orchestrator at
   the resolved PRD folder). File name:
@@ -403,13 +413,15 @@ This table is informational — display it before asking decisions.
 
 ### 7.2 Ask the user how to proceed (batch first)
 
+**A single discrepancy skips this question**: §7.3's is asked at once.
+
 ```
 ask_user(
   question: "<N> discrepancies between the intended phrasing (spec when present, else the PRD) and the source code were found:\n<one line per discrepancy: #<n> <claim> — <verdict>>\n\nHow would you like to handle them?",
   choices: [
     "Decide per discrepancy (Recommended)",
     "Document as intended (spec) for ALL",
-    "Document as actual (code) for ALL",
+    "Document as actual (code) for ALL (drafts a note where the PRD or the specification gives another value)",
     "Skip & report for ALL (drafts a bug report; no claims documented)"]
 )
 ```
@@ -429,7 +441,7 @@ phrasing — the original two-way behaviour.) **"Document as intended (spec)
 for ALL"** gives §7.3's warning once, for every discrepancy where the code
 lags.
 
-### 7.3 Per-discrepancy decision (if user chose "Decide per discrepancy")
+### 7.3 Per-discrepancy decision (a single discrepancy, or "Decide per discrepancy")
 
 For each discrepancy in turn:
 
@@ -437,7 +449,7 @@ For each discrepancy in turn:
 ask_user(
   question: "Discrepancy #<n>: <claim>\n  - PRD: <prd_phrasing>\n  - Spec: <spec_phrasing>\n  - Code: <source_phrasing>\n  - Source location: <file:line>\n\nHow would you like to handle this one?",
   choices: [
-    "Document as actual (code) (Recommended) — match what shipped; users see what's there",
+    "Document as actual (code) (Recommended) — match what shipped; where the PRD or the specification gives another value, drafts a note in the PRD folder, which leaves open which side is wrong",
     "Document as intended (spec) — describe the agreed contract (spec phrasing; PRD phrasing when no spec); drafts a bug report, and the release and this publication are held until it is fixed",
     "Skip & report — the docs leave this paragraph out; the bug-report draft still records the gap (drafts a bug)",
     "Cancel the whole run"]
@@ -494,25 +506,25 @@ Pass this record to Phase 6.3 (writer). The writer:
   docs — the `spec_phrasing` when a spec was provided, the `prd_phrasing`
   when it was `(no spec)`. When the code lags the intended phrasing
   (`/document` sets it as the decision's `lags`, in its Phase 6.3), also
-  insert an intentional-discrepancy marker (see §7.6) at the start of the
-  enclosing section.
-- For `document-as-code` decisions: use the source phrasing verbatim in the
-  docs; where it is `(not found)`, leave the claim out, since the code does
-  not have it.
+  insert §7.6's intentional-discrepancy marker.
+- For `document-as-code` decisions: write what the source phrasing says — a
+  label, an option or a message word for word, the value it gives where it is
+  a line of code; where it is `(not found)`, leave the claim out, since the
+  code does not have it.
 - For `skip-and-report` decisions: omit the claim from the docs entirely.
 
 ### 7.5 Emit the bug-report draft
 
 When `discrepancy_decisions` contains ANY entry with decision
 `document-as-spec` (where the code lags the intended phrasing),
-`skip-and-report`, or `document-as-code` **where the PRD phrasing asserts a
+`skip-and-report`, or `document-as-code` **where the PRD or the spec phrasing asserts a
 specific value that contradicts the source** (a qualifying `document-as-code`,
 which one taken from a conformance record never is), the writer MUST emit a
-Markdown file alongside the release-notes draft in the resolved PRD folder, or the directory the command took where that folder cannot be written. No decision taken from a conformance record is such an entry — a `skip-and-report` from its `fix-code` no more than a `document-as-code` from its `amend-document` or `accept` — so none writes anything here (§7.8). Skip a `document-as-code` entry whose PRD phrasing is vague
+Markdown file alongside the release-notes draft in the resolved PRD folder, or the directory the command took where that folder cannot be written. No decision taken from a conformance record is such an entry — a `skip-and-report` from its `fix-code` no more than a `document-as-code` from its `amend-document` or `accept` — so none writes anything here (§7.8). Skip a `document-as-code` entry whose phrasing there is vague
 or non-committal — "several registries" against a source with four is loose,
 not wrong. When the two readings are arguable, emit: the output is a draft
 the user reviews, so a spurious entry costs a paragraph while a miss leaves
-a wrong customer-facing claim in the ticket indefinitely.
+a wrong claim in a document for good.
 
 ```
 <PRD-folder, or that directory>/<KEY>-implementation-gaps.md
@@ -523,8 +535,9 @@ Format:
 ```markdown
 # <KEY> — Implementation gaps found during documentation
 
-Generated <YYYY-MM-DD>. File these as defects against the implementation
-team (or amend the PRD if the gap is intentional).
+Generated <YYYY-MM-DD>. Each gap is a claim on which a document and the code
+differ. The decision given with it is about the published text alone. Where it
+reads `document-as-code`, it does not say which side is wrong.
 
 ## Gap <n>: <claim>
 
@@ -538,16 +551,23 @@ team (or amend the PRD if the gap is intentional).
                     until this defect is fixed"
                     | "omitted from docs" (a `skip-and-report` gap, and a
                     `document-as-code` one whose source state is `(not found)`)
-                    | "documented as shipped; the source ticket carries an
-                    incorrect claim">
+                    | "documented as shipped">
 - **Suggested action**: <for a `document-as-spec` / `skip-and-report` gap:
                     raise a defect with the team that owns
                     <source_location>'s component, with a link to
                     <KEY> and a link to this gap analysis
-                    | for a `document-as-code` gap: correct the source
-                    ticket — the implementation is right — rather than
-                    filing a defect against the implementation team>
+                    | for a `document-as-code` gap: decide which side is
+                    right. Where it is the code, correct <each document that
+                    makes the claim>; where it is the document, raise a
+                    defect with the team that owns <source_location>'s
+                    component, and correct the published text once it is
+                    fixed>
 ```
+
+`<n>` is the discrepancy's `number` (§7.4) here, in §7.6's marker and wherever
+a line names a gap, so that one number leads to all of them. Where the file already holds another
+run's gap of that number, the new one takes the next number free in the file, in
+each of those places.
 
 The bug-report draft uses the same hard-rule for destination as the
 release-notes draft (the PRD folder, or the directory the command took where that folder cannot be
@@ -579,6 +599,10 @@ See <KEY>-implementation-gaps.md gap #<n>. -->
 `doc-reviewer`'s Source-code accuracy dimension (§4.3) recognises this
 marker and treats the discrepancy as intentional (not BLOCKER) when it
 is present.
+
+On an AsciiDoc page that marker is one `//` line of the same words, right
+before the prose it is about; inside a list no blank line stands above it, and
+it goes above a `+`, never directly under one.
 
 ### 7.7 When source-verification is impossible
 

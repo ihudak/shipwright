@@ -5,6 +5,50 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.68.0] — 2026-12-25
+
+**`/document` writes AsciiDoc pages on an Antora site, and reads your code changes and your answers more truly on every site.** Update `workflows-core` 1.166.0 and `prose-style` 0.10.6 with it, then restart Claude Code.
+
+- **Your site is Markdown:** what changes for you stands under *Changed* and *Fixed*. Two things to do there: take out `changelog:` keys your site does not use, and look at the *Suggested action* of older gaps files before you act on one. Nothing about AsciiDoc is asked or loaded; the table of gates has one row more, `page_form_check`, which does not apply to you.
+- **Your site is Antora:** run `/docs-profile` again first, then read *Added*.
+
+**How it was tried:** four runs were walked by agents that followed the texts, two on a small Antora 3.2.3 site and two on a small MkDocs site. **Not tried: the installed command, a real Antora site, Vale over AsciiDoc pages, Antora 3.1.**
+
+### Added
+
+- **`/document` writes AsciiDoc pages on an Antora site**, where a PRD is documented and in a direct edit. It finds the place for a new page, only where Antora publishes one, and shows its navigation entry with the plan. It checks each page it writes for what would not show as meant, reviews and repairs it, and says whether a build read it. Every other command still writes Markdown alone. What to know:
+  - **Run `/docs-profile` again first.** It now records each component by its own folder, `docs` and not `docs/modules`. A component your profile does not name gets no new page.
+  - **An old broken link ends the build with an error, and holds nothing back.** Antora on its own only logs a broken link, a missing image or a missing include; the build here fails on each, on any page. Where the run can prove that every one of them stood there before it, and the build is shown to have read the run's pages, nothing is asked, the pull request opens as usual, and its text names each by file and line. What it cannot prove old, or what it broke itself by moving, renaming or changing a file, opens the pull request as a draft. You can name a level of your own, `--log-failure-level` in the recorded command or `runtime.log.failure_level` in the playbook: the run then sets none.
+  - **You place screenshots by hand.** The report and the pull request say which file goes where. Images already on an AsciiDoc page are not reviewed.
+  - A playbook in another repository means no build. A link into another repository is reported, never judged.
+  - A page in Chinese or Japanese, or an edit of a few words, is never shown to have been built.
+  - A new `.adoc` page outside every Antora component is no longer made. The run asks for another place.
+  - With an older `workflows-core` a run that documents a PRD stops with `DOCUMENT_CORE_TOO_OLD`, only once it has read the PRD and the changes. It has written no page then.
+- `/docs-profile` proposes a build for an Antora site. `/docs-serve --build` no longer downloads Antora: it says what brings it.
+- A repository with an `antora-playbook.yml` at its top counts as documentation, so `/docs-init` makes no new site over it.
+- `/document` names a fault of the product it meets, such as orders that a restart loses, in its report for the developers, and offers it as a follow-up, once: not again where you said that it is meant so, or somebody ticked it.
+
+### Changed
+
+- **"Document as actual" settles the page alone.** Where the PRD or the specification gives another value than the code, the gaps file now names both and leaves open which is wrong. It used to say that the implementation was right and the document was to be corrected, which nobody had decided. **Look at the *Suggested action* of gaps from earlier runs before you correct a PRD by them.** `/release-notes` does the same.
+- **`/document` adds a `changelog:` entry only on a site whose pages carry that field**, and the reminder after an edit asks for one only there. Earlier releases made it on every page they extended. **Where your site does not use it, take those keys out once, with the entries under them**, or the command goes on adding to them: `grep -rl --include='*.md*' '^changelog:' docs/`, your pages' folder in place of `docs/`, lists the pages. Leave a page that only shows such a key in a sample.
+- `/document` asks for `meta.content-type`, and for a description of 120 to 160 characters, only on a site where at least half of the pages carry that field. Earlier releases set it on each new page; `grep -rlE --include='*.md*' 'content-type: .?[a-z-]+($|[^a-z/-])' docs/` lists them, and you may take it out where your site does not use it. `/docs-write` asks no such length there either.
+- `/document` asks for the branch prefix where nothing in the repository or your git settings gives one, as `/docs-init` does. Set `GIT_USER_INITIALS`, or `git config user.initials`, and it asks nothing.
+- `/document` asks one question about new images, not two, where the pages show none yet, and one, not two, about a single discrepancy.
+- `/document`'s commit message takes the form your `CONTRIBUTING` gives, or most of the last twenty commits have, the key at its end where that form has no place for one.
+
+### Fixed
+
+- **`/document`'s preview server did not start, or started in the wrong folder, where words such as `--skip-costs` stood after the key.** `/docs-write` and `/docs-verify` could take an installed tool for a missing one in the same way. Claude Code puts typed words into a command's text where it holds `$1`.
+- **`/document` and `/release-notes` read a commit that no record names as that commit's own change.** Once merged, it was read with everything its branch had done before it, so a release note could tell again what an earlier one had told. An earlier commit of a recorded branch is no longer listed as unrecorded work, where its merge or the open branch still shows it: not after a fast-forward, a squash or a rebase.
+- **A question the plan of `/document` leaves open no longer disappears.** Where an answer of yours raises a new decision, you are asked it too. Each `TODO` left on a page is named in the report and in the pull request, and offered as a follow-up.
+- `/document` shows, in the checklist you approve, the entry each new page gets in a menu your site keeps by hand, such as the `nav:` of an `mkdocs.yml` or a `sidebars.js`. It writes that entry and reports it, or says that it found no menu to put it in.
+- `/document`: where you replace an image, the alt text is corrected if it no longer fits, and any other page that shows the image is named.
+- `/document` plans the correction of an old sentence your feature makes wrong. The review no longer blocks on one you chose to leave, nor doubts a claim that only the code or only your answer backs.
+- `/document`: a pull request you have to open yourself is offered as a follow-up; page addresses hold no double slash; your menu file is not checked for prose; the report says rightly that a repository has no pre-PR checklist.
+- `/document` names a folder its build left in the repository and git does not ignore. The next run stopped at it and recommended a stash.
+- Prerequisites and branch conventions are found in `README.adoc` and `CONTRIBUTING.adoc` too.
+
 ## [1.67.0] — 2026-12-25
 
 **What you accepted about a changed document is shown as accepted.** Update it with `workflows-core` 1.162.0, which holds the rule, then restart Claude Code. Not run live.

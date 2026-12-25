@@ -109,6 +109,12 @@ No candidate resolves at any of the three → stop:
 
 `DOCS_SERVE_NO_BUILD_COMMAND: <repo>'s profile records no build command (checked builds[], commands.per_space.<space>.build, commands.build). Run /docs-workflows:docs-profile <repo> to record one, or build by hand.`
 
+**An Antora build downloads no Antora.** Where `<repo-root>` holds an Antora component, which `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adoc-page.py" components --repo '<repo-root>'` then lists, test the resolved command first by `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/component-build.md` §1, its `<top>` `<repo-root>`. Where that makes Antora the missing tool, run nothing and stop:
+
+`DOCS_SERVE_NO_ANTORA: <repo>'s build runs Antora, and the copy it asks for is not here, so nothing was built. <What brings it, and where, in that section's words>, then re-run.`
+
+Any other build that runs Antora through `npx` or `npm exec` and installs nothing is run with `export npm_config_offline=true npm_config_update_notifier=false &&` before its command; one that then ends with `ENOTCACHED` is this stop too.
+
 Run the resolved command via Bash, in the foreground (this mode waits for it, unlike Phase 4's server start), from `<repo-root>` (Phase 0), with the tool's longest timeout, 600000 ms. Report its exit code and output; a non-zero exit is reported as a failed build, never swallowed, and a call the timeout ended as a build that did not finish, never as a failed one.
 
 ---

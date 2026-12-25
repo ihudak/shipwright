@@ -60,9 +60,19 @@ A Sonnet-tier scan reads the repository, and an Opus-tier synthesis turns its re
 
 - the content roots: every `_content` folder, and what the configuration of an MkDocs, Docusaurus, VitePress or Antora site names;
 - the scripts of `package.json` that build, serve, lint or format, and, for an MkDocs site without such scripts, MkDocs' own commands;
+- for an Antora site, each component and its playbook, by a program (below);
 - templating tokens, conventions for branches and links, a rule for images, prerequisites, and announcement pages.
 
 What it could not settle it asks you, and what it built itself from a site's configuration it asks you to confirm. It writes no `builds[]`: which of two configurations is the public one, you say. Where it finds no dev server, the report says so, since [`/docs-serve`](docs-serve.md) then has nothing to start; the profile schema, listed on the [References](../reference/references.md) page, shows the block to write by hand.
+
+### An Antora site
+
+- **Each component is one content root**, the folder that holds its `antora.yml`. The run prints its name, its version and where its images go, and records none of that, since every run reads it again. You are not asked for a folder for its screenshots.
+- **The build it proposes** is `npx antora --log-failure-level=error --asciidoc-sourcemap antora-playbook.yml`. A broken link then fails the build and is named with its line. One that stands on your site today fails it too. It holds back no pull request of `/document`, where the run can prove that it stood there before ([On an Antora site](document.md#on-an-antora-site)). Where a script of yours runs Antora, you see both and choose. A script that passes `--fetch` is proposed without it.
+- **What the build runs** is what the playbook names. Where that includes JavaScript of its extensions, or sources on a server, the question says so.
+- **No build is recorded, and the report says why**, where no playbook is found in the repository, where its path holds anything but ASCII letters, digits, `.`, `_`, `-` and `/`, or opens with a `.`, and for Antora 2. Where there are several playbooks, you are asked which.
+- **A preview server** is recorded only where `package.json` holds its package. It shows the site as it was last built.
+- Antora 3.1 leaves out a component that has `pages/` beside its `antora.yml` and no `modules/`, and says nothing of it. Antora 3.2 builds it.
 
 ### Where images go
 
@@ -114,6 +124,7 @@ There is no reviewer agent, and nothing reviews the profile once it is written: 
 - whether to go on when the repository shows no sign of being documentation;
 - each field the scan could not settle, and the folder for screenshots;
 - a field-level diff before an existing profile changes, or the profile and the lines for `CLAUDE.md` on a first run;
+- on an Antora site, which command builds it, and which playbook, where there are several;
 - a prefix for the branch, where none is found in `$GIT_USER_INITIALS`, in git's `user.initials` or among your branches: `docs/`, or your initials;
 - what to do with uncommitted changes, before anything is written;
 - after the commit, whether to push.

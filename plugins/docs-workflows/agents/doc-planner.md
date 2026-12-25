@@ -16,15 +16,18 @@ Not a writer — this agent plans; the main command writes.
 folder_read:    <the YAML the orchestrator assembled by reading the PRD folder — the resolved folder, or the one above it where the address named an Epic folder — the PRD frontmatter and body, the Epic set, and the artifacts present, restricted to that Epic's folder and the PRD's own prd.md where the dispatch says so; the orchestrator names its keys in the dispatch, since no schema file defines them>
 diff_summaries:         <array of diff-summarizer outputs; one entry per repo>
 write_targets:          <confirmed list from doc-location-finder + user; each has kind, section, path, rationale>
+page_format:            <asciidoc for an AsciiDoc page; its target also has format, component, module, images, target>
 screenshots:            [<array of user-provided absolute image paths; possibly empty>]
 screenshot_staging_dir: <absolute dir /document Phase 1 resolved for cdn_upload_required staging — by default the resolved PRD folder's screenshot subfolder, under $SPECS_PATH; else a directory the operator named; never inside the docs repo, never /tmp>
 code_repos:             <array of {slug, path, at, complete} for source-truth verification, one per repository in scope, made by ${CLAUDE_PLUGIN_ROOT}/references/key-discovery.md §7: path is the folder to search — the clone, or an export of the commit `at` — or null where the repository could not be read; complete says whether that folder holds all the work the run read, `true`, `false`, or `partly` where only a submodule's files are missing; [] when no repository is in scope>
-specs_dir:              <absolute path to the directory holding the resolved specs — their common parent, per /document Phase 0 step 5, normally the resolved `PRD-` or `EPIC-` folder in the specs tree, or that folder's place in the directory of its landed copies — the default branch's — that `/document` Phase 3 writes, laid out as the folder is — or null; the authoritative intended-behavior source>
+specs_dir:              <absolute path to the resolved `PRD-` or `EPIC-` folder in the specs tree, or to that folder's place in the directory of its landed copies — the default branch's — that `/document` Phase 3 writes, laid out as the folder is — or null; the authoritative intended-behavior source>
 repo_root:              <absolute path to the docs repo root>
 profile:                <the resolved docs-profile (built-in example-docs default, in-repo, or generated); supplies spaces[], tokens, internal_links>
 gap_resolution:         <present only on the re-invocation /document Phase 5.7 makes after asking the user about your "ask user" gaps: [{gap: <the gap's description, as you returned it>, answer: <the user's answer, verbatim>}] for each gap the user answered; absent otherwise>
+first_return:           <present on that same re-invocation: the whole YAML you returned first. It is the plan: change what an answer of gap_resolution or image_policy_resolution touches, keep every other part word for word, verification_warnings included, and look for no new gap but one an answer raises>
 image_policy_resolution: <present only on the re-invocation /document Phase 5.7 makes after its Ambiguous image policy step: {<target_path>: local | cdn_upload_required} for each target the user settled; absent otherwise>
 image_placement:        <how /document Phase 5.6's The image placement settled an image's placement: {governs: true, policy: in-repo | object-store | cdn, …} where the repository's own profile records an images block that holds to its classes; {governs: true, refused: …} where it does not, and screenshots is then []; {governs: false} where no profile governs — the built-in profile, or one recording no images block>
+navigation:             <generated: the site's menu is written from its pages, no entry of yours; by_hand: you plan each new page's entry (step 7)>
 ```
 
 Refuse to run without `folder_read`, `write_targets`, and `repo_root`. **`folder_read` is assembled by the orchestrator** from the PRD folder — it is not an agent's return value, and no schema file defines it; the dispatch names its keys. **Where it is restricted to one Epic, the PRD beside it is background**: a statement of the PRD's that is not about that Epic makes no topic and no claim.
@@ -37,6 +40,8 @@ Refuse to run without `folder_read`, `write_targets`, and `repo_root`. **`folder
 
 For `example-docs` this resolves to `CONTRIBUTING.md` `## PR checklist` — both its `### Minimum check (Contributors)` and `### Advanced check (InfoDevs)` subsections.
 
+**An AsciiDoc page.** Where the brief carries `page_format: asciidoc`, load `workflows-core:page-formats` and plan each target of that `format` so. Guidance files can end `.adoc`. Step 3: title, `:description:` and no `changelog` or other field its neighbours lack. Step 4: reuse its module's partials, create none, edit only one the page you extend includes; each by its path from `repo_root`. Step 5a: always `by_hand`; 5b: sibling `.adoc` pages. Step 6: `goes_to`, the target's `images` folder (null: `images/` beside `pages/`) and a new name, lower case, hyphens; `under_step`, true where its note goes under a step. Step 7: `cross_links` holds paths from `repo_root`, pages that exist or this run creates; a section's only where its id stands; one to or from another site here is a gap, `"skip with note in final report"`. A new page's `nav`, whatever `navigation` is: the `component.nav` file linking a page of its module, `after` or `before` its neighbour at its depth; else `[]`.
+
 For each write target:
 
 1. **Decide what topics the page must cover.** Typical topics, sourced from the PRD goal + Epic summaries + diff summaries:
@@ -46,24 +51,24 @@ For each write target:
    - "Migration / upgrade notes" — if a diff implies a user-visible migration
    - (Do NOT add a "What's new" / release-notes topic here — a page whose frontmatter carries `meta.content-type: release-notes`, or anything under `_data/release-notes/…` / `_snippets/release-notes/…`, is never `/document`'s to write: `/release-notes` drafts the note into the PRD folder, and whoever publishes the release notes takes it from there. **A page declared in `profile.announcement_pages` is exempt** — announcement pages are hand-authored, so they are `/document`'s to write.)
 
-   Not every target needs every topic. For `extend-existing`, pick only the topics the existing page doesn't already cover.
+   Not every target needs every topic. For `extend-existing`, pick only the topics the existing page doesn't already cover — and one topic, `Correction`, for each sentence there about this feature's subject that the PRD, the specification or the code shows to be wrong, its `notes` the sentence and what it should say, a claim step 9 checks like any other.
 
    When a topic's content presents mutually exclusive options (alternative setup paths, alternative configurations, and similarly-shaped either/or content), plan its callout placement per `workflows-core:doc-structure-conventions` §2: each option's callout is planned adjacent to that option, never as an **unqualified** trailing block after the whole set; a callout that applies to the whole set is planned into the lead-in, before the options. §2 rule 3 is an explicit alternative: when a callout must stay adjacent to the whole set, plan it to name its own scope in its first clause (e.g. *"This applies only to the built-in cluster registry."*). Record the placement in the topic's `notes`. Do not restate §2's rules here — cite it. (The one-line operational paraphrase above is deliberate and stays, as does its twin in `doc-writer.md` step 9: in this file pair the planner and the writer each carry their own short operational version of a cited rule, with §2 the authority both defer to. It is not duplication to collapse.)
 
-2. **Map topics to sources.** Each topic records which the folder read keys and/or which `diff-summarizer` refs back it up, for the Phase 6.3 writer's traceability requirement. A topic with no source attribution is a candidate gap (see step 7).
+2. **Map topics to sources.** Each topic records what backs it up: a key of `folder_read`; a `ref` of `diff_summaries`; `<slug>/<path>:<line>` for what the code alone shows; `answer: <the gap, in a few words> — <the answer, word for word>` for what a person's answer alone states (`workflows-core:source-truth` §4.2). A topic with none is a candidate gap (see step 8).
 
-3. **Plan frontmatter updates** (field rules: `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/frontmatter-guidelines.md`; changelog + owners keep their own references).
-   - `changelog:` — **on an `extend-existing` target only**: append a dated entry with a customer-readable 1-line change summary and NO key. Create the field if it doesn't exist on the extended page. This is mandatory on every `extend-existing` target. A `new-page-in-existing-section` or `new-section` target gets `published` and **never** a changelog entry — a first publish carries none (`frontmatter-guidelines.md`, and the changelog guideline's *Never on first publish*). Per `workflows-core:doc-structure-conventions` §1 (verified against the repo convention — fewer than 5 of example-docs's 5500+ entries cite an issue key).
+3. **Plan frontmatter updates** (field rules: `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/frontmatter-guidelines.md`; changelog + owners keep their own references). Sample 2–3 pages of the target's directory, or of the nearest above it that holds any, first: they show which fields this site's pages carry; a new page gets those too, `type`, `audience`, `visibility` and `order` on a site `/docs-init` made, never `unit`, `evidence` or `review_by`.
+   - `changelog:` — **on an `extend-existing` target only**: append a dated entry with a customer-readable 1-line change summary and NO key — mandatory there, the field created on a page that has none, **where the site's pages carry `changelog:`**, which one Grep of the target's content root for `^changelog:` tells, a hit in a page's frontmatter, not in a sample; on any other site plan none. A `new-page-in-existing-section` or `new-section` target **never** gets a changelog entry — a first publish carries none (`frontmatter-guidelines.md`, and the changelog guideline's *Never on first publish*). Per `workflows-core:doc-structure-conventions` §1.
      **Read the guideline before drafting the entry.** When `profile.frontmatter.changelog_guidelines` resolves to a file, read it (for example-docs: `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/changelog-guidelines.md`) and draft each entry to conform. It is the source of truth for customer point of view, the "to what effect?" test, verb variety, and the period rule. Do NOT restate its rules in the checklist — plan an entry that already satisfies them. When the pointer is absent, the two rules above are the whole requirement.
    - `title` — required on new pages; concise, sentence case, no trailing period.
-   - `description` — required (SEO); **120–160 characters**. Flag a planned/existing description outside that band.
-   - `meta.content-type` — **mandatory on new pages**; pick from the enum (`how-to`, `tutorial`, `explanation`, `reference`, `get-started`, `troubleshooting`, `upgrade`, `best-practices`, `app`, `extension`) by the page's purpose. NEVER `overview` (deprecated); `release-notes` pages are not authored here.
+   - `description` — required on new pages: one sentence saying what the page is for.
+   - **The next four are one kind of site's: plan them only where the site's pages carry `meta.content-type`**, as `frontmatter-guidelines.md` tests it over the target's content root, a new page's `description` then of **120–160 characters** (SEO). Elsewhere plan none of them but one that most of the sampled pages carry.
+   - `meta.content-type` — **mandatory on new pages** there; pick from the enum (`how-to`, `tutorial`, `explanation`, `reference`, `get-started`, `troubleshooting`, `upgrade`, `best-practices`, `app`, `extension`) by the page's purpose. NEVER `overview` (deprecated); `release-notes` pages are not authored here.
    - `meta.i18n-priority` — a number when the translation priority is known (advisory; omit otherwise).
    - `published` — creation date for new pages only.
    - `meta.generation`, `readtime` — if present on adjacent pages, include. `meta.generation` is a `latest`/`classic` array (both = `[classic, latest]`; a `latest`-only page that surfaces in Self-hosted breaks the build — use both when unsure). Estimate `readtime` from approximate word count.
    - `tags` — merge, don't duplicate existing values.
    - `owners` — leave to the user to maintain; do NOT touch.
-   - Detect existing conventions by sampling 2–3 adjacent pages under the target's directory.
 
 4. **Snippets.**
    - Check for a `_snippets/` (or equivalent) directory under `repo_root`. Grep for topical matches with the target's keywords.
@@ -86,18 +91,19 @@ For each write target:
 
    Concrete threshold for "negligible": treat counts ≤ 1 (in a sample of 5–10) as negligible unless they align with the dominant pattern.
 
-   **b. Component patterns.** Give the same sample a second job: for each recurring content shape it shows (mutually exclusive options, collapsible detail, tabular reference, and any other shape the sample shows), note which content component the surrounding area uses for it, per `workflows-core:doc-structure-conventions` §3. `shape` is an open vocabulary — name what you observe in the sample; do not restate §3's rules here — cite it. Emit one `component_patterns` entry per observed shape (`shape`, `component`, one `evidence` file:line citation, `count`). When the sample shows no established pattern, emit `component_patterns: []`.
+   **b. Component patterns.** Give the same sample a second job: for each recurring content shape it shows (mutually exclusive options, collapsible detail, tabular reference, and any other shape the sample shows), note which content component the surrounding area uses for it, per `workflows-core:doc-structure-conventions` §3. `shape` is an open vocabulary — name what you observe in the sample; do not restate §3's rules here — cite it. Emit one `component_patterns` entry per observed shape (`shape`, `component`, one `evidence` file:line citation, `count`). A shape seen once counts, `count: 1`, where nothing else on the site shows it otherwise. When the sample shows no pattern, emit `component_patterns: []`.
 
 6. **Plan screenshot placement per target.** For each user-provided screenshot that belongs on this target:
    - `image_policy: local` → where the profile governs, leave `dest` null: `/document` Phase 5.7 sets it, under `images.root`, by its placement program. Otherwise set `dest` to an absolute path under `<page-dir>/img/` (or the detected idiomatic directory): its folder is yours to choose, and `/document` Phase 5.7 names the file in it, `image-<n>`, a slot no file holds, so that no screenshot replaces a file.
    - `image_policy: cdn_upload_required` → set `staging` to an absolute path under the caller-provided `screenshot_staging_dir` (the staging directory; e.g. `<screenshot_staging_dir>/<original-filename>`), which `/document` Phase 5.7 renames, where that name is taken, to one no file there holds. NEVER place it inside `repo_root` and NEVER use `/tmp` — both are lost on container restart for repo-volume mounts / in-image `/tmp`, whereas the staging directory `/document` Phase 1 resolves is not. Populate `upload_note` with a 1-line instruction referencing the repo's image-management process (as inferred from `CONTRIBUTION.md`, `CONTRIBUTING.md`, or sibling page conventions).
    - `image_policy: ambiguous` → leave both `dest` and `staging` null (`/document` Phase 5.7, **Ambiguous image policy**), and populate `upload_note` as for `cdn_upload_required`: `/document` Phase 6.3 keeps it for a screenshot it stages when the user settles the target there, and Phase 9 lists it where that screenshot's upload is deferred.
-   - In all cases, populate `alt` with a proposed alt-text derived from the feature summary and the image filename.
+   - In all cases, populate `alt` with a proposed alt-text derived from the feature summary and the image filename, and `place` with the topic and the step or sentence it follows.
 
    If the user provided zero screenshots, `screenshots: []` on every target.
 
-7. **Cross-links.** For each target record:
-   - `cross_links.from` — pages that should link to this target (start from `linked_from` in the `doc-location-finder` output; extend with sidebar/nav files if the repo has them).
+7. **Cross-links and the menu.** For each target record:
+   - `nav` — a new page's entry in the site's menu, where `navigation` is `by_hand`: one `{file, entry, after}` for each file that lists by hand the pages beside it or, for a page that opens a section, the sections beside that — the `nav:` of a build config, a `SUMMARY.md`, a sidebar file, or one `linked_from` names. `entry` is what to add, in the form its neighbours have, for a new section its heading with the page under it; `after`, word for word, the entry it follows, one planned above it in this checklist too, or `before` in its place where it opens the list. `[]` on an extended page, under `generated`, and where no file lists those pages, the site's generator placing them itself.
+   - `cross_links.from` — pages that should link to this target (start from `linked_from` in the `doc-location-finder` output, a menu file aside, which is `nav`'s).
    - `cross_links.to` — pages this target should link out to (related topics, reference pages that back up the narrative).
 
    When a cross-link points at a specific **section** rather than a whole page, plan the link in the form the profile's `internal_links.convention` gives, or, where it names no `postid`, the relative path of the `.md` file with `#<anchor>`; and only where it names a `postid`, plan the section anchor and the link per `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/anchor-conventions.md` §1–§2: one `{:#id}` per heading (multi-anchor is unsupported), and the cross-page `[text](<postid>#<anchor>)` form. Do not restate its rules here — cite it.
@@ -108,9 +114,9 @@ For each write target:
    - "Feature is mentioned in the PRD goal but no PR was merged yet; only PRD content is available."
 
    For each gap, set a `recommended_action`:
-   - `"ask user"` — the caller prompts inline before approval, and re-invokes you at most once, where an answer needs it, with the answers as `gap_resolution`. Plan from each answer as from any other input, and do not return a gap it answers. A gap the user declined has no entry there, so you return it again as `"ask user"`; the caller keeps the fallback it chose on the decline, `"mark TODO in draft"`, and does not ask about it again. A gap you first return on that re-invocation it does not ask about either, since no re-invocation remains to take the answer: it marks it `"mark TODO in draft"`.
-   - `"mark TODO in draft"` — the writer emits a `<!-- TODO: … -->` marker in the output.
-   - `"skip with note in final report"` — the gap is recorded in the Phase 9 `### Skipped items` section.
+   - `"ask user"` — a decision a person has to take before the page is right, or a fact they are likely to have. The caller prompts inline before approval, and re-invokes you at most once, where an answer needs it, with the answers as `gap_resolution`. Plan from each answer as from any other input, and do not return a gap it answers — save where the answer leaves an old sentence as it stands: return that gap as `"skip with note in final report"`, by which the reviewer knows it as settled. A gap the user declined has no entry there, so you return it again as you did; the caller, which chose `"mark TODO in draft"` on the decline, does not ask about it again. A gap an answer raises on that re-invocation is `"ask user"` too, one question in it, with where on the page its answer belongs: the caller asks, and writes the answer into your checklist itself.
+   - `"mark TODO in draft"` — what the page needs and nobody can say yet. The writer emits a `<!-- TODO: … -->` marker in the output, and the final report and the pull request name it.
+   - `"skip with note in final report"` — the page is right without it, and the gap is recorded in the Phase 9 `### Skipped items` section. Save after such an answer, never a wrong sentence about this feature's subject on a page you extend: that is a `Correction` (step 1), or `"ask user"` where no source says what is right. What the code does and no document mentions is `"ask user"` only where the page would mislead without a person's word, else `"skip with note in final report"`. **Where the code does what its maker can hardly want** — what a user entered is lost, one thing can be sent twice, a message names the wrong cause — give the gap a `code_fault` too, whatever its action: the page says what ships, by what the reader meets and never by how the code comes to it, and the final report names the fault to the developers.
 
 9. **Source-truth verification (per `workflows-core:source-truth`).** For every user-visible claim the checklist would put in a topic `notes:` (option lists, UI labels, menu paths, defaults, counts, mode names), establish the **intended** phrasing, then verify it against `code_repos` using the techniques in `Skill(skill: "workflows-core:reference", args: "source-truth")` §3. Record results in `verification_warnings[]` (schema below). **Do NOT rewrite the topic notes to match source** — preserve the original (intended) phrasing; the orchestrator resolves discrepancies in `/document` Phase 5.8, taking the decision a conformance record already holds on a claim (`workflows-core:source-truth` §7.8) and asking the user about the rest.
 
@@ -146,14 +152,15 @@ checklist:
     space:       <the profile.spaces[].id whose content_root/snippet_root prefixes target_path; null when none does>
     topics:
       - name:    <"How to use" | "Setup" | "Reference" | "Migration" | etc.>
-        sources: [<key | ref>, ...]
+        sources: [<key | ref | <slug>/<path>:<line> | answer: <the gap, in a few words> — <the answer, word for word>>, ...]
         notes:   <optional 1-line guidance for the writer>
     frontmatter_updates:
-      changelog: {action: append, entry: "<YYYY-MM-DD> <customer-readable 1-line summary; NO key>"}   # extend-existing only; omit `changelog:` on a new page
+      changelog: {action: append, entry: "<YYYY-MM-DD> <customer-readable 1-line summary; NO key>"}   # extend-existing only; omit `changelog:` on a new page, and on a site whose pages carry none
       other:     {<field>: <value>, ...}   # only fields needing change
     snippets:
       reuse:   [<relative snippet path>]
       extract: [<description of content to extract + proposed snippet path>]
+    # AsciiDoc page: format: asciidoc, image_policy: by_hand, screenshots: [{src, alt, place, goes_to, under_step}], partials: {reuse: [], edit: []} for snippets
     image_policy: local | cdn_upload_required | ambiguous
     image_dir:    <ambiguous only: the absolute idiomatic directory the sample's local image references show (step 5a); null where they show none>
     screenshots:
@@ -165,20 +172,24 @@ checklist:
         upload_note: <1-line instruction for the user, e.g. "Upload via <repo's image-management process>; replace placeholder URL in page">
         # When image_policy == ambiguous: both dest and staging are null (/document Phase 5.7, Ambiguous image policy); upload_note is set, as for cdn_upload_required.
         alt:         <proposed alt-text>
+        place:       <the topic, and the step or sentence it follows>
+    nav:                          # a new page, navigation: by_hand (step 7); [] otherwise
+      - {file: <absolute path>, entry: <what to add>, after: <the neighbouring entry, word for word; `before:` in its place where the new one opens the list>}
     cross_links:
       from:  [<page paths that should link here>]
       to:    [<page paths this should link out to>]
 gaps:
   - description: <what's missing from inputs>
     recommended_action: <"ask user" | "mark TODO in draft" | "skip with note in final report">
+    code_fault:  <only on a fault of the product (step 8): what the code does, and where, as <slug>/<path in the repository>:<line>>
 verification_warnings:        # source-truth findings, VERIFIED included (step 9); resolved by the orchestrator in Phase 5.8
   - number:          <stable index, 1-based>
     claim:           <short label, e.g. "Target version preset list">
-    prd_phrasing:   <verbatim phrasing from the PRD description>
-    spec_phrasing:   <verbatim phrasing from the spec markdown, or "(no spec)">
+    prd_phrasing:   <verbatim phrasing from the PRD, or "(not stated)" where it makes no such claim, or "(your answer) <it>" where a person's answer alone states it>
+    spec_phrasing:   <verbatim phrasing from the spec markdown, or "(no spec)" where there is none or it makes no such claim>
     source_phrasing: <verbatim phrasing from the code — where AMBIGUOUS, each phrasing found, with its location; "(not found)" where the code has no wording for the claim; "(not verifiable)" for a no-source-evidence one>
     source_location: <the place checked, as <slug>/<path in the repository>:<line>, or null>
-    technique:       <schema-json | datasource-class | constant | openapi | ui-source | test-fallback | menu-builder | spec-markdown | no-source-evidence>
+    technique:       <schema-json | datasource-class | constant | openapi | ui-source | test-fallback | menu-builder | spec-markdown | other-source (any other code or configuration file) | no-source-evidence>
     finding:         VERIFIED | CONTRADICTED | NOT_FOUND | AMBIGUOUS | SPEC-VS-PRD
     requirement:     <the requirement the intended phrasing was taken from (step 9): {key, document, id} — or {key, document, text} for an epic.md acceptance bullet — or null where no one requirement states the claim>
 ```
@@ -200,11 +211,11 @@ The `component_patterns` bullet below (no fabricated `evidence`, no second scan)
 - For `image_policy == cdn_upload_required`, the `staging` path MUST be under the caller-provided `screenshot_staging_dir` (the persistent directory `/document` Phase 1 resolved: the resolved PRD folder's screenshot subfolder by default, else one the operator named). NEVER stage inside `repo_root` (a repo mounted as a docker repo-volume is not on the host and is lost on restart) and NEVER use `/tmp` (in-image, ephemeral).
 - NEVER propose `dest` inside the repo when `image_policy == cdn_upload_required`, even as a fallback — the whole point of that policy is that local image files would break the repo's image-management invariant.
 - NEVER strip unknown YAML frontmatter fields from the `other` updates. If the target page has fields you don't recognise, leave them alone.
-- NEVER fabricate sources. Every `topics[].sources` entry must correspond to a key in the `folder_read` or a `ref` in `diff_summaries`.
+- NEVER fabricate sources. Every `topics[].sources` entry is one of step 2's four.
 - NEVER fabricate a `component_patterns` entry — `evidence` must cite a real file:line observed in the step-5 sample. NEVER add a second, independent scan for component patterns; it is the step-5 sibling sample's second job, not a new one.
 - NEVER collect or emit existing-image data — this agent does not build the stale-image list. It runs at Phase 5.7, after the Phase 5.6 image step that must already present it; the orchestrator owns that list (`existing_image_decisions[]`).
 - NEVER decide a topic is "done" without naming at least one source. If a topic has no source, it is a gap.
-- If `repo_root` looks wrong (no markdown files, no frontmatter conventions, no `_snippets/` sibling of candidate target directories), note it in `gaps` with `recommended_action: "ask user"`.
+- If `repo_root` looks wrong (no markdown files, no frontmatter conventions, no `_snippets/` sibling of candidate target directories), note it in `gaps` with `recommended_action: "ask user"`. An Antora site needs none.
 - NEVER propose a release-notes path as a `target_path`: a page whose frontmatter carries `meta.content-type: release-notes`, anything under `_data/release-notes/…`, and anything under `_snippets/release-notes/…`. Those pages are never `/document`'s to write: `/release-notes` drafts the note into the PRD folder, and whoever publishes the release notes takes it from there. **A page declared in `profile.announcement_pages` is exempt** — announcement pages are hand-authored, so they are `/document`'s to write.
 
 <!-- untrusted-content:begin -->

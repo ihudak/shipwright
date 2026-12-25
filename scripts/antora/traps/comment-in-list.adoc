@@ -1,0 +1,6 @@
+= A trap
+
+. Open *Orders*.
+
+// TODO: add the screenshot here
+. Select *Send*.

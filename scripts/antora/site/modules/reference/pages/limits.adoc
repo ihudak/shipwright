@@ -1,0 +1,9 @@
+= Order limits
+:description: How many items an order may hold, and how many orders you may cancel in a day.
+
+The limits are the same for everybody.
+
+[#quotas]
+== Quotas
+
+An order holds 200 items at most. You may cancel ten orders in a day.

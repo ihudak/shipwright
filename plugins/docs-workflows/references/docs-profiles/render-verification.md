@@ -70,6 +70,16 @@ registered fallback running, recorded `DEGRADED` rather than skipped (`/document
 Either way it is a fallback, not a description of example-docs, which declares both builds and whose
 servers need the same `pnpm` as its builds.
 
+### A component's build (Antora)
+
+**For a space of the verification set that holds an Antora component this run wrote into** — the verb
+`form` of `${CLAUDE_PLUGIN_ROOT}/scripts/adoc-page.py` gives an affected file its `component` — read
+`${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/component-build.md` before the first build, and follow it
+wherever this file says something else of that space. In short: no server stands in for its build; a
+build that exits 0 is `RAN` only where it is shown to have read each page this run wrote, and else
+`DEGRADED`; and each error it logs is the run's or is not, by a rule of its own. No other space needs that
+file.
+
 ## 2. Sequential dev-server smoke-check
 
 `profile.dev_servers.concurrent: false` means one server at a time.
@@ -440,11 +450,14 @@ Never run two servers at once: the next server boots only once step 5 has confir
 stopped. Where a space has two servers, every record this file names for `<space>` names the
 server as well — `docs (internal)`.
 
+An Antora component's server boots only after a build that was proved (`component-build.md` §5).
+
 ## 3. Route derivation
 
 The page URL is `http://localhost:<port><base_path>/<route>`, where `<port>` and
 `<base_path>` come from the `dev_servers.servers[]` entry §2 chose for the page
-(no `<base_path>` where that entry records none) and `<route>` is
+(no `<base_path>` where that entry records none, and a `/` that ends it dropped, so that
+`/` adds nothing) and `<route>` is
 the page path relative to its space's `content_root`, both written as §2 compares
 them, with a trailing `index.md` or `.md` removed, and percent-encoded, its `/` aside, by
 `python3 -I -X utf8 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1]))' '<route>'`: unencoded,
@@ -454,6 +467,8 @@ space (`base_path: /docs`, port 4000) → `http://localhost:4000/docs/setup/foo`
 This is best-effort, so a 404 cannot tell a wrong route from a missing page. A
 404 on an affected page is surfaced as ❌ with its URL and the page stays on the
 manual table; it is never a content failure by itself (§5).
+
+An Antora page's address does not follow from its path: `component-build.md` §5 gives it.
 
 ## 4. Prerequisites (best-effort, never auto-applied)
 
@@ -495,7 +510,8 @@ URL on the server §2 chose for it (§3) and what to verify ("confirm the page
 renders as intended"). A page §2 chose no server for gets its route on each of
 its space's servers, or the route alone where the space records none. When the
 smoke-check ran, annotate each row ✅ 200 / ⚠️ skipped (reason) / ❌ with its
-status.
+status. An Antora page whose build was not proved has the reason in place of one (`component-build.md`
+§5).
 
 **Static analysis is necessary but never sufficient.** A clean link-integrity grep and a verified
 page structure corroborate the render gate and neither satisfies it. Static greps do not catch

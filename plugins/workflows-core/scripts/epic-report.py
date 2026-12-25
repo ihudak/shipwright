@@ -19,7 +19,9 @@ conformance, open_questions, out_of_date, then, follow_ups}} of the Epics the re
   check`, `checked, code not merged`, `checked, merge not known`, `done`: by the documents the default branch holds, the last
   block of implementation.md, the At: line of _conformance.md, and whether the code's commit is on its repository's default branch.
 - next: the command that comes next, or what to merge first; null for `done`. Before an Epic is built, a document that is out of
-  date comes first, then an open question.
+  date comes first, then an open question of the document the next command builds on: a design's before /implement, a
+  specification's before /design. A specification's question does not hold up an Epic that is designed: /implement goes on past
+  it, and an answer now would make the design out of date.
 - then: where a document that is out of date gave `next`, the command that would come next without that.
 - out_of_date: {document, of, changed}, for an Epic that is specified or designed and not built: the topmost document its
   code would rest on that was built on an older copy of another, `changed` naming those. lineage.py's check finds it, as every
@@ -294,10 +296,10 @@ def stand(key, docs, code, conf, questions, waiting):
     if "implementation" not in docs:
         step, nxt = (("designed", "/dev-workflows:implement ") if "design" in docs else
                      ("specified", "/dev-workflows:design ") if "specification" in docs else ("drafted", "/product-workflows:specify "))
-        if questions.get("specification"):
-            nxt = "/product-workflows:update-spec "
-        elif questions.get("design"):
+        if questions.get("design"):
             nxt = "/dev-workflows:design "
+        elif questions.get("specification") and "design" not in docs:
+            nxt = "/product-workflows:update-spec "
         if waiting:
             return step, "merge %s of the specs repository" % ", ".join(waiting)
         return step, nxt + key
@@ -559,6 +561,11 @@ def selftest():
         commit(other, {folder("03") + "design.md": "# D\n"}, who=BEA2)
         check(report(fetching=False)["epics"]["ACME-1-03"]["step"] == "specified", "without a fetch, as fetched last")
         check(report()["epics"]["ACME-1-03"]["step"] == "designed", "with one, as origin has it")
+        # an open question of the specification holds up the design, and not the build of an Epic that is designed
+        for name, docs, asked, want in (("specified", {"specification"}, {"specification": 1}, "/product-workflows:update-spec K"), ("designed", {"specification", "design"}, {"specification": 3}, "/dev-workflows:implement K"),
+                                        ("designed", {"specification", "design"}, {"specification": 3, "design": 1}, "/dev-workflows:design K")):
+            check(stand("K", docs, [], {}, asked, []) == (name, want), "open questions %r" % asked, stand("K", docs, [], {}, asked, []))
+
         # a specification that changed after its design comes first, unless somebody accepted that
         run(specs, "push", "-q", "origin", ":epics/ACME-1")
         check(report()["epics"]["ACME-1-04"]["next"] == "/dev-workflows:implement ACME-1-04", "a design built on the specification as it stands", report()["epics"]["ACME-1-04"])

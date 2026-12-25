@@ -14,8 +14,10 @@ page's YAML frontmatter, applied in the same pass: changelog entries, self-hoste
 owners, and the core metadata fields.
 
 **Which pages carry these fields.** §1 and §3 are one kind of site's: the built-in
-default profile's, and any repository whose pages already carry the field — look
-at two or three neighbours before adding one. On any other repository, one
+default profile's, and any repository whose pages already carry the field: for §1, one
+Grep of the page's content root for `^changelog:` tells, a hit in a page's frontmatter,
+not in a sample; for §3 the test that opens
+`${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/frontmatter-guidelines.md`. On any other repository, one
 `/docs-init` scaffolded among them, add none of them: keep `title` and
 `description` right, and `type`, `audience`, `visibility` and `order` where the
 page's neighbours carry them, never writing `unit`, which `/docs-write` or a

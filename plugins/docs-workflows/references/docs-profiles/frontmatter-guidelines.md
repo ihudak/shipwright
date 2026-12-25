@@ -8,8 +8,11 @@ conventions are documented separately and only cross-linked here.
 
 Applied by the `docs-frontmatter` skill and by the `/document` docs
 pipeline (`doc-planner` plans, `doc-writer` writes, `doc-reviewer` checks) **only
-under the example-docs profile** — a generic docs repo is unaffected by the
-`## Fields` below — and, where a repository's pages carry these fields, by
+where the site's pages carry `meta.content-type`**, as those of a
+repository shaped like example-docs do — on any other site `/document` gives a new
+page a `title`, a `description` of one sentence, no length asked, and what other
+fields its neighbours carry, never `unit`, `evidence` or `review_by` — and, where a
+repository's pages carry these fields, by
 `/docs-write`'s `doc-writer` and `doc-reviewer` to the page it drafts
 (`docs-iteration/unit-brief.md`) — save a release version's *What's new* page,
 whose frontmatter a program of `/docs-write`'s writes, setting `published` and
@@ -17,8 +20,16 @@ whose frontmatter a program of `/docs-write`'s writes, setting `published` and
 tracks none there, of the nearest directory above it, within its content root,
 that holds one — carries that field, and to which no `doc-writer` or
 `doc-reviewer` applies these fields.
-The one exception to that profile scope is the last section, *Reserved keys for
+The one exception to that scope is the last section, *Reserved keys for
 the docs-workflow family*, which binds **any** docs repo the family writes into.
+
+**A site's pages carry `meta.content-type` where at least half of the pages under the
+content root do**, or where the built-in profile serves it (its `repo.name` is
+`example-docs`), whose older pages may lack the field. One Grep for the files that hold
+`content-type: *["']?(how-to|tutorial|explanation|reference|get-started|troubleshooting|upgrade|best-practices|app|extension|overview|release-notes)\b`,
+beside one Glob of the pages, tells; on a site too large for one list, the directories
+nearest the target are enough. Fewer do not show the site's habit: up to
+`docs-workflows` 1.66.6, `/document` set the field on every new page of every site.
 
 ## Fields
 
@@ -28,7 +39,8 @@ Concise, sentence-case page title. No trailing period.
 
 ### `description` (required — SEO)
 
-The search-result / social-preview snippet. **120–160 characters.** Shorter
+The search-result / social-preview snippet. **120–160 characters, on a site whose pages
+carry `meta.content-type`; elsewhere one sentence, no length asked.** Shorter
 under-describes the page for SEO; longer is truncated in results. A description
 outside this band is a **warning**, not a hard block.
 
@@ -75,7 +87,7 @@ entry on first publish — the `published` timestamp is used instead (see
 
 ## Detecting conventions
 
-Field presence and shape vary by area. Sample 2–3 adjacent pages under the
+Whether the site carries the fields above is the opening's test. Beyond them, field presence and shape vary by area. Sample 2–3 adjacent pages under the
 target's directory to confirm which optional fields (`tags`, `readtime`,
 `solution`, `core-technology`, `app-id`, …) the neighbourhood uses, and match
 them. **Never strip unknown/pre-existing frontmatter fields** — union, don't
@@ -86,7 +98,7 @@ replace.
 | Field | Severity when wrong/absent |
 |---|---|
 | `meta.content-type` (new page) | **BLOCKER** — missing or not in the enum |
-| `description` | **warning** (MAJOR/MINOR) — outside 120–160 chars |
+| `description` | **warning** (MAJOR/MINOR) — outside 120–160 chars, on a site whose pages carry `meta.content-type` alone |
 | `title` (new page) | MAJOR — missing |
 | `meta.i18n-priority`, `meta.generation` | advisory note only |
 

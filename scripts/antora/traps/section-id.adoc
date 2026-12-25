@@ -1,0 +1,3 @@
+= A trap
+
+See xref:orders/cancel.adoc#nowhere[how to cancel].

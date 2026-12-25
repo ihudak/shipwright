@@ -23,3 +23,6 @@ __pycache__/
 
 # the mermaid gate's installed parser (pinned by scripts/mermaid/package-lock.json)
 /scripts/mermaid/node_modules/
+
+# the pinned Antora that builds the sample site (scripts/antora/package-lock.json)
+/scripts/antora/node_modules/

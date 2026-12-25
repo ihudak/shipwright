@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.165.1] — 2026-12-25
+## [1.166.1] — 2026-12-25
 
 **What you saved in the very moment a run wrote or removed the same file could be lost, without a word.** Nothing has to be done but to update the plugin and restart Claude Code; there is nothing to look for or to repair. On its own; nothing breaks where one side lags. None of it has been run live.
 
@@ -23,6 +23,28 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **A session file or a docs profile whose recorded address is rid of a password** keeps a line you add meanwhile. So does a file that is put back as it was.
 - **What you stage right after a run's commit stays staged.** A commit hook of your repository can change what a commit carries, and a run then brings git's index into step with it. A file of that commit which you had just added with `git add` was unstaged by this, also where no hook had run; the file itself kept what you wrote. This is so for session files and for a document that is handed off. One case is left: where the hook changed that very file and you, in the few hundredths of a second after the commit, stage it and save it again, stage a part of it, or take it out of the index, that is undone. It no longer ends with git's error, after the commit, where the hook put a file in a folder's place, or where a `git add` of yours is still running: it waits for that, three seconds at most.
 - `specs-git.py`'s calls that write follow-ups and move a waiting cost file, which no command uses yet, work the same way.
+
+## [1.166.0] — 2026-12-25
+
+**What `/docs-workflows:document` needs to write AsciiDoc pages, and three mends that reach every site.** Update it before or with `docs-workflows` 1.68.0, then restart Claude Code. Beside an older `docs-workflows` it brings the mends of the gaps file, of the review and of the follow-ups alone. Not run live.
+
+### Added
+
+- A reference, `page-formats`, gives the AsciiDoc form of each element of a page. `/docs-workflows:document` uses it on an Antora site. Each form in it was built by a real Antora 3.2.3.
+
+### Fixed
+
+- The gaps file no longer says which side of a discrepancy is wrong, where you chose to document what shipped.
+- The rules for checking a page against the code say one thing: a claim is a blocking finding only where the code that was read can show it to be wrong or missing.
+- A question `/docs-workflows:document` leaves as a `TODO` on a page, and a fault of the product it meets, are offered for `follow-ups.md`, each once. No follow-up names a folder of your machine.
+- A handoff's title, text and commit message name a failure by its step, its exit, and the file and line, never by what a tool printed.
+- `doc-fixer` mends an AsciiDoc page in AsciiDoc.
+
+## [1.165.1] — 2026-12-25
+
+### Fixed
+
+- **`/workflows-core:epic-report` no longer sends a finished design back to the specification.** It named `/product-workflows:update-spec` for an Epic whose specification still had an open question, also where the Epic was designed. `/dev-workflows:implement` goes on past such a question, and a new version of the specification would have made the design out of date. It now names `/dev-workflows:implement` and says how many questions are open.
 
 ## [1.165.0] — 2026-12-25
 

@@ -1,0 +1,11 @@
+{
+  "name": "antora-sample",
+  "private": true,
+  "description": "Pinned dependency of scripts/antora/check-sample.py, the CI check that builds a small Antora site and holds what docs-workflows assumes of Antora to the pages it built. The version is exact on purpose: a floating range would let Antora change under the check between two runs. Antora brings its own Asciidoctor.js; nothing newer goes beside it.",
+  "engines": {
+    "node": "20 || 22 || 24 || 26"
+  },
+  "dependencies": {
+    "antora": "3.2.3"
+  }
+}

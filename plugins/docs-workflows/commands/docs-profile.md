@@ -107,6 +107,9 @@ Dispatch a **read-only** detection subagent **pinned to the §2.1 mid-tier chain
 
 **Wait for the detection report.** If the agent returns nothing usable or fails, gather the same facts yourself via Glob/Grep/Read (read-only) before Phase 3 — but still record `detection_model` as the chain you attempted.
 
+**An Antora component is read by a program, not by the agent.** Once the report is held, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adoc-page.py" components --repo '<repo-root>'`. Where it lists none, or exits other than 0, nothing in this command that names a component applies, and the report stands as it is. Where it lists one, read `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/component-profile.md` whole, and do what its §1 says.
+
+
 ---
 
 ## Phase 3 — Synthesize the draft profile (Opus)
@@ -136,6 +139,8 @@ On the §2 powerful chain (`planning_model`), turn the detection report into a d
   > - Separately, draft minimal complementary **CLAUDE.md additions** ONLY for conventions not already covered by the docs-frontmatter skill or its reminder hook (e.g. dev-server sequencing, a repo-specific snippet or token convention). Do NOT restate changelog/owners — defer to the skill."
 
 **Wait for the synthesis.** Hold the drafted `docs-profile.yml` and the drafted CLAUDE.md additions for Phase 4. If Opus was unavailable and the synthesis fell back to Sonnet, note it in `model_routing.notes` and carry it to Phase 6.
+
+**An Antora component's entries** go into the draft now, in place of what the synthesis made of an `antora.yml`: `component-profile.md` §2.
 
 **The image layout.** Where the pages already keep their images decides `images.root`, and no agent judges it: once the synthesis is held, run this program. It reads the repository's last commit and nothing else — git's `ls-tree` and `cat-file` at `HEAD`, by `git-read.py`, its first argument, never the working tree, so an image or a page nobody has committed counts for nothing — and writes nothing. Give it that script's path, as below, `<repo-root>`, then each content root the draft records in `spaces[].content_root` — on a refresh, each the existing profile records as well — every argument single-quoted, each `'` in it written `'\''`:
 
@@ -433,6 +438,8 @@ Typical gaps:
 
 Each `(you'll be prompted…)` option above asks for its value in plain text — the command, the prerequisite, the space's `id` and `base_path`, the pattern — and records the answer as `user-supplied`.
 
+**An Antora component's build** is asked for now, by `component-profile.md` §3, and on a refresh its §4 says which existing entry is a component's.
+
 **The image root.** `images.root` is settled from Phase 3's image layout once `images.policy` is settled — detected, confirmed or answered above — and only where that policy is `in-repo`, on a refresh the policy the profile will record, the existing one or the one the diff proposes. Under `object-store` and `cdn` it is never written: the schema reads it under no other policy. Inline mode settles it too, asking where a standalone run asks, as it asks every question of this phase.
 
 - **`shared`, with a `record`** → `images.root: <record>`, tagged `detected`: the folder the pages already keep their images in, trusted wherever it lies, as the schema says — a Docusaurus site's `static/img` lies under no content root.
@@ -566,6 +573,7 @@ SIGNIFICANT — cross-cutting synthesis of the whole docs repo; output steers al
 - format / lint: ["ran on the written files" | "<command> not run — it names files of its own" | "none configured"; and each other file one of them changed: "<path>, by <command> — not committed"]
 - frontmatter: pointers only → docs-frontmatter skill (+ changelog-guidelines.md, default-owners.txt); changelog/owners NOT re-specified
 - image layout: [Phase 3's measurement — its `layout`, each folder of `folders` with its count, the `resolved`, `unresolved`, `url` and `absolute` counts, and each folder `not_offered` names, with its reason — and what became of `images.root`: "written as <folder>, detected" | "answered <folder>" | "left unset — <the layout was none | only the default could be offered | answered unset | the policy is <object-store | cdn>>" | "kept as <folder> — <the layout gave no single folder | the measurement found none>" | "not measured — <the program's exit and stderr>"; and, where a change *The image root*'s *Units already captured* counts was proposed or answered, the captured units it named, or `could not tell which units are captured` with its cause]
+- Antora: [the lines of `component-profile.md` §5; omit this line where Phase 2 found no component]
 - fixed-port dev servers: [every dev_servers.servers[] entry in the written profile whose command carries no {port} token, by space — "none" when every command carries it. For each: "/docs-serve cannot fall forward from a collision on it, and --port cannot move it; add {port} by hand where its tool takes a port argument (docs-profile-schema.md, dev_servers.servers[].command)"]
 - dev server: [where the written profile records none: "none found — /docs-serve cannot serve this site. Write the block by hand, its command run from <repo-root>, as docs-profile-schema.md's dev_servers rules say"; omit this line otherwise]
 - dev-server command defects: [every dev_servers.servers[] entry in the final profile (Phase 4's closing paragraph) whose command breaks one of docs-profile-schema.md's field rules for dev_servers.servers[].command in one of the ways below — the port rule judged for the two tools it names, and no other — by space, judged from the command and, where it runs a package.json script, from the script Phase 2 quoted for it — "none" when no command breaks one. For each, the rule it breaks and the fix, one line per rule broken:
