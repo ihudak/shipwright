@@ -39,7 +39,7 @@ are always fully qualified. Direct users to `/workflows-core:statusline`.
    file is a symbolic link, as into a dotfiles repository, `<settings>` is the file it leads to,
    so that the link stays: `python3 -I -X utf8 -c 'import os; print(os.path.realpath(os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "settings.json")))'` prints it.
    Only this file moves with the variable: the plugin family's own `~/.claude/dev-workflows/`
-   never does. (`run-flags`' rule that a symbolic link is not written through is about a link in
+   never does. In a command, `<settings>` stands in single quotes, each `'` it holds written `'\''`. (`run-flags`' rule that a symbolic link is not written through is about a link in
    a repository, which anyone who commits there can plant. This one is in the user's own
    configuration folder, and Phase 2 shows the file it leads to before they agree.)
 

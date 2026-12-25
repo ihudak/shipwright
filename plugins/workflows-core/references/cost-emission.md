@@ -99,7 +99,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/session-cost.py" \
   --checkpoint    ~/.claude/dev-workflows/cost-state/<session_id>.json \
   --snapshot      ~/.claude/dev-workflows/cost-snapshots/<session_id>.json \
   --now-ts        <current UTC ISO8601> \
-  --claim         </command@ceded_at per §13.1 deferred record, oldest first; repeatable>
+  --claim         '</command>@<ceded_at>'   # one for each §13.1 deferred record, oldest first
 ```
 
 **Nothing here names a `commands/` directory, and that absence is the fix rather than an omission.** Command boundaries resolve in **two** steps that used to be one, and the distinction is load-bearing: a window is **cut** at any well-formed command envelope, whatever marketplace it came from, while an invocation is **claimable** only when it resolves against `scripts/command-namespaces.json`, the manifest shipped beside the helper — namespace → that plugin's own command names, one entry per plugin of this marketplace that ships commands — read with no flag and no path assumption. The invocation used to carry `--commands-dir "${CLAUDE_PLUGIN_ROOT}/commands"`, and that flag was wrong twice over. **This file is read through the loader skill**, so `${CLAUDE_PLUGIN_ROOT}` resolves to the plugin that *ships this reference* and its handful of family-meta commands, while the run emitting the entry is routinely a sibling's — the path resolved, just to the wrong files, which is why no assertion ever saw it. And one plugin's set is the wrong set regardless: §13.2's boundary rule spans every plugin here, so a caller-supplied per-plugin path could only ever narrow it back. `--namespaces <path>` overrides the manifest and exists to be pointed at a fixture; where it resolves to nothing, **boundary detection is off** — every claim comes back unmatched and §13.4 discards the attribution. `--claim` is absent on the ordinary run, which is every run with no §13.1 file.
@@ -775,7 +775,7 @@ Behavior:
    checkpoint write included.
 2. Read the §13.1 deferred file, if any. Run `session-cost.py` (§2) with the
    checkpoint (§3), the snapshot (§5) when present, and **one `--claim` per
-   deferred record, oldest first**, as `</command>@<the record's ceded_at>` (§13.3). With no deferred file this is the call it has
+   deferred record, oldest first**, as `'</command>@<the record's ceded_at>'` (§13.3). With no deferred file this is the call it has
    always been and every step below is unchanged.
 3. If `unmatched_claims` comes back non-empty, take §13.4 before writing
    anything.
@@ -942,7 +942,7 @@ exists to catch.
 `emit-cost` step 2 (§11). **No deferred file ⇒ nothing changes**; the thirty-four
 commands that measure themselves (§7) never take this path.
 
-Otherwise the run passes one `--claim <command>@<ceded_at>` per deferred record, oldest
+Otherwise the run passes one `--claim '<command>@<ceded_at>'` per deferred record, oldest
 first, both read off the record, and the script partitions the window:
 
 - Each claim is matched to a boundary **by name**, scanning forward, and takes the
