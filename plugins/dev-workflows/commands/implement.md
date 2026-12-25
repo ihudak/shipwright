@@ -851,7 +851,7 @@ Not on file yet: a departure from an architecture Rule that you chose in this ru
 
 - ARD deviation: [AD#N] — <what deviates> — <why> — flag: architect
 
-By hand: put it into <unit_folder>/design.md under the heading "## ARD deviations", adding that heading at the end of the file where the design has none, then commit it on a branch of the specs repository and merge its pull request, since it counts only on the default branch. The rest of the design still follows the Rule then.
+By hand: put it, as one unbroken line, into <unit_folder>/design.md under the heading "## ARD deviations", adding that heading at the end of the file where the design has none, then commit it on a branch of the specs repository and merge its pull request, since it counts only on the default branch. The rest of the design still follows the Rule then.
 Or with /dev-workflows:design <unit_key> <merge-clause>: answer its question about the finished design with "Revise this design" and give it the line as the change; it also brings the text that still follows the Rule into line. That is a whole design run, with its code scan, its questions, its Opus review and a pull request to merge. A first design has taken one to two hours; a revision asks less.
 Nothing stops without it. Until it has merged, /dev-workflows:conformance asks about the Rule with no reason on file, /product-workflows:harvest-decisions records no departure, and the next /dev-workflows:implement of <unit_key> asks about it again.
 ```

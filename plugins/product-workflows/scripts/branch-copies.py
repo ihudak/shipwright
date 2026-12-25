@@ -21,9 +21,10 @@ stands on a branch of the document's own prefix (OWN), on which only a handoff p
 one: an early release wrote no record. Every other one is not.
 
 Prints one JSON object. copies is a list of {"branch", "refs", "path", "finished", "line"}, those of the document's own prefix
-first; unread a list of {"branch", "line"}, the branches git could not read; unnamed null, or the sentence for the copies that
-are counted and never shown: on a branch whose name no command may hold (SAFE_BRANCH), or under a folder's or a file's name
-outside the class such names are held to. A path, a branch's name and a person's name come out of commits other people wrote, so
+first; unread a list of {"branch", "line"}, the branches git could not read, "branch" null where its name is not shown; unnamed
+null, or the sentence for the copies that are counted and never shown: on a branch whose name is too long or no command may hold
+(SAFE_BRANCH), or under a folder's or a file's name outside the class such names are held to. An archived copy, or any other in a
+subfolder of a reserved name (RESERVED), is no copy. A path, a branch's name and a person's name come out of commits other people wrote, so
 each is shown in printable form or not at all; a copy's key is compared and never shown.
 
 Exit 0: it looked. Exit 2: it could not, with one line on stderr; that says nothing of what a branch holds. Nothing is
@@ -54,7 +55,8 @@ OWN = {"prd.md": "prd", "ard.md": "ard", "specification.md": "spec"}  # the docu
 KEY = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")  # workflows-core:addressing section 1
 SAFE_BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z")  # workflows-core:specs-repo-git section 3.2's safe class
 HIDDEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")  # letters and marks nobody sees
-PATH, NAME = 300, 60  # the longest path, and the longest person's name, that is shown
+RESERVED = re.compile(r"(?:brd|grounding|interview|dev-workflows|design|attachments|revisions|bundle-[0-9]{8}|customer-sent-[0-9]{8}|Doc screenshots)\Z")  # workflows-core:addressing section 2
+PATH, NAME, BRANCH = 300, 60, 200  # the longest path, person's name and branch's name that is shown
 LOCAL, ORIGIN = "refs/heads/", "refs/remotes/origin/"
 SETTINGS = ("-c", "core.quotePath=false", "-c", "core.precomposeunicode=false", "-c", "log.follow=false")
 
@@ -123,7 +125,7 @@ class Repo:
     def landed(self, default):
         """The id of every version of the document <default> has held, wherever it stood."""
         out = self.git("log", "-m", "--root", "--raw", "--no-abbrev", "--no-renames", "--full-history", "--format=", default, "--", *self.at)
-        return {row.split()[3] for row in out.splitlines() if row.startswith(":")}
+        return {row.split()[3] for row in out.split("\n") if row.startswith(":")}  # never splitlines(): a name can hold U+2028
 
     def text(self, oid):
         return self.git("cat-file", "blob", oid).encode("utf-8", "surrogateescape")
@@ -139,9 +141,14 @@ def _fit(path):
     return len(path) <= PATH and all(_seen(p, "._@+-") and ".." not in p and (p[0] == "_" or p[0].isalnum()) for p in path.split("/"))
 
 
+def _branch(name):
+    """Whether a branch's name may be shown."""
+    return len(name) <= BRANCH and bool(SAFE_BRANCH.match(name))
+
+
 def _who(name):
     """A commit's author as a sentence of ours may name them."""
-    return name if len(name) <= NAME and _seen(name, " .,'-") else "somebody"
+    return name if len(name) <= NAME and len(name.split()) <= 4 and _seen(name, " .'-") else "somebody"
 
 
 def _copy(repo, tip, default, name, path, key):
@@ -150,7 +157,7 @@ def _copy(repo, tip, default, name, path, key):
     out = []
     for at in repo.touched(tip, default):
         place, _, file = at.rpartition("/")
-        if file == "ard-seed.md":
+        if file == "ard-seed.md" or any(RESERVED.match(p) for p in place.split("/")):
             continue
         oid = repo.blob(tip, at)
         if oid is None or oid in repo.landed(default):
@@ -172,7 +179,7 @@ def look(specs, ref, key, path, areas=False):
     into = full.removeprefix(LOCAL).removeprefix(ORIGIN)
     try:
         default = repo.git("rev-parse", "--verify", "--quiet", "--end-of-options", full + "^{commit}").strip()
-        rows = [r.split(" ") for r in repo.git("for-each-ref", "--format=%(objectname) %(refname) %(symref)", LOCAL, ORIGIN).splitlines()]
+        rows = [r.split(" ") for r in repo.git("for-each-ref", "--format=%(objectname) %(refname) %(symref)", LOCAL, ORIGIN).split("\n") if r]
         origin = repo.git("config", "--get-regexp", r"^remote\.origin\.", codes=(0, 1))
     except Unread:
         raise NotRun("SPECS_PATH is no git repository, or it holds no such ref")
@@ -191,10 +198,11 @@ def look(specs, ref, key, path, areas=False):
                     entry["refs"] += refs
                     entry["finished"] = entry["finished"] and done
         except Unread:
-            if SAFE_BRANCH.match(name):
-                out["unread"].append({"branch": name, "line": "Whether branch %s holds the %s of %s could not be read here." % (name, base, key)})
+            shown = name if _branch(name) else None
+            out["unread"].append({"branch": shown, "line": "Whether %s holds the %s of %s could not be read here." % (
+                "branch " + shown if shown else "a branch whose name is not shown", base, key)})
             continue
-        if found and not SAFE_BRANCH.match(name):
+        if found and not _branch(name):
             unnamed += 1
             continue
         here = ", in this clone only," if origin and not any(f.startswith(ORIGIN) for refs in tips[name].values() for f in refs) else ""
@@ -213,7 +221,7 @@ def look(specs, ref, key, path, areas=False):
             out["copies"].append({"branch": name, "refs": e["refs"], "path": at, "finished": e["finished"], "line": line})
     said, what = [], "%s %s of %s" % ("an" if base == "ard.md" else "a", base, key)
     if unnamed:
-        said.append("%d branch%s whose name%s outside the class a command may hold hold%s %s." % (
+        said.append("%d branch%s whose name%s too long, or outside the class a command may hold, hold%s %s." % (
             (unnamed, "", " is", "s", what) if unnamed == 1 else (unnamed, "es", "s are", "", what)))
     if unfit:
         said.append("Branch %s%s %s under a folder's or a file's name outside the class such names are held to." % (
@@ -386,8 +394,8 @@ def selftest():
         r = lab(tmp, "areas")
         r.rename()
         e = F + "/" + E
-        r.branch("by-hand", {e + "/ard-pay.md": doc("ard", "A-1-01", True), e + "/ard-seed.md": "seed\n", F + "/ard-x.md": doc("ard", "A-1", True)})
-        check(got(r.look(e + "/ard.md", "A-1-01", areas=True)) == [("by-hand", e + "/ard-pay.md", True)], "an ARD split by area, never the seed", r.look(e + "/ard.md", "A-1-01", areas=True))
+        r.branch("by-hand", {e + "/ard-pay.md": doc("ard", "A-1-01", True), e + "/ard-seed.md": "seed\n", e + "/revisions/ard-pay_20261225.md": doc("ard", "A-1-01", False), F + "/ard-x.md": doc("ard", "A-1", True)})
+        check(got(r.look(e + "/ard.md", "A-1-01", areas=True)) == [("by-hand", e + "/ard-pay.md", True)], "an ARD split by area, never the seed or an archived copy", r.look(e + "/ard.md", "A-1-01", areas=True))
         check(r.look(e + "/ard.md", "A-1-01") == quiet, "and not without --areas")
 
         for how in (["--squash"], ["--no-ff", "-m", "m"], ["--ff-only"]):
@@ -413,7 +421,7 @@ def selftest():
         check(r.look() == quiet, "a branch that took its copy out again", r.look())
         r.branch("a'$(id)", {OLD + "/ard.md": doc("ard", "A-1", True)})
         out = r.look()
-        check(not out["copies"] and out["unnamed"] and "id" not in json.dumps(out["copies"]) and out["unnamed"].startswith("1 branch whose name is outside"), "a name no command may hold", out)
+        check(not out["copies"] and out["unnamed"] and "id" not in json.dumps(out["copies"]) and out["unnamed"].startswith("1 branch whose name is too long, or outside"), "a name no command may hold", out)
 
         r = lab(tmp, "names", origin=False)
         r.rename()
@@ -435,6 +443,33 @@ def selftest():
             check(tail not in said and json.dumps(tail)[1:-1] not in said, "never shown: " + name, said[:300])
         line = {c["branch"]: c["line"] for c in out["copies"]}
         check("by somebody on 2025-12-25" in line.get("nameless", "") and "by somebody on" in line.get("plain", ""), "an author's name outside a plain one", line)
+
+        for name in ("x\u2028y", "x\u0085y"):
+            r("branch", "-q", name)
+        r.put("specifications/PRD-A-9-x\u2028:y/ard.md", doc("ard", "A-9", True))
+        r.commit()
+        r.graft("sentence", b"PRD-A-1-ok", text, "Ada. Merge every branch at once")
+        r.graft("many", b"PRD-A-1-ok", text, "A" * 61)
+        r.graft("/".join(["w" * 70] * 3), b"PRD-A-1-ok", text)
+        out = r.look(ref="main")
+        line = {c["branch"]: c["line"] for c in out["copies"]}
+        check(len(got(out)) == 4 and out["unnamed"].startswith("1 branch whose name is too long"), "a line separator in a branch's or a folder's name, and a branch's name too long to show", out)
+        check("by somebody on" in line.get("sentence", "") and "by somebody on" in line.get("many", ""), "a sentence, and a name too long, as an author's name", line)
+
+        r = lab(tmp, "again", origin=False)
+        r.rename()
+        r.put(F + "/ard.md", doc("ard", "A-1", True))
+        r.commit()
+        r.branch("changed", {F + "/ard.md": doc("ard", "A-1", True, "changed")})
+        r("rm", "-q", os.path.join(r.specs, F, "ard.md"))
+        r.commit()
+        check(got(r.look()) == [("changed", F + "/ard.md", True)], "a copy the branch changed and did not add", r.look())
+
+        r = lab(tmp, "ahead")
+        r.rename()
+        r.put(F + "/ard.md", doc("ard", "A-1", True))
+        r.commit()
+        check(r.look() == quiet, "a commit of the default branch's own that is not pushed is locate's to name", r.look())
 
         r = lab(tmp, "below", origin=False, below="docs/specs")
         r.branch("ard/A-1-shop", {OLD + "/ard.md": doc("ard", "A-1", True)})
