@@ -998,10 +998,15 @@ def _move_ended(root, args, before, r):
 
 
 class _Look:
-    """What stood at each path when it was looked at, and the one test ahead of each write and each removal by which what git
-    left of a move is put back (_took_back, _undo_partial): **a path is written or removed only where, right before that,
-    there stands what the look found there and took for git's, and on the way to it nothing but folders**. Somebody can save
-    a file while the others are looked at and put back; what they saved is left, and named by the caller."""
+    """What stood at each path when it was looked at, and the one test ahead of each write and each removal by which a file is
+    taken from a commit or put back to one: what git left of a move (_took_back, _undo_partial) or of a restore (_restore),
+    and the session files' overlay (lift, align, put_back; specs-git.py's _lift). **A path is written or removed only where,
+    right before that, there stands what the look found there and took for git's, or for a version git holds, and on the way
+    to it nothing but folders**. Somebody can save a file while the others are looked at and written; what they saved is
+    left, and named by the caller. A file that is read, changed and written again goes by _rewritten instead.
+    What is left, for both: a save between the last comparison and the write, or the moment the git call that writes comes to
+    the file, is lost; and a save within one tick of the disk's clock after another write, at the same size, is not told by
+    a look, which goes by kind, size and time."""
 
     def __init__(self, root):
         self.root, self.found = root, {}  # path -> _stands' at the look, None where something on the way is no folder
@@ -1052,18 +1057,52 @@ class _Look:
             return "%s was changed meanwhile" % path, True
         return None
 
+    def free(self, path, had=True):
+        """Whether barred lets <path> be written, or, where <had> is false, removed."""
+        return self.barred(path, had) is None
+
+
+TRIES = 3  # how often _rewritten reads a file that something else keeps writing
+
+
+class KeptOn(NotRun):
+    """A file that something else is writing: another one each time it was to be written (_rewritten), or gone, or another one
+    by the end, as git read it (worktree_blob, _filter_stores)."""
+
+
+def _rewritten(name, read, make, write):
+    """A file read, changed and written again -- entries merged, a block kept, a credential taken out: what somebody puts into
+    it in between has to be in what is written. <read>() gives what it holds, None where it is gone, and <make>(that) what is
+    to stand there, None for nothing. <write>(new, unchanged) writes it where <unchanged>() says, right before, that the file
+    still holds what was read, and returns false where it does not: then all of it is done again, TRIES times in all, and
+    after that KeptOn, the file, <name>, as somebody left it. What <make> gave last; nothing is written where that is what
+    was read, or None."""
+    for _ in range(TRIES):
+        had = read()
+        new = make(had)
+        if new is None or new == had or write(new, lambda: read() == had):
+            return new
+    raise KeptOn("something else wrote %s each of the %d times it was to be written, so it is left as it stands" % (name, TRIES))
+
+
+RAW = ("-z", "--raw", "--no-renames", "--no-abbrev")  # a diff in the form both_sides reads
+
+
+def both_sides(r):
+    """{path: (its entry on the one side, on the other)}, in git's order, of a diff made with RAW: each (mode, object id), or
+    None where that side has none."""
+    out, fields = {}, iter(nul_list(r))
+    for meta in fields:  # :<mode> <mode> <id> <id> <letter>, then the path
+        mode, mode_to, sha, sha_to, _letter = meta[1:].split()
+        out[next(fields)] = tuple((m, s) if int(m, 8) else None for m, s in ((mode, sha), (mode_to, sha_to)))
+    return out
+
 
 def _sides(root, a, b):
     """({path: (mode, object id) at <a>, None where it has none}, the same at <b>) for the paths the two commits hold
     otherwise, but for one git writes nowhere (ordinary): what stands there is none of its doing."""
-    had, goes = {}, {}
-    fields = iter(nul_list(git(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", a, b)))
-    for meta in fields:  # :<mode> <mode> <id> <id> <letter>, then the path
-        mode, mode_to, sha, sha_to, _letter = meta[1:].split()
-        p = next(fields)
-        if ordinary(p):
-            had[p], goes[p] = ((m, s) if int(m, 8) else None for m, s in ((mode, sha), (mode_to, sha_to)))
-    return had, goes
+    both = {p: two for p, two in both_sides(git(root, "diff-tree", "-r", *RAW, a, b)).items() if ordinary(p)}
+    return {p: was for p, (was, _) in both.items()}, {p: now for p, (_, now) in both.items()}
 
 
 def _index_moved(root, had, goes):
@@ -1456,14 +1495,15 @@ def blob(root, commit, path):
 
 
 def blobs(root, commit, paths):
-    """{path: what blob() answers for it at the commit id <commit>}, read by one call for every 500 of <paths>. In a partial
-    clone, where a tree can be missing, blob() answers for each."""
-    paths = list(paths)
-    if commit is None or partial(root):
-        return {p: blob(root, commit, p) for p in paths}
+    """{path: what blob() answers for it at the commit id <commit>, but None too where the commit holds a folder there, of
+    which blob() gives the tree}, read by one call for every 500 of <paths>. In a partial clone, where a tree can be
+    missing, blob() is asked for each first: it says so, and the trees on the way to what it finds are there."""
     out = dict.fromkeys(paths)
+    if commit is None:
+        return out
+    paths = [p for p in out if blob(root, commit, p) is not None] if partial(root) else list(out)
     for i in range(0, len(paths), 500):
-        out.update((p, sha) for p, (_mode, sha) in _tree_entries(root, commit, paths[i:i + 500]).items())
+        out.update((p, sha) for p, (mode, sha) in _tree_entries(root, commit, paths[i:i + 500]).items() if mode != "040000")
     return out
 
 
@@ -1916,6 +1956,19 @@ def store_blob(root, path):
         return _filter_stores(root, path)
 
 
+def _with_filters(env, *settings):
+    """<env>, an inert read's, with the filter drivers the configuration gives on again and every other program off, and
+    <settings>, (key, value) each, after the caller's own, which come first and all stay."""
+    env, given = dict(env), int(os.environ.get("GIT_CONFIG_COUNT") or 0)
+    kept = [(env.pop("GIT_CONFIG_KEY_%d" % i), env.pop("GIT_CONFIG_VALUE_%d" % i))
+            for i in range(int(env.get("GIT_CONFIG_COUNT") or 0))]
+    kept = [kv for i, kv in enumerate(kept) if i < given or not kv[0].startswith("filter.")] + list(settings)
+    for i, (key, value) in enumerate(kept):
+        env["GIT_CONFIG_KEY_%d" % i], env["GIT_CONFIG_VALUE_%d" % i] = key, value
+    env["GIT_CONFIG_COUNT"] = str(len(kept))
+    return env
+
+
 def _filter_stores(root, path):
     """The blob `git add -- <path>` stores for the working copy, the filter driver that applies to it run on its bytes,
     whatever the index or an earlier record says of them. It is that add, into a copy of the index in which the path's
@@ -1926,20 +1979,20 @@ def _filter_stores(root, path):
     as it stands where one that is not required fails or is missing, and this copy is then committed and pushed with
     nobody looking. What it stored is recorded (_known), so that a later read knows the copy without the filter.
     NotRun where git add fails, the filter among the causes, where the copy is git-lfs's pointer with text after it
-    (refuse_pointer), or where the file changed meanwhile: nothing but objects is
+    (refuse_pointer), or, KeptOn, where the file changed or went meanwhile: nothing but objects is
     then written, no record either."""
+    def refuse_changed():
+        try:
+            same = _bytes_of(root, path) == data
+        except OSError:
+            same = False
+        if not same:
+            raise KeptOn("%s changed while it was stored for the commit" % path)
+
     data, spec, read = _bytes_of(root, path), ":(literal)" + path, _inert(root)
     refuse_pointer(path, data)
-    env = _unstopped(read.env)
-    given = int(os.environ.get("GIT_CONFIG_COUNT") or 0)  # the caller's own settings, which come first, all stay
-    settings = [(env.pop("GIT_CONFIG_KEY_%d" % i), env.pop("GIT_CONFIG_VALUE_%d" % i))
-                for i in range(int(env.get("GIT_CONFIG_COUNT") or 0))]
-    settings = [kv for i, kv in enumerate(settings) if i < given or not kv[0].startswith("filter.")]
     must = ["filter.%s.required" % name for name in sorted(_filters(root)[0])]
-    settings += [(key, "true") for key in must]
-    for i, (key, value) in enumerate(settings):
-        env["GIT_CONFIG_KEY_%d" % i], env["GIT_CONFIG_VALUE_%d" % i] = key, value
-    env["GIT_CONFIG_COUNT"] = str(len(settings))
+    env = _with_filters(_unstopped(read.env), *((key, "true") for key in must))
     # A caller's GIT_CONFIG_PARAMETERS is read after these settings: what git takes is read back first, as inert() does.
     took = subprocess.run(["git", "-C", root, "config", "-z", "--list"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, env=env).stdout.decode("utf-8", "surrogateescape").split("\0")
@@ -1964,13 +2017,15 @@ def _filter_stores(root, path):
                      dict(env, GIT_INDEX_FILE=scratch), root)
         _act_on_signal()
         if r.returncode != 0:
+            refuse_changed()
             ours = getattr(r, "ran", None) and r.ran.ours or ()  # that a program was not found, say; then git's last word
             said = [line for line in streams(r)[0].splitlines() if line.startswith("fatal: ") and line not in ours]
             raise _refused(r, "%s: git add, which runs the filter that applies to it, could not store it: " % path,
                            said=quoted("; ".join((*ours, *said[-1:])), ()) or "exit %d" % r.returncode)
         entries = nul_list(git(root, "ls-files", "-s", "-z", "--", spec, env={"GIT_INDEX_FILE": scratch}))
     fields = entries[0].split("\t", 1)[0].split() if len(entries) == 1 else []
-    if len(fields) != 3 or fields[2] != "0" or _bytes_of(root, path) != data:
+    refuse_changed()
+    if len(fields) != 3 or fields[2] != "0":
         raise NotRun("%s changed while it was stored for the commit" % path)
     _known(root, path, fields[1], data, made)
     return fields[1]
@@ -1988,7 +2043,8 @@ def worktree_blob(root, path, write=False):
     <path> that is a symbolic link raises NotRun (_refuse_folder_link), before anything is read: what
     it points at lies outside the repository, and a commit would carry it onto a branch that is
     pushed. Where <path> itself is one, the blob is its link text's, as git stores a link: nothing is read of what it
-    points to, whether that is there or not."""
+    points to, whether that is there or not. KeptOn where the file is gone as it is read, as one is for a moment that an
+    editor saves; one that is back by then is read again."""
     _refuse_folder_link(root, path)
     full = os.path.join(root, path)
     if os.path.islink(full):
@@ -2003,11 +2059,21 @@ def worktree_blob(root, path, write=False):
     try:
         _refuse_filtered(root, path)  # what the index recorded could not tell
     except Filtered:
-        known = _made_from(root, path, _bytes_of(root, path))
+        try:
+            known = _made_from(root, path, _bytes_of(root, path))
+        except FileNotFoundError:
+            raise KeptOn("%s was gone as it was read" % path) from None
         if known is None:
             raise
         return known
-    return text(git(root, "hash-object", *(["-w"] if write else []), "--path", path, "--", path))
+    for last in (False, True):
+        try:
+            return text(git(root, "hash-object", *(["-w"] if write else []), "--path", path, "--", path))
+        except NotRun:
+            if not os.path.isfile(full):
+                raise KeptOn("%s was gone as git read it" % path) from None
+            if last:
+                raise
 
 
 def linked(root, path):
@@ -2018,8 +2084,10 @@ def linked(root, path):
 
 def dirty_session_paths(root):
     """Every session-file path git status reports: modified, deleted, staged or untracked; a transient one (§2.1 step
-    1) passed over, and one where a symbolic link stands (linked)."""
-    return sorted({r.path for r in status_records(root) if classify(r.path) and not transient(r.path) and not linked(root, r.path)})
+    1) passed over, one where a symbolic link stands (linked), and a repository of its own in a session folder, which
+    status lists as one path with a slash at its end: nothing here can store it, and git carries it along."""
+    return sorted({r.path for r in status_records(root) if classify(r.path) and r.path[-1:] != "/"
+                   and not transient(r.path) and not linked(root, r.path)})
 
 
 def config(root, key, as_bool=False):
@@ -2216,26 +2284,35 @@ def mode(root, default):
 
 def ensure_attributes(root):
     """Keep exactly one marked block of ATTRIBUTES in the repository's info/attributes, other lines untouched, byte for
-    byte: their line ends, and text that is not UTF-8."""
+    byte: their line ends, text that is not UTF-8, and a line somebody adds meanwhile (_rewritten)."""
     path = text(git(root, "rev-parse", "--git-path", "info/attributes"))
     if not os.path.isabs(path):
         path = os.path.join(root, path)
-    try:
-        with open(path, encoding="utf-8", errors="surrogateescape", newline="") as fh:
-            old = fh.read()
-    except FileNotFoundError:
-        old = ""
-    block = "\n".join([ATTR_BEGIN, *ATTRIBUTES, ATTR_END]) + "\n"
-    if ATTR_BEGIN in old and ATTR_END in old:
-        a = old.index(ATTR_BEGIN)
-        b = old.index(ATTR_END) + len(ATTR_END)
-        new = old[:a] + block + re.sub(r"\A\r?\n", "", old[b:])
-    else:
-        new = old + ("\n" if old and not old.endswith("\n") else "") + block
-    if new != old:
+
+    def read():
+        try:
+            with open(path, encoding="utf-8", errors="surrogateescape", newline="") as fh:
+                return fh.read()
+        except FileNotFoundError:
+            return None
+
+    def make(old):
+        old = old or ""
+        block = "\n".join([ATTR_BEGIN, *ATTRIBUTES, ATTR_END]) + "\n"
+        if ATTR_BEGIN in old and ATTR_END in old:
+            a = old.index(ATTR_BEGIN)
+            b = old.index(ATTR_END) + len(ATTR_END)
+            return old[:a] + block + re.sub(r"\A\r?\n", "", old[b:])
+        return old + ("\n" if old and not old.endswith("\n") else "") + block
+
+    def write(new, unchanged):
         os.makedirs(os.path.dirname(path), exist_ok=True)
+        if not unchanged():
+            return False
         with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
             fh.write(new)
+        return True
+    _rewritten(path, read, make, write)
 
 
 def merge_tree_ok(root):
@@ -2304,20 +2381,25 @@ def not_in_place(w, h, path, pv):
     return True
 
 
-def unpreserved(root, tip):
+def _own_work(root, path, t, h, given):
+    """Whether the working copy of <path>, or its absence, holds something that <t>, the branch tip's version, does not;
+    <h> and <given>: not_in_place's."""
+    w = worktree_blob(root, path)
+    return w != t and not not_in_place(w, h, path, given)
+
+
+def unpreserved(root, tip, look=None):
     """Overlay paths whose working copy (or its absence) holds something the branch tip does not.
-    With no branch yet nothing is preserved: a deleted session file would otherwise compare equal."""
+    With no branch yet nothing is preserved: a deleted session file would otherwise compare equal. <look>, a _Look, notes
+    each path before it is read."""
     if tip is None:
         return dirty_session_paths(root)
     placed = read_placed(root)
-    out = []
     paths = [p for p in overlay_paths(root, tip) if not linked(root, p)]
+    if look is not None:
+        look.note(paths)
     at_tip, at_head = blobs(root, tip, paths), blobs(root, rev(root, "HEAD"), paths)
-    for p in paths:
-        w = worktree_blob(root, p)
-        if w != at_tip[p] and not not_in_place(w, at_head[p], p, placed.get(p)):
-            out.append(p)
-    return out
+    return [p for p in paths if _own_work(root, p, at_tip[p], at_head[p], placed.get(p))]
 
 
 _DIR_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
@@ -2395,25 +2477,44 @@ def _remove_file(root, path):
         forget()
 
 
+def _write_over(fh, data):
+    """<data> as all that the file open at <fh>, unbuffered, holds."""
+    fh.seek(0)
+    fh.truncate()
+    left = memoryview(data)
+    while left:
+        left = left[fh.write(left):]
+
+
 def _write_file(root, path, data, executable=None):
     """Write <data> as the working copy of <path>, never through a symbolic link: a folder on the path
     that is a link raises NotRun (_parent_fd), and a link at <path> itself is removed first, so the
     file written is a new one in its place. <executable> True or False sets or clears the execute bits
-    where read is set, as git checks a file out; None leaves the mode the file had, or the default."""
+    where read is set, as git checks a file out; None leaves the mode the file had, or the default. Where the write fails,
+    the disk full say, what the file held is written back in its place, which had room there, or a new file is removed: a
+    part of it would pass for a change of the user's, and be committed."""
     fd = _parent_fd(root, path, create=True)
     try:
         name = path.rsplit("/", 1)[-1]
         dirfd = os.open in os.supports_dir_fd and _NOLINK
         target = name if dirfd else os.path.join(root, path)
-        kw = {"dir_fd": fd} if dirfd else {}
+        kw, new = {"dir_fd": fd} if dirfd else {}, False
         try:
             if stat.S_ISLNK(os.stat(target, follow_symlinks=False, **kw).st_mode):
                 os.unlink(target, **kw)
         except FileNotFoundError:
-            pass
-        wfd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _NOLINK, 0o666, **kw)
-        with os.fdopen(wfd, "wb") as fh:
-            fh.write(data)
+            new = True
+        wfd = os.open(target, os.O_RDWR | os.O_CREAT | _NOLINK, 0o666, **kw)
+        with os.fdopen(wfd, "r+b", buffering=0) as fh:
+            stood = fh.readall()
+            try:
+                _write_over(fh, data)
+            except OSError:
+                if new:
+                    os.unlink(target, **kw)
+                else:
+                    _write_over(fh, stood)
+                raise
             if executable is not None:
                 bits = os.fstat(fh.fileno()).st_mode & 0o7777
                 os.fchmod(fh.fileno(), bits | (bits & 0o444) >> 2 if executable else bits & ~0o111)
@@ -2422,38 +2523,49 @@ def _write_file(root, path, data, executable=None):
         forget()  # a configuration can include the file written
 
 
-def write_from(root, commit, path, executable=None, free=None):
+def write_from(root, commit, path, executable=None, free=None, gone=False):
     """Write <path> as <commit> holds it, its end-of-line and ident conversions applied, or remove it where the commit
-    lacks it, never through a symbolic link (_write_file, _remove_file). <executable>: _write_file's. Where a filter
+    lacks it, never through a symbolic link (_write_file, _remove_file). <gone>: the caller knows that it lacks it, a folder
+    of that name included, for which blob() would answer. <executable>: _write_file's. Where a filter
     driver applies to a file to write, NotRun with nothing written or removed: no filter is run. <free>, where given, is
-    asked right before the write, after the calls that read what to write, and one that says no leaves the path alone."""
-    if blob(root, commit, path) is None:
+    asked right before the write or the removal, after the calls that read what to write, and one that says no leaves the
+    path alone: False, else True."""
+    data = None
+    if not gone and blob(root, commit, path) is not None:
+        _refuse_filtered(root, path)  # before anything is written
+        data = git(root, "cat-file", "--filters", "%s:%s" % (commit, path)).stdout
+    if not (free is None or free()):
+        return False
+    if data is None:
         _remove_file(root, path)
-        return
-    _refuse_filtered(root, path)  # before anything is written
-    data = git(root, "cat-file", "--filters", "%s:%s" % (commit, path)).stdout
-    if free is None or free():
+    else:
         _write_file(root, path, data, executable)
+    return True
 
 
 def _restore(root, path, *how, strict=None, until=None):
     """`git restore <how> -- <path>`: a checkout of that file, a write, so a filter driver that applies to it runs. Where
     git fails, the regular file that stood at <path> is written back before NotRun is raised: git removes it before a
     required filter fails, and leaves an empty one where it cannot read the content, and either can read as a run's own
-    change. <strict>, "<commit>:<path>", is for a file a run then reads and appends to: the call has until <until>
+    change. That is done only over what git left (_left_by_git), since a filter can take WRITE_BACK seconds to fail: a file
+    somebody saved meanwhile stays, and the message says so. The old copy goes over the other in its place, since the disk
+    can be full.
+    <strict>, "<commit>:<path>", is for a file a run then reads and appends to: the call has until <until>
     (_written_back), and one that left something else than the file counts as failed: git-lfs's pointer, which it hands
     back, exit 0, where it is told to download nothing; and what git stores, end-of-line conversion aside, where git or the
     filter said something, as it does where a filter that is not required fails, or where the filter would store that
     otherwise than the commit holds it, as one does that gives back in silence what it could not decrypt: recorded as the
-    commit's version, such a copy with an entry after it would replace that version."""
+    commit's version, such a copy with an entry after it would replace that version. Returns, where <strict>, what was
+    judged to be the file, and whether a hook ran after git wrote it, by git's log; else None."""
     full = os.path.join(root, path)
     stood = _bytes_of(root, path) if os.path.isfile(full) and not os.path.islink(full) else None
     runs = stood is not None and os.stat(full).st_mode & 0o100 != 0
+    got, until = None, until or time.monotonic() + WRITE_BACK
     try:
         if strict is None:
             git(root, "restore", *how, "--", ":(literal)" + path)
-            return
-        why, said, r = _written_back(root, until or time.monotonic() + WRITE_BACK, *how, "--", ":(literal)" + path)
+            return None
+        why, said, r = _written_back(root, until, *how, "--", ":(literal)" + path)
         if why:
             raise _refused(r, "git restore: ", said=why) if r else NotRun("git restore: " + why)
         got = _bytes_of(root, path)
@@ -2464,36 +2576,83 @@ def _restore(root, path, *how, strict=None, until=None):
                 raise NotRun("the filter that applies to it failed, and git left what it stores in place of the file")
             if _filter_stores(root, path) != blob(root, *strict.split(":", 1)):  # store_blob's answer can be the index's
                 raise NotRun("the filter that applies to it gave back what git stores, and would store that otherwise")
+        return got, bool(r.ran and r.ran.hooks)
+    except NotRun as e:
+        look = _Look(root)
+        look.note([path])
+        now = _bytes_of(root, path) if os.path.isfile(full) and not os.path.islink(full) else None
+        if now == stood:
+            raise
+        commit = next((x[len("--source="):] for x in how if x.startswith("--source=")), "")
+        gits = look.missing(path) or now is not None and (now == got or _left_by_git(root, commit, path, now, until))
+        if gits and look.free(path, stood is not None):
+            if stood is None:
+                _remove_file(root, path)
+            else:
+                _write_file(root, path, stood, runs)
+            raise
+        raise _within("", e, "; %s was changed meanwhile, and is left as it stands" % path) from None
+
+
+def _smudged(root, sha, path, until):
+    """The bytes a checkout writes for <path> of the blob <sha>, the filter that applies to it run, or None where git or that
+    filter fails or is not done in time: WRITE_BACK seconds after <until>, by which the write itself had to be done, so that
+    all a step writes back, and all that is asked of it here, is over within twice WRITE_BACK. They are held in memory and go
+    through no file, since the disk can be full. Nothing is fetched, and no other program the configuration names runs."""
+    left, args = until + WRITE_BACK - time.monotonic(), ("cat-file", "--filters", "--path=" + path, sha)
+    if left <= 0:
+        return None
+    read = _inert(root)
+    r = _bounded(git_read.argv(read, *args), _with_filters(read.env), left, args)
+    return r.stdout if r.returncode == 0 else None
+
+
+def _left_by_git(root, commit, path, data, until):
+    """Whether <data>, what stands at <path> after a git restore of <commit>'s version, the index's where that is empty, that
+    did not go through, is git's: nothing at all, or that version up to where git stopped, on a full disk say; all of it,
+    where a post-checkout hook failed after it. Where a filter driver applies to the file, the filter is run once more to
+    tell (_smudged, <until> its), and where that tells nothing the file is taken for somebody's."""
+    if not data:
+        return True
+    try:
+        if git(root, "cat-file", "--filters", "%s:%s" % (commit, path)).stdout.startswith(data):
+            return True
+        whole = _smudged(root, blob(root, commit, path), path, until) if filtered_paths(root, [path]) else None
+        return whole is not None and whole.startswith(data)
     except NotRun:
-        if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):
-            _write_file(root, path, stood, runs)
-        elif stood is None and os.path.isfile(full) and not os.path.islink(full):
-            _remove_file(root, path)
-        raise
+        return False
 
 
-def write_through(root, commit, path, strict=True, until=None):
+def write_through(root, commit, path, strict=True, until=None, free=None):
     """Write <path> as <commit>, or a tree, holds it where a filter driver applies to it, that driver run (_restore), and
-    record what was written, so that a later read knows the copy without the filter. From the index where that holds the
+    record what was written, so that a later read knows the copy without the filter. Where a hook ran after git wrote the
+    file, which can take its time, somebody can have saved it by then: it is recorded only where the filter, run once more,
+    gives the same (_smudged), and else reads as a file no read can tell, as one does that such a hook changes. From the
+    index where that holds the
     same version: git then records the file as looked at, which a restore from a commit does not. NotRun, the regular file
     that stood there still there, where the filter fails, where a partial clone lacks the content, which nothing here
     fetches, and where a folder on <path> is a symbolic link. <strict>: _restore's, save for a landing's lift, which takes
-    what git writes, as before a run a checkout did, and records nothing."""
+    what git writes, as before a run a checkout did, and records nothing. <free>: write_from's, and so is what this returns."""
     _refuse_folder_link(root, path)
     want, full = blob(root, commit, path), os.path.join(root, path)
     git(root, "cat-file", "-s", want)
     held = nul_list(git(root, "ls-files", "-s", "-z", "--", ":(literal)" + path))
     same = [entry.split()[1:3] for entry in held] == [[want, "0"]]
-    made = _made_with(root, path)
+    made, until = _made_with(root, path), until or time.monotonic() + WRITE_BACK
+    if free is not None and not free():
+        return False
     if same and os.path.isfile(full):
         # A git that compares times by whole seconds leaves alone a copy that passes for the index's by them: two seconds
         # back, it is written (_undo_partial's restore meets the same).
         st = os.lstat(full)
         os.utime(full, ns=(st.st_atime_ns, st.st_mtime_ns - 2 * 10 ** 9), follow_symlinks=False)
-    _restore(root, path, *([] if same else ["--source=" + commit]), "--worktree", "--ignore-skip-worktree-bits",
-             strict="%s:%s" % (commit, path) if strict else None, until=until)
+    wrote = _restore(root, path, *([] if same else ["--source=" + commit]), "--worktree", "--ignore-skip-worktree-bits",
+                     strict="%s:%s" % (commit, path) if strict else None, until=until)
     if strict and not same:
-        _known(root, path, want, _bytes_of(root, path), made)
+        data, hooked = wrote  # what was judged, not what stands by now
+        if not hooked or _smudged(root, want, path, until) == data:
+            _known(root, path, want, data, made)
+    return True
 
 
 SETTLED = ("block", "lines")  # the classes settle() merges; any other is one side's version whole
@@ -2570,23 +2729,36 @@ def worktree_form(root, commit, path):
     return git(root, "cat-file", "--filters", "%s:%s" % (commit, path)).stdout
 
 
-def settle_copy(root, path, tip):
-    """The working copy of <path> settled with <tip>'s version (settle(), the tip's side first, its
+def rewrite_copy(root, path, make):
+    """The working copy of <path>, a regular file, written over with <make>(its bytes), by _rewritten's rule: what <make>
+    gave last, None where it gave none or no such file stands there. NotRun where a folder on <path> is a symbolic link."""
+    full = os.path.join(root, path)
+
+    def read():
+        _refuse_folder_link(root, path)
+        return _bytes_of(root, path) if os.path.isfile(full) and not os.path.islink(full) else None
+
+    def write(new, unchanged):
+        if not unchanged():
+            return False
+        _write_file(root, path, new)
+        return True
+    return _rewritten(path, read, lambda had: None if had is None else make(had), write)
+
+
+def settle_copy(root, path, tip, theirs):
+    """<theirs>, the bytes of <path>'s working copy, settled with <tip>'s version (settle(), the tip's side first, its
     entries being the older), so an entry only the branch holds survives a working copy that lacks it
     (a lift nobody put back, another worktree's commit). All three in working-tree form, as the working
     copy is, so their line endings agree wherever the checkout gives the file its line endings. The
     base is the version at merge-base HEAD <tip>, not HEAD's: HEAD can hold what the branch never had
     (a stranded commit), and the tip would then read as deleting it. None where settle() refuses (an
     entry edited or removed, the headers differing, or line endings that differ, as a copy saved in
-    CRLF over LF blobs under core.autocrlf=input does), or where the tip or the working tree lacks the
+    CRLF over LF blobs under core.autocrlf=input does), or where the tip lacks the
     file: the caller leaves the working copy as it is. NotRun where a filter driver applies to <path> (worktree_form),
     so a caller tests that first."""
-    _refuse_folder_link(root, path)
-    full = os.path.join(root, path)
-    if merge_class(path) not in SETTLED or not os.path.isfile(full) or os.path.islink(full):
+    if merge_class(path) not in SETTLED:
         return None
-    with open(full, "rb") as fh:
-        theirs = fh.read()
     r = git(root, "merge-base", "HEAD", tip, check=False)
     base = worktree_form(root, text(r), path) if r.returncode == 0 and text(r) else None
     return settle(root, path, base, worktree_form(root, tip, path), theirs)
@@ -2717,32 +2889,36 @@ def write_bytes(root, path, data):
 def align(root, old_tip, new_tip):
     """After the branch moved, bring each session file whose working copy still equals the old tip's
     version, or the one this worktree was last given, to the new tip's. A working copy that differs
-    holds entries of its own and is left, as is one a filter driver applies to that cannot be read, or
-    that the filter could not write: the branch has moved, so nothing here stops the run, and put_back
-    says so of the second."""
+    holds entries of its own and is left, one saved meanwhile too (_Look), as is one a filter driver applies to that
+    cannot be read, or that the filter could not write: the branch has moved, so nothing here stops the run, and put_back
+    says so of the last."""
     changed = [p for p in nul_list(git(root, "diff", "--name-only", "-z", "--no-renames", old_tip, new_tip))
                if classify(p)]
     placed = read_placed(root)
     filtered, until = set(filtered_paths(root, changed)), time.monotonic() + WRITE_BACK
-    done = []
+    look, done, before, after = _Look(root), [], blobs(root, old_tip, changed), blobs(root, new_tip, changed)
     for p in changed:
+        look.note([p])
         try:
             w = worktree_blob(root, p)
-        except NotRun:
-            if p not in filtered:
+        except NotRun as e:
+            if not (p in filtered or isinstance(e, KeptOn)):
                 raise
             continue
-        if w == blob(root, old_tip, p) or (w is not None and w == placed.get(p)):
-            new = blob(root, new_tip, p)
+        if w == before[p] or (w is not None and w == placed.get(p)):
+            new = after[p]
             if new is not None and p in filtered:
                 try:
-                    write_through(root, new_tip, p, until=until)
+                    if not write_through(root, new_tip, p, until=until, free=lambda: look.free(p)):
+                        continue
                 except NotRun:  # left as it stood: the next put_back tries it, and says why
                     continue
             else:
                 if new is None:
                     mark(root, drop=[p])
-                write_from(root, new_tip, p)
+                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None), gone=new is None):
+                    mark(root, put={p: placed[p]} if p in placed else None)
+                    continue
             if new is not None:  # recorded as placed only once it is there
                 mark(root, put={p: new})
             done.append(p)
@@ -2987,7 +3163,10 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     version of, any other shape, and a deletion are committed as they are. A copy a filter driver applies
     to is stored through it before anything else is done (store_blob); one whose attributes name a filter is
     never settled: it goes as it is where nothing of the tip's version can be lost by it, else it is in unsettled
-    and in filtered. With <include_ahead>, the files of the commits HEAD holds and <default-ref> lacks go too, where each
+    and in filtered. A file that something else is writing as this runs -- saved each time it is to be written (_rewritten),
+    saved or gone as git or a filter reads it, or gone since it was judged, as an editor's own save has it for a moment -- is
+    in unsettled and in busy, and is no removal;
+    the others are committed. With <include_ahead>, the files of the commits HEAD holds and <default-ref> lacks go too, where each
     of those is one of session files alone: as the working copy has them, unless the tip has a version of its own that
     copy was not made from (_ours_to_take). ahead lists those commits, oldest first, where the branch, as it stands when
     this returns, can be shown to hold every change of theirs (ahead_unheld); else it is empty, since what drops them could
@@ -3009,24 +3188,34 @@ def commit(root, branch, default_ref, message, include_ahead=False):
         raise NotRun("%s: %s puts it through a filter that this checkout's attributes do not name, so it would be stored "
                      "without it; bring the checkout up to date first" % (min(crossed), default_ref))
     refuse_undefined(root, files)
-    for p in filtered_paths(root, dirty):
-        store_blob(root, p)
+    stored, busy = filtered_paths(root, dirty), []
+    for p in stored:
+        try:
+            store_blob(root, p)
+        except (KeptOn, FileNotFoundError):
+            busy.append(p)
     if tip is None:
         tip = create_at(root, branch, default_ref)
         created = True
     was = ahead_files(root, default_ref) if extra else {}
     paths = sorted({*overlay_paths(root, tip), *extra})
     placed = read_placed(root)
-    kept, links = [], [p for p in paths if linked(root, p)]
+    judged, links, at_tip, at_head = {}, [p for p in paths if linked(root, p)], blobs(root, tip, paths), blobs(root, rev(root, "HEAD"), paths)
     for p in paths:
-        if p in links:
+        if p in links or p in busy:
             continue
-        w, t, h = worktree_blob(root, p), blob(root, tip, p), blob(root, "HEAD", p)
+        try:
+            w, t, h = worktree_blob(root, p), at_tip[p], at_head[p]
+        except (KeptOn, Filtered, FileNotFoundError) as e:
+            if isinstance(e, Filtered) and p not in stored:  # nobody has saved it since: no read here can tell it
+                raise
+            busy.append(p)
+            continue
         if (_ours_to_take(root, tip, p, w, t, h, was.get(p), placed) if p in extra else
                 w != t and not not_in_place(w, h, p, placed.get(p))):
-            kept.append(p)
-    paths = kept
-    added, dropped, unsettled, through = {}, [], [], []
+            judged[p] = w
+    paths = list(judged)
+    added, dropped, unsettled, through = {}, [], list(busy), []
     committed, changed = None, []
     named = filter_named(root, [p for p in paths if merge_class(p) in SETTLED], tip)
     told = dict(_read_stored(root)["told"]) if named else {}
@@ -3034,52 +3223,59 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     if paths:
         entries = []
         for p in paths:
-            full = os.path.join(root, p)
-            if os.path.isfile(full):
-                t = blob(root, tip, p)
-                given = placed[p] if p in placed else blob(root, "HEAD", p)
-                cls = merge_class(p)
-                if cls in SETTLED and t not in (None, worktree_blob(root, p)):
-                    if p in named:
-                        # What the branch holds is a filter's work, and none is run to read, so nothing is merged with it:
-                        # the copy goes as it is where no entry of the branch's can be lost by it -- it opens with that
-                        # version, or started from HEAD's, which the branch's is or adds nothing to, or is the one the
-                        # user has committed since a run first named that version.
-                        head = blob(root, "HEAD", p)
-                        if not (_opens_with(root, p, tip) or given == head and t in (head, shared and blob(root, shared, p))
-                                or told.get(p, [None])[0] == t and head != told[p][1] and worktree_blob(root, p) == head):
-                            unsettled.append(p)
-                            through.append(p)
-                            if told.get(p, [None])[0] != t:
-                                told[p] = [t, head]
-                            continue
-                        told.pop(p, None)
-                    else:
-                        with open(full, "rb") as fh:
-                            working = fh.read()
-                        if p in was and t == was[p]:  # nothing of the branch's own is in it: the copy goes as it is
-                            settled = working
-                        elif t != given:  # the tip holds another version than this worktree was given
-                            settled = settle_copy(root, p, tip)
-                        elif cls == "block":  # as it is, with any entry only the session branch held
-                            head = worktree_form(root, "HEAD", p)
-                            settled = keep_branch_only(head, worktree_form(root, tip, p), working)
-                        else:  # follow-ups.md: a HEAD line the copy dropped stays dropped, a session-only one returns
-                            settled = keep_branch_only_lines(root, p, worktree_form(root, "HEAD", p),
-                                                             worktree_form(root, tip, p), working)
-                        if settled is None:
-                            unsettled.append(p)
-                            continue
-                        if settled != working:
-                            write_bytes(root, p, settled)
-                sha = worktree_blob(root, p, write=True)
-                mode_bits = "100755" if os.stat(full).st_mode & stat.S_IXUSR else "100644"
-                entries.append("%s %s\t%s" % (mode_bits, sha, p))
-                if sha != blob(root, "HEAD", p):  # a stranded file HEAD holds is not the overlay's
-                    added[p] = sha
-            else:
-                entries.append("0 %s\t%s" % (ZERO, p))
-                dropped.append(p)
+            try:
+                full = os.path.join(root, p)
+                if os.path.isfile(full):
+                    t = at_tip[p]
+                    given = placed[p] if p in placed else at_head[p]
+                    cls = merge_class(p)
+                    if cls in SETTLED and t not in (None, worktree_blob(root, p)):
+                        if p in named:
+                            # What the branch holds is a filter's work, and none is run to read, so nothing is merged with it:
+                            # the copy goes as it is where no entry of the branch's can be lost by it -- it opens with that
+                            # version, or started from HEAD's, which the branch's is or adds nothing to, or is the one the
+                            # user has committed since a run first named that version.
+                            head = at_head[p]
+                            if not (_opens_with(root, p, tip) or given == head and t in (head, shared and blob(root, shared, p))
+                                    or told.get(p, [None])[0] == t and head != told[p][1] and worktree_blob(root, p) == head):
+                                unsettled.append(p)
+                                through.append(p)
+                                if told.get(p, [None])[0] != t:
+                                    told[p] = [t, head]
+                                continue
+                            told.pop(p, None)
+                        else:
+                            def settled(working):
+                                if p in was and t == was[p]:  # nothing of the branch's own is in it: the copy goes as it is
+                                    return working
+                                if t != given:  # the tip holds another version than this worktree was given
+                                    return settle_copy(root, p, tip, working)
+                                if cls == "block":  # as it is, with any entry only the session branch held
+                                    head = worktree_form(root, "HEAD", p)
+                                    return keep_branch_only(head, worktree_form(root, tip, p), working)
+                                # follow-ups.md: a HEAD line the copy dropped stays dropped, a session-only one returns
+                                return keep_branch_only_lines(root, p, worktree_form(root, "HEAD", p),
+                                                              worktree_form(root, tip, p), working)
+                            if rewrite_copy(root, p, settled) is None:
+                                if not os.path.isfile(full):
+                                    raise FileNotFoundError(p)
+                                unsettled.append(p)
+                                continue
+                    sha = worktree_blob(root, p, write=True)
+                    mode_bits = "100755" if os.stat(full).st_mode & stat.S_IXUSR else "100644"
+                    if sha is None:
+                        raise FileNotFoundError(p)
+                    entries.append("%s %s\t%s" % (mode_bits, sha, p))
+                    if sha != at_head[p]:  # a stranded file HEAD holds is not the overlay's
+                        added[p] = sha
+                else:
+                    if judged[p] is not None and not_in_place(None, at_head[p], p, placed.get(p)):
+                        raise FileNotFoundError(p)  # it stood there a moment ago: no removal, save of a pending cost file a run moved
+                    entries.append("0 %s\t%s" % (ZERO, p))
+                    dropped.append(p)
+            except (KeptOn, Filtered, FileNotFoundError):  # Filtered: it could be read when it was judged
+                unsettled.append(p)
+                busy.append(p)
         tree = tree_with(root, tip, entries)
         if tree != text(git(root, "rev-parse", tip + "^{tree}")):
             committed = commit_tree(root, tree, [tip], message if message.endswith("\n") else message + "\n")
@@ -3097,7 +3293,7 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     stay = sorted(lost - {*unsettled, *links})
     note_used(root, branch)
     return {"committed": committed, "files": len(changed), "paths": changed, "created": created,
-            "ahead": [] if lost else ahead, "stays": {"commits": ahead, "paths": stay} if stay else None, "ahead_not_session": not_session, "unsettled": unsettled, "filtered": through, "sync": synced}
+            "ahead": [] if lost else ahead, "stays": {"commits": ahead, "paths": stay} if stay else None, "ahead_not_session": not_session, "unsettled": sorted(unsettled), "filtered": through, "busy": sorted(busy), "sync": synced}
 
 
 def lift(root, branch):
@@ -3105,9 +3301,13 @@ def lift(root, branch):
     working copy is the tip's version. Otherwise list the ones that are not and discard nothing.
     Each path leaves the record just before it is touched, and the rest once all are done, so a
     lift that stops partway (a lock) leaves no removed file recorded as held and every untouched one
-    still recorded; every restore runs before any removal."""
-    tip = rev(root, "refs/heads/" + branch)
-    held = unpreserved(root, tip)
+    still recorded; every restore runs before any removal. A file that is not as that found it (_Look) is judged once more,
+    since a hook can touch it and change nothing: one that holds something of its own by now is not preserved
+    either: the lift stops there and lists it, and lifted then names those it had returned, which a put_back brings
+    again. A file in whose place a folder stands is passed over, the folder left: nothing of it is here to lift, and
+    put_back names it."""
+    tip, look = rev(root, "refs/heads/" + branch), _Look(root)
+    held = unpreserved(root, tip, look)
     if held:
         return {"lifted": [], "unpreserved": held}
     dirty = dirty_session_paths(root)
@@ -3116,14 +3316,37 @@ def lift(root, branch):
     for p in dirty:
         tracked = at_head[p] is not None or git(root, "ls-files", "--error-unmatch", "--", ":(literal)" + p, check=False).returncode == 0
         (restore if tracked else remove).append(p)
-    for p in restore:
+    placed, done = read_placed(root), []
+
+    def met(p):
+        """What <p>, which is not as it was found, is by now: "own", it holds something of its own, or no read can tell;
+        "over", to be passed over, a folder standing in its place; or "touched", which can be lifted all the same."""
+        look.found.pop(p, None)
+        look.note([p])
+        try:
+            if _own_work(root, p, blobs(root, tip, [p])[p], at_head[p], placed.get(p)):
+                return "own"
+        except NotRun:
+            return "own"
+        why = look.barred(p, p in restore)
+        return "touched" if why is None else "own" if all(why) else "over"
+
+    for p in restore + remove:
         mark(root, drop=[p])
-        _restore(root, p, "--source=HEAD", "--staged", "--worktree", strict="HEAD:" + p if p in filtered else None, until=until)
-    for p in remove:
-        mark(root, drop=[p])
-        _remove_file(root, p)
+        if p not in look.found or not look.free(p, p in restore):
+            now = met(p)
+            if now == "own":
+                mark(root, put={p: placed[p]} if p in placed else None)
+                return {"lifted": sorted(done), "unpreserved": [p]}
+            if now == "over":
+                continue
+        if p in restore:
+            _restore(root, p, "--source=HEAD", "--staged", "--worktree", strict="HEAD:" + p if p in filtered else None, until=until)
+        else:
+            _remove_file(root, p)
+        done.append(p)
     mark(root, clear=True)
-    return {"lifted": dirty, "unpreserved": []}
+    return {"lifted": sorted(done), "unpreserved": []}
 
 
 def put_back(root, branch, default_ref):
@@ -3132,9 +3355,10 @@ def put_back(root, branch, default_ref):
     one this worktree was last given. Any other working copy holds entries of its own: a block-shaped
     file or follow-ups.md is settled with the branch's (settle_copy) and listed in merged; where that
     refuses, and for any other shape, it is left as it is and listed in skipped. So is a file a filter
-    driver applies to whose working copy cannot be read. One such a driver applies to is written through
-    it (write_through); where the filter fails, that file is left as it stood, the others are put back all
-    the same, and NotRun then names it. A file that stands as HEAD has it is not
+    driver applies to whose working copy cannot be read, and one that somebody saves as it is read or after it (_Look). One such a
+    driver applies to is written through it (write_through); where the filter fails, where a file that is settled is saved
+    again and again (_rewritten), or where a folder stands in a file's place, that is left as it
+    stood, the others are put back all the same, and NotRun then names it. A file that stands as HEAD has it is not
     removed because the branch lacks it where a commit of HEAD's changed it that <default-ref> lacks, since that commit
     can hold its only copy: it is listed in ahead. A pending cost file is removed all the same, since a run may have
     moved it."""
@@ -3153,12 +3377,18 @@ def put_back(root, branch, default_ref):
     paths = set(nul_list(git(root, "diff", "--name-only", "-z", "--no-renames", "HEAD", tip))) | set(placed)
     paths = [p for p in sorted(paths) if classify(p) and not linked(root, p)]  # the recorded ones too: a stale copy of a file neither HEAD nor the tip has
     filtered, until = set(filtered_paths(root, paths)), time.monotonic() + WRITE_BACK
-    at_tip, at_head = blobs(root, tip, paths), blobs(root, rev(root, "HEAD"), paths)
+    at_tip, at_head, look, why = blobs(root, tip, paths), blobs(root, rev(root, "HEAD"), paths), _Look(root), []
+
+    def free(p, had=True):
+        why[:] = look.barred(p, had) or ()
+        return not why
+
     for p in paths:
+        look.note([p])
         try:
             have = worktree_blob(root, p)
-        except NotRun:
-            if p not in filtered:
+        except NotRun as e:
+            if p not in filtered and not isinstance(e, KeptOn):
                 raise
             skipped.append(p)
             continue
@@ -3175,23 +3405,30 @@ def put_back(root, branch, default_ref):
             skipped.append(p)  # a pending cost file a run relocated: §8.2's commit records the deletion
             continue
         if not not_in_place(have, head, p, pv):
-            settled = None if filter_named(root, [p], tip) else settle_copy(root, p, tip)
-            if settled is None:
-                skipped.append(p)
-            else:
-                write_bytes(root, p, settled)
-                merged.append(p)  # unrecorded: it holds entries of its own for the next commit
+            try:
+                settled = None if filter_named(root, [p], tip) else rewrite_copy(root, p, lambda had: settle_copy(root, p, tip, had))
+            except KeptOn as e:
+                failed.append(("%s could not be put back: " % p, e))
+                continue
+            (skipped if settled is None else merged).append(p)  # unrecorded: it holds entries of its own for the next commit
             continue
         if want is None:
             mark(root, drop=[p])
         if want is not None and p in filtered:
             try:
-                write_through(root, tip, p, until=until)
+                wrote = write_through(root, tip, p, until=until, free=lambda: free(p))
             except NotRun as e:
                 failed.append(("%s could not be put back through the filter that applies to it: " % p, e))
                 continue
         else:
-            write_from(root, tip, p)
+            wrote = write_from(root, tip, p, free=lambda: free(p, want is not None), gone=want is None)
+        if not wrote:
+            mark(root, put={p: pv} if pv else None)
+            if why[1]:
+                skipped.append(p)
+            else:
+                failed.append(("%s could not be put back: " % p, NotRun(why[0])))
+            continue
         if want is not None:  # recorded as placed only once it is there: a write that fails leaves no record of it
             mark(root, put={p: want})
         (removed if want is None else written).append(p)
@@ -4117,6 +4354,37 @@ def _would_overwrite(root, old, tip):
     return sorted(d for d in dirty if d in changed or d in needed or above(d) & changed)
 
 
+def _come_between(root, has, goes):
+    """Right before read-tree carries the checkout from one commit to another (<has>, <goes>: _sides'), the files that stand
+    where the move writes over or takes away without a word what an ignore rule hides, git refusing any other: at a path
+    <goes> alone has, on the way to one, or in a folder in its place. None is there but by somebody's hand, since every
+    change was refused before anything moved (_would_overwrite), save a file of <has>, which the move itself takes away,
+    under this name or, on a disk that takes upper and lower case for one, another. A submodule's folder is git's to leave
+    as it is. Sorted; no git call."""
+    def files(p):
+        full = os.path.join(root, p)
+        try:
+            on_way = _folder_link(root, p)
+        except OSError:  # a folder that cannot be looked into: nothing in it can be written over either
+            return []
+        if on_way is not None:
+            return [on_way]
+        if not os.path.isdir(full) or os.path.islink(full):
+            return [p] if os.path.lexists(full) else []
+        return [os.path.relpath(os.path.join(at, x), root) for at, inner, names in os.walk(full)
+                for x in names + [i for i in inner if os.path.islink(os.path.join(at, i))]]
+
+    def one(p):
+        try:
+            st = os.lstat(os.path.join(root, p))
+        except OSError:
+            return None
+        return st.st_dev, st.st_ino
+    there = {x for p, at in goes.items() if at and at[0] != "160000" and not has[p] for x in files(p) if not has.get(x)}
+    known = {one(p) for p in has if has[p]} if there else ()
+    return sorted(x for x in there if one(x) not in known)
+
+
 def _ref_refusal(root, branch, old, here):
     """Why a move of <branch> from <old> failed, read from refs and files: "branch-moved" where the branch
     no longer holds <old>; else "locked" naming the first that stands of HEAD.lock (where the checkout
@@ -4279,7 +4547,8 @@ def move_branch(root, branch, old, tip, here, message=None):
     index.lock named); then "would-overwrite" where _would_overwrite names any path, before anything
     moves -- the one guard of an ignored file, which read-tree -m -u would write over; then one
     transaction (ref_transaction): start, update <tip> <old>, prepare, which takes HEAD's and the
-    branch's locks and fails where the branch is no longer <old> or a lock stands (_ref_refusal); then
+    branch's locks and fails where the branch is no longer <old> or a lock stands (_ref_refusal); then,
+    where something came between that look and here (_come_between), the look again, and its answer; then
     read-tree -m -u <old> <tip>, the two-tree merge that carries the checkout's index and files to <tip>
     and keeps the user's staged, unstaged and untracked changes as they are, then commit. Where read-tree
     exits non-zero, what it wrote is put back while the transaction still holds its locks -- by
@@ -4288,7 +4557,8 @@ def move_branch(root, branch, old, tip, here, message=None):
     the reason is what the checkout shows: "locked" where the index.lock stands,
     "would-overwrite" where a path is in the way, else "cannot-move". Where commit fails after read-tree
     succeeded -- its answer is not "ok" and the branch does not hold <tip> -- read-tree -m -u <tip> <old>
-    puts the index and files back: "branch-moved".
+    puts the index and files back: "branch-moved". Neither way back is taken where a file came between
+    (_come_between), as where git refuses it: NotRun, naming it, and the file stays.
     <here> is the caller's word that the checkout stands on the branch, which it checks twice: HEAD must
     be refs/heads/<branch> (symbolic-ref -q HEAD) before anything is looked at, and again once prepare
     succeeded -- which locks HEAD exactly where HEAD names the branch, so that second look cannot race
@@ -4339,6 +4609,14 @@ def move_branch(root, branch, old, tip, here, message=None):
     paths = _would_overwrite(root, old, tip)
     if paths:
         return {"reason": "would-overwrite", "path": paths[0], "paths": paths}
+    had, goes = _sides(root, old, tip)
+
+    def back():
+        """The checkout, which read-tree carried to <tip>, taken back to <old>."""
+        came = _come_between(root, goes, had)
+        if came or git(root, "read-tree", "-m", "-u", tip, old, check=False).returncode != 0:
+            raise NotRun("%s stays at %s, but the checkout's index and files moved to %s and could not be put back%s"
+                         % (branch, old, tip, ": %s was made meanwhile, and is left as it stands" % came[0] if came else ""))
     txn = ref_transaction(root, branch, message)
     try:
         if _tell(txn, "start") != "start: ok" or _tell(txn, "update %s %s %s\nprepare" % (ref, tip, old)) != "prepare: ok":
@@ -4348,15 +4626,17 @@ def move_branch(root, branch, old, tip, here, message=None):
         if git(root, "symbolic-ref", "-q", "HEAD", check=False).stdout.strip() != ref.encode():
             _tell(txn, "abort")  # HEAD names another branch, or none: prepare locked no HEAD, nothing is moved
             return {"reason": "checkout-moved", "path": None}
+        paths = _would_overwrite(root, old, tip) if _come_between(root, had, goes) else []
+        if paths:
+            _tell(txn, "abort")
+            return {"reason": "would-overwrite", "path": paths[0], "paths": paths}
         if git(root, "read-tree", "-m", "-u", old, tip, check=False).returncode != 0:
             # under the transaction's locks, so no commit lands meanwhile; by evidence, not the exit code:
             # a read-tree killed just after it wrote the index (it writes the files first) has carried
             # both to <tip>, and only the reverse merge puts both back -- _undo_partial alone would leave
             # the files on <old> and the index on <tip>. What somebody staged meanwhile is no such evidence
-            if _index_moved(root, *_sides(root, old, tip))[1]:
-                if git(root, "read-tree", "-m", "-u", tip, old, check=False).returncode != 0:
-                    raise NotRun("%s stays at %s, but the checkout's index and files moved to %s and could not be "
-                                 "put back" % (branch, old, tip))
+            if _index_moved(root, had, goes)[1]:
+                back()
             else:
                 _undo_partial(root, old, tip)
                 # a file put back carries new times: refreshed, so it does not read as in the way of the move
@@ -4369,9 +4649,7 @@ def move_branch(root, branch, old, tip, here, message=None):
                 return {"reason": "would-overwrite", "path": paths[0], "paths": paths}
             return {"reason": "cannot-move", "path": None}
         if _tell(txn, "commit") != "commit: ok" and rev(root, ref) != tip:  # the ref decides, not an answer lost
-            if git(root, "read-tree", "-m", "-u", tip, old, check=False).returncode != 0:
-                raise NotRun("%s stays at %s, but the checkout's index and files moved to %s and could not be "
-                             "put back" % (branch, old, tip))
+            back()
             return {"reason": "branch-moved", "path": None}
         return None
     finally:
@@ -4413,17 +4691,20 @@ def drop_ahead(root, branch, default, default_ref):
     unheld = ahead_unheld(root, tip, default_ref)
     if unheld:
         return refuse("unheld", paths=sorted(unheld))
-    held = lift(root, branch)["unpreserved"]
+    lifted, refused = lift(root, branch), None
+    held = lifted["unpreserved"]
+    try:
+        if not held:
+            refused = move_branch(root, default, old, onto, True, "session-branch: dropped %d commit(s) whose files are on %s" % (
+                len(commits), branch))
+    finally:
+        if lifted["lifted"] or not held:  # one saved while the others were lifted: those come back
+            try:
+                put_back(root, branch, default_ref)
+            except (NotRun, OSError) as e:
+                out["put_back"] = str(e)
     if held:
         return refuse("unpreserved", paths=held)
-    try:
-        refused = move_branch(root, default, old, onto, True, "session-branch: dropped %d commit(s) whose files are on %s" % (
-            len(commits), branch))
-    finally:
-        try:
-            put_back(root, branch, default_ref)
-        except (NotRun, OSError) as e:
-            out["put_back"] = str(e)
     return dict(out, refused=refused) if refused else dict(out, dropped=commits, was=old)
 
 

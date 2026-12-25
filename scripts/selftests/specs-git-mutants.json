@@ -931,8 +931,8 @@
     "id": "redact_undo_write",
     "group": "owner_repo",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                fh.write(head.stdout)",
-    "new": "                fh.write(now)",
+    "old": "        _put_in(target, head.stdout, lambda: sb._bytes_of(\"\", target) == now)",
+    "new": "        _put_in(target, now, lambda: sb._bytes_of(\"\", target) == now)",
     "fails": "redact-url: --undo writes back the file HEAD holds"
   },
   {
@@ -1003,8 +1003,8 @@
     "id": "end_refused_chain_unguarded",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
-    "new": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
+    "old": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
+    "new": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
     "fails": "e_refused_chain: a push origin refuses stops the line before its reset"
   },
   {
@@ -1027,8 +1027,8 @@
     "id": "end_refused_elsewhere_unguarded",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "    \"remedy.refused.elsewhere\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own; where <path> has moved to another branch, run the line's merge-base call, and only where that exits 0 look with the second command beneath which worktree has <branch> checked out now, and run the third command beneath in it, or, where none has, run the fourth command beneath; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the fifth command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && { test \\\"$(git -C <path> branch --show-current)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" worktree list\\ngit reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
-    "new": "    \"remedy.refused.elsewhere\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own; where <path> has moved to another branch, run the line's merge-base call, and only where that exits 0 look with the second command beneath which worktree has <branch> checked out now, and run the third command beneath in it, or, where none has, run the fourth command beneath; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the fifth command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C <path> reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" worktree list\\ngit reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
+    "old": "    \"remedy.refused.elsewhere\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own; where <path> has moved to another branch, run the line's merge-base call, and only where that exits 0 look with the second command beneath which worktree has <branch> checked out now, and run the third command beneath with that worktree's folder in place of <that worktree>, or, where none has, run the fourth command beneath; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the fifth command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && { test \\\"$(git -C <path> branch --show-current)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" worktree list\\ngit -C '<that worktree>' reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
+    "new": "    \"remedy.refused.elsewhere\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own; where <path> has moved to another branch, run the line's merge-base call, and only where that exits 0 look with the second command beneath which worktree has <branch> checked out now, and run the third command beneath with that worktree's folder in place of <that worktree>, or, where none has, run the fourth command beneath; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the fifth command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C <path> reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" worktree list\\ngit -C '<that worktree>' reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
     "fails": "e_refused_elsewhere_moved: the worktree it names on another branch now"
   },
   {
@@ -1307,8 +1307,8 @@
     "id": "tc_relocate_dedupe",
     "group": "tail_cost",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "                if eid is not None and eid in held:  # appended already, by a move whose delete failed",
-    "new": "                if False:  # appended already, by a move whose delete failed",
+    "old": "                    if eid is not None and eid in held:",
+    "new": "                    if False:",
     "fails": "tc_relocate: a pending file that could not be deleted is kept, and a retry"
   },
   {
@@ -3635,8 +3635,8 @@
     "id": "status_transient_session_paths",
     "group": "status",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return sorted({r.path for r in status_records(root) if classify(r.path) and not transient(r.path) and not linked(root, r.path)})",
-    "new": "    return sorted({r.path for r in status_records(root) if classify(r.path) and not linked(root, r.path)})",
+    "old": "                   and not transient(r.path) and not linked(root, r.path)})",
+    "new": "                   and not linked(root, r.path)})",
     "fails": "status: a tail write's temporary file is in neither list"
   },
   {
@@ -3907,16 +3907,16 @@
     "id": "i_place_write",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        write_from(root, tip, p)",
-    "new": "        mark(root, put={p: want} if want else {}); write_from(root, tip, p)",
+    "old": "            wrote = write_from(root, tip, p, free=lambda: free(p, want is not None), gone=want is None)",
+    "new": "            mark(root, put={p: want} if want else {}); wrote = write_from(root, tip, p)",
     "fails": "i_place_write:"
   },
   {
     "id": "i_place_align",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            write_from(root, new_tip, p)",
-    "new": "            mark(root, put={p: new} if new else {}); write_from(root, new_tip, p)",
+    "old": "                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None), gone=new is None):",
+    "new": "                if mark(root, put={p: new} if new else {}) or not write_from(root, new_tip, p):",
     "fails": "i_place_align:"
   },
   {
@@ -3963,7 +3963,7 @@
     "id": "i_commit_branch_first",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    for p in filtered_paths(root, dirty):",
+    "old": "    for p in stored:",
     "new": "    for p in []:",
     "fails": "i_commit_no_branch:"
   },
@@ -4363,8 +4363,8 @@
     "id": "i_filter_put_back",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            settled = None if filter_named(root, [p], tip) else settle_copy(root, p, tip)",
-    "new": "            settled = settle_copy(root, p, tip)",
+    "old": "                settled = None if filter_named(root, [p], tip) else rewrite_copy(root, p, lambda had: settle_copy(root, p, tip, had))",
+    "new": "                settled = rewrite_copy(root, p, lambda had: settle_copy(root, p, tip, had))",
     "fails": "i_filter_undefined_put_back:"
   },
   {
@@ -4547,32 +4547,32 @@
     "id": "i_put_back_known",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        _known(root, path, want, _bytes_of(root, path), made)",
-    "new": "        pass",
+    "old": "            _known(root, path, want, data, made)",
+    "new": "            pass",
     "fails": "i_put_back_known:"
   },
   {
     "id": "i_put_back_stood",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):",
-    "new": "        if False:",
+    "old": "                _write_file(root, path, stood, runs)",
+    "new": "                pass",
     "fails": "i_put_back_stood: required true"
   },
   {
     "id": "i_restore_empty",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if stood is not None and not (os.path.isfile(full) and _bytes_of(root, path) == stood):",
-    "new": "        if stood is not None and not os.path.lexists(full):",
+    "old": "    if not data:",
+    "new": "    if False:",
     "fails": "i_restore_empty:"
   },
   {
     "id": "i_restore_none",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        elif stood is None and os.path.isfile(full) and not os.path.islink(full):",
-    "new": "        elif False:",
+    "old": "                _remove_file(root, path)",
+    "new": "                pass",
     "fails": "i_restore_none:"
   },
   {
@@ -4843,8 +4843,8 @@
     "id": "i_put_back_sparse",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    _restore(root, path, *([] if same else [\"--source=\" + commit]), \"--worktree\", \"--ignore-skip-worktree-bits\",",
-    "new": "    _restore(root, path, *([] if same else [\"--source=\" + commit]), \"--worktree\",",
+    "old": "    wrote = _restore(root, path, *([] if same else [\"--source=\" + commit]), \"--worktree\", \"--ignore-skip-worktree-bits\",",
+    "new": "    wrote = _restore(root, path, *([] if same else [\"--source=\" + commit]), \"--worktree\",",
     "fails": "i_put_back_sparse:"
   },
   {
@@ -4923,8 +4923,8 @@
     "id": "i_lift_plain",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        sb.write_through(root, source, p, strict=False)",
-    "new": "        sb.write_through(root, source, p)",
+    "old": "        wrote = sb.write_through(root, source, p, strict=False, free=lambda: free(want))",
+    "new": "        wrote = sb.write_through(root, source, p, free=lambda: free(want))",
     "fails": "i_lift_plain:"
   },
   {
@@ -5115,8 +5115,8 @@
     "id": "undo_replay_late",
     "group": "undo",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    if free is None or free():",
-    "new": "    if True:",
+    "old": "    if not (free is None or free()):",
+    "new": "    if False:",
     "fails": "undo_replay_late:"
   },
   {
@@ -5131,7 +5131,7 @@
     "id": "undo_replay_index",
     "group": "undo",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            if _index_moved(root, *_sides(root, old, tip))[1]:",
+    "old": "            if _index_moved(root, had, goes)[1]:",
     "new": "            if nul_list(git(root, \"diff-index\", \"--cached\", \"-z\", \"--name-only\", \"--no-renames\", old)):",
     "fails": "undo_replay_index:"
   },
@@ -5158,6 +5158,590 @@
     "old": "        done.gits, done.hidden, done.left = r, hidden, left",
     "new": "        done.gits, done.hidden, done.left = r, hidden, left[:1]",
     "fails": "undo_left:"
+  },
+  {
+    "id": "mw_restore",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        gits = look.missing(path) or now is not None and (now == got or _left_by_git(root, commit, path, now, until))",
+    "new": "        gits = True",
+    "fails": "mw_restore:"
+  },
+  {
+    "id": "mw_restore_hook",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return whole is not None and whole.startswith(data)",
+    "new": "        return False",
+    "fails": "mw_restore_hook: x.bin"
+  },
+  {
+    "id": "mw_restore_part",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if git(root, \"cat-file\", \"--filters\", \"%s:%s\" % (commit, path)).stdout.startswith(data):",
+    "new": "        if False:",
+    "fails": "mw_restore_part:"
+  },
+  {
+    "id": "mw_recorded",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            _known(root, path, want, data, made)",
+    "new": "            _known(root, path, want, _bytes_of(root, path), made)",
+    "fails": "mw_recorded:"
+  },
+  {
+    "id": "mw_lift",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if p not in look.found or not look.free(p, p in restore):",
+    "new": "        if False:",
+    "fails": "mw_lift_restored:"
+  },
+  {
+    "id": "mw_lift_new",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if p not in look.found or not look.free(p, p in restore):",
+    "new": "        if p in look.found and not look.free(p, p in restore):",
+    "fails": "mw_lift_new:"
+  },
+  {
+    "id": "mw_wrap",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                if before or lifted[\"lifted\"]:",
+    "new": "                if False:",
+    "fails": "mw_wrap:"
+  },
+  {
+    "id": "mw_drop",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if lifted[\"lifted\"] or not held:  # one saved while the others were lifted: those come back",
+    "new": "        if not held:",
+    "fails": "mw_drop:"
+  },
+  {
+    "id": "mw_align",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None), gone=new is None):",
+    "new": "                if not write_from(root, new_tip, p):",
+    "fails": "mw_align_written:"
+  },
+  {
+    "id": "mw_align_filtered",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    if not write_through(root, new_tip, p, until=until, free=lambda: look.free(p)):",
+    "new": "                    if not write_through(root, new_tip, p, until=until):",
+    "fails": "mw_align_filtered:"
+  },
+  {
+    "id": "mw_put_back",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            wrote = write_from(root, tip, p, free=lambda: free(p, want is not None), gone=want is None)",
+    "new": "            wrote = write_from(root, tip, p)",
+    "fails": "mw_put_back_written:"
+  },
+  {
+    "id": "mw_put_back_filtered",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                wrote = write_through(root, tip, p, until=until, free=lambda: free(p))",
+    "new": "                wrote = write_through(root, tip, p, until=until)",
+    "fails": "mw_put_back_filtered:"
+  },
+  {
+    "id": "mw_rewritten",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if new is None or new == had or write(new, lambda: read() == had):",
+    "new": "        if new is None or new == had or write(new, lambda: True):",
+    "fails": "mw_settled_commit:"
+  },
+  {
+    "id": "mw_attributes",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if new is None or new == had or write(new, lambda: read() == had):",
+    "new": "        if new is None or new == had or write(new, lambda: True):",
+    "fails": "mw_attributes:"
+  },
+  {
+    "id": "mw_move",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        paths = _would_overwrite(root, old, tip) if _come_between(root, had, goes) else []",
+    "new": "        paths = []",
+    "fails": "mw_move:"
+  },
+  {
+    "id": "mw_move_way",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if on_way is not None:",
+    "new": "        if False:",
+    "fails": "mw_move: an ignored file made where the move needs a folder"
+  },
+  {
+    "id": "mw_move_folder",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return [os.path.relpath(os.path.join(at, x), root) for at, inner, names in os.walk(full)",
+    "new": "        return [os.path.relpath(os.path.join(at, x), root) for at, inner, names in ()",
+    "fails": "mw_move: an ignored file made in a folder the move makes a file of"
+  },
+  {
+    "id": "mw_back",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if came or git(root, \"read-tree\", \"-m\", \"-u\", tip, old, check=False).returncode != 0:",
+    "new": "        if git(root, \"read-tree\", \"-m\", \"-u\", tip, old, check=False).returncode != 0:",
+    "fails": "mw_back:"
+  },
+  {
+    "id": "mw_back_letters",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return sorted(x for x in there if one(x) not in known)",
+    "new": "    return sorted(there)",
+    "fails": "mw_back_letters:"
+  },
+  {
+    "id": "mw_back_submodule",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "if at and at[0] != \"160000\" and not has[p]",
+    "new": "if at and not has[p]",
+    "fails": "mw_back_submodule:"
+  },
+  {
+    "id": "mw_landing",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            wrote = _write_version(root, chain[at], p, source, want, lambda had: look.free(p, had is not None))",
+    "new": "            wrote = _write_version(root, chain[at], p, source, want)",
+    "fails": "mw_landing_written:"
+  },
+  {
+    "id": "mw_redact",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if not unchanged():",
+    "new": "        if False:",
+    "fails": "mw_redact:"
+  },
+  {
+    "id": "mw_redact_undo",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        _put_in(target, head.stdout, lambda: sb._bytes_of(\"\", target) == now)",
+    "new": "        _put_in(target, head.stdout, lambda: True)",
+    "fails": "mw_redact_undo:"
+  },
+  {
+    "id": "mw_restore_all",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return whole is not None and whole.startswith(data)",
+    "new": "        return whole is not None",
+    "fails": "mw_restore_hook: x.bin, tr 0 o"
+  },
+  {
+    "id": "mw_restore_whole",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return whole is not None and whole.startswith(data)",
+    "new": "        return whole == data",
+    "fails": "mw_restore_part: x.bin"
+  },
+  {
+    "id": "mw_restore_bound",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    left, args = until + WRITE_BACK - time.monotonic(), (\"cat-file\", \"--filters\", \"--path=\" + path, sha)",
+    "new": "    left, args = until + 9 * WRITE_BACK, (\"cat-file\", \"--filters\", \"--path=\" + path, sha)",
+    "fails": "mw_restore_bound:"
+  },
+  {
+    "id": "mw_hooked",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if not hooked or _smudged(root, want, path, until) == data:",
+    "new": "        if True:",
+    "fails": "mw_hooked: a file saved while a hook runs is recorded as the commit's, or one nobody saved is not known (printf"
+  },
+  {
+    "id": "mw_hooked_known",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if not hooked or _smudged(root, want, path, until) == data:",
+    "new": "        if not hooked:",
+    "fails": "mw_hooked: a file saved while a hook runs is recorded as the commit's, or one nobody saved is not known (touch"
+  },
+  {
+    "id": "mw_lift_touched",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            now = met(p)",
+    "new": "            now = \"own\"",
+    "fails": "mw_lift_touched:"
+  },
+  {
+    "id": "mw_lift_over",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return \"touched\" if why is None else \"own\" if all(why) else \"over\"",
+    "new": "        return \"touched\" if why is None else \"own\"",
+    "fails": "mw_folder:"
+  },
+  {
+    "id": "mw_lift_nested",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return sorted({r.path for r in status_records(root) if classify(r.path) and r.path[-1:] != \"/\"",
+    "new": "    return sorted({r.path for r in status_records(root) if classify(r.path)",
+    "fails": "mw_lift_nested:"
+  },
+  {
+    "id": "mw_folder",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if why[1]:",
+    "new": "            if True:",
+    "fails": "mw_folder:"
+  },
+  {
+    "id": "mw_folder_kept",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "_tree_entries(root, commit, paths[i:i + 500]).items() if mode != \"040000\")",
+    "new": "_tree_entries(root, commit, paths[i:i + 500]).items())",
+    "fails": "mw_folder_kept:"
+  },
+  {
+    "id": "mw_folder_there",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if not gone and blob(root, commit, path) is not None:",
+    "new": "    if blob(root, commit, path) is not None:",
+    "fails": "mw_folder_there:"
+  },
+  {
+    "id": "mw_gone",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    if judged[p] is not None and not_in_place(None, at_head[p], p, placed.get(p)):",
+    "new": "                    if False:",
+    "fails": "mw_gone: specifications"
+  },
+  {
+    "id": "mw_gone_moved",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    if judged[p] is not None and not_in_place(None, at_head[p], p, placed.get(p)):",
+    "new": "                    if judged[p] is not None:",
+    "fails": "mw_gone: dev-workflows-cost"
+  },
+  {
+    "id": "mw_settled_busy",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            except (KeptOn, Filtered, FileNotFoundError):  # Filtered: it could be read when it was judged",
+    "new": "            except FileNotFoundError:",
+    "fails": "mw_settled_commit: a file that something keeps writing"
+  },
+  {
+    "id": "mw_gone_said",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        plain = [path for path in f.get(\"unsettled\") or [] if path not in through and path not in busy]",
+    "new": "        plain = [path for path in f.get(\"unsettled\") or [] if path not in through]",
+    "fails": "mw_gone_said:"
+  },
+  {
+    "id": "mw_relocate_no_id",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                    if any(eid is None and text not in here for text, eid in seen.items()) or any(",
+    "new": "                    if any(",
+    "fails": "mw_relocate_no_id: an entry with no id, edited"
+  },
+  {
+    "id": "mw_full",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    _write_over(fh, stood)",
+    "new": "                    pass",
+    "fails": "mw_full:"
+  },
+  {
+    "id": "mw_full_new",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if new:",
+    "new": "                if False:",
+    "fails": "mw_full:"
+  },
+  {
+    "id": "mw_staged_ours",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if held == handed or p in named and new != handed and not added_since(p, held):",
+    "new": "        if True:",
+    "fails": "mw_staged_handoff: staged right after the commit:"
+  },
+  {
+    "id": "mw_staged_file",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if held == handed or p in named and new != handed and not added_since(p, held):",
+    "new": "        if held == handed or p in named and new != handed:",
+    "fails": "mw_staged_handoff: staged right after a commit whose hook changes that file:"
+  },
+  {
+    "id": "mw_staged_written_on",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if held == handed or p in named and new != handed and not added_since(p, held):",
+    "new": "        if held == handed:",
+    "fails": "mw_staged_handoff: written on before git takes it, and a hook changes it:"
+  },
+  {
+    "id": "mw_staged_before",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if p not in now or p in before and p not in named:",
+    "new": "        if p not in now:",
+    "fails": "mw_staged_handoff: staged beforehand, a file the hook takes along:"
+  },
+  {
+    "id": "mw_staged_kept",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if still == held and not locked:",
+    "new": "        if not locked:",
+    "fails": "mw_staged_handoff: staged between the look and the restore:"
+  },
+  {
+    "id": "mw_staged_other",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if still == held and not locked:",
+    "new": "        if False:",
+    "fails": "mw_staged_handoff: another path left unmerged:"
+  },
+  {
+    "id": "mw_staged_name",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        still = {p: now[p] for p, e in held.items() if now[p] == e or e is None and now[p][1] in EMPTY}",
+    "new": "        still = {p: now[p] for p, e in held.items() if now[p] == e}",
+    "fails": "mw_staged_handoff: a name without its content"
+  },
+  {
+    "id": "mw_staged_folder",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    added = [p for p in left if left[p] is None]",
+    "new": "    added = []",
+    "fails": "mw_staged_handoff: a hook puts a file in the place of the folder, a new file:"
+  },
+  {
+    "id": "mw_staged_no_folder",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        except NotRun:  # a file or a link on the way",
+    "new": "        except sb.KeptOn:",
+    "fails": "mw_staged_handoff: a file, written on, and a hook puts a file in the place of its folder:"
+  },
+  {
+    "id": "mw_staged_lock",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            locked = _lock_stood(e)",
+    "new": "            locked = False",
+    "fails": "mw_staged_handoff: a git add still running at the look, which stages that file:"
+  },
+  {
+    "id": "mw_staged_lock_second",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                if not _lock_stood(e):",
+    "new": "                if True:",
+    "fails": "mw_staged_handoff: a git add that begins at the second way, for an unmerged path:"
+  },
+  {
+    "id": "mw_staged_lock_tries",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        time.sleep(.05)",
+    "new": "        tries += 1",
+    "fails": "mw_staged_handoff: a git add still running for five tries:"
+  },
+  {
+    "id": "mw_staged_lock_left",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if time.monotonic() >= until:",
+    "new": "        if time.monotonic() >= until and sb.git(root, \"read-tree\", \"-m\", \"-i\", read, head):",
+    "fails": "mw_staged_handoff: a lock that a killed git left:"
+  },
+  {
+    "id": "mw_staged_here",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "if before[p] == sb.blob(root, entry[\"old\"], p) and (now[p] and now[p][1]) == before[p]})",
+    "new": "if before[p] == sb.blob(root, entry[\"old\"], p)})",
+    "fails": "mw_staged_here: staged since the move:"
+  },
+  {
+    "id": "mw_followups",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        wrote = _write_entry(ctx, rel, ids, new, \"create\" if text is None else \"replace\", held=text)",
+    "new": "        wrote = _write_entry(ctx, rel, ids, new, \"create\" if text is None else \"replace\")",
+    "fails": "mw_followups:"
+  },
+  {
+    "id": "mw_relocate",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                gone = _write_entry(ctx, rel, tuple(eid for _, eid in entries), \"\", \"delete\", held=text)",
+    "new": "                gone = _write_entry(ctx, rel, tuple(eid for _, eid in entries), \"\", \"delete\")",
+    "fails": "mw_relocate:"
+  },
+  {
+    "id": "mw_relocate_changed",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if f in changed:",
+    "new": "            if False:",
+    "fails": "mw_relocate_changed:"
+  },
+  {
+    "id": "mw_folder_partial",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "paths[i:i + 500]).items() if mode != \"040000\")",
+    "new": "paths[i:i + 500]).items() if mode != \"040000\" or partial(root))",
+    "fails": "mw_folder_partial: a folder counts as a file"
+  },
+  {
+    "id": "mw_gone_read",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                raise KeptOn(\"%s was gone as git read it\" % path) from None",
+    "new": "                raise NotRun(\"%s was gone as git read it\" % path) from None",
+    "fails": "mw_gone_read: specifications"
+  },
+  {
+    "id": "mw_gone_read_again",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    for last in (False, True):",
+    "new": "    for last in (True,):",
+    "fails": "mw_gone_read: specifications"
+  },
+  {
+    "id": "mw_gone_judged",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        except (KeptOn, Filtered, FileNotFoundError) as e:",
+    "new": "        except FileNotFoundError as e:",
+    "fails": "mw_gone_read: specifications"
+  },
+  {
+    "id": "mw_gone_put_back",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if p not in filtered and not isinstance(e, KeptOn):",
+    "new": "            if p not in filtered:",
+    "fails": "mw_gone_put_back:"
+  },
+  {
+    "id": "mw_gone_align",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if not (p in filtered or isinstance(e, KeptOn)):",
+    "new": "            if p not in filtered:",
+    "fails": "mw_gone_align:"
+  },
+  {
+    "id": "mw_gone_filtered",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        except (KeptOn, FileNotFoundError):",
+    "new": "        except FileNotFoundError:",
+    "fails": "mw_gone_filtered: saved:"
+  },
+  {
+    "id": "mw_gone_filtered_failed",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            refuse_changed()",
+    "new": "            pass",
+    "fails": "mw_gone_filtered: gone, and git fails:"
+  },
+  {
+    "id": "mw_gone_filtered_after",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if isinstance(e, Filtered) and p not in stored:",
+    "new": "            if isinstance(e, Filtered):",
+    "fails": "mw_gone_filtered: saved after:"
+  },
+  {
+    "id": "mw_staged_here_lock",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            return held",
+    "new": "            return None",
+    "fails": "mw_staged_here_lock:"
+  },
+  {
+    "id": "mw_staged_here_lock_finish",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if not _restore_index(root, e):",
+    "new": "        if _restore_index(root, e) is None:",
+    "fails": "mw_staged_here_lock:"
+  },
+  {
+    "id": "mw_gone_read_filtered",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            raise KeptOn(\"%s was gone as it was read\" % path) from None",
+    "new": "            raise",
+    "fails": "mw_gone crashed: FileNotFoundError"
+  },
+  {
+    "id": "mw_landed",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        until = until or time.monotonic() + AWAY",
+    "new": "        until = time.monotonic()",
+    "fails": "mw_landed: away as it is stored:"
+  },
+  {
+    "id": "mw_landed_stored",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        return stored and \"%s %s\\t%s\" % (mode, stored, p)",
+    "new": "        return \"%s %s\\t%s\" % (mode, stored, p)",
+    "fails": "mw_landed: away as it is stored:"
+  },
+  {
+    "id": "mw_landed_saved",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        except (sb.KeptOn, FileNotFoundError):",
+    "new": "        except FileNotFoundError:",
+    "fails": "mw_landed: saved as it is stored:"
   },
   {
     "id": "start_t_merged_ignored",
@@ -7259,8 +7843,8 @@
     "id": "paths_look",
     "group": "mode",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if ordinary(p):",
-    "new": "        if True:",
+    "old": "    both = {p: two for p, two in both_sides(git(root, \"diff-tree\", \"-r\", *RAW, a, b)).items() if ordinary(p)}",
+    "new": "    both = both_sides(git(root, \"diff-tree\", \"-r\", *RAW, a, b))",
     "fails": "m_paths_look:"
   },
   {
@@ -7451,9 +8035,9 @@
     "id": "links_files_commit",
     "group": "links",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if p in links:",
-    "new": "        if False:",
-    "fails": "links_files: a live link, mode"
+    "old": "        if p in links or p in busy:",
+    "new": "        if p in busy:",
+    "fails": "links_files: a dangling link, mode"
   },
   {
     "id": "links_files_dirty",
@@ -7795,8 +8379,8 @@
     "id": "end_refused_since",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
-    "new": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
+    "old": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
+    "new": "    \"remedy.refused\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the second command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
     "fails": "e_refused_since: what follows the push"
   },
   {
@@ -7812,7 +8396,7 @@
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
     "old": "    \"rom.untracked\": \"Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git can refuse a switch or a merge onto a branch that holds <path> while it stands. Before one, <remove it with the first command beneath, which loses nothing, or commit it with the second and third commands beneath | commit it with the second and third commands beneath>.\\ngit -C \\\"<SPECS_PATH>\\\" cat-file blob <blob>|cmp -s - \\\"<SPECS_PATH>\\\"/'<path>' && rm -- \\\"<SPECS_PATH>\\\"/'<path>'\\ngit -C \\\"<SPECS_PATH>\\\" add -f -- ':(literal)<path>'\\ngit -C \\\"<SPECS_PATH>\\\" commit -m 'Add <path>' -- ':(literal)<path>'\",",
-    "new": "    \"rom.untracked\": \"Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git can refuse a switch or a merge onto a branch that holds <path> while it stands. Before one, <remove it with the first command beneath, which loses nothing, or commit it with the second and third commands beneath | commit it with the second and third commands beneath>.\\ntrue '<path>' && rm -- \\\"<SPECS_PATH>\\\"/'<path>'\\ngit -C \\\"<SPECS_PATH>\\\" add -f -- ':(literal)<path>'\\ngit -C \\\"<SPECS_PATH>\\\" commit -m 'Add <path>' -- ':(literal)<path>'\",",
+    "new": "    \"rom.untracked\": \"Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git can refuse a switch or a merge onto a branch that holds <path> while it stands. Before one, <remove it with the first command beneath, which loses nothing, or commit it with the second and third commands beneath | commit it with the second and third commands beneath>.\\ngit -C \\\"<SPECS_PATH>\\\" cat-file blob <blob> && rm -- \\\"<SPECS_PATH>\\\"/'<path>'\\ngit -C \\\"<SPECS_PATH>\\\" add -f -- ':(literal)<path>'\\ngit -C \\\"<SPECS_PATH>\\\" commit -m 'Add <path>' -- ':(literal)<path>'\",",
     "fails": "rom_a_copy_changed_since: the rm, run once"
   },
   {
@@ -9134,5 +9718,29 @@
     "old": "    out = [lines.PH_T[\"hand.in-commit\"]] if paths and lines.parted(line)[1] else []",
     "new": "    out = []",
     "fails": "hact_push_rejected: origin holds"
+  },
+  {
+    "id": "old_record_fix_kept",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        view = dict(view, guard_block=_fix_alone(lines, view[\"guard_block\"]))",
+    "new": "        pass",
+    "fails": "e_not_ours: an older run's record"
+  },
+  {
+    "id": "lines_look_not_alone",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    \"fix.prunable\": \"Another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <default> checked out, and git will not switch to <default> here until it is pruned. See with the first command beneath, run on its own, what a prune would drop, then prune with the second command beneath: it drops every worktree git cannot find from here, so run it only where those folders are really gone.\\ngit -C \\\"<SPECS_PATH>\\\" worktree prune --dry-run --verbose\\ngit -C \\\"<SPECS_PATH>\\\" worktree prune\",",
+    "new": "    \"fix.prunable\": \"Another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <default> checked out, and git will not switch to <default> here until it is pruned. See with the first command beneath what a prune would drop, then prune with the second command beneath: it drops every worktree git cannot find from here, so run it only where those folders are really gone.\\ngit -C \\\"<SPECS_PATH>\\\" worktree prune --dry-run --verbose\\ngit -C \\\"<SPECS_PATH>\\\" worktree prune\",",
+    "fails": "l_layout: a command to look at"
+  },
+  {
+    "id": "lines_reset_in_no_folder",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    \"remedy.refused.elsewhere\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own; where <path> has moved to another branch, run the line's merge-base call, and only where that exits 0 look with the second command beneath which worktree has <branch> checked out now, and run the third command beneath with that worktree's folder in place of <that worktree>, or, where none has, run the fourth command beneath; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the fifth command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && { test \\\"$(git -C <path> branch --show-current)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" worktree list\\ngit -C '<that worktree>' reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
+    "new": "    \"remedy.refused.elsewhere\": \"to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own; where <path> has moved to another branch, run the line's merge-base call, and only where that exits 0 look with the second command beneath which worktree has <branch> checked out now, and run the third command beneath with that worktree's folder in place of <that worktree>, or, where none has, run the fourth command beneath; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the fifth command beneath, which removes the record of its refusal\\ngit -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git -C \\\"<SPECS_PATH>\\\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && { test \\\"$(git -C <path> branch --show-current)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" worktree list\\ngit reset --keep origin/<branch>\\ngit -C \\\"<SPECS_PATH>\\\" switch --no-overwrite-ignore <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\\n<the record's removal>\",",
+    "fails": "l_layout: a template"
   }
 ]

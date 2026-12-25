@@ -37,12 +37,51 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - **The commands themselves are the same**, with two exceptions:
   - where you have set no initials, the notice gives a whole command to set them, which you complete;
-  - where a second folder of the repository has the refused branch checked out, `git reset --keep` is a command to copy too.
+  - where a second folder of the repository has the refused branch checked out, the `git reset --keep` for that folder is a command to copy too, in which you put the folder.
 - Behind the command that deletes a merged branch, the one that removes the record of a refused push has a sentence now that says what it is for.
-- In a notice and in a stop, `Fix:` stands alone on its line, and the first command beneath it.
+- In a notice and in a stop, a `Fix:` that opens with a command stands alone on its line, and the command beneath it.
+- **Where you have to look at something before the next command, the line says to run the first on its own**: a new key for a host, what a prune would drop, a file that a pull would write over. The commands stand in one block now, and one copy takes them all.
 - **Where a pull can write over a file that git ignores, the line says so before it names the pull**, no longer behind it, so that you can run the commands from top to bottom.
 - Where a branch was deleted on the server and yours holds more, the line has you look at the difference first.
 - After a push that failed, `In that commit:` stands above the files the commit holds, so that no file name reads as a part of the command above it.
+
+## [1.175.3] — 2026-12-25
+
+**What you saved in the very moment a run wrote or removed the same file could be lost, without a word.** Nothing has to be done but to update the plugin and restart Claude Code; there is nothing to look for or to repair. On its own; nothing breaks where one side lags. None of it has been run live.
+
+**What it was about.** In some places the plugin's git scripts looked at a file once and wrote or removed it later: mostly some hundredths of a second, and up to 30 seconds where a filter such as git-lfs's was slow to fail. What you, or another session, saved to that very file in between was gone. No such case is known. Now the script looks again right before it writes or removes. Where the file is another one by then, it leaves yours as it is; and where it adds to a file, what you added is in the result too. What is left is the instant between that look and the write; where git itself writes the files, it lasts until git comes to yours.
+
+### Fixed
+
+- **Session files in session-branch mode** (your specs repository's default branch takes no push, or you set `workflows.sessionBranch`; since 1.25.0). Around a switch or a pull a run takes these files, such as `implementation.md`, `follow-ups.md` and the cost entries, out of your checkout and puts them back. One you save while it does so now stays, and goes to your session branch with the next commit; where it cannot, the switch or the pull is left out, and the run says for which file. A line you add to `.git/info/attributes` while a run keeps its own block there stays as well.
+- **A session file under a filter.** Where the filter failed, the run wrote the older copy back over whatever stood there by then. It now does so only over what git itself left, and says that yours was changed meanwhile. And a file you saved while a `post-checkout` hook of your repository ran, git-lfs's for one, was taken for the version your session branch holds, so that the next switch or pull took it away; now it is a change of yours like any other.
+- **A session file that is away for a moment while a run commits**, as some editors have it while they save, is no longer committed to your session branch as removed. The commit leaves it out, and also a file that something writes again and again; the end's line names it, and the next run commits it. Without that mode, a run that puts its files on the default branch from another branch looks for such a file again, for half a second: until now it could take the file off the default branch, with the entries of others in it, and no later run brought it back.
+- **A folder you put in a session file's place stays.** Around a switch or a pull a run took it away, with what was in it, since git does so where it puts a file back. Now the folder is left, and the run names it. Where your session branch holds such a folder, a run in another checkout no longer writes git's own list of it into the file there.
+- **A full disk leaves no half of a session file behind.** Where the disk was full as a run wrote such a file, a part of it stayed there, and the next commit put that part on your session branch, in the place of the whole file or of entries of yours. The old text now comes back.
+- **Session files of a branch a run stays on.** Once its change is on the default branch, a run takes it out of your checkout. A file you save at that moment stays.
+- **Where `origin` has moved on, and a run puts its own commits on top**, it carries your checkout along. A file that your repository ignores, made in that moment at a place the new state needs, was written over or removed. Now nothing moves, and the line names the file. Where the run has to take the move back, such a file stays too: the message names it, and says that your files and git's index are still at the new state, as it did already for a file that git does not ignore.
+- **A session file or a docs profile whose recorded address is rid of a password** keeps a line you add meanwhile. So does a file that is put back as it was.
+- **What you stage right after a run's commit stays staged.** A commit hook of your repository can change what a commit carries, and a run then brings git's index into step with it. A file of that commit which you had just added with `git add` was unstaged by this, also where no hook had run; the file itself kept what you wrote. This is so for session files and for a document that is handed off. One case is left: where the hook changed that very file and you, in the few hundredths of a second after the commit, stage it and save it again, stage a part of it, or take it out of the index, that is undone. It no longer ends with git's error, after the commit, where the hook put a file in a folder's place, or where a `git add` of yours is still running: it waits for that, three seconds at most. If git is still busy after that, `git status` can show a file that your hook added as removed: `git restore --staged <file>` puts that right.
+- `specs-git.py`'s calls that write follow-ups and move a waiting cost file, which no command uses yet, work the same way.
+
+## [1.175.2] — 2026-12-25
+
+**On a Mac, `/frames` keeps track of a picture whose name or folder has an accented letter**, such as `Übersicht.png`. Everybody else will see no difference. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The script was run, on a Mac too; the command was not.
+
+### Fixed
+
+- **A picture you exported again gets a new description.** Until now such a picture could keep the row of the earlier export, and nothing said so. To put an old row right, delete it from the set's `index.md` and run `/frames` again.
+- **Nothing is offered that is merged already.** `/frames` could offer to hand off an index and pictures that the default branch holds as they are.
+- A picture you removed from its folder is named again.
+
+## [1.175.1] — 2026-12-25
+
+**On a Mac, a run no longer overlooks a version that waits on a branch where the folder's name has an accented letter.** Everybody else will see no difference. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, on a Mac too; no whole command was run.
+
+### Fixed
+
+- **A folder such as `PRD-Z-3-auslösung` is found in either spelling of its `ö`.** That letter can be one character or two, `o` and its dots. On a Mac, git keeps the one, while the folder on disk can have the other. The look for a newer version of a document that waits on a branch then found nothing and said nothing, and so did the one for a folder's first PRD, ARD or specification. A correction you typed could go to the copy in front of you while another branch held the open one.
+- Two tests that failed on a Mac since 1.169.0 and 1.172.0 pass, and each spelling is now tested on Linux as well.
 
 ## [1.175.0] — 2026-12-25
 
