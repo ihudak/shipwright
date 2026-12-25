@@ -15,7 +15,9 @@ title: <candidate human-readable title>
 slug: <candidate-kebab-slug>
 sources:
   - provenance: prd | markdown | community-post | prompt
-    ref: <path>                                        # the source file's path as the run was given it; absent on a prompt entry
+    ref: <path from the top of the specs repository, or a file's name>   # where the source is, never by a folder of the machine (below); absent on a prompt entry
+    where: outside the specs repository, read <YYYY-MM-DD>   # present IFF the file lies outside it
+    title: '<the file's own title>'                    # beside `where`
     vendored: <PRD-folder-relative path of the copy>   # present IFF this source was copied, or a copy with its bytes re-used
 created: <YYYY-MM-DD>
 status: draft | refined        # refined IFF zero open [NEEDS CLARIFICATION] remain
@@ -26,11 +28,11 @@ status: draft | refined        # refined IFF zero open [NEEDS CLARIFICATION] rem
 
 Rules: `status` is `refined` only when the **Open questions & assumptions** section carries zero
 `[NEEDS CLARIFICATION]` markers; otherwise `draft`. `sources` lists every ingested source with its
-provenance — one per `/idea` run, the prompt or the file named on its command line (re-running
-`/idea` for the same key refines the existing file and appends a source). A file's entry is
-`{provenance, ref}`, plus `vendored` where it was copied, its `ref` being the `ref` of
-`idea-reader`'s one `source_refs` entry — the path exactly as the run was given it; a prompt's entry
-is `{provenance: prompt}` with no `ref`, since a prompt has no path and its `source_refs` is empty.
+provenance — the prompt or the file each `/idea` run was given (re-running `/idea` for the same key
+refines the existing file and appends a source, save where that note's entry already stands, below).
+A file's entry is `{provenance, ref}`, plus `where` and `title` on a file outside the specs repository,
+and `vendored` where it was copied; a prompt's entry is `{provenance: prompt}` with no `ref`, since a prompt has no
+path and its `source_refs` is empty.
 **A page or image that source links is not an ingested source** and gets no `sources` entry: its
 copy is recorded by the rewritten link in `idea.md` that points at it and, for an image, by its row
 in `design/idea-sources/index.md` (**Vendored sources** below).
@@ -42,8 +44,48 @@ either. A value left in an existing `idea.md` — or carried from one into a PRD
 readable: nothing decides anything on a `sources` entry's `provenance`, and `/create-prd` propagates
 the entry as it stands.
 
-**`ref` is never rewritten; `vendored` is what a later reader follows.** `ref` answers how the idea
-arrived, and a path that resolves on nobody else's machine is still the true answer to that question.
+**`ref` says where the source is, and names no folder of the operator's machine**: `idea.md` is
+committed and pushed, and a path such as `/home/<login>/notes/` opens for nobody else and tells
+everybody who typed it. One program makes it from the source's absolute path (Phase 1 made it), given
+`$SPECS_PATH` and each path as one single-quoted argument, each `'` it holds written `'\''`:
+
+```
+python3 -I -X utf8 -c 'import json, os, sys
+top = os.path.realpath(os.fsencode(sys.argv[1]))
+for a in map(os.fsencode, sys.argv[2:]):
+    p = os.path.expanduser(a) if a.startswith(b"~/") else a
+    known = os.path.isabs(p)
+    real = os.path.realpath(p if known else os.path.join(top, p))
+    inside = real.startswith(top + b"/") and (known or os.path.isfile(real))
+    ref = real[len(top) + 1:] if inside else os.path.basename(os.path.normpath(p))
+    print(json.dumps({"ref": ref.decode("utf-8", "replace"), "inside": inside}, ensure_ascii=False))' "$SPECS_PATH" '<path>' …
+```
+
+It prints one JSON object for each path, in their order. Write `ref` into the entry in double quotes,
+exactly as printed.
+
+- **`inside: true`** — a file of the specs repository. Its `ref` is its path from the top of the specs
+  repository (`$SPECS_PATH`), `specifications/PRD-ACME-3-exports/limits.md`.
+- **`inside: false`** — any other file. Its `ref` is its name alone, `dark-mode.md`. Beside it stands
+  what a person needs to find it again: `where`, which says that the file lies outside the specs
+  repository and the day this run read it, and `title`, that `source_refs` entry's `title`, in single
+  quotes, each `'` it holds doubled.
+
+The whole path is the Final report's to name, never this file's.
+
+**One note has one entry.** Where the run re-used the copy that an entry with this same `ref` names, or
+replaced that copy on the operator's word (rule 4 of *The collision rule*, below), that entry stands and
+none is added; after a replacement its `where` and `title` are this run's. Every other file a run is
+given gets an entry of its own, one with the same `ref` as another among them: which note is which is
+told by the copy each names, and never by a name.
+
+**An `idea.md` an earlier release wrote keeps working, and nothing is asked about it.** Its entries
+carry a `ref`, the path as that run was given it, and no `where`. Before it writes its own entry, a run
+hands each `ref` that has no `where` beside it to the program above and writes what that prints over it,
+with `where: place not recorded` and no `title` where `inside` is false. A path from the top of the specs
+repository comes back as it was, while a file stands there.
+
+**`vendored` is what a later reader follows.** `ref` answers how the idea arrived.
 `vendored` — written only where **Vendored sources** below copied that source, or re-used a copy that
 already held its bytes — answers where it can be read now. Carrying both is what lets one entry answer
 both questions without either of them lying; see that section for the copy set and the rewriting rule.
@@ -84,18 +126,18 @@ is also never the sole support for a bullet in this section: demand is shown by 
 mockup existing.
 
 **The path a bullet cites is the vendored copy's, wherever one exists.** Phase 4.5 rewrites this
-section's links onto `attachments/` and `design/idea-sources/` per **Vendored sources** below; a
-source that was not copied — left out by the operator's Phase 1.5 answer, broken, unreadable, or not
-markdown/an image — keeps the path it was written with, because a link is only ever repointed at a
-copy that exists.
+section's links onto `attachments/` and `design/idea-sources/` per **Vendored sources** below. A link is
+only ever repointed at a copy that exists, so one to a file that was not copied — left out by the
+operator's Phase 1.5 answer, broken, unreadable, or not markdown/an image — is written as *A link
+nothing copied* says, below: by the file's name, with no folder of the operator's machine.
 
 **Cite a linked page or image in one of the two forms the digest carries — its `target` as the author
 wrote it, or its resolved `path` — and the source file itself by its `source_refs[].ref`, the one form
 the digest carries for it.** Each is a key of the rewrite map below, so each is repointed at the copy.
 This is the one thing this section owes that phase: the rewrite opens no path of its own and matches
 on strings alone, so a bullet citing a source in any other form — a path tidied, shortened, or
-reconstructed while writing — is a link nothing can match, and it survives into the record pointing
-at the operator's own disk.
+reconstructed while writing — is a link nothing can match, and the record then says of a file whose
+copy stands in the folder that nothing was copied for it.
 
 **Code findings never go here.** This section is *demand* evidence only. Feasibility findings from a
 `--ground-code` run — what the code already does, what is missing, and any reframing they force —
@@ -191,7 +233,8 @@ same brief. What breaks without this is the *record*.
 | an image carrying `read: true` | `<PRD-folder>/design/idea-sources/<name>` |
 
 **Nothing else is ever copied** — no PDF, no archive, no other binary. A linked file nothing opens is
-left where it sits, its link in `idea.md` is left exactly as written, and it is reported (below).
+left where it sits, its link in `idea.md` is written as *A link nothing copied* says, and it is reported
+(below).
 
 **The copy set is markdown and images because those are all a run reads of what the source
 links.** `idea-reader` reads the markdown pages `/idea` Phase 1.5's walk took and `figure-reader`
@@ -228,12 +271,12 @@ partial read the operator is not told about is indistinguishable from a source t
 | `images[]` with `read: false` | it was not transcribed — excluded, or the transcription failed | the path and its `excluded`/`missing`/`unreadable`/`not_an_image` reason |
 | `links_other[]` | it resolves to a file nothing opens — not markdown, not an image | the path and its extension |
 
-**None of the four is fatal**, and none of them has its link rewritten: a link is repointed only at a
-copy that exists.
+**None of the four is fatal**, and none of them has its link repointed: a link is repointed only at a
+copy that exists. What its link then reads is *A link nothing copied*, below.
 
-**A file already inside the PRD folder is not copied.** It is vendored already, and its link is left
-as written. This is the re-refinement case — `/idea <KEY> @<that folder>/idea.md` would otherwise copy
-the brief into its own `attachments/`.
+**A file already inside the PRD folder is not copied.** It is vendored already, and a link to it reads
+its path from that folder (*A link nothing copied*). This is the re-refinement case —
+`/idea <KEY> @<that folder>/idea.md` would otherwise copy the brief into its own `attachments/`.
 
 **Nothing empty is created.** `attachments/` is created only when a file is about to land in it, and
 `design/idea-sources/` only when an image is. A bare-prompt run creates neither directory, and writes
@@ -305,43 +348,38 @@ is free, and rules 2–4 settle a name that is already taken:
    basename, never a name that already carries one, so the third collision is `notes_03.md` and never
    `notes_01_01.md`. Derive the number from the directory; never derive it from the last name minted.
 
-4. **An edited file refreshes its own older copy.** Where the candidate name is taken and the content
-   differs, the older copy is *overwritten* and no suffix is minted in two cases. **A copy belongs to
-   one file**, so both are settled last, after every file that rule 1 or a free name settles, each file
-   tested once more just before its own copy, since every copy changes what the next test finds; and
-   neither holds where the copy is another file's too: a `sources:` entry with another `ref` names it,
-   or this run re-used it for another file (rule 1).
-   - **The source itself**, where a `sources:` entry whose `ref` is this source's carries a
-     `vendored:` naming a file that stands in this destination: that file is its copy, whatever suffix
-     it carries, the last such entry's where there are several.
-   - **A page or image the walk reached**, where `idea.md` carries a link whose target, less any
-     anchor, is the destination-relative path of the candidate name; every `sources:` entry that
-     carries a `ref` carries this run's; no other file of this run's copy set has that basename; no
-     `_NN` twin of it stands in the destination — the program below then gives `_01`; and the older
-     copy of the file it is linked `from` still holds the same `target`. That older copy is the
-     source's `vendored:`, or, for a page, the copy at its basename where this run re-used it for that
-     page or refreshes it for that page by this rule; the target is one of its links, whole and as
-     written. Read it with the Read tool, before the first refresh. The copy at the candidate name is then this file's.
+4. **A name taken by other bytes is the operator's to settle.** Two notes can share a name, a title and
+   even a path — `/workspace/notes.md` in two people's containers — so nothing a run holds says whether a
+   file is the one an older copy was made of, edited since, or another. **No run derives the answer, and
+   none overwrites a copy without it.** `/idea` asks once, before it writes anything, about every file
+   of its copy set that meets this (`commands/idea.md` Phase 4). The copies of a name are its basename
+   and each `_NN` twin below the number the program below prints.
+   - ***Another note: keep both*** — rules 2 and 3: the file lands under the free name, and nothing is
+     overwritten. The same where nobody can be asked, and for every file the answer does not settle.
+   - ***The same note, edited since: replace its copy*** — the copy the operator was shown for that file is
+     written over (`refresh`, below), under the name it has.
 
-   A vendored copy mirrors a source; it is not a version history, and git holds the previous bytes
-   once a run committed them. **Report every refresh with the full path of the file the copy now
-   holds**, and say that whatever linked the copy before opens that text now: a relative path given
-   from another folder, or a wikilink that now finds another file, cannot be told from an edit.
+   **Four are never asked about, and always kept beside**: a file whose name in the folder is held by no
+   regular file — a symbolic link or a folder, by `test -L` and `test -f` on that path, single-quoted —
+   which is never opened; a file whose name another file of this run has just taken, since two files of one
+   run are two files; one whose older copy this run re-used for another file (rule 1); and one whose older
+   copy a `sources:` entry with another `ref` names too, since writing over it would change that file's
+   copy. Two `ref`s are compared as *Frontmatter*'s program prints them, so
+   that the whole path an earlier release wrote is no other `ref` than the name it now takes.
 
-   **Everywhere else rule 2 applies unchanged.** Two sources, or two pages one source links, may each
-   be a `notes.md`, and nothing records which page a copy was made from: overwriting the wrong one
-   loses it, and leaves `idea.md` opening another file under its link. Where rule 2 then lands a file
-   while `idea.md` still links an older copy at that basename or a `_NN` twin of it, report that copy
-   as possibly stale, save one this run wrote or re-used for a file of that basename: it may be this
-   same file before an edit.
+   Replacements come last, after every file that rule 1 or a free name settles, each file tested once more
+   just before its own copy, since every copy changes what the next test finds. A vendored copy mirrors a
+   source; it is not a version history, and git holds the previous bytes once a run committed them.
+   **Report every replaced copy with the full path of the file it now holds**, and say that whatever linked
+   the copy before opens that text now. **Report every file kept beside** in one line:
+   `<name> is copied as <new copy's path in the folder>; <older copy's path> was not overwritten: <you said it is another note | nobody could be asked | another file has that copy too | the answer named no copy for it | the answer gave that copy to two files | <older copy's path> is no regular file>.`
 
 The same rule, with the same counter semantics, applies in **both** destinations.
 
 **How names and bytes are compared — in every rule above, and wherever rules 1–3 are cited alone.**
 A name is compared **byte for byte: case-sensitive, and never Unicode-normalised**, as
 `workflows-core:addressing` compares keys and folder names — `Notes.md` and `notes.md` are two names,
-and so are a name and its NFC or NFD twin. Rule 4 compares a `ref` the same way, and `idea.md`'s link
-target with the destination-relative path as *Link rewriting* encodes it. **A name is free only where
+and so are a name and its NFC or NFD twin. **A name is free only where
 the destination directory holds no entry at it, as the filesystem resolves the name**, never where a listing of the directory
 merely lacks it: a filesystem that folds case or Unicode normalisation — macOS's, by default — opens
 `notes.md` for `Notes.md`, so there that name is taken, and no rule writes over a file a byte
@@ -562,12 +600,13 @@ removed or renumbered here must be carried to `commands/brd-intake.md` Phase 2 i
 
 ### Link rewriting
 
-Rewrite a link in `idea.md` **only** where its target was actually copied. Every other link — broken,
-left out by the operator's Phase 1.5 answer, an unreadable image, a PDF, an external URL, a file
-already in the PRD folder — is left byte-for-byte as it stands, **syntax included, and deliberately
-so**: a wikilink that still reads `[[rollout]]` is the visible signal that nothing was copied for it,
-which is precisely what the author needs in order to vendor that file by hand. Converting an uncopied
-link to markdown would give it the shape of a repaired link while leaving it as dead as it was.
+Repoint a link in `idea.md` **only** where its target was actually copied. Every other link — broken,
+left out by the operator's Phase 1.5 answer, an unreadable image, a PDF, a web address, a file
+already in the PRD folder — is never given the shape of a repaired one. **A wikilink keeps its syntax,
+and deliberately so**: one that still reads `[[rollout]]` is the visible signal that nothing was copied
+for it, which is precisely what the author needs in order to vendor that file by hand, and converting
+it to markdown would make it look repaired while leaving it as dead as it was. What each of them may
+not keep, a folder of the operator's machine first, is *A link nothing copied*, below.
 
 The rule is: **replace the target, preserve the display text, and write the result as standard
 markdown.**
@@ -603,9 +642,9 @@ re-resolves nothing.
 **The source file takes the third row, because it sits in no link array.** It is copied — it heads
 the copy set — but no link array holds it, so without a key of its own a Section 5 bullet citing the
 source brief would match nothing and keep pointing at the operator's disk while its copy sat in
-`attachments/`. The digest records it once, as its `source_refs[].ref`, and that string is its key. A
-source that already sat inside the PRD folder was not copied, so it has no row and its link is left as
-written, like every link to a file this rule did not copy.
+`attachments/`. The digest records it once, as its `source_refs[].ref`, and that string is its key — the
+path as the run was given it, whatever the entry in `sources` says. A source that already sat inside
+the PRD folder was not copied, so it has no row, like every file this rule did not copy.
 
 **An anchor is not part of the key.** Split a trailing `#…` off a link's target before matching, and
 re-append it to the rewritten target: `[[notes#Rollout]]` becomes
@@ -623,7 +662,7 @@ written target apart, which is the whole of what rule 3 turns on:
 
 1. **Exactly one key carries that written target** — rewrite it to that key's copy. The ordinary case, and
    it is decided on the resolved file: the key exists only because that entry resolved and was copied.
-2. **No key carries it** — leave it byte-for-byte, per the paragraph above.
+2. **No key carries it** — nothing was copied for it: *A link nothing copied*, below.
 3. **Two or more keys carry the same written target and resolved to different files** — leave **every**
    occurrence byte-for-byte, and report the ambiguity: the target, each source path it resolved to, and
    each copy it landed at. Two directories may each hold `toggle-01.png`, each linked by bare name from
@@ -677,6 +716,35 @@ a forge or in an editor either way, so *preserving* it preserves only the appear
 the inline transclusion is lost and the destination still resolves. We take the trade: a link the reader
 must follow beats an embed nobody's reader expands. It is written down here so nobody restores the embed
 believing the conversion was an oversight.
+
+### A link nothing copied
+
+`idea.md` is committed and pushed, so what it says of a file nothing copied names no folder of the
+operator's machine, and a web address it holds lets nobody in. Once every link that has a copy is
+repointed, each other link in the file — one an earlier run left there too — reads, by what it leads
+to:
+
+| It leads to | It reads |
+|---|---|
+| any file, or none, through a wikilink | the same wikilink, its folder left out where it has one: `[[rollout]]` stands, and `[[clients/acme/rollout\|the plan]]` reads `[[rollout\|the plan]]` |
+| a file under `$SPECS_PATH`, through any other link — by the digest's `path`, or, where no digest entry holds the link, by its target read as text, a relative one from the PRD folder | the same link, its target that file's path from the PRD folder, `../PRD-ACME-3-exports/limits.pdf`, encoded as above; one that reads so already stands as it is |
+| any other file, or none, through any other link | its display text, no longer a link, and in brackets the file's name, the name of the file that links it, and why nothing opens: `the survey (survey.pdf, linked from dark-mode.md — outside the specs repository, not copied)`, or `(survey.pdf, linked from dark-mode.md — not found)` where the walk found no file |
+| a web address | the same link, its address without a user name or a password before the host, and without any part of its path, query or fragment that gives access: a token, a key, a signature, a code, a session, a login, and the expiry that goes with one. A part that picks the page, `id`, `page` or `v`, stays; one the run cannot place goes. An address typed without `https://` is one too. Where the path itself lets a reader in — a share link, a webhook, a private feed — it reads as its display text, no longer a link, and in brackets the host: `the plan (a share link on acme.sharepoint.com, left out)` |
+
+- **The file that links it** is the digest entry's `from`, by its name; where no entry holds the link,
+  that clause is left out.
+- **A path or a web address in the text or in a code span is treated the same way**: a file of the specs
+  repository by its path from the top of it, any other by its name, an address as in the table. A path
+  the idea is about stays: `/var/log/app` on the customer's server is no folder of the operator's.
+- **A `file:` address is a path**, and is written as the file it names. A link to a place in `idea.md`
+  itself, `#scope`, stands.
+- **A target rule 3 left as written stays so.** Two files share one written target only where it is
+  relative, so it holds no whole path of the machine.
+- **A later run that copies the file repoints its text**: where exactly one file of that run's copy set
+  has the name in the brackets, and was linked from a file of the name they give, the display text becomes
+  a link to that copy and the brackets go. Brackets that name no linking file stay.
+- **Report each link so written**, with the file's whole path where the run holds one, since the terminal
+  is the operator's own, and a web address as it now reads, saying what kind of part went.
 
 **The copies themselves are never edited.** A copy is a verbatim record of what was read, and
 rewriting the links *inside* one would falsify that record. A copied page's own links therefore

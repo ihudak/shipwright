@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.161.1] — 2026-12-25
+## [1.162.1] — 2026-12-25
 
 **What you saved in the very moment a run wrote or removed the same file could be lost, without a word.** Nothing has to be done but to update the plugin and restart Claude Code; there is nothing to look for or to repair. On its own; nothing breaks where one side lags. None of it has been run live.
 
@@ -19,6 +19,41 @@ A section headed `— Unreleased` has not been published yet; where more than on
 - **Where `origin` has moved on, and a run puts its own commits on top**, it carries your checkout along. A file that your repository ignores, made in that moment at a place the new state needs, was written over or removed. Now nothing moves, and the line names the file. Where the run has to take the move back, such a file stays too: the message names it, and says that your files and git's index are still at the new state, as it did already for a file that git does not ignore.
 - **A session file or a docs profile whose recorded address is rid of a password** keeps a line you add meanwhile. So does a file that is put back as it was.
 - `specs-git.py`'s calls that write follow-ups and move a waiting cost file, which no command uses yet, work the same way.
+
+## [1.162.0] — 2026-12-25
+
+**A run asks about a changed document once, and your answer holds for every command on the same piece of work.** Update it with `product-workflows` 3.120.0, `dev-workflows` 4.85.0 and `docs-workflows` 1.67.0, on every machine that shares a specifications repository, then restart Claude Code. An older version says nothing of the new cases below, and asks again what you accepted in `/epics` or `/create-ard`. Not run live: the scripts were run on scratch repositories, and what a command then asks was read.
+
+**What it is about.** Each PRD, ARD, specification and design records which copy of the documents above it was read. Where one of those has changed since, the next command names what changed and asks whether to go on.
+
+### Changed
+
+- **What you accept in one command holds for every command on that Epic, or on that PRD's own documents.** `/conformance` no longer repeats what `/implement` asked, nor `/update-spec` what you accepted in `/epics <EPIC>` or `/create-ard <EPIC>`; and the commands on a PRD or a BRD slice, from `/brd-interview` and `/prd-ground` to `/conformance <PRD>`, no longer repeat each other. Two things are still asked again: what you accepted at `/epics <PRD>`, which is kept for the Epics it drafts; and, at `/epics <PRD>`, what you accepted only while building or checking the PRD.
+- **An answer covers the documents its command looked at, and no others.** After `/conformance <PRD>`, a design of the PRD's own that was out of date was passed over by the next commands without a word, and so was, after `/design`, a threat model behind its ARD. The next one now asks, once.
+- **If an Epic later takes up a requirement or a decision that had changed before, you are asked about that one.** An earlier answer does not cover it.
+- **A document that arrived late is named once.** Where a first ARD, say, lands below a finished specification, the run says what it holds and which command takes it in. Going on is recommended. You are asked about it if it is out of date itself, or changes after you accepted it.
+- An Epic moved to another component, and a change to a component the Epic builds in, are reported. An Epic's first `target:` and an ARD's first `components:` ask nothing.
+- An architecture decision that changed while the PRD has no ARD is named, with `/create-ard`. It is a note, not a question.
+- The rules a customer's agent asks by pass over a requirement the package says needs no row.
+- `sources`, `derived_from` and `seeded_from_prd` in a PRD hold a path in the specifications repository, or a file's name, never a folder of somebody's machine.
+
+### Fixed
+
+- **Renaming a PRD or Epic folder no longer hides later changes.** Nothing was reported from then on. It holds also where the name has a number after the key, as in `PRD-ACME-7-2024-orders`. In a shallow clone such a folder is reported as not found.
+- An ARD split into several files is compared decision by decision. A split that changes nothing asks nothing.
+- An edit to a criterion written as a checklist line is reported; a tick is not.
+- Marking a specification `Published: yes`, or adding a link to a CWE page to a decision, no longer reads as a change.
+- The document to revise first is the topmost one also where an Epic records no ARD.
+- A run that is cut short while it records its inputs leaves your document whole.
+- Sibling Epics, and documents that land during a run, are found where the specifications folder is part of a larger repository.
+- `phase-handoff` names the pictures `/frames` hands off with an index.
+
+### Records you already have
+
+They stay valid, and an acceptance in them holds while the Epic is as it was. These ask once more:
+
+- An acceptance kept in `implementation.md` or `_conformance.md` covers the documents that run checked and those they were built on. Any other is asked about once. So is an ARD that an Epic drafted by an early release does not name, even where you accepted it at `/epics <EPIC>`.
+- You may get one question for each Epic whose ARD, grounding or threat model came after its specification or design, and one where a `target:` or a component was changed after its first value.
 
 ## [1.161.0] — 2026-12-25
 

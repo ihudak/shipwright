@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.67.0] — 2026-12-25
+
+**What you accepted about a changed document is shown as accepted.** Update it with `workflows-core` 1.162.0, which holds the rule, then restart Claude Code. Not run live.
+
+### Changed
+
+- **`/document` and `/release-notes` show a change you accepted in `/epics` or `/create-ard` for the same Epic as accepted**, not as out of date.
+- Both name more cases, each as a note: a document that came after one built without it, and an architecture decision that no ARD takes in.
+
 ## [1.66.8] — 2026-12-25
 
 **Part of a security release: update every plugin of the family on every machine**, with `workflows-core` 1.160.1 and `dev-workflows` 4.84.5, then restart Claude Code. Not run live.

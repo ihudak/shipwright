@@ -7587,8 +7587,8 @@
     "id": "links_lineage_write",
     "group": "links",
     "file": "plugins/workflows-core/scripts/lineage.py",
-    "old": "    with open(_no_link(specs, os.path.abspath(doc)), \"w\", encoding=\"utf-8\", newline=\"\") as fh:",
-    "new": "    with open(doc, \"w\", encoding=\"utf-8\", newline=\"\") as fh:",
+    "old": "    full = _no_link(specs, os.path.abspath(doc))",
+    "new": "    full = os.path.abspath(doc)",
     "fails": "links_lineage: write of a linked file:"
   },
   {

@@ -59,8 +59,8 @@ record's order, with `target` and `from` copied from that entry:
 
 | First entry reaching a file | Array | Carries |
 |---|---|---|
-| `kind: markdown`, `taken: true` | `wikilinks_followed` | `path`, `depth`, and a `salient_summary` of what you read |
-| `kind: markdown`, `taken: false` | `wikilinks_not_followed` | `reason: excluded` |
+| `kind: markdown`, `taken: true` | `wikilinks_followed` | `path`, `depth`, `title`, and a `salient_summary` of what you read |
+| `kind: markdown`, `taken: false` | `wikilinks_not_followed` | `path`, and `reason: excluded` |
 | `kind: image` | `images` | `path`; taken → from the `figures` entry with that `path`: `read`, and `description` = its `depicts` where read, `reason` where not; not taken → `read: false`, `reason: excluded` |
 | `kind: other`, taken or not | `links_other` | `path` and its lowercased extension |
 
@@ -116,6 +116,7 @@ tracked:                 # present only for provenance: prd
   summary:    <the source's goal line, in one sentence>
 source_refs:             # exactly one entry for a markdown source; [] for a prompt
   - ref:             <path — the source's path exactly as `argument` gave it>
+    title:           <the file's own title, on one line: its frontmatter's `title:`, else its first heading, else its first ten words — verbatim>
     salient_summary: <≤150 words: what this source says that matters to the idea>
 raw_context: |
   <distilled problem / users / value / scope hints from the source(s)>
@@ -143,11 +144,13 @@ wikilinks_followed:
   - target:          <the link target exactly as written in the file that linked it>
     from:            <absolute path of the file that linked it>
     path:            <absolute path of the followed markdown file>
+    title:           <the page's own title, by the rule source_refs[].title gives>
     depth:           <1, 2, … — as the walk recorded it>
     salient_summary: <≤150 words: the facts that mattered — status, named customers, what shipped, what closed>
     tracked_status:  <the item's status when its frontmatter carries one, else omit>
 wikilinks_not_followed:
   - target: <the link target as written>
+    path:   <resolved absolute path>
     from:   <absolute path of the file that linked it>
     reason: excluded
 wikilinks_broken:
@@ -170,8 +173,9 @@ field that went missing.
 
 **`source_refs` holds the one file the caller named, and nothing else.** A markdown source gives it
 exactly one entry, whose `ref` is the source's path exactly as `argument` gave it — never resolved,
-made absolute or tidied, because the caller keys the source's copy on that string — and a prompt
-gives it none. A page the walk took is not a source: it belongs in `wikilinks_followed`.
+made absolute or tidied, because the caller keys the source's copy on that string — and whose `title`
+is taken word for word, because it is what a person finds the file by once the caller has left its
+folder out; a prompt gives it none. A page the walk took is not a source: it belongs in `wikilinks_followed`.
 
 **Every link array carries the target as written, beside the path it resolved to.** `wikilinks_not_followed`,
 `wikilinks_broken` and `links_other` always did; `images` and `wikilinks_followed` do too, and the pair is

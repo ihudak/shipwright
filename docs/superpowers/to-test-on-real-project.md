@@ -1154,6 +1154,20 @@ Install the three together. No agent has followed these texts yet. Make each on 
 - **READINESS-NAMES — `/dev-workflows:ready` with one repository cloned and one not.** Expect each by its name in `_readiness.md`, and each finding's file from the specs repository's top level.
 - **What a miss looks like**: a line of a tool's output, or a folder of your machine, in one of these texts. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## One question for each changed document, and an answer to a customer's wish — `workflows-core` 1.162.0, `product-workflows` 3.120.0, `dev-workflows` 4.85.0, `docs-workflows` 1.67.0
+
+Install the four together. Not run live: the scripts were run on scratch repositories, and what a command then asks and prints was read. Make each on a throwaway specs repository with an `origin`.
+
+- **LATE-ARD — an ARD that comes after the specification.** `/product-workflows:create-ard <EPIC>` after `/product-workflows:specify <EPIC>`, merge both, then `/dev-workflows:design <EPIC>`: expect one question that names the ARD and what it holds, *Proceed* recommended. Answer it so: `/dev-workflows:implement <EPIC>` and `/dev-workflows:conformance <EPIC>` ask nothing about it.
+- **NEW-STORY — an old ARD, and an Epic to draft.** `/product-workflows:epics <EPIC>` past an ARD behind its PRD, answered *Proceed*; then a new story in the PRD, and `/product-workflows:epics <PRD>`: expect it to ask about that ARD.
+- **NOTHING-TO-CHANGE — a PRD change that concerns no item of a specification.** `/product-workflows:update-spec <EPIC>`: expect the version to stay, and a pull request that holds the record alone. Merge it: `/dev-workflows:design <EPIC>` is silent.
+- **FOLDER-RENAMED — a PRD folder under another name.** Rename it with `git mv`, change a requirement an Epic cites, merge both, then `/dev-workflows:ready <PRD>`: expect the change named.
+- **WISH-TURNED-DOWN — a customer's request we will not build.** A returned review with a `corrected`, a `withdrawn` and a `missing` row on requirements the package printed without a number, and one new request. `/product-workflows:brd-reconcile <SLICE>`: take one request in and turn one down. Then `/product-workflows:brd-package <SLICE>`: expect the refused one in part 6 once, with their words and your reason, and in the package after their next review no more.
+- **IDEA-SAME-NAME — two notes of one name.** `/product-workflows:idea` twice on one key, each time with a `notes.md` from another folder: expect one question, and on *keep both* two copies. Edit the first note, run again, and type which copy it is. Run once more and type `cancel`: expect nothing written, and a word on what is lost.
+- **IDEA-OLD-PATH — an `idea.md` of an older release.** One that names its source by a whole path: refine it, and take another straight to `/product-workflows:create-prd`: expect no folder of your machine in either file. Then `/product-workflows:create-prd --from-prd` with a path outside the specs repository.
+- **IDEA-LINKS — a note with links.** `/product-workflows:idea` on a note that links a PDF by its whole path, a web address with a token and a share link: expect the PDF's name alone and no token. Then `/product-workflows:create-ard <EPIC>`: expect `inherits` to name its file by a path in the specs repository.
+- **What a miss looks like**: the same change asked about twice on one Epic; a requirement that changed and that nobody was told of; a refused request the customer is never told about, or told twice; a copy overwritten without a question; a folder of your machine in a pushed file. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.
