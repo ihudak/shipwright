@@ -941,7 +941,7 @@ PH_T = {
     "hand.pr.not-recorded": "⚠ the pull request was not recorded for /workflows-core:after-merge (<reason>)",
     "hand.downstream.gated": "The next phase runs once it is merged.",
     "hand.downstream.gated.not-opened": "The next phase will stop until it is merged.",
-    "hand.downstream.advisory": "No command waits on this; what reads it reads it as advice.",
+    "hand.downstream.advisory": "No command waits on this.",
     "hand.downstream.unread": "Nothing downstream reads it, so no command waits on this.",
     "hand.nogh.lead": "The branch is pushed but no pull request was opened (<reason>).",
     "hand.nogh.no-default": "Origin held no <default> when this run probed it: where it still holds none, run git -C \"<SPECS_PATH>\" push -u origin refs/heads/<default> first.",
@@ -957,7 +957,7 @@ PH_T = {
     "hand.declined": "Phase handoff: skipped at your request — this run's deliverable (<artifacts>) is written but not on <default>. <next-phase-clause>",
     "hand.next.gated-stopping": "The next phase will stop until it is.",
     "hand.next.gated-fallback": "The next phase does not stop on that: it falls back to what it does when the deliverable is missing, and that might not read your copy.",
-    "hand.next.advisory": "Nothing stops on this; the phase that reads it reads your working copy, so it still sees this run's result.",
+    "hand.next.advisory": "Nothing stops on this; whatever reads it next reads your working copy, so it still sees this run's result.",
     "hand.next.unread": "Nothing downstream reads it, so no command stops on this.",
     "hand.not-acted": "Phase handoff: NOT handed off — the run stopped before its handoff ran; it left <artifacts> written and uncommitted.",
     # §2.2's *Where the script runs the handoff*: where the disk refuses the record of the branch the handoff stands on

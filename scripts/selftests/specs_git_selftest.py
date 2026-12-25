@@ -2629,6 +2629,7 @@ def selftest(groups=None):
         # a resumed record holding a G1 block, stopped before its push step: the line, then the block, in the
         # not-committed form §5 gives the NOT FINISHED line
         r, env = mode_world("m-not-finished-resume", on=False)
+        r.write("notes.md", "mine\n")  # still uncommitted, so the end's notice lists it
         g1_block = g1_fill(lines, r.path, ["notes.md"])
         rows = g1_block.split("\n")
         at = {x: next(k for k, row in enumerate(rows) if row.startswith(x)) for x in ("Not done:", "Fix:", "If ignored:")}
@@ -5989,6 +5990,43 @@ def selftest(groups=None):
         check(got.get("row") == "pushed-default" and got.get("print") == [pushed_default(head(r)[:7], r.path), block]
               and open(s1_file, encoding="utf-8").read() == before and record(e2, "/specify") is None,
               "e_two_sessions: s2 commits with its own block; s1's record untouched (%r)" % got)
+
+        # e_notice_left: G1's notice, repeated, lists only the files of the start's list that are still uncommitted (§5)
+        def notice_left(name, commit=(), again=()):
+            r, env = world(tmp, "e-left-" + name)
+            for p in ("a.txt", "b c.txt"):
+                r.write(p, "mine\n")
+            seed(env, "/specify", guard="G1", guard_block=g1_fill(lines, r.path, ["a.txt", "b c.txt"]), guard_paths=["a.txt", "b c.txt"])
+            if commit:  # as the run's handoff does
+                r.git("add", "--", *commit)
+                r.git("commit", "-qm", "the handoff's")
+            for p in again:
+                r.write(p, "changed since\n")
+            return r, run_end(env, "/specify").get("print") or []
+        for name, commit, again, left in (("none", (), (), ["a.txt", "b c.txt"]), ("some", ("a.txt",), (), ["b c.txt"]),
+                                          ("all", ("a.txt", "b c.txt"), (), []), ("again", ("a.txt", "b c.txt"), ("a.txt",), ["a.txt"])):
+            r, got = notice_left(name, commit, again)
+            check(len(got) == (2 if left else 1) and all("%s has %d uncommitted change(s) outside the plugin's\n          artifact area: %s\n" % (
+                      r.path, len(left), ", ".join(left)) in x and " -- %s && " % " ".join(shlex.quote(p) for p in left) in x for x in got[1:]),
+                  "e_notice_left: %s of the start's list committed since: the notice lists what is left, and none is left out (%r)" % (name, got))
+        r, env = world(tmp, "e-left-unread")
+        r.write("a.txt", "mine\n")
+        block, whole = g1_fill(lines, r.path, ["a.txt", "gone.txt"]), globals()["status"]
+
+        def refuse(*args, **kw):
+            raise NotRun("git status: injected")
+        globals()["status"] = refuse
+        try:
+            got = _end_view(lines, {"guard": "G1", "specs": r.path}, {"guard_block": block, "guard_paths": ["a.txt", "gone.txt"]},
+                            "main", r.path, None, True)
+        finally:
+            globals()["status"] = whole
+        check(got.get("guard_block") == block and got.get("guard_paths") == ["a.txt", "gone.txt"],
+              "e_notice_unread: where git cannot tell what is left, the notice stands as the start made it (%r)" % got)
+        got = _end_view(lines, {"guard": "G1", "specs": r.path}, {"guard_block": block, "guard_paths": ["a.txt", "gone.txt"]},
+                        "main", r.path, None, True)
+        check(got.get("guard_block") == g1_fill(lines, r.path, ["a.txt"]) and got.get("guard_paths") == ["a.txt", "gone.txt"],
+              "e_notice_paths: the notice made anew leaves the start's list of paths as it is, which a hook's line reads (%r)" % got)
 
         # e_stale_no_preflight (P37): a record a start of the script made, at <command>.json, is ignored and never
         # written or removed by an end with no start and no --started -- it may be another run's -- the commit made, and
@@ -26924,7 +26962,10 @@ exec '%s' "$@"
                 for name in ("PRD-%s-%s" % (key, slug), "%s-%s" % (key, slug)):  # prefixed, and a legacy folder's
                     folder = "specifications/" + name
                     r.write(folder + "/prd.md", "---\nkind: prd\nkey: %s\n---\n\n# P\n" % key)
-                    got = mod.intended_name(host, r.path, "prd", folder)
+                    try:
+                        got = mod.intended_name(host, r.path, "prd", folder)
+                    except host.not_run as e:
+                        got = "not run: %s" % e
                     say("hprep_ascii_name: a folder's letters outside ASCII are written in ASCII in its branch, the key as it is",
                         (got == "prd/%s-%s" % (key, want) and host.branch_key(got, [key])["key"] == key, repr((ascii(name), got))))
                     shutil.rmtree(os.path.join(r.path, folder))
@@ -29484,7 +29525,7 @@ exec '%s' "$@"
         MISROOTED = span("specs_git: misrooted (<that notice")
         DOWN = {"gated": span("The next phase runs once it is merged."),
                 "gated-not": span("The next phase will stop until it is merged."),
-                "advisory": span("No command waits on this; what reads it reads it as advice."),
+                "advisory": span("No command waits on this."),
                 "unread": span("Nothing downstream reads it, so no command waits on this.")}
         NO_GH = block42()
         CLASS_OF = {"gated-stopping": "gated", "gated-fallback": "gated", "advisory": "advisory", "unread": "unread"}

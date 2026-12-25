@@ -8630,5 +8630,29 @@
     "old": "key and out in (\"\", key) else",
     "new": "out == key else",
     "fails": "hprep_ascii_name_whole:"
+  },
+  {
+    "id": "notice_all_left",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not left:",
+    "new": "    if False:",
+    "fails": "e_notice_left:"
+  },
+  {
+    "id": "notice_same_block",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if left != paths:",
+    "new": "    if False:",
+    "fails": "e_notice_left:"
+  },
+  {
+    "id": "notice_unread_dropped",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        left = paths  # git cannot tell",
+    "new": "        left = []  # git cannot tell",
+    "fails": "e_notice_unread:"
   }
 ]

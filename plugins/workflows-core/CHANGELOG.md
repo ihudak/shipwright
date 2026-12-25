@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.170.0] — 2026-12-25
+
+**A run's end no longer calls files uncommitted that the run has committed.** Update the plugin, then restart Claude Code. It stands alone: nothing breaks beside an older plugin of the family. The scripts were run, a session was not.
+
+### Fixed
+
+- **The notice on uncommitted files, which a run gives at its start and repeats at its end, lists at the end only the files that are still uncommitted**, and does not come where none is left. `/frames` could name the picture list it had just committed, with a sentence behind it that said so; that sentence is gone.
+- Two sentences about a document no command waits on are true for every such document now. Where you decline a handoff: `Nothing stops on this; whatever reads it next reads your working copy, so it still sees this run's result.` After one: `No command waits on this.`
+
 ## [1.169.0] — 2026-12-25
 
 **`/frames` says who reads an index, and a BRD's resume note no longer asks for work that is done.** `product-workflows` 3.123.0 needs it. Not run live.

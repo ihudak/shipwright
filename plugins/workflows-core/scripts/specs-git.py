@@ -2545,7 +2545,8 @@ def _end_view(lines, rec, view, default, specs, stay, committed):
     """<view> with the G1 block the run's end repeats in the form specs-repo-git §5 gives the end (_g1_landing): the
     landing form where <stay>, the stay the end's landing ran on, stands; the plain block where none does; under a run
     typed mid-run, the mid-run form; its Not done by <committed>, whether the end committed the run's whole change. A
-    G2 block in its mid-run form under a run typed mid-run (_g2_midrun), else as it is; none, as it is. A G1 or G2
+    G2 block in its mid-run form under a run typed mid-run (_g2_midrun), else as it is; none, as it is. G1's is made over
+    the start's paths that are still uncommitted, none where none is, and the view keeps the start's list. A G1 or G2
     block's Fix switch to <default> is judged again (_make_default_fix)."""
     rec = rec or {}
     top = rec.get("specs") or specs
@@ -2555,9 +2556,19 @@ def _end_view(lines, rec, view, default, specs, stay, committed):
         return dict(view, guard_block=_make_default_fix(lines, top, default, rec.get("default_ref"), view["guard_block"]))
     if not view.get("guard_block") or rec.get("guard") != "G1":
         return view
+    block, paths, marker, unread = view["guard_block"], view["guard_paths"], rec.get("guard_in_progress"), rec.get("guard_unread") or []
+    try:
+        now = status(top)
+        left = [p for p in paths if p in now["other"]]
+    except NotRun:
+        left = paths  # git cannot tell what is left, so the block stands as the start made it
+    if not left:
+        return dict(view, guard_block=None)
+    if left != paths:
+        paths, marker, unread = left, _g1_in_progress(top), [p for p in now["unread"] if p in left]
+        block = _g1_block(lines, top, paths, marker, unread)
     return dict(view, guard_block=_make_default_fix(lines, top, default, rec.get("default_ref"), _g1_landing(
-        lines, view["guard_block"], (stay or {}).get("branch"), default, top, view["guard_paths"], stay,
-        rec.get("midrun"), committed, rec.get("guard_in_progress"), rec.get("guard_unread") or [])))
+        lines, block, (stay or {}).get("branch"), default, top, paths, stay, rec.get("midrun"), committed, marker, unread)))
 
 
 def _land_clause(lines, refused, default, onto=None):

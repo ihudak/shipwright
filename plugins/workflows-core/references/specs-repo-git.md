@@ -1300,7 +1300,7 @@ before a docs repository is resolved, and `/docs-workflows:document` for a direc
      refuses a pathspec commit → report git's error or the hook's output; never
      retry and never `--no-verify`. The artifacts stay staged, and a later
      run's preflight flushes them (§3.4) once git accepts the commit.
-7. **Emit the §6 outcome line**, plus the full §5 notice repeated verbatim when
+7. **Emit the §6 outcome line**, plus the §5 notice, repeated as §5 says, when
    a guard fired at §3.3. **Where the run printed its report before this step,
    the report is the run's account, and nothing after it restates it.** From
    the report to the end of the run — or, where a later phase cedes control
@@ -1372,7 +1372,9 @@ G1 where the run's own files are to be committed on `<default>` (§4 step 1's la
 
 The `Specs repo:` emission (§6) **repeats the notice in full** when a guard
 fired. A notice printed only at Phase 0 of a long run is a notice the user has
-scrolled past by the time the run ends.
+scrolled past by the time the run ends. **G1's then lists only the files of the start's list that are still
+uncommitted**, since the run's own handoff may have committed some of them: where none is left, no notice is
+repeated, and where git cannot tell, it stands as the start printed it.
 
 **G0 — blocking:**
 
