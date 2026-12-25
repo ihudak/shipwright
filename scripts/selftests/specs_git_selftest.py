@@ -35603,6 +35603,21 @@ exit 3
             "textconv": (None, lambda c: [("diff.up.textconv", c)], ("show", "HEAD")),
         }
 
+        def within(args):
+            """What makes a repository's hook run git <args> in another one, without git's environment, so that nothing but its words tells
+            of it: that other one's configuration, which holds the program."""
+            def ready(r):
+                inner, config, text = world(os.path.basename(r.path) + "-inner")
+                line = " ".join(shlex.quote(x) for x in args)
+                hook(r, "echo lint: 3 errors\ncd '%s' && echo $$ > a.md && %sgit %s\nexit 1\n" % (inner.path, bare, line))
+                return config, text
+            return ready
+
+        # Each kind once more so. A monitor and a merge driver are left out, a limit: git says nothing of one that fails.
+        THERE = "in a hook's own git, its environment cleared, "
+        KINDS.update({THERE + kind: (within(args), settings, commit) for kind, (ready, settings, args) in KINDS.items()
+                      if ready is None and kind not in ("monitor", "merge driver", "hook, a command line")})
+
         def told(*events, said="", ended=True):
             """The Ran of a call by its events, each an event's own fields: an error by its text, a child by its argv."""
             made = [{"event": "start", "sid": "s", "argv": ["git", "push", "origin", "refs/heads/main"]}] + [{"event": "exit", "sid": "s", "code": 1}] * ended
@@ -35678,6 +35693,32 @@ exit 3
                     ("lint-x: 3 errors, fast\nno --deep here\n", told({"argv": ["lint-x --deep"], "child_class": "hook", "code": 1}), "lint-x: 3 errors, fast")):
                 got = sb.without_commands(text, ran)
                 check(got == want, "leak_by_hand: %r, not %r, of %r with %r" % (got, want, text[:200], ran))
+            # what a git that a hook started without the variable says of a program that failed there, a line for each family and wording; and
+            # what a hook says of its own work, much of it in the same dress
+            for line in ("error: external filter 'enc' failed 127", "error: cannot feed the input to external filter 'enc'", "error: read from external filter 'enc' failed",
+                         "fatal: a.md: smudge filter up failed", "error: 'a.md' was not filtered properly", "error: cannot fork to run subprocess 'enc'",
+                         "error: initialization for subprocess 'enc' failed", "error: could not read greeting from subprocess 'enc'", "error: could not read version flush from subprocess 'enc'",
+                         "error: Could not write client identification", "error: Could not write requested version", "error: Could not write flush packet",
+                         "error: Unexpected line 's3', expected version", "error: Version 7 not supported", "error: packet write with format failed", "error: flush packet write failed",
+                         "fatal: subprocess 'enc' requested unsupported capability 's3'", "fatal: read error: Connection reset by peer", "fatal: remote error: s3",
+                         "fatal: protocol error: unexpected 's3'", "fatal: invalid ls-refs response: s3", "fatal: the remote end hung up unexpectedly", "error: the remote end hung up unexpectedly",
+                         "fatal: Could not read from remote repository.", "error: RPC failed; s3", "fatal: git fetch-pack: expected ACK/NAK, got 's3'", "fatal: remote helper 'x' aborted session",
+                         "warning: x unexpectedly said: 's3'", "fatal: unknown object format 's3' specified by server", "fatal: expected 'x', received 's3'", "fatal: unable to fork",
+                         "error: cannot run enc: No such file or directory", "fatal: cannot start proxy enc", "error: cannot create standard input pipe for enc: Too many open files",
+                         "error: enc died of signal 9", "fatal: external diff died, stopping at a.md", "fatal: while expanding alias 'x': 'enc': No such file or directory",
+                         "error: running trailer command 'enc' failed", "error: there was a problem with the editor 'enc'", "fatal: could not read Username for 'http://h': terminal prompts disabled",
+                         "fatal: Authentication failed for 'http://h/'", "warning: invalid credential line: s3", "warning: url has no scheme: s3", "fatal: credential url cannot be parsed: s3",
+                         "fatal: bad boolean config value 's3' for 'quit'", "fatal: credential helper 'enc' told us to quit", "warning: gpg.ssh.defaultKeyCommand failed: s3",
+                         "error: gpg failed to sign the data:", "fatal: failed to write commit object"):
+                for text in ("lint: 3\ns3\n%s\n" % line, "lint: 3\n  | s3 %s\n" % line):
+                    got = sb.without_commands(text, told(pre, said=text))
+                    check(got == "a hook ran; what it may have said is not shown, since that can hold a command line", "leak_there: %r of %r" % (got, text))
+            for line in ("error: 3 problems", "error: could not compile `app` (bin \"app\") due to 2 previous errors", "error: failed to run custom build command for `x v1.0`", "a.c:3:1: error: expected ';' before '}'",
+                         "a.c:3:1: error: expected 'x', got 'y'", "Error: Cannot find module 'x'", "error: cannot find module providing package x", "error: Unexpected token }", "error: failed to push some refs to 'origin'",
+                         "warning: unused variable: `x`", "warning: unable to find a cache, so this takes longer", "warning: credential file is open to others", "fatal: not a git repository (or any of the parent directories): .git",
+                         "error: pathspec 'x' did not match any file(s) known to git", "error: could not read the lint configuration", "error: signing is off", "npm error code ELIFECYCLE"):
+                got = sb.without_commands("lint: 3\n%s\n" % line, told(pre, said="lint: 3\n%s\n" % line))
+                check(got == "lint: 3\n" + line, "leak_there_own: %r of %r" % (got, line))
             mine = "lint: 3\nfatal: a\n"
             check([sb.without_commands(mine, told(pre, {"msg": "a"}), hooks) for hooks in (True, False)] == ["lint: 3\nfatal: a", "fatal: a"],
                   "leak_hooks: git's own words alone, on demand")
@@ -35804,6 +35845,14 @@ exit 3
             os.unlink(refuses)
             r.git("config", "--unset-all", "credential.helper")
 
+            # a process filter that does not start, in a hook's own git without its environment: where the shell is dash, the words git
+            # has for it differ from run to run
+            config, text = within(("add", "--", fu))(r)
+            configured(config, text, [("filter.up.process", "no-such -k hunter2")])
+            got = {shown(called(r, *commit)) for _ in range(20)}
+            check(not any("hunter2" in x for x in got), "leak_there_chance: %r" % got)
+            os.unlink(os.path.join(r.path, ".git", "hooks", "pre-commit"))
+
             # git's log: gone after a call, and after a signal; a killed script's is removed by the next, a living one's is not
             logs = os.path.join(base, "logs")
             os.mkdir(logs)
@@ -35910,13 +35959,14 @@ exit 3
             """[(what is wrong, or None)] for each cell of <kind>, and how many of its calls had the program print the key."""
             ready, settings, args = KINDS[kind]
             r, config, text = world("leak-" + re.sub(r"\W+", "-", kind))
-            if ready:
-                ready(r)
+            config, text = ready and ready(r) or (config, text)
             found, spoke, unsaid = [], 0, 0
             for how, program in WAYS.items():
-                if not re.match(ONLY.get(how, ""), kind):
+                if not re.match(ONLY.get(how, ""), kind.replace(THERE, "")):
                     continue
                 for form, line in FORMS.items():
+                    if kind.startswith(THERE) and form != ("no key, the program holds it" if kind.endswith(("gpg", "ssh-keygen", "askpass")) else "plain"):
+                        continue  # what tells there is git's words alone, whatever the form; the three run no command line, so with a key on it they do not start
                     if kind == "hook, a command line" and "holds it" in form:
                         continue  # a hook's own words are its author's to show
                     if "goes through" in kind and ("holds it" in form or form in ("$NAME", "$(…)")):

@@ -6830,5 +6830,61 @@
     "old": "    why = next((x for x in said if x.startswith(\"!\")), None) or next((x for x in said if x.lower().startswith((\"error:\", \"fatal:\"))), None)",
     "new": "    why = next((x for x in said if x.lower().startswith((\"error:\", \"fatal:\"))), None)",
     "fails": "leak_push_helper:"
+  },
+  {
+    "id": "leak_there_repeats",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(?:%s|url contains |",
+    "new": "(?:url contains |%.0s",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_subprocess",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": ".*subprocess '|Could not write",
+    "new": "Could not write",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_packet",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "(?:flush )?packet write |",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_start",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "cannot (?:run|exec|spawn|fork|start|create (?:standard|pipe|async))|",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_login",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "could not read (?:User|Pass)|Authentication failed|credential |",
+    "new": "",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_signature",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "gpg failed |ssh-keygen |failed to (?:write commit object|sign |get the ssh fingerprint)",
+    "new": "gpg failed ",
+    "fails": "leak_there:"
+  },
+  {
+    "id": "leak_there_own",
+    "group": "leak",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "unable to |cannot (?:run",
+    "new": "unable to |could not |cannot (?:run",
+    "fails": "leak_there_own:"
   }
 ]

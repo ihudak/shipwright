@@ -366,10 +366,19 @@ _REPEATS = re.compile(r"gpg\.ssh\.defaultKeyCommand |invalid credential line|url
 # A shell's message about a command opens with that command, zsh's with its own name; a line's number or the reason follows.
 _SHELL_LINE = re.compile(r"(.*?): (?:(?:line )?\d+: |syntax error |[^:]+: (?:(?:command )?not found|No such file or directory|[Pp]ermission denied|"
                          r"[Ii]s a directory|cannot execute.*)$)|z?sh:\d+: ")
-# What a git says of a program that failed, which no log holds where a hook started that git without the variable; the hook can
-# print it with something ahead.
-_FAILED_THERE = re.compile(r"(?:fatal|error): (?:external filter |.*: (?:clean|smudge) filter |the remote end hung up|Could not read from "
-                           r"remote|could not read (?:User|Pass)|cannot (?:run|exec|spawn)|unable to |Authentication failed|.* died of signal )")
+# What a git says of a program that failed or did not start, which no log holds where a hook started that git without the variable;
+# the hook can print it with something ahead. By family, as git 2.56.1's source has them, since one failure has many wordings and
+# which one comes can be chance: _REPEATS' and two more that hold a program's words; a filter, and what speaks git's protocol
+# with it; the connection; a program's start and its end; a login; a signature. What compilers and linters say is none of them.
+_FAILED_THERE = re.compile(r"(?:fatal|error|warning): (?:%s|url contains |.* unexpectedly said)|(?:fatal|error): (?:" % _REPEATS.pattern +
+    r".*(?:external|clean|smudge) filter |.* was not filtered properly|.*subprocess '|Could not write (?:client identification|requested |flush packet)|"
+    r"Version \d+ not supported|(?:flush )?packet write |read error: |"
+    r"remote error: |the remote end hung up|Could not read from remote|RPC failed|(?:git )?(?:fetch|send)-pack: |remote-curl: |.*remote helper |"
+    r".* specified by server$|.*wanted-ref|.*acknowledgment line|.*ACK/NAK|expected '.*', received |(?:expected |invalid (?:un)?)shallow|"
+    r"unable to |cannot (?:run|exec|spawn|fork|start|create (?:standard|pipe|async))|exec '|.* died of signal |waitpid |external diff died|could(?: not|n't) run |"
+    r"error while running |while expanding alias |(?:failed to run|running trailer) command '|there was a problem with the editor|"
+    r"could not read (?:User|Pass)|Authentication failed|credential |refusing to work with credential|"
+    r"gpg failed |ssh-keygen |failed to (?:write commit object|sign |get the ssh fingerprint))")
 
 
 def _words(line, root, given=()):

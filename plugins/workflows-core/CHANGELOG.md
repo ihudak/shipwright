@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.153.3] — 2026-12-25
+
+On its own; nothing breaks where one side lags.
+
+### Fixed
+
+- **SECURITY: a password in a command line of your git configuration could still be shown beside a hook of yours. Update, and change such a password where a run has shown it to you**, since the session's transcript holds it. Three things had to meet: a hook of the repository a run commits in or pushes from runs a git of its own; it starts that git without git's environment, with `env -i`, say, or by a hook manager that takes git's variables away; and a program that git is configured with fails there, or cannot be started: a filter with `filter.<name>.process`, a credential helper, `core.sshCommand`, `gpg.program`, `gpg.ssh.program` or `gpg.ssh.defaultKeyCommand`. The run then showed the hook's text whole, with the command line git quoted in it, or with what the program had said of its key. That is so from 1.148.1 on, which says that such text is left out. It was, for a few of git's messages alone; for a `process` filter that cannot be started it was not on Linux, where the shell is `dash`, as on Debian and Ubuntu. Now it is left out for every kind of message by which git tells, in English, of a program that failed or did not start, taken from the source of git 2.56.1. **What stays possible** is as 1.148.1 lists it; a git that says nothing of the failure, as with a merge driver or `core.fsmonitor`, is among it.
+
 ## [1.153.0] — 2026-12-24
 
 Install with `product-workflows` 3.116.0. None of it has been run live.
