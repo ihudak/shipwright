@@ -322,8 +322,11 @@ QUOTE_CAP = 300  # characters of a git message a message of this script quotes
 #   hooks     the hooks that ran; hidden, whether their words cannot be told from another program's
 #   failed    whether another program than a hook's file failed; ours, what this script says of that itself
 #   asked     what git was asked for, a branch by its short name
-Ran = collections.namedtuple("Ran", "messages lines words hooks hidden failed ours asked")
+#   logins    [(what git started to log in with: askpass, helper or ssh; its exit code, None where git did not see it end, as of an ssh)]
+#   answered  whether the server spoke git's protocol, which it does once it has let this machine in
+Ran = collections.namedtuple("Ran", "messages lines words hooks hidden failed ours asked logins answered")
 _PLAIN = re.compile(r"[\w./+~-]+")  # one plain word: a program's name or its path, which holds no argument
+_QUESTION = re.compile(r"(?:User|Pass)\w+ for '")  # how git's question to an askpass program opens, in every language
 _QUOTED = r"'(?:[^']|'\\'')*'"  # one word as git quotes it for a shell
 # Command lines that hold no secret, whole: the credential helper two forges' own clients set up, which nearly each https push
 # there runs, and git's own for the other end of a push or a fetch, whose path git prints itself.
@@ -451,7 +454,7 @@ def _child(e):
         kind = "hook" if kind == "hook" else "filter" if kind == "subprocess" else "credential helper" if helper else \
             "file-system monitor" if len(argv) == 3 and argv[1] in "12" else "program"
         lines += [helper[1]] if helper else []  # as the configuration has it, and git's messages
-    elif not re.match(r"(?:User|Pass)\w+ for '", argv[-1]) and kind != "hook":  # else an askpass program, given git's question
+    elif not _QUESTION.match(argv[-1]) and kind != "hook":  # else an askpass program, given git's question
         kind = "signing program"
         if argv[1:3] not in (["--status-fd=2", "-bsau"], ["-Y", "sign"]):  # its arguments are the user's own
             lines, given = [argv[0], shlex.join(argv), " ".join(argv)], ()
@@ -461,7 +464,7 @@ def _child(e):
 def _ran(told, said, root):
     """The Ran of a call, from <told>, the events of git, of each git it started and of each a hook started with its environment;
     <said>, what the call printed, tells of a git started without. None where the events do not say."""
-    messages, lines, values, words, hooks, ours, signs = {}, [], [], set(), set(), {}, set()
+    messages, lines, values, words, hooks, ours, signs, logins = {}, [], [], set(), set(), {}, set(), []
     try:
         events = [json.loads(x) for x in told.decode("utf-8", "replace").split("\n") if x]
         begun = next((e for e in events if e["event"] == "start"), None)
@@ -485,6 +488,9 @@ def _ran(told, said, root):
             elif e["event"] == "child_start" and (e["use_shell"] or e["argv"][0] != "git" and e.get("child_class") != "dashed"):
                 (kind, held, given), code = _child(e), codes.get((e["sid"], e["child_id"]))
                 probe = e["argv"][1:2] == ["-G"]  # git asks an ssh for its settings first, and goes on whatever it says
+                login = ("ssh" if e.get("child_class") == "transport/ssh" else "helper" if kind == "credential helper" and e["argv"][0].endswith(" get")
+                         else "askpass" if not e["use_shell"] and _QUESTION.match(e["argv"][-1]) and kind != "hook" else None)
+                logins += [(login, code)] if login else []
                 if kind == "hook":
                     hooks.add(e["argv"][0])
                 signs |= {e["sid"]} if kind == "signing program" else set()
@@ -506,7 +512,8 @@ def _ran(told, said, root):
     if hooks and any(_fails_there(x) and x.partition(": ")[2] not in messages for x in said.split("\n")):
         hidden = failed = True
     lines = _forms(lines + _configured(lines, values))
-    return Ran(messages, sorted(lines, key=len, reverse=True), words, hooks, hidden, failed, tuple(ours), asked)
+    return Ran(messages, sorted(lines, key=len, reverse=True), words, hooks, hidden, failed, tuple(ours), asked, logins,
+               any(e["event"] == "data" and e.get("key") == "negotiated-version" for e in events))
 
 
 _LOG, _swept = "session-branch-log-", []  # how a log's folder's name starts; whether this process has looked for old ones
@@ -2059,11 +2066,12 @@ def valid_identity(root, ident):
     return git(root, "check-ref-format", "--branch", "session/" + ident, check=False).returncode == 0
 
 
-def inferred_identity(root):
-    """branch-naming §2.3: local branches, and remote ones without the remote's name, each once."""
+def inferred_identity(root, first=None):
+    """branch-naming §2.3: local branches, and remote ones without the remote's name, each once; of the names in their order
+    the <first> ones alone, where given."""
     heads = text(git(root, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")).splitlines()
     remotes = text(git(root, "for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes")).splitlines()
-    sample = sorted({n for n in heads + remotes if n and n != "HEAD"})[:200]
+    sample = sorted({n for n in heads + remotes if n and n != "HEAD"})[:first]
     counts = {}
     for name in sample:
         first, sep, _ = name.partition("/")
@@ -2073,11 +2081,63 @@ def inferred_identity(root):
     return ranked[0][1] if ranked else None
 
 
+def _address(root):
+    """The address this clone commits with, "" where none is set."""
+    return os.environ.get("GIT_COMMITTER_EMAIL") or config(root, "user.email") or ""
+
+
+def _used_file(root):
+    """Which session branch each address used last in this clone: {address: identity}, in the common git directory,
+    beside the push-refusal records (refusal_path)."""
+    path = refusal_path(root, "x")
+    return path and os.path.join(os.path.dirname(os.path.dirname(path)), "session-branch.json")
+
+
+def _read_used(root):
+    try:
+        with open(_used_file(root), encoding="utf-8") as fh:
+            value = json.load(fh)
+    except (OSError, ValueError, TypeError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def note_used(root, branch):
+    """<branch>, a session branch commit has just worked on, noted as the one this clone's address used last. Best effort:
+    where it cannot be written, used_identity goes by the branches."""
+    held, me, ident = _read_used(root), _address(root), branch[len("session/"):]
+    if held.get(me) == ident:
+        return
+    path = _used_file(root)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(dict(held, **{me: ident}), fh)
+        os.replace(path + ".tmp", path)
+    except (OSError, TypeError):
+        pass
+
+
+def used_identity(root):
+    """The identity of the session branch this clone has in use, for a run that would else guess one: the guess counts
+    branches, which others make and delete, and under another name the files that branch holds would stay behind on it. It is
+    the one the address this clone commits with used last (note_used), where the branch still stands here: two people who
+    share a clone each have their own. Where nothing is noted yet, since an earlier version noted nothing, it is the one
+    that version used: its guess, from the first 200 names of the alphabet, where this clone has that branch. None where
+    there is none."""
+    noted = _read_used(root).get(_address(root))
+    for ident in (noted, None if noted else inferred_identity(root, 200)):
+        if isinstance(ident, str) and valid_identity(root, ident) and rev(root, "refs/heads/session/" + ident):
+            return ident
+    return None
+
+
 def identity(root):
-    """branch-naming §2's first three rungs, in order; the first non-empty one decides, never the prompt."""
-    for rung, value in (("env", os.environ.get("GIT_USER_INITIALS", "")),
-                        ("config", config(root, "user.initials") or ""),
-                        ("inferred", inferred_identity(root) or "")):
+    """branch-naming §2's first three rungs, in order; the first non-empty one decides, never the prompt. Ahead of the third,
+    which guesses, the session branch in use here (used_identity)."""
+    for rung, value in (("env", lambda: os.environ.get("GIT_USER_INITIALS", "")), ("config", lambda: config(root, "user.initials")),
+                        ("used", lambda: used_identity(root)), ("inferred", lambda: inferred_identity(root))):
+        value = value()
         if value:
             return (value if valid_identity(root, value) else None), rung
     return None, None
@@ -3035,6 +3095,7 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     ahead = [] if not_session else ahead
     lost = {*(ahead_unheld(root, rev(root, ref), default_ref) if ahead else []), *({*unsettled, *links} & set(extra))}
     stay = sorted(lost - {*unsettled, *links})
+    note_used(root, branch)
     return {"committed": committed, "files": len(changed), "paths": changed, "created": created,
             "ahead": [] if lost else ahead, "stays": {"commits": ahead, "paths": stay} if stay else None, "ahead_not_session": not_session, "unsettled": unsettled, "filtered": through, "sync": synced}
 
@@ -3866,6 +3927,80 @@ def submodules_behind(named):
     return out, gone
 
 
+# One login question a run (workflows-core:specs-repo-git §3.2's *One login question a run*). git and ssh ask for a login by a
+# window of whatever program the machine names, each call to origin again, and nobody may be there to answer. So while a call
+# of a run is watched (one_question), the calls to origin may ask, as ever, until one comes back without a login; from then
+# on every question is shut off, and a login that is stored still works, since each credential helper and each ssh key is
+# still tried. It is decided here alone, where every call to origin passes, and never by a caller; and the settings go to
+# those calls alone, never into this process's environment, since a commit signed with an ssh key asks for its passphrase too.
+ASKING = None  # while one_question's block runs: [] while its calls may ask, then [how one came back without a login]
+WAITED = 30  # seconds: the shortest cap of a call to origin made for itself; a call given less had the rest of another's
+# What tells of it in git's own words, those git never translates, and in ssh's; of a login that was given and refused,
+# git's, in English alone, so that in another language the next call asks once more, as it did before.
+_NO_LOGIN = re.compile(rb"^fatal: (?:could not read (?:Username|Password) for '|unable to get password from user|credential helper ')"
+                       rb"|^(?!remote: )(?:\S+: )?Permission denied \([\w,-]+\)\.\r?$", re.MULTILINE)
+_LOGIN_REFUSED = re.compile(rb"^fatal: Authentication failed for '", re.MULTILINE)
+
+
+def _without_login(r, seconds, bring):
+    """How the call to origin <r>, given <seconds>, came back without a login, or None. "none": git or ssh was given none, or
+    git was given one, by an askpass program it asked in this very call, that origin refused; a stored one refused is no
+    question, and the first is still to come. "cap": the cap ended the call while a question can have stood open -- by git's log (Ran) an askpass program or a credential
+    helper was still running, or an ssh, which asks by itself, had not been let in yet -- or git kept no log; not where the
+    call had only the rest of another's cap (WAITED), or <bring>, a read git may fetch for, whose cap is always such a rest.
+    Never what a call says in which a hook ran, since the hook can call another git: it runs once origin has let this machine
+    in, save at a server that asks at the push itself. Nothing else counts: a network that is gone, a host nobody knows, a
+    host key that is not known, for which a start says what to do and after which a login can work, a branch or a repository
+    that is not there, a refused push. An ssh that is silent until the cap cannot be told from one whose window
+    stands open, so it counts."""
+    ran = getattr(r, "ran", None)
+    if r.returncode == 0:
+        return None
+    if r.returncode == 124:
+        waits = {what for what, code in ran.logins if code is None} - ({"ssh"} if ran.answered else set()) if ran else {"unknown"}
+        return "cap" if waits and seconds >= WAITED and not bring else None
+    if ran and ran.hooks:
+        return None
+    refused = _LOGIN_REFUSED.search(r.stderr) and ran and any(what == "askpass" for what, _ in ran.logins)
+    return "none" if refused or _NO_LOGIN.search(r.stderr) else None
+
+
+def _unasked(env):
+    """<env>, None being this process's own, with git's questions and ssh's shut off: on a terminal, by an askpass program, by a
+    credential helper that asks, and by ssh's own askpass program (OpenSSH 8.4 or newer)."""
+    env = dict(os.environ if env is None else env, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="", SSH_ASKPASS_REQUIRE="never")
+    n = env.get("GIT_CONFIG_COUNT") or "0"
+    if n.isdigit():  # git runs with no other
+        env.update({"GIT_CONFIG_COUNT": str(int(n) + 1), "GIT_CONFIG_KEY_" + n: "credential.interactive", "GIT_CONFIG_VALUE_" + n: "false"})
+    return env
+
+
+@contextlib.contextmanager
+def one_question(shut=False):
+    """While the block runs, a call to origin that comes back without a login (_without_login) shuts every question off for
+    the calls after it; with <shut>, since an earlier call of the run came back so, they are off from the start. Yields a list:
+    empty, or how that call came back, "none" or "cap", or "before"."""
+    global ASKING
+    before, ASKING = ASKING, ["before"] if shut else []
+    try:
+        yield ASKING
+    finally:
+        ASKING = before
+
+
+@contextlib.contextmanager
+def under_the_rule():
+    """While the block runs, what another module of the family asks origin by itself, forge.py, asks as the run's own calls do:
+    where questions are shut off, this process's environment says so, and is put back after it."""
+    was, quiet = dict(os.environ), _unasked(None) if ASKING else {}
+    os.environ.update(quiet)
+    try:
+        yield
+    finally:
+        for k in quiet:
+            os.environ.pop(k, None) if k not in was else os.environ.update({k: was[k]})
+
+
 def _git_bounded(root, seconds, *args, bring=False, settings=()):
     """git <args> at <root> as _command builds it, or as _bringing does with <bring>, capped at <seconds>, as
     workflows-core:bounded-run caps a call (spec §3.1 condition 4, §3.4 step 3, for the replay's). git runs in
@@ -3879,9 +4014,17 @@ def _git_bounded(root, seconds, *args, bring=False, settings=()):
     started, and one recorded before git starts raises NotRun with git never started. One that comes as
     git exits by itself, before the loop looks again, is left recorded and git's own result returned:
     the call has run to its end, and a push that landed is never reported as not pushed. Returns a
-    CompletedProcess, its returncode 124 where the cap ended git, with a `ran` as git()'s has one (_called)."""
+    CompletedProcess, its returncode 124 where the cap ended git, with a `ran` as git()'s has one (_called). Every call of
+    the scripts' to origin is made here, so here a run stops asking for a login (one_question)."""
     cmd, env = _bringing(root, args) if bring else _command(root, args, None, settings)
-    return _called(root, args, None, env, lambda e: _bounded(cmd, e, seconds, args))
+    origin = bring or args[0] in ("fetch", "push", "ls-remote")
+    if origin and ASKING:
+        env = _unasked(env)
+    r = _called(root, args, None, env, lambda e: _bounded(cmd, e, seconds, args))
+    how = _without_login(r, seconds, bring) if origin and ASKING == [] else None
+    if how:
+        ASKING.append(how)
+    return r
 
 
 def _bounded(cmd, env, seconds, args):
@@ -5101,6 +5244,27 @@ def selftest():
             got = a.run("mode", "--default", "main")
             check(got.get("identity") == "iv-gu" and got.get("identity_rung") == "inferred",
                   "the guess counts iv-gu and never prd, spec or session (%r)" % got)
+            # The guess counts every branch, those past the 200th too, whatever the first 200 say; the session branch in use
+            # decides ahead of it: the one noted for this address, or, with none noted, the one the first 200 named, as an
+            # earlier version took it.
+            for prefix, n in (("aa", 120), ("zz", 300)):
+                for i in range(n):
+                    a.git("update-ref", "refs/remotes/origin/%s/%03d" % (prefix, i), "main")
+
+            def named(**env):
+                got = a.run("mode", "--default", "main", env=env)
+                return got.get("branch"), got.get("identity_rung")
+
+            NEW = {"GIT_COMMITTER_EMAIL": "new@example.invalid"}
+            check(named() == ("session/zz", "inferred"), "the guess counts every branch (%r)" % (named(),))
+            a.git("branch", "session/aa")
+            check(named() == ("session/aa", "used"), "the branch an earlier version used goes on (%r)" % (named(),))
+            check(named(GIT_USER_INITIALS="ab") == ("session/ab", "env"), "initials that are set decide ahead of it (%r)" % (named(GIT_USER_INITIALS="ab"),))
+            note_used(a.path, "session/yy")
+            check(named() == ("session/yy", "used"), "the one used last is noted (%r)" % (named(),))
+            check(named(**NEW) == ("session/aa", "used"), "and not for another address (%r)" % (named(**NEW),))
+            a.git("branch", "-D", "session/yy")
+            check(named() == ("session/zz", "inferred"), "and is in use no longer once it is gone (%r)" % (named(),))
         with tempfile.TemporaryDirectory() as tmp:
             remote, a, _ = world(tmp)
             for b in ("prd/A-1-x", "prd/A-2-y", "prd/A-3-z", "session/a", "session/b", "session/c"):
