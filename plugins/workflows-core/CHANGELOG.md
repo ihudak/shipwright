@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.177.0] — 2026-12-25
+## [1.177.0] — 2026-12-26
 
 **A command finds the folder you name with far less reading.** Until now a run read 150,000 characters of rules, about 60,000 tokens, to find one folder of your specs repository, and carried them to its end. A script finds the folder now, and the run reads about 11,000 characters for it, or 19,000 where it needs a rare rule. For a `/design` that is about $1 to $3 less, worked out from token counts and not measured in a whole run. Update `workflows-core` alone, then restart Claude Code: the commands of every other plugin gain at once, and nothing breaks beside an older one. The address step was run 36 times with Claude Haiku 5.5 on a small made-up repository: it found the right folder or stopped rightly each time. No whole command was run.
 
@@ -29,7 +29,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - On a Mac, a handoff takes a folder for the one it is where your `SPECS_PATH` is typed in another case. It stopped with `--folder= lies outside SPECS_PATH`. Tried with a stand-in on Linux, not on a Mac.
 
-## [1.176.0] — 2026-12-25
+## [1.176.0] — 2026-12-26
 
 **A command that a run gives you to copy now stands on a line of its own.** Until now it stood inside a sentence, with a comma, a bracket or more words behind it, and a comma copied along names another branch or file. Now the sentences come first and say what each command is for (*the command beneath*, *the first command beneath*), and the commands follow, one on each line, in that order. This holds for the lines about your specs repository that all commands share: the notices and the last line of a run, the stops before a run reads a document, the lines after a handoff, and what a run says where it does not find a folder. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, whole commands were not.
 
