@@ -213,7 +213,7 @@ fires on every model id, and where one sits in the customer's naming a grounding
 §6.3 puts it to the operator rather than stopping on it. **Four more of these a customer's material
 can hold as its own**: a bare `D<n>`, D30 retention; an agent's filename, their `docs/code-review.md`;
 a path variable, a `$DOCS_PATH` their script reads; and a `§`, the section of a law their requirement
-cites. §6.3 says where each of them goes to that ruling. **A model id inside a prerequisite's package copied
+cites or a file of theirs is named after. §6.3 says where each of them goes to that ruling. **A model id inside a prerequisite's package copied
 in is no stop**: that package is never rewritten (§5), so its text reaches the customer as written
 whether or not it already has, and a copy of it in this bundle exposes nothing it does not.
 `commands/brd-package.md`'s *Assemble the bundle* rule 7 names each such hit in the run's Final
@@ -947,9 +947,12 @@ customer's naming (`workflows-core:grounding-format` §2.3), and such a token th
 requirement that summaries be written by `claude-sonnet-4-6`, one that asks for D30 retention, one
 that cites § 14 of a tax act, the
 `docs/code-review.md` and the `$DOCS_PATH` their repository holds. **A path variable and a `§` count only in the
-`claim`, in a value quoted from a file of theirs, or as the pattern a command searched for.** A path variable in an evidence entry's `path`, which is
+`claim`, in a value quoted from a file of theirs, or as the pattern a command searched for, and a `§` also in a file's or a folder's own name, where an
+evidence entry's `path`, the place `control`'s result gives or a code defect's `intent_basis` holds it.** `docs/§ 14 UStG.md` is how their
+repository or their frames name that file, `/product-workflows:prd-ground` looks an entry's path up there
+before it writes it, and no edit could take the sign out. A path variable in an evidence entry's `path`, which is
 written from the repository's root, or naming the folder a command ran in, `git -C "$REPOS_PATH/…"`, is
-the run's own and stays a stop. So does a `§` in an evidence entry's `path` or in the block's own words, where it is this
+the run's own and stays a stop. So does a `§` in the block's own words, or behind a file's name, `docs/retention.md § 4`, where it is this
 plugin's notation for a cross-reference, and so does either of the two whose line does not show which it is.
 In a claim, a `§` is the customer's in the words that give the requirement and nowhere else: one in a claim
 that names no requirement, or in a cross-reference added beside the requirement's words, is the block's own.

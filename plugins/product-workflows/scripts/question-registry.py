@@ -153,7 +153,10 @@ def _read(path):
 @contextlib.contextmanager
 def _locked(path, new=False):
     """Holds the registry's lock for the block; with no registry there and new unset, holds none, since the load
-    that follows refuses."""
+    that follows refuses. A registry that is a symbolic link is refused before the lock is made: both the lock and the write
+    would land where it points."""
+    if os.path.islink(path):
+        raise Refused("the registry is a symbolic link, so nothing is written through it: put the file itself in its place")
     target = os.path.realpath(path)
     if not new and not os.path.exists(target):
         yield
@@ -776,6 +779,26 @@ def case_init_refuses_existing_registry(tmp):
     code, out, err = _run(tmp, "init", stdin={"budget": 10, "questions": [_q("9/9")]})
     _unchanged(tmp, before, code)
     assert err.startswith("question-registry: "), err
+
+
+def case_a_registry_that_is_a_link_is_not_written(tmp):
+    # one that leads nowhere had init create its registry, and the lock beside it, wherever it pointed
+    away = os.path.join(tmp, "away")
+    os.mkdir(away)
+    os.symlink(os.path.join(away, "new.json"), _reg(tmp))
+    code, out, err = _run(tmp, "init", stdin=json.dumps({"budget": 5, "questions": [_q("1/1")]}))
+    assert code == 2 and "symbolic link" in err and os.listdir(away) == [], (code, err, os.listdir(away))
+    # and one that leads to a registry had every other write replace it
+    os.remove(_reg(tmp))
+    _init(tmp, [_q("1/1")])
+    held = os.path.join(away, "held.json")
+    os.rename(_reg(tmp), held)
+    os.symlink(held, _reg(tmp))
+    with open(held, "rb") as fh:
+        before = fh.read()
+    code, out, err = _run(tmp, "add", stdin=json.dumps({"questions": [_q("1/2")]}))
+    with open(held, "rb") as fh:
+        assert code == 2 and "symbolic link" in err and fh.read() == before and os.listdir(away) == ["held.json"], (code, err, os.listdir(away))
 
 
 def case_init_and_add_refuse_a_malformed_question(tmp):

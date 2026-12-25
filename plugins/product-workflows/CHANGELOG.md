@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.116.1] — 2026-12-24
+## [3.117.1] — 2026-12-25
 
-Known defects, batch K9, with `workflows-core` 1.154.0; nothing breaks where one side lags. Not run live.
+Known defects, batch K9, with `workflows-core` 1.155.0; nothing breaks where one side lags. Not run live.
 
 ### Security
 
@@ -17,6 +17,28 @@ Known defects, batch K9, with `workflows-core` 1.154.0; nothing breaks where one
 
 - **`/idea` no longer warns that the next phase will stop when you decline the handoff of a brief refined beside a finished PRD.** The next phase there is `/update-prd`, which reads the brief as the default branch holds it and does not stop.
 - `/specify` and `/brd-proposal`: the free name their stop gives for a rescue branch is one `origin` does not hold either.
+
+## [3.117.0] — 2026-12-25
+
+**A security release: update all five plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.154.0 says in its changelog what the release is about and how to look for links in a repository. None of it has been run live; the commands it changes were run on scratch repositories, with a link and without.
+
+### Security
+
+- **SECURITY: `/brd-reconcile` takes the review your customer sends back, and what you name with `--sent`, only as files.** Where one of them was a symbolic link, the run read the file on your machine the link pointed to, copied it into the BRD folder and offered to push it, and said nothing of a link. Your customer may be able to read that repository. **Exposed:** whoever named a review, or material with `--sent`, that somebody else had made, as one from an archive or from a pull request, in any release of this plugin, and in `dev-workflows` 3.2.0 (30 August 2026) to 3.27.0. A review the run found by itself on the default branch was not read through a link. **What to do now:** open each `customer-review-<date>.md` and each file under `customer-sent-<date>/` in your BRD folders. Where one holds something your customer did not write, treat it as disclosed: change the key or the password, and take the file out of the repository's history. A `.git` folder in what you name with `--sent` is now passed over and named in the report, since git would take the copy for a repository of its own and obey its settings.
+- **SECURITY: `/brd-package` stops where the register, the question set, the defect log or the figures file is a symbolic link** (`BRD_PACKAGE_SOURCE_LINK`). It would have put a copy of the file behind it into your customer's package. **Exposed:** whoever built a package from a specs repository in which somebody had committed such a link, in any release of this plugin, and in `dev-workflows` 3.2.0 to 3.27.0. **What to do now:** look through your `bundle-<date>/` folders for a document that is none of yours or theirs.
+- **SECURITY: `/create-prd`, `/prd-proposal` and `/brd-proposal` no longer write an archived version, or the proposal profile, through a symbolic link.** With links they had committed to your specs repository, somebody could have a run create a file with a text of their own, wherever your account may write. **Exposed:** `/create-prd` since 3.111.1, the two proposal commands since 3.113.0, both of 24 December 2026, where somebody else's commits reach your specs repository. **What to do now:** look for links there, those since taken away among them (`workflows-core`'s changelog has both commands), and at the file each one points to; and look at any file in your home folder dated since 24 December 2026 that you did not make. A file made so stays until you delete it: an update does not remove it. Read it before you open a new shell. `/update-prd`, `/specify` and `/update-spec` make the same test now before they archive.
+- **`/prd-ground`, `/brd-intake` and `/brd-interview` write no finding, inventory or answer through a link.** They would have written over the file it pointed to, or added to it. They stop, name the link, and take up what you had answered once the file itself is there. Exposed since 3.99.0 and, for the other two, 3.92.0. `/brd-reconcile`'s note on an older document is held to the same (since 3.96.0), and so are the question registry and a proposal's own record.
+- **A customer's document that links files of a `.git` folder no longer turns `brd/source/` into a repository of its own**, whose settings git would obey. Exposed since 3.6.0, from 3.7.0 on only where you answered *Proceed* on those files. **What to do now:** `find "$SPECS_PATH" -mindepth 2 -name .git` should name nothing under a `brd/source/`.
+
+### Fixed
+
+- **`/create-ard` and `/specify` tell you when a finished document stands on another `ard/` or `spec/` branch**, or in the last commit of your own, before they ask what to do with a half-written one. `/prd-proposal` and `/brd-proposal` name a `prd/` or `brd/` branch where another version of the proposal waits.
+- `/create-ard` says that a fresh start writes over an unfinished ARD.
+- **`/brd-package` checks the package of a prerequisite before its self-review.** One that an older release built could stop the run after you had answered every finding, and the message named a file nobody may edit. The message now names the package to build again.
+- **`/brd-package` asks you about a `§` in the name of a file your customer has**, where a finding or a code defect cites that file. It stopped before, and nothing could be done about it.
+- `/update-prd` asks once, not twice, where a slice holds a requirement nobody has allocated. Its next steps no longer say "if one exists" of a document that does.
+- `/prd-ground` sees a section it could not write over its file. It took the write for made.
+- `/epics` no longer fails before its maintenance agents in a shell set to protect files (`noclobber`).
 
 ## [3.116.0] — 2026-12-24
 

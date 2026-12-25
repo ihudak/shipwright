@@ -396,7 +396,11 @@ A `/design` run that starts afresh over a `design.md` copies each existing copy 
 `design_<YYYYMMDD>.md`, and the working tree's, where it differs or `<default-ref>` holds none, as
 `design_<YYYYMMDD>-worktree.md`, each taking the first free `-2`, `-3`, … form where its name is taken —
 **unless a file in `revisions/` already holds exactly that content**, byte for byte, which then stands
-as its archive. A resumed or revised design is edited in place, and archives nothing. Where a copy fails,
+as its archive. **Nothing is archived through a symbolic link** (`workflows-core:read-only-repos` §10, which needs no
+load): a name is taken where `test -e` or `test -L` succeeds on it, and where `test -L` succeeds on
+`<feature-folder>/revisions` or `<feature-folder>/design.md`, the copy has failed before it is made, its `<error>`
+`<that name> is a symbolic link, and git keeps a link and never what it points to: put the folder or the file itself
+in its place` — looked for before the question that offers to archive, and again right before each copy. A resumed or revised design is edited in place, and archives nothing. Where a copy fails,
 the run stops before writing anything: `DESIGN_ARCHIVE_FAILED: could not archive <feature-folder>/design.md to <archive path> (<error>). This folder's design.md was not touched — /design never overwrites a design it has not archived. Make revisions/ writable, then re-run '<the command as typed>'.`
 
 ## Provenance

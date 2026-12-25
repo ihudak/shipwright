@@ -36,8 +36,12 @@ under -X utf8, with the bytes its arguments came in. Decoding sys.argv again wou
 same codec. Nor would sys.orig_argv, which some codecs (GBK, Big5, EUC-JP, EUC-KR) cannot turn back into the bytes;
 /proc/self/cmdline holds them. Where there is no /proc, as on macOS, the codec is UTF-8 whatever the locale. An explicit -X utf8=0 is kept.
 
-Prints `<file>:<line>: <the text>` for each program without the lead, `<file>: <what>` for each script without START, then a
-line that counts each kind. Exit 0 where each has its own, 1 where one has not or where the scan finds no program or no
+One program stands in many texts: the path test of workflows-core's read-only-repos section 10, which each command carries at
+its own call. So each quoted program that prints `stopped at %r` is the one that section holds, character for character. A
+copy that prints something else is not seen as one.
+
+Prints `<file>:<line>: <the text>` for each program without the lead, `<file>: <what>` for each script without START,
+`<file>:<line>: ...` for each path test unlike the section's, then a line that counts each kind. Exit 0 where each has its own, 1 where one has not or where the scan finds no program or no
 script at all, 2 on a wrong call. Standard library only, Python 3.11 or newer.
 """
 import ast
@@ -55,6 +59,8 @@ FOUND = r'\$\((?:command -v|which|type -P) +%s *\)"?' % NAME
 PYTHON = re.compile(r"""(?:%s|%s|\b%s)(?=(?:%s|["'],\s*["'])+["']?[-<>\d&]|["']?[<>]|%s*(?:$|[;)`&|"']))"""
                     % (FOUND, VARIABLE, NAME, BLANK, BLANK), re.MULTILINE)
 LED = re.compile(r"python3 -I -X utf8(?=[ `\"')]|$)")
+PATH_TEST = re.compile(r"'(import [^'\n]*stopped at %r[^'\n]*)'")
+SECTION = os.path.join("plugins", "workflows-core", "references", "read-only-repos.md")  # the text that owns the path test
 WINDOW = 400  # characters read after a python for its flags; no lead is near that long
 # What stands before a python that a pipe feeds: |, |&, and an env with its settings.
 FED = re.compile(r'\|&?%s*(?:(?:[\w./-]*/)?env%s+)?(?:\w+=\S*%s+)*"?(?:[\w./-]*/)?$' % (BLANK, BLANK, BLANK))
@@ -166,8 +172,9 @@ def _start(text):
 
 
 def check(root):
-    found, bare = 0, 0
+    found, bare, tests = 0, 0, []
     for path, text in texts(root):
+        tests += [(path, text.count("\n", 0, m.start()) + 1, m[1]) for m in PATH_TEST.finditer(text)]
         for line, run, led in programs(text):
             found += 1
             if not led:
@@ -186,7 +193,13 @@ def check(root):
         print("check-inline-python: no script found in any plugin's scripts folder, so none was checked")
     else:
         print("check-inline-python: %d scripts, %d without the start in UTF-8 mode" % (len(shipped), unready))
-    return 1 if bare or unready or not shipped else 0
+    owned = {program for path, _, program in tests if path == SECTION}
+    unlike = [(path, line) for path, line, program in tests if len(owned) != 1 or program not in owned]
+    for path, line in unlike:
+        print("%s:%d: a path test that is not the one %s holds" % (path, line, SECTION))
+    if tests:
+        print("check-inline-python: %d path tests, %d unlike the one in %s" % (len(tests), len(unlike), SECTION))
+    return 1 if bare or unready or not shipped or unlike else 0
 
 
 # --- self-test: each row is a text and, for each program in it, whether it opens with the lead ----
@@ -331,6 +344,17 @@ def selftest():
             os.remove(os.path.join(tmp, "plugins", "a", "scripts", name + ".py"))
         expect("one led program and one script that starts in UTF-8 mode", said(),
                (0, [led, "check-inline-python: 1 scripts, 0 without the start in UTF-8 mode"]))
+        copy = b"`python3 -I -X utf8 -c 'import os; print(\"stopped at %r\" % 1)' x`\n"
+        put("plugins/a/commands/ok.md", copy)
+        count = "check-inline-python: %d path tests, %d unlike the one in " + SECTION
+        unlike = "plugins/a/commands/ok.md:1: a path test that is not the one %s holds" % SECTION
+        expect("a path test no section owns", (said()[0], said()[1][2:]), (1, [unlike, count % (1, 1)]))
+        put(SECTION.replace(os.sep, "/"), b"one\n" + copy)
+        expect("a path test like the section's", (said()[0], said()[1][2:]), (0, [count % (2, 0)]))
+        put("plugins/a/commands/ok.md", copy.replace(b"% 1", b"%  1"))
+        expect("a path test unlike it", (said()[0], said()[1][2:]), (1, [unlike, count % (2, 1)]))
+        os.remove(os.path.join(tmp, SECTION))
+        put("plugins/a/commands/ok.md", b"python3 -I -X utf8 -c 'import json'\n")
         where = ["plugins/a/%s" % n for n in ("README.md", "agents/a.md", "commands/deep/c.md", "docs/d.md", "hooks/h.sh",
                                               "reference-parts/r/p.md", "references/r.md", "skills/s/SKILL.md", "skills/s/scripts/x.py")]
         for name in where:

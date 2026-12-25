@@ -2084,7 +2084,7 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
 - **Phase 8's writes, one part or one block at a time.** Phase 8 writes its staged parts into the
   grounding files: an append copies a part and types none of its bytes again, and an Edit types only
   the lines it changes and the few beside them that make them unique. **A file is appended to one part at a
-  time**, in the parts' order, one call for each: `command touch -- "<the file>" && command cat -- "<the part>" >> "<the file>"`, the `touch` since zsh under `noclobber` appends to no file that is not there yet. **A
+  time**, in the parts' order, one call for each: `[ ! -L "<the file>" ] && command touch -- "<the file>" && command cat -- "<the part>" >> "<the file>"`, the `touch` since zsh under `noclobber` appends to no file that is not there yet. **A
   block on file is edited where it stands, one Edit for each run of contiguous lines it changes**
   — a supersession's `verdict` and the `prior_verdict` written after it one run, its note another; an
   `extend`'s `outcome` and `notes` one run, and each run of the evidence entries it adds or widens
@@ -2108,8 +2108,8 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
   lines inserted. **A section is written from its staged parts**: appended, as blocks are, where the file
   holds none; and, where it replaces one on file, by copying the file's lines outside every section
   of that name, with `sed -n`, and the staged parts in the first one's place, into a `mktemp` file,
-  then that file over the grounding file,
-  `t=$(command mktemp -t prd-ground-p8-XXXXXX) && { command sed -n '1,<a>p' -- "<the file>"; command cat -- "<part 1>" "<part 2>" …; command sed -n '<b>,$p' -- "<the file>"; } >| "$t" && command cat -- "$t" >| "<the file>"; command rm -f -- "$t"`
+  then that file over the grounding file, an exit other than 0 being a section not written,
+  `t=$(command mktemp -t prd-ground-p8-XXXXXX) && { command sed -n '1,<a>p' -- "<the file>"; command cat -- "<part 1>" "<part 2>" …; command sed -n '<b>,$p' -- "<the file>"; } >| "$t" && [ ! -L "<the file>" ] && command cat -- "$t" >| "<the file>"; s=$?; command rm -f -- "$t"; ( exit "$s" )`
   — `<a>` the last line before the section and `<b>` the first line after it, as `grep -n` locates
   them, the first `sed -n` left out where the section opens the file, and each later section of
   that name left out the same way, between two slices. The derivation matrix's rows are reconciled
@@ -3230,6 +3230,12 @@ first write, read `effect <folder> p8-write state`:
   files …*): write them again, the copies standing as they are, with no second `start`.
 
 The run never reaches this phase with the effect `done` (Phase 0 step 10, *A run Phase 8 began*).
+
+**None of these files is written through a symbolic link.** Before `start`, or, with no run folder,
+before the phase's first write, and again before Phase 0 step 10's *Restore the files …* puts one back, for each file listed under `none`, whether it exists or not:
+`python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" "<the file, absolute>"` (`workflows-core:read-only-repos` §10's path test, which needs no load). Where one exits other than 0, stop, having written nothing:
+`PRD_GROUND_WRITE_LINK: <name> in the specs repository is a symbolic link, and git keeps a link and never what it points to, so no finding was written. Put the folder or the file itself there, then re-run '/product-workflows:prd-ground <KEY>' with the flags this run was given: it takes up what this run saved.`,
+its last clause left out where the run folder is unavailable. `<name>` is what the test printed.
 **Each write is owner-checked**: before every step below that writes a file — each grounding file's
 findings and the blocks it edits in place, `grounding/baselines.md`'s entries, each section, the
 ledger script's run, each stamp — and, within such a step, before each staged part it copies into
@@ -3345,7 +3351,7 @@ but the same agents write both:
    operator to rule on, as `bundle-packaging.md` §6.3 decides: a model id, a bare `D<n>` or an
    agent's filename in a block's `claim`, an evidence entry's `path` or what a block quotes beside
    where it comes from, a path variable or a `§` in that `claim`, in a value quoted from a file of theirs or
-   as the pattern a command searched for, a model's name and version in words, `Claude Opus 4.6`, a
+   as the pattern a command searched for, a `§` in a file's or a folder's own name in an evidence `path` or in `control`'s result, a model's name and version in words, `Claude Opus 4.6`, a
    home folder's path the customer's code names, and a route or a path through a `references/`
    directory that the package's scanner cannot tell from the plugin's own, go to that ruling, and any
    other class in that naming stops the package — so it is found here rather than days later; on `route: idea`, as left standing, that route bundling nothing. A path variable in an evidence `path`, or naming the folder a command ran in, is this run's own: write the `path` from the repository's root, or `"<repo>"` in the command, as for a hit of the literal-value scan; and where the line does not show whose it is, report it as one that will stop the package. A model id, a `D30`, a file, a `$DOCS_PATH` or the `§` of a law that the customer's material names and that stands loose in a sentence

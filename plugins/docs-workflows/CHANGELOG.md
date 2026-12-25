@@ -5,13 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.66.1] — 2026-12-24
+## [1.66.2] — 2026-12-25
 
-Known defects, batch K9, with `workflows-core` 1.154.0; nothing breaks where one side lags. Not run live.
+Known defects, batch K9, with `workflows-core` 1.155.0; nothing breaks where one side lags. Not run live.
 
 ### Fixed
 
 - On a read-only mount of the specs repository, a tag or a local branch named `origin/<default branch>` no longer takes the place of `origin`'s own: a run then reads the default branch by its full name, as a start does (`backlog-run.md` §8).
+
+## [1.66.1] — 2026-12-25
+
+**A security release: update all five plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.154.0 says in its changelog what the release is about and how to look for links in a repository. None of it has been run live.
+
+### Security
+
+- **SECURITY: `/docs-brand` takes a logo and a favicon only as files of the code repository itself.** A `logo.svg` there that was a symbolic link, or that a manifest named by a path leading out of the repository, had the file behind it copied into your documentation and published with it. The question showed its name, and no word of a link. **Exposed:** whoever ran `/docs-brand`, or `/docs-init`, which runs it, on a code repository somebody else can commit to, in every release since 1.2.0 (18 September 2026). **What to do now:** open the logo and the favicon in your site's `assets/`. Each should be a picture. Where one is not, treat what it holds as published: change the key or the password, and take the file out of the site and out of the repository's history. To use a logo that is a link of your own, type the path of the file it points to. A docs folder whose `assets/` is a link takes no logo, and the question says so.
+- **`/docs-serve` records no server through a link.** It would have written its record over the file the link pointed to. The server runs all the same, and the report says how to end it. Exposed since 1.2.0.
+- `/document` does not read a pull request's text from a draft that is a link (since 1.39.6), and `/release-notes` begins no draft from one (since 1.60.0).
+- The copy of your code that `/docs-verify` and `/docs-drift` make for their agents leaves out names that macOS or Windows read as `.git` (since 1.45.0 and 1.57.0).
+
+### Fixed
+
+- In zsh with `noclobber`, `/docs-serve` and `/document` keep their own files out of `git status` also where the repository's `.git/info/exclude` was deleted.
 
 ## [1.66.0] — 2026-12-24
 

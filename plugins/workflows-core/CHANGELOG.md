@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.154.0] — 2026-12-24
+## [1.155.0] — 2026-12-25
 
-Known defects, batch K9. Install with `product-workflows` 3.116.1, `dev-workflows` 4.83.1 and `docs-workflows` 1.66.1; nothing breaks where one side lags. None of it has been run live.
+Known defects, batch K9. Install with `product-workflows` 3.117.1, `dev-workflows` 4.83.2 and `docs-workflows` 1.66.2; nothing breaks where one side lags. None of it has been run live.
 
 ### Security
 
@@ -28,6 +28,25 @@ Known defects, batch K9. Install with `product-workflows` 3.116.1, `dev-workflow
 - The free name a stop gives for a rescue branch is one `origin` does not hold either, as this clone last saw it.
 - **A session file that a run commits by hand is named at its end**, in session-branch mode, where the script runs that end and said that there was nothing to commit.
 - `adr-drafter` says what becomes of a link or an `[AD#n]` inside a team Rule it copies into an organisation ADR: the link's words alone, and in place of the number what that decision requires, or a gap for the architect to fill where the number can mean another ARD's decision.
+
+## [1.154.0] — 2026-12-25
+
+**A security release of five plugins**: with `product-workflows` 3.117.0, `docs-workflows` 1.66.1, `dev-workflows` 4.83.1 and `security-workflows` 0.15.6. Update the five on every machine, then restart Claude Code. None of it has been run live.
+
+**What it is about.** Git keeps symbolic links. Somebody who can commit to a repository you work in, or who sends you files, can put a link where a command expects a file or a folder, and it can point anywhere on your machine. Several commands copied what such a link points to, or wrote through it. They no longer do: they name the link, write nothing there and say what to put in its place.
+
+**To see whether a repository holds links**, run this in it: `git ls-files -s | grep '^120000'`. It lists each link of the branch you stand on. `git log --all --raw --format= | grep ' 120000 '` lists the links that were ever committed, those since taken away among them. Look at every one you did not make, and at the file it points to.
+
+### Security
+
+- **SECURITY: an address no longer goes through a symbolic link.** A folder given as `@<path>` below `$SPECS_PATH` that is a link, or lies behind one, stops the run with `ADDRESS_FOLDER_NAME`, which names the link; so does a `specifications/` that is one. Without this, whoever can commit to your specs repository could have a run read, and write its documents, in another folder of yours. **Exposed:** every release that takes an `@<path>`, `dev-workflows` 3.5.0 (31 August 2026) before this plugin, and every release of this one. The search for a key passed over linked folders already, and was led only by a linked `specifications/`.
+- **`lineage.py` no longer writes a document's version record through a link.** It could change the file the link pointed to. Exposed since 1.73.0 (3 November 2026).
+- **`/frames` takes no picture that is a symbolic link.** It described the picture the link pointed to, and offered to push the description. Exposed in every release, and in `dev-workflows` since 3.19.0 (1 September 2026).
+- **A run does not take the advice of a refused write.** Claude Code's own Write and Edit tools refuse a file that is a link, and name the file behind it as the one to write instead. Every command that writes is now told not to, save where git tracks that file in the same repository, as an `AGENTS.md` that `CLAUDE.md` points to.
+
+### Changed
+
+- **If you use such a link yourself**, a run that worked through it now stops. Give it the path of the folder the link points to; for a linked `specifications/`, set `SPECS_PATH` to the folder that holds the real one. A `SPECS_PATH` that is itself a link works as before, and so does a folder outside it.
 
 ## [1.153.0] — 2026-12-24
 

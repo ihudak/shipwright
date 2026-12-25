@@ -393,7 +393,7 @@ the same, since rewording it would break the record. The package's scan stops on
 those it puts to the operator to rule on as the customer's own (`product-workflows:bundle-packaging`
 §6.3): a model id, a bare `D<n>` or an agent's filename quoted where the record shows whose it is, a
 path variable or a `§` quoted from a file of the customer's, in the `claim` or as the pattern a command
-searched for, never in an evidence `path`, a model's name and version in words, `Claude Opus 4.6`, a
+searched for, and of the two only a `§` in an evidence `path` or in `control`'s result, in a file's or a folder's own name, a model's name and version in words, `Claude Opus 4.6`, a
 home folder's path their code names, and a route or a path through a
 `references/` directory that its scanner cannot tell from the plugin's own; so the run that writes
 such a token reports it rather than leaving it to be found at packaging.
@@ -873,7 +873,8 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
 
 1. **List the images actually in the directory** — every file carrying one of the **frame
    extensions**: `.png`, `.jpg`, `.jpeg`, `.gif`, `.svg`, `.webp`, case-insensitive. `index.md` is not
-   a frame and is never a row.
+   a frame and is never a row. **A symbolic link is no frame, whatever its name ends in, and a set that is one is no set**:
+   `find '<set>' -maxdepth 1 -type f`, `<set>` with no `/` at its end, lists neither. Each is named once in the report, as a file that is not indexed.
 
    **This set is defined here and nowhere else, and every writer lists by it.** Two writers of one
    index listing by two vocabularies is not a difference of taste: a file one includes and the other

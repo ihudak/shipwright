@@ -59,7 +59,8 @@ in this order, the first that holds winning:
    holds the folder's path to §3's *The path's class*, and `read-key` returns **`misnamed`** where a
    component of it is outside the class, or where the program could not read it, or found none and
    could not list a directory that may hide it (§3, `reason: unreadable`), or would print a path
-   that is not a printable value (§3, `reason: control`), no command having named the
+   that is not a printable value (§3, `reason: control`), or where `specifications/` is itself a
+   symbolic link (§3, `reason: link`), no command having named the
    folder; otherwise the program reads that folder's carrier (§4), and the name begins
    `<KIND>-<key>-` (§4.1, `<KIND>` one of §2's three, `<key>` the key the carrier asserts) or, a legacy name (§5), `<key>-`: `key:` that
    key and `prefix:` that kind, or `none` for a legacy name. A name that begins with neither is §4's
@@ -514,7 +515,11 @@ file it could not read among those §4 tries before the carrier — either may b
 names — and, where nothing survives, a directory whose subfolders it could not list, which may hide
 it — so an unreadable tree is never taken as `absent`, and a caller that creates the folder it did
 not find never makes a second beside one it could not read. **And it covers a path the program will
-not print** (`reason: control`, *The resolution program*). **A reader whose resolution
+not print** (`reason: control`, *The resolution program*). **And it covers a folder reached through a
+symbolic link** (`reason: link`): the folder an `@<path>` below `$SPECS_PATH` names, where it, or a
+folder above it there, is one, and `specifications/` itself on every search. A search passes over
+every link below that, so the folder below `$SPECS_PATH` a run works in is reached through none,
+whichever form named it. **A reader whose resolution
 never stops its run takes `misnamed` as it takes `ambiguous`, never as `found`**, and names it in its
 own mapping: an emitter's tier, as no match (`workflows-core:feedback-emission`,
 `workflows-core:cost-emission`); `workflows-core:pre-lint`, as a hit reported and not fixed;
@@ -529,6 +534,8 @@ and prints no command built from its path:
 **On `reason: unreadable`** the message reads, after the dash, `— could not be read, so this run cannot tell what it holds and stops before reading anything under it. Make it readable, or move it out of <P>, then re-run.`
 
 **On `reason: control`**, which the program prints with no `parent:`, the message is `ADDRESS_FOLDER_NAME: <subject> — its path holds a line feed, another control character or a bidirectional control, or is not UTF-8, so this run prints none of it and stops before reading anything under it. Rename each directory on that path whose name holds such a character or is not UTF-8 — setting SPECS_PATH anew where one is in it — then re-run.`
+
+**On `reason: link`**, which the program prints with a `link:` line and no `parent:`, the message is `ADDRESS_FOLDER_NAME: <subject> is reached through a symbolic link: <link>, below SPECS_PATH (<SPECS_PATH>), is one. Git keeps a link and never what it points to, and one somebody committed can point anywhere on this machine, so this run reads and writes nothing through it. Put the folder itself in its place, then re-run — or, where the link is your own, <remedy>.`, `<remedy>` being `give this run the path of the folder it points to`, and, where `<link>` is `specifications`, `set SPECS_PATH to the folder that holds the specifications/ it points to — or, where that folder has another name, rename it to specifications first`. On a search `<subject>` is `The tree the search for <what was searched for> reads`.
 
 `<subject>` is the program's `subject:` line. It names the folder the branch looked for — `The
 folder the address names` on the path branch, `The folder whose whole name was typed` from
@@ -886,6 +893,17 @@ def stop(base, rel, subjects, why):  # status: misnamed: the first folder on rel
     out("depth: ", str(d))
 def outside(rel):
     return not all(ok(c) for c in rel.split(b"/"))
+def linked(base, rel, subjects):  # status: misnamed, reason: link: the first name on rel that is a symbolic link; False where none is
+    comps = rel.split(b"/")
+    hop = next((h for h in (b"/".join(comps[:i + 1]) for i in range(len(comps))) if os.path.islink(os.path.join(base, h))), None)
+    if hop is None:
+        return False
+    if outside(hop):
+        stop(base, hop, subjects, "name")
+    else:
+        for field in (b"status: misnamed", b"reason: link", b"subject: " + subjects[0], b"link: " + hop):
+            out(field)
+    return True
 specs, mode, arg = os.fsencode(sys.argv[1]).rstrip(b"/"), sys.argv[2], os.fsencode(sys.argv[3])
 kind = sys.argv[4] if len(sys.argv) > 4 else ""
 if mode == "key" and not (KEY.fullmatch(arg.decode("utf-8", "replace")) and kind in ("", "brd", "prd", "epic")) or mode == "name" and not ok(arg):
@@ -904,6 +922,8 @@ def descend(rel, depth):
         walk.append((rel + b"/" + name, name, depth))
         if depth < 3:
             descend(rel + b"/" + name, depth + 1)
+if mode in ("key", "name") and specs and linked(specs, b"specifications", (b"The tree the search for " + arg + b" reads",) * 2):
+    done()
 if mode in ("key", "name") and specs and os.path.isdir(os.path.join(specs, b"specifications")):
     descend(b"specifications", 1)
 if mode == "key":  # resolve-key: steps 1 to 5, §5's fallback, step 1a on the survivors
@@ -992,6 +1012,10 @@ elif mode == "path":  # §3 step 1: the path an @<path> names, lexical and physi
         out("status: absent")
     else:
         folder = target if os.path.isdir(target) else os.path.dirname(target)
+        cuts = [i for i in range(1, len(folder)) if folder[i:i + 1] == b"/"]
+        way = [folder[:i] for i in cuts if specs and os.path.realpath(folder[:i]) == os.path.realpath(specs)][:1]  # $SPECS_PATH by whatever route the operator typed
+        if any(linked(base, folder[len(base) + 1:], named) for base in [b for b, _ in forms] + way if folder.startswith(base + b"/")):
+            done()
         places = [(base, f[len(base) + 1:]) for (base, _), f in zip(forms, (folder, os.path.realpath(folder))) if f.startswith(base + b"/")]
         try:
             c = carrier(folder)
@@ -1010,9 +1034,9 @@ EOF
 
 - **`key '<KEY>' '<KIND>'`** — `resolve-key`, steps 1 to 5 and §5's fallback. It prints `status:`
   `found`, with `path:`, `kind:`, `key:` and `legacy:`; `ambiguous`, with one `match:` line for each
-  survivor; `absent`; `misnamed`, with `reason:` (`name`, `unreadable` or `control`), `subject:`
-  and, but on `control`, `parent:` (`<P>`), `entry:` (`<n>`, empty where it could not be read) and
-  `depth:` (`<d>`) for `ADDRESS_FOLDER_NAME`; or `invalid`, reading nothing, where `<KEY>` is not a
+  survivor; `absent`; `misnamed`, with `reason:` (`name`, `unreadable`, `control` or `link`), `subject:`
+  and, but on `control` and `link`, `parent:` (`<P>`), `entry:` (`<n>`, empty where it could not be read) and
+  `depth:` (`<d>`) for `ADDRESS_FOLDER_NAME`, `link` printing `link:`, the link's path below `$SPECS_PATH`, instead; or `invalid`, reading nothing, where `<KEY>` is not a
   key §1's grammar holds or `<KIND>` is not `brd`, `prd`, `epic` or empty.
 - **`name '<TOKEN>'`** — §1's whole-name reading: `status: found`, with `path:`, `kind:` and `key:`,
   both empty where the folder has no carrier; `misnamed`, as above; `absent` where no folder has that
@@ -1047,7 +1071,7 @@ always a key. A folder whose name matches no form the mode looks for is never re
 ### The resolution record
 
 ```yaml
-status:  found | absent | ambiguous | invalid | misrooted | misnamed   # misrooted: specs-root-check's hard stop; misnamed: a folder's name outside §2's class, a folder unread, or a path not printed (§3)
+status:  found | absent | ambiguous | invalid | misrooted | misnamed   # misrooted: specs-root-check's hard stop; misnamed: a folder's name outside §2's class, a folder unread or reached through a link, or a path not printed (§3)
 path:    <absolute path of the resolved folder>   # found only
 kind:    brd | prd | epic                         # found only; empty on a folder with no carrier (§5)
 key:     <the folder's asserted key>              # found only; read, never parsed (§4) — on a folder with no carrier, the key searched for (§5), or empty on a path to one (§3 step 1)
@@ -1080,7 +1104,7 @@ is a naming convention, never a depth declaration, and §1's grammar deliberatel
 - **`branch-check` asks `origin` before a producer's run goes on as if no branch of its own were open** (`workflows-core:phase-handoff` §6.2), so a teammate's open branch for the same document is met before the work, not at the push. The two ask once a run between them, save where that reference says that one asks again.
 - **A branch that only inherited a copy does not hold it**: one cut while `<default>` held the folder, which `<default>` has removed since, or one merged into `<default>` before that removal. Merging it brings nothing back.
 - **A branch `origin` has no longer, not merged, is said to be that**: this clone's ref of it can be the only copy there is, so nothing here prunes one, and nothing asks for a merge the forge cannot make.
-- **A scan for an open branch asks first.** `/product-workflows:update-spec` stops where a change to the specification waits on a `spec/`, `design/` or `conformance/` branch, and `/product-workflows:harvest-decisions` and `/product-workflows:promote-decisions` where a `kb/` branch is not merged; `/product-workflows:prd-proposal` and `/product-workflows:brd-proposal` look on the `prd/` and `brd/` branches for another version of a slice's proposal, or of the proposal profile, that waits there; and `/product-workflows:create-prd` names, before it asks about a draft `prd.md`, each `prd/` branch that holds a finished one. Before each lists this clone's refs for one, it calls the `specs-git` skill's `ask-origin` with those prefixes, which asks `origin` which branches it has, in place of the run's first asking by a gate, and writes each branch of those prefixes to its remote-tracking ref, whatever the clone's refspecs bring. Its `gone` lists the refs the scan leaves out: the remote-tracking ref of each such branch `origin` has no longer, and this clone's own branch of that name where that ref holds all of it. Such a branch's pull request was merged or closed, so nothing waits on it; no ref is deleted for it. A branch never pushed, or one holding a commit that ref lacks, counts as before. Where `origin` was not asked, or did not answer, `gone` is empty and the call prints `Open branches: origin <could not be fetched at this run's start | did not answer when this run asked which branches it has | was not asked, since SPECS_PATH is read-only here | was not asked, since this run carries specs_git: misrooted>, so a branch another clone has pushed since this one last fetched cannot be seen, and one deleted there since still counts: this run goes on by what this clone holds.`; where `origin` has a branch of those prefixes this clone could not fetch, `Open branches: origin has <branch list>, which could not be fetched here, so what is open there cannot be told: this run goes on by what this clone holds.` With no `origin` it prints nothing.
+- **A scan for an open branch asks first.** `/product-workflows:update-spec` stops where a change to the specification waits on a `spec/`, `design/` or `conformance/` branch, and `/product-workflows:harvest-decisions` and `/product-workflows:promote-decisions` where a `kb/` branch is not merged; `/product-workflows:prd-proposal` and `/product-workflows:brd-proposal` look on the `prd/` and `brd/` branches for another version of a proposal, or of the proposal profile, that waits there; and `/product-workflows:create-prd`, `/product-workflows:create-ard` and `/product-workflows:specify` name, before they ask about a draft of their document, each `prd/`, `ard/` or `spec/` branch that holds a finished one. Before each lists this clone's refs for one, it calls the `specs-git` skill's `ask-origin` with those prefixes, which asks `origin` which branches it has, in place of the run's first asking by a gate, and writes each branch of those prefixes to its remote-tracking ref, whatever the clone's refspecs bring. Its `gone` lists the refs the scan leaves out: the remote-tracking ref of each such branch `origin` has no longer, and this clone's own branch of that name where that ref holds all of it. Such a branch's pull request was merged or closed, so nothing waits on it; no ref is deleted for it. A branch never pushed, or one holding a commit that ref lacks, counts as before. Where `origin` was not asked, or did not answer, `gone` is empty and the call prints `Open branches: origin <could not be fetched at this run's start | did not answer when this run asked which branches it has | was not asked, since SPECS_PATH is read-only here | was not asked, since this run carries specs_git: misrooted>, so a branch another clone has pushed since this one last fetched cannot be seen, and one deleted there since still counts: this run goes on by what this clone holds.`; where `origin` has a branch of those prefixes this clone could not fetch, `Open branches: origin has <branch list>, which could not be fetched here, so what is open there cannot be told: this run goes on by what this clone holds.` With no `origin` it prints nothing.
 - **Where `origin` cannot be asked, the look says so and decides on what the clone holds**: with no network a person still writes documents.
 
 **What the asking costs.** One connection to `origin` where this clone lacks nothing — as the fetch of `<default>` alone would be, since the connection is the price: over ssh to GitHub an `ls-remote`, a fetch of `<default>` and a fetch of every branch each took 1.8 to 1.95 s with nothing new to bring (2026-12-24) — and a second where it lacks a branch. A key with a passphrase no agent holds fails as every capped call here does, with nothing to type it into, and a security key that wants a touch wants one for each connection. Nothing is asked on a read-only mount, whose repository often holds no credential and could store nothing it fetched.
