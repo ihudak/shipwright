@@ -38823,6 +38823,52 @@ exit 3
                   "working tree: the next run commits it" % (IMPL, FU), "mw_gone_said: the end's words on such files (%r)" % said)
         case("mw_gone", gone)
 
+        def full():
+            """A disk that is full as the script itself writes a file: the old text comes back in its place, a new file goes."""
+            real, room = os.fdopen, [0]
+
+            class Full:
+                """The file, which takes no more than <room> bytes from where it was last cut off."""
+                def __init__(self, fh):
+                    self.fh, room[0] = fh, 40
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *_):
+                    self.fh.close()
+
+                def __getattr__(self, name):
+                    return getattr(self.fh, name)
+
+                def truncate(self, *a):
+                    room[0] = 40
+                    return self.fh.truncate(*a)
+
+                def write(self, data):
+                    n = min(len(data), room[0])
+                    room[0] -= n
+                    self.fh.write(data[:n])
+                    self.fh.flush()
+                    if n < len(data):
+                        raise OSError(errno.ENOSPC, "No space left on device")
+                    return n
+            r, new = repo({IMPL: "old\n", FU: ""}), "dev-workflows-cost/new.md"
+            os.fdopen = lambda fd, mode="r", *a, **k: Full(real(fd, mode, *a, **k)) if "b" in mode and mode != "rb" else real(fd, mode, *a, **k)
+            try:
+                said = []
+                for rel in (IMPL, FU, new):
+                    try:
+                        sb._write_file(r.path, rel, b"a new text, longer than the disk has room for\n")
+                    except OSError as e:
+                        said.append(e.errno)
+                sb._write_file(r.path, "short.txt", b"short\n")
+            finally:
+                os.fdopen = real
+            check(said == [errno.ENOSPC] * 3 and [holds(r, x) for x in (IMPL, FU, new, "short.txt")] == ["old\n", "", None, "short\n"],
+                  "mw_full: a part of a file is left where the disk is full (%r, %r)" % (said, [holds(r, x) for x in (IMPL, FU, new, "short.txt")]))
+        case("mw_full", full)
+
         def attributes():
             for texts in ((), ("*.x text\n",), ("*.x text\n", "*.y text\n", "*.z text\n")):
                 r = repo({"a.txt": "a\n"})

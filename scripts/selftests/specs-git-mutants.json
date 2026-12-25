@@ -5456,6 +5456,22 @@
     "fails": "mw_relocate_no_id: an entry with no id, edited"
   },
   {
+    "id": "mw_full",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    _write_over(fh, stood)",
+    "new": "                    pass",
+    "fails": "mw_full:"
+  },
+  {
+    "id": "mw_full_new",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if new:",
+    "new": "                if False:",
+    "fails": "mw_full:"
+  },
+  {
     "id": "mw_staged_ours",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/specs-git.py",

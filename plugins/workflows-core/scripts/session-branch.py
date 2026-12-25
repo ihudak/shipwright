@@ -2391,25 +2391,44 @@ def _remove_file(root, path):
         forget()
 
 
+def _write_over(fh, data):
+    """<data> as all that the file open at <fh>, unbuffered, holds."""
+    fh.seek(0)
+    fh.truncate()
+    left = memoryview(data)
+    while left:
+        left = left[fh.write(left):]
+
+
 def _write_file(root, path, data, executable=None):
     """Write <data> as the working copy of <path>, never through a symbolic link: a folder on the path
     that is a link raises NotRun (_parent_fd), and a link at <path> itself is removed first, so the
     file written is a new one in its place. <executable> True or False sets or clears the execute bits
-    where read is set, as git checks a file out; None leaves the mode the file had, or the default."""
+    where read is set, as git checks a file out; None leaves the mode the file had, or the default. Where the write fails,
+    the disk full say, what the file held is written back in its place, which had room there, or a new file is removed: a
+    part of it would pass for a change of the user's, and be committed."""
     fd = _parent_fd(root, path, create=True)
     try:
         name = path.rsplit("/", 1)[-1]
         dirfd = os.open in os.supports_dir_fd and _NOLINK
         target = name if dirfd else os.path.join(root, path)
-        kw = {"dir_fd": fd} if dirfd else {}
+        kw, new = {"dir_fd": fd} if dirfd else {}, False
         try:
             if stat.S_ISLNK(os.stat(target, follow_symlinks=False, **kw).st_mode):
                 os.unlink(target, **kw)
         except FileNotFoundError:
-            pass
-        wfd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _NOLINK, 0o666, **kw)
-        with os.fdopen(wfd, "wb") as fh:
-            fh.write(data)
+            new = True
+        wfd = os.open(target, os.O_RDWR | os.O_CREAT | _NOLINK, 0o666, **kw)
+        with os.fdopen(wfd, "r+b", buffering=0) as fh:
+            stood = fh.readall()
+            try:
+                _write_over(fh, data)
+            except OSError:
+                if new:
+                    os.unlink(target, **kw)
+                else:
+                    _write_over(fh, stood)
+                raise
             if executable is not None:
                 bits = os.fstat(fh.fileno()).st_mode & 0o7777
                 os.fchmod(fh.fileno(), bits | (bits & 0o444) >> 2 if executable else bits & ~0o111)
