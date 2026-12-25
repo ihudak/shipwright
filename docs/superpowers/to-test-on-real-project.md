@@ -1282,6 +1282,16 @@ Not run live: the scripts and the git commands were run, and what a run then wri
 - **MAC-CASE — on a Mac.** `SPECS_PATH` set in another case than the folder has, then `/docs-workflows:release-notes <PRD>`: expect no commit of the specs repository in the code it reads.
 - **What a miss looks like**: a requirement you put off that a package calls in scope; a question about something settled; a name git refuses; a comma or a bracket copied with a command. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## An address resolved by a script — `workflows-core` 1.177.0
+
+Tried with Claude Haiku 5.5 on the address step alone, 36 times, on a small made-up specs repository (2026-12-25). No whole command was run, and nothing on Opus. A session's transcript says which files Claude opened: search it for `references/addressing.md`.
+
+- **NEVER-WHOLE — a run opens the reference no more.** `/dev-workflows:design <EPIC>` to its end, then `/product-workflows:specify <PRD>` and `/product-workflows:brd-split <BRD>`: expect no read of `references/addressing.md` in any, and the skill `address` loaded once in each. The same after a `/compact` in the middle.
+- **WHOLE-NAME — a folder named by its whole name, and a start that changes the branch.** On an unmerged `prd/` branch, `/product-workflows:create-ard PRD-<KEY>-<slug>`: expect one line on how the name was read, and either the run on that folder or a stop that names both branches; never a second folder.
+- **TWO-FOLDERS — two folders with one key.** `/dev-workflows:ready <KEY>`: expect both named, and the run going on with `@<path>` of one, its printed commands carrying that path.
+- **FREE-TEXT — a sentence and no address.** `/dev-workflows:fix the export breaks`, once with `SPECS_PATH` right and once with it set to `…/specifications`: expect the run to go on both times, the second with the notice on `SPECS_PATH`.
+- **What a miss looks like**: the whole reference read; a run on another folder than the one named; *not found* for a folder that is there; a second folder with a key that has one. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.
