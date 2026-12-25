@@ -243,7 +243,12 @@ reads* paragraph has every read of the specs repository made) as
 `specification_<YYYYMMDD>.md`, the working tree's, where it differs, as
 `specification_<YYYYMMDD>-worktree.md`, each taking the first free `-2`, `-3`, … form where its name is
 taken — **unless a file in `revisions/` already holds exactly that content**, byte for byte, which
-then stands as its archive — and reports each path. Where a copy fails, the run stops before writing
+then stands as its archive — and reports each path. **Nothing is archived through a symbolic link**: a
+name is taken where `test -e` or `test -L` succeeds on it, and where `test -L` succeeds on
+`<feature-folder>/revisions` or `<feature-folder>/specification.md`, the copy has failed before it is
+made, its `<error>` `<that name> is a symbolic link, and git keeps a link and never what it points to:
+put the folder or the file itself in its place`. The run looks for that before its first question about
+the copies, and again right before each copy. Where a copy fails, the run stops before writing
 anything, with its own `<COMMAND>_ARCHIVE_FAILED: could not archive <feature-folder>/specification.md to
 <archive path> (<error>). This folder's specification.md was not touched — <command> never overwrites a
 specification it has not archived. Make revisions/ writable, then re-run '<the command as typed>'.`

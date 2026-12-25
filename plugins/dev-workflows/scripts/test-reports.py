@@ -188,9 +188,11 @@ def set_aside(top, found):
     for folder, paths in folders.items():
         if folder not in kept and any(os.path.islink(os.path.join(top, path)) for path in paths):
             kept[folder] = "a report there is a symbolic link"
+        away = os.path.join(top, os.path.dirname(folder), ASIDE, os.path.basename(folder))
+        if folder not in kept and os.path.realpath(away) != away:
+            kept[folder] = "the place it would be set aside in is reached through a symbolic link"
         for path in [] if folder in kept else paths:
             full = os.path.join(top, path)
-            away = os.path.join(top, os.path.dirname(folder), ASIDE, os.path.basename(folder))
             try:
                 os.makedirs(away, exist_ok=True)
                 os.rename(full, os.path.join(away, os.path.basename(path)))
@@ -647,6 +649,9 @@ def selftest():
         os.symlink(os.path.join(top, "far"), os.path.join(tree, "f/build/test-results", ASIDE))
         put(tree, "g/build/test-results/" + ASIDE + "/test/TEST-g.xml", suite(case("g")))
         os.symlink(os.path.join(top, "far/test"), os.path.join(tree, "g/build/test-results/test"))
+        put(tree, "h/build/test-results/test/TEST-h.xml", suite(case("h")))
+        os.mkdir(os.path.join(top, "aside"))
+        os.symlink(os.path.join(top, "aside"), os.path.join(tree, "h/build/test-results", ASIDE))
         git("init", "-q")
         git("add", "-f", b + "/TEST-x.xml", "e/build/test-results/" + ASIDE)
         put(tree, "sub/.git", "gitdir: nowhere")
@@ -660,13 +665,13 @@ def selftest():
             "reports of an earlier Gradle run set aside:", "[b]" + b[1:] + ": 1", a + ": 1", "and kept:", b + ": git tracks a file there",
             "bad/" + d + ": git could not say whether it tracks a file there",
             c + ": it is reached through a symbolic link", d + ": a report there is a symbolic link", "g" + c[1:] + ": it is reached through a symbolic link",
-            "sub/" + c + ": git could not say whether it tracks a file there"], said)
-        check("and stands", os.listdir(os.path.join(top, "far/test")) == ["TEST-x.xml"] and sorted(reports(tree)[0]) == sorted([d + "/TEST-own.xml"] + [x + "/TEST-x.xml" for x in (b, "bad/" + d, c, d, "g" + c[1:], "sub/" + c)])
-              and os.path.exists(os.path.join(top, "away/test-results/test/TEST-x.xml")), made)
+            "h" + c[1:] + ": the place it would be set aside in is reached through a symbolic link", "sub/" + c + ": git could not say whether it tracks a file there"], said)
+        check("and stands", os.listdir(os.path.join(top, "far/test")) == ["TEST-x.xml"] and sorted(reports(tree)[0]) == sorted([d + "/TEST-own.xml"] + ["h" + c[1:] + "/TEST-h.xml"] + [x + "/TEST-x.xml" for x in (b, "bad/" + d, c, d, "g" + c[1:], "sub/" + c)])
+              and not os.listdir(os.path.join(top, "aside")) and os.path.exists(os.path.join(top, "away/test-results/test/TEST-x.xml")), made)
         lines, code = read(made)
-        check("the tests of a kept report are listed apart", code == 3 and lines[7:10] == ["reports set aside before, put back as they were:", "[b]" + b[1:] + ": 1", a + ": 1"]
-              and lines[1:7] == [
-            "in an earlier Gradle report alone:", "a.FooTest#away (%s/TEST-x.xml)" % c, "a.FooTest#b (%s/TEST-x.xml)" % b, "a.FooTest#far (g%s/TEST-x.xml)" % c[1:], "a.FooTest#own (%s/TEST-own.xml)" % d,
+        check("the tests of a kept report are listed apart", code == 3 and lines[8:11] == ["reports set aside before, put back as they were:", "[b]" + b[1:] + ": 1", a + ": 1"]
+              and lines[1:8] == [
+            "in an earlier Gradle report alone:", "a.FooTest#away (%s/TEST-x.xml)" % c, "a.FooTest#b (%s/TEST-x.xml)" % b, "a.FooTest#far (g%s/TEST-x.xml)" % c[1:], "a.FooTest#h (h%s/TEST-h.xml)" % c[1:], "a.FooTest#own (%s/TEST-own.xml)" % d,
             "a.FooTest#s (sub/%s/TEST-x.xml)" % c], lines)
         put(tree, b + "/TEST-y.xml", suite(case("b"), case("s")))
         lines, code = read(made)

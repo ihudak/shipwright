@@ -100,8 +100,8 @@ them is.
    (`bundle-packaging.md` §6) as that phase's own last pass. It inspects what will actually be sent,
    wherever it sits: a scan over the templates would pass on a prompt whose leak arrived through an
    interpolated document title. The same scan over the documents the package is built from (Phase 0
-   step 12) comes first, so that what they hold is found before the review, and stands in for none of
-   these.
+   step 12), and over a prerequisite's package (Phase 2 step 4), comes first, so that what they hold is
+   found before the review, and stands in for none of these.
 
 5. **A scan hit stops the run; it never sanitises.** The command does not strip the offending token
    and continue. A citation that reached the prompt reached it because some part of the package
@@ -720,7 +720,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
    thing a customer review is for (`interview-tagging.md` §1 — a `[V]` may be *shown* as a position,
    it is merely never *handed over* as a question), and a review that only confirms scope,
    traceability and grounding is a review worth having.
-8a. **Make the landed copies of the five this run ships ungated, before anything reads them.**
+8a. **Make the landed copies of the five this run ships ungated, before anything reads them.** First, where `test -L` succeeds on `decisions.md`, `code-defect-log.md`, `interview` or `interview/customer-questions.md` in the folder, on the `brd` folder that holds the figures file (the parent's, on a slice), on the `brd/brd-figures.md` there that this run ships, or, on a specs tree that is no git repository, on one of the five or on `grounding`, stop:
+   `BRD_PACKAGE_SOURCE_LINK: <path> is a symbolic link, and a package sends the customer a copy of the file, so it would send whatever the link points to. Put the file, or the folder, itself there, land it, then re-run '/product-workflows:brd-package <BRD-KEY>'.`
    `grounding/code-grounding.md`, `grounding/design-grounding.md`, `grounding/baselines.md`,
    `brd/brd-inventory.md` and `coverage-ledger.md` go into the customer's bundle (Phase 8), and no
    gate above covers them, so what the customer receives is what landed. **Every read of the five
@@ -901,10 +902,11 @@ cannot review, and they will not tell you that — they will review it anyway, b
     then renamed in place. Stop rather than overwrite either:
     `BRD_PACKAGE_BUNDLE_EXISTS: <BRD-dir>/self-review-<YYYYMMDD>.md belongs to a package built on this date (<committed at <sha> | its bundle now sits at <dir>>), whose directory is no longer at bundle-<YYYYMMDD>/. A dated package is never rewritten: package on the next date.`
     **On no ref, it is an earlier run of today that stopped before its bundle was moved into place** —
-    `BRD_PACKAGE_PROMPT_LEAK`, `BRD_PACKAGE_UNDISPOSED`, an aborted disposition walk or an aborted tier
+    `BRD_PACKAGE_PROMPT_LEAK`, `BRD_PACKAGE_PREREQ_BUNDLE_TOKEN`, `BRD_PACKAGE_UNDISPOSED`, an aborted disposition walk or an aborted tier
     choice, or a stop of *Assemble the bundle* before its move: `BRD_PACKAGE_DEAD_CITATION`,
     `BRD_PACKAGE_CITATION_MISMATCH`, `BRD_PACKAGE_CORPUS_UNREADABLE`, `BRD_PACKAGE_SET_MISMATCH`,
-    `BRD_PACKAGE_SET_UNREADABLE`, `BRD_PACKAGE_SET_AMBIGUOUS`, `BRD_PACKAGE_STRAY_FILE`, `BRD_PACKAGE_LFS_POINTER`, or a
+    `BRD_PACKAGE_SET_UNREADABLE`, `BRD_PACKAGE_SET_AMBIGUOUS`, `BRD_PACKAGE_STRAY_FILE`, `BRD_PACKAGE_LFS_POINTER`,
+    `BRD_PACKAGE_NAME_REFUSED`, `BRD_PACKAGE_SOURCE_LINK`, or a
     hold at the bundle's ruling, each of which removes its working
     directory save over a file that is no part of the package (*Assemble the bundle*) — and nothing of
     it was committed. A bundle built under a declined handoff and then moved out of the folder looks
@@ -1011,6 +1013,23 @@ the scanner refuses: where the list holds it, say so and leave it for the operat
    `<PREREQ-KEY> — no package on file; nothing to copy in`, and say so in the prompt's part naming
    what each package in the bundle is for, rather than referring the customer to a package they were
    not given.
+4. A package of its own found, and no stop above → **scan what this run will copy of it, before the walk over
+   the self-review's findings**: an earlier release can have built it that looked for fewer tokens, and met in
+   Phase 8 such a token costs that walk. Settle its rendered prompt, its manifest and the captured files that
+   manifest maps, as *Assemble the bundle* rule 5 and the plan's `prereq_aux` and `prereq_captured` word them; the
+   plan Phase 6 writes takes both over. Write a plan holding those two alone, and make the `--dry-run` call of
+   *Render the customer prompt* over it, with this package as its one `--prereq` and no `--reserve`. Where
+   its `refused` or its `pointers` holds an entry, it names no copy: put that entry now, as *Assemble the bundle*
+   words each. Then:
+   ```
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" tokens "<its bundle-YYYYMMDD/>" --prereq-copied --prereq-key <PREREQ-KEY> --local-path "$SPECS_PATH" --record "<that call's record>"
+   ```
+   `--prereq-copied` reads the files that call would copy and no other there. Read the groups as *The
+   plugin-free scan* (Phase 6) says. What goes to the operator's ruling, and a model id, wait for Phase 8.
+   Where a group is a stop, go through the other prerequisites first, then print this once for each that has
+   one, and end the run:
+   `BRD_PACKAGE_PREREQ_BUNDLE_TOKEN: <PREREQ-KEY>'s <the bundle's path> carries <each such token, with its file and line>, which no package may send and the release that built this one let through. A dated package is never rewritten: package <PREREQ-KEY> again with '/product-workflows:brd-package <PREREQ-KEY>', which names the repair of each one its documents still hold, merge that package, then re-run '/product-workflows:brd-package <BRD-KEY>'. No package was built.`
+   Remove that plan's directory and that record once they are read, as Phase 6 removes its own.
 
 **Step 2's test is written against the register, never against a run's history.** `/brd-reconcile`
 is the one command that writes a `[CD#n]`, and it writes one only once an operator has confirmed a
@@ -2062,8 +2081,8 @@ scan. Every group is read by its `span`:
   line; a `[CD#n]`'s quoted `argumentation`, its `chosen` where that quotes an answer, or the first two members of its `contract_source`, never its place, which is the operator's words; the customer's words part 7 quotes on a finding they disputed; for a model
   id, a bare `D<n>` or an agent's filename alone, a grounding block's `claim`, an
   evidence entry's `path` or a value one of its fields quotes, and for a path variable or a `§` alone that
-  `claim`, a value quoted from a file of theirs or a command's search pattern, never a `path` or the folder a
-  command ran in; the last part of a picture's target in part 11; or a part of the prompt
+  `claim`, a value quoted from a file of theirs or a command's search pattern, and for a `§` a file's or a folder's own
+  name in that `path`, in `control`'s result or in a code defect's `intent_basis`, never the folder a command ran in, nor a path variable in a `path`; the last part of a picture's target in part 11; or a part of the prompt
   rendered from one of these or from an inventory or ledger `text` cell. **Read every line the group
   lists, and each sign on a line it lists more than once**: one outside such a span, or that does not show which it is, is a stop, whatever the others are.
 
@@ -2097,7 +2116,7 @@ Every group whose `certain` is `true` is read by its span as above. A `§` the s
 out, counted in `omitted_locator_sections`, sits in §6.3 rule 1's fixed position and is no hit at
 all.
 
-`BRD_PACKAGE_PROMPT_LEAK: <where> carries <token>, from <artifact> — <why>. Where <token> is a § by which a sentence of the package names a section of the customer's own document, write it as the path and the section, source/<basename> › § <n>, which bundle-packaging.md §6.3 rule 1 exempts. Where <token> is a model id that records what a run, a pass or a tool of yours ran on — a tier line, a note saying which model a pass used — remove the line or the clause naming it from <artifact> by hand: no field of the record holds that model, so nothing else changes, and workflows-core:grounding-format §2.3 sanctions the edit in a grounding file. Where <token> is a path variable that opens a path or names a command's folder, write the path from the repository's root, or "<repo>" in the command. Where <token> is a model, a D<n>, a file, a path variable or the § of a law or a standard that the customer's own requirement, code, configuration or documents name, it is theirs and is never removed: in a grounding file, quote it beside the requirement id, or the path, it comes from, which bundle-packaging.md §6.3 puts to your ruling; anywhere else, reword the sentence around it to say the same without the token, by the record that names it. Either way, commit the edit to the specs repository's default branch, and re-run.`
+`BRD_PACKAGE_PROMPT_LEAK: <where> carries <token>, from <artifact> — <why>. Where <token> is a § by which a sentence of the package names a section of the customer's own document, write it as the path and the section, source/<basename> › § <n>, which bundle-packaging.md §6.3 rule 1 exempts. Where <token> is a model id that records what a run, a pass or a tool of yours ran on — a tier line, a note saying which model a pass used — remove the line or the clause naming it from <artifact> by hand: no field of the record holds that model, so nothing else changes, and workflows-core:grounding-format §2.3 sanctions the edit in a grounding file. Where <token> is a path variable that opens a path or names a command's folder, write the path from the repository's root, or "<repo>" in the command. Where <token> is a model, a D<n>, a file, a path variable or the § of a law or a standard that the customer's own requirement, code, configuration or documents name, it is theirs and is never removed: in a grounding file, quote it beside the requirement id, or the path, it comes from, which bundle-packaging.md §6.3 puts to your ruling, or, for a § in the name of a file a note gives, name the evidence entry that cites the file; anywhere else, reword the sentence around it to say the same without the token, by the record that names it. Either way, commit the edit to the specs repository's default branch, and re-run.`
 
 `<where>` is `the rendered prompt, in part <n>` here, `the delivery note` over the note, what Phase 0
 step 12 says over the documents the package is built from, and the
@@ -2123,7 +2142,7 @@ byte and immutable by rule (§2.1 there, `${CLAUDE_PLUGIN_ROOT}/references/brd-f
 the parts of the figures file, the inventory, the coverage ledger and the register that transcribe or quote their words, and the words part 7 quotes on a finding they disputed — and **customer-derived locators**, the customer's names for their own files,
 headings and links, in the positions §6.3 recognises them in, this package's own writing included.
 For a model id, a bare `D<n>`, an agent's filename, a path variable and a `§` alone it covers a third span, which §6.3 defines too: **the customer's naming a grounding
-block records** — a block's `claim`, an evidence entry's `path`, save for a path variable or a `§`, which is never theirs there, and what a field of it quotes from the customer's code,
+block records** — a block's `claim`, an evidence entry's `path`, save for a path variable, which is never theirs there, and a `§` outside a file's or a folder's own name, and what a field of it quotes from the customer's code,
 configuration, frames or documents beside where it comes from, in the grounding file or where a part
 of this prompt renders it from there — where a requirement names D30 retention or the § of a law, or a configuration line the model
 the customer's own product uses. A hit inside any of these is not a leak this package committed. It
@@ -2462,8 +2481,8 @@ or a copy that failed, among its causes.
    by rule; and they are the customer's own writing going back to them. Anything in them a plain
    reader cannot open is named **in the manifest**, never fixed in the file. For every *other*
    document: copy the file it is rendered from into the working directory under its bundled name,
-   `command cp -- "<its source>" "<the working directory>/<BRD-KEY>-<its working basename>"`, both names
-   being this plugin's own, and change that copy with the Edit tool, which leaves no second file beside it, never writing the
+   `[ ! -L "<the folder of its source>" ] && [ ! -L "<its source>" ] && command cp -- "<its source>" "<the working directory>/<BRD-KEY>-<its working basename>"`, both names
+   being this plugin's own — a source, or its folder, that has become a symbolic link is step 8a's `BRD_PACKAGE_SOURCE_LINK` — and change that copy with the Edit tool, which leaves no second file beside it, never writing the
    document out again, which can lose a record; rewrite wikilinks to plain filename references — save a `[[…]]` or a link quoted in an
    inventory or ledger `text` cell, in a `[CD#n]`'s quoted `argumentation`, `chosen` or `contract_source` title and version or date, or inside
    an `[SR#n]`'s `target`, `attack` or `what_would_settle_it` as parts 7 and 9 render them, which is
@@ -2576,7 +2595,8 @@ or a copy that failed, among its causes.
    grounding block records and verbatim customer content included: such a hit is never put to the
    operator's ruling, since no answer could change a package that is never rewritten. Every
    other class of `bundle-packaging.md` §1.2 stops in a prerequisite's document exactly as anywhere
-   else. The scan runs here as well as over the prompt because a leak can arrive through a
+   else, with `BRD_PACKAGE_PREREQ_BUNDLE_TOKEN` (Phase 2 step 4) in place of `BRD_PACKAGE_PROMPT_LEAK`, whose
+   repair nobody may make in that file. The scan runs here as well as over the prompt because a leak can arrive through a
    copied document as easily as through a rendered part, and together with rule 8's
    citation-resolution check, this pair is the last point at which anything is still ours.
 8. **Run the citation-resolution check over every document in the finished bundle**, per
@@ -2823,7 +2843,7 @@ merges, and an archive of it would be a second copy nobody asked for.
 On the archive route, make it here, once the bundle stands in place, in a folder of its own beside the bundle; the delivery-route item names it (*Next steps*):
 
 ```
-command mkdir -p -- "<BRD-dir>/bundle-<YYYYMMDD>-archive" && printf '*\n' >| "<BRD-dir>/bundle-<YYYYMMDD>-archive/.gitignore" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" pack "<BRD-dir>/bundle-<YYYYMMDD>" --set "<the set file>" --out "<BRD-dir>/bundle-<YYYYMMDD>-archive/<BRD-KEY>-bundle-<YYYYMMDD>.zip"
+[ ! -L "<BRD-dir>/bundle-<YYYYMMDD>-archive" ] && [ ! -L "<BRD-dir>/bundle-<YYYYMMDD>-archive/.gitignore" ] && command mkdir -p -- "<BRD-dir>/bundle-<YYYYMMDD>-archive" && printf '*\n' >| "<BRD-dir>/bundle-<YYYYMMDD>-archive/.gitignore" && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" pack "<BRD-dir>/bundle-<YYYYMMDD>" --set "<the set file>" --out "<BRD-dir>/bundle-<YYYYMMDD>-archive/<BRD-KEY>-bundle-<YYYYMMDD>.zip"
 ```
 
 **That folder's `.gitignore` hides all it holds, itself among it, and is written before the archive.** Beside the bundle
@@ -2836,7 +2856,8 @@ folder since, and no name in it reaches a shell. `archive` is the path it was wr
 and `files` how many it holds. The run makes it, and prints no command for the operator to make it with, since one
 run later would pack whatever the bundle's folder holds by then. No step commits it, no handoff declares it or its folder, and a
 hidden `.part` file beside it is what a killed call left, which nothing sends. Where the call exits other than 0, none was made. Print the first line of
-its stderr and ask, a free-text answer read onto one of the two or asked again:
+its stderr — or, where it printed none, that `bundle-<YYYYMMDD>-archive`, or the `.gitignore` in it, is a symbolic link, to be
+taken out of the way first — and ask, a free-text answer read onto one of the two or asked again:
 
 ```
 choices: ["It is put right — make the archive again (Recommended)", "Go on without it — nothing can be sent yet"]

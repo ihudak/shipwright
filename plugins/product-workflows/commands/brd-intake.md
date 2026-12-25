@@ -193,6 +193,10 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
    *Go on* leaves the document given now unread: `fact <folder> source-kept --set '<its SHA-256>'`, so a resume given the same one asks nothing. *Stop* ends the run:
    `BRD_INTAKE_SOURCE_CHANGED: <brd-file> is not the document this run read. Run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>' again and choose Start over: the new run reads it, keeps every [BR#n] and [DEF#n] on file, and asks again what this run's defect walk had not logged.`
 
+   **No file of the intake is written through a symbolic link.** Where the folder exists, test now, before anything is asked, `<BRD-dir>/brd/brd-inventory.md` and `<BRD-dir>/brd/brd-defect-log.md`, whether they exist or not: `python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" "<the file, absolute>"` (`workflows-core:read-only-repos` §10's path test, which needs no load). Where one exits other than 0, stop:
+   `BRD_INTAKE_WRITE_LINK: <the name it printed> in the specs repository is a symbolic link, and git keeps a link and never what it points to. Put the folder or the file itself there, then re-run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>'.`
+   Every copy of one of the two over its file, below and in Phases 3 and 4, is made behind the same test, in the same Bash call, and a link met there is the same stop.
+
    **A run Phase 7 finished.** On a run that resumed, read `effect <folder> p7-handoff state` (Phase 7, *Guarded*). Where it reads `done`, **Phases 1 to 7 do not run, and neither does the re-run confirmation below**: an earlier session of this run wrote the files and handed them off, or recorded the handoff declined. Run Phase 1.5 and go on at Phase 8, taking Phase 7's `Phase handoff:` line from fact `phase7`, and the Final report's items from Phases 1 to 4 from Phase 3's record and `<folder>/scratch/p4/report.md` wherever each stands — where neither does, as after an `EMPTY` read, the report says that an earlier session of this run wrote and handed off the files, naming them by that outcome line. Otherwise the paragraph below decides.
 
    **A run Phase 3 wrote.** On a run that resumed, read `effect <folder> p3-write state` (Phase 3, *Guarded*):
@@ -782,7 +786,7 @@ as text, never re-encoded, never resized, and at mode `0644`, as the document it
 content, never its mode bits, by the copy program, its arguments quoted as Phase 0 step 2 says. A copy it refuses or fails — exit 3, 4, 5 or any
 other — is written and declared nowhere: name it in the final report with the exit, by the path
 the walk recorded where that path is a printable value, by its link's place in the walk record
-otherwise; and each link to it takes the link log's `unreadable` row below. **The document's own copy
+otherwise, and, where the exit is 4 and its path holds a `.git`, saying why: `a .git folder is a repository's own, and git would take brd/source/ for one`; and each link to it takes the link log's `unreadable` row below. **The document's own copy
 is made first, and where it is refused or fails the run stops**, with nothing to read:
 `BRD_INTAKE_DOCUMENT_NOT_COPIED: the document could not be copied into brd/source/ (exit <n>): <the cause and what cures it>. Then run this command again on it.`
 The cause is, on exit 3, `it is no file this run can read, or a link — give the document itself`; on

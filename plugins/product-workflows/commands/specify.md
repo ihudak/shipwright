@@ -334,6 +334,19 @@ nothing in the checkout — its `locate` call asks `origin` for its branches its
    it at its own first write — never before Phase 5's *Existing specification* question is answered, a
    gap Phase 3 records being held until then.
 
+   **Where the test above answers *a draft*, look for a finished specification on another branch** before the
+   question that follows, where the folder lies in the work tree of the specs repository: make the look
+   of the bullet that opens *On another branch.* in `${CLAUDE_PLUGIN_ROOT}/commands/create-prd.md` Phase 1
+   step 2, read there, with `spec` in place of `prd`, `specification.md` in place of `prd.md` and
+   `specification` in place of `PRD`, in its calls and in its lines alike. Where it gives a line to say,
+   print it at once, and the first question about the draft says it again — Phase 1 step 2's, or, where no
+   resume was recorded, Phase 5's *Existing specification* one — with the array there that recommends
+   nothing. **And look in the last commit of the branch the run stands on**: where HEAD's copy of the
+   specification carries `upstreams:` in its frontmatter, print this line too, and let the same question say it;
+   by itself it changes no recommendation: `The last commit here holds the finished specification this draft was written over. To keep that one, cancel, then run this, with which every uncommitted change in the files it names goes: git -C "<SPECS_PATH>" restore --source=HEAD --staged --worktree -- "<path>"`,
+   `<path>` relative to `<SPECS_PATH>`, and behind it the folder's `_session.md`, quoted the same way, where
+   HEAD holds one.
+
 `/specify` is **cwd-agnostic**, like `/epics` — it reads the specs tree and writes specs to
 an absolute `$SPECS_PATH`-rooted directory, so it does not require cwd to be inside either.
 
@@ -588,6 +601,8 @@ Use `choices` arrays; 2–4 options, and never author an "Other" option — the 
    ```
    choices: ["Resume — skip settled stages/questions (Recommended)", "Start fresh — discard the prior session", "Cancel"]
    ```
+   The question's own text says each line step 4's looks gave. Where one names another branch, nothing is
+   recommended: `choices: ["Resume — skip settled stages/questions", "Start fresh — discard the prior session", "Cancel"]`.
    On resume, Phase 5 begins at the first unsettled stage instead of the header, once what changed in the
    inputs since the settled stages were built on them is settled (Phase 2.5, *Record and check lineage*).
    Where step 4 found a draft, and `<default-ref>` holds the specification too, the question's own text adds that the draft may be a
@@ -1224,7 +1239,7 @@ and the working tree's, where it differs from that one or `<default-ref>` holds 
 nothing from `_session.md`: archiving is a copy and destroys nothing, so every existing copy is
 archived, a resumed run's own draft included. Where no copy exists, the guard does nothing.
 - **Any copy `Published: yes` → stop**: `SPECIFY_PUBLISHED: <feature-folder>/specification.md is published (Published: yes) — its IDs are contracts /dev-workflows:design and /dev-workflows:implement cite (specification-format.md § Identifier conventions), and /specify does not rewrite a published specification. Change it through the specs repo's change management, or, where a rewrite is intended, set Published: no by hand and re-run '/product-workflows:specify <ADDRESS>'.`
-- **Otherwise** ask once, naming each copy and where it was found: `choices: ["Archive the existing copy and continue (Recommended)", "Cancel"]`. *Archive the existing copy and continue* archives each copy before this run's first write, by `${CLAUDE_PLUGIN_ROOT}/references/specification-format.md` § Archiving before a rewrite, its stop `SPECIFY_ARCHIVE_FAILED` with `/specify` and `'/product-workflows:specify <ADDRESS>'` in it, and reports each path. *Cancel* ends the run.
+- **Otherwise** ask once, naming each copy and where it was found: `choices: ["Archive the existing copy and continue (Recommended)", "Cancel"]` — saying too each line of Phase 0 step 4's looks that no question has said yet, and, where one of those names another branch, recommending nothing: `choices: ["Archive the existing copy and continue", "Cancel"]`. *Archive the existing copy and continue* archives each copy before this run's first write, by `${CLAUDE_PLUGIN_ROOT}/references/specification-format.md` § Archiving before a rewrite, its stop `SPECIFY_ARCHIVE_FAILED` with `/specify` and `'/product-workflows:specify <ADDRESS>'` in it, and reports each path. *Cancel* ends the run.
 This guard only keeps a write from destroying a specification. Revising a merged one in place —
 keeping its IDs and `Created`, asking only about what changes — is
 `/product-workflows:update-spec <ADDRESS>`'s, and where the existing copy is on `<default-ref>` and
