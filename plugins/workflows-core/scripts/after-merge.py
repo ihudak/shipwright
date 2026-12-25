@@ -6561,7 +6561,10 @@ def said(call, *args):
     for on, said in ((FEAT, "git refused the switch to main: fatal: "), ("main", "not brought up to date: fatal: ")):
         repo, head = world(on, hooks=["reference-transaction", "pre-push"], body=as_gits)
         report, everything = run(repo, head)
-        check(word not in everything and said in report and "hook" in report, "a hook, from %s: %s" % (on, report))
+        check(word not in everything, "a hook, from %s: its line is nowhere" % on)
+        # git 2.43 asks that hook about no switch, so the one after it is refused, in that git's own words for it.
+        check(said in report and "hook" in report or "main was not moved: fatal: ref updates aborted by hook" in report,
+              "a hook, from %s: git's reason is told: %s" % (on, report))
     got = _call(tmp, "said(sg.sb.git, %r, 'branch', '-D', %r)" % (repo, FEAT), patch=reason)
     check(got.startswith("git branch -D: fatal: ") and "hook" in got and word not in got, "a call that a hook refused: %r" % got)
     got = _call(tmp, "said(m._push_new, sg, %r, %r)" % (repo, head), patch=reason)
