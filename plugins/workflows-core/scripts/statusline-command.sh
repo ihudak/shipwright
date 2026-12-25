@@ -40,6 +40,18 @@ _dsp_clean() {
   printf -v "$1" '%s' "$v"
 }
 
+# _id_clean <name> <value>: sets the variable <name> to <value> without its C0
+# controls, DEL, backslashes and UTF-8 C1 controls (bytes C2 80 to C2 9F, which a
+# terminal reads as CSI and its kin); other UTF-8 (é, ©, emoji) is kept. Pure bash,
+# no fork, and the same in any caller locale: the patterns match bytes under C.
+_id_clean() {
+  local LC_ALL=C v="$2" w
+  v="${v//[[:cntrl:]\\]/}"
+  # one pass can join a C2 to the 80..9F byte after what it took out (C2 C2 85 85): repeat until none
+  while w="${v//$'\xc2'[$'\x80'-$'\x9f']/}"; [ "$w" != "$v" ]; do v="$w"; done
+  printf -v "$1" '%s' "$v"
+}
+
 # ── JSON fields ──────────────────────────────────────────────────────────────
 # One jq process reads every field: a process per field cost about 3 ms each. Each
 # expression is the one it has always been, run under its own `try`, so a field that
@@ -83,13 +95,15 @@ _json_fields=$(printf '%s' "$input" 2>/dev/null | jq -r '
     f(.rate_limits.spend_limit.resets_at       // ""),
     f(.rate_limits.spend_limit | if .used_usd != null and .limit_usd != null then "$\(.used_usd * 100 | round / 100) / $\(.limit_usd * 100 | round / 100)" else "" end),
     f(.rate_limits.spend_limit.period          // ""),
+    f(.cost.total_lines_added   // ""),
+    f(.cost.total_lines_removed // ""),
     f(.cost.total_cost_usd // .cost.session_cost_usd // .session.cost_usd // .costUSD // empty)
   ] | map(. + "\u001f") | join("")')
 _us=$'\037'
 for _jf in cwd project_dir added_dirs git_branch model used_pct remaining_pct total_in_tok \
            total_out_tok ctx_win_size session_id session_name version transcript effort \
            thinking agent_name five_pct five_reset week_pct week_reset spend_pct \
-           spend_reset spend_usd spend_period cost_direct; do
+           spend_reset spend_usd spend_period lines_added lines_removed cost_direct; do
   printf -v "$_jf" '%s' "${_json_fields%%"$_us"*}"
   _json_fields="${_json_fields#*"$_us"}"
   case "$_jf" in
@@ -98,6 +112,45 @@ for _jf in cwd project_dir added_dirs git_branch model used_pct remaining_pct to
   esac
 done
 unset _json_fields _us _jf
+
+_id_rec="$HOME/.claude/dev-workflows/statusline-identity"
+
+# ── self-refresh after a plugin update the session did not restart for ─────────
+# The refresh hook runs only at session start, and no hook fires on /reload-plugins or
+# `claude plugin update`. So where Claude Code's plugin registry is newer than the identity record
+# — a plugin was installed or updated since the hook last ran; a builtin test, no fork — the
+# registry's install path for this plugin is resolved, and where it is not the plugin root the
+# record names, that install's own refresh hook is run, which brings this script and the record up
+# to it. The key is resolved against the registry's own keys: the workflows-core@ key one of whose
+# entries is the recorded root, else the only workflows-core@ key; within it, the entry for this
+# project, else the user-scoped one. Anything else, a registry that does not parse, or no jq, and
+# nothing runs. The hook replaces this script by rename, so the run in progress reads on unharmed.
+# This stands before git and the transcript, so that a render stopped in a slow read has brought
+# the next script by then.
+_sr_reg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json"
+if [ -f "$_sr_reg" ] && [ -f "$_id_rec" ] && [ "$_sr_reg" -nt "$_id_rec" ] && type -P jq >/dev/null 2>&1; then
+  _sr_root=""
+  while IFS='=' read -r _id_k _id_v || [ -n "$_id_k" ]; do
+    [ "$_id_k" = plugin_root ] && _id_clean _sr_root "$_id_v"
+  done 2>/dev/null < "$_id_rec"
+  _sr_new=$(jq -r --arg root "$_sr_root" --arg proj "$project_dir" '
+    [(.plugins // {}) | to_entries[] | select((.key | startswith("workflows-core@")) and (.value | type) == "array")] as $k
+    | ([$k[] | select(any(.value[]; type == "object" and .installPath == $root))]) as $m
+    | (if ($m | length) == 1 then $m[0] elif ($k | length) == 1 then $k[0] else null end) as $e
+    | if $e == null then empty else
+        ([$e.value[] | select(type == "object" and $proj != "" and .projectPath == $proj)]
+         + [$e.value[] | select(type == "object" and .scope == "user")])[0].installPath // empty
+        | strings
+      end' "$_sr_reg" 2>/dev/null)
+  _sr_new="${_sr_new%%$'\n'*}"
+  case "$_sr_new" in
+    *[!A-Za-z0-9\ ._+@/-]*) ;;
+    /*)
+      if [ "$_sr_new" != "$_sr_root" ] && [ -f "$_sr_new/hooks/statusline-refresh.sh" ]; then
+        CLAUDE_PLUGIN_ROOT="$_sr_new" bash "$_sr_new/hooks/statusline-refresh.sh" "$_sr_reg" </dev/null >/dev/null 2>&1
+      fi ;;
+  esac
+fi
 
 # ── repo name ────────────────────────────────────────────────────────────────
 repo_name=""
@@ -206,14 +259,15 @@ if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
   fi
 fi
 
-# ── session cost + lines stats from transcript ───────────────────────────────
+# ── session cost, lines changed and start ─────────────────────────────────────
+# The status line runs again and again while Claude works, and a transcript grows to hundreds of
+# megabytes: one jq over 300 MB takes ten seconds, so a render that reads it whole keeps a core
+# busy without end. No render does. What Claude Code hands over on stdin is taken from there, and
+# a field missing there leaves its segment out; the one thing read from the transcript, the
+# session's start, is looked for in its first 256 KB (in 48 transcripts it stood in the first 5).
 session_cost=""
-lines_added=""
-lines_removed=""
 session_start_ts=""
 
-# 1. Try reading cost directly from the JSON input (several candidate field names, read
-#    with the other fields above as cost_direct)
 if [ -n "$cost_direct" ] && [ "$cost_direct" != "null" ]; then
   session_cost=$(printf "%.4f" "$cost_direct")
 fi
@@ -223,8 +277,7 @@ fi
 # family's terminal cost phase can cross-check its transcript-computed
 # estimate. Overwrites a single-object snapshot each render (bounded size).
 # Fully silent — never alters the rendered status line, never fails the render.
-if [ -n "$cost_direct" ] && [ "$cost_direct" != "null" ] \
-   && [ -n "$session_id" ] && [ "$session_id" != "null" ]; then
+if [ -n "$session_cost" ] && [ -n "$session_id" ] && [ "$session_id" != "null" ]; then
   _dw_snap_dir="$HOME/.claude/dev-workflows/cost-snapshots"
   if mkdir -p "$_dw_snap_dir" 2>/dev/null; then
     printf '{"ts":"%s","cost_usd":%s}\n' \
@@ -233,69 +286,20 @@ if [ -n "$cost_direct" ] && [ "$cost_direct" != "null" ] \
   fi
 fi
 
-# Helper: sum costUSD from a JSONL file using jq (handles spacing variants)
-_sum_cost_jq() {
-  local f="$1"
-  jq -r 'select(.costUSD != null) | .costUSD' "$f" 2>/dev/null \
-    | awk '{s+=$1} END{if(s>0) printf "%.4f", s}'
-}
+# a count is drawn as digits only: jq passes a string through as it came
+case $lines_added in *[!0-9]*) lines_added="" ;; esac
+case $lines_removed in *[!0-9]*) lines_removed="" ;; esac
 
-# Helper: sum costUSD via grep fallback (no jq line-by-line needed)
-_sum_cost_grep() {
-  local f="$1"
-  grep -oE '"costUSD"\s*:\s*[0-9]+(\.[0-9]+)?' "$f" 2>/dev/null \
-    | grep -oE '[0-9]+(\.[0-9]+)?' \
-    | awk '{s+=$1} END{if(s>0) printf "%.4f", s}'
-}
-
+# session start: first timestamp in transcript, the value of `"timestamp":"…"`
+# (cut takes the fourth `"`-field; a pattern over the quoted pair would match
+# the `":"` between key and value first). GNU date parses it with `-d`; BSD date
+# (macOS) has no `-d`, so parse the seconds part with `-j -f`, in UTC, which the
+# trailing Z says it is
 if [ -n "$transcript" ] && [ "$transcript" != "null" ] && [ -f "$transcript" ]; then
-  # cumulative cost from JSONL: only needed when direct JSON field was absent
-  if [ -z "$session_cost" ]; then
-    cost_raw=$(_sum_cost_jq "$transcript")
-    if [ -z "$cost_raw" ]; then
-      cost_raw=$(_sum_cost_grep "$transcript")
-    fi
-    [ -n "$cost_raw" ] && session_cost="$cost_raw"
-  fi
-
-  # lines added/removed from transcript linesAdded / linesRemoved fields
-  la=$(jq -r 'select(.linesAdded != null) | .linesAdded' "$transcript" 2>/dev/null | tail -1)
-  lr=$(jq -r 'select(.linesRemoved != null) | .linesRemoved' "$transcript" 2>/dev/null | tail -1)
-  if [ -z "$la" ]; then
-    la=$(grep -o '"linesAdded":[0-9]*' "$transcript" 2>/dev/null | tail -1 | grep -oE '[0-9]+')
-  fi
-  if [ -z "$lr" ]; then
-    lr=$(grep -o '"linesRemoved":[0-9]*' "$transcript" 2>/dev/null | tail -1 | grep -oE '[0-9]+')
-  fi
-  # a count is drawn as digits only: jq passes a string through, control bytes and all
-  case $la in *[!0-9]*) la="" ;; esac
-  case $lr in *[!0-9]*) lr="" ;; esac
-  [ -n "$la" ] && lines_added="$la"
-  [ -n "$lr" ] && lines_removed="$lr"
-
-  # session start: first timestamp in transcript, the value of `"timestamp":"…"`
-  # (cut takes the fourth `"`-field; a pattern over the quoted pair would match
-  # the `":"` between key and value first). GNU date parses it with `-d`; BSD date
-  # (macOS) has no `-d`, so parse the seconds part with `-j -f`, in UTC, which the
-  # trailing Z says it is
-  first_ts=$(grep -oE '"timestamp":"[0-9T:Z.+-]+"' "$transcript" 2>/dev/null | head -1 | cut -d'"' -f4)
+  first_ts=$(head -c 262144 "$transcript" 2>/dev/null | grep -oE '"timestamp":"[0-9T:Z.+-]+"' 2>/dev/null | head -n 1 | cut -d'"' -f4)
   if [ -n "$first_ts" ]; then
     session_start_ts=$(date -d "$first_ts" "+%s" 2>/dev/null) \
       || session_start_ts=$(TZ=UTC date -j -f '%Y-%m-%dT%H:%M:%S' "${first_ts%%[.Z]*}" "+%s" 2>/dev/null)
-  fi
-fi
-
-# ── fallback: look for session stats JSON if all above gave no cost ───────────
-if [ -z "$session_cost" ] && [ -n "$session_id" ] && [ "$session_id" != "null" ]; then
-  stats_file=""
-  if [ -n "$transcript" ] && [ "$transcript" != "null" ]; then
-    transcript_dir=$(dirname "$transcript")
-    candidate="${transcript%.jsonl}.json"
-    [ -f "$candidate" ] && stats_file="$candidate"
-  fi
-  if [ -n "$stats_file" ]; then
-    cost_raw=$(jq -r '.costUSD // .cost_usd // .totalCostUSD // empty' "$stats_file" 2>/dev/null)
-    [ -n "$cost_raw" ] && [ "$cost_raw" != "null" ] && session_cost=$(printf "%.4f" "$cost_raw")
   fi
 fi
 
@@ -442,18 +446,6 @@ rate_bar_segment() {
 # new git call.
 # WORKFLOWS_STATUSLINE_TEST_ROOT (empty by default, for the selftest only) is
 # prefixed to the container-detection paths.
-# _id_clean <name> <value>: sets the variable <name> to <value> without its C0
-# controls, DEL, backslashes and UTF-8 C1 controls (bytes C2 80 to C2 9F, which a
-# terminal reads as CSI and its kin); other UTF-8 (é, ©, emoji) is kept. Pure bash,
-# no fork, and the same in any caller locale: the patterns match bytes under C.
-_id_clean() {
-  local LC_ALL=C v="$2" w
-  v="${v//[[:cntrl:]\\]/}"
-  # one pass can join a C2 to the 80..9F byte after what it took out (C2 C2 85 85): repeat until none
-  while w="${v//$'\xc2'[$'\x80'-$'\x9f']/}"; [ "$w" != "$v" ]; do v="$w"; done
-  printf -v "$1" '%s' "$v"
-}
-
 # _id_older <a> <b>: 0 when both are dotted numbers and a is older than b
 _id_older() {
   local re='^[0-9]+(\.[0-9]+)*$' i x y n IFS=.
@@ -469,43 +461,6 @@ _id_older() {
   done
   return 1
 }
-
-_id_rec="$HOME/.claude/dev-workflows/statusline-identity"
-
-# ── self-refresh after a plugin update the session did not restart for ─────────
-# The refresh hook runs only at session start, and no hook fires on /reload-plugins or
-# `claude plugin update`. So where Claude Code's plugin registry is newer than the identity record
-# — a plugin was installed or updated since the hook last ran; a builtin test, no fork — the
-# registry's install path for this plugin is resolved, and where it is not the plugin root the
-# record names, that install's own refresh hook is run, which brings this script and the record up
-# to it. The key is resolved against the registry's own keys: the workflows-core@ key one of whose
-# entries is the recorded root, else the only workflows-core@ key; within it, the entry for this
-# project, else the user-scoped one. Anything else, a registry that does not parse, or no jq, and
-# nothing runs. The hook replaces this script by rename, so the run in progress reads on unharmed.
-_sr_reg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json"
-if [ -f "$_sr_reg" ] && [ -f "$_id_rec" ] && [ "$_sr_reg" -nt "$_id_rec" ] && type -P jq >/dev/null 2>&1; then
-  _sr_root=""
-  while IFS='=' read -r _id_k _id_v || [ -n "$_id_k" ]; do
-    [ "$_id_k" = plugin_root ] && _id_clean _sr_root "$_id_v"
-  done 2>/dev/null < "$_id_rec"
-  _sr_new=$(jq -r --arg root "$_sr_root" --arg proj "$project_dir" '
-    [(.plugins // {}) | to_entries[] | select((.key | startswith("workflows-core@")) and (.value | type) == "array")] as $k
-    | ([$k[] | select(any(.value[]; type == "object" and .installPath == $root))]) as $m
-    | (if ($m | length) == 1 then $m[0] elif ($k | length) == 1 then $k[0] else null end) as $e
-    | if $e == null then empty else
-        ([$e.value[] | select(type == "object" and $proj != "" and .projectPath == $proj)]
-         + [$e.value[] | select(type == "object" and .scope == "user")])[0].installPath // empty
-        | strings
-      end' "$_sr_reg" 2>/dev/null)
-  _sr_new="${_sr_new%%$'\n'*}"
-  case "$_sr_new" in
-    *[!A-Za-z0-9\ ._+@/-]*) ;;
-    /*)
-      if [ "$_sr_new" != "$_sr_root" ] && [ -f "$_sr_new/hooks/statusline-refresh.sh" ]; then
-        CLAUDE_PLUGIN_ROOT="$_sr_new" bash "$_sr_new/hooks/statusline-refresh.sh" "$_sr_reg" </dev/null >/dev/null 2>&1
-      fi ;;
-  esac
-fi
 
 # the record the refresh hook writes: read line by line, never sourced
 _id_edition="" _id_pv="" _id_pd="" _id_ie="" _id_iv="" _id_id=""
@@ -809,8 +764,8 @@ if [ "$git_added" -gt 0 ] || [ "$git_removed" -gt 0 ]; then
   line2="${line2}$(rgb 0 200 80)+${git_added}$(reset) $(rgb 220 40 20)-${git_removed}$(reset)"
 fi
 
-# lines added/removed from transcript
-if [ -n "$lines_added" ] || [ -n "$lines_removed" ]; then
+# lines Claude added and removed in this session; not drawn while both are 0
+if [ "${lines_added:-0}" -gt 0 ] || [ "${lines_removed:-0}" -gt 0 ]; then
   [ -n "$line2" ] && line2="${line2} ${PIPE} "
   la_disp="${lines_added:-0}"
   lr_disp="${lines_removed:-0}"
