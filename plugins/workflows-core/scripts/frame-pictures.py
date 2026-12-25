@@ -345,11 +345,17 @@ def declare(specs, ref, out):
             "behind": any(held.get(p) not in (fork.get(p), specs.head.get(p)) for p in {**held, **fork})}
 
 
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        """Python before 3.12 comes here for an argument that is missing, and would print a usage of its own beside our line."""
+        raise argparse.ArgumentError(None, message)
+
+
 def main(argv):
     if argv == ["--selftest"]:
         return selftest()
     try:
-        p = argparse.ArgumentParser(add_help=False, allow_abbrev=False, exit_on_error=False)
+        p = Parser(add_help=False, allow_abbrev=False, exit_on_error=False)
         p.add_argument("what", choices=("look", "declare"))
         p.add_argument("--specs", required=True)
         p.add_argument("--set", required=True, action="append")
