@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.124.0] — 2026-12-25
+
+**A newer version of a document that waits on a branch is asked about in two more commands, and a first architecture document in review as well.** Update it together with `workflows-core` 1.172.0 and `dev-workflows` 4.86.0, then restart Claude Code. None of these commands was run live.
+
+### Added
+
+- **`/brd-package`, and `/create-prd` on an idea, ask too**, as `/create-prd` on a slice, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` and `/epics` did before. If you merge each pull request before the next step, nothing asks.
+- **`/specify` and `/epics` ask about a PRD's first architecture document while it is in review.** From the branch of that document they stop, and say that from the default branch they ask. `/create-ard` and `/update-spec` name it in a line. `/epics` on a PRD of several components does not ask about it a second time.
+
+### Changed
+
+- The pull request and the report of each of these commands name what the run went on without.
+- `/update-spec` stops on a change to the specification that waits, in your checkout or on a branch, before it asks you anything.
+- `/epics` on an Epic names, in one line, a newer version of that Epic's own specification or design.
+- The look follows a folder that was renamed, and names in one line a branch no command here made.
+- It rarely asks any more about a decision register whose pull request was merged by a squash while another decision was added.
+- `/brd-package` now asks `origin` for its branches at its start: one call more.
+- This is the first release of the look in `/brd-package`. A line that begins `waiting-versions: not run` or `waiting-versions: did not finish` is worth a report.
+
 ## [3.123.0] — 2026-12-25
 
 **On the BRD route: turn a customer's wish down after you took it in, and no question to them about what you have already decided.** Update it with `workflows-core` 1.169.0, which holds the rule its commands name folders by, then restart Claude Code. Not run live: the scripts were run, and what a command then asks and writes was read.

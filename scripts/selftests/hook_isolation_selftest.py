@@ -60,11 +60,29 @@ def skill_list(tmp):
     return path
 
 
+def compacted(home, tmp):
+    """The event of a compaction during a long command: what takes workflows-core's after-compaction.sh to its note."""
+    root = os.path.join(home, ".claude", "plugins", "cache", "m", "dev-workflows", "1.0.0")
+    os.makedirs(os.path.join(root, "commands"), exist_ok=True)
+    text = "Design.\n\n## Phase 0 — Read\n\n" + "Read the specification.\n" * 1000
+    with open(os.path.join(root, "commands", "design.md"), "w", encoding="utf-8") as fh:
+        fh.write("---\nname: design\n---\n\n" + text)
+    path = os.path.join(tmp, "compacted.jsonl")
+    typed = "<command-message>dev-workflows:design</command-message>\n<command-name>/dev-workflows:design</command-name>\n<command-args>A-1</command-args>"
+    with open(path, "w", encoding="utf-8") as fh:
+        for more in ({"uuid": "a", "message": {"role": "user", "content": typed}}, {"uuid": "b", "parentUuid": "a", "isMeta": True, "message": {"role": "user", "content": text}}):
+            fh.write(json.dumps({"type": "user", "version": "2.1.358", **more}, separators=(",", ":")) + "\n")
+    return {"hook_event_name": "SessionStart", "source": "compact", "session_id": "s", "transcript_path": path}
+
+
 def events(event, hook, plugin, page):
     if event == "UserPromptSubmit":
         return [{"prompt": p} for p in commands_of(hook, plugin)]
     if event == "PostToolUse":
         return [TESTS, {"tool_name": "Edit", "tool_input": {"file_path": page}, "tool_response": {}}]
+    if event == "SessionStart":
+        tmp = os.path.dirname(os.path.dirname(os.path.dirname(page)))
+        return [{"hook_event_name": event, "source": "startup"}, compacted(os.path.join(tmp, "home"), tmp)]
     if event == "PreToolUse":
         return [dict(QUESTION, session_id=SESSION)]
     if event == "Stop":
@@ -289,7 +307,7 @@ def bells(tmp, env, check):
 
 
 def main():
-    failed, ran, asked, told, taken = 0, 0, False, False, False
+    failed, ran, asked, told, pointed, taken = 0, 0, False, False, False, False
 
     def check(name, ok, said=""):
         nonlocal failed
@@ -364,14 +382,16 @@ def main():
                         found += programs_run()
                         asked = asked or b"changelog: newest" in r.stdout
                         told = told or b"2 of 2 skill descriptions" in r.stdout
+                        pointed = pointed or script == "after-compaction.sh" and b"Phase 0" in r.stdout
                         taken = taken or b'"answers": {"Q?": "A (Recommended)"}' in r.stdout
-                        check("%s %s: %s" % (plugin, script, case.get("prompt") or case.get("tool_name") or event), r.returncode == 0 and not found,
+                        check("%s %s: %s" % (plugin, script, case.get("prompt") or case.get("tool_name") or " ".join(filter(None, (event, case.get("source"))))), r.returncode == 0 and not found,
                               "exit %d, ran %s\n%s" % (r.returncode, found, r.stdout.decode("utf-8", "replace")[:600]))
         bells(tmp, env, check)
         reminded(tmp, env, check)
         check("the changelog reminder asked git about the page", asked, "it said nothing of it")
         check("the skill list hook read the transcript", told, "it said nothing of it")
         check("the recommended option was taken", taken, "it was not")
+        check("the hook after a compaction read the transcript", pointed, "it said nothing of the command")
         try:
             with open(os.path.join(tmp, "notes")) as fh:
                 notes = fh.read()

@@ -5,6 +5,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.86.0] — 2026-12-25
+
+**`/design`, `/implement` and `/conformance` ask before they build on a document whose newer version waits.** Until now they used the older one and said nothing. If you merge each pull request before the next step, nothing asks. Update it together with `workflows-core` 1.172.0 and `product-workflows` 3.124.0, then restart Claude Code.
+
+**`/design` was run live once with it**, on 25 December 2026: started on the branch of a revised specification, it asked once, took *Go on without it*, and switched the checkout. The other three were not run live.
+
+### Added
+
+- **The question**: stop, merge what waits first and run the command again (recommended), or go on without it. `/ready` names the branch in a line and asks nothing.
+- `/design` asks about a first architecture document in review. From the branch of that document it stops, and says that from the default branch it asks. The others name it in a line.
+
+### Changed
+
+- `/design` on a PRD checks the picked Epic's branch before it reads the Epic's specification, as it already did when you named the Epic.
+- `/design`, `/implement`, `/conformance` and `/ready` now ask `origin` for its branches at their start: one call more.
+- This is the first release of the look in these four commands. A line that begins `waiting-versions: not run` or `waiting-versions: did not finish` is worth a report.
+
+### Fixed
+
+- `/design`, resumed after a switch of your checkout, no longer names files as changed that nobody changed.
+
 ## [4.85.3] — 2026-12-25
 
 ### Changed

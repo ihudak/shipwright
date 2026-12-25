@@ -359,7 +359,7 @@ landed `prd.md` are each met in the offered commands' own runs before they autho
 — `require-on-main` on `decisions.md`, stopping on a register left on an unmerged branch — tests
 which ref it is on and never what it holds, so nothing downstream refuses a merged register carrying
 a `reopened` or `open` record, and the advance/re-entry split is a judgement only the offering station can make — `/brd-reconcile`, or `/brd-interview` on a slice that needs no customer review. That same gate is why all three advance options carry the `<merge-clause>`: the register
-is one of the files `/brd-reconcile` hands off, and each offered command stops until it is merged. **The diagram above draws all three**, as solid edges leaving
+is one of the files `/brd-reconcile` hands off, and each offered command, until it is merged, stops where the default branch holds no register yet and otherwise asks whether to go on without this review. **The diagram above draws all three**, as solid edges leaving
 `/brd-reconcile` into the right-hand box, beside a fourth, into `/update-prd`, for a slice whose `prd.md` is landed. The three are alternatives rather than a sequence: neither
 `/create-ard` nor `/specify` waits on an unauthored PRD, so an ARD or a specification can be
 authored on a slice that passes the slice's ledger tests and holds no `prd.md`. [Workflow overview](workflow.md) draws

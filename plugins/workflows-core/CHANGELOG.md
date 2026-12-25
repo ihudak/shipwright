@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.172.0] — 2026-12-25
+
+**One new question and one new line on your screen.** A run now asks before it builds on a document whose newer version waits on a branch that nobody has merged. And after a compaction, a long command finds its own instructions again. If you merge each pull request before the next step, the question never comes.
+
+**Update `workflows-core`, `product-workflows` and `dev-workflows` together, then restart Claude Code.** Beside an older `workflows-core`, the commands print one line saying that they did not look, and go on.
+
+**Run live once**, on 25 December 2026, with Claude Code 2.1.358 and Opus 5.6, on a small made-up project, with one command, `/dev-workflows:design`. It was started on the branch of a revised specification: the question came once, the answer was *Go on without it*, and the checkout was switched. The conversation was then compacted twice, once by itself and once by `/compact`. Each time the line came, the run read its instructions again at the right place, and it put the open question again. No other command was run live.
+
+### Added
+
+- **A run tells you when a newer version of a document it builds on waits on a branch that is not merged.** It names the branch, the day it was last changed and, where the document numbers its items, which ones it changes, and asks once: stop and merge it first (recommended), or go on without it. Going on is written into the final report and the pull request, so that a reviewer sees it. The changelogs of `product-workflows` and `dev-workflows` say which commands ask.
+  - *Stop* says what to do, in order, for a branch that is pushed, one that is not, and one you no longer want.
+  - Where going on moves your checkout to the default branch, the question says so and why, you are not asked again, and a line says from where it moved.
+  - Nothing is asked about a branch that only added notes to a document the run reads, or that was merged, however it was merged, save a squash or a rebase whose conflict was settled by hand: delete that branch.
+  - With `/workflows-core:answer-recommended` on, this question still reaches you, since what it recommends is to stop.
+  - Of more than 25 such branches it names 25 at most and counts the rest. Where the look takes longer than 90 seconds, the run says that it did not look, and goes on. Then look at the open pull requests yourself.
+- **A long command finds its instructions again after a compaction.** Claude Code keeps only the start of a typed command's text when it compacts a conversation, sometimes nothing, so a long run could skip a gate, a question or its handoff. After a compaction Claude is now told which file holds the command's text and on which lines each part stands, and reads the part it needs. One line on your screen says so. You have nothing to do. It needs `python3` and Claude Code 2.1.347 or later; without them everything stays as it was. It brings back the command's rules, not what was said: an answer of yours can still be lost.
+
 ## [1.171.0] — 2026-12-25
 
 **Setting or changing your initials no longer takes files out of your checkout.** This is about session-branch mode: the specifications repository takes no push to its default branch, so your feedback, cost and follow-up files wait on a branch of your own, `session/<initials>`, until its pull request has merged. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run on scratch repositories, not in a live session.

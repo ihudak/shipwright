@@ -28,7 +28,7 @@ Anybody, in any role, before a command that asks a lot. It belongs to no phase o
 It answers only where each question of the dialog has **exactly one** recommended option. You are still asked:
 
 - to approve a plan, and to start the next Epic;
-- where the recommendation is to stop, or to cancel;
+- where the recommendation is to stop, or to cancel — as where a newer version of a document waits on a branch that is not merged;
 - before something is deleted, replaced, archived, stashed, reverted or merged, and before a finding is overridden;
 - where the answer says that you did or found something, or records that you accepted something;
 - where the answer needs a text from you;

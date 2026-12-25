@@ -241,6 +241,9 @@ cannot review, and they will not tell you that — they will review it anyway, b
     condition, message and remedy read in `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md`
     §5.3, never from memory, `<re-run>` being `/product-workflows:brd-package <BRD-KEY>` with the other
     arguments this run was given.
+
+**A newer version of the register or the coverage ledger can wait on a branch**, which no gate says: an assumption the last `/product-workflows:create-prd` run recorded, say, on its open `prd/` branch. Load `Skill(skill: "workflows-core:waiting-versions", args: "")` for `look` right before the check below, and make its look right after it, before step 5c, with `--own brd --writes package --doc='<slice folder>/decisions.md' --landed='<slice folder>/coverage-ledger.md'`. What the run goes on without, the look's `not_read`, is named in this run's final report and in its handoff's `body_facts`, and in no file the customer gets. Where the Skill tool answers `Unknown skill`, print `Newer versions of the documents were not looked for: update workflows-core` once, and make no look.
+
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff branch-check`, §6) on the resolved folder, with `prefix: brd`; a stop it makes ends the run here. **Where it asks its question, print first, on a line of its own:** `This run reads a decision register, a question set, a code-defect log or a round record that <branch> holds for the first time only once it is on <default>. Where <branch> holds one, answer Stop and merge its pull request first: after the switch this run would stop at its gate.`, `<branch>` the branch the question names.
 5c. **Refuse a folder holding a torn write — before any gate, so no gate's remedy lands one.** Read
     `decisions.md`, `interview/customer-questions.md`, `code-defect-log.md` and every
@@ -253,7 +256,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
     the torn write on the default branch before anything said what it was. It runs after the branch
     check above, which `workflows-core:phase-handoff` §6 places before anything reads the folder's
     documents: a §6.2 *Switch* taken after this read would leave its verdict about a checkout the run
-    had left. That check's remedies — a merge into the run's branch, a switch, a pull request
+    had left. Step 6's gate can still switch the checkout, as after *Go on without it*: where it did, take
+    this step again, before step 6b. The branch check's remedies — a merge into the run's branch, a switch, a pull request
     settled — never land a torn write on the default branch: the one that names uncommitted files,
     a refused switch, leaves committing them to you on the branch you stand on, and this step reads
     what the files hold, not what is committed, so the re-run still finds the torn write. No reader counts one, and
@@ -2954,7 +2958,7 @@ since a bundled name carries a customer's or a designer's own and is never typed
 <YYYYMMDD>`, `inputs_read` = the files the *Resolve inputs and gate the decided BRD* phase's
 *Record what the run reads* noted, and `body_facts` = the degradation tier; the `[SR#n]` counts by disposition; the count
 of `[C]` questions and open `[AS#n]` the prompt carries; every prerequisite named under *what could
-still move*; and the repo→SHA table.
+still move*; each `Not read:` line of Phase 0's look; and the repo→SHA table.
 
 **First make the declared-paths file**, by that `declare` call, before either answer is acted on: it
 serves the decline's record too (§4.3), and is kept until this run's `commit-artifacts` has run — the
@@ -3209,7 +3213,7 @@ not be read, or the withdrawal line — and, on a strategic
 question, that its planned answer stood in — plugin-internal; every held question about a rejection that part 7 left out as ended, with the run that writes it down; every requirement part 6 names as waiting
 for our answer, with the record that asks for it: `/product-workflows:brd-interview` puts it to the team, or, where a round answered it `build it` and its row does not read `covered-here` yet, the next run of that command sets the row, named here — plugin-internal; every requirement part 6 says we will still not build, with our `[VD#n]`; every requirement they added, by its `[CD#n]`, with the run that turns it down where we will not build it after all, written as Phase 0 step 8a of `commands/brd-reconcile.md` writes its line, with the review's path, its flags (`--free-text` where that pass's `- **Mode:**` line reads `free-text`) and the number filled in: `'/product-workflows:brd-reconcile <BRD-KEY> @<the review whose pass froze it> --turn-down CD#<n>'`; every one part 6 lists with no id yet, by their words, with the run that puts it to you again, `'/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in this folder>'`; every one of theirs part 6 tells them we will not build, by their words, with our reason, and, for one whose reason is wrong, that `'/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in this folder>'` asks for it again, until their review of a package that tells it is taken in; every requirement part 6, and every decision and finding part 7, rendered without the customer's quotation, by its id, with the token that kept it out — plugin-internal
 too; where Phase 0 step 7a's *Ship anyway*
-was taken, `Shipped unanswered: <each>`, naming each as that step printed it — plugin-internal, and in no customer artifact; every `[V]` Phase 0 step 7 admitted
+was taken, `Shipped unanswered: <each>`, naming each as that step printed it — plugin-internal, and in no customer artifact; each `Not read:` line of Phase 0's look, plugin-internal and in no customer artifact too; every `[V]` Phase 0 step 7 admitted
 as deferred only on questions held for the customer, by its round and position, with each question
 it waits on, as a delivery decision waiting on the customer's answers to them — plugin-internal too;
 **every prerequisite named under *what
