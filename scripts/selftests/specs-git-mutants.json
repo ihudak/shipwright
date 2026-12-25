@@ -3915,8 +3915,8 @@
     "id": "i_place_align",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            write_from(root, new_tip, p)",
-    "new": "            mark(root, put={p: new} if new else {}); write_from(root, new_tip, p)",
+    "old": "                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None)):",
+    "new": "                if mark(root, put={p: new} if new else {}) or not write_from(root, new_tip, p):",
     "fails": "i_place_align:"
   },
   {
@@ -5190,6 +5190,54 @@
     "old": "        _known(root, path, want, wrote, made)  # what was judged, not what stands by now",
     "new": "        _known(root, path, want, _bytes_of(root, path), made)",
     "fails": "mw_recorded:"
+  },
+  {
+    "id": "mw_lift",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if p not in look.found or not look.free(p, p in restore):",
+    "new": "        if False:",
+    "fails": "mw_lift_restored:"
+  },
+  {
+    "id": "mw_lift_new",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if p not in look.found or not look.free(p, p in restore):",
+    "new": "        if p in look.found and not look.free(p, p in restore):",
+    "fails": "mw_lift_new:"
+  },
+  {
+    "id": "mw_wrap",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                if before or lifted[\"lifted\"]:",
+    "new": "                if False:",
+    "fails": "mw_wrap:"
+  },
+  {
+    "id": "mw_drop",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if lifted[\"lifted\"] or not held:  # one saved while the others were lifted: those come back",
+    "new": "        if not held:",
+    "fails": "mw_drop:"
+  },
+  {
+    "id": "mw_align",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None)):",
+    "new": "                if not write_from(root, new_tip, p):",
+    "fails": "mw_align_written:"
+  },
+  {
+    "id": "mw_align_filtered",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    if not write_through(root, new_tip, p, until=until, free=lambda: look.free(p)):",
+    "new": "                    if not write_through(root, new_tip, p, until=until):",
+    "fails": "mw_align_filtered:"
   },
   {
     "id": "start_t_merged_ignored",

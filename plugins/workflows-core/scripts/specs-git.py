@@ -1692,7 +1692,8 @@ class _Session:
     def wrap(self, move):
         """§8.3 around <move>, one move of the checkout: lift; where it prints unpreserved, the commit, then lift again,
         a second unpreserved skipping the move -- (False, text.lift-unpreserved, which the step reports in place of
-        git's first error line), nothing lifted and so nothing put back; otherwise the move, then put-back, which runs
+        git's first error line), and put-back only where one of the two lifted something before it met a file saved
+        meanwhile; otherwise the move, then put-back, which runs
         whether the move succeeded, failed or raised -- (True, <move>()'s result). A lift that could not run is reported
         and the move goes on unwrapped, put back after it all the same. The caller checks its budget before this, so
         no budget stop falls between a lift and its put-back."""
@@ -1701,8 +1702,11 @@ class _Session:
             got, cerr = self.commit()
             if got is None:
                 self.report(cerr)
+            before = lifted["lifted"]
             lifted, err = self.call(sb.lift, self.specs, self.branch)
             if lifted is not None and lifted.get("unpreserved"):
+                if before or lifted["lifted"]:
+                    self.put_back()
                 return False, self.lines.fill("text.lift-unpreserved", {"<path>": lifted["unpreserved"],
                                                                         "<identity>": _identity(self.branch)})
         if lifted is None:

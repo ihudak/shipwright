@@ -2190,14 +2190,17 @@ def not_in_place(w, h, path, pv):
     return True
 
 
-def unpreserved(root, tip):
+def unpreserved(root, tip, look=None):
     """Overlay paths whose working copy (or its absence) holds something the branch tip does not.
-    With no branch yet nothing is preserved: a deleted session file would otherwise compare equal."""
+    With no branch yet nothing is preserved: a deleted session file would otherwise compare equal. <look>, a _Look, notes
+    each path before it is read."""
     if tip is None:
         return dirty_session_paths(root)
     placed = read_placed(root)
     out = []
     paths = [p for p in overlay_paths(root, tip) if not linked(root, p)]
+    if look is not None:
+        look.note(paths)
     at_tip, at_head = blobs(root, tip, paths), blobs(root, rev(root, "HEAD"), paths)
     for p in paths:
         w = worktree_blob(root, p)
@@ -2641,15 +2644,16 @@ def write_bytes(root, path, data):
 def align(root, old_tip, new_tip):
     """After the branch moved, bring each session file whose working copy still equals the old tip's
     version, or the one this worktree was last given, to the new tip's. A working copy that differs
-    holds entries of its own and is left, as is one a filter driver applies to that cannot be read, or
-    that the filter could not write: the branch has moved, so nothing here stops the run, and put_back
-    says so of the second."""
+    holds entries of its own and is left, one saved meanwhile too (_Look), as is one a filter driver applies to that
+    cannot be read, or that the filter could not write: the branch has moved, so nothing here stops the run, and put_back
+    says so of the last."""
     changed = [p for p in nul_list(git(root, "diff", "--name-only", "-z", "--no-renames", old_tip, new_tip))
                if classify(p)]
     placed = read_placed(root)
     filtered, until = set(filtered_paths(root, changed)), time.monotonic() + WRITE_BACK
-    done = []
+    look, done = _Look(root), []
     for p in changed:
+        look.note([p])
         try:
             w = worktree_blob(root, p)
         except NotRun:
@@ -2660,13 +2664,16 @@ def align(root, old_tip, new_tip):
             new = blob(root, new_tip, p)
             if new is not None and p in filtered:
                 try:
-                    write_through(root, new_tip, p, until=until)
+                    if not write_through(root, new_tip, p, until=until, free=lambda: look.free(p)):
+                        continue
                 except NotRun:  # left as it stood: the next put_back tries it, and says why
                     continue
             else:
                 if new is None:
                     mark(root, drop=[p])
-                write_from(root, new_tip, p)
+                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None)):
+                    mark(root, put={p: placed[p]} if p in placed else None)
+                    continue
             if new is not None:  # recorded as placed only once it is there
                 mark(root, put={p: new})
             done.append(p)
@@ -2983,9 +2990,11 @@ def lift(root, branch):
     working copy is the tip's version. Otherwise list the ones that are not and discard nothing.
     Each path leaves the record just before it is touched, and the rest once all are done, so a
     lift that stops partway (a lock) leaves no removed file recorded as held and every untouched one
-    still recorded; every restore runs before any removal."""
-    tip = rev(root, "refs/heads/" + branch)
-    held = unpreserved(root, tip)
+    still recorded; every restore runs before any removal. A file saved after that was read (_Look) is not preserved
+    either: the lift stops there and lists it, and lifted then names those it had returned, which a put_back brings
+    again."""
+    tip, look = rev(root, "refs/heads/" + branch), _Look(root)
+    held = unpreserved(root, tip, look)
     if held:
         return {"lifted": [], "unpreserved": held}
     dirty = dirty_session_paths(root)
@@ -2994,12 +3003,17 @@ def lift(root, branch):
     for p in dirty:
         tracked = at_head[p] is not None or git(root, "ls-files", "--error-unmatch", "--", ":(literal)" + p, check=False).returncode == 0
         (restore if tracked else remove).append(p)
-    for p in restore:
+    placed, done = read_placed(root), []
+    for p in restore + remove:
         mark(root, drop=[p])
-        _restore(root, p, "--source=HEAD", "--staged", "--worktree", strict="HEAD:" + p if p in filtered else None, until=until)
-    for p in remove:
-        mark(root, drop=[p])
-        _remove_file(root, p)
+        if p not in look.found or not look.free(p, p in restore):
+            mark(root, put={p: placed[p]} if p in placed else None)
+            return {"lifted": done, "unpreserved": [p]}
+        if p in restore:
+            _restore(root, p, "--source=HEAD", "--staged", "--worktree", strict="HEAD:" + p if p in filtered else None, until=until)
+        else:
+            _remove_file(root, p)
+        done.append(p)
     mark(root, clear=True)
     return {"lifted": dirty, "unpreserved": []}
 
@@ -4209,17 +4223,20 @@ def drop_ahead(root, branch, default, default_ref):
     unheld = ahead_unheld(root, tip, default_ref)
     if unheld:
         return refuse("unheld", paths=sorted(unheld))
-    held = lift(root, branch)["unpreserved"]
+    lifted, refused = lift(root, branch), None
+    held = lifted["unpreserved"]
+    try:
+        if not held:
+            refused = move_branch(root, default, old, onto, True, "session-branch: dropped %d commit(s) whose files are on %s" % (
+                len(commits), branch))
+    finally:
+        if lifted["lifted"] or not held:  # one saved while the others were lifted: those come back
+            try:
+                put_back(root, branch, default_ref)
+            except (NotRun, OSError) as e:
+                out["put_back"] = str(e)
     if held:
         return refuse("unpreserved", paths=held)
-    try:
-        refused = move_branch(root, default, old, onto, True, "session-branch: dropped %d commit(s) whose files are on %s" % (
-            len(commits), branch))
-    finally:
-        try:
-            put_back(root, branch, default_ref)
-        except (NotRun, OSError) as e:
-            out["put_back"] = str(e)
     return dict(out, refused=refused) if refused else dict(out, dropped=commits, was=old)
 
 

@@ -37559,6 +37559,110 @@ exit 3
                   "mw_recorded: where nobody saves one, it is not known by its record")
         case("mw_recorded", recorded)
 
+        OVER = {IMPL: TITLE + ONE + TWO, COST: "cost\n", FU: "- [ ] a\n"}
+
+        def overlay():
+            """main holds implementation.md with entry one; the session branch that file with entry two after it, a cost file
+            and a follow-up besides. All three stand in the checkout (OVER), as the commit left them."""
+            r = repo({IMPL: TITLE + ONE})
+            for rel, text in OVER.items():
+                r.write(rel, text)
+            sb.commit(r.path, S, "main", "session files")
+            return r
+
+        def covered():
+            """main holds a cost file under a filter, and the session branch another version of it, which stands in the checkout."""
+            r = repo({IMPL: TITLE + ONE, FU: "- [ ] a\n", COST: "main's\n"})
+            filtered(r, "cat")
+            r.write(COST, "cost 2\n")
+            sb.commit(r.path, S, "main", "session files")
+            return r
+
+        def on(r, rel, ref=S):
+            p = subprocess.run(["git", "-C", r.path, "show", "%s:%s" % (ref, rel)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            return p.stdout.decode() if p.returncode == 0 else None
+
+        def dropping(rel):  # sb.mark's call right before it takes <rel> away or restores it
+            return lambda a, k: k.get("drop") == [rel]
+
+        def lift():
+            r = overlay()
+            got = sb.lift(r.path, S)
+            check(got == {"lifted": [IMPL, COST, FU], "unpreserved": []} or got == {"lifted": sorted(OVER), "unpreserved": []}
+                  and r.git("status", "--porcelain") == "", "mw_lift: where nobody writes, not every file is lifted (%r)" % got)
+            for what, r, rel in (("restored", overlay(), IMPL), ("removed", overlay(), COST), ("filtered", covered(), COST)):
+                given = sb.read_placed(r.path).get(rel)
+                with between(sb, "mark", lambda: save(r, rel), dropping(rel), before=True):
+                    got = sb.lift(r.path, S)
+                check(holds(r, rel) == MINE and got["unpreserved"] == [rel] and rel not in got["lifted"],
+                      "mw_lift_%s: %s, saved after it was looked at, is lost, or not named (%r, %r)" % (what, rel, holds(r, rel), got))
+                check(given and sb.read_placed(r.path).get(rel) == given, "mw_lift_%s: and is no longer recorded as given" % what)
+            r, new = overlay(), "dev-workflows-cost/new.md"  # one no look found
+            with between(sb, "unpreserved", lambda: save(r, new)):
+                got = sb.lift(r.path, S)
+            check(holds(r, new) == MINE and got["unpreserved"] == [new],
+                  "mw_lift_new: a session file made after the look is taken away, or not named (%r)" % got)
+        case("mw_lift", lift)
+
+        def wrap():
+            """The move a lift wraps: a file saved while the others are lifted goes to the session branch first; where the second
+            lift meets one too, no move is made, and the others stand again."""
+            _, lines = _flow()
+            for times in (1, 2):
+                r, moved, said = overlay(), [], []
+                sess = _Session(lines, r.path, S, "main", "main", "session files", said.append, lambda b: None)
+                with between(sb, "mark", adding(r, FU, "- [ ] mine\n", "- [ ] mine too\n"), dropping(FU), before=True, times=times):
+                    got = sess.wrap(lambda: moved.append(r.git("status", "--porcelain")))
+                now = {p: holds(r, p) for p in OVER}
+                check(now == dict(OVER, **{FU: "- [ ] a\n- [ ] mine\n" + "- [ ] mine too\n" * (times - 1)}) and said == []
+                      and moved == [""] * (2 - times) and got[0] == (times == 1) and on(r, FU) == "- [ ] a\n- [ ] mine\n",
+                      "mw_wrap: a file saved while the others are lifted is lost, or the others are not back (%d: %r, %r, %r, %r)"
+                      % (times, got, moved, now, said))
+        case("mw_wrap", wrap)
+
+        def drop():
+            """drop-ahead lifts too: it moves nothing then, and says which file."""
+            r = overlay()
+            subprocess.run(["git", "clone", "-q", "--bare", r.path, r.path + ".git"], check=True)
+            r.git("remote", "add", "origin", r.path + ".git")
+            r.git("fetch", "-q", "origin")
+            sb.lift(r.path, S)
+            r.write(IMPL, TITLE + ONE + TWO)
+            r.commit_all("a commit origin lacks")
+            was = head(r)
+            sb.put_back(r.path, S, "origin/main")
+            with between(sb, "mark", adding(r, FU, "- [ ] mine\n"), dropping(FU), before=True):
+                got = drop_ahead(r.path, "main", S)
+            check(head(r) == was and holds(r, FU) == "- [ ] a\n- [ ] mine\n" and holds(r, COST) == "cost\n" and got["exit"] == 1
+                  and FU + " holds something uncommitted" in got["print"][0], "mw_drop: a file saved while drop-ahead lifts the others is lost, "
+                  "or they are not back (%r, %r, %r)" % (got, holds(r, FU), holds(r, COST)))
+        case("mw_drop", drop)
+
+        def read_once(rel):  # sb.worktree_blob's call on <rel>, by which it is judged
+            return lambda a, k: a[1] == rel
+
+        def moved_on(r, rel, text):
+            """The session branch's tip, and that of a branch that has <rel> as <text>, None for a removal."""
+            tip = r.git("rev-parse", S)
+            line = "0 %s\t%s" % (sb.ZERO, rel) if text is None else "100644 %s\t%s" % (
+                sb.text(sb.git(r.path, "hash-object", "-w", "--stdin", data=text.encode())), rel)
+            return tip, sb.commit_tree(r.path, sb.tree_with(r.path, tip, [line]), [tip], "on")
+
+        def align():
+            for what, text in (("written", "cost 9\n"), ("removed", None), ("filtered", "cost 9\n")):
+                for saved in (True, False):
+                    r = covered() if what == "filtered" else overlay()
+                    tip, new = moved_on(r, COST, text)
+                    given = sb.read_placed(r.path).get(COST)
+                    with between(sb, "worktree_blob", lambda: saved and save(r, COST), read_once(COST)):
+                        got = sb.align(r.path, tip, new)
+                    now = sb.read_placed(r.path).get(COST)
+                    check((holds(r, COST), got) == ((MINE, []) if saved else (text, [COST]))
+                          and now == (given if saved else sb.blob(r.path, new, COST)),
+                          "mw_align_%s: a file saved after it was looked at is lost, or counted as brought up to date; or nobody saved one, "
+                          "and it is not (%s: %r, %r, %r)" % (what, saved, holds(r, COST), got, now))
+        case("mw_align", align)
+
     def scenarios_leak(tmp, table=False):
         # What of a git call's output is shown: git's own words, and a hook's; never those of another program the
         # configuration names, nor its command line, since either can hold a password. Two tables, each growing by a row:
