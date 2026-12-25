@@ -8037,7 +8037,7 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "        if p in links or p in busy:",
     "new": "        if p in busy:",
-    "fails": "links_files: a live link, mode"
+    "fails": "links_files: a dangling link, mode"
   },
   {
     "id": "links_files_dirty",
