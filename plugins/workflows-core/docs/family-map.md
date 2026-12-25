@@ -90,6 +90,8 @@ flowchart TD
         frames["/frames"]:::core
         improve["/workflows-core:feedback · /prompt · /prompt-brainstorm · /prompt-grill-me"]:::core
         diagnose["/diagnose-session"]:::core
+        epicreport["/epic-report"]:::core
+        answer["/answer-recommended"]:::core
         statusline["/workflows-core:statusline"]:::core
         maint["/vuln · /dev-workflows:upgrade"]:::dev
         aftermerge["/workflows-core:after-merge"]:::core

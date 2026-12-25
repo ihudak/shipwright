@@ -328,6 +328,12 @@ jobs:
         # designs change that neither run shows, or a branch's stale copy read as news.
         run: python3 plugins/workflows-core/scripts/sibling-epics.py --selftest
 
+      - name: Self-test the report on a PRD's Epics
+        # It says where each Epic of a PRD stands, whose it is and what comes next. Its failure modes
+        # are silent: a copy in attachments/ read as a PRD, a squashed branch read as not merged, a
+        # design that is out of date sent on to /implement, or a person's address in the report.
+        run: python3 plugins/workflows-core/scripts/epic-report.py --selftest
+
       - name: Self-test the pictures of a frame set
         # It says which pictures of an indexed frame set the default branch lacks, for the handoff,
         # and which were exported again since their descriptions were written. Its failure modes are
@@ -348,6 +354,12 @@ jobs:
         # description is gone read as a whole list, a user's own setting read as the fault, or the
         # same message after every turn. It runs the hook too.
         run: python3 plugins/workflows-core/scripts/skill-listing.py --selftest
+
+      - name: Self-test the recommended answers
+        # In a session that switched it on, its hook answers questions for the user. Its failure
+        # modes are silent: an answer in a session that never switched it on, an approval or a
+        # deletion taken by itself, or one question answered for ever. It runs the hook too.
+        run: python3 plugins/workflows-core/scripts/answer-recommended.py --selftest
 
       - name: Self-test the merge request a push opens
         # On a GitLab origin it pushes a branch so that the push opens the merge request. Its

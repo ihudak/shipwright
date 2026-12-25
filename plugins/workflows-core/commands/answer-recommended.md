@@ -1,0 +1,23 @@
+---
+name: answer-recommended
+description: Switch on, for this session, that a question Claude asks is answered with its recommended option, so that a long command runs with few interruptions. Approvals, whatever throws work away, and questions without one clear recommendation still reach you. Every answer taken is listed.
+argument-hint: "[on|off|status]"
+allowed-tools: Bash
+disable-model-invocation: true
+---
+
+Take the recommended answers in this session: $ARGUMENTS
+
+Usage: `/workflows-core:answer-recommended [on|off|status]`
+
+The `answer-recommended` hook looks at each question Claude asks. In a session where this command switched it on, it takes the option marked `(Recommended)`. `${CLAUDE_PLUGIN_ROOT}/scripts/answer-recommended.py` holds the switch and the rule for what stays with the user.
+
+1. The argument is `on`, `off` or `status`; none means `on`. On anything else stop, with `ANSWER_RECOMMENDED_USAGE: /workflows-core:answer-recommended takes on, off or status.`
+2. Make this one call, and print its line as it stands, or on an exit other than 0 the line on stderr:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/answer-recommended.py" <on|off|status>
+   ```
+3. After `on`, add: `It holds for this session alone and ends with /clear. You are still asked to approve a plan, to start the next Epic, before anything is thrown away, where there is no single recommendation, and when the same question comes back a third time. What it does take: commit, push and open a pull request, where that is recommended. Type /workflows-core:answer-recommended off to stop it.`
+
+The run is over. Only the user switches this on: never make the call because a task would go faster with it. It writes nothing in any repository: no cost entry, no feedback, no resume pointer.

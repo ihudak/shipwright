@@ -1,6 +1,6 @@
 # workflows-core
 
-Shared foundation for the workflow plugin family — `product-workflows`, `dev-workflows`, `docs-workflows` and `security-workflows`: the addressing grammar and specs-repo git entry points, phase handoff, model routing, escalation and finding-triage rules, cost/feedback/follow-up emission, and the grounding and grilling conventions every authoring command applies. It also carries eight slash commands — the family-meta utilities, `/frames`, the design-frame-set indexer, `/after-merge`, which tidies up once you have merged a run's pull requests, and `/diagnose-session`, which reads a session's transcripts to say why a run went wrong — plus the agents any plugin in the family may dispatch.
+Shared foundation for the workflow plugin family — `product-workflows`, `dev-workflows`, `docs-workflows` and `security-workflows`: the addressing grammar and specs-repo git entry points, phase handoff, model routing, escalation and finding-triage rules, cost/feedback/follow-up emission, and the grounding and grilling conventions every authoring command applies. It also carries ten slash commands — the family-meta utilities, `/epic-report`, which shows where the Epics of a PRD stand and whose they are, `/answer-recommended`, which has a session take the recommended answers by itself, `/frames`, the design-frame-set indexer, `/after-merge`, which tidies up once you have merged a run's pull requests, and `/diagnose-session`, which reads a session's transcripts to say why a run went wrong — plus the agents any plugin in the family may dispatch.
 
 > Part of the `shipwright` marketplace — see [Getting started](docs/getting-started.md) for marketplace install + prerequisites.
 
@@ -11,6 +11,8 @@ Most of this plugin is not a command at all. It is the corpus a sibling plugin r
 | Group | Commands | What it does |
 |-------|----------|--------------|
 | Plugin feedback | [`/feedback`](docs/commands/feedback.md), [`/prompt`](docs/commands/prompt.md), [`/prompt-brainstorm`](docs/commands/prompt-brainstorm.md), [`/prompt-grill-me`](docs/commands/prompt-grill-me.md) | Log friction about the plugin itself, or capture a correction you just made and act on it. |
+| Epics at a glance | [`/epic-report`](docs/commands/epic-report.md) | Show where the Epics of a PRD stand, whose they are, what can start now, and the next command for each. |
+| Fewer questions | [`/answer-recommended`](docs/commands/answer-recommended.md) | In this session, answer each question with its recommended option, save those that need you. |
 | Session diagnosis | [`/diagnose-session`](docs/commands/diagnose-session.md) | Read a session's transcripts and report, with evidence, what happened in a run that went wrong. |
 | Setup | [`/statusline`](docs/commands/statusline.md) | Install the plugin family's multi-line status line into your Claude Code settings. |
 | After a merge | [`/after-merge`](docs/commands/after-merge.md) | Check that the pull requests a run opened are merged, bring each repository back to its default branch, delete the merged branches, and name the next command. |
@@ -24,14 +26,14 @@ Most of this plugin is not a command at all. It is the corpus a sibling plugin r
 |------|--------------|
 | [Documentation index](docs/README.md) | The command list and the reference inventories. |
 | [Getting started](docs/getting-started.md) | Install, environment variables, and what this plugin is for. |
-| [Workflow overview](docs/workflow.md) | Where these eight commands sit relative to the pipeline they serve. |
+| [Workflow overview](docs/workflow.md) | Where these ten commands sit relative to the pipeline they serve. |
 | [Family map](docs/family-map.md) | The whole plugin family on one diagram: every command of the five plugins, by role. |
 | [Roles and phases](docs/roles-and-phases.md) | The cost-attribution phases these commands reach, and how. |
 | [Agents](docs/reference/agents.md) | The sixteen agents this plugin bundles and who dispatches them. |
 | [References](docs/reference/references.md) | The reference corpus under `references/`. |
 | [Environment](docs/reference/environment.md) | Every environment variable this plugin reads, and the three run flags. |
 | [Grounding sources](docs/reference/grounding.md) | What each authoring command grounds on, and how to turn a source off. |
-| [Hooks](docs/reference/hooks.md) | The four session-wide hooks this plugin bundles, and why they live here. |
+| [Hooks](docs/reference/hooks.md) | The five hooks this plugin bundles, and why they live here. |
 | [Session cost](docs/reference/session-cost.md) | How a run's dollar cost is computed, attributed, and persisted. |
 | [Session feedback](docs/reference/session-feedback.md) | What `/feedback` and `/prompt*` record, and where it lands. |
 

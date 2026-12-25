@@ -1,5 +1,5 @@
 {
-  "description": "workflows-core plugin hooks — session-wide completion and test-run notification, the status line's refresh at session start, and a word where skill descriptions are missing, shared by every plugin that depends on this one",
+  "description": "workflows-core plugin hooks — session-wide completion and test-run notification, the status line's refresh at session start, a word where skill descriptions are missing, and the recommended answers where a session switched them on, shared by every plugin that depends on this one",
   "hooks": {
     "SessionStart": [
       {
@@ -21,6 +21,17 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/skill-listing.sh\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/answer-recommended.sh\""
           }
         ]
       }
