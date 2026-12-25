@@ -3907,7 +3907,7 @@
     "id": "i_place_write",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            wrote = write_from(root, tip, p, free=lambda: free(p, want is not None))",
+    "old": "            wrote = write_from(root, tip, p, free=lambda: free(p, want is not None), gone=want is None)",
     "new": "            mark(root, put={p: want} if want else {}); wrote = write_from(root, tip, p)",
     "fails": "i_place_write:"
   },
@@ -3915,7 +3915,7 @@
     "id": "i_place_align",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None)):",
+    "old": "                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None), gone=new is None):",
     "new": "                if mark(root, put={p: new} if new else {}) or not write_from(root, new_tip, p):",
     "fails": "i_place_align:"
   },
@@ -5227,7 +5227,7 @@
     "id": "mw_align",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None)):",
+    "old": "                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None), gone=new is None):",
     "new": "                if not write_from(root, new_tip, p):",
     "fails": "mw_align_written:"
   },
@@ -5243,7 +5243,7 @@
     "id": "mw_put_back",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            wrote = write_from(root, tip, p, free=lambda: free(p, want is not None))",
+    "old": "            wrote = write_from(root, tip, p, free=lambda: free(p, want is not None), gone=want is None)",
     "new": "            wrote = write_from(root, tip, p)",
     "fails": "mw_put_back_written:"
   },
@@ -5416,10 +5416,26 @@
     "fails": "mw_folder:"
   },
   {
+    "id": "mw_folder_kept",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "_tree_entries(root, commit, paths[i:i + 500]).items() if mode != \"040000\")",
+    "new": "_tree_entries(root, commit, paths[i:i + 500]).items())",
+    "fails": "mw_folder_kept:"
+  },
+  {
+    "id": "mw_folder_there",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if not gone and blob(root, commit, path) is not None:",
+    "new": "    if blob(root, commit, path) is not None:",
+    "fails": "mw_folder_there:"
+  },
+  {
     "id": "mw_gone",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                    if judged[p] is not None and not_in_place(None, blob(root, \"HEAD\", p), p, placed.get(p)):",
+    "old": "                    if judged[p] is not None and not_in_place(None, at_head[p], p, placed.get(p)):",
     "new": "                    if False:",
     "fails": "mw_gone: specifications"
   },
@@ -5427,7 +5443,7 @@
     "id": "mw_gone_moved",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                    if judged[p] is not None and not_in_place(None, blob(root, \"HEAD\", p), p, placed.get(p)):",
+    "old": "                    if judged[p] is not None and not_in_place(None, at_head[p], p, placed.get(p)):",
     "new": "                    if judged[p] is not None:",
     "fails": "mw_gone: dev-workflows-cost"
   },

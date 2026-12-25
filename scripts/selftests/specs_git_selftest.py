@@ -38718,6 +38718,19 @@ exit 3
             check(got[0] and moved == [None] and holds(r, IMPL + "/mine.txt") == MINE and holds(r, COST) == "cost\n" and len(said) == 1
                   and "%s could not be put back: a folder stands in the place of %s" % (IMPL, IMPL) in said[0],
                   "mw_folder: a folder in a session file's place stops the move, is taken away, or is not named (%r, %r, %r)" % (got, moved, said))
+            # the same over a cost file main holds too: the folder's own file goes to the branch, and the file there gives way to it
+            r = repo({COST: "main's\n"})
+            os.unlink(os.path.join(r.path, COST))
+            r.write(COST + "/x.md", MINE)
+            sb.commit(r.path, S, "main", "session files")
+            again = sb.lift(r.path, S)
+            sb.put_back(r.path, S, "main")
+            check(on(r, COST + "/x.md") == MINE and again == {"lifted": [COST + "/x.md"], "unpreserved": []} and holds(r, COST + "/x.md") == MINE,
+                  "mw_folder_kept: a folder in a cost file's place stops each lift for good (%r, %r)" % (again, holds(r, COST + "/x.md")))
+            other = Repo(r.path + "-other")  # another checkout, in which main's file stands
+            r.git("worktree", "add", "-q", "-b", "other", other.path)
+            _, said = asked(lambda: sb.put_back(other.path, S, "main"))
+            check(holds(other, COST + "/x.md") == MINE and said == "", "mw_folder_there: git's own list of a folder is written as a file (%r, %r)" % (holds(other, COST), said))
         case("mw_folder", folder)
 
         def drop():

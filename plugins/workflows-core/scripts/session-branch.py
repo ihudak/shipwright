@@ -1493,14 +1493,15 @@ def blob(root, commit, path):
 
 
 def blobs(root, commit, paths):
-    """{path: what blob() answers for it at the commit id <commit>}, read by one call for every 500 of <paths>. In a partial
+    """{path: what blob() answers for it at the commit id <commit>, but None too where the commit holds a folder there, of
+    which blob() gives the tree}, read by one call for every 500 of <paths>. In a partial
     clone, where a tree can be missing, blob() answers for each."""
     paths = list(paths)
     if commit is None or partial(root):
         return {p: blob(root, commit, p) for p in paths}
     out = dict.fromkeys(paths)
     for i in range(0, len(paths), 500):
-        out.update((p, sha) for p, (_mode, sha) in _tree_entries(root, commit, paths[i:i + 500]).items())
+        out.update((p, sha) for p, (mode, sha) in _tree_entries(root, commit, paths[i:i + 500]).items() if mode != "040000")
     return out
 
 
@@ -2437,14 +2438,15 @@ def _write_file(root, path, data, executable=None):
         forget()  # a configuration can include the file written
 
 
-def write_from(root, commit, path, executable=None, free=None):
+def write_from(root, commit, path, executable=None, free=None, gone=False):
     """Write <path> as <commit> holds it, its end-of-line and ident conversions applied, or remove it where the commit
-    lacks it, never through a symbolic link (_write_file, _remove_file). <executable>: _write_file's. Where a filter
+    lacks it, never through a symbolic link (_write_file, _remove_file). <gone>: the caller knows that it lacks it, a folder
+    of that name included, for which blob() would answer. <executable>: _write_file's. Where a filter
     driver applies to a file to write, NotRun with nothing written or removed: no filter is run. <free>, where given, is
     asked right before the write or the removal, after the calls that read what to write, and one that says no leaves the
     path alone: False, else True."""
     data = None
-    if blob(root, commit, path) is not None:
+    if not gone and blob(root, commit, path) is not None:
         _refuse_filtered(root, path)  # before anything is written
         data = git(root, "cat-file", "--filters", "%s:%s" % (commit, path)).stdout
     if not (free is None or free()):
@@ -2808,7 +2810,7 @@ def align(root, old_tip, new_tip):
                if classify(p)]
     placed = read_placed(root)
     filtered, until = set(filtered_paths(root, changed)), time.monotonic() + WRITE_BACK
-    look, done = _Look(root), []
+    look, done, before, after = _Look(root), [], blobs(root, old_tip, changed), blobs(root, new_tip, changed)
     for p in changed:
         look.note([p])
         try:
@@ -2817,8 +2819,8 @@ def align(root, old_tip, new_tip):
             if p not in filtered:
                 raise
             continue
-        if w == blob(root, old_tip, p) or (w is not None and w == placed.get(p)):
-            new = blob(root, new_tip, p)
+        if w == before[p] or (w is not None and w == placed.get(p)):
+            new = after[p]
             if new is not None and p in filtered:
                 try:
                     if not write_through(root, new_tip, p, until=until, free=lambda: look.free(p)):
@@ -2828,7 +2830,7 @@ def align(root, old_tip, new_tip):
             else:
                 if new is None:
                     mark(root, drop=[p])
-                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None)):
+                if not write_from(root, new_tip, p, free=lambda: look.free(p, new is not None), gone=new is None):
                     mark(root, put={p: placed[p]} if p in placed else None)
                     continue
             if new is not None:  # recorded as placed only once it is there
@@ -3074,11 +3076,11 @@ def commit(root, branch, default_ref, message, include_ahead=False):
     was = ahead_files(root, default_ref) if extra else {}
     paths = sorted({*overlay_paths(root, tip), *extra})
     placed = read_placed(root)
-    judged, links = {}, [p for p in paths if linked(root, p)]
+    judged, links, at_tip, at_head = {}, [p for p in paths if linked(root, p)], blobs(root, tip, paths), blobs(root, rev(root, "HEAD"), paths)
     for p in paths:
         if p in links:
             continue
-        w, t, h = worktree_blob(root, p), blob(root, tip, p), blob(root, "HEAD", p)
+        w, t, h = worktree_blob(root, p), at_tip[p], at_head[p]
         if (_ours_to_take(root, tip, p, w, t, h, was.get(p), placed) if p in extra else
                 w != t and not not_in_place(w, h, p, placed.get(p))):
             judged[p] = w
@@ -3094,8 +3096,8 @@ def commit(root, branch, default_ref, message, include_ahead=False):
             try:
                 full = os.path.join(root, p)
                 if os.path.isfile(full):
-                    t = blob(root, tip, p)
-                    given = placed[p] if p in placed else blob(root, "HEAD", p)
+                    t = at_tip[p]
+                    given = placed[p] if p in placed else at_head[p]
                     cls = merge_class(p)
                     if cls in SETTLED and t not in (None, worktree_blob(root, p)):
                         if p in named:
@@ -3103,7 +3105,7 @@ def commit(root, branch, default_ref, message, include_ahead=False):
                             # the copy goes as it is where no entry of the branch's can be lost by it -- it opens with that
                             # version, or started from HEAD's, which the branch's is or adds nothing to, or is the one the
                             # user has committed since a run first named that version.
-                            head = blob(root, "HEAD", p)
+                            head = at_head[p]
                             if not (_opens_with(root, p, tip) or given == head and t in (head, shared and blob(root, shared, p))
                                     or told.get(p, [None])[0] == t and head != told[p][1] and worktree_blob(root, p) == head):
                                 unsettled.append(p)
@@ -3134,10 +3136,10 @@ def commit(root, branch, default_ref, message, include_ahead=False):
                     if sha is None:
                         raise FileNotFoundError(p)
                     entries.append("%s %s\t%s" % (mode_bits, sha, p))
-                    if sha != blob(root, "HEAD", p):  # a stranded file HEAD holds is not the overlay's
+                    if sha != at_head[p]:  # a stranded file HEAD holds is not the overlay's
                         added[p] = sha
                 else:
-                    if judged[p] is not None and not_in_place(None, blob(root, "HEAD", p), p, placed.get(p)):
+                    if judged[p] is not None and not_in_place(None, at_head[p], p, placed.get(p)):
                         raise FileNotFoundError(p)  # it stood there a moment ago: no removal, save of a pending cost file a run moved
                     entries.append("0 %s\t%s" % (ZERO, p))
                     dropped.append(p)
@@ -3192,7 +3194,7 @@ def lift(root, branch):
         look.found.pop(p, None)
         look.note([p])
         try:
-            if _own_work(root, p, blob(root, tip, p), at_head[p], placed.get(p)):
+            if _own_work(root, p, blobs(root, tip, [p])[p], at_head[p], placed.get(p)):
                 return "own"
         except NotRun:
             return "own"
@@ -3289,7 +3291,7 @@ def put_back(root, branch, default_ref):
                 failed.append(("%s could not be put back through the filter that applies to it: " % p, e))
                 continue
         else:
-            wrote = write_from(root, tip, p, free=lambda: free(p, want is not None))
+            wrote = write_from(root, tip, p, free=lambda: free(p, want is not None), gone=want is None)
         if not wrote:
             mark(root, put={p: pv} if pv else None)
             if why[1]:
