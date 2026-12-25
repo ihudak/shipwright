@@ -1036,7 +1036,7 @@ all three would be dropped too, and the run would print that file's landing in t
 without a question. Had it held one already on the default branch, 
 `/product-workflows:update-prd ACME-001-01` would stand first, recommended, in place of the first line, *once the pull request
 above is merged*: that run reads the decisions and the ledger as the default branch holds them,
-so typed before the merge it takes in nothing of the review. Had the run instead reopened a
+so typed before the merge it names the branch the review waits on and asks whether to go on without it; going on takes in nothing of the review. Had the run instead reopened a
 decision or left a question held for the customer,
 the slice could not advance, and Phase 14 would offer the re-entry the trigger names — another
 `/brd-interview` round where every round is closed, or the resume of an open one that is not held
