@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.8] — 2026-12-25
+
+With `workflows-core` 1.156.0; nothing breaks where one side lags. Not run live.
+
+### Fixed
+
+- Where a document waits to be merged, `/scan` says that running its command again does not land it. It said that it writes a second one.
+- The maintenance agent is told where the plugin is.
+
 ## [0.15.7] — 2026-12-25
 
 **A security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what the release is about and how to look in a repository for the names it concerns. None of it has been run live.

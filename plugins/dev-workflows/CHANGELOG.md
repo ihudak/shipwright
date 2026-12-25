@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.84.0] — 2026-12-25
+
+With `workflows-core` 1.156.0 and `product-workflows` 3.118.0; nothing breaks where one side lags. Not run live.
+
+### Added
+
+- **`/implement` says that a departure from an architecture Rule is not on file yet**, where you chose one in the run (IMPLEMENT-DEPARTURE-NOT-ON-FILE). The report and the pull request name it. The next step prints the line that records it, how to add it to `design.md` by hand, and the `/design` run that records it. `/design` then takes the line as your choice, and does not ask again whether to keep the Rule. Before, only the report and the pull request held the departure, and no later command could see it.
+
+### Fixed
+
+- `/conformance` names the Epic's own `/epics` run where an Epic is to change. It named a run on the PRD, which changes no Epic that exists.
+- `/implement` names `/update-spec` for a finding in a specification that has merged, and no longer `/specify`.
+- Where a document waits to be merged, `/conformance`, `/design` and `/ready` say that running its command again does not land it. They said that it writes a second one.
+- The maintenance agent is told where the plugin is.
+
 ## [4.83.3] — 2026-12-25
 
 **A security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what the release is about and how to look in a repository for the names it concerns. None of it has been run live.
