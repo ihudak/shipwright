@@ -36,6 +36,10 @@ NOTIFIERS = ("notify-send", "osascript", "powershell.exe", "wsl-notify-send")
 # A summary a run of tests prints: what takes workflows-core's test-notify.sh as far as its parser.
 TESTS = {"tool_name": "Bash", "tool_input": {"command": "pytest -q"}, "tool_response": {"stdout": "==== 3 passed in 0.10s ====", "stderr": ""}}
 
+# A question with a recommended option, in a session that switched workflows-core's answer-recommended.sh on.
+SESSION = "11111111-aaaa"
+QUESTION = {"tool_name": "AskUserQuestion", "tool_input": {"questions": [{"question": "Q?", "options": [{"label": "A (Recommended)"}, {"label": "B"}]}]}}
+
 
 def commands_of(hook, plugin):
     """A prompt for each command a UserPromptSubmit hook matches, and one it does not."""
@@ -59,6 +63,8 @@ def events(event, hook, plugin, page):
         return [{"prompt": p} for p in commands_of(hook, plugin)]
     if event == "PostToolUse":
         return [TESTS, {"tool_name": "Edit", "tool_input": {"file_path": page}, "tool_response": {}}]
+    if event == "PreToolUse":
+        return [dict(QUESTION, session_id=SESSION)]
     if event == "Stop":
         return [{"hook_event_name": event, "transcript_path": skill_list(os.path.dirname(os.path.dirname(os.path.dirname(page))))}]
     return [{"hook_event_name": event}]
@@ -251,7 +257,7 @@ def bells(tmp, env, check):
 
 
 def main():
-    failed, ran, asked, told = 0, 0, False, False
+    failed, ran, asked, told, taken = 0, 0, False, False, False
 
     def check(name, ok, said=""):
         nonlocal failed
@@ -285,6 +291,9 @@ def main():
         for args in (("add", "docs"), ("commit", "-q", "-m", "x")):
             subprocess.run(["git", "-C", here, *args], env=env, check=True)
         git, programs_run = hostile(here, tmp, env)
+        switches = os.path.join(home, ".claude", "dev-workflows", "answer-recommended")
+        os.makedirs(switches)
+        open(os.path.join(switches, SESSION + ".on"), "w").close()
         with open(page, "a") as fh:
             fh.write("more\n")
 
@@ -321,12 +330,14 @@ def main():
                         found += programs_run()
                         asked = asked or b"changelog: newest" in r.stdout
                         told = told or b"2 of 2 skill descriptions" in r.stdout
+                        taken = taken or b'"answers": {"Q?": "A (Recommended)"}' in r.stdout
                         check("%s %s: %s" % (plugin, script, case.get("prompt") or case.get("tool_name") or event), r.returncode == 0 and not found,
                               "exit %d, ran %s\n%s" % (r.returncode, found, r.stdout.decode("utf-8", "replace")[:600]))
         bells(tmp, env, check)
         reminded(tmp, env, check)
         check("the changelog reminder asked git about the page", asked, "it said nothing of it")
         check("the skill list hook read the transcript", told, "it said nothing of it")
+        check("the recommended option was taken", taken, "it was not")
         try:
             with open(os.path.join(tmp, "notes")) as fh:
                 notes = fh.read()
