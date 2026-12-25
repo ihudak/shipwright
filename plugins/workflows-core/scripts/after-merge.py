@@ -1656,7 +1656,10 @@ def _pull(sg, root, at, on):
     if old is not None and sg.sb.is_ancestor(root, new, old):
         return None, None, None
     if old is not None and not sg.sb.is_ancestor(root, old, new):
-        return None, "%s has diverged from origin's" % default, None
+        n = _count(sg, root, [old], new)
+        return None, "%s has diverged from origin's: %d commit%s here %s not there; rebase %s onto %s, or move %s own" % (
+            default, n, *(("", "is") if n == 1 else ("s", "are")), default, at["default_ref"],
+            "it to a branch of its" if n == 1 else "them to a branch of their"), None
     if on:
         # Emptied, since a strategy named in either makes git merge drop --ff-only, and no option takes it back.
         r = sg.sb.git(root, "merge", "--ff-only", "--no-squash", "--no-autostash", "--no-overwrite-ignore", new, check=False,
@@ -7643,9 +7646,13 @@ def group_settle_trouble(tmp):
     main = _out(tmp, repo, "rev-parse", "main")
     _git(tmp, repo, "checkout", "-q", FEAT)
     s, b, rec = run(repo, head)
-    check((on(repo), s["switched"], s["pulled"], bool(s["pull_error"]), _out(tmp, repo, "rev-parse", "main"))
-          == ("main", True, False, True, main), "a diverged default is left alone")
+    _same((on(repo), s["switched"], s["pulled"], s["pull_error"], _out(tmp, repo, "rev-parse", "main")), (
+        "main", True, False, "main has diverged from origin's: 1 commit here is not there; rebase main onto origin/main, or move it to a "
+        "branch of its own", main), "a diverged default is left alone, and the line names the way on")
     check(b["deleted"] and not rec, "and the branch goes all the same, held by the merged head")
+    _git(tmp, repo, "rebase", "-q", "origin/main")
+    check(_call(tmp, "m._pull(sg, %r, m._default(sg, %r), True)" % (repo, repo)) == [None, None, None], "which is one: rebased, it "
+          "holds all of origin's")
 
     def stashing(name):
         """_merged's checkout on main, with every autoStash of git's on."""

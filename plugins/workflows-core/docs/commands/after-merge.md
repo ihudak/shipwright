@@ -79,7 +79,7 @@ It has one line for each repository, saying what was done with the checkout, and
 
 **Clean up** means, in each repository:
 
-1. The default branch is fetched and moved forward. A default branch of yours that has grown apart from origin's is reported and left alone.
+1. The default branch is fetched and moved forward. A default branch of yours that has grown apart from origin's is left alone. The report counts the commits origin lacks: rebase the branch onto origin's, or move them to a branch of their own. In a specs repository whose default branch takes no push, they are session files that no command could push there: [session-branch mode](../reference/environment.md#a-specs-repository-whose-default-branch-takes-no-push) keeps later ones off it.
 2. The checkout switches to it, where it stood on one of the merged branches.
 3. Each merged branch is deleted, where all of it is in the merged pull request or on origin's default branch. One that needs origin's default branch for that stays for a later run where that branch cannot be fetched just before the delete, or was rewritten since the check.
 
