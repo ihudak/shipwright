@@ -5291,9 +5291,9 @@
     "id": "mw_move_folder",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if not os.path.isdir(full) or os.path.islink(full):",
-    "new": "        if True:",
-    "fails": "mw_move: an ignored file made in a folder"
+    "old": "        return [os.path.relpath(os.path.join(at, x), root) for at, inner, names in os.walk(full)",
+    "new": "        return [os.path.relpath(os.path.join(at, x), root) for at, inner, names in ()",
+    "fails": "mw_move: an ignored file made in a folder the move makes a file of"
   },
   {
     "id": "mw_back",

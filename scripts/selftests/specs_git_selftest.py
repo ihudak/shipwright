@@ -38147,8 +38147,8 @@ exit 3
         def settled():
             """A copy with an entry of its own, settled with the branch's version: an entry added while that is worked out is in
             the file, and in a commit's version of it."""
-            for how in ("put_back", "commit"):
-                for texts in ((), (FOUR,), (FOUR, "x\n", "y\n")):
+            for texts in ((), (FOUR,), (FOUR, "x\n", "y\n")):
+                for how in ("put_back", "commit"):
                     r = overlay()
                     sb.lift(r.path, S)
                     r.write(IMPL, TITLE + ONE + THREE)
