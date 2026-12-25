@@ -362,17 +362,17 @@
   {
     "id": "gate_g_carrier_class",
     "group": "gate",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    for name in [n for n in _names(folder) if _in_class(n)] + [\"brd/brd-inventory.md\"]:",
-    "new": "    for name in _names(folder) + [\"brd/brd-inventory.md\"]:",
+    "file": "plugins/workflows-core/scripts/address.py",
+    "old": "if e.is_file(follow_symlinks=False) and in_class(e.name)), key=os.fsencode)",
+    "new": "if e.is_file(follow_symlinks=False)), key=os.fsencode)",
     "fails": "g_carrier_filters: a file named outside the class"
   },
   {
     "id": "gate_g_carrier_key",
     "group": "gate",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        if _KEY.fullmatch(fm.get(\"key\", \"\")) and fm.get(\"kind\") in FOLDER_KINDS:",
-    "new": "        if fm.get(\"key\") and fm.get(\"kind\") in FOLDER_KINDS:",
+    "file": "plugins/workflows-core/scripts/address.py",
+    "old": "        if f.get(\"kind\") in KINDS and KEY.fullmatch(f.get(\"key\", \"\")):",
+    "new": "        if f.get(\"kind\") in KINDS and f.get(\"key\"):",
     "fails": "g_carrier_filters: a key: failing"
   },
   {
@@ -2050,9 +2050,9 @@
   {
     "id": "locate_loc_carrier_other_key",
     "group": "locate",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        if (c is None and missing_ok) or (c is not None and c[1] == key and (not kind or c[0] == kind)):",
-    "new": "        if (c is None and missing_ok) or (c is not None and (not kind or c[0] == kind)):",
+    "file": "plugins/workflows-core/scripts/address.py",
+    "old": "            elif c and c[1] == key and (not kind or c[0] == kind):",
+    "new": "            elif c and (not kind or c[0] == kind):",
     "fails": "loc_carrier_other_key:"
   },
   {
@@ -7330,9 +7330,9 @@
   {
     "id": "links_carrier",
     "group": "links",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        fm = _frontmatter(path) if sb.link_on(folder, name) is None and os.path.isfile(path) else {}",
-    "new": "        fm = _frontmatter(path) if os.path.isfile(path) else {}",
+    "file": "plugins/workflows-core/scripts/address.py",
+    "old": "        if os.path.islink(at):",
+    "new": "        if False:",
     "fails": "links_carrier:"
   },
   {
@@ -7818,25 +7818,25 @@
   {
     "id": "loc_header_indented",
     "group": "locate",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        field = _FIELD.fullmatch(line.rstrip())",
-    "new": "        field = _FIELD.fullmatch(line.strip())",
+    "file": "plugins/workflows-core/scripts/address.py",
+    "old": "        field = FIELD.fullmatch(line.rstrip())",
+    "new": "        field = FIELD.fullmatch(line.strip())",
     "fails": "loc_header:"
   },
   {
     "id": "loc_header_comment",
     "group": "locate",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "_FIELD = re.compile(r\"(key|kind)\\s*:\\s*(.*?)(\\s#.*)?\")  # addressing §4: a field, its value, a comment behind it",
-    "new": "_FIELD = re.compile(r\"(key|kind)\\s*:\\s*(.*)()\")",
+    "file": "plugins/workflows-core/scripts/address.py",
+    "old": "FIELD = re.compile(r\"(key|kind|parent)\\s*:\\s*(.*?)(\\s#.*)?\")  # section 4: a field, its value, a comment behind it",
+    "new": "FIELD = re.compile(r\"(key|kind|parent)\\s*:\\s*(.*)()\")",
     "fails": "loc_header:"
   },
   {
     "id": "loc_longer_first",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return next((f for f in found if f[2]), found[0] if found else None)",
-    "new": "    return found[0] if found else None",
+    "old": "    for rel, c in kept[:1] or doubtful[:1]:",
+    "new": "    for rel, c in doubtful[:1] or kept[:1]:",
     "fails": "loc_longer_key: a folder"
   },
   {
@@ -8862,6 +8862,14 @@
     "old": "if not sb.same_folder(w[0], here)]",
     "new": "if not os.path.realpath(w[0]) == os.path.realpath(here)]",
     "fails": "typed_case: the other worktrees"
+  },
+  {
+    "id": "typed_case_folder",
+    "group": "status",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        while not sb.same_folder(at, specs):  # by the folder, not by its text: one typed in another case is the same",
+    "new": "        while at != os.path.realpath(specs):",
+    "fails": "typed_case: a folder below SPECS_PATH lies in it"
   },
   {
     "id": "loc_asked_again",

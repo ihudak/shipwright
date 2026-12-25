@@ -747,7 +747,7 @@ hand-export it fires on is the ordinary way a frame set arrives.
 be a second copy of a path rule, which is how the copies drift.
 
 **A frame set's name is read back from the tree, so a reader holds it to
-`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §2's class before any command is built from it.**
+`workflows-core:addressing` §2's class before any command is built from it.**
 A command that lists a `design/` folder's subdirectories tests each name — as text for a `'`, then
 with that section's program, or inside a program that builds no command from a name — and a set
 named outside the class is one it reads nowhere: it is named by its position, with its remedy, as
@@ -846,7 +846,7 @@ in one directory. A run that finds an index under another name **reads it as §6
 
 **A cell holds a `|` as `\|` and a line break as `<br>`**, in the frame's name and in its description alike; nothing else in either is changed, and a reader undoes the two. A tab bar read as `Overview | Details | History` would otherwise split its row, and a line break would end the table. That is the row's writing, not its text: a description so written is still verbatim, and a row already on file is preserved as it stands.
 
-**`key` is read, never parsed** — `${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §4, the same rule
+**`key` is read, never parsed** — `workflows-core:addressing` §4, the same rule
 every resolver follows. **`written_by` names the command that last wrote the file**, so it changes when
 a second writer rebuilds an index the first one authored; it is a record of authorship, never a claim
 of ownership, and no rule anywhere keys off it.

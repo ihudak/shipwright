@@ -502,6 +502,33 @@ T = {
     "root.left-behind.dir": "<value>/<bookkeeping directory>/, which belongs at <the value the walk found>/<bookkeeping directory>/ | the same path at the specs repository's top level[, which the first run after SPECS_PATH is fixed commits there in the wrong place unless it is moved first]",
     "root.left-behind.close": ". Move them yourself, commit the move, then re-run — the plugin moves nothing.",
 
+    # addressing's lines that address.py prints: §3.1's ADDRESS_FOLDER_NAME, its <where> addr.at's or addr.below's text or the
+    # bare subject; §3.3's ADDRESS_AMBIGUOUS; §1's and §4's stops; the notes on a reading and on an old layout; §2's position.
+    "addr.at": "<subject> — entry <n> of the checkout's listing of <P>'s folders, at depth <d> below SPECS_PATH (<SPECS_PATH>) —",
+    "addr.below": "<subject> — a folder below <P> —",
+    "addr.name": "ADDRESS_FOLDER_NAME: <where> is named outside workflows-core:addressing §2's class of a folder's name (letters, digits and combining marks of any script and . _ @ + -, first a letter, a digit or _, no ..), so this run reads nothing under it and stops. Rename that folder into the class, or move it out of <P>, then re-run.",
+    "addr.unreadable": "ADDRESS_FOLDER_NAME: <where> could not be read, so this run cannot tell what it holds and stops before reading anything under it. Make it readable[, or move it out of <P>], then re-run.",
+    "addr.control": "ADDRESS_FOLDER_NAME: <subject> — its path holds a line feed, another control character or a bidirectional control, or is not UTF-8, so this run prints none of it and stops before reading anything under it. Rename each directory on that path whose name holds such a character or is not UTF-8 — setting SPECS_PATH anew where one is in it — then re-run.",
+    "addr.link": "ADDRESS_FOLDER_NAME: <subject> is reached through a symbolic link: <link>, below SPECS_PATH (<SPECS_PATH>), is one. Git keeps a link and never what it points to, and one somebody committed can point anywhere on this machine, so this run reads and writes nothing through it. Put the file or the folder itself in its place, then re-run — or, where the link is your own, <remedy>.",
+    "addr.link.path": "give this run the path of the folder it points to",
+    "addr.link.search": "give this run the path of the folder it points to, or, where it is not that key's folder any more, give the link another name",
+    "addr.link.root": "set SPECS_PATH to the folder that holds the specifications/ it points to — or, where that folder has another name, rename it to specifications first",
+    "addr.ambiguous": "ADDRESS_AMBIGUOUS: <folder list> each assert the key <KEY>, and a key is one folder's, so this run stops rather than pick one. Correct the key: of the one that is not <KEY>'s — or give this run the path of the one you mean in the key's place, <address list> — then re-run.",
+    "addr.ambiguous.name": "ADDRESS_AMBIGUOUS: <folder list> each bear the name <TOKEN>, so this run stops rather than pick one. Rename one of them — or give this run the path of the one you mean in the name's place, <address list> — then re-run.",
+    "addr.bare": "ADDRESS_AMBIGUOUS: <folder list> <holds | each hold> no document that asserts a key, and <its name reads | their names read> as <KEY>'s and as a longer key's, so this run stops rather than take one for <KEY>'s. In the frontmatter of the document such a folder is read by — prd.md, epic.md, a slice's brd-link.md or a root's brd/brd-inventory.md, or idea.md where it holds no prd.md — write key: <KEY> and the folder's kind, kind: prd, kind: epic or kind: brd, where the folder is <KEY>'s, and its own key and kind where it is not, a folder named by that key alone taking a slug too; then re-run.",
+    "addr.disagrees": "ADDRESS_KEY_DISAGREES: <path> asserts the key <KEY>, and its name does not begin with it, so this run cannot tell which of the two is right and stops. Correct the key: in the folder's document, or rename the folder, then re-run.",
+    "addr.kind": "ADDRESS_KIND: <path> asserts kind: <kind>, and this run takes a folder of kind: <KIND>, so it stops.",
+    "addr.gone": "ADDRESS_FOLDER_GONE: '<TOKEN>' named a folder when this run read it, on <the branch <branch> | a detached HEAD>, and <this checkout now stands on the branch <branch> | HEAD, detached now>, where that folder is not. Nothing was created. Merge the branch it was read on, then re-run; do not create the folder a second time.",
+    "addr.prefix": "'<TOKEN>' names a <prefix>- folder, and this command creates a <its kind>- folder — re-run it with the bare key <key>.",
+    "addr.read.name": "Read '<TOKEN>' as the key <key> — the name of its folder, <path below specifications/>.",
+    "addr.read.prefix": "Read '<TOKEN>' as the key <key> — <prefix>- is a folder kind prefix, not part of a key.",
+    "addr.legacy": "<folder> bears no kind prefix: the layout from before the prefixes, deprecated and still read.",
+    "addr.no-directory": "SPECS_PATH is <value>, which is no directory, so no folder can be looked up in it.",
+    "addr.position": "entry <n> of the <checkout's | default branch's> listing of <P>'s <folders | files>",
+    "addr.remedy": "rename it into workflows-core:addressing §2's class — letters, digits and combining marks of any script and . _ @ + -, first a letter, a digit or _, no .. — or move it out of <P>",
+    "addr.unlisted": "<P>, in this checkout, could not be listed, so which <kind> it holds is not known: it is never read as holding none.",
+    "addr.unlisted.ref": "<P>, on <ref>, could not be listed, so which <kind> it holds there is not known: it is never read as holding none.",
+
     # session-hygiene §7's notice, which end's environment comparison prints (D4).
     "env.changed": "Environment changed: started in <the values the line recorded>, now <the values printed now> — nothing more is committed, handed off or recorded here, and what this run already wrote stays where it is. Re-run in the container the run started in.",
 }
@@ -1055,8 +1082,8 @@ def consent_choices(cls):
 
 
 def source_of(tid):
-    """Which reference holds template <tid>: addressing §3 for root.*, session-hygiene §7 for env.*, else SRG."""
-    if tid.startswith("root."):
+    """Which reference holds template <tid>: addressing for root.* (§3.2) and addr.*, session-hygiene §7 for env.*, else SRG."""
+    if tid.startswith(("root.", "addr.")):
         return "addressing"
     if tid.startswith("env."):
         return "hygiene"

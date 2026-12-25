@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.177.0] — 2026-12-25
+
+**A command finds the folder you name with far less reading.** Until now a run read 150,000 characters of rules, about 60,000 tokens, to find one folder of your specs repository, and carried them to its end. A script finds the folder now, and the run reads about 11,000 characters for it, or 19,000 where it needs a rare rule. For a `/design` that is about $1 to $3 less, worked out from token counts and not measured in a whole run. Update `workflows-core` alone, then restart Claude Code: the commands of every other plugin gain at once, and nothing breaks beside an older one. The address step was run 18 times with Claude Haiku 5.5 on a small made-up repository, each answer right; no whole command was run.
+
+### Added
+
+- **`workflows-core`'s skill `address`, with `scripts/address.py`.** It says which folder a key, a folder's whole name or an `@<path>` names, whether that is a BRD, a PRD or an Epic, and which folder stands above it. It lists the folders under one and makes a new folder's name from a title. It writes nothing and asks nothing.
+
+### Changed
+
+- **Two folders with one key**: the run names both and gives each one's path as you would type it, `@<path>`.
+- **A folder that is there is found, or the run says why not**, where it was *not found* before:
+  - its name, or a path to it, typed with an accent as one letter where the folder holds a letter and an accent, or the other way round;
+  - a folder you have no right to open on the way to the one you name;
+  - a folder whose document is a symbolic link. The run reads nothing through a link, and says so.
+- Where `SPECS_PATH` is not set, or names no directory, a run says that, and no longer that there is no such folder.
+- **A folder named by its whole name or by its path, and gone once the run has changed branches**: the run says on which branch it was and which one you stand on now.
+- A folder's whole name with an underscore behind the key, `ACME-40_ledger`, is read as that folder.
+
+### Fixed
+
+- On a Mac, a handoff takes a folder for the one it is where your `SPECS_PATH` is typed in another case. It stopped with `--folder= lies outside SPECS_PATH`. Tried with a stand-in on Linux, not on a Mac.
+
 ## [1.176.0] — 2026-12-25
 
 **A command that a run gives you to copy now stands on a line of its own.** Until now it stood inside a sentence, with a comma, a bracket or more words behind it, and a comma copied along names another branch or file. Now the sentences come first and say what each command is for (*the command beneath*, *the first command beneath*), and the commands follow, one on each line, in that order. This holds for the lines about your specs repository that all commands share: the notices and the last line of a run, the stops before a run reads a document, the lines after a handoff, and what a run says where it does not find a folder. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, whole commands were not.

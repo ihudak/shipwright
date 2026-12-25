@@ -248,7 +248,7 @@ commits, since a branch name, or a whole key, inside a merge commit's message is
 `(^|[^A-Za-z0-9_-])` and `([^A-Za-z0-9_-]|$)`, every ERE metacharacter in the token
 (`\ . [ ] ( ) { } * + ? ^ $ |`) escaped with a backslash, so the token neither follows nor is
 followed by a letter, a digit, `_` or `-` — the characters a key is made of
-(`references/addressing.md` §1). Unanchored, the scan over-matched: a PRD key `ACME-7` also matched
+(`workflows-core:addressing` §1). Unanchored, the scan over-matched: a PRD key `ACME-7` also matched
 `[ACME-77]` and `[ACME-70-01]`, a `workitem_key` `PROJ-12` matched `PROJ-123`, and every such commit
 reached `diff-summarizer` as this scope's unrecorded work. It is the rule `specs-repo-git.md` §3.5's
 `branch-key` follows — a key the run holds, tested at a boundary, never one read out of the text —
@@ -322,8 +322,8 @@ the PRD's key no longer reaches the Epic keys `/epics` mints by extending it (`<
 it never reached an Epic's `workitem_key`, or an Epic key that does not extend the PRD's.
 
 **This is a search for tokens the run already holds, never an extraction.** Each key is read off
-its folder's carrier (`references/addressing.md` §4) — an Epic's off the `EPIC-` folder the run
-listed under the PRD folder, its name held to `references/addressing.md` §2's class before any
+its folder's carrier (`workflows-core:addressing` §4) — an Epic's off the `EPIC-` folder the run
+listed under the PRD folder, its name held to `workflows-core:addressing` §2's class before any
 command is built from it, and a folder outside it that may be an Epic folder named by its position,
 with its remedy, its record and its key unread (§2 there, *A folder refused by its name*) — and each
 `workitem_key` off the same folder. Nothing parses an

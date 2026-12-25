@@ -15,6 +15,7 @@ import contextlib
 import errno
 import io
 import tempfile
+import unicodedata
 
 SPECS_REPO_GIT = os.path.join(HERE, "..", "references", "specs-repo-git.md")
 ADDRESSING = os.path.join(HERE, "..", "references", "addressing.md")
@@ -364,6 +365,10 @@ def selftest(groups=None):
         got = [as_typed(lambda: _load_module("specs_git_handoff")._worktrees(types.SimpleNamespace(root=at, sb=sb)))
                for at in (w.path, r.path)]
         check([[x[0] for x in g] for g in got] == [[real_path(r.path)], [typed + "-w"]], "typed_case: the other worktrees leave out this one (%r)" % (got,))
+        rel = _load_module("specs_git_handoff")._bc_rel
+        got = as_typed(lambda: [rel(sb, r.path, typed + "/specifications/PRD-ACME-1-x"), rel(sb, typed, r.path + "/specifications/PRD-ACME-1-x"),
+                                rel(sb, r.path, r.path), rel(sb, r.path, w.path + "/specifications/PRD-ACME-1-x"), rel(sb, r.path, "/")])
+        check(got == ["specifications/PRD-ACME-1-x"] * 2 + [None] * 3, "typed_case: a folder below SPECS_PATH lies in it whichever of the two is typed otherwise (%r)" % (got,))
 
     def lines30(changes=None):
         rows = ["line %02d\n" % n for n in range(1, 31)]
@@ -3999,11 +4004,9 @@ def selftest(groups=None):
             "apart.capped", "apart.dirty", "apart.cause", "apart.unread", "parted", "gone", "shallow")]
         missing = [i for i in bc_ids if i not in ph_t]
         check(not missing, "l_bc_ids: every line branch-check prints is a PH_T template (missing %r)" % missing)
-        # l_address_link: addressing.md's resolution program, taken out of the text and run on a tree of links: a search
-        # that finds no folder names the link that stands in its place, never one of a longer key's, a real folder wins,
-        # and a search reached through a link of the user's own answers as before
-        at = addressing.index("def linked(")
-        program = addressing[addressing.rindex("<<'EOF'\n", 0, at) + 8:addressing.index("\nEOF\n", at)]
+        # l_address_link: address.py's search on a tree of links: one that finds no folder names the link that stands in its
+        # place, never one of a longer key's, a real folder wins, and a search reached through a link of the user's own
+        # answers as before
         top = os.path.join(tmp, "address-link")
         tree = os.path.join(top, "specs", "specifications")
         os.makedirs(os.path.join(tree, "PRD-K-2-real"))
@@ -4016,19 +4019,17 @@ def selftest(groups=None):
         os.symlink(os.path.join(top, "nowhere"), os.path.join(tree, "PRD-K-7-gone"))
         os.symlink(os.path.join(top, "specs"), os.path.join(top, "own"))
         for mode, arg, specs, want in (
-                ("key", "K-1", "specs", "link: specifications/PRD-K-1-shop"), ("key", "K-2", "specs", "status: found"),
-                ("key", "K-3", "specs", "status: absent"), ("key", "K-3-01", "specs", "link: specifications/PRD-K-3-01-child"),
-                ("key", "K-4", "specs", "status: absent"), ("key", "K-4-2", "specs", "link: specifications/K-4-2_old"),
-                ("key", "K-5", "specs", "link: specifications/K-5_old"),
-                ("key", "K-6", "specs", "link: specifications/<a name outside the class>"),
-                ("key", "K-7", "specs", "link: specifications/PRD-K-7-gone"), ("key", "K-8", "specs", "status: absent"),
-                ("name", "PRD-K-1-shop", "specs", "link: specifications/PRD-K-1-shop"), ("name", "PRD-K-9-x", "specs", "status: absent"),
-                ("key", "K-2", "own", "status: found"), ("key", "K-8", "own", "status: absent")):
-            r = subprocess.run([sys.executable, "-I", "-X", "utf8", "-", os.path.join(top, specs), mode, arg] + [""] * (mode == "key"),
-                               input=program.encode("utf-8"), capture_output=True, cwd=top)
-            said = r.stdout.decode("utf-8", "replace").splitlines()
-            check(r.returncode == 0 and want in said and ("reason: link" in said) == want.startswith("link:"),
-                  "l_address_link: the search for %s from %s (%r, %r)" % (arg, specs, said, r.stderr[-200:]))
+                ("key", "K-1", "specs", "specifications/PRD-K-1-shop"), ("key", "K-2", "specs", "found"),
+                ("key", "K-3", "specs", "absent"), ("key", "K-3-01", "specs", "specifications/PRD-K-3-01-child"),
+                ("key", "K-4", "specs", "absent"), ("key", "K-4-2", "specs", "specifications/K-4-2_old"),
+                ("key", "K-5", "specs", "specifications/K-5_old"),
+                ("key", "K-6", "specs", "specifications/<a name outside the class>"),
+                ("key", "K-7", "specs", "specifications/PRD-K-7-gone"), ("key", "K-8", "specs", "absent"),
+                ("name", "PRD-K-1-shop", "specs", "specifications/PRD-K-1-shop"), ("name", "PRD-K-9-x", "specs", "absent"),
+                ("key", "K-2", "own", "found"), ("key", "K-8", "own", "absent")):
+            said = (adr.by_key if mode == "key" else adr.by_name)(os.path.join(top, specs), arg)
+            check((said.get("link") if said["status"] == "misnamed" else said["status"]) == want and said.get("reason", "link") == "link",
+                  "l_address_link: the search for %s from %s (%r)" % (arg, specs, said))
         # l_submodules: the one line on a submodule left behind stands in both references, word for word
         one = lines._written(lines.T["pre.submodules"])
         check(one in ph and one in srg,
@@ -25996,13 +25997,7 @@ exec '%s' "$@"
 
         def carriers():
             """One reading of a folder's header (addressing §4) and of a name that may be a longer key's (§5): the script's,
-            on a commit (_loc_find) and in the checkout (_carrier), beside addressing's own resolution program, run as the
-            reference writes it. That text carries the rule since fix/core-texts; beside an older one the program is compared
-            where the two readings agree, and the script held to the rule all the same."""
-            text = open(ADDRESSING, encoding="utf-8").read()
-            m = re.search(r"\npython3 -I -X utf8 - \"\$SPECS_PATH\" key '<KEY>' '<KIND>' <<'EOF'\n(.*?)\nEOF\n", text, re.S)
-            rule = m is not None and 'field = re.fullmatch(r"(key|kind)' in m.group(1)
-            doubt = m is not None and "unsure = []" in m.group(1)
+            on a commit (_loc_find) and in the checkout (_carrier), beside address.py's own answer about the checkout."""
             r = new_repo(tmp, "loc-carriers")
 
             def doc(name, body, eol="\n"):
@@ -26011,30 +26006,30 @@ exec '%s' "$@"
                 with open(full, "wb") as fh:
                     fh.write((body if isinstance(body, bytes) else body.encode()).replace(b"\n", eol.encode()))
             head_ = "---\n%s\n---\n\n# PRD\n"
-            want = {}  # key -> (its folder, its carrier's kind and key, whether an older addressing reads it alike), None where none
-            for n, body, own, alike in (
-                    (1, "kind: prd\nkey: S-1", True, True),
-                    (2, "kind: prd   # the folder's kind\nkey: S-2   # its key", True, False),
-                    (3, "tracker:\n  key: PROJ-12\n  kind: epic\nkind: prd\nkey: S-3", True, True),
-                    (4, "kind: prd\nkey: S-4\ntracker:\n  key: PROJ-12\n  kind: epic", True, False),
-                    (5, "kind: 'prd'  # quoted\nkey: \"S-5\"  # too", True, False),
-                    (6, "kind:\tprd\nkey:\tS-6\t# a tab", True, False),
-                    (8, "kind : prd\nkey : S-8", True, True),
-                    (9, "kind: prd\nkey: S-90\nkey: S-9", True, True),
-                    (10, "kind: prd\nkey: S-10#x", False, True),
-                    (11, "kind: prd\nkey: # none", False, True),
-                    (12, "tracker:\n  key: S-12\n  kind: prd", False, False),
-                    (13, "kind: ard\nkey: S-13", False, True)):
+            want = {}  # key -> (its folder, its carrier's kind), None where none
+            for n, body, own in (
+                    (1, "kind: prd\nkey: S-1", True),
+                    (2, "kind: prd   # the folder's kind\nkey: S-2   # its key", True),
+                    (3, "tracker:\n  key: PROJ-12\n  kind: epic\nkind: prd\nkey: S-3", True),
+                    (4, "kind: prd\nkey: S-4\ntracker:\n  key: PROJ-12\n  kind: epic", True),
+                    (5, "kind: 'prd'  # quoted\nkey: \"S-5\"  # too", True),
+                    (6, "kind:\tprd\nkey:\tS-6\t# a tab", True),
+                    (8, "kind : prd\nkey : S-8", True),
+                    (9, "kind: prd\nkey: S-90\nkey: S-9", True),
+                    (10, "kind: prd\nkey: S-10#x", False),
+                    (11, "kind: prd\nkey: # none", False),
+                    (12, "tracker:\n  key: S-12\n  kind: prd", False),
+                    (13, "kind: ard\nkey: S-13", False)):
                 doc("PRD-S-%d-x/prd.md" % n, head_ % body)
-                want["S-%d" % n] = ("PRD-S-%d-x" % n if own else None, "prd", alike)
+                want["S-%d" % n] = ("PRD-S-%d-x" % n if own else None, "prd")
             doc("PRD-S-7-x/prd.md", head_ % "kind: prd  # crlf\nkey: S-7  # crlf", eol="\r\n")
             doc("PRD-S-14-x/prd.md", b"\xef\xbb\xbf---\nkind: prd\nkey: S-14\nnote: caf\xe9\n---\n")
             doc("PRD-S-15-x/prd.md", "---\nkind: prd\nkey: S-15\n")
             doc("PRD-S-16-x/a.md", head_ % "note:\n  key: S-99\n  kind: prd")
             doc("PRD-S-16-x/prd.md", head_ % "kind: prd\nkey: S-16")
             doc("BRD-S-17-x/brd/brd-inventory.md", head_ % "kind: brd # the root's\nkey: S-17")
-            want.update({"S-7": ("PRD-S-7-x", "prd", False), "S-14": ("PRD-S-14-x", "prd", True), "S-15": (None, None, True),
-                         "S-16": ("PRD-S-16-x", "prd", False), "S-17": ("BRD-S-17-x", "brd", False)})
+            want.update({"S-7": ("PRD-S-7-x", "prd"), "S-14": ("PRD-S-14-x", "prd"), "S-15": (None, None),
+                         "S-16": ("PRD-S-16-x", "prd"), "S-17": ("BRD-S-17-x", "brd")})
             for name in ("S-20-old", "S-21-01-child", "S-22-01-child", "S-22-plan", "S-23-01_x", "S-24-01-c", "S-30-p/S-24-real",
                          "S-26_x", "S-26-2_y"):
                 doc(name + "/idea.md", "an idea\n")
@@ -26048,23 +26043,16 @@ exec '%s' "$@"
             def find(key):
                 return handoff._loc_find(types.SimpleNamespace(host=host, sb=sb, root=r.path, key=key, kind=None, path=None, links=[]), commit)
 
-            def program(key):  # {field: its values}, as the reference's program prints them
-                p = subprocess.run([sys.executable, "-I", "-X", "utf8", "-", r.path, "key", key, ""], input=m.group(1).encode(),
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE) if m else None
-                out = {}
-                for line in p.stdout.decode().splitlines() if p else []:
-                    k, _, v = line.partition(": ")
-                    out.setdefault(k, []).append(v)
-                return out
+            program = lambda key: adr.by_key(r.path, key)
             at = lambda name: None if name is None else "specifications/" + name
             bad, apart = [], []
-            for key, (name, kind, alike) in want.items():
+            for key, (name, kind) in want.items():
                 got, own = find(key), _carrier(os.path.join(r.path, at(name) or "specifications/PRD-%s-x" % key))
                 if (got and got[0]) != at(name) or own != (None if name is None else (kind, key)) or got and not got[2]:
                     bad.append((key, got, own))
                 p = program(key)
-                if (rule or alike) and (p.get("status"), p.get("path"), p.get("kind"), p.get("key")) != (
-                        (["absent"], None, None, None) if name is None else (["found"], [os.path.join(r.path, at(name))], [kind], [key])):
+                if (p["status"], p.get("path"), p.get("kind"), p.get("key")) != (
+                        ("absent", None, None, None) if name is None else ("found", os.path.join(r.path, at(name)), kind, key)):
                     apart.append((key, p))
             say("loc_header: a field of the header's top level is read, without its quotes and the comment behind it, the last of "
                 "one written twice, and never one inside another field", (not bad, repr(bad)))
@@ -26074,12 +26062,12 @@ exec '%s' "$@"
                 if (got and (got[0], got[2])) != (None if name is None else (at(name), sure)):
                     bad.append((key, got))
                 p, full = program(key), name and os.path.join(r.path, at(name))
-                if doubt and (p.get("status"), p.get("path"), p.get("match")) != (
-                        (["absent"], None, None) if name is None else (["found"], [full], None) if sure else (["ambiguous"], None, [full])):
+                if (p["status"], p.get("path"), p.get("matches")) != (
+                        ("absent", None, None) if name is None else ("found", full, None) if sure else ("ambiguous", None, [full])):
                     apart.append((key, p))
             say("loc_longer_key: a folder with no carrier whose name goes on after the key with a number is left out where another "
                 "survives", (not bad, repr(bad)))
-            say("loc_program: addressing's resolution program reads each of those folders as the script does", (m is not None and not apart, repr(apart)))
+            say("loc_program: address.py reads each of those folders in the checkout as locate does on a commit", (not apart, repr(apart)))
             # across refs: a doubtful folder on main, the key's own on a branch
             r, env = lworld("longer")
             elsewhere(r, "longer", {"specifications/ACME-1-01-child/idea.md": "x\n"}, branch="main")

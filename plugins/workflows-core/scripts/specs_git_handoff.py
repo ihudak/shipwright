@@ -1811,7 +1811,13 @@ def _bc_rel(sb, specs, folder):
     """<folder> -- absolute, or relative to SPECS_PATH <specs> -- as a path relative to <specs>, as git there spells it
     (session-branch.py's as_git), or None where it lies outside it."""
     if os.path.isabs(folder):
-        rel = os.path.relpath(os.path.realpath(folder), os.path.realpath(specs)).replace(os.sep, "/")
+        at, below = os.path.realpath(folder), []
+        while not sb.same_folder(at, specs):  # by the folder, not by its text: one typed in another case is the same
+            up, name = os.path.split(at)
+            if up == at:
+                return None
+            at, below = up, [name] + below
+        rel = "/".join(below) or "."
     else:
         rel = posixpath.normpath(folder)
     return None if rel in (".", "..") or rel.startswith(("../", "/")) else sb.as_git(specs, [rel])[0]
@@ -2612,16 +2618,12 @@ def _loc_carrier(ctx, commit, folder):
 
 
 def _loc_find(ctx, commit):
-    """addressing §3's resolve-key filter, steps 1 and 2 and §5's fallback, on the tree of the commit <commit> in place
+    """addressing §3.3's filter, address.py's survivors (host.survivors), on the tree of the commit <commit> in place
     of the working tree: the folder, relative to SPECS_PATH, that survives -- the first in the listing's order where
     several do -- or None. Its directories are those git ls-tree -r -d lists under specifications/ (a :(literal)
-    pathspec), at most three
-    levels below it, passing over §2's reserved names (host.reserved) and hidden ones with everything under them, in
-    the program's order; the candidates, the names holding -<KEY>-, then, only where none survives, §5's unprefixed
-    <KEY>- or <KEY>_ names, the top level first and one level inside only where the top level kept none; a candidate
-    survives where its carrier (_loc_carrier) asserts the key -- and, given a kind, that kind -- or, on §5's fallback
-    alone, where it has none. One with none whose name goes on after the key with a number, ACME-7-01-child for ACME-7, may
-    as well be a longer key's (§5): it is left out wherever another survives, on this commit or on another (_locate). So
+    pathspec), at most three levels below it, passing over §2's reserved names (host.reserved) and hidden ones with
+    everything under them, in address.py's order. A folder the filter calls doubtful, ACME-7-01-child for ACME-7, is left
+    out wherever another survives, on this commit or on another (_locate). So
     the key is compared as a member of the set of keys the carriers assert, never matched against a name. _Unread where the listing or a candidate's carrier cannot be read. Where the call was given a path
     in place of a key (ctx.path), that path as the commit's tree spells it, where it holds a file there; a symbolic link is none,
     and that spelling is kept in ctx.links under its commit.
@@ -2650,25 +2652,10 @@ def _loc_find(ctx, commit):
             continue
         walk.append((rel, comps[-1], len(comps) - 1))
     walk.sort(key=lambda w: [_loc_bytes(c) for c in w[0].split("/")])
-    found, longer = [], re.compile(re.escape(key) + "-[0-9]+([-_]|$)")
-
-    def keep(rel, missing_ok):
-        c = _loc_carrier(ctx, commit, rel)
-        if (c is None and missing_ok) or (c is not None and c[1] == key and (not kind or c[0] == kind)):
-            found.append((rel, rel, not longer.match(rel.rpartition("/")[2])) if c is None else (rel, "%s/%s" % (rel, c[2]), True))
-
-    for rel, name, depth in walk:
-        if "-%s-" % key in name:
-            keep(rel, False)
-    if not found:  # §5: the unprefixed form, the top level first, one level inside only where it kept none
-        legacy = re.compile(re.escape(key) + "[-_]+.")
-        for level in (1, 2):
-            for rel, name, depth in walk:
-                if depth == level and legacy.match(name):
-                    keep(rel, True)
-            if any(f[2] for f in found):
-                break
-    return next((f for f in found if f[2]), found[0] if found else None)
+    kept, doubtful, _ = ctx.host.survivors(walk, key, kind, lambda rel: _loc_carrier(ctx, commit, rel))
+    for rel, c in kept[:1] or doubtful[:1]:
+        return (rel, rel if c is None else "%s/%s" % (rel, c[2]), bool(kept))
+    return None
 
 
 def _loc_rank(ctx, name, where):

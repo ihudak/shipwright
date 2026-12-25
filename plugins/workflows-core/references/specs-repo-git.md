@@ -667,7 +667,7 @@ follows these steps:
 2. A key `K` in the run key set (§3.2) is a **candidate** when `R` is exactly `K`,
    or `R` begins with `K-` or `K_`. **The separator is required.** It is the same
    boundary folder resolution uses (`<KEY>{-|_}<slug>`,
-   `${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §3), and a branch name is
+   `workflows-core:addressing` §3), and a branch name is
    built from the resolved folder's name rather than re-derived
    (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §2.2), so the two agree by
    construction.

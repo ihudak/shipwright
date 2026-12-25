@@ -35,7 +35,7 @@
 
 - [Agents](reference/agents.md) — the sixteen agents this plugin bundles, and which commands dispatch them.
 - [References](reference/references.md) — the reference corpus under `references/`, which the whole plugin family reads.
-- [Skills](reference/references.md#skills) — the ten bundled skills, `agent-file`, `forge`, `model-routing`, `opened-pr`, `origin-url`, `reference`, `sibling-epics`, `specs-git`, `waiting-versions` and `weakness-classes`: what each is for, and whether it is user-invocable.
+- [Skills](reference/references.md#skills) — the 11 bundled skills, `address`, `agent-file`, `forge`, `model-routing`, `opened-pr`, `origin-url`, `reference`, `sibling-epics`, `specs-git`, `waiting-versions` and `weakness-classes`: what each is for, and whether it is user-invocable.
 - [Environment](reference/environment.md) — every environment variable this plugin reads, and what it configures, and the three run flags — `--skip-costs`, `--skip-feedback` and `--enforce-model` — whose defaults three of them set.
 - [Grounding sources](reference/grounding.md) — every source the family's authoring commands ground on — shipped docs, the architecture repository and the team's decision records, mounted code, design frames — what turns each on, its status line and its off switch.
 - [Hooks](reference/hooks.md) — the six hooks this plugin bundles, and why they live here rather than in a pipeline plugin.

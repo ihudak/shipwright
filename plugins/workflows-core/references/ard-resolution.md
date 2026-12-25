@@ -11,8 +11,8 @@ convention live in ONE place.
 
 ## Resolution (most-specific first)
 
-1. Resolve the PRD folder by calling `resolve-address <PRD>` — the entry point
-   `${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §3 defines. It searches every level §3 bounds and
+1. Resolve the PRD folder by calling `resolve-address <PRD>` — `Skill(skill: "workflows-core:address", args: "")` for `resolve-address`, the entry point
+   `workflows-core:addressing` §3 defines. It searches every level §3 bounds and
    carries §5's legacy fallback, so this step states no matching rule of its own: a key-number match
    tolerating a stray `-`/`_` and a human-adjusted slug is exactly what §5 does, and a second copy of
    it here is the drift `addressing.md` §1 warns about. `status: absent` → no ARD exists; return
@@ -45,8 +45,8 @@ convention live in ONE place.
    `addressing.md` §2's listing of a folder's files, a line feed inside a name printed as `?`.
    A name of the second kind is held to `addressing.md` §2's class of a folder's name before any
    command is built from it, `require-on-main`'s and every read below among them: checked as text
-   for a `'`, then handed, as one single-quoted argument, to that section's `python3 -I -X utf8 -c`
-   program, in the class only where it exits 0. One outside it is no candidate and is never read,
+   for a `'`, then handed, as one single-quoted argument, to that section's program (`Skill(skill: "workflows-core:address", args: "")` for `class`),
+   in the class only where it exits 0. One outside it is no candidate and is never read,
    and the run prints, once for each, `ARD: a file of <the folder's key> named outside workflows-core:addressing §2's class is not read — entry <n> of <the default branch's | the checkout's> listing of that folder's files; rename it into that class — letters, digits and combining marks of any script and . _ @ + -, first a letter, a digit or _, no ..`,
    `<n>` its place among the lines that listing prints, counting from 1 — the checkout's where the
    working tree holds it, else the default branch's. A listing that fails — `$SPECS_PATH` no git repository, or no

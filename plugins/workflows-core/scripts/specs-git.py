@@ -4,7 +4,8 @@ workflows-core:phase-handoff, one implementation every command reaches through t
 
 The rules are the references'; this script is their plumbing, and a change to either is a change to
 both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 step 5 push-scope walk,
-§8.1's mode and the git helper exist once. Python standard library only.
+§8.1's mode and the git helper exist once, and address.py for the rules of workflows-core:addressing that a program settles
+(a key, a folder's name, a carrier, resolve-key's filter). Python standard library only.
 
 Every git call goes through session-branch.py's git helper, which makes a read inert (git-read.py): no program the
 repository's configuration names is run by it, and in a partial clone nothing is fetched by it: the fetch a run makes brings
@@ -265,7 +266,6 @@ import sys
 import tempfile
 import time
 import types
-import unicodedata
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
 # the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
@@ -308,6 +308,13 @@ def _load_module(name):
             raise NotRun("%s could not be loaded: %s" % (name, " ".join(str(e).split())))
         _LOADED[name] = module
     return _LOADED[name]
+
+
+try:
+    adr = _load_module("address")
+except NotRun as e:
+    print("specs-git: not run (%s)" % e, file=sys.stderr)
+    sys.exit(2)
 
 
 def _flow():
@@ -1123,52 +1130,12 @@ def env_line(specs):
     return out[:-1] if out.endswith("\n") else out
 
 
-# addressing §2's register of reserved subdirectory names, as a whole-name match; the selftest fails where it
-# differs from that list, or from session-branch.py's EXCLUDED, which holds the same names but dev-workflows.
-RESERVED = re.compile(r"\A(?:brd|grounding|interview|dev-workflows|design|attachments|revisions"
-                      r"|bundle-[0-9]{8}|customer-sent-[0-9]{8}|Doc screenshots)\Z")
-FOLDER_KINDS = {"brd": "BRD", "prd": "PRD", "epic": "EPIC"}
-_FIELD = re.compile(r"(key|kind)\s*:\s*(.*?)(\s#.*)?")  # addressing §4: a field, its value, a comment behind it
-_KEY = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")  # addressing §1's grammar
-
-
-def _in_class(name):
-    """addressing §2's class of a folder's name, on <name>'s bytes read as UTF-8."""
-    try:
-        n = os.fsencode(name).decode("utf-8")
-    except UnicodeError:
-        return False
-    return n != "" and ".." not in n and (n[0] == "_" or n[0].isalnum()) and all(
-        c.isalnum() or c in "._@+-" or unicodedata.category(c).startswith("M") for c in n)
-
-
-def carrier_fields(data):
-    """key: and kind: off a file's bytes <data>, as addressing §3's resolution program reads them (its frontmatter()), for
-    every reader of a folder's carrier here (_carrier, and locate's on a commit): UTF-8, a byte-order mark taken off and
-    errors replaced; the first line, stripped, ---; then each field of the top level (§4), at the start of its line, the
-    quotes and a comment behind it taken off, the last of one written twice, up to the next --- line -- {} where none
-    closes it. An indented key: is a field of the one above it, never the folder's."""
-    lines, fields = data.decode("utf-8-sig", "replace").split("\n"), {}
-    if lines[0].strip() != "---":
-        return {}
-    for line in lines[1:]:
-        if line.strip() == "---":
-            return fields
-        field = _FIELD.fullmatch(line.rstrip())
-        if field:
-            fields[field[1]] = field[2].strip().strip("\"'")
-    return {}
-
-
-def _frontmatter(path):
-    """carrier_fields of the file at <path>, which is read past its first line only where that opens a frontmatter; {}
-    where it cannot be read."""
-    try:
-        with open(path, "rb") as fh:
-            first = fh.readline(4096)
-            return carrier_fields(first + fh.read()) if first.decode("utf-8-sig", "replace").strip() == "---" else {}
-    except OSError:
-        return {}
+# addressing's rules a program settles stand once, in address.py: §1's grammar (KEY_RE, below), §2's kinds, class and reserved
+# names, §4's fields and carrier, §4.1's prefix, and §3.3's filter, which locate runs on a commit's tree.
+RESERVED = adr.RESERVED
+FOLDER_KINDS = adr.KINDS
+_in_class = adr.in_class
+carrier_fields = adr.fields
 
 
 def _names(directory):
@@ -1180,21 +1147,14 @@ def _names(directory):
 
 
 def _carrier(folder):
-    """addressing §4's carrier of <folder>: (kind, key) off the first of its top-level files named in §2's class, in
-    byte-wise order, whose frontmatter holds a key: §1's grammar holds and a kind: of brd, prd or epic, else off
-    brd/brd-inventory.md; None where none. A symbolic link is no such file, as §3's program lists none."""
-    for name in [n for n in _names(folder) if _in_class(n)] + ["brd/brd-inventory.md"]:
-        path = os.path.join(folder, name)
-        fm = _frontmatter(path) if sb.link_on(folder, name) is None and os.path.isfile(path) else {}
-        if _KEY.fullmatch(fm.get("key", "")) and fm.get("kind") in FOLDER_KINDS:
-            return fm["kind"], fm["key"]
-    return None
+    """addressing §4's carrier of <folder>, (kind, key), None where none: a file that cannot be read is passed over here, since
+    what asks for it reports where a folder stands and never says that one is not there."""
+    return adr.carrier(folder, lenient=True)
 
 
 def _prefixed(name, key):
-    """addressing §4.1's prefix test: <name> begins <KIND>-<key>-, <KIND> one of §2's three, <key> the carrier's.
-    The key is the one read off the carrier, so nothing is parsed out of the name."""
-    return any(name.startswith("%s-%s-" % (kind, key)) for kind in FOLDER_KINDS.values())
+    """addressing §4.1's prefix test, by the key read off the carrier."""
+    return adr.prefix_of(name, key) is not None
 
 
 def _git_line(path, *args):
@@ -1210,7 +1170,7 @@ def _strays(specs):
     tree = os.path.realpath(tree) if os.path.isdir(tree) else None
     for name in _names(specs):
         path = os.path.join(specs, name)
-        if not os.path.isdir(path) or RESERVED.match(name):
+        if not os.path.isdir(path) or adr.reserved(name):
             continue
         real = os.path.realpath(path)
         if tree and (real == tree or real.startswith(tree.rstrip(os.sep) + os.sep)):
@@ -1241,10 +1201,10 @@ def _left_behind(lines, specs, walk, two_readings):
     """addressing §3's left-behind line for <specs>: the folders of a nested specifications/, then whichever of
     dev-workflows-feedback/, dev-workflows-cost/ and documentation/<slug>/dev-workflows/ exist; None where none."""
     nested = os.path.join(specs, "specifications")
-    folders = [n for n in _names(nested) if os.path.isdir(os.path.join(nested, n))] if os.path.isdir(nested) else None
+    folders = [lines.shown_path(n) for n in _names(nested) if os.path.isdir(os.path.join(nested, n))] if os.path.isdir(nested) else None
     dirs = [d for d in ("dev-workflows-feedback", "dev-workflows-cost") if os.path.isdir(os.path.join(specs, d))]
     docs = os.path.join(specs, "documentation")
-    dirs += ["documentation/%s/dev-workflows" % slug for slug in _names(docs)
+    dirs += ["documentation/%s/dev-workflows" % lines.shown_path(slug) for slug in _names(docs)
              if os.path.isdir(os.path.join(docs, slug, "dev-workflows"))]
     return lines.left_behind({"<value>": specs, "<the value the walk found>": walk}, folders, dirs, two_readings)
 
@@ -1293,18 +1253,18 @@ def specs_root_check(specs):
         walk_top = _git_line(walk, "--show-toplevel") if walk is not None and _git_line(walk, "--show-prefix") else None
         line = lines.fill("root.one-line", {
             "<value>": specs, lines.placeholder("root.one-line", "<is itself"): choice, "<key>": key,
-            "<subdirectory>": first, "<the value the walk found>": walk,
+            "<subdirectory>": first and lines.shown_path(first), "<the value the walk found>": walk,
             lines.placeholder("root.one-line", "<the value the walk found |"): 0 if walk is not None else 1,
             "<that repository's top level>": walk_top})
     elif form == "stray":
         subdirs += list(strays)
         line = lines.fill("root.stray", {
             "<value>": specs, lines.placeholder("root.stray", "<the top level"): 0 if prefix == "" else 1,
-            "<subdirectory>": subdirs, "<that repository's top level>": top})
+            "<subdirectory>": [lines.shown_path(n) for n in subdirs], "<that repository's top level>": top})
     else:
         in_repo = prefix is not None
         line = lines.fill("root.two-readings", {
-            "<value>": specs, "<subdirectory>": first,
+            "<value>": specs, "<subdirectory>": lines.shown_path(first),
             lines.placeholder("root.two-readings", "<move them"): 0 if in_repo else 1,
             "<the parent of <value>>": os.path.dirname(os.path.realpath(specs)) if in_repo else None,
             lines.placeholder("root.two-readings", "<, and make"): 1 if in_repo else 0,
@@ -1357,9 +1317,7 @@ def gate(specs, notices=True):
     return dict(out, misrooted=misrooted, lines=found)
 
 
-# workflows-core:addressing §1's key grammar, ^[A-Z][A-Z0-9_]*(-\d+)+$, its \d spelt [0-9] (Python's \d takes any
-# Unicode digit) and matched whole with fullmatch, so a trailing newline never passes; the selftest pins it to §1.
-KEY_RE = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")
+KEY_RE = adr.KEY  # workflows-core:addressing §1's grammar, matched whole with fullmatch; the selftest pins it to §1
 SHA_RE = re.compile(r"[0-9a-f]{4,40}")
 # specs-repo-git §4 step 6: a reason after [remote rejected] that begins with one of these is a push a concurrent
 # update or a server fault broke, which failed and is retried; every other reason is a refusal.
@@ -7090,7 +7048,7 @@ def _handoff_host():
                                  session_branch_script=os.path.join(HERE, "session-branch.py"), session=_Session,
                                  session_subject=session_subject, signal_of=_signal_of, today=_today,
                                  carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
-                                 reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
+                                 reserved=adr.reserved, in_class=_in_class, survivors=adr.survivors,
                                  key_re=KEY_RE, carrier_fields=carrier_fields, record_opened=_record_opened, handoff_diff=handoff_diff,
                                  handoff_stage=handoff_stage, handoff_commit=handoff_commit, refuse_links=refuse_links,
                                  forge=lambda: _Forge(_load_module("forge")),

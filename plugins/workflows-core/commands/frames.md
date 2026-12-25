@@ -60,7 +60,7 @@ Usage: `/frames <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=
    A discarded second address is a folder the operator believes was indexed and was not.
 
 1. **The address (mandatory).** Parse the first non-flag token and resolve it with `resolve-address`
-   (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §3) — a key, or `@<path>` to a folder or a file
+   (`Skill(skill: "workflows-core:address", args: "")` for `resolve-address`, `workflows-core:addressing` §3) — a key, or `@<path>` to a folder or a file
    inside one. **Pass no `<KIND>`**: `design/` is reserved at every level, so a BRD folder, a PRD
    folder and an Epic folder are all valid targets and narrowing the resolution would refuse two of
    the three. Absent or malformed → stop:
@@ -161,8 +161,9 @@ aside — as `inputs_read`, as it reads it, for the handoff contract, which take
    **Then list the immediate subdirectories of `<folder>/design/`.** Each one is a frame set. Do not
    recurse: §6.1 fixes one set per *immediate* subdirectory, and a directory nested deeper is part of
    whatever that set holds, not a set of its own. **Each subdirectory's name is held to
-   `${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §2's class before any command is built from it**,
-   checked as text for a `'`, then with that section's program; one outside it is no set this run
+   `workflows-core:addressing` §2's class before any command is built from it**,
+   checked as text for a `'`, then with that section's program — `Skill(skill: "workflows-core:address", args: "")` for `children`, with
+   `--under` the `design/` folder's path, makes the listing and the test in one call; one outside it is no set this run
    indexes, reads or writes into, and is named by its position, with its remedy, in one line, as §2's
    *A folder refused by its name* says, `<P>` the `design/` folder's path. **A subdirectory that is a
    link is no set either** (§6.2 step 1): make the test above on each one in the class, print
@@ -245,7 +246,7 @@ aside — as `inputs_read`, as it reads it, for the handoff contract, which take
 
 5. **Say so where no other command reads these frames, before any is described.** `/product-workflows:prd-ground`
    is the one command that reads a frame set, and it grounds a BRD-route slice and an idea-route PRD
-   folder. Where `${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §4.1 places this folder as a BRD
+   folder. Where `workflows-core:addressing` §4.1 places this folder as a BRD
    container, or as an Epic's, and a set in it holds an image, print
    `No other command reads the frames of <a BRD's own folder | an Epic>: /product-workflows:prd-ground reads those in a slice's design/, or in an idea-route PRD's. This run describes and indexes these all the same.`
    and go on. It comes first because describing the frames is what this run spends on: whoever meant them
