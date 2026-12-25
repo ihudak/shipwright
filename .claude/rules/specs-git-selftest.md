@@ -35,7 +35,7 @@ The selftest of `plugins/workflows-core/scripts/specs-git.py` is `scripts/selfte
 
 A mutant is a one-line edit to a script under `plugins/workflows-core/scripts/` that a check whose failure line starts with the mutant's `fails` must catch: `fails` is at least the check's label up to and including its colon, and may go on into the message as far as tells that check from others with the same label. `scripts/selftests/specs-git-mutants.json` lists them, and `scripts/selftests/mutants.py`'s docstring states the file's shape, the runner's modes (`--only <id>`, `--list`, `--check`), how it runs each mutant on a fresh temporary copy of the tree, every line it prints and its exit codes.
 
-**CI runs only `python3 scripts/selftests/mutants.py --check`**, in the step after the selftest's: it finds a mutant whose `old` text an edit has taken away, and runs none, so it cannot catch a check made to assert less, which only a run shows. A full run takes minutes (*How long it takes*), so CI makes none. Run the mutants concerned, by `--only <id>`, when you change a file a mutant's `file` names, since an edit to its `old` text leaves the mutant `STALE`; when you change a check whose failure line starts with a mutant's `fails`, since a check made to assert less can let its mutant survive; and when you change the mutants file itself.
+**CI runs only `python3 scripts/selftests/mutants.py --check`**, in the step after the selftest's: it finds a mutant whose `old` text an edit has taken away, and runs none, so it cannot catch a check made to assert less, which only a run shows. A full run would take days (*How long it takes*), so nobody makes one. Run the mutants concerned, by `--only <id>`, when you change a file a mutant's `file` names, since an edit to its `old` text leaves the mutant `STALE`; when you change a check whose failure line starts with a mutant's `fails`, since a check made to assert less can let its mutant survive; and when you change the mutants file itself.
 
 **A mutant whose check a file system skips survives there**: `hact_hostile_bytes` is skipped where a name that is not UTF-8 is refused, as on macOS, so run its two mutants on Linux.
 
@@ -47,12 +47,11 @@ Reading a file under `scripts/selftests/` loads the `gates*.md` rules, whose `pa
 
 ## How long it takes
 
-The measured times — on 2026-11-13, the full selftest run 98 s, every mutant 546 s, and each group's — are in the rationale ([why](../../docs/maintainers/rationale.md#specs-git-selftest)); they move with the machine and with every check added, so measure again rather than trust them. The commands below print the full run's time, then one `<group> <seconds> s` line per group, then the mutant run's time:
+On 2026-12-25 the groups took between 5 s and 11 minutes each, four at a time on a busy machine, 87 minutes added up. A mutant costs one run of its group, so all 1,022 of them, one after another, come to about 60 hours: a figure worked out from those times, not a run. The times by group, and those of 2026-11-13, when there were 23 mutants, are in the rationale ([why](../../docs/maintainers/rationale.md#specs-git-selftest)); they move with the machine and with every check added, so measure again rather than trust them. The commands below print the full run's time, then one `<group> <seconds> s` line per group:
 
 ```bash
 time python3 plugins/workflows-core/scripts/specs-git.py --selftest
 (for g in $(python3 plugins/workflows-core/scripts/specs-git.py --selftest --group '?' 2>&1 | sed 's/.*one of: //; s/)$//; s/,//g'); do
   TIMEFORMAT="$g %3R s"; time python3 plugins/workflows-core/scripts/specs-git.py --selftest --group "$g" > /dev/null
 done)
-time python3 scripts/selftests/mutants.py
 ```

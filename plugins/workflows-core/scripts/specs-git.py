@@ -44,7 +44,7 @@ it could not tell was changed, and handoff-diff lists such a path under unread a
   specs-git.py --specs "<value>" handoff prepare --command /<name> [--started <stamp>]
                --class gated-stopping|gated-fallback|advisory|unread --prefix <pfx>
                (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>] [--recorded-branch <b>]
-               [--not-offered=<reason>] [--misrooted-stdin]
+               [--path=<p>]... [--paths-from=<file>]... [--inputs-from=<file>] [--not-offered=<reason>] [--misrooted-stdin]
   specs-git.py --specs "<value>" handoff answer --command /<name> [--started <stamp>] [--label=<the handoff>]
                --option 1|2|3 [--path=<p>]... [--paths-from=<file>]... [--later] [--not-run=<reason>]
   specs-git.py --specs "<value>" handoff act --command /<name> [--started <stamp>] --prefix <pfx>
@@ -121,7 +121,8 @@ commit, the default branch at origin, the local default branch, or another branc
 asked for them, and what this clone lacks is fetched, both capped -- read by resolve-key's filter on
 each ref's tree, and the one line a not-found stop prints; with --create, for a run that creates what is not found, no
 line where everything was read and nothing found. handoff prepare is phase-handoff §4.3's consent step for
-the run whose record --started names: the flag line, else §2.1's probe and the one no-remote line, then the consent
+the run whose record --started names: the flag line, else §2.1's probe and the one no-remote line, the notice on commits of the user's own that the first
+option's branch can carry its last, read with the handoff's paths and inputs as act reads them, then the consent
 array of --class, in an ask it asks no one -- no question about another open run, which act asks before its move --
 and the handoff's entry in the record's handoff_consent under --label; with --not-offered, §4.1's Not offered line
 alone. handoff answer records the option the user picked in that entry. handoff act is phase-handoff
@@ -532,10 +533,20 @@ def handoff_stage(root, declared, hidden=None):
     directory, an absolute path, a glob; unreadable: each record that is not two status bytes and a space, as it
     stands; ignored: {path, rule} for each declared path a rule hides; ignored_error: add -f's first line where it
     refused, none of those then staged; error: update-index's first line where it failed, nothing then staged. NotRun,
-    nothing staged, where a declared path is reached through a symbolic link (refuse_links)."""
+    nothing staged, where a declared path is reached through a symbolic link (refuse_links), and where a merge, a revert, a
+    cherry-pick or a rebase stands unfinished in the checkout (sb.IN_PROGRESS's marks), or a declared path is unmerged."""
     if not declared:
         raise NotRun("usage: handoff-stage needs at least one --path or --paths-from entry")
     refuse_links(root, declared)
+    held = next((shown for shown, full in sb.git_paths(root, *sb.IN_PROGRESS) if os.path.lexists(full)), None)
+    if held:  # the commit would take the user's merge in, or end their revert; an unmerged file alone is in no way of it
+        raise NotRun("a merge, a revert, a cherry-pick or a rebase is not finished in the specs repository, as %s shows, so "
+                     "nothing was staged there: finish it or abort it first" % _flow()[1].shown_path(held))
+    unmerged = {x.split("\t", 1)[1] for x in sb.nul_list(sb.git(root, "ls-files", "-u", "-z"))} & {
+        posixpath.normpath(p) for p in declared}
+    if unmerged:  # staging it would settle the conflict as it stands, its marks in the document
+        raise NotRun("%s holds a conflict that is not settled, so nothing was staged: settle it first"
+                     % _flow()[1].shown_path(min(unmerged)))
     records = sb.status_records(root)
     reported, unreadable = {r.path for r in records if not r.bad}, [r.raw for r in records if r.bad]
     staged = [p for p in declared if p in reported]
@@ -1348,11 +1359,15 @@ def _first_line(r, error=False):
     that opens fatal: or error: where one does, so a pull's or a push's progress lines never stand for its error. Each
     stream, of which only what may be shown is read (sb.streams), is redacted whole (redact_text) before it is split into
     lines: an older git, or a transport helper, can quote origin's URL whole, and a credential a line break splits is
-    stripped only across the break."""
+    stripped only across the break. Each character that keeps the line from being a printable value is written as its \\u
+    escape, as a path's is (specs_git_lines.shown_path): a hook's or a server's words can hold a bidirectional control."""
     found = [line.strip() for stream in sb.streams(r) for line in redact_text(stream).splitlines() if line.strip()]
     if error:
         found = [line for line in found if line.startswith(("fatal:", "error:"))] or found
-    return found[0] if found else "git exited %d" % r.returncode
+    if not found:
+        return "git exited %d" % r.returncode
+    lines = _load_module("specs_git_lines")
+    return "".join("\\u%04x" % ord(c) if lines._unprintable(c) else c for c in found[0])
 
 
 # specs-repo-git §3.2's safe class: the only branch names this script hands a run, whose text writes them into shell
@@ -1396,7 +1411,7 @@ def _free_day(specs, base):
 
 def _refused_elsewhere(specs, branch):
     """specs-repo-git §6's *Where another worktree has the branch*: the worktree the refused rows' remedy resets
-    <branch> in -- the first worktree list --porcelain -z names with refs/heads/<branch> checked out, where the checkout
+    <branch> in -- the first git lists (sb.checked_out_at) with refs/heads/<branch> checked out, where the checkout
     at <specs> is not one of them -- else None, and the remedy switches to <branch> in <specs> itself. git refuses to
     switch to a branch another worktree has checked out, so a switch there would stop the line with no way to finish.
     None too where git cannot list the worktrees or name <specs>' top level."""
@@ -1425,9 +1440,10 @@ def resolve_default(root, fetch, fetched=None, found=None):
     The name is the one origin/HEAD names, where origin/<name> resolves and the name can be one (_may_be_default); else,
     with <fetch>, the one origin names, asked of it (_asked_default), where that can; else main, then master, where
     either is a local or an origin branch. The branch HEAD stands on (None on a detached HEAD, or on a branch outside the
-    class: _head_branch) comes last, and only where there is nobody to ask and nothing else to take: there is no origin, HEAD's
-    branch has no commit, or origin said that it has no branch. Else the name is None: no default branch is known, and
-    none stands in for it, since a document on the branch HEAD stands on would pass every gate, its pull request open.
+    class: _head_branch) comes last, held to the same test (_may_be_default), so never a branch a handoff made, and only where
+    there is nobody to ask and nothing else to take: there is no origin, HEAD's branch has no commit, or origin said that it
+    has no branch. Else the name is None: no default branch is known, and none stands in for it, since a document on the
+    branch HEAD stands on would pass every gate, unmerged.
     <default-ref> is
     origin/<default> where `remote get-url origin` prints a URL -- in full, refs/remotes/origin/<default>, where a tag or
     a local branch bears that very name, since git reads the short one as that --, else refs/heads/<default>. With <fetch>, where that
@@ -1457,7 +1473,8 @@ def resolve_default(root, fetch, fetched=None, found=None):
         if name is None and (sb.rev(root, "refs/heads/" + candidate) or sb.rev(root, "refs/remotes/origin/" + candidate)):
             name = candidate
     if name is None and (remote == "none" or sb.rev(root, "HEAD") is None or said and not said["heads"]):
-        name = _head_branch(root)
+        here = _head_branch(root)
+        name = here if _may_be_default(here) else None
 
     def bring():  # whether origin/<name> is up to date now
         mine, theirs = "refs/heads/" + name, "refs/remotes/origin/" + name
@@ -1481,9 +1498,18 @@ def resolve_default(root, fetch, fetched=None, found=None):
     return {"default": name, "default_ref": ref, "remote": remote, "offline": offline}
 
 
+def default_elsewhere(root):
+    """Whether a local branch stands here that can be the default one (_may_be_default), no session branch: the one a line
+    tells the person to switch to, where HEAD stands on a branch a handoff made and there is no origin to ask. With none, the
+    repository had no commit when that handoff made its first, and its default branch was never made."""
+    return any(_may_be_default(x) and not x.startswith("session/") for x in (
+        ref[len("refs/heads/"):] for ref in sb.text(sb.git(root, "for-each-ref", "--format=%(refname)", "refs/heads/")).split()))
+
+
 def _may_be_default(name):
-    """Whether <name>, which origin/HEAD or origin gives, can be the default branch: in the safe class, and no plugin branch,
-    which a host makes the default where a handoff pushed the first branch it got (hand.no-remote.no-default)."""
+    """Whether <name>, which origin/HEAD or origin gives, or HEAD's, can be the default branch: in the safe class, and no plugin
+    branch, on which a handoff leaves the checkout, and which a host makes the default where a handoff pushed the first branch
+    it got (hand.no-remote.no-default)."""
     return safe_branch(name) and not branch_key(name, [])["plugin_branch"]
 
 
@@ -2806,7 +2832,11 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
             except NotRun:  # a filter's file, which no read tells: the whole list stands
                 pass
         row = "no-default" if left else "nothing"
-        line = lines.fill("row." + row, {"<SPECS_PATH>": lines.sq_path(specs)})
+        form = ".local" if left and d["remote"] == "none" else ""
+        v = {"<SPECS_PATH>": lines.sq_path(specs), "<branch>": branch}
+        if form:
+            v[lines.placeholder("row." + row + form, "<switch")] = 0 if default_elsewhere(specs) else 1
+        line = lines.fill("row." + row + form, v)
         return finish_end(run, row, line, _end_view(lines, keep, view, None, specs, None, False), branch=branch)
 
     # §3.5's end with no start (P5): with no snapshot to tell this run's files from an open run's, where any record of
@@ -4664,10 +4694,15 @@ def _fetch(run):
 
 def _no_default(run, passed, misrooted):
     """specs-repo-git §3.2's *No default branch is known*, the end of the preflight there: pre.default-unknown, once in the
-    run, its reason the third where origin gave a name that cannot be one (<passed>) -- save under misrooted, whose notice
-    says what the run does, and on a detached HEAD, which goes on to G0's block."""
+    run, its reason the third where origin gave a name that cannot be one (<passed>), and its .local form with no origin, where
+    HEAD stands on a branch a handoff made -- save under misrooted, whose notice says what the run does, and on a detached
+    HEAD, which goes on to G0's block."""
     rec, lines, head = run["rec"], run["lines"], _head_branch(run["specs"])
-    if head is not None and not misrooted:
+    if head is not None and not misrooted and rec["remote"] == "none":
+        _once(run, "pre.default-unknown", "pre.default-unknown.local", {
+            "<branch>": head, "<SPECS_PATH>": lines.sq_path(run["specs"]), lines.placeholder(
+                "pre.default-unknown.local", "<Switch"): 0 if default_elsewhere(run["specs"]) else 1})
+    elif head is not None and not misrooted:
         _once(run, "pre.default-unknown", "pre.default-unknown", {
             "<branch>": head, "<SPECS_PATH>": lines.sq_path(run["specs"]), lines.placeholder("pre.default-unknown", "<gave no answer"): (
                 2 if passed else 0 if rec["offline"] else 1)})
@@ -5699,7 +5734,7 @@ ORPHAN_AGE = 3600  # seconds: a held ref whose commit is younger may be one anot
 
 
 def _held_orphans(root):
-    """P31: each refs/workflows/held/ ref that no live worktree's held record lists (worktree list --porcelain -z, each
+    """P31: each refs/workflows/held/ ref that no live worktree's held record lists (sb.worktree_fields, each
     worktree's rev-parse --git-path workflows/held.json). The refs are listed first and the records read after, so a
     ref another worktree writes meanwhile is not among those judged; and a ref is taken only where its commit's
     committer date is over ORPHAN_AGE old, since a worktree writes an entry's ref before its record, and a held commit
@@ -5713,7 +5748,7 @@ def _held_orphans(root):
     if not refs:
         return []
     listed = set()
-    for field in sb.nul_list(sb.git(root, "worktree", "list", "--porcelain", "-z")):
+    for field in sb.worktree_fields(root):
         if not field.startswith("worktree "):
             continue
         where = field[len("worktree "):]
@@ -6753,7 +6788,7 @@ def _handoff_host():
     return types.SimpleNamespace(state=state, lines=lines, prefixes=PREFIXES, safe_branch=safe_branch, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
                                  branch_merged=branch_merged, owner_repo_of=owner_repo_of, gate=gate,
-                                 resolve_default=resolve_default, env_line=env_line, specs_half=_specs_half,
+                                 resolve_default=resolve_default, default_elsewhere=default_elsewhere, env_line=env_line, specs_half=_specs_half,
                                  env_values=_values, redact_text=redact_text, first_line=_first_line,
                                  run_capped=_run_capped, script=SG_SCRIPT, sb=sb,
                                  session_branch_script=os.path.join(HERE, "session-branch.py"), session=_Session,
@@ -6982,12 +7017,12 @@ def handoff_cli(a):
     one printable line of at most 200 characters; for prepare and act, a --prefix outside specs-repo-git §2.2's eleven,
     a --folder= not given exactly once beside no --keyless, or empty, holding a NUL, or lying outside SPECS_PATH where
     it is set, a --keyless with a --folder= or with any --prefix but kb, and a --recorded-branch outside specs-repo-git
-    §3.2's safe class or the eleven prefixes -- prepare reading none of them, so a call built wrong fails at the consent
+    §3.2's safe class or the eleven prefixes, so a call built wrong fails at the consent
     step, before the user is asked; for prepare, a --not-offered reason that is not one printable line, and a --later
     or --ended, which its parser refuses (prepare asks nothing about another open run and defers nothing; answer takes
     --later); for act, a --recorded-branch without --effect-started (phase-handoff §2.2 tests the branch an earlier
     session recorded only where the caller found the effect guarding the handoff started), no declared path (--path= or
-    a --paths-from entry), a --message-file that names no file, and a --paths-from or --inputs-from file that cannot be read -- the
+    a --paths-from entry), a --message-file that names no file; for both, a --paths-from or --inputs-from file that cannot be read -- the
     call built wrong, made again once the file is written, never a by-hand handoff beside a recorded answer 1; for
     answer, no declared path (--path= or a --paths-from entry, the handoff's deliverable paths, which its Declined by
     the user line -- or end's, for a decline it recorded under --later and no call recorded again -- and end's line
@@ -7040,6 +7075,12 @@ def handoff_cli(a):
         if a.handoff_cmd == "prepare" and a.not_offered is not None and not _one_line(a.not_offered):
             raise NotRun("usage: --not-offered takes one printable line of at most 200 characters, no space at either "
                          "end")
+        try:  # a file the call names that cannot be read is the call built wrong, never a by-hand handoff
+            declared = _declared(a.path, a.paths_from)
+            inputs = _declared([], [a.inputs_from]) if a.inputs_from else []
+        except NotRun as e:
+            raise NotRun("usage: handoff %s: a --paths-from or --inputs-from file cannot be read (%s); write it "
+                         "again and make the call again" % (a.handoff_cmd, str(e).rsplit(": ", 1)[-1]))
         if a.handoff_cmd == "act":
             if a.recorded_branch is not None and not a.effect_started:
                 raise NotRun("usage: --recorded-branch goes with --effect-started: the branch an earlier session "
@@ -7051,12 +7092,6 @@ def handoff_cli(a):
             if a.body_file is not None and not os.path.isfile(a.body_file):
                 raise NotRun("usage: --body-file names no file: handoff act takes the file the run wrote the merge "
                              "request's body into (workflows-core:phase-handoff §2.6.2)")
-            try:  # a file the call names that cannot be read is the call built wrong, never a by-hand handoff
-                declared = _declared(a.path, a.paths_from)
-                inputs = _declared([], [a.inputs_from]) if a.inputs_from else []
-            except NotRun as e:
-                raise NotRun("usage: handoff act: a --paths-from or --inputs-from file cannot be read (%s); write it "
-                             "again and make the call again" % str(e).rsplit(": ", 1)[-1])
             if not declared:
                 raise NotRun("usage: handoff act needs at least one declared path, --path=<path> or a --paths-from "
                              "entry (workflows-core:phase-handoff §2.9)")
@@ -7116,7 +7151,7 @@ def handoff_cli(a):
                                    a.label, a.recorded_branch, a.effect_started, declared, inputs, given, notice,
                                    a.ended)
     return handoff.handoff_prepare(_handoff_host(), a.specs, a.command, a.started, a.cls, a.prefix, folder, a.keyless,
-                                   a.label, a.not_offered, notice, a.recorded_branch)
+                                   a.label, a.not_offered, notice, a.recorded_branch, declared, inputs)
 
 
 def tail_cli(a):
@@ -7291,6 +7326,9 @@ def main():
     q.add_argument("--keyless", choices=("harvest", "promote"))
     q.add_argument("--label")
     q.add_argument("--recorded-branch")
+    q.add_argument("--path", action="append", default=[])
+    q.add_argument("--paths-from", action="append", default=[])
+    q.add_argument("--inputs-from")
     q.add_argument("--not-offered")
     q.add_argument("--misrooted-stdin", action="store_true")
     q = hsub.add_parser("answer")

@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.66.7] — 2026-12-25
+
+With `workflows-core` 1.160.0; nothing breaks where one side lags. Not run live.
+
+### Fixed
+
+- On a read-only mount of a specs repository with no `origin`, `main` or `master`, a branch a handoff made is not read as the default one. The run says so and asks you to switch to your default branch where the repository can be written (`backlog-run.md` §8). Beside an `origin` whose own default branch is one a handoff made, the line says to give `origin` another first.
+
 ## [1.66.6] — 2026-12-25
 
 **Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about, and the second line here needs it. Not run live.

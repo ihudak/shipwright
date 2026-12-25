@@ -2779,8 +2779,8 @@
     "id": "hact_hact_paths_unreadable_usage",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            except NotRun as e:",
-    "new": "            except ZeroDivisionError as e:",
+    "old": "            raise NotRun(\"usage: handoff %s: a --paths-from or --inputs-from file cannot be read (%s); write it \"",
+    "new": "            raise NotRun(\"handoff %s: a --paths-from or --inputs-from file cannot be read (%s); write it \"",
     "fails": "hact_paths_unreadable_usage:"
   },
   {
@@ -3427,8 +3427,8 @@
     "id": "hact_hact_inputs_unreadable_usage",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "                inputs = _declared([], [a.inputs_from]) if a.inputs_from else []",
-    "new": "                inputs = []",
+    "old": "            inputs = _declared([], [a.inputs_from]) if a.inputs_from else []",
+    "new": "            inputs = []",
     "fails": "hact_inputs_unreadable_usage:"
   },
   {
@@ -3571,8 +3571,8 @@
     "id": "hact_hact_hostile_bytes_beneath",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    out = [\"  \" + lines.shown_path(p) for p in paths[:8]]",
-    "new": "    out = [\"  \" + p for p in paths[:8]]",
+    "old": "        out += [\"  \" + lines.fill(form, {\"<path>\": p}) for p in listed[:8]]",
+    "new": "        out += [\"  \" + p for p in listed[:8]]",
     "fails": "hact_hostile_paths: a declared path holding a byte that is not UTF-8"
   },
   {
@@ -7934,6 +7934,246 @@
     "old": "                            for v in {files[p], *(blob(root, c, p) for c in commits)} - {at_head[p]}))",
     "new": "                            for v in {files[p]}))",
     "fails": "ah_tasks: nor is"
+  },
+  {
+    "id": "ha_own_at_head",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if ctx.own == []:",
+    "new": "        if True:",
+    "fails": "hact_own_left_out:"
+  },
+  {
+    "id": "ha_own_unread",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                    ctx.own_read = None, \"%s names no commit here\" % (ctx.ref or \"the default branch\")",
+    "new": "                    ctx.own_read = [], None",
+    "fails": "hact_own_unread:"
+  },
+  {
+    "id": "ha_own_session",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return [c for c in commits if not files.get(c) or not all(sb.classify(f) for f in files[c])]",
+    "new": "    return list(commits)",
+    "fails": "hact_own_session:"
+  },
+  {
+    "id": "ha_own_named",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        v[\"<commits>\"] = _first_commits(ctx, ctx.own)",
+    "new": "        v[\"<commits>\"] = None",
+    "fails": "hact_own_named:"
+  },
+  {
+    "id": "hp_held_quiet",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            return None if theirs == [] else lines.fill(\"hand.held.notice\", {",
+    "new": "            return lines.fill(\"hand.held.notice\", {",
+    "fails": "hprep_own_quiet: reuse"
+  },
+  {
+    "id": "hp_held",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if own == [] and (there is None or there[1] == ([], None)):",
+    "new": "        if own == []:",
+    "fails": "hprep_held: alone"
+  },
+  {
+    "id": "hp_own_beside",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                    ctx.own_read = own, None, len(ahead) - len(own)",
+    "new": "                    ctx.own_read = own, None, 0",
+    "fails": "hprep_own_beside:"
+  },
+  {
+    "id": "hp_own_shallow",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                        ctx.own_read = None, \"this clone is shallow and holds no commit the two share\", 0",
+    "new": "                        pass",
+    "fails": "hprep_own_unread: in a shallow clone"
+  },
+  {
+    "id": "hp_own_log",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        ctx.root, \"log\", \"-1\", \"--no-color\", \"--no-show-signature\", \"--format=%h %s\", c)))) for c in commits))",
+    "new": "        ctx.root, \"log\", \"-1\", \"--oneline\", c)))) for c in commits))",
+    "fails": "hprep_own_beside:"
+  },
+  {
+    "id": "ha_held",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    held, unread = _ha_held(ctx, name, remote) if how == \"reuse\" else ([], None)  # before this run commits there",
+    "new": "    held, unread = [], None",
+    "fails": "hact_held: a branch"
+  },
+  {
+    "id": "ha_held_asked",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if remote == \"origin\" and theirs and held != lacked(ctx.ref):",
+    "new": "            if False:",
+    "fails": "hact_held: a branch deleted on origin"
+  },
+  {
+    "id": "hp_own_plugin",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    own, why, session = _ha_own(ctx) if mine else (*_ha_held(ctx, head, \"none\" if remote == \"none\" else \"unreachable\"), 0)",
+    "new": "    own, why, session = _ha_own(ctx) if mine else ([], None, 0)",
+    "fails": "hprep_own_plugin:"
+  },
+  {
+    "id": "handoff_unmerged",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if unmerged:  # staging it would settle the conflict as it stands, its marks in the document",
+    "new": "    if False:",
+    "fails": "hact_in_progress: a conflict in a declared path"
+  },
+  {
+    "id": "default_elsewhere",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return any(_may_be_default(x) and not x.startswith(\"session/\") for x in (",
+    "new": "    return any(True for x in (",
+    "fails": "t_default_none: the start's"
+  },
+  {
+    "id": "hp_own_carried",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        _at, stacked, orphan = _ha_cut_at(ctx, head) if ctx.declared else (None, {\"why\": why} if own is None else None, False)",
+    "new": "        _at, stacked, orphan = (None, {\"why\": why} if own is None else None, False)",
+    "fails": "hprep_own_carried:"
+  },
+  {
+    "id": "hp_own_unread",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "             lines.placeholder(\"hand.own\", \"<Your\"): 1 if own is None else 0,",
+    "new": "             lines.placeholder(\"hand.own\", \"<Your\"): 0 if own else 0,",
+    "fails": "hprep_own_unread:"
+  },
+  {
+    "id": "wt_no_z",
+    "group": "land",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if r.returncode == 129:",
+    "new": "    if r.returncode == 130:",
+    "fails": "l_no_z:"
+  },
+  {
+    "id": "wt_no_z_any",
+    "group": "land",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    if r.returncode == 129:",
+    "new": "    if r.returncode != 0:",
+    "fails": "l_no_z: another failure"
+  },
+  {
+    "id": "default_handoff_branch",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        name = here if _may_be_default(here) else None",
+    "new": "        name = here",
+    "fails": "e_resolve_default: no remote, HEAD on a branch a handoff made"
+  },
+  {
+    "id": "default_local_line",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if head is not None and not misrooted and rec[\"remote\"] == \"none\":",
+    "new": "    if head is not None and not misrooted and rec[\"remote\"] == \"\":",
+    "fails": "t_default_local: the start's"
+  },
+  {
+    "id": "ha_in_progress",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if held:  # the commit would take the user's merge in, or end their revert; an unmerged file alone is in no way of it",
+    "new": "    if False:",
+    "fails": "hact_in_progress: a revert"
+  },
+  {
+    "id": "ha_hook_paths",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        hooked += [p for p in commit[\"hook_paths\"] if p not in st[\"staged\"]]",
+    "new": "        hooked += []",
+    "fails": "hact_hook_adds:"
+  },
+  {
+    "id": "ha_push_apart",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            ctx.push_apart = bool(theirs) and not sb.is_ancestor(ctx.root, theirs, \"refs/heads/\" + branch)",
+    "new": "            ctx.push_apart = False",
+    "fails": "hact_push_rejected: origin holds"
+  },
+  {
+    "id": "ha_push_not_apart",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            ctx.push_apart = bool(theirs) and not sb.is_ancestor(ctx.root, theirs, \"refs/heads/\" + branch)",
+    "new": "            ctx.push_apart = True",
+    "fails": "hact_push_hook:"
+  },
+  {
+    "id": "ha_switch_held",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    held = None if listed or copies else _held(ctx, branch)",
+    "new": "    held = None",
+    "fails": "hact_switch_refused_held:"
+  },
+  {
+    "id": "ha_switch_locked",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        0 if listed or copies else 3 if held is None else 1 if held[0] == \"held\" else 2)",
+    "new": "        0 if listed or copies or held is None else 1 if held[0] == \"held\" else 2)",
+    "fails": "hact_switch_refused_locked:"
+  },
+  {
+    "id": "handoff_commit_pathspec",
+    "group": "handoff",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    r = sb.git(root, \"commit\", \"-q\", \"-F\", message_file, \"--\", *_literal(listed), check=False)",
+    "new": "    r = sb.git(root, \"commit\", \"-q\", \"-F\", message_file, check=False)",
+    "fails": "handoff-commit:"
+  },
+  {
+    "id": "ha_consent_answer",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not isinstance(entry, dict) or entry.get(\"answer\") != 1:",
+    "new": "    if not isinstance(entry, dict):",
+    "fails": "hact_needs_consent:"
+  },
+  {
+    "id": "first_line_escaped",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return \"\".join(\"\\\\u%04x\" % ord(c) if lines._unprintable(c) else c for c in found[0])",
+    "new": "    return found[0]",
+    "fails": "hact_commit_failed: a control"
+  },
+  {
+    "id": "gate_repaired_once",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if (ctx.no_repair or path in (rec.get(\"gate_repaired\") or [])  # once per gated path (§3.3's *Row C's repair*)",
+    "new": "    if (ctx.no_repair  # once per gated path (§3.3's *Row C's repair*)",
+    "fails": "rr_repair_twice_same_path:"
   },
   {
     "id": "leak_there_repeats",

@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.84.4] — 2026-12-25
+
+With `workflows-core` 1.160.0; nothing breaks where one side lags. Not run live.
+
+### Fixed
+
+- `/ready` takes no branch a handoff made for the default one, in a repository with no `origin` and no `main` or `master`: it warns and asks, as on another branch.
+
 ## [4.84.3] — 2026-12-25
 
 **Part of a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about. Not run live.

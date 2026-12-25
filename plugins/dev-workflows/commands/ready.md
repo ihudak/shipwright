@@ -192,7 +192,7 @@ step skips on it.
    **A branch this run switched to.** On a resumed walk (step 1b) where fact `branch_check_switched` names the branch HEAD stands on, an earlier session's `branch-check` moved the checkout there on the operator's *Switch*, after this step had passed on a clean default branch, and the preflight kept it there: HEAD not being `<default>` is the run's own choice, never a reason to warn. Test the tree's dirtiness alone, as above, the two exceptions included.
 
    Then:
-   - Not on `<default>` — save on that branch — or the preflight resolved none, as on a detached HEAD in a repository that names no default branch, or where neither the clone nor its `origin` names one, or the tree is dirty → warn (such a checkout may show
+   - Not on `<default>` — save on that branch — or the preflight resolved none, as on a detached HEAD in a repository that names no default branch, or where neither the clone nor its `origin` names one, or, with no `origin`, on a branch a handoff made, or the tree is dirty → warn (such a checkout may show
      unmerged, in-flight artifacts as if they were the handed-off truth), naming each path that made
      it dirty, and ask:
      `choices: ["I've switched to a clean <default> — re-check", "Proceed anyway on the current checkout (read-only; noted in the report)", "Cancel"]`

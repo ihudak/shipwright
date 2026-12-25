@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.160.0] — 2026-12-25
+
+**A handoff asks before its branch carries commits of your own, and says which.** Update the plugin, then restart Claude Code. With `dev-workflows` 4.84.4 and `docs-workflows` 1.66.7; nothing breaks where one side lags. None of it has been run live.
+
+### Changed
+
+- **The branch a handoff cuts leaves out commits of your own that `origin`'s default branch does not have**: those of your local default branch, and those of a branch you made yourself. It is cut from `origin`'s default branch where none of those commits changed a file the run builds on. Where one did, or where git refuses that cut for a file you have changed here, it is cut from your branch, as before, and its pull request carries them. The question you answer before the handoff names the commits first and says which of the two it will be, so you can still say no. The handoff's line names them again. Session files that the plugin committed there itself are not counted, and stay behind with your commits; the question says how many.
+- **Where a handoff goes on from its own open branch, the question names the commits that branch holds and `origin` lacks**, and so does the line after the push. They can be a document an earlier handoff could not push, or a commit you made there. Where the new branch is cut from another phase's, the question names such commits of that one too.
+- The notice on a branch this plugin did not create says that a handoff moves the run to a branch of its own, where the session files then go.
+
+### Fixed
+
+- **In a repository with no `origin`, the branch your checkout stands on counts as the default one only where no handoff made it.** That matters where the default branch is neither `main` nor `master`: the start and each gate then say to switch to your default branch and run again. A document on such a branch passes no gate there until it is merged. Where the repository has no other branch, since a handoff made its first commit, they give the command that makes `main`. The same holds beside an `origin` that has no branch yet; there, the lines also say how to put your default branch on `origin`.
+- **With a git from 2.23 up to 2.35, session files that belong on the default branch are committed there** when your checkout has to stay on another branch. That git does not know one switch the listing of worktrees used, and the run stopped each time.
+- **A handoff stages nothing while a merge, a revert, a cherry-pick or a rebase of yours is not finished**, or while the document itself holds a conflict. It says so, and yours can still be finished or aborted.
+- **Where git will not switch to the handoff's branch, the line says what helps.** It named the branch's pull request to merge or close in every case. That now stands only where a file is in the way. Where another worktree has the branch, the line names the worktree, and otherwise it says to put right what stopped the switch.
+- **A push that is refused because `origin`'s branch has moved on names the merge that has to come first**, and the look at ignored files that belongs before it.
+- **Files that a commit hook of your repository adds to the handoff's commit are listed under the handoff's line**, marked as the hook's.
+- A line of git, of a hook or of a server is shown with characters that turn text round written out as codes.
+
 ## [1.159.1] — 2026-12-25
 
 On its own; nothing breaks where one side lags.

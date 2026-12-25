@@ -796,6 +796,13 @@ Not run. The selftest covers the scripts; what it cannot show is a session that 
 - **LOCAL-COMMITS — the command that drops local commits.** Setup: a specs repository whose default branch takes no push, your session branch there already. Commit an entry of `follow-ups.md` on your local default branch by hand, leave some other file uncommitted, and run any command. Expect the entry in the checkout throughout, and an end that names the commit and `drop-ahead`. Before you run that line, commit another session file by hand: expect it to refuse, naming the file. End one more run, then run the line: expect the commits gone from the default branch, and both entries on `session/<identity>` and in the checkout.
 - **LINKED-SESSION — a session file that is a link.** Put a link in the place of a unit's `_design-session.md` and run `/dev-workflows:design <KEY>`: expect a stop that names the link, and, in the transcript, no read of the file it leads to. Put another into the unit's `dev-workflows/cost/` and run `/dev-workflows:ready <KEY>`: expect it under *Assumptions & limitations*, and no read of it by the reviewer.
 
+## A handoff beside commits of your own — `workflows-core` 1.160.0
+
+Not run. The selftest covers the scripts; what it cannot show is whether a person reads the line above the choice and knows what to pick.
+
+- **OWN-COMMITS — the line above the handoff's choice.** Setup: a throwaway specs repository on GitHub. Commit a note of your own on `main` and do not push it. Run `/product-workflows:create-prd` on a new PRD. Expect one line above the handoff's question that names your commit and says that the branch leaves it out. Pick the first option. Expect the pull request to hold the PRD alone, and your commit to stand on your local `main` as before. Then change that same PRD in a commit on `main`, do not push it, and run `/product-workflows:update-prd`: expect the line to say that the pull request carries the commit, and why.
+- **OWN-BRANCH — the same from a branch of your own.** Expect the notice at the start to say that a handoff moves the run to a branch of its own, and the session files on that branch at the end.
+
 ## A document that is a symbolic link — `workflows-core` 1.157.0, `dev-workflows` 4.84.1
 
 Not run. The selftest covers the script's side; what it cannot show is a session that meets the stop.
