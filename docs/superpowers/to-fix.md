@@ -288,12 +288,6 @@ Found while the first wave's findings on the BRD route, the architecture command
   - The install rules for pnpm, yarn, Composer, pipenv, Poetry, Maven, Gradle, .NET, Go and Cargo rest on documentation; none of these tools was run (`references/install-time-code.md`).
   - A test run that writes a file under a new name every time still puts that file in the unit's commit (`/vuln` and `/upgrade`).
 
-## From the full review of 2026-12-24, the rebuilt effort proposals — any machine
-
-Found by the last read of `/prd-proposal` and `/brd-proposal` before their release (P10), and left there.
-
-- **PROPOSAL-REJECTED-DEFECT — a defect candidate a person rejected is put to them again on every re-run.** Owner: `product-workflows`, `commands/prd-proposal.md` Phase 4 step 3, `commands/brd-proposal.md` Phase 6 step 3, `references/proposal-format.md` §7. The rejection stands in the final report alone, so a later run has nothing to take it from. It is not kept in the document, as a ruling on shared work is, because the customer reads that, and the one answer *Reject* does not say which of three things it means: repaired already, not the vendor's to repair, or no defect at all. **What would fix it:** the maintainer decides what the customer is told of each; *Reject* becomes one option for each; the document says it in section 5, under the packages, with the finding's words; and a re-run takes it over while the finding reads as it did, `--redo` asking again. Minor.
-
 ## From the full review of 2026-12-24, departures from an architecture rule — any machine
 
 Found while the findings that waited for questions 14, 18 and 19 were fixed (`product-workflows` 3.112.0, `dev-workflows` 4.80.0, `workflows-core` 1.145.0), and left there, save where an entry names another release. Read from the texts unless an entry says otherwise.

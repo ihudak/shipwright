@@ -767,7 +767,9 @@ what can be built, tested and accepted independently.
 3. **The defect sweep.** §7 fixes the three sources, what each one admits, and which of them need
    operator confirmation; sweep and union all three, each from its landed copy, reading that policy
    there rather than from here.
-   **This phase's own job is the confirming**: take each candidate from a source §7 marks as needing
+   **What the anchor's section 5 lists as looked at comes first**: take over the line of each candidate
+   that still reads as it did, as §7 says, and print it, saying that `--redo` asks about it again.
+   **This phase's own job is the confirming**: take each other candidate from a source §7 marks as needing
    it one at a time, quoting the finding's own text and its `file:line` so the operator rules on the
    record rather than on a summary of it. A candidate whose outcome is `unprovable` is shown with that mark. **Quote any conflict beside it, in the same question**:
    before asking, read the candidate against the landed `prd.md`'s `## Scope` **Out of scope** list and every
@@ -775,15 +777,21 @@ what can be built, tested and accepted independently.
    out of scope or reverses what a decision settled, quote that line or record by its id — a
    confirmation taken without it prices a repair the customer's own scope or a signed decision has
    already excluded, and the operator learns so only when the reviewer or the customer does.
-   `choices: ["Confirm — an unrepaired code defect this engagement would repair", "Reject — already repaired, or not the vendor's to repair"]`
-   A confirmed defect is identical downstream whichever source produced it.
+   The question's own text says what *Reject* leaves behind: one line in the proposal, which the customer
+   reads, saying that this was looked at and no work of its own is priced for it, and not why; and that a
+   later run does not ask again while the finding reads as it does now. Where a copy that is not the
+   anchor (§2) holds that line, it says so, with the date of that copy.
+   `choices: ["Confirm — an unrepaired code defect this engagement would repair", "Reject — already repaired, not the vendor's to repair, or no defect"]`
+   A confirmed defect is identical downstream whichever source produced it. Phase 7 writes the line of
+   each one rejected, and of each taken over, in §7's form.
 4. **The defect-remediation package.** Where the sweep confirmed anything, its repair is its own
    `[WP#n]`, created automatically, and it **never renders in §4's section 18** — the scope-lever and
    priced-options table (§7). Where it cannot fit the delivery window, that is disclosed in §4's
    section 11 as a schedule fact, not tendered as an option.
 
-Report the `[WP#n]` set, each with its seam, and name every defect candidate the operator rejected —
-a rejection is a decision, and a reader of the final report is entitled to see which ones were taken.
+Report the `[WP#n]` set, each with its seam, and name every defect candidate the operator rejected, those
+taken over from the anchor apart — a rejection is a decision, and a reader of the final report is
+entitled to see which ones were taken.
 
 ---
 
@@ -843,8 +851,8 @@ customer and not yet answered cannot vanish between the review package and the p
    `choices: ["Declare the gate only — a re-estimate promise", "Add the no-implementation-hours-before-the-gate commitment"]`
 6. **Apply §8's stability rule** on a revision: a figure nothing feeds a change into is the anchor's, and
    §12's changelog names the cause of each that moved, one the operator corrects in step 7, or takes a
-   correction back from, having that as its cause. **`--redo` frees every figure the run works out and
-   nothing else**: the ids, the archive, the changelog and what the operator set (step 7) stand, and each
+   correction back from, having that as its cause. **`--redo` frees every figure the run works out, and
+   the defect candidates an earlier run rejected, which Phase 4 asks about again, and nothing else**: the ids, the archive, the changelog and what the operator set (step 7) stand, and each
    figure that moved for no other cause is listed as
    `worked out again by <the vendor>, which held the earlier figure to be wrong`. Say in the report that
    it was given.
@@ -1418,7 +1426,7 @@ which QA sizing basis was used (authored test-case count, or a stated ratio);
 every package whose hours the operator set, in this run or an earlier one, from what to what and why, or that the hours were used as shown;
 that `figures` found nothing in disagreement on its last run, and each figure the run put right on an
 earlier one; every defect candidate
-confirmed and every one rejected, by source; whether a naive baseline was computed (it always is) and
+confirmed and every one rejected, by source, those taken over from the prior revision apart; whether a naive baseline was computed (it always is) and
 what it came to; every live requirement section 20 names as not priced, with its reason, and each the operator had priced, with its hours and package; **whether a rationale brief was rendered and, when it was not, which of the two
 reasons applied** — the tier, or `--no-brief` — and, where a prior brief is left standing beside a
 newly written proposal, that it describes an earlier proposal and not this one; whether this run was
