@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.83.3] — 2026-12-25
+
+**A security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what the release is about and how to look in a repository for the names it concerns. None of it has been run live.
+
+### Security
+
+- **SECURITY: the names a repository gives its packages, projects, schemes and scripts stand in single quotes** in the commands that run its tests, and in those that run what a new dependency needs at install time. A shell could run a command such a name held. **Exposed:** whoever ran one of these on a repository, or on a branch, somebody else can commit to: `/implement`, `/fix`, `/upgrade` and `/vuln`, whose test commands showed the names bare since 4.1.0 (18 September 2026), and `/implement`, `/upgrade` and `/vuln`, whose install-time commands did since 4.14.0 (5 October 2026). **What to do now:** update, and look at the names in the manifests of a repository you do not trust: the workspaces and scripts of a `package.json`, the members of a `Cargo.toml`, the schemes of an Xcode project.
+- **SECURITY: the path of a clone stands so too**, in the lines a run makes and in those a stop prints for you to paste. **Exposed:** whoever has a repository in a folder of such a name, and ran `/vuln` on it since 3.10.0 (31 August 2026), `/implement` or `/upgrade` since 4.7.0, `/conformance` since 4.24.0, `/design` since 4.31.0, `/ready` since 4.58.0 or `/fix` since 4.73.0. A clone does not get such a name by itself. **What to do now:** if you have such a folder, read what its name holds: it can have run with your rights.
+- Every other path in this plugin's commands is written the same way, a document's in the specs repository among them. Those names were checked before.
+
+### Fixed
+
+- The reviewer of a design, and `/design`'s interface step, where they search a branch without checking it out, find the files at the top of a folder. They passed them over.
+
+## [4.83.2] — 2026-12-25
+
+Known defects, batch K9, with `workflows-core` 1.155.0; nothing breaks where one side lags. Not run live.
+
+### Fixed
+
+- `/conformance`: the free name its stop gives for a rescue branch is one `origin` does not hold either, as this clone last saw it.
+
 ## [4.83.1] — 2026-12-25
 
 **A security release: update all five plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.154.0 says in its changelog what the release is about and how to look for links in a repository. None of it has been run live.

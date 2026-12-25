@@ -94,7 +94,7 @@ that holds:
      place of `--remotes=origin`: a handoff follows the stamp, and the commands a stop prints to rename
      an old file commit it there, so `require-on-main` names that branch and its pull request. Not
      where a copy of the document has carried a record before, since a later one without it is a
-     rewrite that stopped: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log -1 --format=%h -G'^upstreams:' "<default-ref>" --branches='<prefix>*' --remotes='origin/<prefix>*' -- "./<path>" 2>/dev/null`
+     rewrite that stopped: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log -1 --format=%h -G'^upstreams:' "<default-ref>" --branches='<prefix>*' --remotes='origin/<prefix>*' -- './<path>' 2>/dev/null`
      prints a commit then.
 2. **Finished, not handed off** — the folder holds the document, the specs tree is a git repository, and
    no ref of `origin` holds the document as it stands on disk, or, where it has no `origin`, no local
@@ -102,7 +102,7 @@ that holds:
    changed since. This prints `not held`, `<path>` being the document's, relative to `$SPECS_PATH`:
 
    ```bash
-   b=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<path>" 2>/dev/null) && o=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log --remotes=origin --full-history -m --root --raw --no-abbrev --no-renames --format= -- "./<path>" 2>/dev/null) && case "$o" in *" $b "*) echo held;; *) echo 'not held';; esac
+   b=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- '<path>' 2>/dev/null) && o=$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" log --remotes=origin --full-history -m --root --raw --no-abbrev --no-renames --format= -- './<path>' 2>/dev/null) && case "$o" in *" $b "*) echo held;; *) echo 'not held';; esac
    ```
 
    Where there is no `origin` (`git -C "$SPECS_PATH" remote get-url origin >/dev/null 2>&1` fails),

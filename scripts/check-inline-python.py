@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """check-inline-python.py [--root <repository>] | --selftest -- every inline Python program a plugin's text runs is isolated,
-and every script a plugin ships reads its arguments as UTF-8.
+every script a plugin ships reads its arguments as UTF-8, and no markdown of a plugin shows a path or a search word in a
+command between double quotes.
 
 Python started on a program from its command line (-c) or from stdin (-, <<, <) looks for each module it imports in the
 working folder first. A command typed in a cloned repository that holds a json.py then runs that file, with nothing to
@@ -40,8 +41,16 @@ One program stands in many texts: the path test of workflows-core's read-only-re
 its own call. So each quoted program that prints `stopped at %r` is the one that section holds, character for character. A
 copy that prints something else is not seen as one.
 
+A path or a search word in a command is somebody's own, and a shell runs what a name holds where it stands between double quotes. An
+agent that runs a line puts the value in for its <placeholder>, so a command shows such a one in single quotes: '<path>',
+"$SPECS_PATH"/'<path>', '<ref>:./<path>' (workflows-core's run-flags, section 9). OPEN finds a double-quoted word that is
+one by its placeholder's last word (path, file, folder, clone, terms, keyword and the others NAMED holds), alone or behind
+a variable, a ref or a folder. Passed over: a word after `: `, `, `, `[`, `@` or a single quote, which is JSON's, a list's or
+a file mention's, one after two blanks, which is git's own output, and what the run itself names, OURS. It reads such a
+word between double quotes in markdown, and nothing else.
+
 Prints `<file>:<line>: <the text>` for each program without the lead, `<file>: <what>` for each script without START,
-`<file>:<line>: ...` for each path test unlike the section's, then a line that counts each kind. Exit 0 where each has its own, 1 where one has not or where the scan finds no program or no
+`<file>:<line>: ...` for each path test unlike the section's and each path or search word between double quotes, then a line that counts each kind. Exit 0 where each has its own, 1 where one has not or where the scan finds no program or no
 script at all, 2 on a wrong call. Standard library only, Python 3.11 or newer.
 """
 import ast
@@ -67,6 +76,12 @@ FED = re.compile(r'\|&?%s*(?:(?:[\w./-]*/)?env%s+)?(?:\w+=\S*%s+)*"?(?:[\w./-]*/
 QUOTED = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*\"""")
 TARGET = r"(?!\()[^\s<>|;&)`]+"
 OWN = frozenset(("unittest",))  # the standard library's modules that are given the working folder's on purpose
+# The last word of a placeholder that stands for a path or a search word, with what a text writes before and after it.
+NAMED = (r"(?:[\w'$-]+ ){0,4}?(?:path|file\d?|terms?|pattern|(?:[\w-]+-)?keyword|exact-string-the-doc-uses|feature-name|folder|dir|directory|repo|repo_path|clone|root|top|level|document|(?:arch|docs|vale|repo)_root|docs_repo_path|"
+         r"[\w-]+\.md|BRD-dir|PRD-dir|prd_dir|slice|slice-dir|feature-folder|unit_folder|basename|[FPQp])(?:, [^<>\"\n]+| relative to \$SPECS_PATH)?")
+OURS = r"<(?:writable path|the check file|scratch file|script dir|the script's path|the directory|the working directory|new path)>|<(?:run )?folder>/scratch"
+OPEN = re.compile(r"""(?<![:,\[@] )(?<![:,\[@'\\])(?<!  )"(?!%s)(?:\$\{?\w+\}?/|\./|(?:HEAD|<[^<>"\n]+>)\^?:(?:\./)?|(?:<[^<>"\n]+>|[\w.-]+)/)*"""
+                  r"""<%s>(?:[/.][^"\s<>]*(?:<[^<>"\n]+>[^"\s<>]*)*)?\"""" % (OURS, NAMED))
 START = '''\
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
 # the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
@@ -172,8 +187,11 @@ def _start(text):
 
 
 def check(root):
-    found, bare, tests = 0, 0, []
+    found, bare, tests, shown = 0, 0, [], 0
     for path, text in texts(root):
+        for m in OPEN.finditer(text) if path.endswith(".md") else ():
+            shown += 1
+            print("%s:%d: a path or a search word in a command between double quotes: %s" % (path, text.count("\n", 0, m.start()) + 1, m[0]))
         tests += [(path, text.count("\n", 0, m.start()) + 1, m[1]) for m in PATH_TEST.finditer(text)]
         for line, run, led in programs(text):
             found += 1
@@ -199,10 +217,11 @@ def check(root):
         print("%s:%d: a path test that is not the one %s holds" % (path, line, SECTION))
     if tests:
         print("check-inline-python: %d path tests, %d unlike the one in %s" % (len(tests), len(unlike), SECTION))
-    return 1 if bare or unready or not shipped or unlike else 0
+    print("check-inline-python: %d paths or search words in a command between double quotes" % shown)
+    return 1 if bare or unready or not shipped or unlike or shown else 0
 
 
-# --- self-test: each row is a text and, for each program in it, whether it opens with the lead ----
+# --- self-test: each row of ROWS is a text and, for each program in it, whether it opens with the lead ----
 
 ROWS = (
     ("python3 -I -X utf8 -c 'import json'", [True]),
@@ -296,6 +315,34 @@ ROWS = (
 )
 
 
+# Each row is a text and the paths and search words between double quotes that OPEN finds in it; WORDS has a row of its own each.
+WORDS = ("path", "file", "file1", "term", "terms", "pattern", "keyword", "claim-keyword", "schema-id-or-keyword", "exact-string-the-doc-uses",
+         "feature-name", "folder", "dir", "directory", "repo", "repo_path", "clone", "root", "top", "level", "document", "arch_root", "docs_root",
+         "vale_root", "repo_root", "docs_repo_path", "prd.md", "BRD-dir", "PRD-dir", "prd_dir", "slice", "slice-dir", "feature-folder", "unit_folder",
+         "basename", "F", "P", "Q", "p", "that top level")
+PATHS = tuple(('grep -rn -- "<%s>"' % w, ['"<%s>"' % w]) for w in WORDS) + (
+    ('qmd search "<terms>"', ['"<terms>"']),
+    ('wc -l < "<repo_path>/<path>"', ['"<repo_path>/<path>"']),
+    ('git -C "<repo>" show "<ref>:./<path>"', ['"<repo>"', '"<ref>:./<path>"']),
+    ('test -h "$SPECS_PATH/<path>/prd.md"', ['"$SPECS_PATH/<path>/prd.md"']),
+    ('test -h "${SPECS_PATH}/<that folder>"', ['"${SPECS_PATH}/<that folder>"']),
+    ('git ls-tree HEAD -- "./<the PRD folder, relative to $SPECS_PATH>/"', ['"./<the PRD folder, relative to $SPECS_PATH>/"']),
+    ('git show "HEAD:./<its path>"', ['"HEAD:./<its path>"']),
+    ('python3 x.py --brd "<BRD-dir>" --out="<the file>"', ['"<BRD-dir>"', '"<the file>"']),
+    ('x=$(cat "<file>"); (cd "<the child\'s folder>" && ls)', ['"<file>"', '"<the child\'s folder>"']),
+    ("wc -l < '<repo_path>/<path>'", []),
+    ("test -h \"$SPECS_PATH\"/'<path>'", []),
+    ('git -C "$SPECS_PATH" show "<default-ref>"', []),
+    ('{"path": "<path>", "of": ["<file>"]}', []),
+    ('Skill(skill: "a:b", args: "<path>")', []),
+    ('run it with @"<path>"', []),
+    ("run-state.py set files.plan_file '\"<path>\"'", []),
+    ('R  "<old path>" -> "<new path>"', []),
+    ('git -C "<writable path>" status; cat "<folder>/scratch/a.txt"', []),
+    ('"The edited files are in <the folder>, in no repository."', []),
+)
+
+
 def selftest():
     failed = 0
 
@@ -313,6 +360,8 @@ def selftest():
         moved = programs("one\n- **Two.** `" + text + "`, three\npython3 four\n")
         expect("in prose, " + repr(text), [led for _, _, led in moved], want)
         expect("the line of " + repr(text), [line for line, _, _ in moved][:1], [2] if want else [])
+    for text, want in PATHS:
+        expect("paths in " + repr(text), [m[0] for m in OPEN.finditer("one\n- `" + text + "`, two\n")], want)
     with tempfile.TemporaryDirectory(prefix="inline-python-") as tmp:
         def put(name, data):
             path = os.path.join(tmp, *name.split("/"))
@@ -333,26 +382,27 @@ def selftest():
         expect("a tree with no program in scope", said()[0], 1)
         put("plugins/a/commands/ok.md", b"python3 -I -X utf8 -c 'import json'\n")
         led = "check-inline-python: 1 inline programs, 0 without `%s`" % LEAD
+        none = "check-inline-python: 0 paths or search words in a command between double quotes"
         expect("a tree whose one program is led, with no script", said(),
-               (1, [led, "check-inline-python: no script found in any plugin's scripts folder, so none was checked"]))
+               (1, [led, "check-inline-python: no script found in any plugin's scripts folder, so none was checked", none]))
         put("plugins/a/scripts/x.py", ('"""class A"""\nimport os\nimport sys\n\n%s\nif __name__ == "__main__":\n'
                                        '    print("python3 -c 1")\n' % START).encode())
         put("plugins/a/scripts/module.py", b"def f():\n    pass\n")
         for name, text in (("guard", b'if __name__=="__main__":\n    pass\n'), ("shebang", b"#!/usr/bin/env python3\nprint(1)\n")):
             put("plugins/a/scripts/%s.py" % name, text)
-            expect("a script known by its %s" % name, said()[1][1:-1], ["plugins/a/scripts/%s.py: holds the start in UTF-8 mode nowhere" % name])
+            expect("a script known by its %s" % name, said()[1][1:-2], ["plugins/a/scripts/%s.py: holds the start in UTF-8 mode nowhere" % name])
             os.remove(os.path.join(tmp, "plugins", "a", "scripts", name + ".py"))
         expect("one led program and one script that starts in UTF-8 mode", said(),
-               (0, [led, "check-inline-python: 1 scripts, 0 without the start in UTF-8 mode"]))
+               (0, [led, "check-inline-python: 1 scripts, 0 without the start in UTF-8 mode", none]))
         copy = b"`python3 -I -X utf8 -c 'import os; print(\"stopped at %r\" % 1)' x`\n"
         put("plugins/a/commands/ok.md", copy)
         count = "check-inline-python: %d path tests, %d unlike the one in " + SECTION
         unlike = "plugins/a/commands/ok.md:1: a path test that is not the one %s holds" % SECTION
-        expect("a path test no section owns", (said()[0], said()[1][2:]), (1, [unlike, count % (1, 1)]))
+        expect("a path test no section owns", (said()[0], said()[1][2:]), (1, [unlike, count % (1, 1), none]))
         put(SECTION.replace(os.sep, "/"), b"one\n" + copy)
-        expect("a path test like the section's", (said()[0], said()[1][2:]), (0, [count % (2, 0)]))
+        expect("a path test like the section's", (said()[0], said()[1][2:]), (0, [count % (2, 0), none]))
         put("plugins/a/commands/ok.md", copy.replace(b"% 1", b"%  1"))
-        expect("a path test unlike it", (said()[0], said()[1][2:]), (1, [unlike, count % (2, 1)]))
+        expect("a path test unlike it", (said()[0], said()[1][2:]), (1, [unlike, count % (2, 1), none]))
         os.remove(os.path.join(tmp, SECTION))
         put("plugins/a/commands/ok.md", b"python3 -I -X utf8 -c 'import json'\n")
         where = ["plugins/a/%s" % n for n in ("README.md", "agents/a.md", "commands/deep/c.md", "docs/d.md", "hooks/h.sh",
@@ -361,7 +411,13 @@ def selftest():
             put(name, b"\xff one\n" + bad)
         expect("one in each kind of file", said(), (1, ["%s:2: %s" % (n, bad.decode().strip()) for n in where]
                                                     + ["check-inline-python: 10 inline programs, 9 without `%s`" % LEAD,
-                                                       "check-inline-python: 1 scripts, 0 without the start in UTF-8 mode"]))
+                                                       "check-inline-python: 1 scripts, 0 without the start in UTF-8 mode", none]))
+        for name in where:
+            os.remove(os.path.join(tmp, *name.split("/")))
+        put("plugins/a/hooks/h.sh", b'cat "<path>"\n')
+        put("plugins/a/commands/ok.md", b"python3 -I -X utf8 -c 'import json'\nRead\nit: `cat -- \"<path>\"`.\n")
+        expect("a path between double quotes, in a script and in a text", (said()[0], said()[1][:1] + said()[1][-1:]),
+               (1, ['plugins/a/commands/ok.md:3: a path or a search word in a command between double quotes: "<path>"', none.replace(" 0 ", " 1 ")]))
         main = 'if __name__ == "__main__":\n    pass\n'
         for name, text, want in (
                 ("nowhere", "import os\nimport sys\n\n" + main, "holds the start in UTF-8 mode nowhere"),
@@ -372,7 +428,7 @@ def selftest():
                 ("more imports after", "import os\nimport sys\n\n" + START + "\nimport json\n" + main, None)):
             expect("a script, " + name, _start(text), want)
         started(put, tmp, expect)
-    print("check-inline-python selftest: %s" % ("FAIL (%d)" % failed if failed else "PASS (%d rows)" % len(ROWS)))
+    print("check-inline-python selftest: %s" % ("FAIL (%d)" % failed if failed else "PASS (%d rows)" % (len(ROWS) + len(PATHS))))
     return 1 if failed else 0
 
 

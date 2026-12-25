@@ -1343,14 +1343,14 @@ def _today():
     return time.strftime("%Y-%m-%d", time.gmtime())
 
 
-def _session_files_day(specs):
-    """specs-repo-git §6's *The remedy names a free branch*: the <YYYY-MM-DD> of the refused rows'
-    session-files-<YYYY-MM-DD> -- today's UTC date where neither refs/heads/ nor refs/remotes/origin/ holds that name,
-    else <date>-<m>, <m> the lowest from 2 that neither holds. branch refuses a name taken, and its && then stops the
-    chain before the reset, so a taken name would leave the commits on no branch of their own."""
+def _free_day(specs, base):
+    """specs-repo-git §5's *The Fix names a free branch* and §6's *The remedy names a free branch*: the <YYYY-MM-DD> of
+    the branch <base><YYYY-MM-DD> a line has made, rescue/ or session-files- -- today's UTC date where neither refs/heads/
+    nor refs/remotes/origin/ holds that name, else <date>-<m>, <m> the lowest from 2 that neither holds. switch -c and
+    branch refuse a name taken here, and a push of one origin has could land on somebody else's branch."""
     day = name = _today()
     m = 2
-    while any(sb.git(specs, "show-ref", "--verify", "--quiet", ref + "session-files-" + name, check=False).returncode == 0
+    while any(sb.git(specs, "show-ref", "--verify", "--quiet", ref + base + name, check=False).returncode == 0
               for ref in ("refs/heads/", "refs/remotes/origin/")):
         name, m = "%s-%d" % (day, m), m + 1
     return name
@@ -1387,7 +1387,8 @@ def resolve_default(root, fetch, fetched=None):
     The name is the one origin/HEAD names, where origin/<name> resolves and the name is in the safe class
     (safe_branch); else main, then master, where either is a local or an origin branch; else the branch HEAD stands
     on (None on a detached HEAD, or on a branch outside the class: _head_branch). <default-ref> is
-    origin/<default> where `remote get-url origin` prints a URL, else refs/heads/<default>. With <fetch>, where that
+    origin/<default> where `remote get-url origin` prints a URL -- in full, refs/remotes/origin/<default>, where a tag or
+    a local branch bears that very name, since git reads the short one as that --, else refs/heads/<default>. With <fetch>, where that
     remote exists, origin's <default> is fetched, capped at 60 s; offline where the fetch fails. The fetch names the ref
     it writes, since `fetch origin <default>` exits 0 and leaves origin/<default> as it stood where the clone's refspecs
     leave that branch out, or where origin has a tag of its name; and it brings no tag, as that form brings none unless
@@ -1403,6 +1404,8 @@ def resolve_default(root, fetch, fetched=None):
     url = sb.git(root, "remote", "get-url", "origin", check=False)
     remote = "origin" if url.returncode == 0 and sb.text(url) else "none"
     ref = None if name is None else ("origin/" + name if remote == "origin" else "refs/heads/" + name)
+    if name is not None and remote == "origin" and any(sb.rev(root, x + ref) for x in ("refs/tags/", "refs/heads/")):
+        ref = "refs/remotes/" + ref
     offline = False
     if fetch and remote == "origin" and name is not None:
         mine, theirs = "refs/heads/" + name, "refs/remotes/origin/" + name
@@ -1417,7 +1420,7 @@ def _origin_head(root):
     """The name origin/HEAD gives, where origin/<name> resolves (specs-repo-git §3.2), else None."""
     r = sb.git(root, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD", check=False)
     named = sb.text(r) if r.returncode == 0 else ""
-    if named.startswith("refs/remotes/origin/") and sb.rev(root, "origin/" + named[len("refs/remotes/origin/"):]):
+    if named.startswith("refs/remotes/origin/") and sb.rev(root, named):
         return named[len("refs/remotes/origin/"):]
     return None
 
@@ -1628,15 +1631,20 @@ class _Session:
             self.put_back()
 
 
+def _at_origin(ref, default):
+    """Whether <ref>, a <default-ref>, is origin's <default>, by either of its names (resolve_default)."""
+    return bool(default) and ref in ("origin/" + default, "refs/remotes/origin/" + default)
+
+
 def catch_up(root, default, default_ref, on_write=None, wrap=None):
     """specs-repo-git §3.4's catch-up, which §4 step 2 runs again: where HEAD is on <default>, <default_ref> is
     origin/<default> and HEAD is strictly behind it, `pull --ff-only --no-rebase origin <default>`, capped at 60 s.
-    None where it had nothing to do or succeeded, or _pull_line's pre.submodules; otherwise its pre.pull-failed line, git's first error line in its
+    None where it had nothing to do or succeeded; otherwise its pre.pull-failed line, git's first error line in its
     parenthesis, or the capped pull's words. <on_write> is called just before the pull, the call's first write. <wrap>,
     in session-branch mode with a session branch, is _Session.wrap: the pull runs inside lift and put-back (§8.3),
     after <on_write>, so a budget check there comes before the lift; where a second unpreserved skips the pull, the
     pre.pull-failed line names why in place of git's first error line."""
-    if default is None or default_ref != "origin/" + default or _head_branch(root) != default:
+    if not _at_origin(default_ref, default) or _head_branch(root) != default:
         return None
     if sb.git(root, "merge-base", "--is-ancestor", "HEAD", default_ref, check=False).returncode != 0:
         return None
@@ -1654,28 +1662,47 @@ def catch_up(root, default, default_ref, on_write=None, wrap=None):
 
 def _pull_line(root, default):
     """`pull --ff-only --no-rebase origin refs/heads/<default>`, made by its two halves (sb._pulled), capped at 60 s,
-    standing on <default>: None where it succeeded, or pre.submodules where it left a submodule behind
-    (submodules_line); else its pre.pull-failed line -- in its parenthesis git's first error
+    standing on <default>: None where it succeeded; else its pre.pull-failed line -- in its parenthesis git's first error
     line, with the files in its way (_switch_refused), an ignored one included, or the capped pull's words.
     The pull the catch-up makes, and B2's and B4's after their switch (specs-repo-git §3.5). The branch is named in full
     where this clone knows it on origin, since git takes origin's tag of that name for the plain one."""
     known = sb.rev(root, "refs/remotes/origin/" + default)
-    stood = sb.rev(root, "HEAD")
     p = sb.git_bounded(root, CAP, "pull", "--ff-only", "--no-rebase", "origin", "refs/heads/" + default if known else default)
     lines = _load_module("specs_git_lines")
     if p.returncode == 0:
-        return submodules_line(root, sb.submodules_behind(sb.submodules_named(root, stood, "HEAD")))
+        return None
     why = lines.T["text.pull-capped"] if p.returncode == 124 else _switch_refused(root, p)
     return lines.fill("pre.pull-failed", {"<default>": default, "<git's first error line>": why})
 
 
 def submodules_line(root, left):
-    """specs-repo-git §3.4's line on the submodules at <left>, which a fast-forward left behind (sb.submodules_behind),
-    the one line for the catch-up's pull, row C's repair's, branch-check's merge and, on a later start, those G1 lists
-    (_g1_behind); None where there is none."""
+    """specs-repo-git §3.4's line on the submodules at <left>, which a move of the checkout left behind: those of one call
+    (submodules_named_after) and, on a later start, those G1 lists (_g1_behind); None where there is none."""
     lines = _load_module("specs_git_lines")
     return lines.fill("pre.submodules", {"<SPECS_PATH>": root, "<path list>": [
         lines.shown_list(left), lines.pathspecs(left)]}) if left else None
+
+
+def submodules_named_after(specs, call):
+    """<call>'s JSON, that of a subcommand that can move the checkout at <specs>, its print ended with submodules_line over
+    what every switch, pull, merge and replay it made left behind, and with pre.submodules.gone over those that still stand
+    where the new commit holds none, read off HEAD's commit before the first of them (session-branch.py's _about_to_move) and
+    after the call; as it is where nothing moved, with no git call for it, where submodule.recurse is not set, where none is
+    left behind, and where git cannot read which, since the call has done its work by then."""
+    def read(make):
+        try:
+            return make()
+        except (NotRun, OSError):
+            return None
+    sb.MOVED = {}
+    out = call()
+    stood, sb.MOVED = next(filter(None, sb.MOVED.values()), None), None
+    left, gone = read(lambda: sb.submodules_behind(sb.submodules_named(specs, stood, "HEAD"))) or ([], []) if stood else ([], [])
+    lines = _load_module("specs_git_lines")
+    for line in (submodules_line(specs, left), lines.fill("pre.submodules.gone", {"<path list>": lines.shown_list(gone)}) if gone else None):
+        if line and line not in (out.get("print") or []):
+            out["print"] = (out.get("print") or []) + [line]
+    return out
 
 
 def _switch_refused(root, r):
@@ -1939,7 +1966,7 @@ def _row_line(lines, row, f):
                 i, j = t.index(here), t.index(end) + len(end)
                 t, v["<path>"] = t[:i] + T["remedy.refused.elsewhere"] + t[j:], lines.shell_path(elsewhere)
         if "session-files-<YYYY-MM-DD>" in t:  # the remedy's own branch: the lowest free name, read before it prints
-            v["<YYYY-MM-DD>"] = _session_files_day(f.get("specs"))
+            v["<YYYY-MM-DD>"] = _free_day(f.get("specs"), "session-files-")
     elif row == "scope":
         failed = f["scope"]["failed"]
         if failed["reason"] == "branch-path":  # §8.4: the session branch's whole change names <path>
@@ -2048,12 +2075,7 @@ def _g0_block(lines, specs, default):
     # lstrip=2, never :short -- which prints heads/<name> where a tag shares the name: the branch's own name
     heads = sb.text(sb.git(specs, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")).splitlines()
     rejoin = default or next((b for b in heads if safe_branch(b)), None)
-    # the Fix's rescue/<YYYY-MM-DD>, else the lowest free rescue/<YYYY-MM-DD>-<m> from 2: switch -c refuses a name taken
-    day = rescue = _today()
-    m = 2
-    while sb.git(specs, "show-ref", "--verify", "--quiet", "refs/heads/rescue/" + rescue, check=False).returncode == 0:
-        rescue, m = "%s-%d" % (day, m), m + 1
-    values = {"<SPECS_PATH>": specs, "<sha7>": sha[:7], "<YYYY-MM-DD>": rescue, "<branch>": rejoin or ""}
+    values = {"<SPECS_PATH>": specs, "<sha7>": sha[:7], "<YYYY-MM-DD>": _free_day(specs, "rescue/"), "<branch>": rejoin or ""}
     block = lines.fill("g0", values)
     unsafe = sb.git(specs, "symbolic-ref", "-q", "HEAD", check=False).returncode == 0
     if unsafe:
@@ -3259,7 +3281,8 @@ def _replay_line(lines, cls, result, f):
     (whether the call handed the replay one), error (session-branch.py's stderr line), preflight (§3.4's Specs
     preflight: form, by lines.preflight_form, which drops the opening's <sha7> and <N>), and, for the refused form,
     reason, record, record_kind and record_error as _record_refusal wrote the record, with mode_on and identity where
-    it names the default branch outside the mode (_row_line). session_branch: where the reason is reason.session-mode,
+    it names the default branch outside the mode (_row_line). meets: on the rejected row, _pull_meets' lines for what the
+    pull it names would write over, None where they could not be read. session_branch: where the reason is reason.session-mode,
     the session branch whose lift and put-back wrap the remedy (§6), the remedy left unwrapped where there is none."""
     T, result, row = lines.T, result or {}, cls["row"]
     t = T["row." + row]
@@ -3300,6 +3323,9 @@ def _replay_line(lines, cls, result, f):
                 v.update({"<the script's path>": SB_SCRIPT, "<identity>": _identity(f["session_branch"])})
             if new != remedy:
                 t = _swap(t, remedy, new)
+            if f.get("meets") != []:
+                tail = (lines.fill("app.rejected.meets", {"<the copies>": lines.AsIs("; ".join(f["meets"]))}) if f.get("meets")
+                        else lines.fill("app.rejected.unread", {"<path>": v.get("<path>") or lines.AsIs('"%s"' % f["specs"])}) if "meets" in f else "")
     line = lines.fill(t, v) + tail
     return lines.preflight_form(line) if f.get("preflight") else line
 
@@ -3366,6 +3392,32 @@ def _run_replay(specs, branch, register_rebuild, set_upstream, timed_out):
         return None, _sb_stderr(e), False
 
 
+# §6's reasons with which nothing says that this clone's ref of the branch is what origin rejected the push for: no fetch
+# of it was made since, or none that went through.
+_UNFETCHED = ("fetch-failed", "not-run", "timed-out", "session-mode")
+
+
+def _pull_meets(specs, branch, reason, refused=None):
+    """For each file an ignore rule hides in the way of a path origin's <branch> changed since the local one left it, which
+    the pull --rebase of §6's rejected line writes over, specs_git_handoff.py's line for one (_keep_out): read in the
+    checkout that pull runs in, the worktree <refused> names or <specs>. None where git cannot read them, and on a <reason>
+    of _UNFETCHED, whose pull brings commits this clone has not seen -- but [] wherever no file is ignored there at all."""
+    root = refused["path"] if refused and refused.get("reason") == "checked-out" else specs
+    try:
+        if not sb.nul_list(sb.git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "-z")):
+            return []
+        if reason in _UNFETCHED:
+            return None
+        paths = sb.nul_list(sb.git(root, "diff", "--name-only", "-z", "--no-renames",
+                                   "refs/heads/%s...refs/remotes/origin/%s" % (branch, branch)))
+        handoff = _load_module("specs_git_handoff")
+        hidden = handoff.in_the_way(_handoff_host(), root, paths, ["refs/remotes/origin/" + branch])
+        ctx = types.SimpleNamespace(lines=_load_module("specs_git_lines"), values={}, read_only=False, root=root)
+        return [handoff._keep_out(ctx, p, rule, None if root is specs else root).text for p, rule in hidden.items()]
+    except (NotRun, OSError):
+        return None
+
+
 def _replay_facts(run, rec, cls, result, error, branch, standing, preflight):
     """The facts _replay_line renders from; where classify_replay found a refusal in porcelain, the push-refusal record
     written first, as specs-repo-git §4 step 6's first bullet writes it, and, on the default branch outside the mode,
@@ -3374,6 +3426,8 @@ def _replay_facts(run, rec, cls, result, error, branch, standing, preflight):
     f = {"sha7": commit.get("sha7"), "files": commit.get("files"), "branch": branch, "specs": run["specs"],
          "default": rec.get("default"), "standing": standing, "register_rebuild": bool(rec.get("register_rebuild")),
          "error": error, "preflight": preflight}
+    if cls["row"] == "rejected":
+        f["meets"] = _pull_meets(run["specs"], branch, cls["reason"], (result or {}).get("refused"))
     if cls["why"] == "refused":
         written = _record_refusal(run["specs"], branch)
         f.update(reason=_remote_refusal(_summary(result.get("porcelain"))), record=written["record"],
@@ -3558,19 +3612,25 @@ def _g1_fix_lists(specs, paths):
     of them the working tree holds as a file, or holds nothing at and HEAD holds, so the commit's every pathspec matches
     what the index or HEAD knows once update-index has run, and names no folder, which the commit would try to read as a
     repository: a path neither holds -- the new name of a rename since deleted (RD), a staged file since deleted (AD) --
-    is left out, and so is a file that became a folder, whose removal the commit carries with the files under it. Where
-    HEAD or the index cannot be listed (no repository, say), every path but an embedded one is staged and committed."""
+    is left out, and so is a file that became a folder, whose removal the commit carries with the files under it. Where a
+    submodule is new at its path, added or moved there, .gitmodules, each path a submodule has left and each file that
+    stood under the new one are in neither list, as it is: a commit of those alone would hold half of the change. Where HEAD or the index cannot be listed (no repository, say), every path but an embedded one is staged and committed."""
     embedded = [p for p in paths if p.endswith("/")]
     rest = [p for p in paths if not p.endswith("/")]
     if not os.path.isdir(specs):
         return rest, list(rest), embedded
-    head = sb.git(specs, "ls-tree", "-r", "-z", "--name-only", "HEAD", check=False)
+    head = sb.git(specs, "ls-tree", "-r", "-z", "HEAD", check=False)
     index = sb.git(specs, "ls-files", "-s", "-z", check=False)
     if head.returncode != 0 or index.returncode != 0:
         return rest, list(rest), embedded
-    in_head = set(head.stdout.decode("utf-8", "surrogateescape").split("\0"))
-    in_index = {p for mode, _, p in (e.partition("\t") for e in index.stdout.decode("utf-8", "surrogateescape").split("\0"))
+    in_head = {p: mode for mode, _, p in (e.partition("\t") for e in sb.nul_list(head))}
+    entries = {p: mode for mode, _, p in (e.partition("\t") for e in sb.nul_list(index))}
+    in_index = {p for p, mode in entries.items()
                 if not mode.startswith("160000 ")}
+    new = [p for p in rest if entries.get(p, "").startswith("160000 ") and not in_head.get(p, "").startswith("160000 ")]
+    if new:
+        rest = [p for p in rest if p != ".gitmodules" and not p.startswith(tuple(n + "/" for n in new))
+                and (p in entries or not in_head.get(p, "").startswith("160000 "))]
     staged, committed = [], []
     for p in rest:
         full = os.path.join(os.fsencode(specs), os.fsencode(p))
@@ -4174,7 +4234,7 @@ def _push(run, branch, sync=None):
             _emit(run, _session_rejected_preflight(lines, branch, rec["default"], sync))
         else:
             _emit(run, _replay_line(lines, {"row": "rejected", "why": None, "reason": "session-mode"}, None,
-                                    dict(f, session_branch=sbranch)))
+                                    dict(f, session_branch=sbranch, meets=_pull_meets(specs, branch, "session-mode"))))
         return {"outcome": "unreplayed", "set_upstream": check["set_upstream"]}
     return {"outcome": p["outcome"], "set_upstream": check["set_upstream"]}
 
@@ -4182,7 +4242,7 @@ def _push(run, branch, sync=None):
 def _pulls(rec):
     """Whether B2's and B4's move pulls: where <default-ref> is origin/<default> (specs-repo-git §3.5, as the catch-up
     in §3.4 names it); with no origin there is nothing to pull."""
-    return bool(rec["default"]) and rec["default_ref"] == "origin/" + rec["default"]
+    return _at_origin(rec["default_ref"], rec["default"])
 
 
 def _session(run):
@@ -4321,7 +4381,7 @@ def _make_default(specs, rec):
         return
     if sb.git(specs, "update-ref", "refs/heads/" + default, tip, "0" * len(tip), check=False).returncode != 0:
         return
-    if rec.get("remote") == "origin" and ref == "origin/" + default:
+    if rec.get("remote") == "origin" and _at_origin(ref, default):
         sb.git(specs, "branch", "--set-upstream-to=" + ref, default, check=False)
 
 
@@ -6518,7 +6578,7 @@ def _handoff_host():
                                  reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
                                  key_re=KEY_RE, record_opened=_record_opened, handoff_diff=handoff_diff,
                                  handoff_stage=handoff_stage, handoff_commit=handoff_commit,
-                                 forge=lambda: _load_module("forge"), submodules_line=submodules_line,
+                                 forge=lambda: _load_module("forge"),
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 
 
@@ -7117,8 +7177,9 @@ def main():
         if a.cmd == "start":  # the --specs exception, as specs-root-check's
             if a.specs is None:
                 raise NotRun("usage: start needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(start(a.specs, a.command, a.key, a.commit_key, a.register_rebuild, a.rerun, a.resume,
-                                   a.budget, a.started, a.ended), indent=2, ensure_ascii=False))
+            print(json.dumps(submodules_named_after(a.specs, lambda: start(
+                a.specs, a.command, a.key, a.commit_key, a.register_rebuild, a.rerun, a.resume, a.budget, a.started,
+                a.ended)), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "end":  # the --specs exception, as specs-root-check's
             if a.specs is None:
@@ -7129,20 +7190,19 @@ def main():
                           if line.strip()]  # redacted whole, so a credential a line break splits is stripped
             unread = []
             declined_paths = _declared(a.declined, a.declined_from, unread)
-            print(json.dumps(end(a.specs, a.command, a.commit_key, a.register_rebuild, a.no_preflight, notice,
-                                 a.session_branch_created, declined_paths, a.resume, a.started,
-                                 a.superseded, unread, a.profile), indent=2,
-                             ensure_ascii=False))
+            print(json.dumps(submodules_named_after(a.specs, lambda: end(
+                a.specs, a.command, a.commit_key, a.register_rebuild, a.no_preflight, notice, a.session_branch_created,
+                declined_paths, a.resume, a.started, a.superseded, unread, a.profile)), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "require-on-main":  # the --specs exception, as start's: SPECS_PATH as set, row H where no repository
             if a.specs is None:
                 raise NotRun("usage: require-on-main needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(require_on_main_cli(a), indent=2, ensure_ascii=False))
+            print(json.dumps(submodules_named_after(a.specs, lambda: require_on_main_cli(a)), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "branch-check":  # the --specs exception, as require-on-main's: SPECS_PATH as set
             if a.specs is None:
                 raise NotRun("usage: branch-check needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(branch_check_cli(a), indent=2, ensure_ascii=False))
+            print(json.dumps(submodules_named_after(a.specs, lambda: branch_check_cli(a)), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "open-runs":  # the --specs exception, as branch-check's: SPECS_PATH as set
             if a.specs is None:
@@ -7162,7 +7222,7 @@ def main():
         if a.cmd == "handoff":  # the --specs exception, as branch-check's: SPECS_PATH as set
             if a.specs is None:
                 raise NotRun("usage: handoff needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(handoff_cli(a), indent=2, ensure_ascii=False))
+            print(json.dumps(submodules_named_after(a.specs, lambda: handoff_cli(a)), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "tail":  # the --specs exception, as start's and end's
             if a.specs is None:
@@ -7203,7 +7263,8 @@ def dispatch(a):
     if a.cmd == "mode":
         return sb.mode(a.specs, a.default)
     if a.cmd == "replay":
-        return replay(a.specs, a.for_, a.command, a.branch, a.set_upstream, a.timed_out, a.started)
+        return submodules_named_after(a.specs, lambda: replay(
+            a.specs, a.for_, a.command, a.branch, a.set_upstream, a.timed_out, a.started))
     if a.cmd == "land":
         return land_cli(a)
     if a.cmd == "snapshot":

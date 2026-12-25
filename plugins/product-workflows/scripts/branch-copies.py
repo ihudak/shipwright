@@ -444,7 +444,7 @@ def selftest():
         line = {c["branch"]: c["line"] for c in out["copies"]}
         check("by somebody on 2025-12-25" in line.get("nameless", "") and "by somebody on" in line.get("plain", ""), "an author's name outside a plain one", line)
 
-        for name in ("x\u2028y", "x\u0085y"):
+        for name in ("x\u2028y", "x\u2029y", "x\u0085y"):
             r("branch", "-q", name)
         r.put("specifications/PRD-A-9-x\u2028:y/ard.md", doc("ard", "A-9", True))
         r.commit()

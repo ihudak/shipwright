@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.3.3] — 2026-12-25
+
+**Part of a security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what it is about. Not run live.
+
+### Security
+
+- **Both reviewers are told to write a file's name in single quotes in every shell line of theirs**, so that no command it holds runs. The plugin shows no such line itself; an agent writes its own. Updating is all there is to do.
+
 ## [1.3.2] — 2026-12-24
 
 Documentation only. Needs nothing from the other plugins' releases.

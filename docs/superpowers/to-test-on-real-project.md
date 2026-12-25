@@ -789,6 +789,12 @@ Install all of them together. No item below has been run. Why it needs a live ru
 - **TEAMMATE-BRANCH — a branch pushed from another clone is asked about before the work.** Setup: two clones of one specs repository; in the second, `/product-workflows:create-ard <KEY>` handed off, its pull request open. In the first, which has not fetched since, run `/product-workflows:create-ard <KEY>`. Expect the question *Switch to ard/<KEY>-<slug> and continue there*, or *Stop*, before the first question on the ARD, and, on *Switch*, the second clone's `ard.md` in the checkout and a push at the end that `origin` takes. Say how long the run waited for `origin`.
 - **RENAMED-REPO — a pull request in a renamed repository.** Setup: a throwaway GitHub specs repository, cloned and then renamed on GitHub, the clone's `origin` left on the old name. Run any handoff and accept it. Expect *PR #<n> open* with the address under the new name, and one `gh pr view` call. Until now only a stand-in for `gh` has shown it.
 
+## The known defects' batch K9 — `workflows-core` 1.155.0, `product-workflows` 3.117.1
+
+Not run. The selftest covers the script's side; what it cannot show is a session that follows the text.
+
+- **BRIEF-BESIDE-PRD — a brief refined beside a finished PRD.** Setup: a PRD folder whose `idea.md` and `prd.md` are on the default branch. Run `/product-workflows:idea <KEY>`, refine the brief, and read the choice at the handoff: expect *the next phase does not stop on this*, not *the next phase will stop*. Decline it, then run `/product-workflows:update-prd <KEY>`: expect it to start, and to read the brief as the default branch holds it.
+
 ## The known defects' batch K8 — `workflows-core` 1.147.0, `product-workflows` 3.112.2
 
 No item below has been run. The selftest covers the script's side, and the texts' command forms were run by a program; what neither shows is a session that follows them.
@@ -1060,6 +1066,19 @@ Install the five together. No item below has been run by an agent: the commands 
 - **OLD-PREREQ — a prerequisite an older release packaged** (PREREQ-SCAN-LATE). Put `$SPECS_PATH` into a document of its landed package. `/product-workflows:brd-package` on the dependent: expect `BRD_PACKAGE_PREREQ_BUNDLE_TOKEN` before the self-review.
 - **ONE-CONSENT — one question, not two** (UPDATE-PRD-SCREENS). `/product-workflows:update-prd` on a slice with an `unallocated` row, *Go on*: expect the interview next, with no *Proceed*.
 - **What a miss looks like**: a marker's text in a commit, a bundle, a site or a report; a marker file changed; a stop that names what a link points to and not the link; an answer lost to such a stop; an ordinary folder or file taken for a link. A miss is a defect for `docs/superpowers/to-fix.md`.
+
+## Names somebody else chose, and a scan of a branch — `workflows-core` 1.155.2, `product-workflows` 3.117.2, `dev-workflows` 4.83.3, `docs-workflows` 1.66.3, `security-workflows` 0.15.7, `prose-style` 0.10.4, `guideline-reviewers` 1.3.3
+
+Install the seven together. No item below has been run by an agent: some 350 of the changed lines were run old and new, and how a run fills a line in was read. Make each on a throwaway copy, and where an item asks for a name that holds a command, let that command make an empty marker file of your own and nothing else.
+
+- **NAME-SCANNED — a file with such a name in a scanned repository.** `/product-workflows:create-ard` on a PRD whose component is that repository: expect the scan's report to give the name as it stands, and no marker.
+- **NAME-MEMBER — a package with a quote and a space in its name.** `/dev-workflows:implement` on a repository with workspaces: expect the baseline to run that member, by its name.
+- **NAME-PAGE — a page with a quote in its name.** `/docs-workflows:document` on it: expect the page changed, committed and named in the report.
+- **PASTE-STOP — the commands a stop prints.** Decline a handoff, then run the next command: paste what the stop prints, once in bash and once in zsh, and expect each line to run as it stands.
+- **WORD-SEARCHED — a term with a `$` or a hyphen at its start.** A PRD that names a flag `--dry-run` and a price in `$`: expect the documentation grounding and the check against the source to search for them, and no error in the report.
+- **REPO-SPACE — a repository in a folder with a space.** `/security-workflows:scan <that path>`: expect it to run to its end.
+- **REF-GLOB — a file at the top of a searched folder.** Stand on another branch than the default, with the capability in a file at the repository's top, and answer the refresh question with the read of the default branch: expect the scan to find it.
+- **What a miss looks like**: a marker file; a name cut off or changed in a report; a printed command that fails as pasted; a capability called absent that is there. A miss is a defect for `docs/superpowers/to-fix.md`.
 
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 

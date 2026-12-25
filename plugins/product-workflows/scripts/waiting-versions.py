@@ -545,15 +545,16 @@ def selftest():
         check(waits(r.look(docs=("specification.md",))) == [("spec/A-1-y", ["specification.md"])], "a revision beside it", r.look(docs=("specification.md",)))
 
         r = lab(tmp, "ends")
-        for name in ("brd/x\u2028y", "brd/x\u0085y"):  # git takes them, and splitlines() ends a line at each
-            r("branch", "-q", name)
         r.branch("brd/A-1-x", theirs)
         r.branch("brd/" + "/".join(["w" * 70] * 3), theirs)
-        try:
-            out = r.look()
-        except ValueError as e:
-            out = {"waiting": [], "unnamed": str(e)}
-        check(waits(out) == [("brd/A-1-x", ["decisions.md"])], "a line separator in a branch's name", out)
+        for mark in ("\u2028", "\u2029", "\u0085"):  # git takes each in a name, and splitlines() ends a line at it
+            r("branch", "-q", "brd/x%sy" % mark)
+            try:
+                out = r.look()
+            except ValueError as e:
+                out = {"waiting": [], "unnamed": str(e)}
+            check(waits(out) == [("brd/A-1-x", ["decisions.md"])], "U+%04X in a branch's name" % ord(mark), out)
+            r("branch", "-qD", "brd/x%sy" % mark)
         check((out["unnamed"] or "").startswith("1 branch whose name is too long, or outside the class") and "www" not in json.dumps(out), "a branch's name too long to show is counted", out)
 
         r = lab(tmp, "names", origin=False)

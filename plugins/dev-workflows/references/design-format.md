@@ -28,7 +28,7 @@ answers, what a deploy step changes in the running processes, what a running job
 cites the `path:line` it was read at, in the repository and at the commit `/design` Phase 4 scanned —
 or, where Phase 4 recorded that commit `with uncommitted changes`, in the working tree it scanned.
 A precedent or a count claims no more than its citations show: one handler cited proves that
-handler, not every handler like it. A statement of what changed between two commits is such a claim: it rests on an unfiltered `git -C <repo> diff --name-only <old> <new>`, named beside it in that form and made as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --no-relative --name-only <old> <new>`, and never on a diff limited to the paths a scan was asked about. `design-reviewer` re-derives each such statement from the
+handler, not every handler like it. A statement of what changed between two commits is such a claim: it rests on an unfiltered `git -C '<repo>' diff --name-only '<old>' '<new>'`, named beside it in that form and made as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --no-relative --name-only '<old>' '<new>'`, and never on a diff limited to the paths a scan was asked about. `design-reviewer` re-derives each such statement from the
 repository, at that commit.
 
 ## Frontmatter
@@ -392,7 +392,7 @@ and only its adoption is the owner's.
 A `/design` run that starts afresh over a `design.md` copies each existing copy into
 `<feature-folder>/revisions/` before its first write, once the user has agreed (`/design` Phase 1 step
 2) — in the form `/product-workflows:specify` archives a specification in: `<default-ref>`'s, read with
-`git -C "$SPECS_PATH" show "<default-ref>:./<feature-folder>/design.md" 2>/dev/null`, as
+`git -C "$SPECS_PATH" show '<default-ref>:./<feature-folder>/design.md' 2>/dev/null`, as
 `design_<YYYYMMDD>.md`, and the working tree's, where it differs or `<default-ref>` holds none, as
 `design_<YYYYMMDD>-worktree.md`, each taking the first free `-2`, `-3`, … form where its name is taken —
 **unless a file in `revisions/` already holds exactly that content**, byte for byte, which then stands

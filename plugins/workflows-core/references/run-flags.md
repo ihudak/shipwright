@@ -1,6 +1,6 @@
 # Run Flags — Shared Reference
 
-Single source of truth for the three run flags every applicable command accepts, their environment defaults, the model aliases, the `run_flags` record, the skipped-cost path, where a run's temporary files go (§7), and `$WORKFLOWS_FABLE_ESCALATION`, the setting `/implement` alone reads, which is no run flag (§8). Read through the loader; commands execute `strip-run-flags` in Phase 0 and `skip-cost` in their cost phase.
+Single source of truth for the three run flags every applicable command accepts, their environment defaults, the model aliases, the `run_flags` record, the skipped-cost path, where a run's temporary files go (§7), `$WORKFLOWS_FABLE_ESCALATION`, the setting `/implement` alone reads, which is no run flag (§8), and how a value somebody else chose goes into a command (§9). Read through the loader; commands execute `strip-run-flags` in Phase 0 and `skip-cost` in their cost phase.
 
 ## 1. The flags
 
@@ -198,3 +198,20 @@ Any other value reads as `ask`, and the run prints one line saying so, wherever 
 **What it is not.** It is no run flag. `strip-run-flags` (§3) never reads it, the `run_flags` record has no member for it, the `Run flags:` line (§3 step 6) never names it, and no command-line flag sets it. No other command reads it, and no other command's Phase 0 touches it.
 
 **One run on Fable.** There is no per-run override of the variable. A one-run route to Fable, whatever the variable says, is `--enforce-model=fable` (§1, §2), and it pins more than the coding: under `classification.md` §10 every subagent the run dispatches runs on Fable, the planner, the reviewer and the scanners among them, and the guard writes nothing.
+
+## 9. A value in a command
+
+**The path of a clone or of anything in it, a branch, a commit, a repository's name or address, a word
+taken from a document and a value an agent returned are other people's words.** Wherever a run writes one
+into a command, one it runs or one it prints for a person to paste, the value stands in single quotes,
+each `'` it holds written `'\''`, also where the command's own text, or a reference it loads, shows its
+placeholder bare or between double quotes: there a `$` in the value expands, and a command it holds runs.
+A value that can open with `-` follows a `--` where the command takes one, or is a path that opens with
+`./`. **The quotes go round the value alone, never round what the shell has to expand**: `"$SPECS_PATH"`
+keeps its double quotes, and a path below it is written `"$SPECS_PATH"/'<path>'`. Three things take no
+quotes of their own: a command itself, one an agent, a plan or the user names, which is no value and is
+never put in quotes, `cargo test`, not `'cargo test'`; a value inside an argument that is in single quotes
+already, where only each `'` is escaped; and a value inside a here-document whose delimiter stands in
+single quotes (`references/run-folder.md` §1), which is written as the text or the JSON it is part of.
+
+**No agent reads this section**: an agent's rule is the block it carries, `untrusted-content.md`'s.

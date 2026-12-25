@@ -13,12 +13,12 @@ Seventeen rows, over twenty-four distinct markers (five of them globs). `Gemfile
 | `Gemfile` | RSpec | `spec/` exists | `bin/rspec --format documentation` (falls back to `bundle exec rspec --format documentation` with no binstub) |
 | `Gemfile` | minitest | `test/` holds a `*_test.rb` or `test_*.rb` file other than `test_helper.rb`, or `Rakefile` declares a `test` task | `bin/rails test -v` where `bin/rails` exists, else `bundle exec rake test TESTOPTS=-v` |
 | `Package.swift` | SwiftPM | always | `swift test` |
-| `*.xcodeproj` or `*.xcworkspace` | Xcode | no `Package.swift` beside it — a package with a checked-in or generated project is one body of tests, and `swift test` is its pinned entry point | `xcodebuild test -scheme <scheme>`, the scheme read from `xcodebuild -list` |
+| `*.xcodeproj` or `*.xcworkspace` | Xcode | no `Package.swift` beside it — a package with a checked-in or generated project is one body of tests, and `swift test` is its pinned entry point | `xcodebuild test -scheme '<scheme>'`, the scheme read from `xcodebuild -list` |
 | `go.mod` | Go | always | `go test ./... -v` |
-| `Cargo.toml` | Cargo | always | `cargo test`; with a `[workspace]` table, one `cargo test -p <name>` per default member |
-| `package.json` | Jest/npm | `scripts.test` is present and is not the `npm init` placeholder (`no test specified`), or a `workspaces` field is present and some workspace's own `package.json` has one | `CI=true npm test`; with a `workspaces` field, one `CI=true npm test --if-present --workspace <name>` per qualifying workspace; and what the script takes (below) |
+| `Cargo.toml` | Cargo | always | `cargo test`; with a `[workspace]` table, one `cargo test -p '<name>'` per default member |
+| `package.json` | Jest/npm | `scripts.test` is present and is not the `npm init` placeholder (`no test specified`), or a `workspaces` field is present and some workspace's own `package.json` has one | `CI=true npm test`; with a `workspaces` field, one `CI=true npm test --if-present --workspace '<name>'` per qualifying workspace; and what the script takes (below) |
 | `pyproject.toml`, `setup.py`, or `pytest.ini` | pytest | always | `pytest -v` |
-| `*.csproj`, `*.fsproj` or `*.vbproj` | .NET | the project file names a test package (`Microsoft.NET.Test.Sdk`, `xunit`, `NUnit`, `MSTest` or `TUnit`) or sets `IsTestProject` to `true` | `dotnet test <project file> --logger "console;verbosity=normal"`; under a `global.json` selecting Microsoft.Testing.Platform, `dotnet test --project <project file> --output Detailed` |
+| `*.csproj`, `*.fsproj` or `*.vbproj` | .NET | the project file names a test package (`Microsoft.NET.Test.Sdk`, `xunit`, `NUnit`, `MSTest` or `TUnit`) or sets `IsTestProject` to `true` | `dotnet test '<project file>' --logger "console;verbosity=normal"`; under a `global.json` selecting Microsoft.Testing.Platform, `dotnet test --project '<project file>' --output Detailed` |
 | `phpunit.xml`, `phpunit.dist.xml` or `phpunit.xml.dist` | PHPUnit | always | `vendor/bin/pest` where it exists, else `vendor/bin/phpunit --testdox` (falls back to `phpunit --testdox`) |
 | `build.sbt` | sbt | it is the outermost `build.sbt`, or has a `project/build.properties` beside it | `NO_COLOR=1 sbt test` |
 | `mix.exs` | Mix | always | `mix test --trace` |

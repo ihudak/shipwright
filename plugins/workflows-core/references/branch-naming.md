@@ -87,7 +87,7 @@ If set and non-empty, use it **verbatim** (never append a trailing `/` — the c
 ### 2.2 `git config user.initials`
 
 ```bash
-git -C <repo_path> config --get user.initials
+git -C '<repo_path>' config --get user.initials
 ```
 
 Same semantics as §2.1. Set once per repo, or globally with `git config --global user.initials <initials>`.
@@ -95,8 +95,8 @@ Same semantics as §2.1. Set once per repo, or globally with `git config --globa
 ### 2.3 Inferred from existing branches
 
 ```bash
-{ git -C <repo_path> for-each-ref --format='%(refname:lstrip=2)' refs/heads
-  git -C <repo_path> for-each-ref --format='%(refname:lstrip=3)' refs/remotes; } 2>/dev/null \
+{ git -C '<repo_path>' for-each-ref --format='%(refname:lstrip=2)' refs/heads
+  git -C '<repo_path>' for-each-ref --format='%(refname:lstrip=3)' refs/remotes; } 2>/dev/null \
   | grep -vx 'HEAD' | sort -u | head -200
 ```
 
@@ -203,11 +203,11 @@ prints a line; it lists a branch below the name too (`<name>/x`), which git lets
 # Resolve the identity / prefix per §2
 identity="${GIT_USER_INITIALS:-}"
 if [ -z "$identity" ]; then
-  identity="$(git -C "<repo>" config --get user.initials 2>/dev/null || true)"
+  identity="$(git -C '<repo>' config --get user.initials 2>/dev/null || true)"
 fi
 if [ -z "$identity" ]; then
-  identity="$( { git -C "<repo>" for-each-ref --format='%(refname:lstrip=2)' refs/heads
-                 git -C "<repo>" for-each-ref --format='%(refname:lstrip=3)' refs/remotes; } 2>/dev/null \
+  identity="$( { git -C '<repo>' for-each-ref --format='%(refname:lstrip=2)' refs/heads
+                 git -C '<repo>' for-each-ref --format='%(refname:lstrip=3)' refs/remotes; } 2>/dev/null \
     | grep -vx 'HEAD' | sort -u | head -200 \
     | awk -F/ -v skip='^(feat|feature|fix|bugfix|hotfix|docs|chore|release|story|idea|prd|ard|spec|epics|design|ready|brd|frames|kb|conformance|session)$' '
         { total++ }

@@ -93,7 +93,7 @@ commands so the routing graph and the offer rules live in ONE place (the same sh
    placed by what it holds (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §4.1), so the offer
    never has to say it twice.
 
-**A specification that is there is revised, never authored again.** Where an offer, an option or a line of a lane below would name `/product-workflows:specify <KEY>` and the default branch holds that unit's `specification.md`, it names `/product-workflows:update-spec <KEY>` in its place: the lead-in reads `Revise` for `Author`, and the address, the role, the marker and the `<merge-clause>` stay. `/product-workflows:specify` would hold the whole interview again and write the specification over, under ids its design, its code and its conformance record do not know; `/product-workflows:update-spec` takes what changed above it as its change list and keeps the ids. The test is `git -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- "./<the unit's folder>/specification.md" 2>/dev/null` printing the path. It is the default branch's copy alone, since `/product-workflows:update-spec` stops without one: a specification only in its folder or on an unmerged branch, any on a specs tree that is no git repository, and one git could not look for keep `/product-workflows:specify`, which goes on from what it finds. `/product-workflows:update-spec` applies no slice's ledger tests, so the line on them that follows an offer on a BRD-route slice speaks of the other runs it names. No other document needs the test: `/product-workflows:create-ard <KEY>`, `/product-workflows:epics <EPIC>` and `/dev-workflows:design <KEY>` each revise the one they find.
+**A specification that is there is revised, never authored again.** Where an offer, an option or a line of a lane below would name `/product-workflows:specify <KEY>` and the default branch holds that unit's `specification.md`, it names `/product-workflows:update-spec <KEY>` in its place: the lead-in reads `Revise` for `Author`, and the address, the role, the marker and the `<merge-clause>` stay. `/product-workflows:specify` would hold the whole interview again and write the specification over, under ids its design, its code and its conformance record do not know; `/product-workflows:update-spec` takes what changed above it as its change list and keeps the ids. The test is `git -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- './<unit folder>/specification.md' 2>/dev/null` printing the path. It is the default branch's copy alone, since `/product-workflows:update-spec` stops without one: a specification only in its folder or on an unmerged branch, any on a specs tree that is no git repository, and one git could not look for keep `/product-workflows:specify`, which goes on from what it finds. `/product-workflows:update-spec` applies no slice's ledger tests, so the line on them that follows an offer on a BRD-route slice speaks of the other runs it names. No other document needs the test: `/product-workflows:create-ard <KEY>`, `/product-workflows:epics <EPIC>` and `/dev-workflows:design <KEY>` each revise the one they find.
 
 **A next-step offer that names a downstream command must also name the merge.** The downstream command executes `require-on-main` (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §3) and stops while this phase's pull request is open, so an offer that reads "next: `/product-workflows:create-ard <KEY>`" without "once the pull request is merged" sends the user into a stop they were not warned about.
 
@@ -231,7 +231,7 @@ array carries every option.
     branch holds the files*): one the offering run's own handoff carries — the one its
     `<merge-clause>` resolves from — as that run left it, since it reaches the default branch with
     that handoff, which the three already wait for, and every other as `<default-ref>` holds it, with
-    `git -C "$SPECS_PATH" show "<default-ref>:./<path>" 2>/dev/null`, never from the working tree. Where the slice's
+    `git -C "$SPECS_PATH" show '<default-ref>:./<path>' 2>/dev/null`, never from the working tree. Where the slice's
     folder holds such another that `<default-ref>` does not, no test is read and all three are
     dropped, the offering command naming in their place that file, by path, as in the folder and not on the default branch, with its state and its landing, as `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.4's *Naming a landing* names them, a `<new-branch>` under `brd/`; where
     `<default-ref>` holds it and the working copy differs, by `phase-handoff.md` §3.2's *Worktree
@@ -263,7 +263,7 @@ array carries every option.
     `require-on-main`'s `unmanaged` each of the two's *Gate the PRD* goes on either way — where one
     is there, `/product-workflows:create-prd` is left out as on `<default-ref>` (below). A slice
     folder outside the work tree of the repository `$SPECS_PATH` stands in —
-    `git -C "<the slice folder>" rev-parse --show-toplevel`
+    `git -C '<the slice folder>' rev-parse --show-toplevel`
     failing, or printing other than `git -C "$SPECS_PATH" rev-parse --show-toplevel` prints — is read
     as `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.4's *The first missing document* reads
     one — load `phase-handoff` whole for it (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`),

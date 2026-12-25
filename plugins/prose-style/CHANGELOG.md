@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.4 — 2026-12-25
+
+**Part of a security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what it is about. Not run live.
+
+### Security
+
+- **SECURITY: `/prose-review-docs` and `/prose-review-pr` show the names of the files they hand to Vale in single quotes.** In a pull request its author chooses them, and a shell could run a command such a name held. **Exposed:** whoever ran one of the two on somebody else's files, from 0.3.0 (29 August 2026) on. Since 0.9.0 both were told so in words, while these lines still showed the names bare. Updating is all there is to do.
+- The two agents carry the same rule for every line they write themselves.
+
 ## 0.10.3 — 2026-12-24
 
 Needs nothing from the other plugins' releases. Known defects, batch K10. Not run live; the changed command was run alone, in zsh.

@@ -348,7 +348,7 @@ So neither a finding's free text nor the prose around the blocks ever carries:
 **The last two describe the operator's environment, not the record.** They tell the customer which
 tooling and which machine produced the file, and their reviewer can do nothing with either: the
 reviewer's checkout is somewhere else, which is why the three pin commands are written
-`git -C "<repo>"` (§4), and the tier a corpus was ground at is the operator's evidence about the
+`git -C '<repo>'` (§4), and the tier a corpus was ground at is the operator's evidence about the
 run, which `/product-workflows:prd-ground` reports in its own Final report and writes into no
 grounding file. A verifier note that read *I re-ran the three git commands against
 /workspace/e2e/bookstore* should have said *I re-ran the three git commands against the checkout*.
@@ -541,9 +541,9 @@ content, not merely in `git status`**.
 Run once per repository, before the first finding against it:
 
 ```bash
-git -C "<repo>" rev-parse HEAD                           # record in baselines.md
-git -C "<repo>" diff --ignore-cr-at-eol --stat HEAD --   # must be empty
-git -C "<repo>" status --porcelain                       # any entry -> line-count comparison
+git -C '<repo>' rev-parse HEAD                           # record in baselines.md
+git -C '<repo>' diff --ignore-cr-at-eol --stat HEAD --   # must be empty
+git -C '<repo>' status --porcelain                       # any entry -> line-count comparison
 ```
 
 That block is the form the customer's reviewer runs by hand, in plain git. **A run of this plugin makes the second and the third as `workflows-core:read-only-repos` §9's reads**, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --ignore-cr-at-eol --stat HEAD --` and the same script's `changes`, which lists what `status --porcelain` lists: a plain `diff` and `status` run the programs the repository's configuration names, a filter and a file-system monitor among them. Neither read runs a filter, so a file one covers, as git-lfs does, can show in the `diff` with nothing changed; `changes` leaves it out, so a file the `diff` names and `changes` does not is unchanged. A read that exits other than 0 is a check git did not make, and never a clean tree.
@@ -598,7 +598,7 @@ That block is the form the customer's reviewer runs by hand, in plain git. **A r
    **Take the path for that comparison from `changes`, whose line holds it as a JSON string, decoded
    before it is used, never from the plain form printed above.** `--porcelain` wraps a path carrying a space, a `"`, a `\` or a non-ASCII
    byte in double quotes and octal-escapes the non-ASCII bytes — `workflows-core:specs-repo-git`
-   §2.1 states the same hazard for its own classifier — and `git show <sha>:"<quoted path>"`
+   §2.1 states the same hazard for its own classifier — and `git show <sha>:'<quoted path>'`
    resolves to nothing, so the comparison is silently skipped for exactly the paths a person is
    likeliest to have left lying about. The block above keeps the readable form deliberately: it is what the customer's
    reviewer runs and reads by hand (`product-workflows:brd-package` Part 4).

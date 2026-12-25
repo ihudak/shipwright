@@ -5,6 +5,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.117.2] — 2026-12-25
+
+**A security release: update all seven plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.155.2 says in its changelog what the release is about and how to look in a repository for the names it concerns. None of it has been run live.
+
+### Security
+
+- **SECURITY: the name of a repository's folder no longer runs as part of a command.** Where the folder of a code repository, or of the repository you work in, had a name a shell reads as more than a name, a run could execute what the name held. **Exposed:** whoever ran one of these on such a folder: code grounding (`/prd-ground`, and `/brd-ground` before it) in every release of this plugin, and in `dev-workflows` from 3.1.0 (30 August 2026); `/epics` since 3.73.0 (4 November 2026); `/init-architecture` since 3.101.0 (23 December 2026). A clone from GitHub does not get such a name by itself. **What to do now:** update, and restart; nothing on disk needs repair. If you have such a folder and ran one of these on it, read what its name holds: it can have run with your rights.
+- Every other path in this plugin's commands, and in those a stop prints for you to paste, stands in single quotes too. Those names were checked before.
+
+### Fixed
+
+- `/create-ard` and the reviewer of an ARD, where they search a branch without checking it out, find the files at the top of a folder. They passed them over.
+- `/init-architecture` works in a folder whose path holds a space.
+
+## [3.117.1] — 2026-12-25
+
+Known defects, batch K9, with `workflows-core` 1.155.0; nothing breaks where one side lags. Not run live.
+
+### Security
+
+- `/harvest-decisions` no longer names a pull request from a fork, whose branch has the same name, as the open one of an earlier harvest.
+
+### Fixed
+
+- **`/idea` no longer warns that the next phase will stop when you decline the handoff of a brief refined beside a finished PRD.** The next phase there is `/update-prd`, which reads the brief as the default branch holds it and does not stop.
+- `/specify` and `/brd-proposal`: the free name their stop gives for a rescue branch is one `origin` does not hold either.
+
 ## [3.117.0] — 2026-12-25
 
 **A security release: update all five plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.154.0 says in its changelog what the release is about and how to look for links in a repository. None of it has been run live; the commands it changes were run on scratch repositories, with a link and without.
