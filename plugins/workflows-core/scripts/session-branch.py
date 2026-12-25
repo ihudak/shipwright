@@ -3975,6 +3975,37 @@ def _would_overwrite(root, old, tip):
     return sorted(d for d in dirty if d in changed or d in needed or above(d) & changed)
 
 
+def _come_between(root, has, goes):
+    """Right before read-tree carries the checkout from one commit to another (<has>, <goes>: _sides'), the files that stand
+    where the move writes over or takes away without a word what an ignore rule hides, git refusing any other: at a path
+    <goes> alone has, on the way to one, or in a folder in its place. None is there but by somebody's hand, since every
+    change was refused before anything moved (_would_overwrite), save a file of <has>, which the move itself takes away,
+    under this name or, on a disk that takes upper and lower case for one, another. A submodule's folder is git's to leave
+    as it is. Sorted; no git call."""
+    def files(p):
+        full = os.path.join(root, p)
+        try:
+            on_way = _folder_link(root, p)
+        except OSError:  # a folder that cannot be looked into: nothing in it can be written over either
+            return []
+        if on_way is not None:
+            return [on_way]
+        if not os.path.isdir(full) or os.path.islink(full):
+            return [p] if os.path.lexists(full) else []
+        return [os.path.relpath(os.path.join(at, x), root) for at, inner, names in os.walk(full)
+                for x in names + [i for i in inner if os.path.islink(os.path.join(at, i))]]
+
+    def one(p):
+        try:
+            st = os.lstat(os.path.join(root, p))
+        except OSError:
+            return None
+        return st.st_dev, st.st_ino
+    there = {x for p, at in goes.items() if at and at[0] != "160000" and not has[p] for x in files(p) if not has.get(x)}
+    known = {one(p) for p in has if has[p]} if there else ()
+    return sorted(x for x in there if one(x) not in known)
+
+
 def _ref_refusal(root, branch, old, here):
     """Why a move of <branch> from <old> failed, read from refs and files: "branch-moved" where the branch
     no longer holds <old>; else "locked" naming the first that stands of HEAD.lock (where the checkout
@@ -4137,7 +4168,8 @@ def move_branch(root, branch, old, tip, here, message=None):
     index.lock named); then "would-overwrite" where _would_overwrite names any path, before anything
     moves -- the one guard of an ignored file, which read-tree -m -u would write over; then one
     transaction (ref_transaction): start, update <tip> <old>, prepare, which takes HEAD's and the
-    branch's locks and fails where the branch is no longer <old> or a lock stands (_ref_refusal); then
+    branch's locks and fails where the branch is no longer <old> or a lock stands (_ref_refusal); then,
+    where something came between that look and here (_come_between), the look again, and its answer; then
     read-tree -m -u <old> <tip>, the two-tree merge that carries the checkout's index and files to <tip>
     and keeps the user's staged, unstaged and untracked changes as they are, then commit. Where read-tree
     exits non-zero, what it wrote is put back while the transaction still holds its locks -- by
@@ -4146,7 +4178,8 @@ def move_branch(root, branch, old, tip, here, message=None):
     the reason is what the checkout shows: "locked" where the index.lock stands,
     "would-overwrite" where a path is in the way, else "cannot-move". Where commit fails after read-tree
     succeeded -- its answer is not "ok" and the branch does not hold <tip> -- read-tree -m -u <tip> <old>
-    puts the index and files back: "branch-moved".
+    puts the index and files back: "branch-moved". Neither way back is taken where a file came between
+    (_come_between), as where git refuses it: NotRun, naming it, and the file stays.
     <here> is the caller's word that the checkout stands on the branch, which it checks twice: HEAD must
     be refs/heads/<branch> (symbolic-ref -q HEAD) before anything is looked at, and again once prepare
     succeeded -- which locks HEAD exactly where HEAD names the branch, so that second look cannot race
@@ -4197,6 +4230,14 @@ def move_branch(root, branch, old, tip, here, message=None):
     paths = _would_overwrite(root, old, tip)
     if paths:
         return {"reason": "would-overwrite", "path": paths[0], "paths": paths}
+    had, goes = _sides(root, old, tip)
+
+    def back():
+        """The checkout, which read-tree carried to <tip>, taken back to <old>."""
+        came = _come_between(root, goes, had)
+        if came or git(root, "read-tree", "-m", "-u", tip, old, check=False).returncode != 0:
+            raise NotRun("%s stays at %s, but the checkout's index and files moved to %s and could not be put back%s"
+                         % (branch, old, tip, ": %s was made meanwhile, and is left as it stands" % came[0] if came else ""))
     txn = ref_transaction(root, branch, message)
     try:
         if _tell(txn, "start") != "start: ok" or _tell(txn, "update %s %s %s\nprepare" % (ref, tip, old)) != "prepare: ok":
@@ -4206,15 +4247,17 @@ def move_branch(root, branch, old, tip, here, message=None):
         if git(root, "symbolic-ref", "-q", "HEAD", check=False).stdout.strip() != ref.encode():
             _tell(txn, "abort")  # HEAD names another branch, or none: prepare locked no HEAD, nothing is moved
             return {"reason": "checkout-moved", "path": None}
+        paths = _would_overwrite(root, old, tip) if _come_between(root, had, goes) else []
+        if paths:
+            _tell(txn, "abort")
+            return {"reason": "would-overwrite", "path": paths[0], "paths": paths}
         if git(root, "read-tree", "-m", "-u", old, tip, check=False).returncode != 0:
             # under the transaction's locks, so no commit lands meanwhile; by evidence, not the exit code:
             # a read-tree killed just after it wrote the index (it writes the files first) has carried
             # both to <tip>, and only the reverse merge puts both back -- _undo_partial alone would leave
             # the files on <old> and the index on <tip>. What somebody staged meanwhile is no such evidence
-            if _index_moved(root, *_sides(root, old, tip))[1]:
-                if git(root, "read-tree", "-m", "-u", tip, old, check=False).returncode != 0:
-                    raise NotRun("%s stays at %s, but the checkout's index and files moved to %s and could not be "
-                                 "put back" % (branch, old, tip))
+            if _index_moved(root, had, goes)[1]:
+                back()
             else:
                 _undo_partial(root, old, tip)
                 # a file put back carries new times: refreshed, so it does not read as in the way of the move
@@ -4227,9 +4270,7 @@ def move_branch(root, branch, old, tip, here, message=None):
                 return {"reason": "would-overwrite", "path": paths[0], "paths": paths}
             return {"reason": "cannot-move", "path": None}
         if _tell(txn, "commit") != "commit: ok" and rev(root, ref) != tip:  # the ref decides, not an answer lost
-            if git(root, "read-tree", "-m", "-u", tip, old, check=False).returncode != 0:
-                raise NotRun("%s stays at %s, but the checkout's index and files moved to %s and could not be "
-                             "put back" % (branch, old, tip))
+            back()
             return {"reason": "branch-moved", "path": None}
         return None
     finally:

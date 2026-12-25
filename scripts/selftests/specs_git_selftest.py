@@ -37717,6 +37717,107 @@ exit 3
                       % (len(texts), holds(r, at), said))
         case("mw_attributes", attributes)
 
+        def two_of(one, two):
+            """main with <one> beside .gitignore's *.log, its commit, and one that has <two> over that, None for a path dropped."""
+            r = repo(dict({".gitignore": "*.log\n", "a.txt": "one\n"}, **one))
+            old = head(r)
+            for rel, text in dict({"a.txt": "two\n"}, **two).items():
+                full = os.path.join(r.path, rel)
+                if text is None:
+                    r.git("rm", "-q", "-f", "--", rel)
+                else:
+                    if os.path.isdir(full):
+                        shutil.rmtree(full)
+                    r.write(rel, text)
+            r.git("add", "-A", "-f")
+            r.git("commit", "-q", "-m", "two")
+            tip = head(r)
+            r.git("reset", "-q", "--hard", old)
+            return r, old, tip
+
+        def clean(r):
+            return r.git("status", "--porcelain", "--untracked-files=all")
+
+        def move():
+            """git writes over what an ignore rule hides, and takes it away, without a word."""
+            for what, one, two, rel in (("at a path the move adds", {}, {"n.log": "two\n"}, "n.log"),
+                                        ("where the move needs a folder", {}, {"d.log/in.txt": "two\n"}, "d.log"),
+                                        ("in a folder the move makes a file of", {"e/in.txt": "one\n"}, {"e/in.txt": None, "e": "two\n"}, "e/n.log")):
+                for saved in (True, False):
+                    r, old, tip = two_of(one, two)
+                    with between(sb, "_tell", lambda: saved and save(r, rel), lambda a, k: a[1] == "start"):
+                        got = sb.move_branch(r.path, "main", old, tip, True)
+                    check((holds(r, rel) == MINE and got == {"reason": "would-overwrite", "path": rel, "paths": [rel]} and head(r) == old
+                           and holds(r, "a.txt") == "one\n") if saved else (got is None and head(r) == tip and holds(r, "a.txt") == "two\n"),
+                          "mw_move: an ignored file made %s is lost, or not named; or nobody made one, and nothing moves (%s: %r, %r)" % (
+                              what, saved, holds(r, rel), got))
+                    check(clean(r) == "", "mw_move: %s, the checkout is left half moved (%r)" % (what, clean(r)))
+        case("mw_move", move)
+
+        def back():
+            """The two ways back by read-tree: its index had moved when it failed, or the branch then could not be moved."""
+            for way in ("index", "ref"):
+                for what, one, two, rel in (("at a path the move dropped", {"n.log": "one\n"}, {"n.log": None}, "n.log"),
+                                            ("in the place of a folder it dropped", {"d.log/in.txt": "one\n"}, {"d.log/in.txt": None}, "d.log"),
+                                            ("in a folder it made of a file", {"e": "one\n"}, {"e": None, "e/in.txt": "two\n"}, "e/n.log")):
+                    for saved in (True, False):
+                        r, old, tip = two_of(one, two)
+                        real, told = sb.git, sb._tell
+
+                        def failing(root, *args, **k):
+                            got = real(root, *args, **k)
+                            if args == ("read-tree", "-m", "-u", old, tip):
+                                if saved:
+                                    save(r, rel)
+                                return subprocess.CompletedProcess(got.args, 1 if way == "index" else got.returncode, got.stdout, got.stderr)
+                            return got
+                        sb.git, sb._tell = failing, lambda txn, line: "" if line == "commit" and way == "ref" else told(txn, line)
+                        try:
+                            got, said = asked(lambda: sb.move_branch(r.path, "main", old, tip, True))
+                        finally:
+                            sb.git, sb._tell = real, told
+                        if saved:
+                            check(holds(r, rel) == MINE and head(r) == old and said.endswith(
+                                "could not be put back: %s was made meanwhile, and is left as it stands" % rel),
+                                "mw_back: an ignored file made %s is lost, or not named (%s: %r, %r, %r)" % (what, way, holds(r, rel), got, said))
+                        else:
+                            check(clean(r) == "" and head(r) == old and holds(r, "a.txt") == "one\n" and got == {
+                                "reason": "cannot-move" if way == "index" else "branch-moved", "path": None},
+                                "mw_back: nobody made one %s, and all is not as it was (%s: %r, %r, %r)" % (what, way, clean(r), got, said))
+            # a name in other letters, which some disks take for the same, and a submodule's folder, which git leaves
+            lib = repo({"in.txt": "x\n"})
+            for what in ("letters", "submodule"):
+                r, old, tip = two_of({"Notes.md": "one\n"}, {"Notes.md": None})
+                if what == "letters":
+                    r.git("mv", "Notes.md", "notes.md")
+                else:
+                    r.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", lib.path, "lib")
+                r.git("commit", "-q", "-m", what)
+                tip = head(r)
+                if what == "submodule":
+                    old, tip = tip, old
+                else:
+                    r.git("reset", "-q", "--hard", old)
+                told = sb._tell
+                for stop in (True, False):
+                    sb._tell = lambda txn, line: "" if line == "commit" and stop else told(txn, line)
+                    try:
+                        got, said = asked(lambda: sb.move_branch(r.path, "main", old, tip, True))
+                    finally:
+                        sb._tell = told
+                    check(said == "" and (got == {"reason": "branch-moved", "path": None} and clean(r) == "" and head(r) == old if stop else
+                                          got is None and head(r) == tip),
+                          "mw_back_%s: nobody made a file, and the move or its way back is refused (%s: %r, %r, %r)" % (what, stop, got, said, clean(r)))
+        case("mw_back", back)
+
+        def letters():
+            r, at = repo({"notes.md": "one\n"}), ("100644", "0" * 40)
+            if not os.path.exists(os.path.join(r.path, "Notes.md")):  # a disk that tells them apart: one file under both names
+                os.link(os.path.join(r.path, "notes.md"), os.path.join(r.path, "Notes.md"))
+            got = sb._come_between(r.path, {"notes.md": at, "Notes.md": None}, {"notes.md": None, "Notes.md": at})
+            check(got == [], "mw_back_letters: the move's own file is taken for somebody's under its name in other letters (%r)" % got)
+        case("mw_back_letters", letters)
+
     def scenarios_leak(tmp, table=False):
         # What of a git call's output is shown: git's own words, and a hook's; never those of another program the
         # configuration names, nor its command line, since either can hold a password. Two tables, each growing by a row:

@@ -5131,7 +5131,7 @@
     "id": "undo_replay_index",
     "group": "undo",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            if _index_moved(root, *_sides(root, old, tip))[1]:",
+    "old": "            if _index_moved(root, had, goes)[1]:",
     "new": "            if nul_list(git(root, \"diff-index\", \"--cached\", \"-z\", \"--name-only\", \"--no-renames\", old)):",
     "fails": "undo_replay_index:"
   },
@@ -5270,6 +5270,54 @@
     "old": "        if new is None or new == had or write(new, lambda: read() == had):",
     "new": "        if new is None or new == had or write(new, lambda: True):",
     "fails": "mw_attributes:"
+  },
+  {
+    "id": "mw_move",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        paths = _would_overwrite(root, old, tip) if _come_between(root, had, goes) else []",
+    "new": "        paths = []",
+    "fails": "mw_move:"
+  },
+  {
+    "id": "mw_move_way",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if on_way is not None:",
+    "new": "        if False:",
+    "fails": "mw_move: an ignored file made where the move needs a folder"
+  },
+  {
+    "id": "mw_move_folder",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if not os.path.isdir(full) or os.path.islink(full):",
+    "new": "        if True:",
+    "fails": "mw_move: an ignored file made in a folder"
+  },
+  {
+    "id": "mw_back",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if came or git(root, \"read-tree\", \"-m\", \"-u\", tip, old, check=False).returncode != 0:",
+    "new": "        if git(root, \"read-tree\", \"-m\", \"-u\", tip, old, check=False).returncode != 0:",
+    "fails": "mw_back:"
+  },
+  {
+    "id": "mw_back_letters",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return sorted(x for x in there if one(x) not in known)",
+    "new": "    return sorted(there)",
+    "fails": "mw_back_letters:"
+  },
+  {
+    "id": "mw_back_submodule",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "if at and at[0] != \"160000\" and not has[p]",
+    "new": "if at and not has[p]",
+    "fails": "mw_back_submodule:"
   },
   {
     "id": "start_t_merged_ignored",
