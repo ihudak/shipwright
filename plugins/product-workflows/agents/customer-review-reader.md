@@ -93,7 +93,8 @@ tell an answer that matched nothing from an answer whose question set was never 
 
 The customer's reviewer wrote against the rendered body, so the twelve sections are present in the
 order the schema fixes and section 7 — the decision log — carries the rows its section rules
-require. Parse it, taking the decisions from every section (*Process* step 4). Carry every row
+require, or says `none`, as any section with nothing in it does (*Process* step 1). Parse it, taking
+the decisions from every section (*Process* step 4). Carry every row
 through with the identifier the review cites, exactly as written.
 
 **A section-7 row the reviewer's agent applied from another answer carries a marker, and you return
@@ -163,20 +164,31 @@ finding.
 ## Process
 
 1. **Determine the mode, fail-closed toward free text.** With `mode: auto`, the review is schema
-   mode **only** when the twelve sections are positively identifiable, in order, with section 7 in
-   the row shape the schema describes. Anything else — a partial match, a file with the headings but
+   mode **only** when the twelve sections are positively identifiable, in order, and section 7
+   either holds rows in the shape the schema describes or is an empty section (below), as it is where
+   the package put no question. Anything else — a partial match, a file with the headings but
    prose under them, a hybrid where someone answered three sections and wrote an email for the rest
    — is free-text mode, and every decision in it is a candidate. A hybrid may be reported as such in
    `notes`, but it is *processed* as free text: the direction that treats real answers as candidates
    costs a confirmation, and the direction that treats inferences as parsed answers is the failure
    this whole agent is built around. State the detected mode and what decided it.
 
+   **An empty section says `none`, in whatever words** — `None.`, `N/A`, `nothing` — on a line or in a
+   table's row, with its reason or without. The schema tells the customer to write one so, whichever
+   section it is, so it is never prose and never a partial match. One with no reason is empty all the
+   same, and the missing reason goes under `anomalies`. **Read what stands beside a `none` before you
+   call the section empty**: a sentence there that gives a decision (step 4), or challenges the package
+   or asks for a change to a document of it (step 5), is read as a row is, and the section is not
+   empty; in section 7 it is prose where rows belong, so the review is free text. A heading with
+   nothing at all under it does not say `none`, and section 7 so left is no match.
+
 2. **Read the whole review before extracting anything.** A verdict in section 2 is qualified by
    section 10 and section 12, and in prose the qualification frequently arrives pages after the
    apparent answer.
 
-3. **Fill the twelve sections**, in the schema's order, each marked `present`, `stated-none`, or
-   `absent`. `stated-none` and `absent` are different facts and are never merged.
+3. **Fill the twelve sections**, in the schema's order, each marked `present`, `stated-none` — an
+   empty section, as step 1 defines one — or `absent`: no such section, or a heading with nothing under
+   it. `stated-none` and `absent` are different facts and are never merged.
 
 4. **Extract the decisions**, marked `parsed` in schema mode and `candidate` in free-text mode.
 

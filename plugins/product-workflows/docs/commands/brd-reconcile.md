@@ -200,7 +200,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted. A dependent BRD under another `BRD-` folder
   is checked too, but only before the run writes into it, and what that check finds never stops the
   run (*Gates*, below).
-- **A review the reader could read.** Where `customer-review-reader` returns no decisions, no
+- **A review the reader could read.** A section with nothing in it says `none`, as the prompt asks. That
+  holds for section 7 too, where the package put no question, and it does not make the review prose. Where section 7 or 8 says `none` and the package did ask, the run names each question or assumption left
+  without an answer. Where `customer-review-reader` returns no decisions, no
   required changes, no challenges and no blockers, the run reads **section 2's verdict** to tell two states
   apart: `approved` beside four empty sets is a customer who approved and asked for nothing, and is
   recorded as the approval it is; any other verdict — or an absent one — beside four empty sets is

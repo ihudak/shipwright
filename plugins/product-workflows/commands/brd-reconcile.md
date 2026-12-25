@@ -1445,8 +1445,8 @@ defects in this dispatch rather than in the review, and proceeding past one woul
 nothing:
 `BRD_RECONCILE_READER_CONTRACT: customer-review-reader returned <status> — the dispatch, not the review, is at fault; the canonicalised copy is at <path>.`
 
-**`mode: auto` — `free-text` under `--free-text` — and never `mode: schema`.** That agent treats anything short of a positive,
-in-order, twelve-section match with a row-shaped section 7 as free text, by its own fail-closed rule,
+**`mode: auto` — `free-text` under `--free-text` — and never `mode: schema`.** Which mode a file takes is that agent's to
+say, by its own fail-closed rule (its *Process* step 1),
 and a caller that overrode it to `schema` would be asking for the one conversion this whole command
 is built to prevent. The only override this command may pass is `free-text`, and only where the
 operator has said outright that the file is prose, by `--free-text` — a narrowing, never a widening. **There is no
@@ -1461,9 +1461,10 @@ sections with each marked `present`, `stated-none` or `absent` — two facts tha
 unknown; the decisions with their provenance; `unanswered_questions`; `blockers`; `challenges`;
 `required_changes`; `anomalies`; and `notes`. Of `unanswered_questions` keep those the resolved
 package's prompt put to the customer, and all of them where no prompt says: a package undetermined,
-or a `--sent` run.
+or a `--sent` run. Where the review's section 7 or section 8 is `stated-none` and one of those kept
+belongs there, name each with the anomalies: that section says `none`, and the package asked.
 
-**In schema mode, count what the reader may have passed over.** Each row of the canonical copy's section 4 marked `corrected`, `withdrawn` or `missing`, and each row of its section 6 not marked confirmed, is among some decision's `rows`, a challenge or `notes`. One that is none of these is shown with the anomalies, quoted, and walked on the target its own id names, or as an `unmatched` answer where it names none. Of the requirements `notes` names as having no row in section 4, drop each that the resolved package's prompt lists under *Requirements you have already settled* or *Requirements waiting for our answer*, and show the rest in one line with the anomalies: the customer said nothing of them.
+**In schema mode, count what the reader may have passed over.** Each row of the canonical copy's section 4 marked `corrected`, `withdrawn` or `missing`, each row of its section 6 not marked confirmed, and each sentence beside a `none` in either that asks for something or refuses it, is among some decision's `rows`, a challenge or `notes`. One that is none of these is shown with the anomalies, quoted, and walked on the target its own id names, or as an `unmatched` answer where it names none. Of the requirements `notes` names as having no row in section 4, drop each that the resolved package's prompt lists under *Requirements you have already settled* or *Requirements waiting for our answer*, and show the rest in one line with the anomalies: the customer said nothing of them.
 
 **Then test the digest for emptiness, because the three later gates cannot.** `BRD_RECONCILE_UNCONFIRMED`, `BRD_RECONCILE_UNDISPOSED_CORRECTION` and `BRD_RECONCILE_UNSWEPT` each count items still *undisposed*, so a digest carrying zero decisions, zero `required_changes`, zero challenges and zero `blockers` satisfies all three **vacuously**: the run freezes zero `[CD#n]`, sweeps nothing, writes a reconciliation record and reports success over a review nobody read anything out of. A count tests a property of the items that exist; what is wrong here is that none does.
 
