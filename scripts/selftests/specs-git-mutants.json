@@ -3635,8 +3635,8 @@
     "id": "status_transient_session_paths",
     "group": "status",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "    return sorted({r.path for r in status_records(root) if classify(r.path) and not transient(r.path) and not linked(root, r.path)})",
-    "new": "    return sorted({r.path for r in status_records(root) if classify(r.path) and not linked(root, r.path)})",
+    "old": "                   and not transient(r.path) and not linked(root, r.path)})",
+    "new": "                   and not linked(root, r.path)})",
     "fails": "status: a tail write's temporary file is in neither list"
   },
   {
@@ -3907,7 +3907,7 @@
     "id": "i_place_write",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            wrote = write_from(root, tip, p, free=lambda: look.free(p, want is not None))",
+    "old": "            wrote = write_from(root, tip, p, free=lambda: free(p, want is not None))",
     "new": "            mark(root, put={p: want} if want else {}); wrote = write_from(root, tip, p)",
     "fails": "i_place_write:"
   },
@@ -4547,8 +4547,8 @@
     "id": "i_put_back_known",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        _known(root, path, want, wrote, made)  # what was judged, not what stands by now",
-    "new": "        pass",
+    "old": "            _known(root, path, want, data, made)",
+    "new": "            pass",
     "fails": "i_put_back_known:"
   },
   {
@@ -5163,7 +5163,7 @@
     "id": "mw_restore",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        gits = look.missing(path) or now is not None and (now == got or _left_by_git(root, commit, path, now, stopped))",
+    "old": "        gits = look.missing(path) or now is not None and (now == got or _left_by_git(root, commit, path, now, until))",
     "new": "        gits = True",
     "fails": "mw_restore:"
   },
@@ -5171,7 +5171,7 @@
     "id": "mw_restore_hook",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        return bool(not stopped and filtered_paths(root, [path]) and _filter_stores(root, path) == blob(root, commit, path))",
+    "old": "        return whole is not None and whole.startswith(data)",
     "new": "        return False",
     "fails": "mw_restore_hook: x.bin"
   },
@@ -5187,8 +5187,8 @@
     "id": "mw_recorded",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        _known(root, path, want, wrote, made)  # what was judged, not what stands by now",
-    "new": "        _known(root, path, want, _bytes_of(root, path), made)",
+    "old": "            _known(root, path, want, data, made)",
+    "new": "            _known(root, path, want, _bytes_of(root, path), made)",
     "fails": "mw_recorded:"
   },
   {
@@ -5243,7 +5243,7 @@
     "id": "mw_put_back",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            wrote = write_from(root, tip, p, free=lambda: look.free(p, want is not None))",
+    "old": "            wrote = write_from(root, tip, p, free=lambda: free(p, want is not None))",
     "new": "            wrote = write_from(root, tip, p)",
     "fails": "mw_put_back_written:"
   },
@@ -5251,7 +5251,7 @@
     "id": "mw_put_back_filtered",
     "group": "meanwhile",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                wrote = write_through(root, tip, p, until=until, free=lambda: look.free(p))",
+    "old": "                wrote = write_through(root, tip, p, until=until, free=lambda: free(p))",
     "new": "                wrote = write_through(root, tip, p, until=until)",
     "fails": "mw_put_back_filtered:"
   },
@@ -5342,6 +5342,118 @@
     "old": "        _put_in(target, head.stdout, lambda: sb._bytes_of(\"\", target) == now)",
     "new": "        _put_in(target, head.stdout, lambda: True)",
     "fails": "mw_redact_undo:"
+  },
+  {
+    "id": "mw_restore_all",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return whole is not None and whole.startswith(data)",
+    "new": "        return whole is not None",
+    "fails": "mw_restore_hook: x.bin, tr 0 o"
+  },
+  {
+    "id": "mw_restore_whole",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return whole is not None and whole.startswith(data)",
+    "new": "        return whole == data",
+    "fails": "mw_restore_part: x.bin"
+  },
+  {
+    "id": "mw_restore_bound",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    left, args = until + WRITE_BACK - time.monotonic(), (\"cat-file\", \"--filters\", \"--path=\" + path, sha)",
+    "new": "    left, args = until + 9 * WRITE_BACK, (\"cat-file\", \"--filters\", \"--path=\" + path, sha)",
+    "fails": "mw_restore_bound:"
+  },
+  {
+    "id": "mw_hooked",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if not hooked or _smudged(root, want, path, until) == data:",
+    "new": "        if True:",
+    "fails": "mw_hooked: a file saved while a hook runs is recorded as the commit's, or one nobody saved is not known (printf"
+  },
+  {
+    "id": "mw_hooked_known",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if not hooked or _smudged(root, want, path, until) == data:",
+    "new": "        if not hooked:",
+    "fails": "mw_hooked: a file saved while a hook runs is recorded as the commit's, or one nobody saved is not known (touch"
+  },
+  {
+    "id": "mw_lift_touched",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            now = met(p)",
+    "new": "            now = \"own\"",
+    "fails": "mw_lift_touched:"
+  },
+  {
+    "id": "mw_lift_over",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return \"touched\" if why is None else \"own\" if all(why) else \"over\"",
+    "new": "        return \"touched\" if why is None else \"own\"",
+    "fails": "mw_folder:"
+  },
+  {
+    "id": "mw_lift_nested",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return sorted({r.path for r in status_records(root) if classify(r.path) and r.path[-1:] != \"/\"",
+    "new": "    return sorted({r.path for r in status_records(root) if classify(r.path)",
+    "fails": "mw_lift_nested:"
+  },
+  {
+    "id": "mw_folder",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            if why[1]:",
+    "new": "            if True:",
+    "fails": "mw_folder:"
+  },
+  {
+    "id": "mw_gone",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    if judged[p] is not None and not_in_place(None, blob(root, \"HEAD\", p), p, placed.get(p)):",
+    "new": "                    if False:",
+    "fails": "mw_gone: specifications"
+  },
+  {
+    "id": "mw_gone_moved",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    if judged[p] is not None and not_in_place(None, blob(root, \"HEAD\", p), p, placed.get(p)):",
+    "new": "                    if judged[p] is not None:",
+    "fails": "mw_gone: dev-workflows-cost"
+  },
+  {
+    "id": "mw_settled_busy",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            except (KeptOn, Filtered, FileNotFoundError):  # Filtered: it could be read when it was judged",
+    "new": "            except FileNotFoundError:",
+    "fails": "mw_settled_commit: a file that something keeps writing"
+  },
+  {
+    "id": "mw_gone_said",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        plain = [path for path in f.get(\"unsettled\") or [] if path not in through and path not in busy]",
+    "new": "        plain = [path for path in f.get(\"unsettled\") or [] if path not in through]",
+    "fails": "mw_gone_said:"
+  },
+  {
+    "id": "mw_relocate_no_id",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                    if any(eid is None and text not in here for text, eid in seen.items()) or any(",
+    "new": "                    if any(",
+    "fails": "mw_relocate_no_id: an entry with no id, edited"
   },
   {
     "id": "mw_staged_ours",

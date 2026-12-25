@@ -2134,26 +2134,31 @@ def _cost_relocate(ctx, data):
 def _relocate_group(ctx, out, target, session, prd_key, members):
     """The pending files <members> ([(file, rel, entries, text)]), every one bound for cost file <target> of <session>,
     relocated as _cost_relocate says, into <out>. One that something else wrote since its <text> was read is not deleted:
-    it is read again, the entries it has gained are appended too, and it is compared once more, TRIES times in all."""
+    it is read again, the entries it has gained are appended too, and it is compared once more, TRIES times in all. One in
+    which an entry that was appended reads otherwise by now, or is gone where it had no id to tell the two apart, is kept
+    as it is, and nothing more of it is appended."""
     path = _target(ctx, target)[0]
-    met = {f: (set(), [], []) for f, _, _, _ in members}  # file -> its entries met so far, those appended, the ids skipped
+    met = {f: ({}, [], []) for f, _, _, _ in members}  # file -> {entry met so far: its id}, the ids appended, those skipped
     for again in range(TRIES):
         cur, why = _read(ctx, target)
-        changed = set()  # the files in which an entry that was appended reads otherwise by now
+        changed = set()
         if why is None:
             held = {e.get("id") for e in _cost_entries(cur or "")}
             new, ids = [], []
             for f, _, entries, _ in members:
                 seen, appended, skipped = met[f]
+                if again:
+                    here = {text for text, _ in entries}
+                    if any(eid is None and text not in here for text, eid in seen.items()) or any(
+                            eid is not None and eid in held and text not in seen for text, eid in entries):
+                        changed.add(f)
+                        continue
                 for text, eid in entries:
                     if again and text in seen:
                         continue
-                    seen.add(text)
-                    if eid is not None and eid in held:
-                        if again:
-                            changed.add(f)
-                        else:  # appended already, by a move whose delete failed
-                            skipped.append(eid)
+                    seen[text] = eid
+                    if eid is not None and eid in held:  # appended already, by a move whose delete failed
+                        skipped.append(eid)
                         continue
                     if eid is not None:
                         held.add(eid)

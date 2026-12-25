@@ -2251,7 +2251,7 @@ def _appends(lines, f):
     """specs-repo-git §6's session-branch appends to the outcome line, in §6's order: the created clause
     (f's created, where f names a session branch), sync.conflict by source -- <default-ref>'s paths, then
     origin/<session branch>'s, each in sync.conflicts' order -- sync.error, each unsettled path then the closing clause
-    once, those a filter covers (filtered) after them in clauses of their own, each folder gone from <default> that the
+    once, those a filter covers (filtered) and those something else was writing (busy) after them in clauses of their own, each folder gone from <default> that the
     session branch would bring back (gone, sb.folders_gone's), the default branch's own commits (ahead, or stays), and unsupported where f's mode is. f: specs, default, default_ref, session_branch, branch (where
     the files stay, for unsupported), mode, and the last sb.commit's sync, unsettled, ahead and stays. The declined append,
     which §6 puts after these, is _declined's, which finish_end and the blocked rows add. The blocked rows and a line on
@@ -2273,14 +2273,16 @@ def _appends(lines, f):
             return lines.fill(tid, dict(v, **{"<path>": path, lines.placeholder(tid, "<session/"): lines.shell_path(
                 "%s:%s" % (branch, path))}))
 
-        through = f.get("filtered") or []  # git shows what the filter made of these, never the file
-        plain = [path for path in f.get("unsettled") or [] if path not in through]
+        through, busy = f.get("filtered") or [], f.get("busy") or []  # git shows what the filter made of the first, never the file
+        plain = [path for path in f.get("unsettled") or [] if path not in through and path not in busy]
         out += "".join(left("app.session.unsettled", path) for path in plain)
         if plain:
             out += T["app.session.unsettled.close"]
         out += "".join(left("app.session.unsettled.filtered", path) for path in through)
         if through:
             out += lines.fill("app.session.unsettled.filtered.close", v)
+        if busy:
+            out += lines.fill("app.session.unsettled.busy", dict(v, **{"<path>": busy}))
         for folder, paths in (f.get("gone") or {}).items():
             out += lines.fill("app.session.folder-gone", dict(v, **{"<folder>": lines.shown_path(folder), "<path>": paths}))
         if f.get("stays"):
@@ -3500,7 +3502,7 @@ def _end_session(run, saved, d, head, message, view, boundary, catch=True):
     if c is None:
         report(err)
     last = c or (sess.commits or [{}])[-1]
-    facts = {"sync": last.get("sync"), "unsettled": last.get("unsettled"), "filtered": last.get("filtered"),
+    facts = {"sync": last.get("sync"), "unsettled": last.get("unsettled"), "filtered": last.get("filtered"), "busy": last.get("busy"),
              "ahead": last.get("ahead"), "stays": last.get("stays"), "gone": sb.folders_gone(specs, session_branch, d["default_ref"])}
     if not made:
         return ending("nothing", lines.fill("row.nothing", {}), facts)

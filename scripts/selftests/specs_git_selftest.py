@@ -38559,30 +38559,44 @@ exit 3
                               and said.endswith("; x.bin was changed meanwhile, and is left as it stands") == saved,
                               "mw_restore: a file saved while its filter fails is lost, or not named; or nobody saved one, and the old one "
                               "is not back (%r, %r, %s: %r, %r)" % (strict, stood, saved, holds(r, "x.bin"), said))
-            # what git wrote before it failed is git's, whole or in part, and the old file comes back
-            for rel in ("x.bin", "x.txt"):
+            # what git wrote before it failed is git's, whole or in part, and the old file comes back; a file the hook leaves is not
+            RANDOM = "tr 0 o; od -An -N8 -tx1 /dev/urandom"  # a clean form that is never the same twice, its last line the random part
+            for rel, clean, body, saved in (("x.txt", "cat", "exit 1", False), ("x.bin", "tr 0 o", "exit 1", False), ("x.bin", RANDOM, "exit 1", False),
+                                            ("x.txt", "cat", "echo mine > x.txt; exit 1", True), ("x.bin", "tr 0 o", "echo mine > x.bin; exit 1", True)):
                 r = repo({rel: "one\n" * 9})
-                filtered(r, "tr o 0", "tr 0 o")
-                hook(os.path.join(r.path, ".git", "hooks", "post-checkout"), "exit 1\n")
+                filtered(r, "tr o 0" if clean != RANDOM else "sed '$d' | tr o 0", clean)
+                hook(os.path.join(r.path, ".git", "hooks", "post-checkout"), body + "\n")
                 r.write(rel, "old\n")
                 _, said = asked(lambda: sb._restore(r.path, rel, "--source=HEAD", "--worktree"))
-                check(holds(r, rel) == "old\n" and said and "meanwhile" not in said,
-                      "mw_restore_hook: %s, which git wrote before a hook failed, is taken for somebody's (%r, %r)" % (rel, holds(r, rel), said))
-            r, real = repo({"x.txt": "one\n" * 9}), sb.git
-            r.write("x.txt", "old\n")
+                check(holds(r, rel) == ("mine\n" if saved else "old\n") and said and said.endswith("is left as it stands") == saved,
+                      "mw_restore_hook: %s, %s: which git wrote before a hook failed, is taken for somebody's, or the other way round (%s: %r, %r)"
+                      % (rel, clean[:8], saved, holds(r, rel), said))
+            for rel, part, strict in (("x.txt", "one\non", None), ("x.bin", "0ne\n0n", None), ("x.bin", "0ne\n0n", "HEAD:x.bin")):
+                r = repo({rel: "one\n" * 9})
+                filtered(r, "tr o 0", "tr 0 o")
+                r.write(rel, "old\n")
+                no_room = subprocess.CompletedProcess(["git"], 1, b"", b"error: unable to write file\n")
+                no_room.ran = None
+                real, real_b = sb.git, sb._git_bounded
 
-            def cut(root, *args, **k):
-                if args[0] != "restore":
-                    return real(root, *args, **k)
-                r.write("x.txt", "one\non")
-                raise NotRun("git restore: No space left on device")
-            sb.git = cut
-            try:
-                _, said = asked(lambda: sb._restore(r.path, "x.txt", "--source=HEAD", "--worktree"))
-            finally:
-                sb.git = real
-            check(holds(r, "x.txt") == "old\n" and "meanwhile" not in said,
-                  "mw_restore_part: what git wrote before the disk was full is taken for somebody's (%r, %r)" % (holds(r, "x.txt"), said))
+                def cut(root, *args, **k):
+                    r.write(rel, part)
+                    if strict is None:
+                        raise NotRun("git restore: error: unable to write file")
+                    return no_room
+                sb.git, sb._git_bounded = (lambda *a, **k: cut(*a) if a[1] == "restore" else real(*a, **k)), lambda *a, **k: cut(*a) if a[2] == "restore" else real_b(*a, **k)
+                try:
+                    _, said = asked(lambda: sb._restore(r.path, rel, "--source=HEAD", "--worktree", strict=strict))
+                finally:
+                    sb.git, sb._git_bounded = real, real_b
+                check(holds(r, rel) == "old\n" and "unable to write" in said and "meanwhile" not in said,
+                      "mw_restore_part: %s, %s: what git wrote before the disk was full is taken for somebody's (%r, %r)" % (rel, strict, holds(r, rel), said))
+            r = repo({"x.bin": "one\n"})  # the filter that is run once more is not waited for longer than that
+            filtered(r, "exec sleep 60")
+            sha, began = r.git("rev-parse", "HEAD:x.bin"), time.monotonic()
+            got = [sb._smudged(r.path, sha, "x.bin", began - sb.WRITE_BACK + left) for left in (1, 0)]
+            check(got == [None, None] and time.monotonic() - began < 30, "mw_restore_bound: a filter that never ends is waited for (%r, %d s)"
+                  % (got, time.monotonic() - began))
         case("mw_restore", restore)
 
         def recorded():
@@ -38601,6 +38615,19 @@ exit 3
             sb.write_through(r.path, old, "x.bin")
             check(holds(r, "x.bin") == "one\n" and sb.worktree_blob(r.path, "x.bin") == sb.blob(r.path, old, "x.bin"),
                   "mw_recorded: where nobody saves one, it is not known by its record")
+            # a hook git runs once it has written the file: what is saved while it runs is not recorded either
+            for body, now in (("printf \"somebody's\\n\" > x.bin", MINE), ("touch x.bin", "0ne\n")):
+                r = repo({"x.bin": "one\n"})
+                old = head(r)
+                r.write("x.bin", "two\n")
+                r.commit_all("two")
+                filtered(r, "tr o 0", "tr 0 o")
+                hook(os.path.join(r.path, ".git", "hooks", "post-checkout"), body + "\n")
+                sb.write_through(r.path, old, "x.bin")
+                got, said = asked(lambda: sb.worktree_blob(r.path, "x.bin"))
+                check(holds(r, "x.bin") == now and (got is None and "a filter driver applies" in said if now == MINE else got == sb.blob(r.path, old, "x.bin")),
+                      "mw_hooked: a file saved while a hook runs is recorded as the commit's, or one nobody saved is not known (%s: %r, %r, %r)" % (
+                          body, holds(r, "x.bin"), got, said))
         case("mw_recorded", recorded)
 
         OVER = {IMPL: TITLE + ONE + TWO, COST: "cost\n", FU: "- [ ] a\n"}
@@ -38646,6 +38673,22 @@ exit 3
                 got = sb.lift(r.path, S)
             check(holds(r, new) == MINE and got["unpreserved"] == [new],
                   "mw_lift_new: a session file made after the look is taken away, or not named (%r)" % got)
+            # what a hook only touches is lifted, a file it removes is no obstacle, and neither is a repository or a folder that stands there
+            for what, r, rel in (("restored", overlay(), IMPL), ("removed", overlay(), COST), ("filtered", covered(), COST)):
+                full = os.path.join(r.path, rel)
+                with between(sb, "mark", lambda: os.utime(full, (1950000000,) * 2), dropping(rel), before=True):
+                    got = sb.lift(r.path, S)
+                check(rel in got["lifted"] and got["unpreserved"] == [] and r.git("status", "--porcelain") == "",
+                      "mw_lift_touched: a file that was only touched is not lifted (%s: %r)" % (what, got))
+            r = overlay()
+            with between(sb, "mark", lambda: os.unlink(os.path.join(r.path, FU)), dropping(FU), before=True):
+                got = sb.lift(r.path, S)
+            check(got == {"lifted": sorted(OVER), "unpreserved": []}, "mw_lift_gone: a file that is gone by now stops the lift (%r)" % got)
+            r = overlay()
+            new_repo(os.path.join(r.path, "dev-workflows-cost"), "sub")
+            got = sb.lift(r.path, S)
+            check(got == {"lifted": sorted(OVER), "unpreserved": []} and holds(r, "dev-workflows-cost/sub/README.md") == "specs\n",
+                  "mw_lift_nested: a repository of its own in a session folder stops the lift, or is taken away (%r)" % got)
         case("mw_lift", lift)
 
         def wrap():
@@ -38663,6 +38706,19 @@ exit 3
                       "mw_wrap: a file saved while the others are lifted is lost, or the others are not back (%d: %r, %r, %r, %r)"
                       % (times, got, moved, now, said))
         case("mw_wrap", wrap)
+
+        def folder():
+            """A folder somebody made in a session file's place: the move is made, the folder stays, and put-back names it."""
+            _, lines = _flow()
+            r, said, moved = overlay(), [], []
+            os.unlink(os.path.join(r.path, IMPL))
+            r.write(IMPL + "/mine.txt", MINE)
+            sess = _Session(lines, r.path, S, "main", "main", "session files", said.append, lambda b: None)
+            got = sess.wrap(lambda: moved.append(holds(r, COST)))
+            check(got[0] and moved == [None] and holds(r, IMPL + "/mine.txt") == MINE and holds(r, COST) == "cost\n" and len(said) == 1
+                  and "%s could not be put back: a folder stands in the place of %s" % (IMPL, IMPL) in said[0],
+                  "mw_folder: a folder in a session file's place stops the move, is taken away, or is not named (%r, %r, %r)" % (got, moved, said))
+        case("mw_folder", folder)
 
         def drop():
             """drop-ahead lifts too: it moves nothing then, and says which file."""
@@ -38742,10 +38798,30 @@ exit 3
                               "mw_settled_%s: an entry added while the file is settled is lost, or nobody added one, and it is not settled "
                               "(%d: %r, %r)" % (how, len(texts), now, said))
                     else:
-                        check(now == TITLE + ONE + THREE + FOUR + "x\ny\n" and said.startswith("something else wrote %s each of the 3 times" % IMPL)
-                              and on(r, IMPL) == TITLE + ONE + TWO and (how == "commit" or holds(r, COST) == "cost\n"),
-                              "mw_settled_%s: a file that something keeps writing is written over, or not named (%r, %r)" % (how, now, said))
+                        named = said.startswith("%s could not be put back: something else wrote %s each of the 3 times" % (IMPL, IMPL)) \
+                            and holds(r, COST) == "cost\n" if how == "put_back" else said == "" and got["unsettled"] == got.get("busy") == [IMPL]
+                        check(now == TITLE + ONE + THREE + FOUR + "x\ny\n" and named and on(r, IMPL) == TITLE + ONE + TWO,
+                              "mw_settled_%s: a file that something keeps writing is written over, or not named (%r, %r, %r)" % (how, now, got, said))
         case("mw_settled", settled)
+
+        def gone():
+            """A file that is away for a moment as a commit is made, as an editor's own save has it, is no removal, and the others
+            are committed; a pending cost file that a run moves meanwhile is one."""
+            _, lines = _flow()
+            for rel, left in ((IMPL, [IMPL]), (COST, [])):
+                r = overlay()
+                r.write(IMPL, TITLE + ONE + TWO + THREE)
+                r.write(COST, "cost\nmore\n")
+                r.write(FU, "- [ ] a\n- [ ] b\n")
+                with between(sb, "filter_named", lambda: os.unlink(os.path.join(r.path, rel))):
+                    got = sb.commit(r.path, S, "main", "m")
+                check(got["unsettled"] == (got.get("busy") or []) == left and (on(r, rel) == TITLE + ONE + TWO if left else on(r, rel) is None) and on(r, FU) == "- [ ] a\n- [ ] b\n",
+                      "mw_gone: %s, gone for a moment, is committed as removed, or keeps the others back; or a moved cost file is not removed (%r, %r)" % (
+                          rel, got, on(r, rel)))
+            said = _appends(lines, {"specs": r.path, "session_branch": S, "default": "main", "unsettled": [IMPL, FU], "busy": [IMPL, FU]})
+            check(said == "; something else was writing %s, %s as this commit was made, so nothing of that is in it, and it is as it stands in your "
+                  "working tree: the next run commits it" % (IMPL, FU), "mw_gone_said: the end's words on such files (%r)" % said)
+        case("mw_gone", gone)
 
         def attributes():
             for texts in ((), ("*.x text\n",), ("*.x text\n", "*.y text\n", "*.z text\n")):
@@ -39029,9 +39105,9 @@ exit 3
         case("mw_followups", followups)
 
         def relocate():
-            def spent(n, cost="1"):
+            def spent(n, cost="1", eid=True):
                 at = "2026-12-10T10:0%d:00Z" % n
-                return "\n## %s — /idea — planning\n\n```yaml\nid: NOKEY-idea-%d\ndate: %s\ncost_computed_usd: %s\n```\n" % (at, n, at, cost)
+                return "\n## %s — /idea — planning\n\n```yaml\n%sdate: %s\ncost_computed_usd: %s\n```\n" % (at, "id: NOKEY-idea-%d\n" % n if eid else "", at, cost)
             FRONT = "---\ntype: dev-workflows-cost\nprd: n/a\nsession: aaaaaaaa\n---\n"
             PEND, KEPT = "dev-workflows-cost/pending-2026-12-10-aaaaaaaa.md", DIR + "dev-workflows/cost/aaaaaaaa.md"
 
@@ -39048,6 +39124,19 @@ exit 3
                     and ("something else has written it" in (got["error"] or "")) == left,
                     "mw_relocate: an entry added while the file is moved is lost, or what is moved is not said (%s: %r, %r, %r)"
                     % (what, entries(r, KEPT), holds(r, PEND), got))
+            r, env = world(tmp, "mw-relocate-no-id")
+            r.write(PEND, FRONT + spent(1, eid=False))
+            with between(tail, "_write_entry", adding(r, PEND, spent(2, "5", False)), lambda a, k: a[4] != "delete"):
+                got = member(r, env, "cost-relocate", {"files": [PEND]})
+            check(re.findall(r"usd: (\S+)", holds(r, KEPT)) == ["1", "5"] and holds(r, PEND) is None and got["error"] is None,
+                  "mw_relocate_no_id: an entry with no id, added beside one while they are moved, is lost, or comes twice (%r, %r)" % (holds(r, KEPT), got))
+            r, env = world(tmp, "mw-relocate-no-id-edited")
+            r.write(PEND, FRONT + spent(1, eid=False))
+            with between(tail, "_write_entry", lambda: save(r, PEND, FRONT + spent(1, "7", False) + spent(2)), lambda a, k: a[4] != "delete"):
+                got = member(r, env, "cost-relocate", {"files": [PEND]})
+            check(re.findall(r"usd: (\S+)", holds(r, KEPT)) == ["1"] and holds(r, PEND) == FRONT + spent(1, "7", False) + spent(2)
+                  and "an entry of it was changed" in (got["error"] or ""),
+                  "mw_relocate_no_id: an entry with no id, edited while it is moved, stands in the cost file twice (%r, %r)" % (holds(r, KEPT), got))
             for what, text, why in (("an entry", FRONT + spent(1, "7"), "an entry of it was changed"),
                                     ("the session", FRONT.replace("aaaaaaaa", "bbbbbbbb") + spent(1), "names another session"),
                                     ("the form", FRONT + "\nwords\n" + spent(1), "holds text before its first entry")):
