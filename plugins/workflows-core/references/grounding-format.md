@@ -859,8 +859,10 @@ folder. A writer never writes a path on the operator's machine, which resolves f
 reads the record. Where nothing linked the frame — a human exported the frames and dropped the
 folder in — or the file that linked it has no copy in the folder, it is `—`. **A row written under
 the older rule** — `workflows-core` 1.7.0 and earlier, when this column held the linking file's
-original path — may name an absolute path on the operator's machine; step 2 keeps it as it stands,
-as it keeps every described row whose frame is still there.
+original path — may name an absolute path on the operator's machine: one that opens with `/`, `~` or a
+drive's letter. **Every writer writes such a cell as `—`**, in whichever row it stands and whatever else
+of that row the steps below keep. A copy of that file in the folder is not looked for: a file of the
+same name there need not be one.
 
 #### The reconciliation contract
 
@@ -901,7 +903,7 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    and the descriptions are the expensive part.
 
 2. **Preserve every existing row whose image is still in that listing, verbatim** — the frame, its
-   `Linked from`, and its description exactly as they stand. A run cannot reproduce a description it
+   `Linked from`, unless that is an absolute path (above), and its description, exactly as they stand. A run cannot reproduce a description it
    never received, so a row it cannot reproduce is a row it must not rewrite. **Two exceptions; the
    first is that reason read forwards**: a row whose description is step 4's literal `_no description on
    record_` holds no description to preserve, so a writer that *can* obtain one replaces that row
@@ -969,7 +971,7 @@ Every writer runs exactly these steps, **after** whatever files it was going to 
    it never manages the directory.
 6. **Write the index whenever that listing is non-empty** — not only when the run added something. A
    re-run that added nothing writes it too, and, with every row preserved and none appended, writes back
-   exactly the file that was there. Where the listing is empty, or the directory does not exist, **write
+   exactly the file that was there, save a `Linked from` that held an absolute path. Where the listing is empty, or the directory does not exist, **write
    nothing and create nothing**: an empty index is a claim about a set that does not exist, and an empty
    `design/<frame-set>/` is a directory `design-grounder` would open for nothing.
 

@@ -1333,6 +1333,21 @@ def case_names_never_let_through(tmp):
     assert not set(out) & set("\u202e\u2066"), ascii(out)
 
 
+def case_slug_of_a_new_folder(tmp):
+    """The program addressing section 2 makes a folder's slug with (*The slug*), taken out of the text: a digit in a box and a
+    soft hyphen leave nothing unseen behind, a letter and its accent come out as one character, what it prints is a name _name takes, so that the records of the ARD in that
+    folder are read, and it drops what HIDDEN_RE holds."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "references", "addressing.md"), encoding="utf-8") as fh:
+        program = re.search(r"python3 -I -X utf8 -c '(import [^']*UNSEEN = re\.compile\(\"([^\"]*)\"\)[^']*)' '<title>'", fh.read())
+    assert program and program[2].encode("ascii").decode("unicode_escape") == HIDDEN_RE.pattern, program and program[2]
+    for titles, slug in ((["1\ufe0f\u20e3 Orders"], "1-orders"), (["\u2764\ufe0f Orders\ufe0f"], "orders"), (["O\u0308l\ufe0f, o\ufe0f\u0308l"], "\u00f6l-\u00f6l"), (["Zahlungs\u00adausl\u00f6sung \u2014 v2"], "zahlungsausl\u00f6sung-v2"),
+                         (["\u0939\u093f\u0928\u094d\u0926\u0940 x"], "\u0939\u093f\u0928\u094d\u0926\u0940-x"), (["\u3164 \u2026", "../it's $(id)", "brd"], "it-s-id"),
+                         (["\u00f6" * 41], "\u00f6" * 40), (["a" * 79 + " b"], "a" * 79), (["\u3164"], "")):
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", "-c", program[1], *titles], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        assert (r.returncode, r.stdout.decode("utf-8"), r.stderr) == ((0, slug + "\n", b"") if slug else (1, "", b"")), (titles, r)
+        assert _name(slug), ascii(slug)
+
+
 def case_record_reading(tmp):
     """Beyond the brief: how a record's frontmatter and Prevents are read, line by line, never as YAML."""
     specs = _specs(tmp)

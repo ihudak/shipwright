@@ -186,7 +186,7 @@ mechanical stands behind this allow-list, which is why it is written out rather 
 finished prompt, the finished delivery note and every document in the finished bundle, and, before
 anything is reviewed, over the documents that bundle is rendered from (its Phase 0 step 12) — the only
 exemptions being the customer's own words and naming, and the three readings of a token the scan cannot
-tell from that naming, which §6.3 defines, a home folder's path, which that section puts to the operator
+tell from that naming, which §6.3 defines, a home folder's or a code clone's path, which that section puts to the operator
 wherever it sits, and a model id inside a prerequisite's package copied in, below:
 
 | Class | Examples |
@@ -201,6 +201,7 @@ wherever it sits, and a model id inside a prerequisite's package copied in, belo
 | A model id | `claude-opus-5-5`, `claude-sonnet-4-6` — any `claude-<family>-<version>` id, with or without a suffix such as `[1m]` — and, read as uncertain (§6.3), a model's name and version in words, `Claude Opus 4.6` or `Opus 4.6` |
 | The operator's specs checkout | the value of `$SPECS_PATH` to the letter, as set or by the folder it leads to, save one naming a single folder, `/specs`, which a route of the customer's can equal |
 | A home folder's path | `/home/<name>`, `/Users/<name>`, `C:\Users\<name>`, read as uncertain (§6.3), and any `file:` address a link holds |
+| A code clone's path | `/workspace/bookstore-api`, `~/dev/bookstore-api`, `C:\dev\bookstore-api`: the folder of a clone on this machine, or, on any machine, one named as a repository the baselines list; read as uncertain (§6.3) |
 
 **A model id needs no plugin to read and is in the table all the same**: where it records the model
 a run, a pass or a tool of the operator's ran on, it tells the customer which tooling produced the
@@ -227,11 +228,19 @@ machine, never guessed, and looked for by value and in each form a system writes
 name's is found only where a link points to a file in it, because that is where a conversion
 leaves its folder, while a sentence on the customer's servers names `/home/app` and links to nothing there.
 What this cannot tell: a login name their text uses too, `/home/node`, which is one ruling more; and a path of
-another machine standing in a sentence, which is not found. **No other
-local path has a row**: its shape cannot tell the operator's checkout from a path or a route the
-customer's own code names, which a finding quotes and keeps, so a row for it would stop correct
-packages. `commands/prd-ground.md` looks for each of its own local paths by its literal value,
-and the path of a repository's checkout an earlier run left in a grounding file is not caught here, save under a home folder.
+another machine standing in a sentence, which is not found, save where it leads to a clone (next).
+
+**A code clone's path is found in two ways, by the same script.** On this machine, by the folder's value: each git
+repository directly under a `$REPOS_PATH` entry, or `/workspace`, `$DOCS_PATH`, `$ARCHITECTURE_REPO_PATH` and the
+repository the run stands in, also as `~`, the `HOME` variable or a drive letter writes it. On any machine, where the files
+scanned hold the baselines: a path that opens at a person's home folder, `/root`, `~`, the `HOME` variable, a drive letter, `/workspace`, `/mnt`,
+`/Volumes` or `/tmp`, or at a folder under `/media` or `/private`, and leads to a folder named as a repository they list, so a path a
+colleague's run or a container's left is found too. **It asks and never stops**, since the customer's own container
+can hold that folder: a finding quotes its path and keeps it. A server's folder, `/opt/bookstore-api`, and a route,
+`/gateway/bookstore-api/orders`, are none. **No other local path has a row**: its shape cannot tell the operator's
+folder from one the customer's own code names. `commands/prd-ground.md` looks for each of its own local paths by its
+literal value; what it cannot see, a clone outside those folders under another name than its repository's, is not
+found here either.
 **Nor is a file's own name read**: a class inside the name of a bundled file, a frame's folder `design/claude-opus-5-6/` in
 `<BRD-KEY>-claude-opus-5-6-01.png`, is not found there or where a document names that file.
 
@@ -1013,9 +1022,10 @@ extension or a markdown one, or stands alone — `references/<name>.md`, `refere
 `docs/superpowers/` and a `Skill(` call. An agent's bare name, which the scan also reads as uncertain, is not this paragraph's: it is a
 hit only where it names an agent (`commands/brd-package.md`, *The plugin-free scan*).
 
-**A home folder's path is put to the operator wherever it sits, and never as something to ship.** It is
+**A home folder's or a code clone's path is put to the operator wherever it sits, and never as something to ship.** It is
 uncertain because the customer's own code can name one, `WORKDIR /home/node/app`, and no stop could then be
-repaired; most often it is a folder of whoever converted the document, their login name in it. So the
+repaired; most often it is a folder of whoever converted the document, their login name in it, or the one a command
+of the team's ran in. So the
 question below is asked without a recommendation where the report holds one, or the specs checkout's path in
 the customer's own file.
 
@@ -1038,7 +1048,7 @@ customer wrote, and its only repair would falsify the record — save the two gu
 of the five classes in a grounding block's naming that is not the customer's, and an uncertain
 reading that is the plugin's own, or names a model of the operator's, after all, each of which the operator holds and removes by hand.
 
-**Where the report holds a home folder's path or the specs checkout's, ask this instead**, the question's own
+**Where the report holds a home folder's path, a code clone's or the specs checkout's, ask this instead**, the question's own
 text naming each such path, each file it stands in and that the customer would read it there. No option
 carries a marker: only the operator can say whose folder it is, and what sending it costs.
 

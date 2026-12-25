@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.169.0] — 2026-12-25
+
+**`/frames` says who reads an index, and a BRD's resume note no longer asks for work that is done.** `product-workflows` 3.123.0 needs it. Not run live.
+
+### Added
+
+- `addressing` §2 has one rule for the name of a new folder, with a program that applies it. It keeps the letters of any language, and drops signs nobody sees. `/product-workflows:brd-intake`, `/brd-split`, `/idea`, `/create-prd` and `/epics` use it.
+
+### Fixed
+
+- **`/frames` says what reads the index in a BRD's own folder or an Epic's**: its own next run, to keep the rows, and no other command. It used to say that nothing reads the frames there, and then to ask as if something did.
+- **An old frame index loses the folder of somebody's machine.** Versions up to 1.7.0 wrote it into *Linked from*. The next `/frames` or `/product-workflows:idea` run that writes the index puts `—` there, and `/frames` says in how many rows. What you pushed stays in git's history.
+- **`/prompt`, `/prompt-brainstorm` and `/prompt-grill-me` find the folder of a branch when the folder's name holds letters such as `ö`.** Since 1.167.0 a branch's name leaves the accents out, and these commands then said that no run of theirs can stay on it.
+- **A branch for code keeps the letters of your description**: `Zahlungsauslösung` gives `zahlungsauslosung`, where the `ö` was left out before. A description in Chinese or Russian alone gives `change`; without a key it gave a name that Git refuses.
+- **A BRD's resume note no longer asks you to ground a slice that is grounded.**
+
 ## [1.168.0] — 2026-12-25
 
 **A run takes in much less of the plugins' own instruction text.** The rules are the same; most of them now come into the conversation once, where the same text came up to seven times before. Nothing breaks beside an older plugin of the family. The new calls were run with the small model, on this version and on 1.162.0, before and after `/compact`; no whole command was run.

@@ -8,7 +8,7 @@
 
 ## 1. Look
 
-1. Call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--path='<folder>/<file>'`, `--create` and `--started`, as that skill's *The call* gives them. Keep its `print` for step 3: its line for a branch says to merge that branch, which is wrong for a document nobody has finished.
+1. Call `locate` — `Skill(skill: "workflows-core:specs-git", args: "")` for `locate`, with `--path='<folder>/<file>'`, `--create` and `--started`, as that skill's *The call* gives them. Keep its `print` for step 3: its line for a branch says to merge that branch, which is wrong for a document nobody has finished.
 2. Where its `where` is `branch`, or is `none` with `unread` empty, and the specs tree is a git repository, run
 
    ```bash

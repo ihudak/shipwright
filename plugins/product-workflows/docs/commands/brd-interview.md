@@ -138,6 +138,12 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   already answered for**, in a review or to an earlier question: a requirement they agreed not to have
   built is never put to them again, and one they asked for after all is put to you, not to them (Phase 3, *what the customer left for you to answer*, below). The round record names the defect such a row cites as withheld, `answered`. A deferred row raises a
   question only where no rationale for the deferral was ever recorded.
+
+  **A question about a rejection ends once nothing is left to accept**: the requirement is in scope
+  now, or the customer has asked for it in another place of their review. It is put to nobody again,
+  whichever came first and whether or not they ever answer it; this run closes it, and its round where
+  nothing else holds that open. A requirement defect it carried that is still open is asked on its own
+  once the requirement is in scope.
 - **`--budget <N>`** (optional) — the run's question budget, the most questions one sitting puts
   to you (a table counts as one), a whole number from 5 to 50; anything
   else stops the run with `BRD_INTERVIEW_BAD_BUDGET` before anything is written. Without it, a run
@@ -244,9 +250,9 @@ an unanswered code-defect flag counts as something to ask, below — opens no ne
 nothing — with any requirement defect that belongs to a closed round 1, and the re-open
 that asks it — removes any torn write an interrupted run left and reports each one, and reaches the handoff with nothing
 to commit where the register is already on file, nothing was torn, no interrupted
-re-disposition of a code defect was completed, none was left uncommitted, no `unsourced` defect was closed and no requirement you decided to build waited for its row; otherwise it hands off what it wrote — `decisions.md`
+re-disposition of a code defect was completed, no question about a rejection was ended, no file of an interrupted run was left uncommitted, no `unsourced` defect was closed and no requirement you decided to build waited for its row; otherwise it hands off what it wrote — `decisions.md`
 as its header line alone where none was on file, any file a torn-write removal or a completed
-re-disposition changed, a code-defect log an earlier run left changed and uncommitted, the parent's defect log where Phase 10 wrote a resolution into it, and the slice's ledger where Phase 10 set a row, in this run or in one that stopped before its handoff.
+re-disposition changed, the register, the round records, the customer's questions and the code-defect log wherever an interrupted run left them uncommitted, the parent's defect log where Phase 10 wrote a resolution into it, and the slice's ledger where Phase 10 set a row, in this run or in one that stopped before its handoff.
 `workflows-core:impl-maintenance` runs in the terminal phase for session lessons-learned — replaced by `defect-reporter` under `--skip-feedback`/`WORKFLOWS_SKIP_FEEDBACK`. Beside it the run dispatches two agents that read no code, each on the Opus tier: `workflows-core:question-planner` once tagging is done, to find the questions that ask the same thing, those no answer would change and those a decision on file already settles; where more questions are open than one sitting holds, before each strategic sitting, to group them under strategic questions, each closing the questions it covers; and again at the opening of each sitting of the detailed walk, to rank the questions left, pick those whose answer it is confident of for the sitting's table, and name any question whose findings cite something other than the BRD showing the code fails what it was itself meant to do; and `workflows-core:answer-applier` after each answer, to find the open questions that answer settles or narrows, and the questions held for the customer it gives a proposed answer or shows were yours to decide. No grounding or review agent is dispatched — every finding this command reads was already independently re-derived by
 `/prd-ground`'s own verifier pass.
 
@@ -571,7 +577,7 @@ paragraph naming the cause — the successor findings, the decision it was appli
 next answer to re-decide.
 
 Behind the handoff phase's consent choice, these are committed, pushed, and a pull request opened
-against the specs repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix.
+against the specs repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix (the slug in ASCII, `ö` as `o`).
 After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
 pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
 branch and names the next command. The consent
@@ -659,7 +665,8 @@ option is picked.
   two, or asked once more, and after that deferred. Neither carries a recommendation, since both are your
   call. Where they dispute the finding again, or ask again in other words, your earlier answer is put again and the new one replaces it. A finding two reviews dispute is asked about once. **To take back a *still not built*** while they still want the
   requirement, re-open the round that said it, `--round <N>`, and give as the cause that you will build it
-  after all, by its id: the question is put again there.
+  after all, by its id: the question is put again there. **A requirement your customer added is not settled here**: to turn one down after you took it in, run
+  [`/brd-reconcile`](brd-reconcile.md) again on the review that asked for it, with `--turn-down`.
 - **Phase 4 — the tagging gate.** Nothing is asked of anybody until every question in the round
   carries exactly one tag. A question that cannot be resolved into one of the three is left
   in the *untagged* holding state, with what is wrong with it recorded; it is never asked in that

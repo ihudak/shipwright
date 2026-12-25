@@ -142,9 +142,8 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   first — by pushing that branch, where `origin` does not already hold every commit of it, and, for
   one of your own, merging it, or, where the default branch is protected, a new `brd/` branch and a
   pull request). The second must
-  **not** send the operator back to `/brd-interview`: a bare re-run of that command hands off only
-  the files it writes itself — at most the register, re-stamped with its lineage, where it finds nothing new to ask, and where it opens a
-  new round, that round's record and not the earlier ones already on disk. A register already on the
+  **not** send the operator back to `/brd-interview` alone: a bare re-run of that command hands off
+  what is uncommitted, and these can be committed. A register already on the
   default branch, whose copy in your checkout of the default branch a later round's declined handoff
   changed, stops the run with `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF` too, naming beside it every
   other file that round left unlanded — its round record, and the question set and the code-defect
@@ -201,8 +200,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   finished state it never reached. Where the folder holds round records the default branch does not,
   the BRD has been interviewed and its record has not landed, so the run stops instead with
   `BRD_PACKAGE_ROUNDS_NOT_LANDED`, naming each such record, where it stands — uncommitted, or on
-  which branch — and the commands that land it, never a re-run of `/brd-interview`, which asking no
-  new round would land none of them. On a specs tree that is no git repository the folder's
+  which branch — and the commands that land it; the next `/brd-interview` lands those that are uncommitted. On a specs tree that is no git repository the folder's
   own `interview/` is tested.
 - **Every interview question settled, or held for the customer.** Any question still *deferred*,
   *needs grounding* or *untagged* stops with `BRD_PACKAGE_ROUND_UNSETTLED` — save a delivery-team
@@ -226,7 +224,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   that applies, the BRD is decided — a **finished** state rather than a missing step. A package
   carrying `[VD#n]` positions and no `[C]` question is legitimate and is packaged.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
-- **No repository, and no `$REPOS_PATH`.** Every commit this package cites was pinned and proven
+- **No repository, and no `$REPOS_PATH`.** Where it is set, the scan reads your clones' names there, to look for their folders in the package. Every commit this package cites was pinned and proven
   clean by `/prd-ground`; the repo→SHA table is read from that run's `baselines.md`, and the three
   pin-verification commands are handed to the customer's reviewer to run rather than re-run here.
 - **`python3`** — for the bundled scripts, standard library only: `scripts/git-read.py`, which makes the
@@ -278,7 +276,7 @@ On a specs tree that is no git repository there is no default branch, and the fo
 are read and shipped, with no line and no stop.
 
 Behind a consent choice, these are committed, pushed, and a pull request opened against the specs
-repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix.
+repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix (the slug in ASCII, `ö` as `o`).
 After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
 pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
 branch and names the next command. The committed bundle
@@ -341,7 +339,8 @@ listed with what is settled. One you had recorded for a person is listed as wait
 report names the run that puts it to you again.
 
 **Part 6 tells them, once, which of those you will not build**, under *Requirements you added that we will not build*: the
-date, their own words, and your reason as you typed it for them in [`/brd-reconcile`](brd-reconcile.md). It asks nothing
+date, their own words, and your reason as you typed it for them in [`/brd-reconcile`](brd-reconcile.md). One you had taken in, and an
+earlier package listed as in scope, says so first: *Our package of 3 November 2026 said that we would build it. We have decided since that we will not, because …*. It asks nothing
 of them, and no PRD waits for it. It is told in each package until their review of one that tells it has been taken in. Until then you can put your reason right: run `/brd-reconcile` again on the review that asked for it, then package again. If
 they ask for it again, you are asked again, with your last reason beside their new words. A row you answered with *No request here* is not named,
 and no reason you gave for that is shown.
@@ -384,6 +383,8 @@ carries a `Reopened` paragraph, even where your team proposed it again since. Th
 strategic question, with the answer its plan recommended; the final report names each, and where
 the bundled question set still shows the proposal, the prompt says it is withdrawn, and that the
 prompt governs wherever the two differ.
+
+**Part 7 leaves out a question whether a requirement may be left out, once you build that requirement or the customer has asked for it.** The run names it; the next [`/brd-interview`](brd-interview.md) closes it.
 
 **Part 7 also puts back each decision of yours the customer rejected and you have decided again since.**
 Each stands beside their own words and the date, with the decision as it now reads and your reason, as
@@ -571,14 +572,15 @@ mark on it.
   `src/main/resources/references/Billing.java`; one heading a file that is neither markdown nor,
   exactly, one of this family's reference files, such as `references/api.json`; or, in a finding's
   evidence path, one naming none of this family's reference files or directories exactly, such as
-  `references/api-spec.md` — does not stop the run by itself, and neither does the path of a home folder;
+  `references/api-spec.md` — does not stop the run by itself, and neither does the path of a home folder or of a code clone;
   those rules define these sets once. In that content a section-sign reference or a decision id is the customer's own and the only fix would falsify it, so the
   hit is reported, grouped by file and token with a count, and put to the operator on one question per pass —
   ship it as the customer's own (recommended), or hold the package, which stops with
-  `BRD_PACKAGE_CUSTOMER_CONTENT_HELD` and hands nothing off. Where the report holds the path of a home folder, or of your specs
+  `BRD_PACKAGE_CUSTOMER_CONTENT_HELD` and hands nothing off. Where the report holds the path of a home folder, of a code clone, or of your specs
   checkout, neither answer is recommended: it is most often yours, left by the conversion of your customer's document, with your login
-  name in it. The scan finds your own home folder anywhere, and another name's only where a link points to a file in it,
-  so a `/home/app` in your customer's text about their servers is no hit. A model id the report shows there that
+  name in it, or by a command somebody noted with its folder. The scan finds your own home folder anywhere, and another name's only where a link points to a file in it,
+  so a `/home/app` in your customer's text about their servers is no hit. It finds your clones' folders by their names under `$REPOS_PATH`, and,
+  on any machine, a folder named as a repository the package's baselines list; hold the package over one of yours, and take it out by hand. A model id the report shows there that
   records what your own tooling ran on is yours, and so is such a name or path that a sentence of the
   package wrote: hold the package over it, and remove it by hand from the file it came from before the
   re-run. A command of this family's written as one — namespaced, hyphenated like `/brd-split`, or a

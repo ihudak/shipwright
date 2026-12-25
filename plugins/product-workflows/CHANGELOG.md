@@ -5,6 +5,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.123.0] — 2026-12-25
+
+**On the BRD route: turn a customer's wish down after you took it in, and no question to them about what you have already decided.** Update it with `workflows-core` 1.169.0, which holds the rule its commands name folders by, then restart Claude Code. Not run live: the scripts were run, and what a command then asks and writes was read.
+
+### Added
+
+- **You can turn down a requirement your customer added even after you took it in**: `/brd-reconcile <BRD-KEY> @<review> --turn-down CD#8`. The reports of `/brd-reconcile` and `/brd-package` print that line ready to copy, and `--turn-down` alone lists what you took in from that review and asks which. You see what already stands on the requirement and the sentence your customer will read, and type why. The next package tells them once that you had said you would build it and why you will not. The PRD does not wait for them, and the next `/update-prd` withdraws its story. Without the flag, a run asks nothing it did not ask before.
+
+### Changed
+
+- **`/idea` asks before it copies a note, a page or a picture that names your home folder**, or that links to a file by its whole path. Take the path out and have it look again, leave the file out, or copy it as it is.
+- **Before a package goes out, the check also looks for the folders of your code clones**, such as `~/dev/shop`. It names what it finds and asks whether to send it.
+- **`/brd-intake` asks about every link to a full path that can be a folder of a machine**, also one that opens no file any more. Unless it led into a home folder, such a dead link used to go into the specifications repository without a word.
+- `/brd-intake`, `/brd-split`, `/idea`, `/create-prd` and `/epics` name new folders by one rule. It keeps the letters of any language. The folders you have keep their names.
+- **A command's calls for the shared Git instructions are all alike now, so those instructions come into a run once**, also where it looks on `origin` for a folder it did not find. By the texts, not by a run, a plain `/specify` takes in 163,000 characters of them and of the text that finds them, after 382,000 with `workflows-core` 1.168.0 alone and 685,000 before it.
+
+### Fixed
+
+- **A package no longer asks your customer whether a requirement may be left out once you have decided to build it**, or once they have asked for it elsewhere in their review. In that second case `/brd-interview` can now ask your team at once, with no package between. If they still answer "leave it out" to an older package, you are shown that answer, and that your team has decided to build it.
+- **If `/brd-interview` is cut off before its pull request, the next run includes what was left**, and says so before it asks. Once that is merged, `/brd-package` goes on. It used to stop there.
+- **A new folder's name holds no sign you cannot see.** A heading that opened with a digit in a box left such a sign in the name, and `/create-ard`, `/specify` and the other commands that look at known weaknesses then left out the decisions of that folder's ARD. A folder you have is found as before; its decisions stay left out until you rename it with `git mv`, merge that and run `/harvest-decisions` again.
+- **The commands a stop prints for you name the new branch in ASCII**, as a handoff does, also where the folder's name holds letters such as `ö`.
+- `/prd-proposal` and `/brd-proposal` name six more signs that nobody sees where one stands in a table of hours.
+
 ## [3.122.0] — 2026-12-25
 
 **`/epics` no longer writes the coverage table by hand.** Install with `workflows-core` 1.165.0, on every machine that shares a specs repository, then restart Claude Code: beside an older `workflows-core` the command stops. The script was run on the tables of three real PRDs; no whole run has been made with it.

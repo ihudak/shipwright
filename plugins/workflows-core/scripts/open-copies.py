@@ -249,15 +249,18 @@ class Copies:
         return "" if had else None
 
     def folder(self, tip, name):
-        """The name to type for a run to stay on branch <name>: that of a folder on it, the branch named after it."""
+        """The name to type for a run to stay on branch <name>: that of a folder on it, the branch named after it, in ASCII
+        where the folder's name is not (specs_git_handoff.py's _bc_ascii, which puts `folder` behind a key left bare)."""
         prefix, _, rest = name.partition("/")
         if prefix not in PREFIXES or not rest:
             return ""
         top = self.path.partition("/")[0]
         folders = sorted({os.path.basename(p) for p in self.said("ls-tree", "-r", "-d", "-z", "--name-only", tip, "--", "./" + top + "/").split("\0") if p})
         for wanted in (rest, re.sub(r"-[0-9]+\Z", "", rest)):  # phase-handoff section 2.2 adds -<n> where a name is taken
-            for folder in folders:
-                if re.sub(r"\A(?:BRD|PRD|EPIC)-", "", folder) == wanted:
+            key = wanted[:-len("-folder")] if wanted.endswith("-folder") else None
+            for folder in sorted(folders, key=lambda f: f not in self.path.split("/")):
+                own = re.sub(r"\A(?:BRD|PRD|EPIC)-", "", folder)
+                if own == wanted or not own.isascii() and _fit(folder) and _load("specs_git_handoff")._bc_ascii(own, key) == wanted:
                     return folder
         return None
 
@@ -638,6 +641,31 @@ def selftest():
             r("switch", "-q", own)
             check("on %s it is edited, and the other named" % own, is_(r.look(), "edit", also=[other]), r.look())
 
+        # a branch named in ASCII after a folder that is not
+        for name, rest in (("ausl\u00f6sung", "auslosung"), ("auslo\u0308sung", "auslosung-2"), ("gr\u00f6\u00dfe", "grosse"),
+                           ("\u8ba2\u5355", "folder"), ("\u0939\u093f\u0928\u094d\u0926\u0940", "folder-3"), ("\u8ba2\u5355", "orders"), ("a\u200bb", "a-b")):
+            r = lab()
+            r.move(ROOT + "/PRD-BOOK-2-1-" + name)
+            r.push("main")
+            there, branch = "%s/PRD-BOOK-2-1-%s/prd.md" % (ROOT, name), "prd/BOOK-2-1-" + rest
+            r("switch", "-q", "-c", branch)
+            r.write(lines(l5="theirs"), there)
+            r("switch", "-q", "main")
+            out = r.look(there)
+            check("the folder %a of branch %s" % (name, branch), is_(out, "elsewhere", branch=branch, name=None if rest in ("orders", "a-b") else "PRD-BOOK-2-1-" + name), out)
+
+        # two folders whose branches would have one name: the document's own is named, though the other sorts before it
+        r = lab()
+        own, other = (ROOT + "/PRD-BOOK-2-1-" + name for name in ("ausl\u00f6sung", "ausl\u00f3sung"))
+        r.move(own)
+        r.write("another\n", other + "/prd.md")
+        r.push("main")
+        r("switch", "-q", "-c", "prd/BOOK-2-1-auslosung")
+        r.write(lines(l5="theirs"), own + "/prd.md")
+        r("switch", "-q", "main")
+        out = r.look(own + "/prd.md")
+        check("the document's own folder first", is_(out, "elsewhere", branch="prd/BOOK-2-1-auslosung", name=os.path.basename(own)), out)
+
         # a branch that merged last hides no older one that is open
         r = lab()
         r.branch("brd/BOOK-2-shop", lines(l5="open"))
@@ -692,7 +720,7 @@ def selftest():
         out = r.look()
         check("a name too long, and one with a sign nobody sees, are counted once each", out["notes"] == [
             "2 branches whose names are too long, or outside the class a command may hold, may carry a newer version of a document this run reads: look at them by hand."]
-            and "ww" not in json.dumps(out) and "\u202e" not in json.dumps(out, ensure_ascii=False), out)
+            and "w" * 9 not in json.dumps(out) and "\u202e" not in json.dumps(out, ensure_ascii=False), out)
         r("switch", "-q", "-c", "spec/BOOK\u00a0x", "main")
         r("branch", "-q", "spec/BOOK", "main")
         r("push", "-q", "origin", "prd/BOOK-2-1-orders:refs/heads/spec/BOOK")

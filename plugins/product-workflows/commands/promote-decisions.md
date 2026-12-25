@@ -30,7 +30,7 @@ Usage: `/product-workflows:promote-decisions [--reconsider] [--max <n>] [--skip-
 
 1. Parse `--reconsider` and `--max <n>` from what `strip-run-flags` leaves, `--max` taking the token after it as `<n>`. `<n>` must be a positive integer, written in decimal digits alone: a `--max` with no token after it, or whose `<n>` is anything else — zero, a signed or negative number, a fraction, a word — stops the run here, before the preflight: `PROMOTE_BAD_MAX: --max takes a positive integer — re-run /product-workflows:promote-decisions with '--max <n>', or without the flag for the default of 10.`
 2. `command -v python3` fails → stop: `/product-workflows:promote-decisions needs python3 — its signals are a bundled script.`
-3. Run `promotion-guards` (`architecture-promotion.md` §1); its step 4 runs **`specs-preflight`** (`workflows-core:specs-repo-git` §3, `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`) as a keyless run. Keep `<root>`, `<arch-ref>` and the specs `<default-ref>`. Every stop there writes nothing.
+3. Run `promotion-guards` (`architecture-promotion.md` §1); its step 4 runs **`specs-preflight`** (`workflows-core:specs-repo-git` §3, `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git specs-preflight`) as a keyless run. Keep `<root>`, `<arch-ref>` and the specs `<default-ref>`. Every stop there writes nothing.
 
 Show: `architecture repository: <root> (the session's repository | $ARCHITECTURE_REPO_PATH; <branch> @ <short-sha>[, N behind origin])` and `team knowledge base: <SPECS_PATH>/architecture (<default-ref> @ <short-sha>)`.
 
@@ -100,7 +100,7 @@ Terminal phase. It never interrupts an earlier phase, and it never fails the run
    - project root: the architecture repository.
 2. **Persist plugin feedback.** Invoke `Skill(skill: "workflows-core:reference", args: "feedback-emission emit-auto")` and call `emit-auto` (§6) with the report, `command: /promote-decisions`, no `key`, and `plugin_version` from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. This is a keyless run, so its §2 tier 2 files it under `$SPECS_PATH/dev-workflows-feedback/`.
 3. **No session cost entry.** Like `/product-workflows:harvest-decisions`, this command has no PRD to attribute spend to.
-4. **Commit session artifacts (terminal).** `commit-artifacts` (`workflows-core:specs-repo-git` §4, `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")`) as the run's last action, with its §6 outcome line.
+4. **Commit session artifacts (terminal).** `commit-artifacts` (`workflows-core:specs-repo-git` §4, `Skill(skill: "workflows-core:specs-git", args: "")` for `specs-repo-git commit-artifacts`) as the run's last action, with its §6 outcome line.
 
 ## Final report
 

@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.10] — 2026-12-25
+
+### Changed
+
+- **The calls of `/scan` for the shared Git instructions are all alike now, so those instructions come into a run once**, also where a run looks on `origin` for a folder it did not find. Nothing else changes. Not run live.
+
 ## [0.15.9] — 2026-12-25
 
 **Goes with a security release: update every plugin of the family on every machine**, then restart Claude Code. `workflows-core` 1.159.0 says in its changelog what it is about; this plugin holds no part of it. Not run live.
