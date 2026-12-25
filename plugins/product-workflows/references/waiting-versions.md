@@ -20,7 +20,7 @@ Before the run reads or gates any document its line names, since the branch chec
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/waiting-versions.py" look --specs "$SPECS_PATH" --ref "<default-ref>" <your line's arguments>
 ```
 
-Each path is relative to `$SPECS_PATH`, in single quotes behind its flag's `=`: `--doc='<path>'`. A document the default branch does not hold may be named all the same: the script passes it over, and the gate that reads it says what it waits for. `<PRD>` is the PRD folder, `<Epic>` the Epic's, on an Epic address alone; the arguments under *slice* are for a PRD folder that carries a `brd-link.md`:
+Each path is relative to `$SPECS_PATH`, in single quotes behind its flag's `=`: `--doc='<path>'`. A document the default branch does not hold may be named all the same: the script passes it over, and the gate that reads it says what it waits for, or, for the document the run writes, the command's own look for one on another branch has answered already. `<PRD>` is the PRD folder, `<Epic>` the Epic's, on an Epic address alone; the arguments under *slice* are for a PRD folder that carries a `brd-link.md`:
 
 - **`/product-workflows:create-prd`**, on a slice alone — `--prefix brd --prefix prd`; `--own prd --doc=<PRD>/decisions.md --landed=<PRD>/coverage-ledger.md`. It writes `the PRD`.
 - **`/product-workflows:update-prd`** — `--prefix prd --prefix conformance`, slice `--prefix brd`; `--own prd --base=<PRD>/prd.md`, slice `--landed=<PRD>/decisions.md --landed=<PRD>/coverage-ledger.md`. It writes `the updated PRD`.
