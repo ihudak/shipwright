@@ -248,8 +248,9 @@ yet checked goes to the manual table. For each server:
    port answering — a theme that is not installed, a configuration it cannot load, a script its
    package does not have — and nothing of its group is left to bind the port later, so the check
    never waits out the timeout for it. Record "smoke-check skipped for `<space>`: its server exited
-   before it was ready — its command was `<command>`", with the last twenty lines of `<log>`; its
-   pages fall back to the manual table (§5). Then probe the port as step 5 confirms
+   before it was ready — its command was `<command>`", with the last twenty lines of `<log>`, which
+   the report alone shows (`${CLAUDE_PLUGIN_ROOT}/references/finish-and-handoff.md` §5, *A tool's own
+   words*); its pages fall back to the manual table (§5). Then probe the port as step 5 confirms
    a stop — the group being gone already, the probe decides: quiet, the check goes on to the next
    server; still answering, a process outside the group holds it, and step 5's **Either not
    confirmed** applies. Where step 2 holds no `<pgid>`, the poll has no group to test and runs to

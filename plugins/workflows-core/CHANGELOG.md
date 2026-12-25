@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.160.1] — 2026-12-25
+
+**Part of a security release: update every plugin of the family on every machine**, with `dev-workflows` 4.84.5 and `docs-workflows` 1.66.8, then restart Claude Code. Not run live: the texts were read, and no agent has followed them yet.
+
+### Security
+
+- **The follow-ups file and the pull request in an architecture repository no longer repeat what a tool printed**, which can hold a password in an address, or a path of your machine. **Exposed:** every release for the follow-ups file, and `dev-workflows` from 2.45.0 (10 August 2026) before it; since 1.24.0 (6 October 2026) for the architecture repository. **What to do now:** the next line.
+- **Check what your own runs published:** the pull requests they opened or commented on, their commit messages, and the files they committed in your specs repository, earlier versions too. Where one holds a password or a token, revoke it first, then clean up: an edited pull request keeps its earlier text, and so does git's history. It is a rule the commands follow and not a filter, so go on reading a pull request's text before you share it.
+- A feedback entry leaves out more: a value under more of the names a secret can have, and everything after the `?` of an address. **Exposed:** every release, also where you never typed `/feedback`: a run logs feedback by itself.
+
+### Changed
+
+- One rule now says what a pull request, a commit message or a committed file may tell of a failure (`feedback-emission.md` §1.2): the step, its exit, the test, the file and the line, and what is wrong in the run's own words. The output stays in the report on your screen.
+
+### Fixed
+
+- `/frames`' script answers a wrong call with one line on Python 3.11 and older too.
+
 ## [1.160.0] — 2026-12-25
 
 **A handoff asks before its branch carries commits of your own, and says which.** Update the plugin, then restart Claude Code. With `dev-workflows` 4.84.4 and `docs-workflows` 1.66.7; nothing breaks where one side lags. None of it has been run live.
