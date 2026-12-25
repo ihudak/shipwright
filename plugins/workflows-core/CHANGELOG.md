@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.165.1] — 2026-12-25
+
+### Fixed
+
+- **`/workflows-core:epic-report` no longer sends a finished design back to the specification.** It named `/product-workflows:update-spec` for an Epic whose specification still had an open question, also where the Epic was designed. `/dev-workflows:implement` goes on past such a question, and a new version of the specification would have made the design out of date. It now names `/dev-workflows:implement` and says how many questions are open.
+
 ## [1.165.0] — 2026-12-25
 
 Install with `product-workflows` 3.122.0, which needs it.
