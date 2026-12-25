@@ -291,6 +291,13 @@ jobs:
         # over what landed, and read a shallow clone.
         run: python3 plugins/product-workflows/scripts/waiting-versions.py --selftest
 
+      - name: Self-test the branch-copies script
+        # branch-copies.py finds the branches that hold a folder's first PRD, ARD or specification, for the commands
+        # that would write one. Its failure modes are silent: a second document that conflicts with the first, or a
+        # draft that is merged and then binds as if it were finished. Its cases rename the folder after the branch was
+        # cut, merge by squash, merge commit and fast-forward, and read a shallow and a treeless clone.
+        run: python3 plugins/product-workflows/scripts/branch-copies.py --selftest
+
       - name: Self-test the bundle scanner
         # /product-workflows:brd-package runs its plugin-free scan (tokens), its citation check
         # (citations) and its set-resolution check (sets) with it. Their failure modes are silent: a

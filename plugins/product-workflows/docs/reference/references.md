@@ -22,6 +22,7 @@ The rules the BRD route and the idea ladder both execute.
 
 - `linked-sources.md` — how a markdown document's links are found, resolved and walked, once for `/brd-intake` and `/idea`: the four link forms (the `[[wikilink]]` among them), the vault-aware resolution that reports an ambiguous wikilink rather than guessing between two files, the read-only breadth-first walk and the record it produces, and the rule that a file is taken only where a chain of taken markdown reaches it.
 - `waiting-versions.md` — the look `/create-prd` on a slice, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` and `/epics` make for a newer version of a document they build on that waits on a branch no merge has carried: when each asks `origin`, which documents and branches each looks at, the question, and what *Stop* and *Go on without it* do. `scripts/waiting-versions.py` makes the look.
+- `branch-copies.md` — what `/create-prd`, `/create-ard` and `/specify` do where they would write a folder's first document and another branch holds one: the look, the stop, and its way on for a finished copy, an unfinished one, and one on a branch cut before the folder was renamed. `scripts/branch-copies.py` finds the copies and says which are finished.
 
 ## PRD-ladder formats
 
