@@ -349,7 +349,7 @@ comparison called different. The same test makes rule 2's integer free. **Bytes 
 — the same length and the same bytes, the test `cmp -s` makes — and only with a regular file: a
 directory, a symbolic link or a FIFO in the destination is never identical to a source, and is never
 opened. Nor is a file whose name holds a control character or is not UTF-8 reused, since its name
-cannot stand in a link; and a source whose basename holds one, or is empty, `.` or `..`, or holds a
+cannot stand in a link; and a source whose basename holds one, or is empty, `.`, `..` or `.git`, or holds a
 `/`, is copied nowhere, the program refusing it with exit 4 before it reads anything.
 
 **One program makes all three tests**, listing the destination directory itself and reading each
@@ -448,6 +448,9 @@ def printable(n):
     except UnicodeError:
         return False
     return not any(u.category(c) == "Cc" or c in BIDI for c in t)
+def gitdir(n):
+    t = "".join(c for c in n.decode("utf-8", "replace").lower() if not "\u200c" <= c <= "\u200f" and not "\u206a" <= c <= "\u206f" and c != "\ufeff")
+    return t.split(":")[0].rstrip(" .") in (".git", "git~1")
 def read(path, top):
     path, top = os.path.abspath(path), os.path.abspath(top)
     here = os.path.commonpath([path, top])
@@ -476,7 +479,7 @@ if how == b"hash":
 root = os.path.abspath(specs)
 rel = os.path.relpath(os.path.abspath(dest), root)
 parts = rel.split(b"/")
-if os.path.isabs(rel) or any(p in (b"", b".", b"..") or not printable(p) for p in parts):
+if os.path.isabs(rel) or any(p in (b"", b".", b"..") or gitdir(p) or not printable(p) for p in parts):
     sys.exit(4)
 here = root
 for p in parts[:-1]:
@@ -547,7 +550,9 @@ a tab, then the digest. Exit 3: the source is not a regular file it can read, or
 on its path below the deepest folder that path shares with the source root, is a symbolic link
 (*The source root*, above); exit 4: the
 destination lies outside `$SPECS_PATH`, or a name on its path is not a printable value
-(`workflows-core:addressing` §3, *A printable value*), or is empty, `.` or `..`; exit 5: the
+(`workflows-core:addressing` §3, *A printable value*), or is empty, `.`, `..` or `.git` — in any case, and in the
+spellings macOS and Windows read as that one — since a folder holding `.git/` is a repository to git, and any git
+call made in it would run the programs its `config` names; exit 5: the
 destination, or a folder on its way, is a symbolic link or not what `<how>` needs — a file already
 there for `new`, none or other bytes for `reuse`, none for `refresh`. Any of those, and any other
 exit, is a copy that failed, written nowhere and declared nowhere, and reported with the rest.

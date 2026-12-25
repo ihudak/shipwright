@@ -134,6 +134,8 @@ choices: ["Enter a primary colour (you'll be prompted)", "Skip colour branding �
 
 Search, in this order, for logo candidates: `public/`, `src/assets/`, `static/`, any file matching `logo*`, `brand*`, or `icon*`, any `favicon.*`, and every entry of a found manifest's `icons[]` — each a file whose extension is `svg`, `png`, `jpg`, `jpeg`, `gif`, `webp` or `ico`, in either case, and nothing else. Exclude the same directories Phase 3 excludes.
 
+**A candidate is a file of `<code-repo>` itself, reached through no symbolic link.** Whoever can commit to that repository can make `logo.svg` a link to any file on this machine, or a manifest's `src` a path that climbs out, and the logo is published. So a find counts only where `python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' '<code-repo>' '<the file, absolute>'` exits 0 (`workflows-core:read-only-repos` §10's path test, which needs no load of that reference). Each one it refuses is no candidate, and is named above the next question this run asks about the logo, the picker's, the one for no candidate or Phase 5's: `Passed over: <path> — it is a symbolic link, or lies outside the repository. To use the file it points to, give that file's own path.`
+
 Rank every candidate found **by name first** — one that holds `logo`, then one that holds `brand`, then one that opens with `icon`, then a manifest's icons, then the rest — then SVG over PNG over any other format, then larger over smaller (`wc -c`): an illustration is no logo for being the largest SVG. This picker is the one place a logo is chosen from among the candidates — Phase 5 confirms whatever it settles on and never re-offers the alternatives, though its **Edit a value before applying** takes a typed path in place of it:
 
 - **Exactly one candidate** — no picker; carry it forward as the proposal, with a one-line notice naming it, per `epic-picker`'s own "auto-select at one" rule.
@@ -148,7 +150,7 @@ Choosing the last option asks for the candidate in plain text, and the typed ans
 choices: ["Enter a logo path (you'll be prompted)", "Skip logo — colour only", "Cancel"]
 ```
 
-*Enter a logo path* asks for the path in plain text and carries the file it names forward as the proposed logo; one that names no file, or a file of another extension, is asked for again, here and at Phase 5's **Edit a value before applying**.
+*Enter a logo path* asks for the path in plain text and carries the file it names forward as the proposed logo; one that names no file, or a file of another extension, is asked for again, here and at Phase 5's **Edit a value before applying**. A typed path is the operator's own and may lie anywhere; where `test -L '<path>'` succeeds on it, its line at Phase 5 says `— a symbolic link: what is published is the file it points to`.
 
 **Both colour and logo end up absent or declined** → stop: `DOCS_BRAND_NOTHING_TO_APPLY: no colour and no logo to apply — Phase 3 and Phase 4 both came back empty or declined. There is nothing for this run to brand.` On a standalone run it takes the stop route (above); under `--inline` it is returned to the caller instead, as that contract says.
 
@@ -172,6 +174,8 @@ choices: ["Apply as shown (Recommended)", "Edit a value before applying (you'll 
 "Edit a value" asks in plain text for each value to change, and the typed answer becomes the new value rather than being parsed out of anything (Phase 3's *A primary that changes*, Phase 4's rule for a typed path).
 
 **A file the copy replaces is named with it.** Where `assets/logo.<ext>` or `assets/favicon.<ext>` already stands in the site (Phase 8 step 3 fixes both names), the value's line says so: `— replaces <that path>`.
+
+**A site whose `assets/` is a symbolic link takes no logo.** Before the question, Phase 4's path test is made on each file step 3 of Phase 8 would write, its first argument `'<repo-root>'`: git keeps a link and nothing written through it, so the logo would be in no commit, and would land wherever the link points. Where it exits other than 0, the logo's line says `— not applied: <the name it printed> in the docs repository is a symbolic link. Put the folder or the file itself there, then run /docs-workflows:docs-brand again.`, and the run goes on with the colour alone, or, with no colour, as *Both colour and logo end up absent* (Phase 4) says.
 
 **An image over the budget is named with it.** Where the profile's `images.policy` is `in-repo`, or there is no profile yet, a logo or favicon larger than its `images.max_bytes` (307200 where none is recorded) carries `— over the <n> KB image budget: a CI check of that size would fail on it`, and the finding goes where the contrast finding goes.
 
@@ -246,7 +250,16 @@ Nothing in this phase touches the code repo — every write below lands only in 
    }
    ```
    Hand edits below this block are preserved; only this block is replaced on a re-run — `scaffold-tree.md` §3.13 already names this file as what a later rebrand reconciles.
-3. **Assets — only when Phase 5 confirmed a logo.** Copy the confirmed logo as `logo.<ext>`, and a favicon as `favicon.<ext>` when the source is distinguishable from the logo — e.g. a dedicated `favicon.*` candidate — else the logo doubles as both, into `assets/` under the effective `docs_dir` Phase 0 step 3 recorded — under each, where there is more than one; `docs/assets/` on a scaffolded repo — overwriting the same filename on a re-run rather than adding a new one beside it. `<ext>` is the source's own extension (Phase 4), in lower case: the name a file has in the code repository goes no further than the copy command, single-quoted there (*A path or a name in a command*, above), and never into the configuration or a later command. This is D16's `in-repo` overwrite-in-place rule, applied here unconditionally: a logo is a persistent brand asset rather than a documentation screenshot on a churn lifecycle, so this step does not read the profile's `images.policy` at all — the design's own §7.3 names `docs/assets/` directly, with no policy branch.
+3. **Assets — only when Phase 5 confirmed a logo.** Copy the confirmed logo as `logo.<ext>`, and a favicon as `favicon.<ext>` when the source is distinguishable from the logo — e.g. a dedicated `favicon.*` candidate — else the logo doubles as both, into `assets/` under the effective `docs_dir` Phase 0 step 3 recorded — under each, where there is more than one; `docs/assets/` on a scaffolded repo — overwriting the same filename on a re-run rather than adding a new one beside it. `<ext>` is the source's own extension (Phase 4), in lower case: the name a file has in the code repository goes no further than the copy command, single-quoted there (*A path or a name in a command*, above), and never into the configuration or a later command. Each copy is this one Bash call, `<asset>` the file it writes, so that neither the source nor a folder on the way has become a link since Phases 4 and 5 looked; the first test is left out for a path the operator typed:
+
+   ```bash
+   p='import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)'
+   python3 -I -X utf8 -c "$p" '<code-repo>' '<logo>' || exit 3
+   python3 -I -X utf8 -c "$p" '<repo-root>' '<asset>' || exit 4
+   command mkdir -p -- '<the folder of asset>' && command cat -- '<logo>' >| '<asset>'
+   ```
+
+   Any exit but 0 is an asset not copied: take the `logo` and `favicon` keys step 1 wrote for it out again, and name it in the report, with the name the test printed on exit 3 or 4. This is D16's `in-repo` overwrite-in-place rule, applied here unconditionally: a logo is a persistent brand asset rather than a documentation screenshot on a churn lifecycle, so this step does not read the profile's `images.policy` at all — the design's own §7.3 names `docs/assets/` directly, with no policy branch.
 
 ---
 
