@@ -29,7 +29,7 @@ session itself.
 
 ## 1. Entry format (machine-friendly hybrid)
 
-One file per PRD, named `<KEY>-feedback.md`. Deterministic YAML for
+One file per key a run addressed, named `<KEY>-feedback.md`, all of them in the PRD folder's `dev-workflows/`: an Epic's run writes its own beside the PRD's. Deterministic YAML for
 filtering/clustering; prose for human judgment.
 
 File-level frontmatter, written once on creation:

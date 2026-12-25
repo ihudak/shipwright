@@ -26,7 +26,7 @@ Each step dispatches `workflows-core`'s `impl-maintenance` agent on the Sonnet c
 
 ## Where it lands
 
-- **A run that resolved a folder in the specs tree** — keyed `/document` and `/release-notes` — appends to `<PRD-dir>/dev-workflows/<KEY>-feedback.md`, one file per PRD; an Epic's run files under the PRD folder above it.
+- **A run that resolved a folder in the specs tree** — keyed `/document` and `/release-notes` — appends to `<PRD-dir>/dev-workflows/<KEY>-feedback.md`, one file per key: an Epic's run files its own under the PRD folder above it.
 - **A documentation run with no PRD folder** — `/docs-init`, `/docs-audit`, `/docs-write`, `/docs-capture`, `/docs-verify`, `/docs-drift`, a standalone `/docs-brand`, and `/document` in direct mode, the mode that takes no address — appends to `$SPECS_PATH/documentation/<docs-repo-slug>/dev-workflows/feedback/<date>.md`, one file per documentation repository per day. `<docs-repo-slug>` is the repository's `origin` remote flattened to one path segment (`git@github.com:acme/docs.git` gives `acme-docs`), or its directory name where it has no `origin`; for direct mode, it is the repository the run edited. The inner `dev-workflows/` names the family, not this plugin.
 - **No `$SPECS_PATH`**: the shared ladder's lower tiers apply — beside a directory the run was handed, or, where nothing resolves, in the run's printed output only. The feedback is never written into your current working directory.
 
