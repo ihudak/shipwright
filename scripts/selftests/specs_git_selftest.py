@@ -37663,6 +37663,60 @@ exit 3
                           "and it is not (%s: %r, %r, %r)" % (what, saved, holds(r, COST), got, now))
         case("mw_align", align)
 
+        def put_back():
+            for what, rel, want in (("written", COST, "cost\n"), ("removed", COST, None), ("filtered", COST, "cost 2\n")):
+                for saved in (True, False):
+                    r = covered() if what == "filtered" else overlay()
+                    if what == "removed":  # the branch lacks it by now, and the copy is still the one given
+                        r.git("update-ref", "refs/heads/" + S, moved_on(r, COST, None)[1])
+                    else:
+                        sb.lift(r.path, S)
+                    with between(sb, "worktree_blob", lambda: saved and save(r, rel), read_once(rel)):
+                        got = sb.put_back(r.path, S, "main")
+                    check((holds(r, rel), rel in got["skipped"], rel in got["written"] + got["removed"]) == (
+                        (MINE, True, False) if saved else (want, False, True)),
+                        "mw_put_back_%s: a file saved after it was looked at is lost, or not named; or nobody saved one, and it is not put "
+                        "back (%s: %r, %r)" % (what, saved, holds(r, rel), got))
+                    check(holds(r, FU) == "- [ ] a\n", "mw_put_back_%s: and keeps the others from being put back" % what)
+        case("mw_put_back", put_back)
+
+        def settled():
+            """A copy with an entry of its own, settled with the branch's version: an entry added while that is worked out is in
+            the file, and in a commit's version of it."""
+            for how in ("put_back", "commit"):
+                for texts in ((), (FOUR,), (FOUR, "x\n", "y\n")):
+                    r = overlay()
+                    sb.lift(r.path, S)
+                    r.write(IMPL, TITLE + ONE + THREE)
+                    go = (lambda: sb.put_back(r.path, S, "main")) if how == "put_back" else (lambda: sb.commit(r.path, S, "main", "m"))
+                    with between(sb, "settle", adding(r, IMPL, *texts), lambda a, k: texts and a[1] == IMPL, times=len(texts)):
+                        got, said = asked(go)
+                    now = holds(r, IMPL)
+                    if len(texts) < 3:
+                        check(now == TITLE + ONE + TWO + THREE + "".join(texts) and said == ""
+                              and (IMPL in got["merged"] if how == "put_back" else on(r, IMPL) == now),
+                              "mw_settled_%s: an entry added while the file is settled is lost, or nobody added one, and it is not settled "
+                              "(%d: %r, %r)" % (how, len(texts), now, said))
+                    else:
+                        check(now == TITLE + ONE + THREE + FOUR + "x\ny\n" and said.startswith("something else wrote %s each of the 3 times" % IMPL)
+                              and on(r, IMPL) == TITLE + ONE + TWO and (how == "commit" or holds(r, COST) == "cost\n"),
+                              "mw_settled_%s: a file that something keeps writing is written over, or not named (%r, %r)" % (how, now, said))
+        case("mw_settled", settled)
+
+        def attributes():
+            for texts in ((), ("*.x text\n",), ("*.x text\n", "*.y text\n", "*.z text\n")):
+                r = repo({"a.txt": "a\n"})
+                at = ".git/info/attributes"
+                r.write(at, "*.w text\n")
+                with between(os, "makedirs", adding(r, at, *texts), lambda a, k: texts and a[0].endswith("info"), times=len(texts)):
+                    _, said = asked(lambda: sb.ensure_attributes(r.path))
+                block = "\n".join([sb.ATTR_BEGIN, *sb.ATTRIBUTES, sb.ATTR_END]) + "\n"
+                check(holds(r, at) == "*.w text\n" + "".join(texts) + (block if len(texts) < 3 else "")
+                      and (said == "" if len(texts) < 3 else "something else wrote" in said),
+                      "mw_attributes: a line added while the block is worked out is lost, or the block is not written (%d: %r, %r)"
+                      % (len(texts), holds(r, at), said))
+        case("mw_attributes", attributes)
+
     def scenarios_leak(tmp, table=False):
         # What of a git call's output is shown: git's own words, and a hook's; never those of another program the
         # configuration names, nor its command line, since either can hold a password. Two tables, each growing by a row:

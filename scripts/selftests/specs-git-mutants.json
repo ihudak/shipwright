@@ -3907,8 +3907,8 @@
     "id": "i_place_write",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        write_from(root, tip, p)",
-    "new": "        mark(root, put={p: want} if want else {}); write_from(root, tip, p)",
+    "old": "            wrote = write_from(root, tip, p, free=lambda: look.free(p, want is not None))",
+    "new": "            mark(root, put={p: want} if want else {}); wrote = write_from(root, tip, p)",
     "fails": "i_place_write:"
   },
   {
@@ -4363,8 +4363,8 @@
     "id": "i_filter_put_back",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            settled = None if filter_named(root, [p], tip) else settle_copy(root, p, tip)",
-    "new": "            settled = settle_copy(root, p, tip)",
+    "old": "                settled = None if filter_named(root, [p], tip) else rewrite_copy(root, p, lambda had: settle_copy(root, p, tip, had))",
+    "new": "                settled = rewrite_copy(root, p, lambda had: settle_copy(root, p, tip, had))",
     "fails": "i_filter_undefined_put_back:"
   },
   {
@@ -5238,6 +5238,38 @@
     "old": "                    if not write_through(root, new_tip, p, until=until, free=lambda: look.free(p)):",
     "new": "                    if not write_through(root, new_tip, p, until=until):",
     "fails": "mw_align_filtered:"
+  },
+  {
+    "id": "mw_put_back",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            wrote = write_from(root, tip, p, free=lambda: look.free(p, want is not None))",
+    "new": "            wrote = write_from(root, tip, p)",
+    "fails": "mw_put_back_written:"
+  },
+  {
+    "id": "mw_put_back_filtered",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                wrote = write_through(root, tip, p, until=until, free=lambda: look.free(p))",
+    "new": "                wrote = write_through(root, tip, p, until=until)",
+    "fails": "mw_put_back_filtered:"
+  },
+  {
+    "id": "mw_rewritten",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if new is None or new == had or write(new, lambda: read() == had):",
+    "new": "        if new is None or new == had or write(new, lambda: True):",
+    "fails": "mw_settled_commit:"
+  },
+  {
+    "id": "mw_attributes",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if new is None or new == had or write(new, lambda: read() == had):",
+    "new": "        if new is None or new == had or write(new, lambda: True):",
+    "fails": "mw_attributes:"
   },
   {
     "id": "start_t_merged_ignored",
