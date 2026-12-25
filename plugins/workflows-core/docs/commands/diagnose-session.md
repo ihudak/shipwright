@@ -60,6 +60,8 @@ A **session-cost entry** too, under `plugin-feedback`/`n/a`: recording the analy
 
 No reviewer. The safeguards are rules every reader follows: measure a transcript before reading it and never print a record whole, since one line can exceed a megabyte; read only the paths the case file names; drop any finding that cites no `path:line`; and, before the verdict leans on a finding, check that its cited line shows what it says. Phase 3 dispatches seven `session-analyst` agents in parallel, one per dimension — or only the dimensions a request names, where it names some; on a transcript past 20,000 lines, three of them are split by line range, with one more dispatch each over the subagent transcripts. A dimension whose analyst could not run is named in the report's coverage, never written by the orchestrator.
 
+A session id or a path this machine holds no transcript for ends the run, and so does an answer of yours that ends it while the problem is being agreed. No report is written then; the run's cost entry still is, and is committed.
+
 ## Example
 
 ```
