@@ -8725,6 +8725,74 @@ def group_next_merges(tmp):
     check(t.said(specs=specs) == ("unknown", "unknown"), "and so does an implementation.md, both")
 
 
+def group_to_merge(tmp):
+    """One Epic's code through whole runs, with no key typed: its pull request open, merged and cleaned up, and a later run."""
+    t, dev = _Next(tmp), "\nContext: staying Dev \u2192 /compact"
+    _git(tmp, t.api, "push", "-q", "origin", FEAT)
+    t.on(FEAT)
+    files = {PRD + "/prd.md": "---\nkind: prd\nkey: PRD-12\n---\n", UNIT + "/epic.md": "---\nkind: epic\nkey: PRD-12-3\n---\n",
+             UNIT + "/implementation.md": _built_at(t.impl, at="2026-12-20T09:00:00Z")}
+
+    def pointer(name, key, last, at, ahead, read="none"):
+        files[RESUME + name] = "# Resume \u2014 PRD-12 / %s (dev)\n\n- **Last completed:** %s %s \u2014 command complete (%s)\n- **Next " \
+            "step:** %s\n- **Carry-forward decisions:** none\n- **Read:** %s\n" % (key, last, key, at, ahead, read)
+
+    def record(**kw):
+        _op().write(_rec(**dict(dict(repo_path=t.api, branch=FEAT, pr=97, url=URL % ("api", 97), key="PRD-12-3",
+                                     at="2026-12-20T09:50:00Z"), **kw)))
+
+    def run(*prs, settled=True, **say):
+        """The blocks of a run's report, its first two aside; not <settled>, as check's plan gives it, which settle leaves as it
+        is where nothing has merged."""
+        t.put(files)
+        _gh_says(tmp, *prs, **say)
+        plan = _json(tmp, "check", SPECS_PATH=t.specs)["plan"]
+        got = _json(tmp, "settle", "--plan", plan)["report"] if settled else _ar().report(_load_plan(plan))
+        os.unlink(plan)
+        return "\n".join(got).split("\n\n")[2:]
+
+    record()
+    pointer("1.md", "PRD-12-3", "/dev-workflows:implement", "2026-12-20T10:00:00Z", "/dev-workflows:conformance PRD-12-3 (Dev)")
+    said, opened = "/dev-workflows:conformance PRD-12-3 (Dev), before you merge #97", _pr(97, FEAT, "OPEN")
+    scan = "/security-workflows:scan PRD-12-3 (Dev), from ~/api, before you merge #97"
+    where = "Open resume pointers in %s/dev-workflows:\n  resume/" % PRD
+    _same(run(opened), ["Run /workflows-core:after-merge again once #97 has merged.", "Not run on PRD-12-3's latest recorded work:\n  " + said
+                        + "\n  " + scan, where + "1.md \u2014 PRD-12 / PRD-12-3 (dev), 2026-12-20: next step: "
+                        "/dev-workflows:conformance PRD-12-3 (Dev)", "Next: " + said + dev], "a check that has not run comes before the merge")
+    _same(run(fail=True, settled=False)[-1], "Next: " + said + ", if it is still open" + dev, "as it does where nobody could say that it is open")
+    files[UNIT + "/_conformance.md"] = _at(t.review)
+    _same(run(opened, settled=False)[-1], "Next: " + scan + dev, "then the scan")
+    files[UNIT + "/_security.md"] = _scanned(t.review)
+    _same(run(opened, settled=False)[-1], "Next: merge #97, then run /workflows-core:after-merge again", "and then the merge")
+    pointer("2.md", "PRD-12-3", "/security-workflows:scan", "2026-12-20T11:00:00Z", "/dev-workflows:fix PRD-12-3 (Dev), from api", "1.md")
+    _same(run(opened, settled=False)[-1], "Next: /dev-workflows:fix PRD-12-3 (Dev), from api \u2014 from the resume pointer of 2026-12-20" + dev,
+          "but not before a fix that its scan queued")
+
+    # Merged. Its own pointer sent to the Epic beside it, where that command has run since, its record gone with its merge.
+    _git(tmp, t.api, "push", "-q", "origin", "main")
+    pointer("3.md", "PRD-12-3", "/dev-workflows:conformance", "2026-12-20T12:00:00Z", "/product-workflows:specify PRD-12-4", "2.md")
+    merged = _pr(97, FEAT, headRefOid=t.review)
+    pointer("4.md", "PRD-12-4", "/product-workflows:specify", "2026-12-20T11:30:00Z", "/dev-workflows:design PRD-12-4")
+    pointer("5.md", "PRD-12-4", "/dev-workflows:design", "2026-12-20T11:40:00Z", "/dev-workflows:implement PRD-12-4", "4.md")
+    _same(run(merged)[-1], "Next: /product-workflows:specify PRD-12-4 \u2014 from the resume pointer of 2026-12-20\nContext: handing to "
+          "the PE \u2192 /clear", "a step that was run before the pointer that names it stands")
+    record()
+    t.on("feat/again", "-b")
+    pointer("4.md", "PRD-12-4", "/product-workflows:specify", "2026-12-20T13:00:00Z", "/dev-workflows:design PRD-12-4")
+    pointer("5.md", "PRD-12-4", "/dev-workflows:design", "2026-12-20T14:00:00Z", "/dev-workflows:implement PRD-12-4", "4.md")
+    got = run(merged)
+    _same((got[-1], "3.md \u2014 PRD-12 / PRD-12-3 (dev), 2026-12-20: its next step has run since: /product-workflows:specify PRD-12-4"
+           in got[-2]), ("Next: the resume pointers above say where the work stands", True), "one that has run since is not named "
+          "again, though only a pointer that another has superseded says so")
+
+    record(repo_path=t.specs, slug="acme/specs", kind="specs", command="/dev-workflows:conformance", pr=98, url=URL % ("specs", 98),
+           branch="conformance/PRD-12-3-x")
+    _same(run(_pr(98, "conformance/PRD-12-3-x", repo="specs"))[0], "The code of PRD-12-3 is in api: no pull request of it is recorded "
+          "here, as after a clean-up, so its checks, conformance and the security scan, were not looked at. Where a merged branch of it "
+          "still stands in that repository's checkout, run /workflows-core:after-merge PRD-12-3 there.", "a run after the clean-up "
+          "sends nobody to a checkout where nothing stands")
+
+
 def _same(got, want, name):
     """A check that shows what it got where that is not <want>."""
     check(got == want, name if got == want else "%s: %r" % (name, got))
@@ -9592,7 +9660,7 @@ GROUPS = (group_settle_folders, group_settle, group_settle_random, group_report_
           group_check_fallback, group_settle_unread, group_secrets, group_settle_held, group_settle_gone,
           group_settle_broken, group_settle_meanwhile, group_english, group_fetches, group_foreign_refs,
           group_settle_trouble, group_settle_specs, group_pointers, group_prune, group_next, group_waits,
-          group_next_merges, group_selftest)
+          group_next_merges, group_to_merge, group_selftest)
 AT_MOST = 4  # groups side by side: each runs git by the hundred
 
 
