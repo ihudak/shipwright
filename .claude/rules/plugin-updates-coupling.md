@@ -13,6 +13,7 @@ Loaded when a plugin's `plugin.json`, the marketplace catalog or a plugin's `CHA
 
 ## Releases to update together
 
+- **`workflows-core` 1.175.2 stands alone**: nothing breaks beside an older plugin of the family. The script was run.
 - **`workflows-core` 1.175.1 stands alone**: nothing breaks beside an older plugin of the family. On a Mac, an older one overlooks what waits on a branch where a folder's name holds an accented letter that is two characters on disk. The scripts were run.
 - **`workflows-core` 1.175.0 stands alone**: nothing breaks beside an older plugin of the family. The scripts were run, not on a Mac.
 - **Update `product-workflows` 3.124.1 and `workflows-core` 1.174.0 together, on every machine that works on one BRD, with `dev-workflows` 4.86.1 and `docs-workflows` 1.68.2; `security-workflows` 0.15.11 and `guideline-reviewers` 1.3.5 stand alone**: nothing breaks where one side lags. Beside an older `workflows-core`, the customer's agent does not point out what is planned for later, though the package says it. An older `/brd-package` still calls a requirement you put off in scope, and an older `/brd-interview` or `/brd-reconcile` does not know the `- **Deferred row:**` line, so the question whether it may come later is put again. With it, `/vuln`, `/docs-brand` and `/docs-profile` cite a rule on branch names that it does not hold yet, and use the old test, which can offer a name git refuses. Derived from the texts, not run.

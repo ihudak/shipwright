@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.175.2] — 2026-12-25
+
+**On a Mac, `/frames` keeps track of a picture whose name or folder has an accented letter**, such as `Übersicht.png`. Everybody else will see no difference. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The script was run, on a Mac too; the command was not.
+
+### Fixed
+
+- **A picture you exported again gets a new description.** Until now such a picture could keep the row of the earlier export, and nothing said so. To put an old row right, delete it from the set's `index.md` and run `/frames` again.
+- **Nothing is offered that is merged already.** `/frames` could offer to hand off an index and pictures that the default branch holds as they are.
+- A picture you removed from its folder is named again.
+
 ## [1.175.1] — 2026-12-25
 
 **On a Mac, a run no longer overlooks a version that waits on a branch where the folder's name has an accented letter.** Everybody else will see no difference. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, on a Mac too; no whole command was run.
