@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.163.0] — 2026-12-25
+
+Update it with `product-workflows` 3.121.0; nothing breaks where one of the two lags.
+
+### Changed
+
+- `escalation-rules`: `/epics` puts a decision a review finding needs to the user, as the other commands that write a PRD, an ARD, a specification or a design do.
+- `document-lineage`: `/epics` checks its inputs again before each review.
+
+### Fixed
+
+- **The question about a changed document no longer recommends *Stop* only because an Epic holds a link.** The dots of a relative address, as in `[ARD](../ard.md)`, between two requirement ids were read as a range of them, and nothing could then be told about that Epic. In one live PRD this held for 12 of 59 Epics.
+- `code-scanner` gives each path in full, and says beside a piece of evidence what it is no model for.
+- `doc-fixer` checks before it reports that each change stands where its finding asked for it.
+
 ## [1.162.0] — 2026-12-25
 
 **A run asks about a changed document once, and your answer holds for every command on the same piece of work.** Update it with `product-workflows` 3.120.0, `dev-workflows` 4.85.0 and `docs-workflows` 1.67.0, on every machine that shares a specifications repository, then restart Claude Code. An older version says nothing of the new cases below, and asks again what you accepted in `/epics` or `/create-ard`. Not run live: the scripts were run on scratch repositories, and what a command then asks was read.
