@@ -6363,6 +6363,7 @@ def said(call, *args):
         for names in re.findall(r"left new files of main's there: (.*?)\. git ", report):
             for file in names.split(", "):
                 os.unlink(os.path.join(repo, file))
+        _seen(tmp, repo, "mid.bin")
         return _out(tmp, repo, "status", "--porcelain"), run(repo, head)[0]
 
     # git writes every file and its index, and then cannot move HEAD: session-branch.py's git takes that back
@@ -7025,6 +7026,7 @@ def group_settle_broken(tmp):
               in notes and len(notes) == 1 + bool(patch), "%s: what git staged is named though no file of it is here: %s" % (
                   on, notes))
         follow(repo, notes)
+        _seen(tmp, repo, "z.bin")
         status = _out(tmp, repo, "status", "--porcelain")
         entry, notes = settle(repo, head)
         _same((status, notes, _read(repo, "a*.txt"), os.path.exists(os.path.join(repo, "f0.txt"))), ("", [], "two\n", False),
