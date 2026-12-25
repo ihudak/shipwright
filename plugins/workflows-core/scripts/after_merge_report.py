@@ -99,6 +99,8 @@ _WAITS = re.compile(r"\b(?:once|until|after|when|if|before|merged?)\b")  # a wor
 UNANSWERED = {"no-answer": "The hosting service did not answer, so git alone was asked. Where gh serves it: gh auth status",
               "capped": "The hosting service did not answer in time, so git alone was asked.",
               "malformed": "The hosting service's answer could not be read, so git alone was asked.",
+              "cut": "There are 100 or more pull requests from branches of that name, forks' among them, and the newest 100 do "
+                     "not settle it, so git alone was asked.",
               "gitlab": "On GitLab git alone is asked: it shows what has reached the default branch, not whether a merge "
                         "request is open or closed."}
 # What a terminal obeys rather than shows: control characters, the marks that turn or join text, and lone surrogates.

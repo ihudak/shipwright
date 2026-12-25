@@ -58,8 +58,10 @@ its own push alone, and settle keeps the branch for the commits that are on no d
                 Where the hosting service did not answer, it still counts while head is null or not here
   host_answer   answered; or why the hosting service's word is missing: gitlab (forge.py says that origin is one, which
                 gh cannot be asked; below), no-answer (no gh, a failed call, or an origin on no hosting service), capped (a call for this repository reached its time cap, after which it is
-                not asked again), malformed (not what was asked for) or unsafe-base (it did answer, but the pull
-                request's base is a branch name no command may hold)
+                not asked again), malformed (not what was asked for), cut (it has PR_READ or more pull requests from
+                branches of that name, forks' among them, and of those it listed none of this repository's is open or
+                merged: one can stand behind them) or unsafe-base (it did answer, but the pull request's base is a
+                branch name no command may hold)
   merged_head   the head commit the hosting service merged; null in any other case
   merged_at     when it merged, by the hosting service; null in any other case
   later         on a branch with no pull request, how many commits it has, here or on origin, that the default branch
@@ -381,6 +383,7 @@ def cmd_record(args):
 
 GH_CAP = 30  # seconds
 AT_ONCE = 8  # repositories checked at the same time
+PR_READ = 100  # the pull requests read of one branch's name, the newest first
 PR_FIELDS = "number,state,url,headRefOid,baseRefName,isCrossRepository,mergeCommit,closedAt"
 CLOCKS = datetime.timedelta(minutes=5)  # how far this machine's clock and the hosting service's may be apart
 _OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
@@ -461,7 +464,8 @@ def _pull_request(sg, origin, branch, number=None, passed=lambda pr: False):
     """("answered", the pull request <number>, or else of <branch>: an open one first, else the highest number; None
     where there is none, a fork's being none, and one of the branch's that <passed> is true of), or (why the hosting
     service's word is missing, None): the host_answer values the module's docstring lists."""
-    which = [] if number else ["--head", branch, "--state", "all", "--limit", "100"]  # forks' count toward the limit
+    # Forks' count toward the limit.
+    which = [] if number else ["--head", branch, "--state", "all", "--limit", str(PR_READ)]
     said, got = _gh_json(sg, origin, ["view", str(number)] if number else ["list"], *which, "--json", PR_FIELDS)
     if said != "answered":
         return said, None
@@ -471,6 +475,8 @@ def _pull_request(sg, origin, branch, number=None, passed=lambda pr: False):
         return "malformed", None
     pr = max((p for p in found if not p["isCrossRepository"] and (number or not passed(p))),
              key=lambda p: (p["state"] == "OPEN", p["number"]), default=None)
+    if not number and len(found) >= PR_READ and not (pr and pr["state"] != "CLOSED"):
+        return "cut", None
     if pr and not sg.safe_branch(pr["baseRefName"]):
         return "unsafe-base", None
     return "answered", pr
@@ -3415,6 +3421,14 @@ def group_check(tmp):
     check(state(_pr(3, branch), _pr(8, branch, "OPEN", isCrossRepository=True)) == ("merged", "host"),
           "a fork's pull request from a branch of the same name is not ours")
     check(state(_pr(8, branch, isCrossRepository=True)) == ("none", "host"), "nor is it where it is the only one")
+    forks = [_pr(n, branch, "OPEN", isCrossRepository=True) for n in range(100, 200)]
+    for name, prs, want in (("99 of forks are all there are", forks[1:], ("none", "host", "answered")),
+                            ("100 can hide one of ours", forks, ("none", "git", "cut")),
+                            ("a closed one of ours too", forks[1:] + [_pr(3, branch, "CLOSED")], ("none", "git", "cut")),
+                            ("a merged one says what it says", forks[1:] + [_pr(3, branch)], ("merged", "host", "answered"))):
+        _gh_says(tmp, *prs)
+        item = _check(tmp)["items"][0]
+        _same(tuple(item[f] for f in ("state", "evidence", "host_answer")), want, "a list as long as it may be: " + name)
 
     op.write(_rec(repo_path=api, pr=7))
     check(state(_pr(7, "renamed"), _pr(9, branch, "OPEN")) == ("merged", "host")
@@ -8814,7 +8828,7 @@ def group_report_items(tmp):
         "Delete it here and on origin, which loses no commit", i("none", pr=None), "nothing to merge, nothing to see")
     one("feat/x  no pull request \u2014 open one and merge it, or delete the branch here and on origin where its work is not "
         "wanted", i("none", pr=None, later=3), "no pull request")
-    for answer in ("no-answer", "capped", "malformed"):
+    for answer in ("no-answer", "capped", "malformed", "cut"):
         one("#97  git does not show it merged \u2014 look at " + URL % ("api", 97), i("none", host_answer=answer,
             evidence="git"), "no merge shown, with the link: " + answer)
     one("feat/x  git does not show it merged, on refs as last fetched", i("none", pr=None, host_answer="no-answer",
@@ -8986,6 +9000,9 @@ def group_report_rest(tmp):
         "~/api is a partial clone, and this run fetched none of the files it lacks, so git could not tell whether the work of "
         "feat/x is on main. Run this, then the command again:\n  git -C ~/api log -p --output=/dev/null origin/main...feat/x",
         "what a partial clone could not compare, and the command that brings it")
+    has(_worded_plan(i(), i("none", pr=None, evidence="git", host_answer="cut"), **done), "There are 100 or more pull requests "
+        "from branches of that name, forks' among them, and the newest 100 do not settle it, so git alone was asked.", "and "
+        "why, where a list was too long")
     lab = dict(evidence="git", host_answer="gitlab")
     has(_worded_plan(i(**lab), i("none", **lab), **done), "On GitLab git alone is asked: it shows what has reached the default "
         "branch, not whether a merge request is open or closed.", "what a GitLab's lines rest on, once")
