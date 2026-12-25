@@ -5712,6 +5712,38 @@
     "fails": "mw_staged_here_lock:"
   },
   {
+    "id": "mw_gone_read_filtered",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            raise KeptOn(\"%s was gone as it was read\" % path) from None",
+    "new": "            raise",
+    "fails": "mw_gone crashed: FileNotFoundError"
+  },
+  {
+    "id": "mw_landed",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            until[0] = until[0] or time.monotonic() + AWAY",
+    "new": "            until[0] = time.monotonic()",
+    "fails": "mw_landed: away:"
+  },
+  {
+    "id": "mw_landed_stored",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                    if stored:",
+    "new": "                    if True:",
+    "fails": "mw_landed: away as it is stored:"
+  },
+  {
+    "id": "mw_landed_saved",
+    "group": "meanwhile",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                except (sb.KeptOn, FileNotFoundError) as e:",
+    "new": "                except FileNotFoundError as e:",
+    "fails": "mw_landed: saved as it is stored:"
+  },
+  {
     "id": "start_t_merged_ignored",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",

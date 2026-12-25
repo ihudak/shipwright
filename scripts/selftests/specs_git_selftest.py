@@ -15,6 +15,7 @@ import contextlib
 import errno
 import io
 import tempfile
+import threading
 
 SPECS_REPO_GIT = os.path.join(HERE, "..", "references", "specs-repo-git.md")
 ADDRESSING = os.path.join(HERE, "..", "references", "addressing.md")
@@ -39204,7 +39205,7 @@ exit 3
             for part in (False, True):  # as in a clone that can lack a tree
                 sb.partial = lambda root, part=part: part
                 try:
-                    got = [sb.blobs(r.path, c, [COST, COST + "/x.md", "none.md"]) for c in (tip, main, None)]
+                    got = [{k: sha for p in (COST, COST + "/x.md", "none.md") for k, sha in sb.blobs(r.path, c, [p]).items()} for c in (tip, main, None)]
                 finally:
                     sb.partial = real
                 check([[k for k, sha in g.items() if sha] for g in got] == [[COST + "/x.md"], [COST], []] and all(len(g) == 3 for g in got),
@@ -39353,10 +39354,21 @@ exit 3
                   "mw_gone_put_back: a file gone as git reads it keeps the others from being put back (%r, %r)" % (got, said))
             r = overlay()
             tip, new = moved_on(r, COST, "cost 9\n")
-            tip, new = tip, sb.commit_tree(r.path, sb.tree_with(r.path, new, ["0 %s\t%s" % (sb.ZERO, FU)]), [tip], "on")
+            new = sb.commit_tree(r.path, sb.tree_with(r.path, new, ["0 %s\t%s" % (sb.ZERO, FU)]), [tip], "on")
             with away(r, COST, 1, False):
                 got, said = asked(lambda: sb.align(r.path, tip, new))
             check(said == "" and got == [FU] and holds(r, COST) == "cost\n", "mw_gone_align: a file gone as git reads it stops the step (%r, %r)" % (got, said))
+            r = covered()
+            r.write(FU, "- [ ] a\n- [ ] b\n")
+            sb.commit(r.path, S, "main", "m")
+            sb.lift(r.path, S)
+            r.write(COST, "mine\n")
+            aside = os.path.join(base, "aside")
+            with between(sb, "_refuse_filtered", lambda: os.rename(os.path.join(r.path, COST), aside), lambda a, k: a[1] == COST, before=True):
+                got, said = asked(lambda: sb.put_back(r.path, S, "main"))
+            os.unlink(aside)
+            check(said == "" and got["skipped"] == [COST] and holds(r, FU) == "- [ ] a\n- [ ] b\n",
+                  "mw_gone_put_back: a file under a filter, gone as it is read, keeps the others from being put back (%r, %r)" % (got, said))
             # a filter that takes its time: the file is saved, or gone, as it is stored; one that fails stops the commit as ever
             for what, clean, step in (("saved", "cat; echo saved > %s" % COST, None), ("gone", "cat; rm %s" % COST, None), ("gone, and git fails", "rm %s; exit 1" % COST, None),
                                       ("saved after", "cat", "save"), ("failed", "exit 1", None)):
@@ -39730,6 +39742,42 @@ exit 3
             check(got == ["end --resume or the next preflight restores it", (1, "MM " + IMPL), "locked", (1, "MM " + IMPL), "landed", (0, "")]
                   and on(r, IMPL, "main") == TITLE + ONE + TWO, "mw_staged_here_lock: an index that a lock kept from following the branch is forgotten (%r)" % got)
         case("mw_staged_here", staged_here)
+
+        def landed():
+            """A session file that is away for a moment as a landing, or the here form, reads it is no removal; one that is gone is."""
+            LATER = "cat; [ -e .git/once ] || { touch .git/once; echo more >> %s; }" % COST
+            for here in (False, True):
+                for what in ("away", "away as it is stored", "saved as it is stored", "gone"):
+                    r = repo({IMPL: TITLE + ONE, FU: "- [ ] a\n", COST: "cost\n"})
+                    if what.startswith("saved"):
+                        filtered(r, "cat", LATER)
+                    if not here:
+                        r.git("switch", "-q", "-c", "work")
+                    rel, text = (COST, "cost\n2\n") if what.startswith("saved") else (IMPL, TITLE + ONE + TWO)
+                    r.write(rel, text)
+                    r.write(FU, "- [ ] a\n- [ ] b\n")
+                    full, aside, timers = os.path.join(r.path, rel), os.path.join(base, "aside"), []
+
+                    def leave():
+                        os.rename(full, aside)
+                        if what != "gone":
+                            timers.append(threading.Timer(.1, os.rename, (aside, full)))
+                            timers[-1].start()
+                    way = {"away": between(globals(), "status", leave), "gone": between(globals(), "status", leave),
+                           "away as it is stored": between(sb, "store_blob", leave, lambda a, k: a[1] == rel, before=True)}.get(what, contextlib.nullcontext())
+                    try:
+                        with way:
+                            got, said = asked(lambda: land(r.path, "main" if here else "work", "main", "main", "m", {}, here=here))
+                    finally:
+                        for t in timers:
+                            t.join()
+                        if os.path.exists(aside):
+                            os.unlink(aside)
+                    want = {"gone": None, "saved as it is stored": text + "more\n"}.get(what, text)
+                    check(said == "" and got["status"] == "landed" and on(r, rel, "main") == want and on(r, FU, "main") == "- [ ] a\n- [ ] b\n",
+                          "mw_landed: %s: a file away for a moment is taken off the branch, or a removal is not made (here form %s: %r, %r, %r)" % (
+                              what, here, on(r, rel, "main"), got, said))
+        case("mw_landed", landed)
 
         tail = _load_module("specs_git_tail")
 

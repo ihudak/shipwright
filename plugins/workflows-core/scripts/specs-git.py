@@ -6196,6 +6196,9 @@ def _changed(root, a, b):
     return sorted(sb.nul_list(sb.git(root, "diff-tree", "-r", "-z", "--no-renames", "--name-only", a, b)))
 
 
+AWAY = .5  # how many seconds _own_commits looks again for the session files that are gone as it reads them
+
+
 def _own_commits(root, snap, message):
     """The run's own change, as the landing and the here form (specs-repo-git §4 step 1) take it: c1, HEAD's tree with
     each <snap> path at its blob (None: removed), committed on HEAD; c2, c1's tree with each ARTIFACT path status() lists
@@ -6205,7 +6208,10 @@ def _own_commits(root, snap, message):
     started, it is the branch's (S1), left out of the change -- neither landed, lifted nor committed here -- and stays
     in the working tree for a later commit on the branch; an appended file's entries added since the start go with the
     change. A <snap> path at False, of any class, whose version at the start no read could tell, is in neither c1 nor
-    c2 and is kept while status lists it. Returns (c1, c2, kept): c2 None where the two trees are
+    c2 and is kept while status lists it. A file that is not there, or changes as it is stored, is looked for again, AWAY
+    seconds in all, since an editor's own save can have it gone for a moment, and landed as removed it would stay so: at the
+    next run's start it counts as the branch's. Not so a pending cost file, which a run moves (sb.RUN_DELETES), and one that
+    was gone at the start. NotRun where one still changes after that. Returns (c1, c2, kept): c2 None where the two trees are
     one, nothing of the run's; kept the paths the guard left out whose working copy differs from the snapshot's version,
     and each path at False that status lists, sorted."""
     head = _commit(root, "HEAD")
@@ -6216,11 +6222,29 @@ def _own_commits(root, snap, message):
              for p, b in sorted(snap.items()) if b is not False]
     t1 = sb.tree_with(root, base, taken) if taken else base
     c1 = sb.commit_tree(root, t1, [head], SNAPSHOT_MESSAGE)
-    entries, kept = [], []
+    entries, kept, until = [], [], [None]
+
+    def taken_now(p):
+        """<p>'s entry, by its working copy."""
+        full = os.path.join(root, p)
+        while True:
+            late, changing = until[0] is not None and time.monotonic() >= until[0], None
+            if os.path.isfile(full) and not os.path.islink(full):
+                try:
+                    mode, stored = "100755" if os.stat(full).st_mode & 0o100 else "100644", sb.store_blob(root, p)
+                    if stored:
+                        return "%s %s\t%s" % (mode, stored, p)
+                except (sb.KeptOn, FileNotFoundError) as e:
+                    changing = e
+                if late:
+                    raise NotRun("%s: something else is writing it (%s)" % (p, changing or "it was gone as it was read"))
+            elif late or os.path.lexists(full) or sb.RUN_DELETES.search(p) or snap.get(p, "") is None:
+                return "0 %s\t%s" % (sb.ZERO, p)
+            until[0] = until[0] or time.monotonic() + AWAY
+            time.sleep(.01)
     listed = status(root)["artifact"]
     sb.refuse_undefined(root, [p for p in listed if snap.get(p) is not False and os.path.isfile(os.path.join(root, p))])
     for p in listed:
-        full = os.path.join(root, p)
         if snap.get(p) is False:
             kept.append(p)
             continue
@@ -6228,11 +6252,7 @@ def _own_commits(root, snap, message):
             if not _copy_is(root, p, snap[p]):
                 kept.append(p)
             continue
-        if os.path.isfile(full) and not os.path.islink(full):
-            mode = "100755" if os.stat(full).st_mode & 0o100 else "100644"
-            entries.append("%s %s\t%s" % (mode, sb.store_blob(root, p), p))
-        else:
-            entries.append("0 %s\t%s" % (sb.ZERO, p))
+        entries.append(taken_now(p))
     t2 = sb.tree_with(root, t1, entries) if entries else t1
     if t2 == t1:
         return c1, None, sorted(kept)

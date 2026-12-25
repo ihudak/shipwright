@@ -2042,7 +2042,7 @@ def worktree_blob(root, path, write=False):
     <path> that is a symbolic link raises NotRun (_refuse_folder_link), before anything is read: what
     it points at lies outside the repository, and a commit would carry it onto a branch that is
     pushed. Where <path> itself is one, the blob is its link text's, as git stores a link: nothing is read of what it
-    points to, whether that is there or not. KeptOn where the file is gone as git reads it, as one is for a moment that an
+    points to, whether that is there or not. KeptOn where the file is gone as it is read, as one is for a moment that an
     editor saves; one that is back by then is read again."""
     _refuse_folder_link(root, path)
     full = os.path.join(root, path)
@@ -2058,7 +2058,10 @@ def worktree_blob(root, path, write=False):
     try:
         _refuse_filtered(root, path)  # what the index recorded could not tell
     except Filtered:
-        known = _made_from(root, path, _bytes_of(root, path))
+        try:
+            known = _made_from(root, path, _bytes_of(root, path))
+        except FileNotFoundError:
+            raise KeptOn("%s was gone as it was read" % path) from None
         if known is None:
             raise
         return known
