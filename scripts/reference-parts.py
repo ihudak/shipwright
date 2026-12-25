@@ -151,27 +151,34 @@ is declared in any longer -- while a file with no marker is hand-written and lef
 entry-point files and every generated file, skill files included.
 
 `check-citations` gates the callers: the split list in the loader skill equals the declared
-set; where any entry point is declared, a paragraph of the loader skill opens with `These entry
-points have a file of their own: `<ref> <entry>`, ...`, the declared pairs alphabetical, as the split
-list is, and carries two sentences word for word: ENTRY_PATH, giving each file's path, which the
-entry-point rules do not repeat, and ENTRY_TRIGGER, which has a request on such a reference read
-the loader's entry-point rules, `${CLAUDE_PLUGIN_ROOT}/skills/reference/entry-files.md`
-(ENTRY_RULES_REL), with or before its other reads -- the one sentence that puts them in front of
-the run; for each pair a sentence of those rules reads `The file for `<ref> <entry>` holds
-<held>.`, <held> being the generated file's own list led by `the text before §<n>` where a region
-of the entry holds text before its reference's first numbered heading, §<n> -- the loader serves a
-citation of a held section from that file, so the list it names is the declaration's, neither more
-nor less -- and no paragraph of the loader skill holds such a sentence: its body comes with every
-request, so the list is in the rules alone; a paragraph of the loader skill that opens `**<count word> entry
-point(s) of `<ref>` run(s) in a script.**` (ROUTED_LEAD), on a reference that declares entry-point files, ROUTES
-each entry point it requests, `args: "<ref> <entry>"`, to the specs-git skill, which runs it in a script: each
-such entry point is a declared one, since that skill's fallback reads its file, the count word names how many
-the paragraph routes, the paragraph carries ROUTED_SENTENCE word for word, the sentence that sends the request
-there, and the entry-point rules carry ROUTED_FALLBACK for each routed pair and for no other, and no sentence of
-theirs says, in ROUTED_READS' form, that a request naming a routed entry point reads its file; the census `routed entry point(s):
-...` is printed, and the out-of-file check judges a routed entry point's citations as any other's, since its
-file still serves them (the specs-repo-git paragraph opens the same way, on a reference that declares no
-entry-point file, and is not read); an entry-point declaration check-parts fails stops it
+set, and that skill holds LOADER_MAX characters at most, since its text comes with every request;
+where any entry point is declared, the loader carries word for word ENTRY_TRIGGER, which has a request
+on a reference the entry-point rules speak of read them first,
+`${CLAUDE_PLUGIN_ROOT}/skills/reference/entry-files.md` (ENTRY_RULES_REL), naming each such reference,
+ENTRY_NO_PART, which sends a second argument that names no part to the section NO_PART_SECTION of
+those rules, and FRONT, which says when a text is in front of a run: never a summary of it, nor a copy
+that was cut. A paragraph of those rules, and none of the loader's, opens with `These entry points
+have a file of their own: `<ref> <entry>`, ...`, the declared pairs alphabetical, as the split list
+is, and carries ENTRY_PATH, giving each file's path; for each pair a sentence of the rules reads `The
+file for `<ref> <entry>` holds <held>.`, <held> being the generated file's own list led by `the text
+before §<n>` where a region of the entry holds text before its reference's first numbered heading,
+§<n> -- a citation of a held section is served from that file, so the list it names is the
+declaration's, neither more nor less -- and no paragraph of the loader holds such a sentence; a
+paragraph of the rules, and none of the loader's, that opens `**<count word> entry point(s) of `<ref>`
+run(s) in a script.**` (ROUTED_LEAD) ROUTES each entry point it requests, `args: "<ref> <entry>"`, to
+the specs-git skill, which runs it in a script: on a reference that declares entry-point files each
+such entry point is a declared one, since that skill's fallback reads its file (specs-repo-git
+declares none, and of its two nothing is asked here), the count word names how many the paragraph
+routes, the paragraph carries ROUTED_SENTENCE word for word, the loader carries LOADER_ROUTED naming
+every routed pair, the sentences that send each request there, and the rules carry ROUTED_FALLBACK for
+each routed pair of a reference with entry-point files and for no other, and no sentence of theirs
+says, in ROUTED_READS' form, that a request naming a routed entry point reads its file; the census
+`routed entry point(s): ...` is printed, and the out-of-file check judges a routed entry point's
+citations as any other's, since its file still serves them. A request is read in either form, through
+the loader or of that skill itself (DIRECT): `source_text` gives the second the first's words, line for
+line. Every call of that skill in a scanned file names an entry point it has, in one of the two forms
+DIRECT and DIRECT_ARGS, and stands outside every fenced block; the census `specs-git calls: ...` counts
+the two. An entry-point declaration check-parts fails stops check-citations
 before it reads a citation, as a split declaration does; every consumer file (commands/, agents/,
 references/ of the dependent plugins,
 CHANGELOG.md excluded) that cites a split reference carries the load-by-part preamble as a
@@ -303,14 +310,15 @@ IT FAILS CLOSED. A scan that finds no reference-parts declaration fails check-pa
 check-citations, and a declared reference no consumer cites fails check-citations: a gate that
 matched nothing proves nothing when it passes. Entry-point files are outside that guard: a tree
 declaring none passes their checks. But a declared entry point that no `##` section of a scanned
-file requests, `args: "<ref> <entry>"`, fails check-citations, as a declared reference no consumer
-cites does: its out-of-file check would judge nothing. A scan that finds no command presenting a
+file requests, in either form, fails check-citations, as a declared reference no consumer cites
+does: its out-of-file check would judge nothing. A scan that finds no command presenting a
 choice list fails check-questions, and one that finds no command naming `resolve-address` fails
 check-branch-check.
 
 WHAT IT CANNOT SEE, of a skill file: whether the skill reads it, or reads a copy in a plugin cache older
 than the reference -- check-parts compares the working tree alone. Of a routed entry point: whether the skill it
-is routed to runs it as its reference says -- that skill's own selftest checks hold its text.
+is routed to runs it as its reference says -- that skill's own selftest checks hold its text. Of a call of that
+skill: whether the run leaves its argument empty, as the call is written.
 
 WHAT IT CANNOT SEE: whether a run loads the part when it reaches a citation -- the preamble
 tells it to; the rule-by-rule reading and the live runs check that it does. A name the gate
@@ -390,9 +398,11 @@ DEPENDENT_PLUGIN_RELS = (
 )
 LOADER_SKILL_REL = "plugins/workflows-core/skills/reference/SKILL.md"
 LOADER_SKILL = "workflows-core:reference"
-# The loader's entry-point rules: what each entry point's file holds and which requests it serves. The
-# loader's body comes with every request, so it names this file, which a request on a reference with an
-# entry-point file reads with or before its other reads, and holds no held list itself.
+# The loader's body comes with every request, so it holds what every request needs, LOADER_MAX characters at
+# most, and names the entry-point rules for the rest: which entry points have a file of their own, where each file
+# is, what it holds and which requests it serves, which entry points the specs-git skill runs, and what a second
+# argument naming no part does. A request on a reference they speak of reads them first.
+LOADER_MAX = 3800
 ENTRY_RULES_REL = "plugins/workflows-core/skills/reference/entry-files.md"
 ENTRY_RULES_SPAN = "`${CLAUDE_PLUGIN_ROOT}/%s`" % os.path.relpath(ENTRY_RULES_REL, CORE_PLUGIN_REL)
 # A core skill whose call loads one reference, so its `skill:` token cites it: a § reference after it
@@ -414,32 +424,60 @@ PREAMBLE = (
 )
 SKILL_OPENING = "These references load by part: {list}."
 SKILL_OPENING_LEAD = "These references load by part:"
-# {list} is every declared `<ref> <entry>` pair, alphabetical and backticked. The loader skill's paragraph
-# opening with it carries ENTRY_PATH and ENTRY_TRIGGER word for word: the entry-point rules name no path, so
-# ENTRY_PATH is where a run learns where each file is, and ENTRY_TRIGGER is the one sentence that puts every
-# entry-point rule in front of a request on such a reference.
+# {list} is every declared `<ref> <entry>` pair, alphabetical and backticked. A paragraph of the entry-point rules
+# opens with it and carries ENTRY_PATH word for word, the one place a run learns where each file is.
 ENTRY_OPENING = "These entry points have a file of their own: {list}."
 ENTRY_OPENING_LEAD = "These entry points have a file of their own:"
 ENTRY_PATH = "Each one's file is `${CLAUDE_PLUGIN_ROOT}/%s/<the reference>/<the entry point>.md`." % PARTS_DIR
-ENTRY_TRIGGER = ("A request on one of their references, with or without a second argument, reads the entry-point rules, "
-                 "%s, with or before its other reads, unless their text is in this conversation word for word, and "
-                 "follows them." % ENTRY_RULES_SPAN)
+# The loader's sentences that put those rules in front of a run, each word for word. {refs} is every reference the
+# rules speak of, alphabetical: each that declares an entry-point file, and each a ROUTED_LEAD paragraph names. The
+# rules come first: a run that read the whole reference beside them read what they are there to spare. A citation by a
+# file's path makes no request, so the trigger names it: /frames, whose only requests on phase-handoff run in the
+# specs-git skill, cites it by path four times and would otherwise open all of it.
+# ENTRY_NO_PART sends a second argument that names no part to the section NO_PART_SECTION names. FRONT is what both
+# mean by *in front of you*: a compaction leaves a summary or a cut copy, and a run that took one for the text would
+# work without its rules.
+ENTRY_TRIGGER = ("Any other request on {refs}, and any citation of {it} by its file's path, first reads the entry-point "
+                 "rules, " + ENTRY_RULES_SPAN + ", unless they are in front of you, and follows them, never reading the whole reference ahead of them.")
+NO_PART_SECTION = "A second argument that names no part"
+ENTRY_NO_PART = ("Where there is no such file, that is no stop: read the entry-point rules, unless they are in front of "
+                 "you, and follow *%s* there." % NO_PART_SECTION)
+FRONT = ("**In front of you** is a text that this conversation holds word for word, from a read made in this run: a "
+         "summary is not it, nor a copy that was cut, nor another part of its file.")
 # One per declared entry point, in ENTRY_RULES_REL: {pair} is `<ref> <entry>`, {held} what its file holds
 # (held_text).
 ENTRY_HOLDS = "The file for `{pair}` holds {held}."
 ENTRY_HOLDS_LEAD = "The file for `{pair}` holds"
-# A loader paragraph that routes entry points with a file of their own to the specs-git skill, which runs them in a
-# script: it opens with ROUTED_LEAD for a reference that declares entry-point files, its count word naming how many it
+# A paragraph of the entry-point rules that routes entry points with a file of their own to the specs-git skill, which
+# runs them in a script: it opens with ROUTED_LEAD for a reference that declares entry-point files, its count word naming how many it
 # routes; each routed entry point is named by its request, `args: "<ref> <entry>"`, and is a declared one, whose file
-# that skill's fallback reads; the paragraph carries ROUTED_SENTENCE word for word; and the entry-point rules carry
-# ROUTED_FALLBACK for each routed pair and for no other. The specs-repo-git paragraph opens the same way, on a reference that declares
-# no entry-point file, so it is not read here.
+# that skill's fallback reads; the paragraph carries ROUTED_SENTENCE word for word; and the rules carry ROUTED_FALLBACK
+# for each routed pair and for no other. The specs-repo-git paragraph opens the same way, on a reference that declares
+# no entry-point file, so of its entry points neither a declaration nor a fallback file is asked.
 ROUTED_SKILL = "workflows-core:specs-git"
+# A call of that skill names the entry point it is made for in one of two forms: DIRECT, its argument empty,
+# `Skill(skill: "workflows-core:specs-git", args: "")` for `<name>`, so that every call is made as the last one was and
+# Claude Code does not send the skill's text again; or DIRECT_ARGS, the argument `<name>`, the form before workflows-core
+# 1.168.0, which the skill still takes. A call written with no `args:` at all fails: a run takes the name behind it for
+# its argument (seen 2026-12-25, eight calls of eight). A name is one of ROUTED_ARGS or, in DIRECT, `<ref> <entry>`, an entry point a ROUTED_LEAD
+# paragraph routes; source_text gives that one the loader form it stands for, so every check reads a request the same
+# way in either.
+ROUTED_ARGS = ("start", "end", "declined", "require-on-main", "branch-check", "locate", "open-runs", "ask-origin",
+               "ignored", "handoff")
+DIRECT_ANY = re.compile(r'Skill\(skill:\s*"%s"' % re.escape(ROUTED_SKILL))
+DIRECT_ARGS = re.compile(DIRECT_ANY.pattern + r',\s*args:\s*"(?:%s)"\)' % "|".join(ROUTED_ARGS))
+DIRECT = re.compile(DIRECT_ANY.pattern + r',\s*args:\s*""\)(`?)\s+for\s+`([a-z][a-z0-9-]*(?:\s+[a-z][a-z0-9-]*)?)`')
 ROUTED_LEAD = re.compile(r"^\*\*(One entry point|Two entry points|Three entry points|Four entry points) of "
                          r"`([a-z0-9-]+)` runs? in a script\.\*\*")
 ROUTED_COUNT = {"One entry point": 1, "Two entry points": 2, "Three entry points": 3, "Four entry points": 4}
-ROUTED_SENTENCE = ('reads no reference: invoke `Skill(skill: "%s", args: "<the entry point>")` and follow that skill'
-                   % ROUTED_SKILL)
+ROUTED_SENTENCE = "reads no reference: it runs the `specs-git` skill, as the loader says"
+# ... and the loader's own two sentences that send each such request there, {pairs} every one, alphabetical. They stand
+# in its text, not in the rules alone: after a compaction a run holds the rules no longer, and one that took such a
+# request for any other read the whole reference and ran the entry point by hand (seen 2026-12-25).
+ROUTED_WORDS = {1: "One request reads", 2: "Two requests read", 3: "Three requests read", 4: "Four requests read",
+                5: "Five requests read", 6: "Six requests read", 7: "Seven requests read"}
+LOADER_ROUTED = ('{many} no reference: {pairs}. For each, invoke `Skill(skill: "%s", args: "")`, its argument left empty, and '
+                 'follow that skill for the entry point the request names.' % ROUTED_SKILL)
 ROUTED_FALLBACK = "The file for `{pair}` is what the `specs-git` skill's fallback reads."
 # A rule of the entry-point rules saying that a request naming an entry point reads its file: false of a routed one,
 # whose request runs the specs-git skill, so a sentence of this form naming a routed entry point fails.
@@ -526,6 +564,17 @@ def collapse(text: str) -> str:
 
 def paragraphs(text: str):
     return [collapse(p) for p in re.split(r"\n[ \t]*\n", text) if p.strip()]
+
+
+def source_text(path) -> str:
+    """The file's text, each DIRECT call of the specs-git skill for an entry point of a reference read as the loader
+    call it stands for, line for line."""
+    def loaded(m):
+        name = " ".join(m.group(2).split())
+        if " " not in name:
+            return m.group(0)
+        return 'Skill(skill: "%s", args: "%s")%s%s' % (LOADER_SKILL, name, m.group(1), "\n" * m.group(0).count("\n"))
+    return DIRECT.sub(loaded, path.read_text(encoding="utf-8"))
 
 
 class Fences:
@@ -1743,61 +1792,89 @@ def cmd_check_citations(root, verbose):
     declared = entry_files(root)   # never raises here: a failing declaration stopped the run above
     entry_census = {(r, e): [0, 0] for r, es in declared.items() for e in es}   # request sections, citations
 
-    # The loader skill names the declared set, and the declared entry points where there are any.
-    skill = root / LOADER_SKILL_REL
+    # The loader skill names the split set. Its text comes with every request, so it holds LOADER_MAX characters at
+    # most, and what is said of entry points stands in the entry-point rules.
+    skill, rules = root / LOADER_SKILL_REL, root / ENTRY_RULES_REL
     want = SKILL_OPENING.format(list=listing(split))
+    pairs = ["%s %s" % (n, e) for n, r in entries.items() for e in r.entries]
+    rule_paras = paragraphs(rules.read_text(encoding="utf-8")) if rules.is_file() else []
+    callable_as = list(ROUTED_ARGS)   # the names a call of the specs-git skill can make it for
+
+    def opens(paras, opening, lead, what, where):
+        if not any(p.startswith(opening) for p in paras):
+            said = next((p for p in paras if p.startswith(lead)), None)
+            reads = ("it reads \"%s\"" % (said.split(". ")[0].rstrip(".") + ".")) if said else \
+                "no paragraph opens with \"%s\"" % lead
+            problems.append("%s: no paragraph opens with the %s the declarations give, \"%s\" -- %s"
+                            % (where, what, opening, reads))
+
     if not skill.is_file():
         problems.append("%s: missing -- the loader skill must open a paragraph with \"%s\"" % (LOADER_SKILL_REL, want))
     else:
-        paras = paragraphs(skill.read_text(encoding="utf-8"))
-        lists = [(want, SKILL_OPENING_LEAD, "split list")]
-        pairs = ["%s %s" % (n, e) for n, r in entries.items() for e in r.entries]
+        loader_text = skill.read_text(encoding="utf-8")
+        paras = paragraphs(loader_text)
+        if len(loader_text) > LOADER_MAX:
+            problems.append("%s: holds %d characters, more than %d -- its text comes with every request, so a rule only "
+                            "some requests need stands in %s"
+                            % (LOADER_SKILL_REL, len(loader_text), LOADER_MAX, ENTRY_RULES_REL))
+        opens(paras, want, SKILL_OPENING_LEAD, "split list", LOADER_SKILL_REL)
         if pairs:
-            lists.append((ENTRY_OPENING.format(list=listing(pairs)), ENTRY_OPENING_LEAD, "entry list"))
-        for opening, lead, what in lists:
-            if not any(p.startswith(opening) for p in paras):
-                said = next((p for p in paras if p.startswith(lead)), None)
-                reads = ("it reads \"%s\"" % (said.split(". ")[0].rstrip(".") + ".")) if said else \
-                    "no paragraph opens with \"%s\"" % lead
-                problems.append("%s: no paragraph opens with the %s the declarations give, \"%s\" -- %s"
-                                % (LOADER_SKILL_REL, what, opening, reads))
-        # The entry-point rules: the loader's paragraph opening with the entry list names them, they name
-        # each declared entry point's held list as its declaration and regions give it -- the loader
-        # serves a citation of a held section from the file -- and the loader's body, which comes with
-        # every request, holds none of those lists itself.
-        if pairs:
-            refs_with = listing(n for n, r in entries.items() if r.entries)
-            opened = next((p for p in paras if p.startswith(ENTRY_OPENING_LEAD)), None)
-            for sentence, why in ((ENTRY_PATH, "the entry-point rules name no path, so this sentence is where a run "
-                                               "learns where each file is"),
-                                  (ENTRY_TRIGGER, "it is the one sentence that has a request on %s read the entry-point "
-                                                  "rules" % refs_with)):
-                if opened is not None and sentence not in opened:
-                    problems.append("%s: the paragraph opening with the entry list lacks \"%s\" -- %s"
-                                    % (LOADER_SKILL_REL, sentence, why))
+            # What puts the rules in front of a run: the trigger, naming each reference they speak of, the sentence for
+            # a second argument that names no part, and what *in front of you* means. None of what they hold is here too.
+            spoken_of = {n for n, r in entries.items() if r.entries} | {
+                m.group(2) for m in map(ROUTED_LEAD.match, rule_paras) if m}
+            refs_with = listing(spoken_of).replace("` and `", "` or `")
+            it = {1: "it", 2: "either"}.get(len(spoken_of), "any of them")
+            for sentence, why in ((ENTRY_TRIGGER.replace("{refs}", refs_with).replace("{it}", it),
+                                   "it is the one sentence that has a request on %s read the entry-point rules" % refs_with),
+                                  (ENTRY_NO_PART, "it is the one sentence that has a second argument naming no part read them"),
+                                  (FRONT, "a run that took a summary or a cut copy for a text would work without its rules")):
+                if not any(sentence in p for p in paras):
+                    problems.append("%s: lacks \"%s\" -- %s" % (LOADER_SKILL_REL, sentence, why))
+            for p in paras:
+                lead = ROUTED_LEAD.match(p)
+                if p.startswith(ENTRY_OPENING_LEAD) or lead:
+                    problems.append("%s: a paragraph opens \"%s\", which the entry-point rules, %s, hold -- the loader's "
+                                    "body comes with every request, so it is in the rules alone"
+                                    % (LOADER_SKILL_REL, lead.group(0) if lead else ENTRY_OPENING_LEAD, ENTRY_RULES_REL))
             for n, r in entries.items():
                 for e in r.entries:
                     if any(ENTRY_HOLDS_LEAD.format(pair="%s %s" % (n, e)) in p for p in paras):
                         problems.append("%s: names what the file of `%s %s` holds, which the entry-point rules, %s, "
                                         "name -- the loader's body comes with every request, so the list is in the "
                                         "rules alone" % (LOADER_SKILL_REL, n, e, ENTRY_RULES_REL))
+            # The entry-point rules: a paragraph opens with the entry list and says where each file is, and they name each
+            # declared entry point's held list as its declaration and regions give it -- a citation of a held section is
+            # served from the file.
+            if rules.is_file():
+                opens(rule_paras, ENTRY_OPENING.format(list=listing(pairs)), ENTRY_OPENING_LEAD, "entry list", ENTRY_RULES_REL)
+                opened = next((p for p in rule_paras if p.startswith(ENTRY_OPENING_LEAD)), None)
+                if opened is not None and ENTRY_PATH not in opened:
+                    problems.append("%s: the paragraph opening with the entry list lacks \"%s\" -- it is the one place a run "
+                                    "learns where each file is" % (ENTRY_RULES_REL, ENTRY_PATH))
+                if "## " + NO_PART_SECTION not in rule_paras:
+                    problems.append("%s: no section is headed \"%s\" -- the loader sends a second argument that names no "
+                                    "part there" % (ENTRY_RULES_REL, NO_PART_SECTION))
             # A paragraph routing entry points to the specs-git skill: each one it routes is declared, its count word
             # names how many, it carries the sentence that sends the request there, and the rules say the file is
             # what that skill's fallback reads.
             routed = []
-            for p in paras:
+            for p in rule_paras:
                 lead = ROUTED_LEAD.match(p)
-                if lead is None or lead.group(2) not in entries:
+                if lead is None:
                     continue
                 n = lead.group(2)
-                where = "%s: the paragraph routing `%s` to the specs-git skill" % (LOADER_SKILL_REL, n)
+                where = "%s: the paragraph routing `%s` to the specs-git skill" % (ENTRY_RULES_REL, n)
                 tokens = list(dict.fromkeys(re.findall(r'args: "%s ([^"\s]+)"' % re.escape(n), p)))
+                callable_as.extend("%s %s" % (n, e) for e in tokens)
                 if ROUTED_SENTENCE not in p:
                     problems.append("%s lacks \"%s\" -- it is the sentence that sends the request to that skill, which "
                                     "runs it in a script" % (where, ROUTED_SENTENCE))
                 if len(tokens) != ROUTED_COUNT[lead.group(1)]:
                     problems.append("%s opens \"%s\" and routes %d -- its count word names how many it routes"
                                     % (where, lead.group(1), len(tokens)))
+                if n not in entries:   # specs-repo-git: a reference with no entry-point file, whose by-hand text is all of it
+                    continue
                 for e in tokens:
                     if e in entries[n].entries:
                         routed.append("%s %s" % (n, e))
@@ -1806,23 +1883,27 @@ def cmd_check_citations(root, verbose):
                                         "skill's fallback reads the file of each entry point it routes" % (where, n, e))
             if routed:
                 print("routed entry point(s): %s" % ", ".join(routed))
-            rules = root / ENTRY_RULES_REL
+            named = callable_as[len(ROUTED_ARGS):]
+            sends = LOADER_ROUTED.replace("{many}", ROUTED_WORDS.get(len(named), "")).replace(
+                "{pairs}", listing(named)) if named else None
+            if sends and not any(sends in p for p in paras):
+                problems.append("%s: lacks \"%s\" -- the entry-point rules route these requests to the specs-git skill, and a "
+                                "run that holds the rules no longer has this alone" % (LOADER_SKILL_REL, sends))
             if not rules.is_file():
-                problems.append("%s: missing -- a request on %s reads it with or before its other reads, for what each "
+                problems.append("%s: missing -- a request on %s reads it before anything else, for what each "
                                 "entry point's file holds" % (ENTRY_RULES_REL, refs_with))
             else:
-                rule_paras = paragraphs(rules.read_text(encoding="utf-8"))
                 for pair in routed:
                     fallback = ROUTED_FALLBACK.format(pair=pair)
                     if not any(fallback in p for p in rule_paras):
-                        problems.append("%s: lacks \"%s\" -- the loader routes `%s` to that skill, whose fallback reads "
+                        problems.append("%s: lacks \"%s\" -- a paragraph routes `%s` to that skill, whose fallback reads "
                                         "that file" % (ENTRY_RULES_REL, fallback, pair))
                 # ... and the reverse: a fallback sentence for a pair no routing paragraph routes is false, since a
                 # request of that entry point reads its file and no skill's fallback is in play.
                 head, tail = ROUTED_FALLBACK.split("{pair}")
                 said = re.compile(re.escape(head) + r"([^`]+)" + re.escape(tail))
                 for pair in sorted({m for p in rule_paras for m in said.findall(p)} - set(routed)):
-                    problems.append("%s: says \"%s\", but no paragraph of the loader routes `%s` to that skill -- a "
+                    problems.append("%s: says \"%s\", but no paragraph routes `%s` to that skill -- a "
                                     "request of it reads its file" % (ENTRY_RULES_REL, ROUTED_FALLBACK.format(pair=pair),
                                                                       pair))
                 # ... and a rule still saying a routed entry point's request reads its file (ROUTED_READS) is false
@@ -1832,7 +1913,7 @@ def cmd_check_citations(root, verbose):
                         for e in re.findall(r"`([^`]+)`", listed):
                             for pair in (x for x in routed if x.split(" ", 1)[1] == e):
                                 problems.append("%s: says a request whose second argument names `%s` reads its file, "
-                                                "but the loader routes `%s` to the specs-git skill -- a routed request "
+                                                "but a paragraph routes `%s` to the specs-git skill -- a routed request "
                                                 "reads no file" % (ENTRY_RULES_REL, e, pair))
                 for n, r in entries.items():
                     for e, d in r.entries.items():
@@ -1895,10 +1976,27 @@ def cmd_check_citations(root, verbose):
                             "in any of its headings -- %s"
                             % (rel, line, token, CORE_NAME, name,
                                "its entry points: " + either(have, "and") if have else "it has none"))
-    consumers = set(scan_files(root, DEPENDENT_PLUGIN_RELS))
+    consumers, direct = set(scan_files(root, DEPENDENT_PLUGIN_RELS)), [0, 0]   # specs-git calls: empty argument, named in it
     for path in sorted(consumers | set(scan_files(root, [CORE_PLUGIN_REL]))):
         rel = path.relative_to(root).as_posix()
         text = path.read_text(encoding="utf-8")
+        fences, off, fenced_at = Fences(), 0, set()
+        for line in text.splitlines(keepends=True):
+            if fences.step(line.rstrip("\n")):
+                fenced_at.update(m.start() for m in DIRECT_ANY.finditer(text, off, off + len(line)))
+            off += len(line)
+        for m in DIRECT_ANY.finditer(text):
+            where, form = "%s:%d" % (rel, text.count("\n", 0, m.start()) + 1), DIRECT_ARGS.match(text, m.start())
+            named = DIRECT.match(text, m.start())
+            if form is None and (named is None or " ".join(named.group(2).split()) not in callable_as):
+                problems.append("%s: calls the specs-git skill for no entry point it has -- write the name right after the "
+                                "call, `Skill(skill: \"%s\", args: \"\")` for `<entry point>`: %s"
+                                % (where, ROUTED_SKILL, either(callable_as)))
+            elif m.start() in fenced_at:
+                problems.append("%s: calls the specs-git skill inside a fenced block, which a run prints and never "
+                                "executes" % where)
+            direct[1 if form else 0] += 1
+        text = source_text(path)
         cited = set()
         blocks = blocks_of(text)
         # The out-of-file citation check's unit: each `##` section whose text requests a declared entry
@@ -2254,6 +2352,7 @@ def cmd_check_citations(root, verbose):
         if verbose:
             for loc in whole:
                 print("WHOLE %s: %s:%s" % (loc, CORE_NAME, n))
+    print("specs-git calls: %d with an empty argument, %d naming the entry point in it" % tuple(direct))
     print("entry-point requests on references that do not load by part: %d, %d distinct"
           % (len(entry_requests), len(set(entry_requests))))
     for (r, e), (sections_n, cites_n) in entry_census.items():
@@ -2332,7 +2431,7 @@ def cmd_check_branch_check(root, verbose):
     `phase-handoff` and `§4.3` -- passes `prefix:` in the paragraph of one such request, save EXEMPT_PREFIX."""
     problems, resolving, running, prefixed = [], 0, 0, 0
     for path in scan_files(root, QUESTION_PLUGIN_RELS, (QUESTION_DIR,)):
-        text = path.read_text(encoding="utf-8")
+        text = source_text(path)
         if BRANCH_RESOLVES not in text:
             continue
         resolving += 1
@@ -2528,16 +2627,27 @@ SKILLS = 'plugins/workflows-core/skills'
 U = 'plugins/dev-workflows/commands/use.md'
 SK = 'plugins/workflows-core/skills/reference/SKILL.md'
 ER = 'plugins/workflows-core/skills/reference/entry-files.md'
-EPATH = (SK + ": the paragraph opening with the entry list lacks \"Each one's file is "
-         "`${CLAUDE_PLUGIN_ROOT}/reference-parts/<the reference>/<the entry point>.md`.\" -- the entry-point rules "
-         "name no path, so this sentence is where a run learns where each file is")
-ETRIGGER = (SK + ': the paragraph opening with the entry list lacks "A request on one of their references, with or '
-            'without a second argument, reads the entry-point rules, '
-            '`${CLAUDE_PLUGIN_ROOT}/skills/reference/entry-files.md`, with or before its other reads, unless their '
-            'text is in this conversation word for word, and follows them." -- it is the one sentence that has a '
-            'request on `gamma` read the entry-point rules')
-RPARA = SK + ': the paragraph routing `gamma` to the specs-git skill'
-RSENT = 'reads no reference: invoke `Skill(skill: "workflows-core:specs-git", args: "<the entry point>")` and follow that skill'
+EPATH = (ER + ": the paragraph opening with the entry list lacks \"Each one's file is "
+         "`${CLAUDE_PLUGIN_ROOT}/reference-parts/<the reference>/<the entry point>.md`.\" -- it is the one place a run "
+         "learns where each file is")
+ETRIGGER = (SK + ': lacks "Any other request on `gamma`, and any citation of it by its file\'s path, first reads the entry-point rules, '
+            '`${CLAUDE_PLUGIN_ROOT}/skills/reference/entry-files.md`, unless they are in front of you, and follows them, '
+            'never reading the whole reference ahead of them." -- it is the one sentence that has a request on `gamma` '
+            'read the entry-point rules')
+ESENDS = (SK + ': lacks "One request reads no reference: `gamma check-it`. For each, invoke `Skill(skill: '
+          '"workflows-core:specs-git", args: "")`, its argument left empty, and follow that skill for the entry point the '
+          'request names." -- the entry-point rules route these requests to the specs-git skill, and a run that holds the '
+          'rules no longer has this alone')
+ENOPART = (SK + ': lacks "Where there is no such file, that is no stop: read the entry-point rules, unless they are in '
+           'front of you, and follow *A second argument that names no part* there." -- it is the one sentence that has a '
+           'second argument naming no part read them')
+EFRONT = (SK + ': lacks "**In front of you** is a text that this conversation holds word for word, from a read made in '
+          'this run: a summary is not it, nor a copy that was cut, nor another part of its file." -- a run that took a '
+          'summary or a cut copy for a text would work without its rules')
+LOADER_CALL = '`Skill(skill: "workflows-core:reference", args: "gamma check-it")`'
+DIRECT_CALL = '`Skill(skill: "workflows-core:specs-git", args: "")` '
+RPARA = ER + ': the paragraph routing `gamma` to the specs-git skill'
+RSENT = 'reads no reference: it runs the `specs-git` skill, as the loader says'
 E = 'plugins/workflows-core/references/epsilon.md'
 QA = 'plugins/dev-workflows/commands/ask.md'
 QSTEP = ('**Load the question rules.** Load `escalation-rules core` now, with `Skill(skill: "workflows-core:reference", '
@@ -3117,47 +3227,86 @@ CASES = [
                            '<!-- /entry -->\n'))),
         Step(['check-parts'], 0, ['check-parts: PASS'], errors=0, on_copy=True),
     ]),
-    ('entry_skill_list_mismatch', "the loader's entry list names an entry point no declaration gives a file", [
-        Step(['check-citations'], 1, [SK + ': no paragraph opens with the entry list the declarations give, "These entry '
+    ('entry_skill_list_mismatch', "the rules' entry list names an entry point no declaration gives a file", [
+        Step(['check-citations'], 1, [ER + ': no paragraph opens with the entry list the declarations give, "These entry '
                                            'points have a file of their own: `gamma check-it`."',
                                       'it reads "These entry points have a file of their own: `gamma check-it` and `gamma '
                                       'other`."'], errors=1),
     ]),
-    # entry_minimal's tree, its loader skill carrying no entry list at all; its entry-point rules are right.
-    ('entry_skill_list_missing', "a loader skill naming no entry point beside a declared one fails", [
-        Step(['check-citations'], 1, [SK + ': no paragraph opens with the entry list the declarations give, "These entry '
+    # entry_minimal's tree, its entry-point rules carrying no entry list at all.
+    ('entry_skill_list_missing', "entry-point rules naming no entry point beside a declared one fail", [
+        Step(['check-citations'], 1, [ER + ': no paragraph opens with the entry list the declarations give, "These entry '
                                            'points have a file of their own: `gamma check-it`." -- no paragraph opens with '
                                            '"These entry points have a file of their own:"'], errors=1),
     ]),
     # The layout before the entry-point rules moved out of the loader's body: entry_minimal's tree, its
-    # loader skill holding the held list and naming no rules file, and no entry-files.md. Each of the three
-    # fails, red beside entry_minimal's green.
-    ('entry_rules_missing', "a held list in the loader's body and no entry-point rules file fail", [
-        Step(['check-citations'], 1, [EPATH, ETRIGGER,
-                                      ER + ': missing -- a request on `gamma` reads it with or before its other '
-                                           "reads, for what each entry point's file holds",
+    # loader skill holding the entry list and the held list and none of the three sentences that put the rules in
+    # front of a run, and no entry-files.md. Each fails, red beside entry_minimal's green.
+    ('entry_rules_missing', "an entry list and a held list in the loader's body and no entry-point rules file fail", [
+        Step(['check-citations'], 1, [ETRIGGER, ENOPART, EFRONT,
+                                      SK + ': a paragraph opens "These entry points have a file of their own:", which '
+                                           'the entry-point rules, ' + ER + ', hold',
+                                      ER + ': missing -- a request on `gamma` reads it before anything else, for '
+                                           "what each entry point's file holds",
                                       SK + ': names what the file of `gamma check-it` holds, which the entry-point '
                                            'rules, ' + ER + ', name -- the loader\'s body comes with every request, so '
-                                           'the list is in the rules alone'], errors=4),
+                                           'the list is in the rules alone'], errors=6),
     ]),
-    # entry_minimal's tree, its entry-list paragraph naming the rules file in a reworded trigger, "Its rules are
-    # `...`.", which tells no request to read them: the trigger sentence is pinned word for word, red beside
-    # entry_minimal's green ...
-    ('entry_trigger_reworded', "an entry-list paragraph naming the rules file without the pinned trigger fails", [
+    # entry_minimal's tree, its loader naming the rules file in a reworded trigger, "The rules of `gamma` are `...`.",
+    # which tells no request to read them: the trigger sentence is pinned word for word, red beside entry_minimal's
+    # green. Then, each on a copy with entry_minimal's loader: the sentence for a second argument that names no part
+    # gone, *in front of you* taking a cut copy for the text, a loader over its size, and rules without the section
+    # that sentence names.
+    ('entry_trigger_reworded', "a loader without a sentence that puts the rules in front of a run, or over its size, fails", [
         Step(['check-citations'], 1, [ETRIGGER], errors=1),
+        Step(['check-citations'], 1, [ENOPART], errors=1, on_copy=True,
+             pre=_variant(SK, 'entry_minimal', ('that is no stop: read', 'read'))),
+        Step(['check-citations'], 1, [EFRONT], errors=1, on_copy=True,
+             pre=_variant(SK, 'entry_minimal', (', nor a copy that was cut,', ','))),
+        Step(['check-citations'], 1, [SK + ': holds 4', 'characters, more than 3800 -- its text comes with every request, '
+                                      'so a rule only some requests need stands in ' + ER], errors=1, on_copy=True,
+             pre=_variant(SK, 'entry_minimal', ('**In front of you**', 'x' * 3400 + '\n\n**In front of you**'))),
+        Step(['check-citations'], 1, [ER + ': no section is headed "A second argument that names no part" -- the loader '
+                                      'sends a second argument that names no part there'], errors=1, on_copy=True,
+             pre=lambda root: (_variant(SK, 'entry_minimal')(root) or _variant(
+                 ER, 'entry_minimal', ('## A second argument that names no part', '## Another heading'))(root))),
     ]),
     # ... and the paragraph without the sentence giving each file's path, which the entry-point rules do not repeat.
     ('entry_path_sentence_missing', "an entry-list paragraph without the pinned file-path sentence fails", [
         Step(['check-citations'], 1, [EPATH], errors=1),
     ]),
-    # A routed entry point: entry_minimal's tree, its loader carrying a paragraph that routes `gamma check-it` to the
-    # specs-git skill, "**One entry point of `gamma` runs in a script.**", with the pinned sentence, and its entry-point
-    # rules saying the file is what that skill's fallback reads. The out-of-file check still judges the citations of
+    # A routed entry point: entry_minimal's tree, its entry-point rules carrying a paragraph that routes `gamma check-it`
+    # to the specs-git skill, "**One entry point of `gamma` runs in a script.**", with the pinned sentence, and
+    # saying the file is what that skill's fallback reads. The out-of-file check still judges the citations of
     # the sections requesting it against its file, which still serves them.
-    ('routed_green', 'a loader paragraph routing a declared entry point to the specs-git skill, with its sentence, passes', [
+    ('routed_green', 'a paragraph of the rules routing a declared entry point to the specs-git skill, with its sentence, passes', [
         Step(['check-citations'], 0, ['routed entry point(s): gamma check-it',
                                       'entry-point file gamma check-it: 1 request section(s), 1 citation(s) checked',
                                       'check-citations: PASS'], errors=0),
+        # The request as a call of the skill itself, on one line and over a line end, is read as the loader call is; so
+        # is the argument of an older call; and a call that names no entry point, or one the skill has not, or stands in
+        # a fence, fails.
+        Step(['check-citations'], 0, ['specs-git calls: 1 with an empty argument, 0 naming the entry point in it',
+                                      'entry-point requests on references that do not load by part: 1, 1 distinct',
+                                      'entry-point file gamma check-it: 1 request section(s), 1 citation(s) checked',
+                                      'check-citations: PASS'], errors=0, on_copy=True,
+             pre=_variant(U, 'routed_green', (LOADER_CALL, DIRECT_CALL + 'for `gamma check-it`'))),
+        Step(['check-citations'], 0, ['specs-git calls: 2 with an empty argument, 1 naming the entry point in it',
+                                      'entry-point file gamma check-it: 1 request section(s), 1 citation(s) checked',
+                                      'check-citations: PASS'], errors=0, on_copy=True,
+             pre=_variant(U, 'routed_green', (LOADER_CALL, DIRECT_CALL + 'for\n`gamma check-it`, then ' + DIRECT_CALL
+                                              + 'for `locate` and `Skill(skill: "workflows-core:specs-git", args: "end")`'))),
+        Step(['check-citations'], 1, [U + ':16: calls the specs-git skill for no entry point it has -- write the name right '
+                                      'after the call, `Skill(skill: "workflows-core:specs-git", args: "")` for `<entry point>`: '
+                                      '`start`, `end`', '`handoff` or `gamma check-it`'], errors=5, on_copy=True,
+             pre=_variant(U, 'routed_green', (LOADER_CALL, LOADER_CALL + ', ' + DIRECT_CALL + 'as said, `Skill(skill: '
+                                              '"workflows-core:specs-git")` for `locate`, ' + DIRECT_CALL
+                                              + 'for `gamma make-it`, ' + DIRECT_CALL + 'for `strat` and `Skill(skill: '
+                                              '"workflows-core:specs-git", args: "gamma check-it")`'))),
+        Step(['check-citations'], 1, [U + ':19: calls the specs-git skill inside a fenced block, which a run prints and '
+                                      'never executes'], errors=1, on_copy=True,
+             pre=_variant(U, 'routed_green', (LOADER_CALL + '.', LOADER_CALL + '.\n\n```\n' + DIRECT_CALL
+                                              + 'for `locate`\n```'))),
     ]),
     # routed_green's tree, red beside it: the routing paragraph without its pinned sentence; then, each on a copy of
     # routed_green's files, the entry-point rules without the fallback sentence, a routed entry point no declaration
@@ -3166,28 +3315,38 @@ CASES = [
         Step(['check-citations'], 1, [RPARA + ' lacks "' + RSENT + '" -- it is the sentence that sends the request to '
                                       'that skill, which runs it in a script'], errors=1),
         Step(['check-citations'], 1, [ER + ': lacks "The file for `gamma check-it` is what the `specs-git` skill\'s '
-                                           'fallback reads." -- the loader routes `gamma check-it` to that skill, whose '
+                                           'fallback reads." -- a paragraph routes `gamma check-it` to that skill, whose '
                                            'fallback reads that file'], errors=1, on_copy=True,
-             pre=lambda root: (_variant(SK, 'routed_green')(root) or _variant(
-                 ER, 'routed_green', ("The file for `gamma check-it` is what the `specs-git` skill's fallback reads.\n",
-                                      ""))(root))),
+             pre=_variant(ER, 'routed_green', ("The file for `gamma check-it` is what the `specs-git` skill's fallback "
+                                               "reads.\n", ""))),
         Step(['check-citations'], 1, [RPARA + ' routes `gamma nope`, which no declaration gives a file of its own -- '
                                       "that skill's fallback reads the file of each entry point it routes",
                                       RPARA + ' opens "One entry point" and routes 2 -- its count word names how many '
                                       'it routes'], errors=2, on_copy=True,
-             pre=lambda root: (_variant(ER, 'routed_green')(root) or _variant(
-                 SK, 'routed_green', ('A request `args: "gamma check-it"`',
-                                      'A request `args: "gamma check-it"` or `args: "gamma nope"`'))(root))),
+             pre=lambda root: (_variant(SK, 'routed_green', (
+                 'One request reads', 'Two requests read'), ('`gamma check-it`. For', '`gamma check-it` and `gamma nope`. For'))(
+                     root) or _variant(ER, 'routed_green', ('A request `args: "gamma check-it"`',
+                                       'A request `args: "gamma check-it"` or `args: "gamma nope"`'))(root))),
         Step(['check-citations'], 1, [RPARA + ' opens "Two entry points" and routes 1'], errors=1, on_copy=True,
-             pre=lambda root: (_variant(ER, 'routed_green')(root) or _variant(
-                 SK, 'routed_green', ('**One entry point of `gamma` runs in a script.**',
+             pre=lambda root: (_variant(SK, 'routed_green')(root) or _variant(
+                 ER, 'routed_green', ('**One entry point of `gamma` runs in a script.**',
                                       '**Two entry points of `gamma` run in a script.**'))(root))),
+        # ... the loader without the sentences that send the request there, or with another request in them
+        Step(['check-citations'], 1, [ESENDS], errors=1, on_copy=True,
+             pre=lambda root: (_variant(ER, 'routed_green')(root) or _variant(
+                 SK, 'routed_green', ('`gamma check-it`. For each', '`gamma make-it`. For each'))(root))),
+        # ... and the paragraph in the loader's own text, with every request
+        Step(['check-citations'], 1, [SK + ': a paragraph opens "**One entry point of `gamma` runs in a script.**", which '
+                                      'the entry-point rules, ' + ER + ', hold'], errors=1, on_copy=True,
+             pre=lambda root: (_variant(ER, 'routed_green')(root) or _variant(
+                 SK, 'routed_green', ('**In front of you**', '**One entry point of `gamma` runs in a script.** So it is.'
+                                      '\n\n**In front of you**'))(root))),
     ]),
-    # routed_green's tree with the loader's routing paragraph deleted: its entry-point rules still say the file is what
+    # routed_green's tree with the routing paragraph deleted: its entry-point rules still say the file is what
     # the specs-git skill's fallback reads, which is false where nothing routes the entry point.
     ('routed_fallback_unrouted', 'an entry-point rules fallback sentence for an entry point no paragraph routes fails', [
         Step(['check-citations'], 1, [ER + ': says "The file for `gamma check-it` is what the `specs-git` skill\'s '
-                                           'fallback reads.", but no paragraph of the loader routes `gamma check-it` to '
+                                           'fallback reads.", but no paragraph routes `gamma check-it` to '
                                            'that skill -- a request of it reads its file'], errors=1,
              absent=['routed entry point(s)']),
     ]),
@@ -3196,21 +3355,21 @@ CASES = [
     # points of `gamma` run in a script.**" with each request, and the entry-point rules saying each file is what the
     # specs-git skill's fallback reads and that a request naming any of the three reads no entry point's file; then,
     # on a copy, the count word one short of what it routes.
-    ('routed_three_green', 'a loader paragraph routing three declared entry points to the specs-git skill passes', [
+    ('routed_three_green', 'a paragraph of the rules routing three declared entry points to the specs-git skill passes', [
         Step(['check-citations'], 0, ['routed entry point(s): gamma check-it, gamma make-it, gamma look-it',
                                       'entry-point file gamma make-it: 1 request section(s), 1 citation(s) checked',
                                       'entry-point file gamma look-it: 1 request section(s), 1 citation(s) checked',
                                       'check-citations: PASS'], errors=0),
         Step(['check-citations'], 1, [RPARA + ' opens "Two entry points" and routes 3'], errors=1, on_copy=True,
-             pre=_rewrite(SK, ('**Three entry points of `gamma` run in a script.**',
+             pre=_rewrite(ER, ('**Three entry points of `gamma` run in a script.**',
                                '**Two entry points of `gamma` run in a script.**'))),
     ]),
     # routed_three_green's tree, red beside it: its entry-point rules still saying, as phase-handoff's did of
-    # handoff-to-main before the loader routed it, that a request naming `make-it` reads its file and executes the
+    # handoff-to-main before it was routed, that a request naming `make-it` reads its file and executes the
     # entry point from it -- false beside the paragraph that routes it, whose request runs the skill (ROUTED_READS).
     ('routed_three_reads_file', "an entry-point rule saying a routed entry point's request reads its file fails", [
         Step(['check-citations'], 1, [ER + ': says a request whose second argument names `make-it` reads its file, but '
-                                           'the loader routes `gamma make-it` to the specs-git skill -- a routed request '
+                                           'a paragraph routes `gamma make-it` to the specs-git skill -- a routed request '
                                            'reads no file'], errors=1),
     ]),
     # The held list, red beside entry_minimal's green: entry_minimal's tree, its entry-point rules naming
@@ -3459,6 +3618,11 @@ CASES = [
         Step(['check-branch-check'], 0, ['branch-check: 3 command(s) resolve a folder, 3 run branch-check, '
                                          '2 producer(s) pass a prefix',
                                          'check-branch-check: PASS -- 3 command(s) run branch-check'], errors=0),
+        # one of them by a call of the specs-git skill
+        Step(['check-branch-check'], 0, ['check-branch-check: PASS -- 3 command(s) run branch-check'], errors=0, on_copy=True,
+             pre=_variant('plugins/dev-workflows/commands/make.md', 'branch_check_ok',
+                          ('`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`',
+                           DIRECT_CALL + 'for `phase-handoff branch-check`'))),
     ]),
     ('branch_check_missing', 'a command naming resolve-address that never requests branch-check fails', [
         Step(['check-branch-check'], 1, ['plugins/dev-workflows/commands/look.md: names resolve-address but never '

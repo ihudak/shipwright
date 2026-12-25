@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.168.0] — 2026-12-25
+
+**A run takes in much less of the plugins' own instruction text.** The rules are the same; most of them now come into the conversation once, where the same text came up to seven times before. Nothing breaks beside an older plugin of the family. The new calls were run with the small model, on this version and on 1.162.0, before and after `/compact`; no whole command was run.
+
+### Changed
+
+- **The instructions for a run's start, checks, handoff and end come once.** They are 47,000 characters long, and Claude Code sent them again at nearly every step, because each step called for them with a different word. Now every call is the same, so a later one brings a single line. Where a compaction has cut the text, Claude Code sends it again.
+- **The text that finds a shared reference is 3,500 characters long instead of 9,500.** It comes with every request, and a run makes dozens. What only some requests need is in a file that a run reads once, and again after a compaction.
+- Worked out from the texts, for these instructions alone: `/design` goes from about 680,000 characters to 220,000, `/specify` from 690,000 to 380,000 and `/implement` from 500,000 to 170,000, with the other plugins as they are. The commands of the other plugins save more once they call the same way.
+
 ## [1.167.0] — 2026-12-25
 
 **A document in a folder whose name holds letters such as `ö` can be handed off.** Update the plugin, then restart Claude Code. It stands alone: nothing breaks beside an older plugin of the family. Not run live; the whole way was run by the scripts: the handoff, a second one, another clone, the merge and the next phase's gate.
