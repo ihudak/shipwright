@@ -32,7 +32,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/address.py" resolve --specs "${SPECS_PATH
 The answer is one JSON object. Act on it in this order:
 
 1. **Print each entry of `print`**, verbatim, once a run; a step that only tells whether a token is an address prints none.
-2. **Where `stop` is not null, print it whole and stop as your command stops, whatever `status` says.** It is the message your text calls §3's `SPECS_PATH_INSIDE_TREE` or `ADDRESS_FOLDER_NAME`, the `ambiguous` stop, or §1's stop on a whole name; it takes the place of any other. On `misrooted` the run carries `specs_git: misrooted` and writes nothing under `$SPECS_PATH`. Two texts go before this: one that names the stops it takes from a call takes those alone, and one saying that a resolution never stops its run prints none and takes every status but `found` as no match.
+2. **Where `stop` is not null, print it whole and stop as your command stops, whatever `status` says.** It is the message your text calls §3's `SPECS_PATH_INSIDE_TREE` or `ADDRESS_FOLDER_NAME`, the `ambiguous` stop, or §1's stop on a whole name; it takes the place of any other. On `misrooted` the run carries `specs_git: misrooted` and writes nothing under `$SPECS_PATH`. Two texts go before this: one that makes the call for certain stops *alone* takes no other, and one saying that a resolution never stops its run prints none and takes every status but `found` as no match.
 3. Otherwise go by `status`:
 
 | `status` | Do |
