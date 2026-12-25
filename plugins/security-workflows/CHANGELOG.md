@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.6] — 2026-12-25
+
+**A security release: update all five plugins of the family on every machine**, then restart Claude Code. `workflows-core` 1.154.0 says in its changelog what the release is about and how to look for links in a repository. None of it has been run live.
+
+### Security
+
+- **SECURITY: `/scan --import` copies the patches of a report and nothing else.** Where the report's `patches` folder, or a file in it, was a symbolic link, the run copied what it pointed to into your specs repository, and committed and pushed it with no question. **Exposed:** whoever imported a report somebody else had made, and had patches built for its findings, in every release since 0.1.0 (17 October 2026). **What to do now:** look through `security/*/scans/*/patches/` in your specs repository for anything that is no patch and no note on one. Treat what you find as disclosed: change the key or the password, and take the file out of the history. The report's *Patches* line now names each file that was not copied.
+- `/scan` writes no unit note through a link, and says so in its report (since 0.13.0). The register holds the scan whole.
+
 ## [0.15.5] — 2026-12-24
 
 No command changes (`workflows-core` 1.152.0). The pages say where `/workflows-core:after-merge` fits: once an Epic's pull request has merged, it brings the code checkout back to its default branch and says where no scan ran on the merged work.

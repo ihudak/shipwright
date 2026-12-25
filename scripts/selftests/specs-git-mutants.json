@@ -6832,6 +6832,46 @@
     "fails": "leak_push_helper:"
   },
   {
+    "id": "paths_up",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.lower().split(\"/\"))",
+    "new": "    return \"\\0\" not in path and not {\"\", \".\", \".git\"}.intersection(path.lower().split(\"/\"))",
+    "fails": "m_paths_out: a name with slashes"
+  },
+  {
+    "id": "paths_dotgit",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.lower().split(\"/\"))",
+    "new": "    return \"\\0\" not in path and not {\"\", \".\", \"..\"}.intersection(path.lower().split(\"/\"))",
+    "fails": "m_paths_out: a folder named .git"
+  },
+  {
+    "id": "paths_dotgit_case",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.lower().split(\"/\"))",
+    "new": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.split(\"/\"))",
+    "fails": "m_paths_wall: a/.GIT/mine"
+  },
+  {
+    "id": "paths_classify",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            and ordinary(path[:-1] if path.endswith(\"/\") else path))",
+    "new": "            and True)",
+    "fails": "m_paths_left:"
+  },
+  {
+    "id": "paths_wall",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        raise NotRun(\"%s: no path inside the repository, so nothing is written or removed there\" % path)",
+    "new": "        pass",
+    "fails": "m_paths_wall: ../mine"
+  },
+  {
     "id": "leak_there_repeats",
     "group": "leak",
     "file": "plugins/workflows-core/scripts/session-branch.py",

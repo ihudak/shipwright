@@ -247,8 +247,14 @@ Anything else in that difference — an edit by hand, another session's write, w
    command took on its own would be a file nobody submitted as the customer's answer. **A quoted path
    is one token**, here and in `--sent`: read it with its quotes dropped and a leading `~/` as the home
    directory, and carry its absolute form from here on. Every command
-   that names either quotes it as *Names and words the customer chose* (above) says. Given and not a
-   readable file → stop:
+   that names either quotes it as *Names and words the customer chose* (above) says. **Given and a symbolic link, or reached through one below `$SPECS_PATH` → stop**, before
+   anything reads it: `python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' '<top>' '<review-file>'` exits other than 0
+   (`workflows-core:read-only-repos` §10's path test, which this run need not load that reference for),
+   `<top>` being `$SPECS_PATH` where the file lies below it, and the file's own folder anywhere else.
+   A link the customer put in the review's place names a file of yours, and the copy this run commits
+   goes where they can read it:
+   `BRD_RECONCILE_REVIEW_NOT_A_FILE: <the review's path> is a symbolic link, or is reached through one, so what stands there is not what the customer wrote but a file on this machine — nothing was read or copied. Ask the customer to send the review itself, as a file, and re-run with '@<path to it>'. Where you made the link yourself, re-run '/product-workflows:brd-reconcile <KEY>' with '@<path of the file it points to>'.`
+   Given and not a readable file (`test -f` and `test -r`) → stop:
    `BRD_RECONCILE_NEEDS_REVIEW: /brd-reconcile needs the returned review — re-run '/product-workflows:brd-reconcile <KEY> @<review-file>' with the path the customer's file actually sits at, in quotes where it holds a space, or, where the customer committed it beside the bundle, merge their pull request and re-run '/product-workflows:brd-reconcile <KEY>'.`
    **`--sent` needs `@<review-file>`**: a package this plugin did not build came with no note telling
    the customer where to commit a review, so step 6a has nothing to find. `--sent` without it → stop:
@@ -264,7 +270,11 @@ Anything else in that difference — an edit by hand, another session's write, w
    review that answers a package this plugin did not build: one authored by hand before the route
    existed, or sent out of band. Each path may be a file or a directory and, like the review, may
    sit anywhere. Every path must resolve to something readable, or stop before the flag is allowed
-   to replace anything:
+   to replace anything. **A path that is a symbolic link, or a folder that holds one at any depth,
+   stops the run too**, since a copy would take the file or folder the link points to, which nobody
+   sent the customer; so does anything there that is neither a file nor a folder, a named pipe say, on which a copy waits for ever. `python3 -I -X utf8 -c 'import os, stat, sys; o = os.path; p = o.abspath(sys.argv[1]); a = [p] + sorted(o.join(d, n) for d, s, f in os.walk(p) for n in s + f); l = [q for q in a if stat.S_IFMT(os.lstat(q).st_mode) not in (stat.S_IFREG, stat.S_IFDIR)]; print(*map(repr, l), sep="\n") if l else None; sys.exit(3 if l else 0)' '<the --sent path>'` prints each one, a character that could deceive a reader escaped, and exits 3 where there is any:
+   `BRD_RECONCILE_SENT_HOLDS_LINK: --sent <path> holds <n> symbolic link(s), or thing(s) that are neither a file nor a folder: <the first five, as printed>[, …] — nothing was copied. Put the file or folder a link points to in its place, where that is what the customer was sent, or take it out, then re-run.`
+   A path that is not readable, on which that search exits 1 where nothing stands there:
    `BRD_RECONCILE_SENT_NOT_READABLE: --sent <path> is not a readable file or directory — re-run '/product-workflows:brd-reconcile <KEY> @<review-file> --sent <path>' with the path the sent material actually sits at.`
    The flag replaces step 6's package gate and **nothing else**: every other input step 8 reads is
    still read, wherever it is on file. It admits a hand-authored **package** —
@@ -545,6 +555,9 @@ Anything else in that difference — an edit by hand, another session's write, w
      holds, and shows up here only once merged. Where a branch was left out for its name,
      `BRD_RECONCILE_REVIEW_NOT_MERGED` and this stop each say so after the message, never naming it: `<n> branch(es) of origin whose name is outside
      the safe class were not searched.`
+
+   **A file found on `<default-ref>` that is a symbolic link is no review**: where
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" ls-tree <default-ref> -- "./<path>" 2>/dev/null` prints a line opening `120000`, stop with step 2's `BRD_RECONCILE_REVIEW_NOT_A_FILE`, adding: `Or ask them to commit it as a file in the link's place, by another pull request.`
 
    Wherever a file was found on `<default-ref>`, take step 6b's list for each before asking, and
    print it with that file.
@@ -1111,9 +1124,9 @@ path nobody else can reproduce; the copy is the record.
    filename the customer was asked to send, which was chosen to be legible in a mail client and is
    not how this folder addresses anything.
 
-   Resolve it as follows, and **never overwrite a differing file**:
+   Resolve it as follows, and **never overwrite a differing file**, a symbolic link at the name (`test -L`) counting as one, whatever it points to:
 
-   - **Nothing at the base name** → use the base name.
+   - **Nothing at the base name** (`test -e` and `test -L` both fail) → use the base name.
    - **The base name exists and is byte-identical to the source** → this is a resumed run. Use it,
      and say so.
    - **The base name exists and differs** → this is a **second review carrying the same date**, and
@@ -1145,6 +1158,16 @@ path nobody else can reproduce; the copy is the record.
    `BRD_RECONCILE_REVIEW_EXISTS: <BRD-dir>/customer-review-<YYYYMMDD>.md already exists and differs from the file supplied, and no disambiguating suffix was given — a returned review is never overwritten. Re-run and supply a suffix, or reconcile the review already on file.`
 3. **Copy the source to the resolved canonical name**, byte for byte. Everything below reads that
    copy, cites that copy, and names that copy — including the suffix, where one was taken.
+   **The copy follows no symbolic link, at either end.** It is this one Bash call, `<top>` as Phase 0 step 2 takes it:
+
+   ```bash
+   p='import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)'
+   python3 -I -X utf8 -c "$p" '<top>' '<source>' || exit 3
+   python3 -I -X utf8 -c "$p" "$SPECS_PATH" '<target>' || exit 4
+   command mkdir -p -- '<the target's folder>' && ( set -C; command cat -- '<source>' > '<target>' )
+   ```
+
+   On exit 3 or 4 it prints `stopped at '<name>'` and has written nothing. Exit 3, the source: stop with `BRD_RECONCILE_REVIEW_NOT_A_FILE`. Exit 4, the target: stop with `BRD_RECONCILE_WRITE_LINK: <name>, below SPECS_PATH, is a symbolic link, and git keeps a link and never what it points to, so nothing was copied through it. Put the folder itself there, then re-run '/product-workflows:brd-reconcile <KEY> <as this run was given it>'.` For a review step 6a found, whose bytes are those on `<default-ref>`, its `show` takes the place of the `cat`, and the first test is left out. Any other exit but 0 is a copy that failed: remove the target it left where none stood there before, and stop, naming the error.
 
    **Where the source is the customer's committed review, the copy is a move** — the file Phase 0
    step 6a found, or an `@<review-file>` naming a file committed in this BRD folder or in one of its
@@ -1187,7 +1210,12 @@ path nobody else can reproduce; the copy is the record.
    <BRD-dir>/customer-sent-<YYYYMMDD>/
    ```
 
-   preserving each path's own basename, and recursively for a directory. The folder is named
+   preserving each path's own basename, and recursively for a directory: the folder's files are listed
+   without following a link — **and a `.git`, in any case, is passed over with all it holds**, since git would take
+   the copy for a repository of its own; the report names it — after Phase 0 step 2's search is made again and finds nothing
+   (`BRD_RECONCILE_SENT_HOLDS_LINK` otherwise), and each file is copied by itself with step 3's call,
+   its `<top>` the `--sent` path, with no `/` at its end, where that is a folder and the file's own folder where it is a file,
+   its exit 3 ending the run with that same message. The folder is named
    `customer-sent-` and not `bundle-` deliberately: a `bundle-<YYYYMMDD>/` is what
    `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` builds under its own rules, and a later
    `/brd-package` run reading this folder must not mistake hand-authored material for one of its
@@ -3030,7 +3058,9 @@ of a document it has quietly replaced, and nobody can tell which sentences moved
 `[CD#n]`, corrections or sweep dispositions have overturned, and any earlier
 `reconciliation-<YYYYMMDD>.md` a later pass has superseded.
 
-**Record each banner on this run's open pass before it lands.** Write the bannered file whole — the banner placed as this phase places it, nothing else of the file changed — to a scratch file, `command mktemp -t brd-reconcile-banner-XXXXXX`, then append to the pass *Freeze the customer decisions* opened `- **Banner:** <file> — <before> → <after>`: `<file>` the file's name in this folder; `<before>` what `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<path>" 2>/dev/null` prints for the file now; and `<after>` what `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object --path="<path>" -- "<scratch file>" 2>/dev/null` prints, each path written bare, since a `./` hides it from a `.gitattributes` pattern anchored above `$SPECS_PATH`, the scratch file hashed as git would store it at that path; `<path>` the file's path relative to `$SPECS_PATH`. Only then copy the scratch file over the file, `cp -- "<scratch file>" "$SPECS_PATH/<path>"`, and remove the scratch file. The line is written before its write, as the `- **Effects:**` line is, because `<after>` can be known before the write and a line written first leaves no banner without one: a run cut off between the line and the copy leaves the file at `<before>`, a banner not made, which the next run writes as its own; one cut off after the copy leaves a banner its line records. **Where git does not make one of the two reads** — it exits 125 for a file a filter driver such as git-lfs's covers, whose stored form no read here can give — the banner is written and no line is, as in a pass opened before 3.96.0, and the final report names the file, since a re-run cannot tell that banner from any other change to it. Each line is written once and never edited, so a re-run tells the banner a stopped run wrote from any other change to that file (*The passes a re-run adopts*); a banner reported as already made, below, takes no line.
+**A file that is a symbolic link takes no banner and no line.** Where `python3 -I -X utf8 -c 'import os, sys; o = os.path; t = o.realpath(sys.argv[1]); c = [""] + [x for x in o.join(os.getcwd(), sys.argv[2]).split("/") if x not in ("", ".")]; k = next((i for i in range(1, len(c)) if o.realpath("/".join(c[:i]) or "/") == t), len(c)); l = [x for x in ("/".join(c[k:i + 1]) for i in range(k, len(c))) if o.islink(o.join(t, x))] + [".."] * (o.relpath(o.join(t, *c[k:]), t).split("/")[0] in (".", "..")); sys.exit("stopped at %r" % l[0] if l else 0)' "$SPECS_PATH" "$SPECS_PATH/<path>"` exits other than 0, the file, or a folder above it, is one: a banner would land in whatever it points to. Name it under *what still needs a human*: `<the name it printed> is a symbolic link — put the file itself there, and the banner on it by hand.`
+
+**Record each banner on this run's open pass before it lands.** Write the bannered file whole — the banner placed as this phase places it, nothing else of the file changed — to a scratch file, `command mktemp -t brd-reconcile-banner-XXXXXX`, then append to the pass *Freeze the customer decisions* opened `- **Banner:** <file> — <before> → <after>`: `<file>` the file's name in this folder; `<before>` what `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object -- "<path>" 2>/dev/null` prints for the file now; and `<after>` what `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C "$SPECS_PATH" hash-object --path="<path>" -- "<scratch file>" 2>/dev/null` prints, each path written bare, since a `./` hides it from a `.gitattributes` pattern anchored above `$SPECS_PATH`, the scratch file hashed as git would store it at that path; `<path>` the file's path relative to `$SPECS_PATH`. Only then copy the scratch file over the file, `[ ! -L "$SPECS_PATH/<path>" ] && cp -- "<scratch file>" "$SPECS_PATH/<path>"`, and remove the scratch file. The line is written before its write, as the `- **Effects:**` line is, because `<after>` can be known before the write and a line written first leaves no banner without one: a run cut off between the line and the copy leaves the file at `<before>`, a banner not made, which the next run writes as its own; one cut off after the copy leaves a banner its line records. **Where git does not make one of the two reads** — it exits 125 for a file a filter driver such as git-lfs's covers, whose stored form no read here can give — the banner is written and no line is, as in a pass opened before 3.96.0, and the final report names the file, since a re-run cannot tell that banner from any other change to it. Each line is written once and never edited, so a re-run tells the banner a stopped run wrote from any other change to that file (*The passes a re-run adopts*); a banner reported as already made, below, takes no line.
 
 **A banner a pass this run adopts already wrote** is reported as already made and never written twice, as *Confirm every candidate* says of every write an adopted pass made, and it stands as written, since a banner is never edited — on a pass carrying a `- **Banner:**` line for the file, the banner counts as made only where the chain test reaches that line — the file hashes to its `<after>`, or a later line of the chain begins at that `<after>`. Where the file still hashes to the line's `<before>`, the banner was never made (the cut-off case above), and this run writes its own; where it hashes to neither, the file holds a change no line records, and its banner is neither reported as made nor written again: the file is named under *what still needs a human*, with the line, for a person to settle. **What *Handoff* declares** is a dated artifact whose `- **Banner:**` lines — those of the passes this run adopts, then this run's own — chain from HEAD's copy to the working copy, by the test *The passes a re-run adopts* gives a prompt: every banner in it is then one those passes or this run wrote, over HEAD's copy, and nothing else of it differs. Where a pass this run adopts bannered the file and carries no line for it — a pass opened before 3.96.0 — *Handoff* declares it as 3.95.0 did: only where that one banner is all that differs and is byte for byte the banner this run would write for the same changes. Any other bannered file, save one a finished pass that never landed bannered, which *Handoff* declares whole, is named under *what still needs a human*, with the banner, for a person to land.
 

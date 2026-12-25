@@ -1201,9 +1201,20 @@ def nul_list(r):
     return [x for x in r.stdout.decode("utf-8", "surrogateescape").split("\0") if x]
 
 
+def ordinary(path):
+    """Whether every part of <path> is an ordinary name: none is empty, "." or "..", so it is no absolute path either, none
+    is ".git" in any case of its letters, and there is no NUL. git checks out no other path, but a commit can hold one, and
+    ls-tree and diff print it as it stands. So a path out of a commit is asked this ahead of every join to a folder in which
+    something is written or removed; one that is not ordinary is left out, as if the commit did not have it."""
+    return "\0" not in path and not {"", ".", "..", ".git"}.intersection(path.lower().split("/"))
+
+
 def classify(path):
-    """specs-repo-git §2.1: a session-file shape, and under none of the reserved subdirectories."""
-    return any(p.search(path) for p in _ARTIFACT_RE) and not _EXCLUDED_RE.search(path)
+    """specs-repo-git §2.1: a session-file shape, and under none of the reserved subdirectories. The shapes tell how a path
+    begins and ends, so one that leaves the repository on the way is none (ordinary). A slash at its end is git status's mark
+    for a repository of its own."""
+    return (any(p.search(path) for p in _ARTIFACT_RE) and not _EXCLUDED_RE.search(path)
+            and ordinary(path[:-1] if path.endswith("/") else path))
 
 
 def transient(path):
@@ -2124,9 +2135,12 @@ def _parent_fd(root, path, create):
     following a symbolic link, so a working-tree file this script writes -- a session file, or a path
     the replay's undo puts back -- is never written, removed or linked through a folder that is a link
     (one an operator made, or one a tip put at that folder's path, which a checkout writes), and
-    nothing outside the repository is touched. A folder missing on the way is
+    nothing outside the repository is touched. So a <path> that is not ordinary raises NotRun: "..", which is no
+    link, would go up. A folder missing on the way is
     made where <create>; else None. A folder that is a link, or is no folder, raises NotRun. The caller
     closes the descriptor. Where os.open takes no dir_fd, each segment is tested with lstat instead."""
+    if not ordinary(path):
+        raise NotRun("%s: no path inside the repository, so nothing is written or removed there" % path)
     segs = path.split("/")[:-1]
     if os.open not in os.supports_dir_fd or not _NOLINK:
         here = root
@@ -2888,7 +2902,7 @@ def _fill(root, tree, prefix, dest):
         _mode, kind, sha = meta.split()
         if kind != "blob":
             continue
-        if ".." in path.split("/"):
+        if not ordinary(path):
             raise NotRun("%s holds a path outside its tree: %s" % (tree, path))
         blobs.append((path, sha))
     if not blobs:
@@ -4306,6 +4320,16 @@ def selftest():
             ("specifications/PRD-A-1-x/Doc screenshots/release-notes.md", False),
             ("specifications/PRD-A-1-x/prd.md", False),
             ("README.md", False),
+            ("dev-workflows-cost/nested/", True),  # as git status names a repository of its own
+            ("dev-workflows-cost/../../x", False),
+            ("specifications/../../x/dev-workflows/y.md", False),
+            ("specifications/PRD-A-1-x/./dev-workflows/y.md", False),
+            ("security/a//register.json", False),
+            ("security/a/runs//", False),
+            ("dev-workflows-cost/.git/config", False),
+            ("dev-workflows-cost/.Git", False),
+            ("dev-workflows-cost/.gitignore", True),
+            ("dev-workflows-cost/..x/...", True),
         ]
         for path, want in CLASSIFIED:
             check(classify(path) == want, "classify(%r) should be %s" % (path, want))
@@ -4610,6 +4634,17 @@ def selftest():
             "security/acme/register.md": "register",
             "security/acme/runs/0001-x.json": None,
             "security/acme/scans/20261016T091200Z-eb694d0/implementation.md": None,
+            "dev-workflows-cost/nested/": "block",
+            "dev-workflows-cost/.gitignore": "block",
+            "dev-workflows-cost/..x/...": "block",
+            # no session file, though its beginning or its end is one's
+            "dev-workflows-cost/../../x": None,
+            "specifications/../../x/dev-workflows/y.md": None,
+            "specifications/PRD-A-1-x/./dev-workflows/y.md": None,
+            "security/a//register.json": None,
+            "security/a/runs//": None,
+            "dev-workflows-cost/.git/config": None,
+            "dev-workflows-cost/.Git": None,
         }
         missing = [p for p, _ in CLASSIFIED if p not in want_class]
         check(not missing, "merge_class is checked for every path the classifier table holds (%r)" % missing)

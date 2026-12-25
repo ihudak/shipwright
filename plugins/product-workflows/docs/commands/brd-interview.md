@@ -862,6 +862,7 @@ A run that stops — on a refusal under *What it needs*, a gate above, a `Cancel
   BRD's own walk sent to `deferred-to: <itself>` onto a sibling that will build it — writing
   `covered-by` on this BRD's row for it. Being interviewed disqualifies a re-cut's *receiver* and
   never its *donor*, so a BRD that has reached this command is an ordinary donor.
+- **It writes through no symbolic link.** Where a file the sitting is written into, or a folder above it in the specs repository, is a link, the run stops with `BRD_INTERVIEW_WRITE_LINK`, naming it, and writes nothing there: git keeps a link and never what it points to, and one somebody committed can point anywhere on your machine. Put the file or the folder itself there and run the command again: every answer you gave is kept in the run folder and taken up.
 
 ## Example
 

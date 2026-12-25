@@ -2491,12 +2491,15 @@ def case_a_stamp_that_is_cut_off_leaves_the_proposal_as_it_was(tmp):
             left("a folder nobody may write")
     finally:
         os.chmod(folder, 0o755)
+    assert stamp(prop, rec) == {"written": True} and _read(prop).startswith(body) and parse(_read(prop), False)["status"] == "ok"
+    assert os.stat(prop).st_mode & 0o777 == 0o640 and sorted(os.listdir(folder)) == names, oct(os.stat(prop).st_mode)
+    _put(prop, body)
     held = os.path.join(tmp, "held.md")
     os.rename(prop, held)
     os.symlink(held, prop)
-    assert stamp(prop, rec) == {"written": True} and os.path.islink(prop), "the link was replaced, and not what it points at"
-    assert _read(held).startswith(body) and parse(_read(held), False)["status"] == "ok"
-    assert os.stat(held).st_mode & 0o777 == 0o640 and sorted(os.listdir(folder)) == names, oct(os.stat(held).st_mode)
+    _refused(lambda: stamp(prop, rec), prop, "symbolic link")
+    left("a link, whose file is whoever's committed it chose")
+    assert os.path.islink(prop) and "held.md" in os.listdir(tmp), "the link was replaced"
 
 
 # the umbrellas of the two worked examples, their tables as the examples print them, and the grades of their own packages
@@ -4461,9 +4464,12 @@ _replace = os.replace
 
 
 def _write_whole(path, was, text):
-    """Writes the text to a temporary file beside the file the path leads to, a link's target, and puts that in its place, so what
-    cuts the write off leaves the old file or the new one, never a part. Where the file no longer holds `was`, the text this one was
-    made from, somebody has edited it since: nothing is written."""
+    """Writes the text to a temporary file beside the file, and puts that in its place, so what cuts the write off leaves the
+    old file or the new one, never a part. Where the file no longer holds `was`, the text this one was made from, somebody has
+    edited it since: nothing is written. Nor is anything where the path is a symbolic link, whose file whoever committed the link
+    chose."""
+    if os.path.islink(path):
+        raise Unrunnable("%s is a symbolic link, so nothing is written through it: put the file itself in its place" % path)
     target, tmp = os.path.realpath(path), None
     try:
         if not os.access(target, os.W_OK):  # a file in a folder one may write is replaced all the same

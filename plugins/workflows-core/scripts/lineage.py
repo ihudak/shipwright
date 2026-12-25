@@ -681,6 +681,8 @@ def _read(doc):
 
 
 def _write(doc, text):
+    if os.path.islink(doc):  # the write would land in the file it points to, which whoever committed it chose
+        raise LineageError(f"{doc} is a symbolic link, so nothing is written through it: put the file itself in its place")
     with open(doc, "w", encoding="utf-8", newline="") as fh:
         fh.write(text)
 
@@ -2416,6 +2418,33 @@ def test_capture_disk_symlink_is_its_link():
         r.commit()
         res = check(r.root, "main", [r.spec])
         _check("symlink: nothing stale", res["stale"] == [], json.dumps(res["stale"]))
+    _with_repo(body)
+
+
+def test_a_linked_document_is_not_written_through():
+    """stamp, accept and keep-inputs refuse a document that is a symbolic link, one that leads nowhere included: whoever
+    committed the link chose the file such a write would land in (read-only-repos section 10)."""
+    def body(r):
+        r.write(r.prd, PRD)
+        r.commit()
+        captured = capture(r.root, "main", [r.prd], [])
+        checked = {"missing": [{"doc": r.prd, "blob": captured[0]["blob"]}]}
+        for name, held in (("spec", SPEC), ("implementation.md", "# x\n\n## 2026-01-01 — /implement\n- repo: a\n"), ("nowhere", None)):
+            far, doc = os.path.join(r.root, "far-" + name), os.path.join(r.root, r.dir, name)
+            if held is not None:
+                with open(far, "w", encoding="utf-8") as fh:
+                    fh.write(held)
+            os.symlink(far, doc)
+            for what, call in (("stamp", lambda: stamp(r.root, "main", doc, captured)), ("accept", lambda: accept(doc, checked)), ("keep", lambda: keep(doc, captured))):
+                try:
+                    call()
+                except (LineageError, OSError) as exc:
+                    said = str(exc)
+                else:
+                    said = "written"
+                _check(f"{name}: {what} says the document is a link", held is None or "is a symbolic link" in said, said)
+                _check(f"{name}: {what} leaves the file it points to", (_read(far) if os.path.exists(far) else None) == held, said)
+            _check(f"{name}: the link stands", os.path.islink(doc), doc)
     _with_repo(body)
 
 

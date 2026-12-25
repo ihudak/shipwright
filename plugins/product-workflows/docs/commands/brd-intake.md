@@ -170,7 +170,8 @@ name the run creates:
   leading `-` is copied and committed as it stands and runs nothing; and it follows no symbolic
   link, so a linked file that is one — pointing at a key file outside the folder, say — or that the
   link reaches through a folder that is one, is captured nowhere, and the link log names it
-  unreadable. A re-run
+  unreadable. Nor is a linked file named `.git` or lying in a folder of that name, which would make `brd/source/` a repository
+  whose settings git obeys; the final report names it and says why. A re-run
   over a revised source replaces the copy of each file whose bytes changed, git keeping the earlier
   one, and leaves an unchanged file untouched; a document revised under a new filename is copied at
   that name beside the earlier copy, which stays, and is read as a revision of it rather than as a
@@ -403,6 +404,8 @@ A session can end in the middle of the defect walk — you stop between two sitt
 - **What the run already wrote.** Once Phase 3 has written the inventory, a resumed run does not read the source again — it would take its own inventory for an earlier intake's — and goes on from what it recorded then; where the earlier session stopped before that write, the run goes through Phases 1 to 3 again, re-using every copy and transcription already there. If the document you give on the resume is not the one the run read — a corrected conversion, or a revised version — it asks whether to go on with the copy it has or to stop (`BRD_INTAKE_SOURCE_CHANGED`); run the command again then and choose *Start over*, and the new one is read. It does not look for a change in the files the document links, and a `--docs` or `--no-docs` given on such a resume changes nothing. Where the record of what the run read is lost, it stops with `BRD_INTAKE_RUN_RECORD_LOST`, and *Start over* is the way on there too. Once the walk has written the defect log, a resumed run does not walk again. Your handoff choice is recorded too, and the handoff — and, on a run that finishes, the session maintenance, the feedback, the cost entry and the resume pointer — are each recorded once made, so a resumed run never branches, pushes, opens a pull request or writes a cost entry twice. A stop's own cost entry is not recorded as made, so the session that finishes the run measures its own spend.
 
 Another session that resumes the run, or starts it over, takes it over: the first one stops at its next step with `BRD_INTAKE_RUN_TAKEN_OVER` and writes nothing more — no cost entry, no terminal commit and no final report. A run that finishes removes its folder; one that stops keeps it.
+
+**It writes through no symbolic link.** Where `brd/`, `brd/brd-inventory.md` or `brd/brd-defect-log.md` is a link, the run stops with `BRD_INTAKE_WRITE_LINK`, naming it, and writes nothing there: git keeps a link and never what it points to, and one somebody committed can point anywhere on your machine. Put the file or the folder itself there and run the command again: the test comes before the first question, so no answer is lost.
 
 ## Example
 
