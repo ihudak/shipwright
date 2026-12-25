@@ -216,8 +216,8 @@ An Epic's `## Covers` names the requirements it is there to satisfy, and its spe
 each: `spec-reviewer` reports one it leaves out. `/specify` and `/update-spec` hand it the list on every
 review of an Epic's specification, on either route; a PRD-level specification has no Epic and no list.
 
-**The list has one entry for each requirement, its id and its text** as the run read it: `prd.md`'s, and
-for a `[Uxx]` or `[Uxx/ACxx]` the PRD-level specification's.
+**The list has one entry for each requirement, its id and its text** as the run read it: `prd.md`'s, or,
+for an id of the PRD-level specification, that document's.
 
 - A story named beside none of its criteria brings each live criterion under it, the story and they one
   entry; one named beside some of them is carried by those.
