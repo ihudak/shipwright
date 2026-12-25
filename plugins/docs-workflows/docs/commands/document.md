@@ -206,7 +206,11 @@ Keyed mode also runs a Phase 5.8 **discrepancy analysis** whenever the PRD narra
 
 ### Typed again before its pull request merged
 
-**A second run writes its pages afresh and opens a pull request of its own.** It does not go on from the first one's branch. So where an earlier run's pages for the same key are not merged yet — a draft held back until a gap is fixed, say — the plan names that pull request, or the branch where none was opened, and says what becomes of it: close it once the new one is open. The question to push, the new pull request's text and the report say it again. To keep the earlier pages and build on them, cancel at the plan, settle what holds that pull request back, merge it, and run the command again. The run looks at the branches your clone holds, and on GitHub asks `gh` whether each one's pull request is still open; one that was merged or closed is not named.
+**A second run writes its pages afresh and opens a pull request of its own.** It does not go on from the first one's branch. So where pages of an earlier run of yours for the same key are not merged yet — a draft held back until a gap is fixed, say — the plan names that pull request, or the branch where none was opened. Once the new pages are committed, the run compares the two: where the new ones cover every page of the old, the question to push, the new pull request's text and the report say to close the earlier one, and otherwise the report names the pages only it has. To keep the earlier pages and build on them, cancel at the plan, settle what holds that pull request back, merge it, and run the command again.
+
+**Somebody else's work is never yours to close.** A branch that names the key and holds a commit under another address than your `user.email` is named in the plan as somebody else's, and so is a branch of your own that is not known to be a run's: the run leaves both alone, and says only that the second to merge meets a conflict where both change one page. A run is known by its commit, whose subject is the title `pr-draft.md` holds, so an earlier run whose draft a later one has replaced counts as other work of yours.
+
+The run looks at the branches your clone holds, and on GitHub asks `gh` whether each one's pull request is still open; one that was merged or closed is not named. On any other host, or without `gh`, it says that this was not looked up.
 
 ### A draft pull request
 
