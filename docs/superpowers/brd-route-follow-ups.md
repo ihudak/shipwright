@@ -349,7 +349,7 @@ register created to fix it contained the same unrecorded claim.
 
 ## E-8 — a `needs-a-human` item has no mechanical carry-forward into the next interview round
 
-**2026-11-05 — the rest is closed (to-fix D31 (2)–(4), product-workflows 3.77.0).** A slice's flag readers now take every reconciliation record, not only the newest, of every slice under its parent and of every slice its `brd-link.md` `depends-on:` names, so a flag raised by a prerequisite under another parent — this entry's E-5 case — reaches its interview and its package gate. Part (4), records older than 3.58.0, which write no hit line, is accepted in to-fix.md.
+**2026-11-05 — the rest is closed (to-fix D31 (2)–(4), product-workflows 3.77.0).** A slice's flag readers now take every reconciliation record, not only the newest, of every slice under its parent and of every slice its `brd-link.md` `depends-on:` names, so a flag raised by a prerequisite under another parent — this entry's E-5 case — reaches its interview and its package gate. Part (4), records older than 3.58.0, which write no hit line, is accepted in `docs/superpowers/accepted-limits.md`.
 
 **2026-11-02 — its no-further-round case is closed (to-fix D31 (1), product-workflows 3.67.0).** An unanswered flag now opens a `/brd-interview` round when every round is closed, and `/brd-package` asks before shipping a log that holds one.
 

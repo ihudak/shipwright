@@ -55,7 +55,7 @@ A user halt, so `emit-block` does not fire. It ends the run as your command's *E
 ```
 
 - `<COMMAND>` — your command's name in capitals, `_` for each `-`: `DESIGN`, `BRD_PACKAGE`.
-- `<lines>` and `<needs>` — the entries of `stop.lines` and `stop.needs`, verbatim, in order, a blank between two.
+- `<lines>` and `<needs>` — the entries of `stop.lines` and `stop.needs`, verbatim, in order, a blank between two. Keep each line break in an entry, the one at its end too: a command stands on a line of its own there, and a word behind it would be copied with it.
 - ` for <key>` — only on a later pass of a loop that has written another folder's document already: this folder's key.
 - `stops on it` where `ask` was null.
 

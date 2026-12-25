@@ -51,6 +51,23 @@ Nor is `AI_MACHINE_NAME`, which only the [status line](../commands/statusline.md
 
 **When it changes under a resumed conversation.** Each run of `specs-preflight` first prints one line, `Environment: SPECS_PATH=<real path> (origin <url|none|unknown>), REPOS_PATH=<value|unset>`, its `<url>` the specs repository's `origin` with every credential stripped — a token in the URL, or one an `insteadOf` setting injects, is never printed, and the line reads `unknown`, never `none`, where the helper that strips it cannot run — and the conversation carries it wherever it is resumed. Before the run hands its deliverable off, and before each write of its tail — feedback, cost, follow-ups, the resume pointer — the run compares the environment it now stands in with that line, and once more at its terminal commit where the record the run's start made stands — the file that start keeps under `~/.claude/dev-workflows/specs-git/`, which a run whose session id changed before its end does not find — comparing there only `$SPECS_PATH`'s real path and its `origin`, the one check a run that hands nothing off and writes nothing in its tail meets. Where they differ — a conversation resumed in another container, with `claude --resume` or a continuation — it prints `Environment changed: …` once, naming both, and from there commits, hands off and records nothing more in the specs repository, without asking, as it does for a misplaced `$SPECS_PATH`: its bookkeeping stays in the printed output, and what it already wrote stays where it is. Re-run in the container the run started in. A deliverable a command writes before its handoff is not covered — it lands where `$SPECS_PATH` names at that moment — save on `/dev-workflows:design` and `/product-workflows:specify`, the two commands that compare their session file's recorded environment before that write too.
 
+### Two commands at the same time
+
+Do not run two commands in one checkout of your specs repository at the same time, in two sessions say. Each switches branches and commits there, so the branch and the pull request of the second can carry the documents of the first, and the first goes on, now standing on the branch of the second. Give the second session a checkout of its own, a second clone or a `git worktree`, and set `SPECS_PATH` to it before you start Claude Code there:
+
+```bash
+git clone git@example.com:acme/specs.git ~/specs-2
+export SPECS_PATH=~/specs-2
+```
+
+`git@example.com:acme/specs.git` stands for the address you cloned your specs repository from. A second clone is the simpler of the two. A worktree takes less space; in place of the `git clone`, make it on a branch of its own:
+
+```bash
+git -C "$SPECS_PATH" worktree add --no-track -b second-checkout ~/specs-2 origin/main
+```
+
+`main` stands for your default branch. Without such a branch, no document passes its gate and nothing is committed. A run's start there says that the plugin did not create the branch, and goes on; the feedback, cost and follow-ups of a run that hands nothing off are committed on that branch, which is yours to push. While another worktree stands on the default branch, a run cannot switch to it, and says so. A document of the one reaches the other once its pull request is merged.
+
 ### An `origin` that asks for a login
 
 A run calls your specs repository's `origin` at its start, at some of its gates, at a handoff and at its end. Where git or ssh then asks for a login, by a window say, answer it and the run goes on. Where nobody answers, or `origin` refuses the login, the run prints one line that starts `Login: origin`, asks for none again, and goes on by what your clone holds. An ssh connection that stays silent for the 30 or 60 seconds a run waits counts as not answered, since a run cannot see whether a window stands open. What it could not push stays in your clone: a session file for a later run to push, a handoff's branch with the command that pushes it. The next run may ask again, and a command that looks for its folder before its start can ask there too.

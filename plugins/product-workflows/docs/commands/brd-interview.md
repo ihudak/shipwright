@@ -139,10 +139,11 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   built is never put to them again, and one they asked for after all is put to you, not to them (Phase 3, *what the customer left for you to answer*, below). The round record names the defect such a row cites as withheld, `answered`. A deferred row raises a
   question only where no rationale for the deferral was ever recorded.
 
-  **A question about a rejection ends once nothing is left to accept**: the requirement is in scope
-  now, or the customer has asked for it in another place of their review. It is put to nobody again,
+  **A question about a rejection or a deferral ends once nothing is left to accept**: the requirement is in scope
+  now, another slice has taken it, or the customer has asked for it, or agreed to that very thing, in another place of their review: *later* is
+  no agreement that it is never built, and an answer to the question itself goes before any mark elsewhere. It is put to nobody again,
   whichever came first and whether or not they ever answer it; this run closes it, and its round where
-  nothing else holds that open. A requirement defect it carried that is still open is asked on its own
+  nothing else holds that open. Take the requirement out of scope again, and the next run holds the question for the customer again. A requirement defect it carried that is still open is asked on its own
   once the requirement is in scope.
 - **`--budget <N>`** (optional) — the run's question budget, the most questions one sitting puts
   to you (a table counts as one), a whole number from 5 to 50; anything
@@ -250,7 +251,7 @@ an unanswered code-defect flag counts as something to ask, below — opens no ne
 nothing — with any requirement defect that belongs to a closed round 1, and the re-open
 that asks it — removes any torn write an interrupted run left and reports each one, and reaches the handoff with nothing
 to commit where the register is already on file, nothing was torn, no interrupted
-re-disposition of a code defect was completed, no question about a rejection was ended, no file of an interrupted run was left uncommitted, no `unsourced` defect was closed and no requirement you decided to build waited for its row; otherwise it hands off what it wrote — `decisions.md`
+re-disposition of a code defect was completed, no question about a rejection or a deferral was ended or held again, no file of an interrupted run was left uncommitted, no `unsourced` defect was closed and no requirement you decided to build waited for its row; otherwise it hands off what it wrote — `decisions.md`
 as its header line alone where none was on file, any file a torn-write removal or a completed
 re-disposition changed, the register, the round records, the customer's questions and the code-defect log wherever an interrupted run left them uncommitted, the parent's defect log where Phase 10 wrote a resolution into it, and the slice's ledger where Phase 10 set a row, in this run or in one that stopped before its handoff.
 `workflows-core:impl-maintenance` runs in the terminal phase for session lessons-learned — replaced by `defect-reporter` under `--skip-feedback`/`WORKFLOWS_SKIP_FEEDBACK`. Beside it the run dispatches two agents that read no code, each on the Opus tier: `workflows-core:question-planner` once tagging is done, to find the questions that ask the same thing, those no answer would change and those a decision on file already settles; where more questions are open than one sitting holds, before each strategic sitting, to group them under strategic questions, each closing the questions it covers; and again at the opening of each sitting of the detailed walk, to rank the questions left, pick those whose answer it is confident of for the sitting's table, and name any question whose findings cite something other than the BRD showing the code fails what it was itself meant to do; and `workflows-core:answer-applier` after each answer, to find the open questions that answer settles or narrows, and the questions held for the customer it gives a proposed answer or shows were yours to decide. No grounding or review agent is dispatched — every finding this command reads was already independently re-derived by
@@ -268,6 +269,7 @@ re-disposition changed, the register, the round records, the customer's question
 
 ## What it needs
 
+- **A session with a large context window, about 1M tokens.** The run does not fit one of 200K. [Getting started](../getting-started.md#before-you-start) says how to keep a long run in one piece.
 - **`<BRD-KEY>`** — mandatory, unless an `@<path>` address names the folder; absent with no such address, or malformed, stops the run with `BRD_INTERVIEW_NEEDS_KEY`. A
   malformed `--round` value stops with `BRD_INTERVIEW_BAD_ROUND` rather than quietly running a
   different round from the one asked for, and a `--budget` value that is not a whole number from 5
@@ -485,7 +487,8 @@ BRD, and the `PRD-<SLICE-KEY>-<slug>/` slice folder inside it for a slice:
   answer that already narrowed it; its altitude — `product`,
   `architecture` or `implementation` — on its own line labelled `- **Altitude:**`, which the
   `[CD#n]` answering it copies; for a rejected row's question, that row, on its own line labelled
-  `- **Rejected row:**`, which is how a later run finds it; the options the customer is offered,
+  `- **Rejected row:**`, which is how a later run finds it, and for the question whether a deferred requirement may come later,
+  that row, labelled `- **Deferred row:**`; the options the customer is offered,
   where the question offers any, as a plain list in the question itself, which `/brd-reconcile`
   records as the answering decision's options; and — for a question a requirement
   defect raised, or a rejected row's question carrying the defect it cites — the `[DEF#n]` it asks

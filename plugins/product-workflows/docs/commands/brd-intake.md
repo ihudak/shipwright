@@ -79,6 +79,7 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
 
 ## What it needs
 
+- **A session with a large context window, about 1M tokens.** The run does not fit one of 200K. [Getting started](../getting-started.md#before-you-start) says how to keep a long run in one piece.
 - **`<BRD-KEY>`** — mandatory, unless an `@<path>` address names the folder; absent with no such address, or malformed, stops the run with `BRD_INTAKE_NEEDS_KEY`, which
   lists beneath it the keys the specs tree already holds — one line per prefix, its highest top-level
   key and how many top-level and nested keys use it, ten prefixes at most — so the next one is easy to pick; it proposes

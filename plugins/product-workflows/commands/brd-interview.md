@@ -790,7 +790,7 @@ and nothing downstream can tell the difference afterwards.
    is made to another run's entry**: the `- **Requirement defect:**` line — with its
    `- **Defect image:**` line, where the defect sits on a row drawn from an image — that
    *Resolve the round* (*One question per row*) or *Hold every `[C]`*, there with a
-   `- **Rejected row:**` line too, decides to add to a
+   `- **Rejected row:**` or a `- **Deferred row:**` line too, decides to add to a
    held `[C]` entry in `interview/customer-questions.md` and the *Write the
    register and the round record* phase writes, which changes nothing already written in it. **One write lands in the slice's ledger**: *Handoff*'s second step sets the row of each requirement the team decided to build. **One more write lands outside those files and outside this BRD's folder**: *Handoff*'s first step
    writes `resolved-by: <SLICE-KEY>/[CG#n]` into an `open` entry of the parent's
@@ -910,7 +910,7 @@ an outstanding `[C]` stays open until that answer comes back through the package
 contract document (`references/decision-register-format.md` §10), or until its
 question stops applying — the record it put again withdrawn, or every requirement defect it carries
 withdrawn with its requirement while it asks about no other requirement and has no record of its own —
-no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer, or nothing left to accept of the rejection it asks about (`references/decision-register-format.md` §9) — or until, before any package has carried it, a
+no answer frozen against it and no `Re-puts:` line — or every requirement it asks about dropped by the customer, or nothing left to accept of the rejection or the deferral it asks about (`references/decision-register-format.md` §9) — or until, before any package has carried it, a
 delivery-team answer shows it was the delivery team's to decide all along and it is re-tagged `[V]`
 under §3, after which it closes as a `[V]`; and the customer's turnaround is not a reason to declare
 the round finished around them."*
@@ -924,13 +924,19 @@ whether this question still lacks a terminal disposition (*Questions carry no mi
 does**: its record's last `Status:` line records the result of each write (*Write the register and
 the round record*), and where the two disagree the dispositions win.
 
-**First, end each held question about a rejection that nothing is left to accept of**
+**First, end each held question about a rejection or a deferral that nothing is left to accept of**
 (`decision-register-format.md` §9, which gives the test and the state line). It counts as closed from
 here on, for the choice of the round below and for every later phase, so a round that held nothing else
 is closed. Hold its state line, and a `Status: closed <YYYYMMDD> — …` line for each round it leaves with
 no open question, for *Write the register and the round record*; the path below that opens no round
 writes them itself, as that phase words them and behind its test for a symbolic link. The final report
 names each question ended, and why.
+
+**And hold again each question that ended because its row was in scope, where the row is out of it again**: this slice's ledger reads it
+`rejected` on a `- **Rejected row:**` line, or `deferred-to` on a `- **Deferred row:**` one, no word of theirs on it has come since, and no
+block of `slices.md` gives a reason for the deferral. Its line reads
+`- **State:** held for the customer — held again: [BR#9] is not in scope any more`, held and written as the lines above are; its round is
+open again, and the next package puts it. Nothing else would ask: a later round is generated from findings, never from a row changed by hand.
 
 **No `--round` flag:**
 
@@ -1482,7 +1488,7 @@ about. The sources:
   the next bullet's undecidable states hold, the row is withheld with its defect, for the reason
   that bullet gives. **A `deferred-to` row raises no question where its consequence is stated** — in
   the `slices.md` block `/brd-split` writes for each row it defers, or in the `[CD#n]` whose
-  customer deferred it; one carrying neither raises a question, tagged by the *Tag every question*
+  customer deferred it; one carrying neither raises a question whether it may come later, tagged by the *Tag every question*
   phase's test like any other;
 - an **open requirement defect** — a `[DEF#n]` in `brd/brd-defect-log.md` (the parent's on a slice,
   one hop — `brd-format.md` §4) whose resolution is `open` and whose class grounding cannot settle:
@@ -1526,7 +1532,7 @@ about. The sources:
   (`commands/brd-split.md` Phase 0), this one included — has an `interview/customer-questions.md`
   entry whose `- **Requirement defect:**` line carries it, the line the *Hold every `[C]`* phase or
   *One question per row* gives it, and no other mention in the entry — save on a question about a
-  rejection that has ended (§9 there; its last state ends `its rejection is asked about no more`), which
+  rejection or a deferral that has ended (§9 there; its last state ends `is asked about no more`), which
   asks none of its open defects any longer — **an entry, and a line,
   that is not a torn write** (`decision-register-format.md` §8): one no round record of its slice
   names was put to nobody, and counting it would leave the defect asked by no one. That is a
@@ -1779,7 +1785,7 @@ record reopened with it) in the next one opened, once every round is closed. The
   That line is how every reader ties the question to the record it puts again, and none reads the
   question's context for it, which names the earlier answer too. For a `[C]` putting a held record
   whose `settles` names any `[DEF#n]` still `open` in the log, the entry carries each of them on a
-  `- **Requirement defect:**` line of its own too, with the `- **Rejected row:**` lines, and each such
+  `- **Requirement defect:**` line of its own too, with the `- **Rejected row:**` and `- **Deferred row:**` lines, and each such
   defect's `- **Defect image:**` line, the answered entry carried (*Hold every `[C]`*) — so `/product-workflows:brd-reconcile`
   copies `settles` into the answering `[CD#n]` and settles each defect from it. **Such a defect is the
   one a later question carries after it was asked**: the *asked* test above counts it asked, so the
@@ -2109,8 +2115,8 @@ meanwhile, and stamps with this file (*Write the register and the round record*)
 `put <folder> 'scratch/held-round.md' --from -`, the round as this run now holds it, in
 the layout *Write the register and the round record* writes a round record in — its number and
 whether this run opened, resumed or re-opened it, its `generated against:` line where this run
-generated it, the scope, and every question with its position, tag, text, rows, findings, `- **Re-puts:**` line, each `- **Answers the customer:**` line, on a `[C]` each `- **Requirement defect:**`, `- **Defect image:**` and
-`- **Rejected row:**` line its entry is to carry (*Hold every `[C]`*), and state — followed by every other item Phases 2
+generated it, the scope, and every question with its position, tag, text, rows, findings, `- **Re-puts:**` line, each `- **Answers the customer:**` line, on a `[C]` each `- **Requirement defect:**`, `- **Defect image:**`,
+`- **Rejected row:**` and `- **Deferred row:**` line its entry is to carry (*Hold every `[C]`*), and state — followed by every other item Phases 2
 to 5 hold for that phase, for *Put each `[V]` to the operator*, for *Hold every `[C]`* or for the final report: a `--round N` re-open and its cause, each question
 and defect line the round-1 test and *One question per row* added, the causes the requirement-defect
 account line will name, each `[G]` answer, each split and re-tag with its cause, each deferred
@@ -2300,10 +2306,12 @@ tag is on file with no `- **Re-puts:**` line, which *Put each `[V]` to the opera
 may yet tie to one — **or a held `[C]` whose entry is already on file in
 `interview/customer-questions.md`**, on either side of a merge: that entry would still reach the
 customer in the next package, merged or dropped or not. **Nor is a drop recorded that names a `[C]`
-whose entry is to carry a `- **Requirement defect:**` or `- **Rejected row:**` line** (*Hold every
-`[C]`*), since only the customer can say what they meant or whether they accept a rejection — save
+whose entry is to carry a `- **Requirement defect:**`, `- **Rejected row:**` or `- **Deferred row:**` line** (*Hold every
+`[C]`*), since only the customer can say what they meant or whether they accept a rejection or a deferral — save
 one whose reason is `already asked as <qid> in a sent package`, `<qid>` a
-carried question of the registry that puts no record again. No proposal is recorded on a question
+carried question of the registry that puts no record again. **Nor is that drop, or a merge, recorded between a question
+whose entry carries or is to carry a `- **Deferred row:**` line and one whose does not**: the first ends once its requirement is in scope
+(`decision-register-format.md` §9), and would take the other with it. No proposal is recorded on a question
 putting a record again. An entry naming
 a question the registry already records closed is skipped — a resumed run's, whose earlier session
 recorded it before it stopped. The final report names each one not recorded, with why. Once every
@@ -3516,7 +3524,7 @@ sittings*); a `[C]` an earlier run held keeps the entry it has — **and that th
 question registry does not record merged or dropped, or tagged `[V]` by a re-tag and no longer
 open** (*Tag every question*, *The question registry*; *A held `[C]` an answer reaches*), build an
 entry carrying, of each `[C]` merged into it, the rows and findings as its own
-(`workflows-core:question-budget` §5) and every `- **Rejected row:**` and
+(`workflows-core:question-budget` §5) and every `- **Rejected row:**`, `- **Deferred row:**` and
 `- **Requirement defect:**` line that question's entry would have carried, a defect's with its
 `- **Defect image:**` line after it; and carrying:
 the question as it will be put — its text as the question registry holds it, which an answer may
@@ -3542,7 +3550,9 @@ downstream artifact the answer must reach — the PRD, the ARD or the specificat
 `[CD#n]` that answers the question copies it (`/brd-reconcile`, *Freeze the customer decisions*)
 and a customer answer has no other source for it; **for a `rejected` row's question, that row, on a
 line of its own labelled exactly `- **Rejected row:** [BR#n]`**, which is how a later run finds the
-row's question rather than raising a second one (*One question per row*, in *Resolve the round*);
+row's question rather than raising a second one (*One question per row*, in *Resolve the round*); **for the question whether a
+`deferred-to` row may come later, that row, on a line of its own labelled exactly `- **Deferred row:** [BR#n]`**, which is how a later
+run finds that it has ended (`decision-register-format.md` §9);
 **for a question the requirement-defect source raised, a `rejected` row's question carrying the
 defect it cites, or a re-put question carrying every defect its held record `settles` that is still
 `open` in the log, each `[DEF#n]` it asks about, on a line of its own labelled exactly `- **Requirement defect:** [DEF#n]`**,
@@ -3583,7 +3593,7 @@ beside the round record that names it.
 
 **A `[C]` dropped as `already asked as <qid> in a sent package` leaves what it asked about on
 `<qid>`'s entry**: hold each `- **Requirement defect:**` line, with its `- **Defect image:**` line,
-and each `- **Rejected row:**` line the dropped question's entry was to carry, to append beneath that
+and each `- **Rejected row:**` and `- **Deferred row:**` line the dropped question's entry was to carry, to append beneath that
 entry's last line, as *One question per row* appends one (*Resolve the round*) — the customer's answer
 to `<qid>` then settles the defects, and no later round asks them again. **Where `<qid>`'s last state
 on file is no longer *held for the customer*** — answered between two sessions of this run — that
@@ -3616,7 +3626,7 @@ question has stopped applying — or until, where a contract document the custom
 `/brd-reconcile --contract` records that answer with no package (`decision-register-format.md`
 §10) — that command writes the terminal disposition *answered by the customer*, and it is the
 only command that closes a held `[C]` while it is a `[C]`, save that this one ends a question about a
-rejection once nothing is left to accept (*Resolve the round*). The one other way out is this command's
+rejection or a deferral once nothing is left to accept (*Resolve the round*). The one other way out is this command's
 re-tag, and only before any package has carried the question: where an answer shows it was the
 delivery team's to decide all along, it becomes a `[V]` and closes as one (*A held `[C]` an answer
 reaches*, below), which corrects a mis-tag and never closes a genuine customer question. Report

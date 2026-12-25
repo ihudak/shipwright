@@ -1227,10 +1227,10 @@ release-page, the page --page names and each directory it makes on its path; it 
 shell, with a 30-second timeout per call, or less where a budget has less left -- export's one cat-file --batch, 300
 seconds, and moved's calls after its listing under its 240-second budget, its --records read's of the other worktrees
 and the refs under a 20-second one besides (above) -- in its own environment less every variable whose name starts with
-GIT_, plus GIT_ASKPASS empty, SSH_ASKPASS_REQUIRE=never and LC_ALL=C, and, for a call moved --records makes in another
-worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's real path and, for a main worktree listed by its
-git directory, GIT_DIR naming that; LANGUAGE is dropped. Each git call is git-read.py's inert read, that script standing
-beside this one: it runs no program the repository's configuration names -- a file-system monitor, a filter, a textconv,
+GIT_ but those that give git its settings, GIT_KEPT's, plus GIT_ASKPASS empty, SSH_ASKPASS_REQUIRE=never and LC_ALL=C,
+and, for a call moved --records makes in another worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's
+real path and, for a main worktree listed by its git directory, GIT_DIR naming that; LANGUAGE is dropped. Each git call
+is git-read.py's inert read, that script standing beside this one: it runs no program the repository's configuration names -- a file-system monitor, a filter, a textconv,
 an external diff, a hook and gpg among them -- writes no index but the one a diff refreshes, reaches no remote and asks
 nothing, and an object a partial clone lacks is a failed call. It is made once a run for each repository, worktree and
 clone, by a few git calls that list its configuration, and again once the run has written a file; each of those calls,
@@ -1300,7 +1300,8 @@ import sys
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+            _words = _words.read().split(b"\0")  # Python 3.9 has no orig_argv: all but the first word are its own there
+        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words[-len(getattr(sys, "orig_argv", _words[1:])):-1])
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
@@ -2385,6 +2386,9 @@ def _write_backlog(top, data, mode, expect):
 AS_SPELLED = ("-c", "core.precomposeunicode=false")
 # Set for every git call, beside what git-read.py sets: git runs no askpass program, and ssh asks through none.
 NO_ASK = {"GIT_ASKPASS": "", "SSH_ASKPASS_REQUIRE": "never"}
+# The caller's GIT_ variables _git_env keeps: git's settings, as a container or a CI runner gives a safe.directory, without
+# which git refuses a repository another user owns. A stray GIT_DIR or GIT_WORK_TREE is none of them.
+GIT_KEPT = ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM")
 # What _git_env adds while moved --records asks git in another worktree, GIT_CEILING_DIRECTORIES and, for a main worktree
 # listed by its git directory, GIT_DIR; and the timeout _mgit gives the one call it makes (None: GIT_TIMEOUT). Each empty or None otherwise.
 _ENV = {}
@@ -2396,11 +2400,11 @@ _READS = {}
 
 def _git_env():
     """The environment git-read.py's inert read is made from: the script's less every GIT_ variable -- so a stray GIT_DIR,
-    GIT_WORK_TREE or GIT_INDEX_FILE never points git away from <top> -- plus NO_ASK and, while moved --records asks git in
-    another worktree, _ENV: GIT_CEILING_DIRECTORIES naming that worktree's parent, so that git, finding no repository
-    there, never answers from one above it; and GIT_DIR for the main worktree listed by its git directory. LC_ALL=C, and
-    no LANGUAGE, since cmd_moved reads git's own words."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "LANGUAGE"}
+    GIT_WORK_TREE or GIT_INDEX_FILE never points git away from <top> -- but GIT_KEPT's, plus NO_ASK and, while moved
+    --records asks git in another worktree, _ENV: GIT_CEILING_DIRECTORIES naming that worktree's parent, so that git,
+    finding no repository there, never answers from one above it; and GIT_DIR for the main worktree listed by its git
+    directory. LC_ALL=C, and no LANGUAGE, since cmd_moved reads git's own words."""
+    env = {k: v for k, v in os.environ.items() if (not k.startswith("GIT_") or k.startswith(GIT_KEPT)) and k != "LANGUAGE"}
     env.update(NO_ASK, LC_ALL="C")
     env.update(_ENV)
     return env
@@ -2470,6 +2474,15 @@ def _tree_path(path, names):
     return out[:-1]
 
 
+def _same_folder(a, b):
+    """Whether two paths name one folder, however each spells it: in another case, on a file system that takes both for
+    one. False where either is gone."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
 def _require_top(top, why_git=WHY_NO_GIT, why_top=WHY_NOT_TOP):
     """NotRun unless <top> is the top level of a git work tree: why_git where git cannot be run there, why_top where
     it is not -- --repo's lines, or release-drafts' --specs'."""
@@ -2477,7 +2490,7 @@ def _require_top(top, why_git=WHY_NO_GIT, why_top=WHY_NOT_TOP):
     if r is None:
         raise NotRun(why_git)
     path = r[1].rstrip(b"\n")
-    if r[0] != 0 or not path or os.path.realpath(os.fsdecode(path)) != os.path.realpath(top):
+    if r[0] != 0 or not path or not _same_folder(path, os.fsencode(top)):
         raise NotRun(why_top)
 
 
@@ -4108,7 +4121,7 @@ def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whol
     if r is None:
         raise NotRun(WHY_NO_GIT)
     top = r[1].rstrip(b"\n")
-    if r[0] != 0 or not top or os.path.realpath(os.fsdecode(top)) != os.path.realpath(repo):
+    if r[0] != 0 or not top or not _same_folder(top, os.fsencode(repo)):
         raise NotRun(WHY_CLONE)
     r = _git(repo, "cat-file", "-e", commit + "^{commit}")
     if r is None:

@@ -169,6 +169,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
 
 ## What it needs
 
+- **A session with a large context window, about 1M tokens.** The run does not fit one of 200K. [Getting started](../getting-started.md#before-you-start) says how to keep a long run in one piece.
 - **`<BRD-KEY>`, and a review — or `--contract` in its place** ([An answer already given in a contract document](#an-answer-already-given-in-a-contract-document) says what that mode needs instead) — a key absent — with no `@<path>` address naming the folder — or malformed stops with `BRD_RECONCILE_NEEDS_KEY`; an
   `@<review-file>` that is not a readable file, or no path and no review committed beside the
   bundle, stops with `BRD_RECONCILE_NEEDS_REVIEW`.
@@ -667,8 +668,8 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   no requirement those defects do not touch, as one that another question was merged into can, and it has no
   record of its own: none frozen against it, by this run or an earlier one, and no `Re-puts:` line.
   So does one whose every requirement the customer has dropped, with or without such a line.
-  A question that asks whether a requirement may be left out closes too once they have asked for it
-  anywhere in a review, or it is in scope by now: no package puts it again, answered or not.
+  A question that asks whether a requirement may be left out, or may come later, closes too once they have asked for it, or agreed to just that,
+  anywhere in a review, or it is in scope or another slice's by now: no package puts it again, answered or not. A `confirmed` on a requirement the package plans for later agrees to just that; marked `corrected`, it goes to your team only where they say that they need it now.
   Such a question closes *answered by the customer — nothing frozen*, naming the withdrawn defects or requirements
   and, where this run withdrew them, the decision that did, whichever order the walk took the
   answers in. Where a later run puts one of those defects back, or the customer wants the requirement again, the question is held for the

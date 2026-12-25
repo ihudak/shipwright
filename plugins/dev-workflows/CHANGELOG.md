@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.86.1] — 2026-12-25
+
+**Small fixes; most people will see no difference.** The scripts were run, a session was not.
+
+### Fixed
+
+- **`/implement` works in a tree that holds a file name in an old encoding.** Until now it stopped when such a file had uncommitted changes.
+- A command in a message of `/implement`, `/fix`, `/upgrade`, `/vuln` or `/conformance` stands on a line of its own, so that you copy no comma with it. The lines about the state of the specifications repository do not do so yet.
+- `/vuln` names a branch git can make where a branch `fix` exists.
+- On Python 3.9 too, a path with a letter such as `é` is read rightly where the system's language setting is not UTF-8.
+
+### Documentation
+
+- **The page of each long command says that it needs a session with a window of about 1M tokens.** *Getting started* says how to keep a long run in one piece, `claude --autocompact 1M`, since Claude Code otherwise compacts at about 400K, and what a compaction leaves.
+
 ## [4.86.0] — 2026-12-25
 
 **`/design`, `/implement` and `/conformance` ask before they build on a document whose newer version waits.** Until now they used the older one and said nothing. If you merge each pull request before the next step, nothing asks. Update it together with `workflows-core` 1.172.0 and `product-workflows` 3.124.0, then restart Claude Code.

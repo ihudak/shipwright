@@ -13,6 +13,8 @@ These shared references load by part — `escalation-rules`, `finding-triage`, `
 
 **Git reads.** Each git read this command makes through `${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py` is `workflows-core:read-only-repos` §9's inert read: it runs no program the repository's configuration names, no filter among them, and fetches nothing. One of the specs repository takes `2>/dev/null`, since a message of git's can quote an address with a credential in it: none is shown, and the run says in its own words what git could not read. **Where there is nothing to ask, no such read is made**: on a specs tree that is no git repository, and of a folder outside that repository's work tree, no ref holds a file and nothing is tracked; and a `<default-ref>` for which `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` prints nothing holds no file. **A read git did not make is no answer**: one that exits 125, or with any code but 0, the 1 of a `diff --quiet` that found a difference, and a code the step itself names. It never counts as an absent file, an unchanged copy, an empty list or no commit, whatever it printed — save that a `HEAD` whose branch has no commit yet holds no file. **A `show` fails on a file the ref does not hold too**, so where the step names no test of its own, ask first with the same script's `ls-tree --name-only "<ref>" -- './<path>'`: exit 0 and nothing printed is a file that ref does not hold. Where the step decides something by that read and does not say what it does then, the run stops there, as *Ending early* ends a stop: `Git could not read <what> here, so this run cannot tell <what the step decides by it>.`, then, in a partial clone, the command `workflows-core:phase-handoff` §4.4's row G gives for a read that failed in one (load that reference whole for it, there and not before: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`), then the re-run. Where the step only shows the answer, it shows `could not be read here` in its place. **Where a `diff` finds a working copy changed**, ask the same script for `changes -- './<path>'`: no filter runs, so a file one covers, as git-lfs does, can show in a `diff` with nothing changed. Where that prints no line for the file, its copy is the one HEAD holds, and differs from another ref's only where `diff --name-only --no-renames HEAD "<ref>" -- './<path>'` prints it; where the line ends `(in doubt: …)`, it may hold nothing new, so the run says that the copy may differ, never that it does.
 
+**A command in a message.** Where a text this run prints — a message, a question, a report, one a reference gives among them — writes out a shell command for a person to run, print that command on a line of its own, its words unchanged, and go on with the sentence beneath it, leaving out the comma, full stop, bracket or pair of quotes that stands around the whole command here: copied with the command, it names another file or ref. An option of a question, and a line a script printed, go out as they came.
+
 `/brd-package` is the **BRD-to-PRD route's customer-packaging step** (PM phase) — it takes the register
 `/brd-interview` wrote and the `[C]` questions it held, attacks the package before the customer
 does, and renders a bundle for a reviewer with **a vanilla agent and nothing installed**. Its whole
@@ -1584,7 +1586,7 @@ claims, never an orphan row, save the last kind, which no row holds:
 - **Put off by them** — a row reading `deferred-to: <SLICE-KEY>` that a `decided` `[CD#n]` puts off: the
   one a `- **Frozen:**` line names against it, or that answered a question on it or on a `[DEF#n]`
   raised on it, its `statement` saying that it comes later:
-  `[BR#13] — you put this off on 12 October 2026: "<their words>"`. Where no record says so, we deferred it, and it is put as any requirement in scope, unless they have agreed that it is not built (next).
+  `[BR#13] — you put this off on 12 October 2026: "<their words>"`. Where no record says so, or part 7 still puts the question about it, and they have neither agreed that it is not built (next) nor asked for it (below), we deferred it, and the scope statement says so by what its row reads now, whoever set it: `[BR#13] — planned for later, not built now: <its text>`. It is put for review as any requirement in scope is, with one fixed line beneath the last of these: *We keep these and will build them later; they are not part of what is built now. In your section 4, mark one* `confirmed` *where we have understood it and later suits you, and* `corrected` *where not: say what you mean, or that you need it now. One that names a question below is answered there, not in section 4.* The reason a block of `slices.md` gives was written for us and is never shown. Where a held entry's `- **Deferred row:**` line names it, its line names that entry's question too, by its `<round>/<position>`, so that the review asks about it there and not in section 4 as well.
 - **Agreed not to be built** — any other `rejected` row, and a `deferred-to` or `superseded-by` row we answered `still not built`, once they have accepted it:
   `[BR#6] — not built, as you agreed on 12 October 2026`. They have where a `decided` `[CD#n]` accepts
   it — the one that answered the entry with its `- **Rejected row:** [BR#n]` line, that the `[DEF#n]`
@@ -1600,11 +1602,12 @@ claims, never an orphan row, save the last kind, which no row holds:
 
 **Each is listed only while it is their latest word on whether the requirement is built**: the latest, by
 pass, of the `decided` records that say so, named on a `- **Frozen:**` line against it, or against our `build it` or `still not built` on it, as a release before this one froze it, or given to a
-question about it, and of the `- **Agreed:**` lines that name it. Where that word asks for it to be built after all, it is not listed: it waits for our answer, or stands with it (next). Where records of a drop or a deferral
-are on file and none reads `decided`, it is put as any requirement in scope.
+question about it, and of the `- **Agreed:**` lines that name it. Where that word asks for it to be built after all, it is not listed: it waits for our answer, or stands with it (next).
+Nor is one they put off, or agreed is not built, listed while part 7 still puts the question about it. Where records of a drop or a deferral
+are on file and none reads `decided`, it is put as any requirement in scope, or, its row reading `deferred-to`, as one we deferred (above).
 
 **A requirement they want and we do not build waits for our answer, and is not asked about.** Its row
-reads `rejected`, `superseded-by` or `deferred-to`, and that latest word asks for it to be built, as the inventory words it or as they correct it, and no counted round record answers that word on it. It stands under a sub-heading of its own,
+reads `rejected`, `superseded-by` or `deferred-to`, and that latest word asks for it to be built, as the inventory words it or as they correct it, and no counted round record answers that word on it. On a row reading `deferred-to`, a correction asks for that only where it says that they need it now: one of its wording alone leaves it planned for later, put as they corrected it. It stands under a sub-heading of its own,
 `### 6.<n> Requirements waiting for our answer`, left out where there is none:
 `[BR#6] — you asked for this on 12 October 2026: "<their words>"`. The list closes on one fixed line:
 *You asked for these, and we have still to answer you, so they need no row in your section 4; where you
@@ -1644,7 +1647,7 @@ otherwise, give it a row marked* `corrected` *that quotes it, and say why.*
 above, where a `- **Frozen:**` line names against it a `decided` record whose `chosen` is
 `not as the package states`, or names a `decided` record that `amends` a `[DEF#n]` raised on it. It is
 stated in that record's `statement`, the id written once where the `statement` opens with it, each of
-them where there are several, with "as you corrected it on <date>" and, for the first kind, their words.
+them where there are several, with "as you corrected it on <date>" and, for the first kind, their words. One whose row reads `deferred-to` says so first, `[BR#13] — planned for later, not built now: `, as any we deferred does (above).
 
 **A requirement they added is in scope, and is put for their review by its record's id.** It is a `decided`
 `[CD#n]` whose `statement` opens `A requirement the package left out: `: the one
@@ -1663,7 +1666,7 @@ put as that row alone.
 **Where each stands.** The four sub-headings come after `Code defects we will repair`, in this order: what
 they added, what of it we will not build, what waits for our answer, what they have settled; and each holds its list and one fixed line, nothing else. The settled
 list's is: *Your earlier answers settle these, so they need no row in your section 4; where you want one
-of these requirements after all, give it a row marked* `corrected` *that says so.* A requirement put as corrected, a ledger row in scope as they asked and one we will still not build stand in the scope statement, before the sub-headings, each on a line
+of these requirements after all, give it a row marked* `corrected` *that says so.* A requirement put as corrected, a ledger row in scope as they asked, one planned for later and one we will still not build stand in the scope statement, before the sub-headings, each on a line
 of its own that opens with its id.
 
 **The record, its date and its words.** The record is the first that reads `decided` of the one the row
@@ -1686,9 +1689,7 @@ taken `contract` gives neither a review's date nor a quotation: in place of
 `contract_source`, the second left out where it is `""`. Where no record of a drop is on file, the line
 says that they dropped it and no more. One with no id, waiting or turned down, has no record: its date is off the heading of the pass holding its line, and its words are the
 rows of that line and of every line it leads back to by `was`, each with its own date, in the order of the dates. One that only an `- **Agreed:**` line names has no record either: its
-date is off the heading of the latest pass that names it, it quotes nothing, and, while the question
-about it is still held, its line reads
-`[BR#n] — not built; you confirmed this on <date>, and the question about it below is still open`.
+date is off the heading of the latest pass that names it, and it quotes nothing.
 
 **Check their words before they are rendered.** Write what this part, and part 7's lists of the decisions they rejected and the findings they disputed, quote of theirs, their words and a contract document's title and version, each under a `## BR#<n>`, `## CD#<n>`, `## VD#<n>`, `## CG#<n>` or `## DG#<n>` heading, or `## No id`, and our reason for each requirement we turned down under `## Our reason`, to a file in a directory of its
 own (`command mktemp -d -t brd-package-words-XXXXXX`), run *The adversarial self-review*'s
@@ -1792,12 +1793,12 @@ rule 1) *— cite it by that address in your section 7; where this part and that
 part governs: a proposed answer the file shows and this part does not put is withdrawn, and each
 question is put as it stands here; one it holds and this part does not put needs no answer.*
 
-**A held question about a rejection that has ended is left out**
-(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §9): the requirement is in scope by now, or they
-have asked for it, so nothing is left for them to accept, though no run has written that down yet. The Final report
+**A held question about a rejection or a deferral that has ended is left out**
+(`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §9): the requirement is in scope by now, is no longer this slice's, or they
+have asked for it, or agreed elsewhere to the very thing it puts to them, so nothing is left for them to accept, though no run has written that down yet. The Final report
 names it, with `/product-workflows:brd-interview <BRD-KEY>`, which does. **One that asks about another row too
-is put**, with one line beneath it for each row that is so: *This is no longer about [BR#6]: it is in scope* — or
-*you have asked for it*.
+is put**, with one line beneath it for each row that is so, or that they have dropped: *This is no longer about [BR#6]: it is in scope* — or
+*you have asked for it*, *you have agreed*, *you have dropped it*, or *it is not part of this package any more*.
 
 **Then the other held `[C]`s, under three sub-headings in this order**, each question under them in round
 order, then position order, and after them, numbered on, the decisions of ours they rejected and the findings they disputed (both below), where there are any, the `Open assumptions` list, then the escalated findings under a sub-heading of
@@ -3210,7 +3211,7 @@ the strategic ones and those put with a proposal, open
 withdrawn, by its question's `<round>/<position>`, with the decision it follows and why — the
 status that decision reads, the `Reopened` paragraph another BRD's decision carries, why it could
 not be read, or the withdrawal line — and, on a strategic
-question, that its planned answer stood in — plugin-internal; every held question about a rejection that part 7 left out as ended, with the run that writes it down; every requirement part 6 names as waiting
+question, that its planned answer stood in — plugin-internal; every held question about a rejection or a deferral that part 7 left out as ended, with the run that writes it down; every requirement part 6 names as waiting
 for our answer, with the record that asks for it: `/product-workflows:brd-interview` puts it to the team, or, where a round answered it `build it` and its row does not read `covered-here` yet, the next run of that command sets the row, named here — plugin-internal; every requirement part 6 says we will still not build, with our `[VD#n]`; every requirement they added, by its `[CD#n]`, with the run that turns it down where we will not build it after all, written as Phase 0 step 8a of `commands/brd-reconcile.md` writes its line, with the review's path, its flags (`--free-text` where that pass's `- **Mode:**` line reads `free-text`) and the number filled in: `'/product-workflows:brd-reconcile <BRD-KEY> @<the review whose pass froze it> --turn-down CD#<n>'`; every one part 6 lists with no id yet, by their words, with the run that puts it to you again, `'/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in this folder>'`; every one of theirs part 6 tells them we will not build, by their words, with our reason, and, for one whose reason is wrong, that `'/product-workflows:brd-reconcile <BRD-KEY> @<that review's copy in this folder>'` asks for it again, until their review of a package that tells it is taken in; every requirement part 6, and every decision and finding part 7, rendered without the customer's quotation, by its id, with the token that kept it out — plugin-internal
 too; where Phase 0 step 7a's *Ship anyway*
 was taken, `Shipped unanswered: <each>`, naming each as that step printed it — plugin-internal, and in no customer artifact; each `Not read:` line of Phase 0's look, plugin-internal and in no customer artifact too; every `[V]` Phase 0 step 7 admitted

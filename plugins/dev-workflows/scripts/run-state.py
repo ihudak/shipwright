@@ -159,7 +159,8 @@ read-modify-write holds an exclusive lock (fcntl.flock on .implement-run.lock be
 replaces the file whole (a temp file beside it, then os.replace), so a write is never half done and
 parallel calls lose nothing; a value that does not parse changes nothing. Input -- stdin and argv --
 is read as UTF-8 whatever the locale, and the file is UTF-8 with non-ASCII written as itself
-(ensure_ascii=False), so a path comes back as git's -z record gave it. JSON escapes `"`, `\\` and
+(ensure_ascii=False), so a path comes back as git's -z record gave it. A byte of a file's name that is
+no UTF-8 is kept as the \\udcXX escape tree-snapshot.py prints it by, given so or raw. JSON escapes `"`, `\\` and
 control characters -- `\\t`, `\\n`, `\\r` and the like -- in what `open`, `read` and `peek` print, and each
 escape reads back as one character. A call other than `init` that finds no file creates nothing: it
 checks for the file before it makes the lock beside it -- save `remove`, which, finding a durable
@@ -170,8 +171,7 @@ Exit codes:
   1  there is no run-state file (and nothing was created)
   2  usage: bad arguments -- set's or append's among them an odd count, or a key opening with `"`,
      `[` or `{`, a value written where its key belongs, and append's a JSON array value -- a value
-     that does not parse, input that is not UTF-8, a path through null, no such list entry, and
-     persist's file not there
+     that does not parse, a path through null, no such list entry, and persist's file not there
   3  a key the file does not hold (set, append, read, persist), or an init object or a set call adding
      a key or member KEYS lacks, or giving one the wrong type; a script-owned key written (set,
      append, init); a persist label naming no path location; an init --resume key outside its list
@@ -201,7 +201,8 @@ import time
 if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" not in sys._xoptions:
     try:
         with open("/proc/self/cmdline", "rb") as _words:
-            os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words.read().split(b"\0")[-len(sys.orig_argv):-1])
+            _words = _words.read().split(b"\0")  # Python 3.9 has no orig_argv: all but the first word are its own there
+        os.execv(sys.executable, [sys.executable, "-X", "utf8"] + _words[-len(getattr(sys, "orig_argv", _words[1:])):-1])
     except (AttributeError, OSError, TypeError, ValueError):
         pass  # the script runs as it is
 
@@ -539,7 +540,7 @@ class Fail(Exception):
 def state_path(repo):
     try:
         out = subprocess.run(["git", "-C", repo, "rev-parse", "--git-path", REL],
-                             capture_output=True, text=True)
+                             capture_output=True, encoding="utf-8", errors="surrogateescape")
     except OSError as e:
         raise Fail(4, "git could not run: %s" % e)
     if out.returncode != 0:
@@ -682,7 +683,7 @@ def save(f, d):
         env["specs_origin"] = redact_url(env["specs_origin"])
     fd, t = tempfile.mkstemp(dir=os.path.dirname(f), prefix=".implement-run.")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as w:
+        with os.fdopen(fd, "w", encoding="utf-8", errors="backslashreplace") as w:  # as say() prints one
             json.dump(d, w, indent=1, ensure_ascii=False)
             w.write("\n")
         os.replace(t, f)
@@ -867,8 +868,13 @@ def pairs(args, stdin, verb):
     return list(obj.items())
 
 
+def say(out, line):
+    """Print <line> as UTF-8, a byte of a file's name that is none as the \\udcXX escape that JSON reads back to it."""
+    out.write(line.encode("utf-8", "backslashreplace"))
+
+
 def emit(out, value):
-    out.write((json.dumps(value, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
+    say(out, json.dumps(value, indent=1, ensure_ascii=False) + "\n")
 
 
 def read_tombstone(f):
@@ -924,7 +930,7 @@ def cmd_init(f, args, stdin, out, session):
                     os.unlink(old)
             s = "%s.stale-%s" % (f, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
             os.replace(f, s)
-            out.write(("moved aside: %s\n" % s).encode("utf-8"))
+            say(out, "moved aside: %s\n" % s)
         if recover:
             d["assumptions"].append(
                 "This run's run-state file could not be read back, and was written again from what the run "
@@ -937,8 +943,8 @@ def cmd_init(f, args, stdin, out, session):
         d["started"] = d["updated"] = now()
         save(f, d)
     if removed_dir:
-        out.write(("removed: %s\n" % dd).encode("utf-8"))
-    out.write(("created: %s\n" % f).encode("utf-8"))
+        say(out, "removed: %s\n" % dd)
+    say(out, "created: %s\n" % f)
 
 
 def append_to(d, key, v, verb):
@@ -1014,8 +1020,8 @@ def cmd_resume(f, stdin, out, session):
             except OSError as e:
                 lines.append("left: %s -- %s" % (p, e))
     for line in lines:
-        out.write((line + "\n").encode("utf-8"))
-    out.write(("resumed: %s\n" % f).encode("utf-8"))
+        say(out, line + "\n")
+    say(out, "resumed: %s\n" % f)
 
 
 def cmd_peek(f, args, out):
@@ -1128,11 +1134,11 @@ def unlink_each(paths, out):
     for p in paths:
         try:
             os.unlink(p)
-            out.write(("removed: %s\n" % p).encode("utf-8"))
+            say(out, "removed: %s\n" % p)
         except FileNotFoundError:
             pass
         except OSError as e:
-            out.write(("left: %s -- %s\n" % (p, e)).encode("utf-8"))
+            say(out, "left: %s -- %s\n" % (p, e))
 
 
 def cmd_set(f, args, stdin, out, session):
@@ -1163,9 +1169,9 @@ def cmd_set(f, args, stdin, out, session):
                 continue
             try:
                 os.unlink(a)
-                out.write(("removed: %s\n" % p).encode("utf-8"))
+                say(out, "removed: %s\n" % p)
             except OSError as e:
-                out.write(("left: %s -- %s\n" % (p, e)).encode("utf-8"))
+                say(out, "left: %s -- %s\n" % (p, e))
         unlink_each([c for c in gone if inside(c, dd)], out)
 
 
@@ -1194,7 +1200,7 @@ def copy_name(label):
     """The copy file name a label has in the durable directory: the label made safe, then a hash of it,
     so two labels never share one. It never begins `dw-impl-`, so no temp-file removal takes it."""
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", label).strip("._-")[:60] or "copy"
-    return "%s-%s" % (safe, hashlib.sha256(label.encode("utf-8")).hexdigest()[:12])
+    return "%s-%s" % (safe, hashlib.sha256(label.encode("utf-8", "surrogateescape")).hexdigest()[:12])
 
 
 def named_elsewhere(d, label):
@@ -1215,11 +1221,6 @@ def cmd_persist(f, args, out, session):
     if len(args) != 2:
         raise Fail(2, "persist takes <label> <file>: a key path, or note:<path>, then the file to copy")
     label, src = args
-    try:
-        label.encode("utf-8")
-        src.encode("utf-8")
-    except UnicodeError:
-        raise Fail(2, "persist: the label or the file is not UTF-8")
     note = label.startswith(NOTE)
     if note and label == NOTE:
         raise Fail(2, "persist: note: takes the note's path, as note:<path>")
@@ -1270,7 +1271,7 @@ def cmd_persist(f, args, out, session):
                 os.unlink(old["copy"])
             except OSError:
                 pass
-    out.write(("%s\n" % target).encode("utf-8"))
+    say(out, "%s\n" % target)
 
 
 def cmd_remove(f, args, out, session):
@@ -1286,7 +1287,7 @@ def cmd_remove(f, args, out, session):
         raise Fail(4, "refusing to remove %s: not the run-state file's path" % f)
     dd = durable_dir(f)
     if not there(f) and not os.path.lexists(dd):  # nothing to remove: no lock made, nothing created
-        out.write(("no run-state file at %s -- nothing else to remove\n" % f).encode("utf-8"))
+        say(out, "no run-state file at %s -- nothing else to remove\n" % f)
         return
     removed_file = False
     with locked(f):
@@ -1297,11 +1298,11 @@ def cmd_remove(f, args, out, session):
         rescue(keep, f, dd, out)
         removed_dir = clear(dd)
     if removed_dir:
-        out.write(("removed: %s\n" % dd).encode("utf-8"))
+        say(out, "removed: %s\n" % dd)
     if removed_file:
-        out.write(("removed: %s\n" % f).encode("utf-8"))
+        say(out, "removed: %s\n" % f)
     else:
-        out.write(("no run-state file at %s -- nothing else to remove\n" % f).encode("utf-8"))
+        say(out, "no run-state file at %s -- nothing else to remove\n" % f)
 
 
 def there(f):
@@ -1343,13 +1344,13 @@ def remove_file(f, dd, keep, out, session):
         if inside(a, dd):
             continue  # the durable directory goes whole once cmd_remove has moved a --keep path in it out
         if a in keep:
-            out.write(("kept: %s\n" % p).encode("utf-8"))
+            say(out, "kept: %s\n" % p)
         elif (os.path.basename(a).startswith(TEMP_PREFIX) and os.path.isfile(a)
               and not os.path.islink(a)):
             os.unlink(a)
-            out.write(("removed: %s\n" % p).encode("utf-8"))
+            say(out, "removed: %s\n" % p)
         elif os.path.lexists(a):
-            out.write(("left: %s -- not a %s* temp file\n" % (p, TEMP_PREFIX)).encode("utf-8"))
+            say(out, "left: %s -- not a %s* temp file\n" % (p, TEMP_PREFIX))
     held = d.get("session") if isinstance(d, dict) else None
     os.unlink(f)
     save(tombstone_path(f), {"session": session if held is None else held, "at": now()})
@@ -1362,7 +1363,7 @@ def rescue(keep, f, dd, out):
         if inside(a, dd) and os.path.lexists(a) and not os.path.isdir(a):
             moved = os.path.join(os.path.dirname(f), "implement-run.kept-" + os.path.basename(a))
             os.replace(a, moved)
-            out.write(("kept: %s\n" % moved).encode("utf-8"))
+            say(out, "kept: %s\n" % moved)
 
 
 VERBS = ("init", "open", "read", "peek", "set", "append", "persist", "remove", "redact-text")
@@ -1752,12 +1753,41 @@ def selftest():
             check("an unreadable file exits 4, not 1", call(["read"], repo=repo)[0] == 4)
         os.chmod(f, 0o600)
 
-        # invalid UTF-8 in argv: exit 2, the file unchanged
-        before = open(f, "rb").read()
-        r = subprocess.run([sys.executable, me, "--repo", repo, "set", "branch", b'"\xff"'], capture_output=True,
-                           env=clean_env())
-        check("invalid UTF-8 in argv exits 2, the file unchanged", r.returncode == 2
-              and b"Traceback" not in r.stderr and open(f, "rb").read() == before)
+        # a byte of a file's name that is no UTF-8: kept, whichever way it is given -- raw in argv and on stdin, and as
+        # the \udcXX escape tree-snapshot.py prints it by -- and printed as that escape by every call after it
+        path = "caf\udce9.txt"
+        for how, argv, given in (
+                ("raw in argv", ["set", "pre_existing_dirty", b'[{"path": "caf\xe9.txt"}]'], b""),
+                ("escaped in argv", ["set", "pre_existing_dirty", '[{"path": "caf\\udce9.txt"}]'], b""),
+                ("raw on stdin", ["set"], b'{"pre_existing_dirty": [{"path": "caf\xe9.txt"}]}'),
+                ("escaped on stdin", ["set"], b'{"pre_existing_dirty": [{"path": "caf\\udce9.txt"}]}')):
+            for env in (clean_env(), dict(clean_env(), LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")):
+                call(["set", "pre_existing_dirty", "null"], repo=repo)
+                r = subprocess.run([sys.executable, me, "--repo", repo] + argv, input=given, capture_output=True, env=env)
+                r2 = subprocess.run([sys.executable, me, "--repo", repo, "open", "Phase 1.5"], capture_output=True, env=env)
+                check("a name that is no UTF-8, %s, is kept" % how, (r.returncode, r2.returncode) == (0, 0)
+                      and json.loads(r2.stdout.decode("utf-8"))["pre_existing_dirty"] == [{"path": path}]
+                      and json.load(open(f, encoding="utf-8"))["pre_existing_dirty"] == [{"path": path}])
+        r = subprocess.run([sys.executable, me, "--repo", repo, "append", "deferred", b'"caf\xe9"'], capture_output=True, env=clean_env())
+        check("append keeps one too", r.returncode == 0 and json.load(open(f, encoding="utf-8"))["deferred"][-1] == "caf\udce9")
+        note = os.path.join(repo, path)
+        try:
+            open(note, "w").close()
+        except OSError:  # a file system that takes no such name, as macOS's
+            note = None
+        if note:
+            r = subprocess.run([sys.executable, me, "--repo", repo, "persist", b"note:" + os.fsencode(note), os.fsencode(note)],
+                               capture_output=True, env=clean_env())
+            held = json.load(open(f, encoding="utf-8"))["durable"].get("note:" + note) or {}
+            check("persist copies a note of such a name", r.returncode == 0 and held.get("of") == note and os.path.isfile(held["copy"]))
+            os.unlink(note)
+            linked = os.path.join(os.path.dirname(repo), "w\udce9")  # git names a linked worktree's file by its whole path
+            subprocess.run(["git", "-C", repo, "worktree", "add", "-q", "--detach", linked], check=True, capture_output=True)
+            inner = subprocess.run([sys.executable, me, "--repo", os.fsencode(linked), "init"], input=b"{}", capture_output=True, env=clean_env())
+            outer = subprocess.run([sys.executable, me, "--repo", os.fsencode(linked), "peek"], capture_output=True, env=clean_env())
+            check("a worktree in a folder of such a name has its file", (inner.returncode, outer.returncode) == (0, 0))
+            subprocess.run(["git", "-C", repo, "worktree", "remove", "--force", linked], check=True, capture_output=True)
+        call(["set", "pre_existing_dirty", "null"], repo=repo)
         r = subprocess.run([sys.executable, me, "--repo", repo, "read", b"files.\xff"], capture_output=True,
                            env=clean_env())
         check("an invalid-UTF-8 key exits 3, shown as \\xff", r.returncode == 3
@@ -2678,7 +2708,7 @@ def main(argv):
     if argv == ["--selftest"]:
         return selftest()
     try:
-        sys.stdin.reconfigure(encoding="utf-8")
+        sys.stdin.reconfigure(encoding="utf-8", errors="surrogateescape")
     except (AttributeError, ValueError):
         pass
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") or None
@@ -2689,8 +2719,8 @@ def main(argv):
     except Fail as e:
         sys.stderr.write("run-state.py: %s\n" % e)
         return e.code
-    except UnicodeError as e:
-        sys.stderr.write("run-state.py: input is not UTF-8, nothing written: %s\n" % e)
+    except UnicodeError as e:  # a traceback's exit 1 would read as no file
+        sys.stderr.write("run-state.py: a character in the input cannot stand in a file's name: %s\n" % e)
         return 2
 
 

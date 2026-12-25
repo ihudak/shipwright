@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.11] — 2026-12-25
+
+### Fixed
+
+- `/scan` prints each command of a message on a line of its own, so that you copy no comma with it. The lines about the state of the specifications repository do not do so yet. Not run live.
+- On Python 3.9 too, a path with a letter such as `é` is read rightly where the system's language setting is not UTF-8.
+
+### Documentation
+
+- The page of `/scan` and *Getting started* say that it needs a session with a window of about 1M tokens, and how to keep a long run in one piece.
+
 ## [0.15.10] — 2026-12-25
 
 ### Changed

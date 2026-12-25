@@ -21,6 +21,8 @@ Type it as `/dev-workflows:conformance`. It takes one address, resolved against 
 
 ## How it runs
 
+**A session with a large context window, about 1M tokens.** The run does not fit one of 200K. [Getting started](../getting-started.md#your-first-implement) says how to keep a long run in one piece.
+
 ```mermaid
 flowchart TD
     p0["Phase 0 — Resolve the address and gate the documents"] --> r0{"Records on file current?"}

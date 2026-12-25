@@ -87,6 +87,7 @@ Where git refuses the switch or a fast-forward — the branch checked out in ano
 
 ## What it needs
 
+- **A session with a large context window, about 1M tokens.** The run does not fit one of 200K. [Getting started](../getting-started.md#install) says how to keep a long run in one piece.
 - **`$SPECS_PATH`**, on every run: the register lives under it ([Environment](../reference/environment.md)).
 - **A code repository with an `origin` remote.** A key run takes the repository this session is open in; a path takes that path's. The register is named after `origin`'s last path segment, so a repository with no `origin`, or one whose last segment holds anything but letters, digits, `.`, `_` and `-`, has no register and stops.
 - **For a change scan, a record and a branch.** The unit's `implementation.md` must hold a block for this repository, written by `/dev-workflows:implement` or `/dev-workflows:fix`, and its branch — the latest such block's — must be in this clone or on `origin`, on a clean tree.

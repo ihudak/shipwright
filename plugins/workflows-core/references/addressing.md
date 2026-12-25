@@ -1353,14 +1353,24 @@ program; the command is printed only where all are in the class (the form below)
 rename is said in words alone (*Where a name is outside the class*, below). `<KEY>_ARD.md` needs no
 test: `<KEY>` is a key §1's grammar holds.
 
-`<KEY>'s PRD is <path>/<name>, under its file name from before the artifact filenames lost their keys, so nothing places this folder — do not run /product-workflows:create-prd here, which reads prd.md alone and would write a second PRD beside it. Rename that file to prd.md (git -C "<SPECS_PATH>" mv -- '<path>/<name>' '<path>/prd.md', or, where git does not track it, mv -- '<SPECS_PATH>/<path>/<name>' '<SPECS_PATH>/<path>/prd.md') and give it the frontmatter fields kind: prd and key: <KEY>, which no file written under the old name carries<the ARD clause>, commit the result — each new file, with the old name's removal where git tracked the old file — and land that commit on the specs repository's default branch (workflows-core:addressing §5); then <the way on>.`
+`<KEY>'s PRD is <path>/<name>, under its file name from before the artifact filenames lost their keys, so nothing places this folder — do not run /product-workflows:create-prd here, which reads prd.md alone and would write a second PRD beside it. Rename that file to prd.md, by the command beneath that fits, and give it the frontmatter fields kind: prd and key: <KEY>, which no file written under the old name carries<the ARD clause>, commit the result — each new file, with the old name's removal where git tracked the old file — and land that commit on the specs repository's default branch (workflows-core:addressing §5); then <the way on>.`
+
+**The commands stand beneath the message**, each on a line of its own with nothing before or behind it, since a comma or a bracket there is copied with it and names another file:
+
+```text
+Where git tracks the file:
+git -C "<SPECS_PATH>" mv -- '<path>/<name>' '<path>/prd.md'
+Where it does not:
+mv -- '<SPECS_PATH>/<path>/<name>' '<SPECS_PATH>/<path>/prd.md'
+```
 
 **The ARD clause**, where the folder also holds `<KEY>_ARD.md` and no `ard.md`, and empty otherwise:
-`; rename <path>/<KEY>_ARD.md to ard.md in the same change (git -C "<SPECS_PATH>" mv -- '<path>/<KEY>_ARD.md' '<path>/ard.md', or, where git does not track it, mv -- '<SPECS_PATH>/<path>/<KEY>_ARD.md' '<SPECS_PATH>/<path>/ard.md') and give it kind: ard and key: <KEY>, or a later /product-workflows:create-ard writes a second ARD beside it`.
+`; rename <path>/<KEY>_ARD.md to ard.md in the same change, by the command under that one, and give it kind: ard and key: <KEY>, or a later /product-workflows:create-ard writes a second ARD beside it`,
+and under each of the commands above stands the same command again, on a line of its own, with `<KEY>_ARD.md` for `<name>` and `ard.md` for `prd.md`.
 
 **On a specs tree that is no git repository** there is nothing to commit or land, and the second
-sentence reads `Rename that file to prd.md (mv -- '<SPECS_PATH>/<path>/<name>' '<SPECS_PATH>/<path>/prd.md') and give it the frontmatter fields kind: prd and key: <KEY>, which no file written under the old name carries<the ARD clause>; then <the way on>.`,
-its ARD clause naming the `mv` alone.
+sentence reads `Rename that file to prd.md, by the command beneath, and give it the frontmatter fields kind: prd and key: <KEY>, which no file written under the old name carries<the ARD clause>; then <the way on>.`,
+and beneath the message stand the `mv` alone, and the ARD's under it, without the two lines that say when each applies.
 
 **Where a name is outside the class**, no command is printed and no name either, since printing it
 would hand a person a command built from it: the stop reads `<KEY>'s PRD is a file in this folder whose name begins <KEY>_, under its file name from before the artifact filenames lost their keys, so nothing places this folder — do not run /product-workflows:create-prd here, which reads prd.md alone and would write a second PRD beside it. Rename that file to prd.md and give it the frontmatter fields kind: prd and key: <KEY>[, and <KEY>_ARD.md to ard.md, giving it kind: ard and key: <KEY>,] in one change, committed and landed on the specs repository's default branch where the specs tree is a git repository (workflows-core:addressing §5) — no command is printed for it, since that file's name or its folder's path holds a character outside workflows-core:addressing §2's class; then <the way on>.`,

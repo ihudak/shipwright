@@ -166,6 +166,7 @@ makes that later pass possible; it is not that pass itself.
 
 ## What it needs
 
+- **A session with a large context window, about 1M tokens.** The run does not fit one of 200K. [Getting started](../getting-started.md#before-you-start) says how to keep a long run in one piece.
 - **A PRD key** — the first positional argument, naming the folder `idea.md` will live in; it is required up front because there is nowhere keyless to write. Without a valid key the run stops with `IDEA_NEEDS_KEY`. With a key whose folder is not an idea-route PRD folder it stops with `IDEA_NOT_AN_IDEA_FOLDER` and names the command that does take that folder's work. A genuinely separate idea takes a key of its own.
   - **How the key is checked.** It is validated for shape and checked against no tracker — it is resolved only against the specs tree.
   - **`IDEA_NEEDS_KEY`** fires with no key, or with one that is not a key. Beneath it the run lists the keys the specs tree already holds — one line per prefix, its highest top-level key and how many top-level and nested keys use it, ten prefixes at most — so the next one is easy to pick. It proposes none.

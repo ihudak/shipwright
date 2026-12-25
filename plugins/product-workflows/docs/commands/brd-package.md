@@ -92,6 +92,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
 
 ## What it needs
 
+- **A session with a large context window, about 1M tokens.** The run does not fit one of 200K. [Getting started](../getting-started.md#before-you-start) says how to keep a long run in one piece.
 - **`<BRD-KEY>`** — mandatory, unless an `@<path>` address names the folder; absent with no such address, or malformed, stops the run with `BRD_PACKAGE_NEEDS_KEY`.
 - **A slice, not a root and not an idea-route PRD folder.** The moment the folder resolves, its
   prefix is tested — `BRD-` is a root, `EPIC-` an Epic folder, `PRD-` a slice or an idea-route PRD folder — never the
@@ -331,6 +332,7 @@ package, as they asked. Still not built, the next package gives them your reason
 section 4: `confirmed` if they agree, `corrected` if they still want it, and why. Each package asks again until they
 answer, and the PRD waits for it. Where their words name a file or an id the package does not hold, and so could
 stop it, the line leaves the words out and the final report names it.
+One you put off yourself, in `/brd-split` or by hand in the ledger, is listed as planned for later, not built now, so that they do not take it for part of what they get. Your reason is not shown.
 
 **Part 6 shows them each requirement they added.** A requirement they called missing, and you took in, has no row
 in the ledger. It stands under *Requirements you added*, by its `[CD#n]`: the date, their own words, and the one
@@ -385,7 +387,7 @@ strategic question, with the answer its plan recommended; the final report names
 the bundled question set still shows the proposal, the prompt says it is withdrawn, and that the
 prompt governs wherever the two differ.
 
-**Part 7 leaves out a question whether a requirement may be left out, once you build that requirement or the customer has asked for it.** The run names it; the next [`/brd-interview`](brd-interview.md) closes it.
+**Part 7 leaves out a question whether a requirement may be left out, or may come later, once you build that requirement, another slice has taken it, or the customer has asked for it, or agreed to just that, elsewhere in a review.** The run names it; the next [`/brd-interview`](brd-interview.md) closes it.
 
 **Part 7 also puts back each decision of yours the customer rejected and you have decided again since.**
 Each stands beside their own words and the date, with the decision as it now reads and your reason, as
