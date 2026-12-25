@@ -7182,5 +7182,45 @@
     "old": "        if r.returncode != 0 or [x[:7] for x in host.sb.nul_list(r)] != [\"160000 \"]:",
     "new": "        if r.returncode != 0 or [x for x in host.sb.nul_list(r) if not x.startswith(\"160000 \")]:",
     "fails": "bc_ignored_shapes: --switch, a repository under a folder"
+  },
+  {
+    "id": "paths_up",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.lower().split(\"/\"))",
+    "new": "    return \"\\0\" not in path and not {\"\", \".\", \".git\"}.intersection(path.lower().split(\"/\"))",
+    "fails": "m_paths_out: a name with slashes"
+  },
+  {
+    "id": "paths_dotgit",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.lower().split(\"/\"))",
+    "new": "    return \"\\0\" not in path and not {\"\", \".\", \"..\"}.intersection(path.lower().split(\"/\"))",
+    "fails": "m_paths_out: a folder named .git"
+  },
+  {
+    "id": "paths_dotgit_case",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.lower().split(\"/\"))",
+    "new": "    return \"\\0\" not in path and not {\"\", \".\", \"..\", \".git\"}.intersection(path.split(\"/\"))",
+    "fails": "m_paths_wall: a/.GIT/mine"
+  },
+  {
+    "id": "paths_classify",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            and ordinary(path[:-1] if path.endswith(\"/\") else path))",
+    "new": "            and True)",
+    "fails": "m_paths_left:"
+  },
+  {
+    "id": "paths_wall",
+    "group": "mode",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        raise NotRun(\"%s: no path inside the repository, so nothing is written or removed there\" % path)",
+    "new": "        pass",
+    "fails": "m_paths_wall: ../mine"
   }
 ]

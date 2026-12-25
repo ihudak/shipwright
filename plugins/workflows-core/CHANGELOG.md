@@ -29,6 +29,14 @@ Known defects, batch K9. Install with `product-workflows` 3.117.1, `dev-workflow
 - **A session file that a run commits by hand is named at its end**, in session-branch mode, where the script runs that end and said that there was nothing to commit.
 - `adr-drafter` says what becomes of a link or an `[AD#n]` inside a team Rule it copies into an organisation ADR: the link's words alone, and in place of the number what that decision requires, or a gap for the architect to fill where the number can mean another ARD's decision.
 
+## [1.154.1] — 2026-12-25
+
+Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **SECURITY: update, first where other people can push to your specifications repository.** Somebody who could push there, and did it on purpose, could make a run of yours write a file outside that repository, anywhere you may write, with a text of their choice. `/workflows-core:after-merge` could do it since 1.152.0, over a file of yours too. In session-branch mode, since 1.25.0, every command that starts on that repository could: it created files, also inside a `.git` folder, but changed and removed none that stood there. A path of a commit that leaves the repository, or goes into a `.git` folder, is left out now, and the rest of the commit is read as before. There is nothing to set or to change.
+
 ## [1.154.0] — 2026-12-25
 
 **A security release of five plugins**: with `product-workflows` 3.117.0, `docs-workflows` 1.66.1, `dev-workflows` 4.83.1 and `security-workflows` 0.15.6. Update the five on every machine, then restart Claude Code. None of it has been run live.
