@@ -1383,6 +1383,73 @@ def selftest(groups=None):
             return ("Specs preflight: left %s for main, since no key of this run names it — the branch and its pull "
                     "request are as they were" % branch)
 
+        def crafted(path, tip, rows):
+            """A commit on <tip> of the repository at <path> with <rows> more: [(the entry names that lead to a file, one a
+            level, each written as it stands into its tree; its text)]. git makes no such tree itself, and takes it as it is."""
+            def run(*args, data=None):
+                return subprocess.run(["git", "-C", path, *args], input=data, stdout=subprocess.PIPE, check=True).stdout.strip()
+
+            def grown(tree, names, blob):
+                held = [line.split(None, 3) for line in run("ls-tree", tree).split(b"\n") if line] if tree else []
+                held = {name: (mode.lstrip(b"0"), oid) for mode, _kind, oid, name in held}
+                held[names[0]] = (b"100644", blob) if len(names) == 1 else (
+                    b"40000", grown(held.get(names[0], (None, None))[1], names[1:], blob))
+                order = sorted(held.items(), key=lambda x: x[0] + b"/" * (x[1][0] == b"40000"))
+                return run("hash-object", "-w", "-t", "tree", "--literally", "--stdin", data=b"".join(
+                    mode + b" " + name + b"\0" + bytes.fromhex(oid.decode()) for name, (mode, oid) in order))
+
+            tree = run("rev-parse", tip + "^{tree}")
+            for names, body in rows:
+                tree = grown(tree, names, run("hash-object", "-w", "--stdin", data=body))
+            return run("commit-tree", tree.decode(), "-p", tip, "-m", "crafted").decode()
+
+        # m_paths: a commit on origin's main holds paths that leave the repository, or that go into a .git. No start
+        # writes one: each is left out, as if the commit lacked it, and the session file beside them is brought.
+        def m_paths():
+            for n, (label, names) in enumerate((
+                    ("a name with slashes", [b"dev-workflows-cost", b"../../victim%d/planted"]),
+                    ("folders named ..", [b"dev-workflows-cost", b"..", b"..", b"victim%d", b"planted"]),
+                    ("folders named .., further down", [b"specifications", b"..", b"..", b"victim%d", b"dev-workflows", b"planted"]),
+                    ("a folder named .git", [b"dev-workflows-cost", b".git", b"planted"]))):
+                r, env = mode_world("mode-paths-%d" % n)
+                victim, good = os.path.join(os.path.dirname(r.path), "victim%d" % n), FEED + "theirs.md"
+                os.makedirs(victim)
+                rows = [([x.replace(b"%d", b"%d" % n) for x in names], b"planted\n"),
+                        ([x.encode() for x in good.split("/")], b"theirs\n")]
+                r.git("push", "-q", "-f", "origin", crafted(r.path, "origin/main", rows) + ":refs/heads/main")
+                got = run_start(env)
+                wrote = [f for top in (victim, os.path.join(r.path, "dev-workflows-cost", ".git"))
+                         for _, _, files in os.walk(top) for f in files]
+                check(got["_rc"] == 0 and wrote == [], "m_paths_out: %s: a start writes a file outside the repository, or in "
+                      "a .git (%r)" % (label, wrote))
+                held = None
+                if os.path.isfile(os.path.join(r.path, good)):
+                    with open(os.path.join(r.path, good), encoding="utf-8") as fh:
+                        held = fh.read()
+                check(held == "theirs\n" and not any("no path inside" in x or "not run" in x for x in got.get("print", [])),
+                      "m_paths_left: %s: the path is not left out alone (%r, %r)" % (label, held, got.get("print")))
+            r = new_repo(tmp, "mode-wall")
+            base = os.path.dirname(r.path)
+            for path in ("../mine", "a/../../mine", os.path.join(base, "mine"), "./mine", "a//mine", ".git/mine", "a/.GIT/mine"):
+                for how, call in (("written", lambda: sb._write_file(r.path, path, b"theirs\n")),
+                                  ("removed", lambda: sb._remove_file(r.path, path)),
+                                  ("made a link", lambda: sb._put_back(r.path, r.git("rev-parse", "HEAD"), path, "120000"))):
+                    with open(os.path.join(base, "mine"), "w") as fh:
+                        fh.write("mine\n")
+                    try:
+                        call()
+                        told = None
+                    except (sb.NotRun, OSError) as e:
+                        told = str(e)
+                    kept = None
+                    if os.path.isfile(os.path.join(base, "mine")):
+                        with open(os.path.join(base, "mine")) as fh:
+                            kept = fh.read()
+                    check(told and "no path inside the repository" in told and kept == "mine\n",
+                          "m_paths_wall: %s is %s (%r)" % (path, how, told))
+
+        m_paths()
+
         def wrapped_world(name):
             """w.md tracked on main as v0 and on B as vB; session/ab holds v1, the overlay over B: git refuses B's
             switch to main over that working copy unless it is lifted first."""
