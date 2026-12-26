@@ -445,7 +445,7 @@ specifications/BRD-<BRD-KEY>-<slug>/
 ├── coverage-ledger.md           # one row per [BR#n]; /brd-intake writes it, /brd-split resolves it
 ├── slices.md                    # slice rationale and deferral notes, /brd-split
 ├── design/                      # exported frame sets — one subdirectory each, images + an index; /frames indexes it, no grounding reads it (a root is never ground)
-├── dev-workflows/               # session bookkeeping: resume pointer, feedback, cost entries
+├── dev-workflows/               # session bookkeeping: resume pointer, feedback, cost entries, answers taken automatically
 └── PRD-<CHILD-KEY>-<child-slug>/ # a slice /brd-split confirmed — where its PRD, ARD and spec are authored
     ├── brd-link.md              # parent, claims and depends-on; /brd-split writes it, /prd-ground, /brd-package and /brd-reconcile add depends-on
     ├── brd/brd-inventory.md     # the parent's rows this slice claims, copied verbatim, /brd-split

@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.189.1] — 2026-12-26
+
+### Fixed
+
+- **The message that `/workflows-core:answer-recommended` prints when you switch it on names what 1.187.0 and 1.188.0 left to you**: a review that ended in `BLOCK`, each decision of your team in `/brd-interview`, what your customer answered, and the profile and the hours of a proposal. Nothing changes in which answers it takes.
+
 ## [1.189.0] — 2026-12-26
 
 **Before a run commits your documents to the specs repository, it now asks about what looks like a password or a token in them; and it takes the like out of the files it writes about itself.** Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, no session was.
