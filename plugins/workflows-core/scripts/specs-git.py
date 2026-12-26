@@ -52,6 +52,7 @@ it could not tell was changed, and handoff-diff lists such a path under unread a
                (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>]
                [--recorded-branch <b>, with --effect-started] [--effect-started] [--path=<p>]... [--paths-from=<file>]...
                [--inputs-from=<file>] --message-file=<file> [--body-file=<file>] [--misrooted-stdin] [--ended <stamp>]...
+               [--secret=commit|stop] [--answers=<what the question's call gives>]
   specs-git.py --specs "<value>" handoff pr --command /<name> [--started <stamp>] --branch <b>
                --mode new|earlier|reused --title <title> --body-file <file> [--label=<the handoff>] [--misrooted-stdin]
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
@@ -62,6 +63,7 @@ it could not tell was changed, and handoff-diff lists such a path under unread a
   specs-git.py --specs <root> land --default-ref <ref> --drop-held <sha7>
   specs-git.py --specs <root> drop-ahead --default <name> --branch session/<identity>
   specs-git.py --specs <root> snapshot
+  specs-git.py --specs <root> look-through
   specs-git.py --specs "<value>" tail <call> --command /<name> [--started <stamp>] [--input <file> | --input -]
   specs-git.py --specs "<value>" tail feedback --command /<name> [--started <stamp>] (--input <file> | --input -)
   specs-git.py --specs "<value>" tail followups --command /<name> [--started <stamp>] (--input <file> | --input -)
@@ -138,6 +140,13 @@ clauses act recorded in it. The sibling modules (state,
 lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them still runs the
 primitives above: specs_git_handoff.py only for require-on-main, branch-check, open-runs, ask-origin, ignored, locate, handoff, and where a
 start that is not its run's first, or a start's replay of HEAD's branch, reaches a move of the checkout.
+
+Two looks for passwords and tokens go with a commit here. handoff act has secret-scan.py read what the documents' commit adds,
+before it moves anything and right before it commits, and returns a find as a question (ask, kind secret; phase-handoff §2.4),
+whose answer its calls carry as --secret and --answers. What a commit of session files adds is a run's own words: what looks
+like a password is taken out of it by published_text.py without a question, by session-branch.py's look_through, wherever such
+a commit is made, and the print of the call that made it ends with a line that says so (looked_lines; specs-repo-git §2.1 step
+3, §6); look-through is that look alone, for a run that commits by hand.
 
 land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
 change -- from the snapshot its start took (snapshot prints one, the map --snapshot takes, each path's blob id, null
@@ -557,7 +566,7 @@ def refuse_links(root, declared):
                          "put the file or the folder itself in the link's place" % (shown(at), shown(p)))
 
 
-def handoff_stage(root, declared, hidden=None):
+def handoff_stage(root, declared, hidden=None, only_look=False):
     """phase-handoff §2.3 steps 1-4 over <declared>: status -z with every untracked file, each record's path classified
     against the declared paths (a rename's or copy's original consumed with its record, as status() does), the
     declared paths it reports staged with update-index --add --remove --replace, each path passed literally after --,
@@ -572,7 +581,8 @@ def handoff_stage(root, declared, hidden=None):
     stands; ignored: {path, rule} for each declared path a rule hides; ignored_error: add -f's first line where it
     refused, none of those then staged; error: update-index's first line where it failed, nothing then staged. NotRun,
     nothing staged, where a declared path is reached through a symbolic link (refuse_links), and where a merge, a revert, a
-    cherry-pick or a rebase stands unfinished in the checkout (sb.IN_PROGRESS's marks), or a declared path is unmerged."""
+    cherry-pick or a rebase stands unfinished in the checkout (sb.IN_PROGRESS's marks), or a declared path is unmerged. With
+    <only_look> nothing is staged: staged and ignored are what a call without it would stage and find hidden."""
     if not declared:
         raise NotRun("usage: handoff-stage needs at least one --path or --paths-from entry")
     refuse_links(root, declared)
@@ -601,7 +611,7 @@ def handoff_stage(root, declared, hidden=None):
     left = [p for p in left if p not in held]
     out = {"staged": staged, "unaccounted": [], "unreadable": unreadable, "ignored": [], "ignored_error": None,
            "error": None}
-    if staged:
+    if staged and not only_look:
         r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *staged, check=False)  # literal
         if r.returncode != 0:
             return dict(out, staged=[], error=_first_line(r, error=True))
@@ -609,9 +619,9 @@ def handoff_stage(root, declared, hidden=None):
     rules = (hidden or _hidden_rules)(root, inside) if inside else {}
     forced = [p for p in inside if rules.get(p)]
     if forced:  # §2.3 step 4: a deliverable an ignore rule hides is the run's to hand off all the same [M7]
-        r = sb.git(root, "add", "-f", "--", *_literal(forced), check=False)
+        r = None if only_look else sb.git(root, "add", "-f", "--", *_literal(forced), check=False)
         out["ignored"] = [{"path": p, "rule": rules[p]} for p in forced]
-        if r.returncode == 0:
+        if r is None or r.returncode == 0:
             out["staged"] = staged + forced
         else:
             out["ignored_error"] = _first_line(r, error=True)
@@ -1908,8 +1918,49 @@ def submodules_line(root, left):
         lines.shown_list(left), lines.pathspecs(left)]}) if left else None
 
 
+LOOKED_SHOWN = 8  # the files a line of looked_lines names; three where it says of each why
+
+
+def looked_lines():
+    """specs-repo-git §6's lines on what the looks through the session files of this call came to (session-branch.py's
+    look_through), one line for all files of a kind, and forgets it: looked.out for what was taken out of them, looked.held for
+    a file it was found in and could not be taken out of, which is then in no commit, looked.not for those not looked through,
+    a count of them past three. The words for what was found are published_text.py's. No line holds a value. A look that failed
+    does not keep a call from its end, and neither does a line on one that cannot be made."""
+    looked = dict(sb.LOOKED)
+    sb.LOOKED.clear()
+    if not looked:
+        return []
+    lines = _load_module("specs_git_lines")
+
+    def what(found):
+        kinds = _load_module("published_text").KINDS
+        each = [kinds[k][0] if n == 1 else kinds[k][1] % n for k, n in found.items()]
+        return " and ".join(filter(None, [", ".join(each[:-1]), each[-1]]))
+
+    def files(tid, some, values, most):
+        some = sorted(some)
+        shown = [lines.fill(tid, dict({"<file>": p}, **values(looked[p]))) for p in some[:most]]
+        return lines.Shown("; ".join(shown + ([lines.fill("looked.more", {"<n>": len(some) - most})] if len(some) > most else [])))
+
+    out, held = ([p for p, x in looked.items() if x.get("found") and ("why" in x) == bad] for bad in (False, True))
+    unread = [p for p, x in looked.items() if not x.get("found")]
+    said = []
+    if out:
+        said.append(lines.fill("looked.out", {"<each file>": files("looked.file", out, lambda x: {"<found>": what(x["found"])}, LOOKED_SHOWN)}))
+    if held:
+        said.append(lines.fill("looked.held", {"<each file>": files("looked.file.held", held, lambda x: {
+            "<found>": what(x["found"]), "<why>": x["why"]}, LOOKED_SHOWN)}))
+    if unread:
+        whys = list(dict.fromkeys(looked[p]["why"] for p in sorted(unread)))
+        said.append(lines.fill("looked.not", {"<each file>": files("looked.file.not", unread, lambda x: {"<why>": x["why"]}, 3) if len(unread) < 4
+                                              else lines.Shown(lines.fill("looked.count", {"<n>": len(unread), "<why>": "; ".join(whys[:3])}))}))
+    return said
+
+
 def submodules_named_after(specs, call):
-    """<call>'s JSON, that of a subcommand that can move the checkout at <specs>, its print ended with submodules_line over
+    """<call>'s JSON, that of a subcommand that can move the checkout at <specs>, or commit session files there, its print ended
+    with looked_lines, then with submodules_line over
     what every switch, pull, merge and replay it made left behind, and with pre.submodules.gone over those that still stand
     where the new commit holds none, read off HEAD's commit before the first of them (session-branch.py's _about_to_move) and
     after the call; as it is where nothing moved, with no git call for it, where submodule.recurse is not set, where none is
@@ -1921,6 +1972,9 @@ def submodules_named_after(specs, call):
             return None
     sb.MOVED = {}
     out = call()
+    said = looked_lines()
+    if said:
+        out["print"] = (out.get("print") or []) + said
     stood, sb.MOVED = next(filter(None, sb.MOVED.values()), None), None
     left, gone = read(lambda: sb.submodules_behind(sb.submodules_named(specs, stood, "HEAD"))) or ([], []) if stood else ([], [])
     lines = _load_module("specs_git_lines")
@@ -2035,7 +2089,9 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
     in-progress, naming the marker or unmerged path as error, where a rebase, merge, cherry-pick or revert, or an
     unresolved conflict, stands (_g1_in_progress), tested before staging, so nothing is staged or committed in it.
     NotRun, nothing staged, where one is git-lfs's pointer with an entry after it (sb.refuse_pointer).
-    <on_write> is called just before `git update-index`, the call's first write; <on_staged>, just before `git commit`, with
+    Each of them has what looks like a password taken out of the lines the commit adds, just before (sb.look_through); one it
+    was found in and could not be taken out of is left out.
+    <on_write> is called just before that look, the call's first write; <on_staged>, just before `git commit`, with
     {path: the blob the index holds for it, or None for a staged removal} over the paths the commit is about to name."""
     out = {"status": "nothing", "sha": None, "paths": [], "hook_paths": [], "error": None}
     lock = os.path.join(root, sb.text(sb.git(root, "rev-parse", "--git-path", "index.lock")))
@@ -2054,6 +2110,10 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
                 sb.refuse_pointer(p, fh.read())
     if on_write:
         on_write()
+    back = sb.look_through(root, paths, [sb.rev(root, "HEAD")])
+    paths = [p for p in paths if p not in back]
+    if not paths:
+        return out
     r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *paths, check=False)  # literal paths
     if r.returncode != 0:
         return dict(out, status="locked") if os.path.lexists(lock) else dict(out, status="failed", error=_first_line(r, error=True))
@@ -2583,11 +2643,16 @@ def _put(run, rec):
 
 
 def _remove(run):
-    """The run's record removed, at run["record_path"] (else <command>.json); then, where that was <command>.json,
+    """The folder of a handoff's answers taken away where the question it was made for was never answered
+    (specs_git_handoff.forget_answers_of); the run's record removed, at run["record_path"] (else <command>.json); then, where that was <command>.json,
     the newest record of the same command parked for this run (state.unpark) restored, its protects as it stands, or
     dropped where §3.5's open-run test no longer finds that run on HEAD's branch (_parked_keep)."""
     state, session, command = run["state"], run["session"], run["command"]
     at = run.get("record_path")
+    consent = (state.load(session, command, at=at) or {}).get("handoff_consent")
+    for entry in consent.values() if isinstance(consent, dict) else ():
+        if isinstance(entry, dict) and entry.get("look"):
+            _load_module("specs_git_handoff").forget_answers_of(entry)
     state.remove(session, command, at=at)
     if at is None or at == state.path(session, command):
         state.unpark(session, command, keep=_parked_keep)
@@ -6203,7 +6268,8 @@ def _own_commits(root, snap, message):
     sb.SETTLED: a whole file, a record or a register) keeps c1's version in c2: already uncommitted when the run
     started, it is the branch's (S1), left out of the change -- neither landed, lifted nor committed here -- and stays
     in the working tree for a later commit on the branch; an appended file's entries added since the start go with the
-    change. A <snap> path at False, of any class, whose version at the start no read could tell, is in neither c1 nor
+    change. Each path of the change has what looks like a password taken out of the lines it adds to HEAD's version and to
+    <snap>'s, just before it is stored (sb.look_through); one it could not be taken out of is left out, and looked_lines names it. A <snap> path at False, of any class, whose version at the start no read could tell, is in neither c1 nor
     c2 and is kept while status lists it. A file that is not there, or changes as it is stored, is looked for again once all
     others are taken, AWAY seconds in all, since an editor's own save can have it gone for a moment, and landed as removed it
     would stay so: at the next run's start it counts as the branch's. Not so one that was gone at the start. NotRun where one
@@ -6241,6 +6307,8 @@ def _own_commits(root, snap, message):
                 kept.append(p)
             continue
         own.append(p)
+    back = sb.look_through(root, own, [head], snap)
+    own = [p for p in own if p not in back]
     entries, until = {p: now(p) for p in own}, None
     while None in entries.values():
         until = until or time.monotonic() + AWAY
@@ -7085,7 +7153,7 @@ def land_cli(a):
     for checked-out the CHECKED_OUT_DETAIL object {outcome, text, remote, record, date, record_error}, from which
     reason.land.checked-out is worded (checked_out_values); for moved, the move's last refusal (branch-moved or
     checkout-moved) or null; for register-rebuild, none or failed; else null. kept names the paths §4 step 1 (1)'s guard
-    left out of the change (specs-repo-git), [] for none."""
+    left out of the change (specs-repo-git), [] for none. looked holds looked_lines' lines, to print as they stand."""
     default = _default_of(a.default_ref)
     _default_base(a.specs, default, a.default_ref)
     if a.retry_held or a.drop_held:
@@ -7110,16 +7178,16 @@ def land_cli(a):
         raise NotRun("usage: --commit-key is a key of addressing §1's grammar, got %s" % a.commit_key)
     snap = None if a.snapshot is None else _snapshot_arg(a.specs, a.snapshot)
     out = {"status": None, "sha7": None, "files": 0, "paths": [], "lifted": [], "default": default, "pushed": False,
-           "reason": None, "detail": None, "path": None, "permanent": None, "stuck": None, "kept": [], "error": None}
+           "reason": None, "detail": None, "path": None, "permanent": None, "stuck": None, "kept": [], "looked": [], "error": None}
     try:
         got = land(a.specs, a.branch, default, a.default_ref, session_subject(a.commit_key, a.command), snap,
                    a.register_rebuild, a.here, {"kind": None, "merged": None, "command": a.command, "stayed": a.branch},
                    retry_remote=False)  # as end's: earlier held entries land locally only (§4 step 1)
     except LandStopped as e:
-        return dict(out, error=str(e))
+        return dict(out, looked=looked_lines(), error=str(e))
     refused, stuck = got["refused"] or {}, got["stuck"]
     return dict(out, status=got["status"], sha7=got["sha"][:7] if got["sha"] else None, files=got["files"],
-                paths=got["paths"], lifted=got["lifted"], pushed=got["pushed"], kept=got["kept"],
+                paths=got["paths"], lifted=got["lifted"], pushed=got["pushed"], kept=got["kept"], looked=looked_lines(),
                 reason=refused.get("reason"),
                 detail=refused.get("detail"), path=refused.get("path"), permanent=refused.get("permanent"),
                 stuck=None if stuck is None else {"sha7": stuck["sha"][:7], "paths": stuck["paths"],
@@ -7213,7 +7281,8 @@ def _handoff_host():
     handoff_commit, §2.3's stage and §2.4's commit, refuse_links, §2.3's test of the declared paths for a symbolic link,
     and g0_block (_g0_block), the G0 block a handoff re-emits where HEAD
     is one no command may name; forge, the module that tells a GitLab origin and opens its merge request by the push
-    (§2.6.2); look (_Look), the look for passwords over a text a handoff publishes (§2.7); and not_run (NotRun)."""
+    (§2.6.2); look (_Look), the look for passwords over a text a handoff publishes (§2.7); scan, secret-scan.py, which reads the
+    lines a handoff's commit adds (§2.4); and not_run (NotRun)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, prefixes=PREFIXES, safe_branch=safe_branch, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
@@ -7227,7 +7296,7 @@ def _handoff_host():
                                  reserved=adr.reserved, in_class=_in_class, survivors=adr.survivors, lost=adr.lost,
                                  key_re=KEY_RE, carrier_fields=carrier_fields, record_opened=_record_opened, handoff_diff=handoff_diff,
                                  handoff_stage=handoff_stage, handoff_commit=handoff_commit, refuse_links=refuse_links,
-                                 forge=lambda: _Forge(_load_module("forge")), look=_Look,
+                                 forge=lambda: _Forge(_load_module("forge")), look=_Look, scan=lambda: _load_module("secret-scan"),
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 
 
@@ -7524,6 +7593,11 @@ def handoff_cli(a):
             if a.body_file is not None and not os.path.isfile(a.body_file):
                 raise NotRun("usage: --body-file names no file: handoff act takes the file the run wrote the merge "
                              "request's body into (workflows-core:phase-handoff §2.6.2)")
+            if a.secret == "commit" and a.answers is None:
+                raise NotRun("usage: --secret=commit goes with the --answers= of the question it answers: run the call the "
+                             "question's JSON gives, as it stands")
+            if a.answers is not None and not _load_module("specs_git_handoff").answers_named(a.answers):
+                raise NotRun("usage: --answers takes what the question's JSON gives: run its call as it stands")
             if not declared:
                 raise NotRun("usage: handoff act needs at least one declared path, --path=<path> or a --paths-from "
                              "entry (workflows-core:phase-handoff §2.9)")
@@ -7581,7 +7655,7 @@ def handoff_cli(a):
                  "body_file": os.path.abspath(a.body_file) if a.body_file else None}
         return handoff.handoff_act(_handoff_host(), a.specs, a.command, a.started, a.prefix, folder, a.keyless,
                                    a.label, a.recorded_branch, a.effect_started, declared, inputs, given, notice,
-                                   a.ended)
+                                   a.ended, a.secret, a.answers)
     return handoff.handoff_prepare(_handoff_host(), a.specs, a.command, a.started, a.cls, a.prefix, folder, a.keyless,
                                    a.label, a.not_offered, notice, a.recorded_branch, declared, inputs)
 
@@ -7706,6 +7780,7 @@ def main():
     p.add_argument("--default", required=True)
     p.add_argument("--branch", required=True)
     sub.add_parser("snapshot")
+    sub.add_parser("look-through")
     p = sub.add_parser("require-on-main")
     p.add_argument("--command", required=True)
     p.add_argument("--started")
@@ -7788,6 +7863,8 @@ def main():
     q.add_argument("--body-file")
     q.add_argument("--misrooted-stdin", action="store_true")
     q.add_argument("--ended", action="append", default=[])
+    q.add_argument("--secret", choices=("commit", "stop"))
+    q.add_argument("--answers")
     q = hsub.add_parser("pr")
     q.add_argument("--command", required=True)
     q.add_argument("--started")
@@ -7930,6 +8007,8 @@ def dispatch(a):
         return land_cli(a)
     if a.cmd == "snapshot":
         return snapshot(a.specs)
+    if a.cmd == "look-through":  # §2.1 step 3's look, for a run that commits by hand
+        return {"held": sb.look_through(a.specs, status(a.specs)["artifact"], [sb.rev(a.specs, "HEAD")]), "looked": looked_lines()}
     if a.cmd == "handoff-stage":
         return handoff_stage(a.specs, _declared(a.path, a.paths_from, root=a.specs))
     if a.cmd == "handoff-commit":

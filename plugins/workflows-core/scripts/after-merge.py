@@ -2114,6 +2114,7 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
             lambda _: entry["notes"].append("session-branch: not run (%s)" % _reason(session.raised)),
             lambda base: entry["notes"].append("%s was created at %s for the session files" % (mode["branch"], base)))
         moved, why = session.wrap(lambda: _move(sg, root, at, switch, unfetched, entry, before))
+        entry["notes"] += [said.rstrip(".") for said in sg.looked_lines()]  # of the commit a lift makes
         if not moved:
             entry["stayed"], entry["way"] = why, GIT_SAYS
     else:

@@ -2031,6 +2031,22 @@ def _filter_stores(root, path):
     return fields[1]
 
 
+@contextlib.contextmanager
+def index_ahead(root, paths):
+    """An index of its own, for a `with`: a copy of the one here in which each file of <paths> that git does not track stands as one
+    to come (add -N), an ignored one too, so that a diff against HEAD by it says what a commit of <paths> will add, a rename as
+    a rename, before anything is staged. That add stores nothing of a file."""
+    index = os.path.join(root, text(git(root, "rev-parse", "--git-path", "index")))
+    here = [p for p in paths if os.path.lexists(os.path.join(root, p)) and (linked(root, p) or not os.path.isdir(os.path.join(root, p)))]
+    with tempfile.TemporaryDirectory(prefix="session-branch-") as td:
+        scratch = os.path.join(td, "index")
+        if os.path.exists(index):
+            shutil.copy2(index, scratch)
+        for i in range(0, len(here), 500):
+            git(root, "add", "-N", "-f", "--", *[":(literal)" + p for p in here[i:i + 500]], env={"GIT_INDEX_FILE": scratch}, settings=_WHOLE_INDEX)
+        yield scratch
+
+
 def worktree_blob(root, path, write=False):
     """The blob id git would store for the working copy of <path>, or None; with write, the blob is stored. Where the
     path is tracked and its working copy is unchanged against the index (changed_paths), it is the
@@ -2746,6 +2762,150 @@ def rewrite_copy(root, path, make):
     return _rewritten(path, read, lambda had: None if had is None else make(had), write)
 
 
+LOOK_SECONDS = 60  # for all the files of one call to look_through; published_text.py gives one text 20 of its own at most
+LOOKED = {}  # what the looks of this call came to, path by path, for the lines that say it (specs-git.py's looked_lines)
+_NET = []
+
+
+def _published_text():
+    """published_text.py, the copy beside this script, as a module, loaded at the first look."""
+    if not _NET:
+        spec = importlib.util.spec_from_file_location("published_text", os.path.join(HERE, "published_text.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _NET.append(module)
+    return _NET[0]
+
+
+def _as_held(line):
+    """A line as look_through compares one: neither its indent nor its line end nor a comma behind it makes it a new one."""
+    return line.strip().rstrip(",")
+
+
+# In a file of JSON a line break inside a text is written as two signs, whose second reads as a letter of the word behind it. The
+# look has a sign there that no file of JSON holds and that a rule reads as a blank.
+_JSON_BREAKS = {"\\n": "\x1e", "\\r": "\x1d", "\\t": "\x1f"}
+
+
+def take_out_new(net, text, held, as_json=False):
+    """(<text> without what looks like a password or a token on a line that is not among <held>, lines as _as_held gives them,
+    {kind: how many}), by <net>, published_text.py. Every line of <held> stays as it is, whatever it holds: a commit has it
+    already. The look sees a line of ours in its place, so that nothing can be read out of it, save that its name for a secret
+    still stands before a value on the next line. A private key goes whole where one line of its body is new, since the first
+    line of every key reads the same. net.CouldNotLook where the look was not made."""
+    given = text
+    if as_json and not any(c in text for c in _JSON_BREAKS.values()):
+        text = re.sub(r"\\.", lambda m: _JSON_BREAKS.get(m[0], m[0]), text)
+    else:
+        as_json = False
+    lines = text.split("\n")
+    old = [_as_held(x) in held for x in lines]
+    if all(o or not x.strip() for x, o in zip(lines, old)):
+        return given, {}
+    keys = []
+    net._key_blocks(text, keys, time.monotonic() + net.SECONDS)
+    for a, b, _kind in keys:
+        first, last = text.count("\n", 0, a), text.count("\n", 0, b)
+        if not all(old[i] for i in range(first, last + 1) if lines[i].strip() and "PRIVATE KEY" not in lines[i] or first == last):
+            old[first:last + 1] = [False] * (last + 1 - first)
+    sign = next(c for c in map(chr, range(0xE000, 0xF8FF)) if c not in text)
+    seen, stands, i = [], [], 0
+    while i < len(lines):
+        if not (old[i] and lines[i].strip()):
+            seen.append(lines[i])
+            i += 1
+            continue
+        end = i
+        while end < len(lines) and old[end] and lines[end].strip():
+            end += 1
+        # A long run of them reads as eight, more than the look passes over on its way from a key's first line to its body.
+        for k in range(i, min(end, i + 8)):
+            stands.append("\n".join(lines[k:end if k == i + 7 else k + 1]))
+            names = net._NAME_ENDS_LINE.search(lines[end - 1][-120:]) if k == min(end, i + 8) - 1 else None
+            seen.append("%s%d%s%s" % (sign, len(stands) - 1, sign, " password:" if names else ""))
+        i = end
+    new, found = net.take_out("\n".join(seen))
+    if not found:
+        return given, {}
+    ours, order, out = re.compile("%s([0-9]+)%s(?: password:)?" % (sign, sign)), [], []
+    for line in new.split("\n"):
+        m = ours.fullmatch(line)
+        order += [int(m[1])] if m else []
+        out.append(stands[int(m[1])] if m else line)
+    if order != list(range(len(stands))):  # never a line of somebody's lost, whatever a rule comes to
+        raise net.CouldNotLook("a line that stood there before was not found again")
+    new = "\n".join(out)
+    if as_json:
+        for pair, one in _JSON_BREAKS.items():
+            new = new.replace(one, pair)
+    return new, found
+
+
+def look_through(root, paths, commits, had=None):
+    """specs-repo-git §2.1 step 3's look, right before session files are stored for a commit, whichever way they are committed:
+    of <paths>, those the commit takes, each file has what looks like a password or a token taken out of the lines the commit
+    adds, in its place in the working tree, by rewrite_copy, so that what somebody saves meanwhile is not lost and the file's
+    mode stays. It asks nothing. A line stays that <commits>, the versions the commit builds on, or <had>, {path: a blob the
+    file was made from}, hold at that path, and in a file none of them has, one that a file held which the commit removes, as
+    where a folder was renamed (_as_held says what makes two lines one).
+    What it came to goes into LOOKED, for the line that says it: {"found": {kind: how many}}; with "why" beside it where what
+    was found could not be taken out of the file; "why" alone where the file was not looked through, one that a filter driver
+    applies to among them, whose own form of it no read here gives. Such a file is committed as it stands, since a look that
+    fails is no reason not to commit; one that is known to hold something is not. Returns the paths of the last kind, which the
+    caller leaves out of the commit. It raises nothing."""
+    files = [p for p in paths if os.path.isfile(os.path.join(root, p)) and not linked(root, p)]
+    if not files:
+        return []
+    try:
+        net = _published_text()
+        filtered, commits = set(filtered_paths(root, files)), [c for c in dict.fromkeys(commits) if c]
+        at = [blobs(root, c, paths) for c in commits]
+    except Exception:  # its own words can quote what was read
+        LOOKED.update((p, {"why": "the look did not run"}) for p in files if p not in LOOKED)
+        return []
+    until, kept, moved = time.monotonic() + LOOK_SECONDS, [], []
+
+    def held(*ps):
+        """The lines the versions hold of <ps>, as _as_held gives them; a blob of <had> that git holds no more has none."""
+        shas = {by[p] for by in at for p in ps if by.get(p)}
+        shas = [(sha, True) for sha in shas] + [(sha, False) for sha in {(had or {}).get(p) for p in ps} - shas if sha]
+        return {_as_held(x) for sha, must in shas for x in
+                git(root, "cat-file", "blob", sha, check=must).stdout.decode("utf-8", "surrogateescape").split("\n")}
+
+    def look(p):
+        """(what was taken out of <p>, or found there, why it was not, or None)."""
+        found, stage = {}, "the version it was made from could not be read"
+        try:
+            stays = held(p)
+            if not stays:
+                moved[:] = moved or [held(*set(paths).difference(files))]
+                stays = moved[0]
+            stage = None
+
+            def make(data):
+                found.clear()
+                new, got = take_out_new(net, data.decode("utf-8", "surrogateescape"), stays, p.endswith((".json", ".jsonl")))
+                found.update(got)
+                return new.encode("utf-8", "surrogateescape") if got else data
+            rewrite_copy(root, p, make)
+            return found, None
+        except net.CouldNotLook as e:  # whose words name no part of the text
+            return {}, str(e)
+        except KeptOn:
+            return found, "something else was writing it"
+        except Exception as e:
+            return found, stage or "it could not be %s: %s" % ("written" if found else "read", getattr(e, "strerror", None) or type(e).__name__)
+    for p in files:
+        found, why = (({}, "a filter driver applies to it") if p in filtered else ({}, "the look took longer than %d s" % LOOK_SECONDS)
+                      if time.monotonic() > until else look(p))
+        if found or why:
+            was = LOOKED.get(p, {}).get("found", {})
+            LOOKED[p] = dict({"found": {k: was.get(k, 0) + found.get(k, 0) for k in {**was, **found}}} if was or found else {}, **({"why": why} if why else {}))
+        if found and why:
+            kept.append(p)
+    return kept
+
+
 def settle_copy(root, path, tip, theirs):
     """<theirs>, the bytes of <path>'s working copy, settled with <tip>'s version (settle(), the tip's side first, its
     entries being the older), so an entry only the branch holds survives a working copy that lacks it
@@ -3214,6 +3374,8 @@ def commit(root, branch, default_ref, message, include_ahead=False):
         if (_ours_to_take(root, tip, p, w, t, h, was.get(p), placed) if p in extra else
                 w != t and not not_in_place(w, h, p, placed.get(p))):
             judged[p] = w
+    back = look_through(root, list(judged), [tip, rev(root, "HEAD"), rev(root, default_ref)], placed)
+    judged = {p: w for p, w in judged.items() if p not in back}
     paths = list(judged)
     added, dropped, unsettled, through = {}, [], list(busy), []
     committed, changed = None, []
@@ -9004,7 +9166,7 @@ def dispatch(a):
     if a.cmd == "sync":
         return sync(a.specs, a.branch, a.default_ref)
     if a.cmd == "commit":
-        return commit(a.specs, a.branch, a.default_ref, a.message, a.include_ahead)
+        return dict(commit(a.specs, a.branch, a.default_ref, a.message, a.include_ahead), looked=LOOKED)
     if a.cmd == "lift":
         return lift(a.specs, a.branch)
     if a.cmd == "put-back":

@@ -328,6 +328,18 @@ T = {
     "end.declined-unreadable": "Specs repo: the declined paths in <file> could not be read (<reason>), so the line below does not name them",
     # Before the line, once for each member of the stop's tail profile the run made no call for (end --profile, §6), in the profile's order.
     "end.tail-missing": "NOTE: tail member <member> did not run — the <profile> tail runs it, and this run made no call for it.",
+    # §6's *What was taken out of a session file*: lines of their own at the end of a call's print (specs-git.py's
+    # looked_lines), <each file> one looked.file, looked.file.held or looked.file.not for each file of the line's kind, joined
+    # by "; ", looked.more after eight, or looked.count alone for more than three files that were not looked through; <found>
+    # published_text.py's own words.
+    "looked.out": "Left out of <each file>. A mark stands in its place in the file. Where it was no secret, write it back there and commit the file yourself: no run takes anything out of a line that a commit holds.",
+    "looked.file": "<file>: what looks like <found>",
+    "looked.held": "Not committed, since what looks like a secret could not be taken out of <each file>. Take it out yourself, or commit the file yourself where it is none.",
+    "looked.file.held": "<file>: <found> (<why>)",
+    "looked.not": "Not looked through for passwords: <each file>.",
+    "looked.file.not": "<file> (<why>)",
+    "looked.count": "<n> files (<why>)",
+    "looked.more": "…and <n> more",
     # §6, after a landing: in this order after the row its commit on <default> takes -- app.landed, app.landed.unlisted
     # where the run's start could not list the uncommitted paths, app.start-dirty-kept where the guard left paths out,
     # the register clause, app.held.stuck where a path was held alone -- then app.declined.
@@ -942,6 +954,22 @@ PH_T = {
     "hand.stage.refused": "git would not stage the deliverable on <branch> (<git's first line>)",
     "hand.nothing": "Phase handoff: no deliverable changes to commit on <branch><, which this run cut and has removed | , which this run cut and left in place, holding no commit of its own, since git would not delete it (<git's first line>) — a later run standing on <default> deletes it | , which this run cut and stays on, since git refused the switch back (<git's first line>) | >. Nothing was pushed, and no pull request was opened; the deliverable <is already on <default> | sits on <current>, unmerged | changed on <default> after <current> was cut, and <current> has not changed it | changed on <default-ref>, which your local <default> is behind | could not be placed, since the test that places it failed (<the first line of its stderr>)>.",
     "hand.commit.failed": "Phase handoff: NOT handed off — the commit failed (<the first line of git's error or the hook's output>). The deliverable is staged on <branch>, not committed. Nothing was pushed, and no pull request was opened.",
+    # §2.4's *The scan before the commit*: its question's two options (kind secret; its text is secret-scan.py's own), the
+    # commands of *Stopped at the scan*'s row, <the switch> hand.secret.switch, .origin or .cut, and the lines on a commit that
+    # was made: <finds> one hand.scan.place, or one hand.scan.file, for each, joined by "; ", or hand.scan.count alone.
+    "hand.secret.stop": "Stop — leave it uncommitted so I can remove it (Recommended)",
+    "hand.secret.commit": "Not a secret — commit it",
+    "hand.secret.stopped": "Phase handoff: NOT handed off — stopped before the commit<: <finds> | , and what looked like a secret is there no more>. Nothing was pushed, and no pull request was opened; the deliverable is <written and uncommitted on <current> | staged on <branch>, not committed>. To go on, take it out of the file, or leave it there if it is no secret; then[ lift the session files with the first command beneath, since git will not switch over them, and the next run puts them back;][ go to this run's branch with the second command beneath;] commit with the third command beneath[; push with the fourth command beneath, and open its pull request into <default>].\n<the lift>\n<the switch>\ngit -C \"<SPECS_PATH>\" update-index --add --remove --replace -- <path list> && git -C \"<SPECS_PATH>\" commit -m '<title>' -- <path list>\n<the push>",
+    "hand.secret.switch": "git -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <branch>",
+    "hand.secret.switch.origin": "git -C \"<SPECS_PATH>\" switch --no-track --no-overwrite-ignore -c <branch> refs/remotes/origin/<branch>",
+    "hand.secret.switch.cut": "git -C \"<SPECS_PATH>\" switch --no-track --no-overwrite-ignore -c <branch>[ <default-ref>]",
+    "hand.secret.push": "git -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
+    "hand.scan.answered": "Committed after your answer, though it looks like a secret: <finds>.",
+    "hand.scan.place": "<path>[, line <n>]",
+    "hand.scan.unread": "Not looked through for secrets: <finds>.",
+    "hand.scan.file": "<path> (<why>)",
+    "hand.scan.count": "<n> files (<why>)",
+    "hand.scan.not-run": "The scan for secrets did not run: <why>.",
     "hand.push.failed": "Phase handoff: committed <sha7> on <branch> — push FAILED (<reason>). The phase is NOT handed off; <sha7> stays on local <branch>. <Origin's <branch> holds commits yours lacks: look first, with the first command beneath, run on its own, for a file an ignore rule hides here, which a merge writes over without a word; merge origin's in with the second command beneath, settling any conflict and committing the merge; then push with the third command beneath | Once the cause is fixed, push with the third command beneath>, and open its pull request into <default>; a later handoff of <branch> re-publishes it too (§2.3).\ngit -C \"<SPECS_PATH>\" status --short --ignored\ngit -C \"<SPECS_PATH>\" pull --no-rebase --no-autostash origin refs/heads/<branch>\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
     "hand.push.refused": "Phase handoff: committed <sha7> on <branch> — push REFUSED: this identity may not push to origin (<git's first error line>). The phase is NOT handed off; <sha7> stays on local <branch>. Once you have push access, run the command beneath, then open its pull request into <default>.\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
     "hand.remote.none": "Phase handoff: committed <sha7> on <branch> — this specs repo has no origin remote, so nothing was pushed and no PR was opened. The phase is NOT handed off.",

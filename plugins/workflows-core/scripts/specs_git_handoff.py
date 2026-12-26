@@ -28,6 +28,8 @@ specs_git_lines, pinned to the reference that words it, so no wording lives here
 
 import collections
 import contextlib
+import hashlib
+import io
 import json
 import os
 import posixpath
@@ -3499,6 +3501,7 @@ def _finish_prepare(host, session, command, started, cls, label, remote, noted, 
     if rec is not None:
         _hd_undecline(rec, label or "")  # the choice asked again: the earlier answer's decline is void (§4.1)
         consent = dict(rec.get("handoff_consent") or {})
+        forget_answers_of(consent.get(label or ""))
         consent[label or ""] = {"class": cls, "remote": remote, "noted": noted, "forge": forge, "answer": None, "acted": False,
                                 "at": time.strftime(state.STAMP, time.gmtime())}
         rec["handoff_consent"] = consent
@@ -3625,11 +3628,12 @@ def _ha_out(**kw):
     return out
 
 
-def _ha_call(ctx, stamps):
-    """The handoff act call the moving question's first option runs: the asking call's --specs, --command, --started,
+def _ha_call(ctx, stamps, *more):
+    """The handoff act call the moving question's first option runs, and, with <more>, the flags of an answer, one the scan's
+    question leads to: the asking call's --specs, --command, --started,
     --prefix, --folder= or --keyless, --label=, --recorded-branch and --effect-started, its --path=, --paths-from=,
-    --inputs-from= and --message-file= values as the CLI took them (each file's path absolute), and the --ended stamps
-    <stamps>, every value quoted, as the skill runs it. Its --misrooted-stdin never reaches a call that asks: a run
+    --inputs-from= and --message-file= values as the CLI took them (each file's path absolute), the --ended stamps
+    <stamps>, and what the scan's question was answered (_Scan.carried), every value quoted, as the skill runs it. Its --misrooted-stdin never reaches a call that asks: a run
     carrying the flag fails §2.1's gate before the question."""
     g = ctx.given
     parts = ["--specs", ctx.root, "handoff", "act", "--command", ctx.command]
@@ -3646,6 +3650,7 @@ def _ha_call(ctx, stamps):
     parts += ["--body-file=" + g["body_file"]] if g.get("body_file") else []
     for s in stamps:
         parts += ["--ended", s]
+    parts += more or ctx.scan.carried()
     return " ".join(["python3", shlex.quote(ctx.host.script)] + [shlex.quote(p) for p in parts])
 
 
@@ -3664,6 +3669,221 @@ def _ha_save(ctx, update):
     return None
 
 
+# --- §2.4's *The scan before the commit*: what a handoff's commit adds is read for passwords and tokens by secret-scan.py, twice,
+# before anything has moved and right before the commit, and a find is a question ----------------------------------------------
+
+ANSWERS = "dw-scan-answers-"  # how the name of the folder begins that _Scan makes for the answers of one handoff
+_DIGEST = re.compile(r"text:[0-9a-f]{64}\Z")
+
+
+def answers_named(value):
+    """Whether <value>, a call's --answers, is of the two kinds a question's own calls carry (_Scan): the folder it made, known by
+    its name, or the digest of a question's text."""
+    return _DIGEST.match(value) is not None or os.path.isabs(value) and os.path.basename(value).startswith(ANSWERS)
+
+
+def forget_answers(folder):
+    """The folder of a handoff's answers taken away: the two files secret-scan.py keeps in it, and the folder. One that is gone, is
+    a link or holds anything else is left, without a word."""
+    if os.path.islink(folder):
+        return
+    for remove, path in ((os.unlink, os.path.join(folder, "key")), (os.unlink, os.path.join(folder, "answers")), (os.rmdir, folder)):
+        try:
+            remove(path)
+        except OSError:
+            pass
+
+
+def forget_answers_of(entry):
+    """The folder that a handoff's consent entry names for its answers, taken away: at the run's end, or as the choice is asked
+    anew, where the question it was made for was never answered."""
+    look = entry.get("look") if isinstance(entry, dict) else None
+    folder = look.get("answers") if isinstance(look, dict) else None
+    if isinstance(folder, str) and answers_named(folder):
+        forget_answers(folder)
+
+
+class _Scan:
+    """The scan of one handoff act call. <said>, the call's --secret, is what the person answered, None on a call that answers
+    nothing, and <answers> its --answers: the folder, outside every repository and nobody else's to read, in which secret-scan.py
+    keeps what was answered in this handoff, made at the first find and taken away by the call that ends the handoff
+    (forget_answers) or by the run's end; or, where none can be made or an answer cannot be kept there, `text:` and the digest
+    of the question's own text, so that a question that reads word for word as the one just answered is not put again.
+    unread, answered and why are of the last look: what could not be read, the finds the person has called no secret, and the
+    reason where the scan did not run. A find holds its key: none is ever printed or kept whole."""
+
+    def __init__(self, host, said, answers, declared):
+        self.host, self.said, self.declared = host, said, declared
+        self.digest = answers if answers and _DIGEST.match(answers) else None
+        self.folder = answers if answers and not self.digest else None
+        self.unread, self.answered, self.why = [], [], None
+        if self.folder and said == "commit":
+            with contextlib.redirect_stderr(io.StringIO()):  # its words to a caller that reads them there
+                try:
+                    host.scan().answer(self.folder, said)
+                except Exception:  # not kept: the question comes again
+                    pass
+
+    def carried(self):
+        """The flags by which a later call of this handoff knows what was answered."""
+        if self.folder:
+            return ["--answers=" + self.folder]
+        return ["--secret=commit", "--answers=" + self.digest] if self.digest and self.said == "commit" else []
+
+    def look(self, root, paths, index=None):
+        """The finds in what a commit of <paths> adds to HEAD, as the working tree holds them, that nobody has answered for, in the
+        order the handoff declares its paths, which is the same at both looks; <index> is the index git reads by, where it is not the repository's own (index_ahead). [] where the
+        scan did not run, which is no reason not to commit."""
+        self.unread, self.answered, self.why = [], [], None
+        before = os.environ.get("GIT_INDEX_FILE")
+        try:
+            _env("GIT_INDEX_FILE", index or before)
+            with contextlib.redirect_stderr(io.StringIO()):
+                return self._looked(self.host.scan(), root, paths) if paths else []
+        except Exception as e:  # its own words are shown only where they are git's or the system's, never what a rule read
+            said = _ha_first(self.host.redact_text(str(e))) if isinstance(e, (self.host.not_run, RuntimeError, OSError)) else ""
+            self.why = _hr_printable(self.host.lines, said or type(e).__name__)
+            return []
+        finally:
+            _env("GIT_INDEX_FILE", before)
+
+    def _looked(self, scan, root, paths):
+        key = scan.run_key(self.folder) if self.folder and scan.answers_folder(self.folder) else None
+        self.folder = self.folder if key else None  # one that is gone: the question comes again
+        found = scan.scan(root, paths, key)
+        if found["hits"] and not key and not self.digest:
+            key = self._made(scan)
+            found = scan.scan(root, paths, key) if key else found
+        place = {posixpath.normpath(p): i for i, p in enumerate(self.declared)}
+        found["hits"].sort(key=lambda h: (place.get(h["path"], len(place)), h["line"] or 0, h["rule"]))
+        self.unread, hits = found["doubt"], found["hits"]
+        if self.folder:
+            known = set(scan.kept_answers(self.folder)["commit"])
+            self.answered = [h for h in hits if h["key"] in known]
+            scan.sift(found, self.folder)
+            hits = found["hits"]
+            if {h["key"] for h in hits} != set(scan.kept_answers(self.folder)["asked"]):  # no answer to these can be kept
+                forget_answers(self.folder)
+                self.folder = None
+        if hits and not self.folder:
+            text = "text:" + hashlib.sha256(self.text(hits).encode("utf-8", "surrogateescape")).hexdigest()
+            if self.said == "commit" and text == self.digest:
+                self.answered, hits = hits, []
+            else:
+                self.digest, self.said = text, None
+        return hits
+
+    def _made(self, scan):
+        """The folder made, its key; None where answers cannot be kept in one."""
+        try:
+            self.folder = tempfile.mkdtemp(prefix=ANSWERS)
+        except OSError:
+            return None
+        key = scan.run_key(self.folder) if scan.answers_folder(self.folder) else None
+        if key is None:
+            forget_answers(self.folder)
+            self.folder = None
+        return key
+
+    def text(self, hits):
+        """The question's own text, secret-scan.py's: each find's file, line, kind and length, never its value."""
+        return self.host.scan().question({"hits": hits, "doubt": []})
+
+    def words(self, hits):
+        """The finds as a line of ours names them."""
+        return "; ".join(x.rstrip(".") for x in self.host.scan().in_words(hits))
+
+
+def _ha_ask(ctx, hits):
+    """The scan's question over <hits> (kind secret): its text; §2.4's two options; on, for each, the act call that carries the
+    answer; and again, the call that answers nothing and looks again, for a person who says that the find is gone."""
+    scan, lines = ctx.scan, ctx.lines
+    folder = ["--answers=" + scan.folder] if scan.folder else []
+
+    def call(*more):
+        return {"run": _ha_call(ctx, ctx.ended, *more), "timeout_ms": GATE_TIMEOUT_MS}
+    return {"kind": "secret", "print": [scan.text(hits)], "choices": [lines.PH_T["hand.secret.stop"], lines.PH_T["hand.secret.commit"]],
+            "on": {"1": call("--secret=stop", *folder), "2": call("--secret=commit", *(folder or ["--answers=" + scan.digest]))},
+            "again": call(*folder) if folder else {"run": _ha_call(ctx, ctx.ended), "timeout_ms": GATE_TIMEOUT_MS}}
+
+
+def _ha_asked(ctx, **held):
+    """What stands while the scan's question does, saved in the handoff's consent entry: its answers' folder, for the run's end to
+    take away where no answer comes; and, for a question right before the commit, <held>, what the call has done by then, for
+    the call that brings the answer to go on from, the entry no longer marked acted. None, or why it was not saved."""
+    def put(rec):
+        consent = dict(rec.get("handoff_consent") or {})
+        consent[ctx.label or ""] = dict(consent.get(ctx.label or "") or {}, look=dict(held, answers=ctx.scan.folder),
+                                        **({"acted": False} if held else {}))
+        rec["handoff_consent"] = consent
+    return _ha_save(ctx, put)
+
+
+def _ha_lines_of_scan(ctx):
+    """The lines on a commit that was made: what went into it after the person's answer, what the scan could not read, up to three
+    files by name and else their number, and that it did not run."""
+    lines, scan, out = ctx.lines, ctx.scan, []
+    if scan.answered:
+        places = list(dict.fromkeys((h["path"], h["line"]) for h in scan.answered))
+        shown = [lines.fill("hand.scan.place", {"<path>": p, "<n>": n}) for p, n in places[:8]]
+        shown += [lines.fill("hand.more", {"<n>": len(places) - 8})] if len(places) > 8 else []
+        out.append(lines.fill("hand.scan.answered", {"<finds>": lines.Shown("; ".join(shown))}))
+    if scan.unread:
+        whys = [_hr_printable(lines, ctx.host.redact_text(d["reason"])) for d in scan.unread]
+        shown = ([lines.fill("hand.scan.file", {"<path>": d["path"], "<why>": why}) for d, why in zip(scan.unread, whys)] if len(whys) < 4 else
+                 [lines.fill("hand.scan.count", {"<n>": len(whys), "<why>": "; ".join(list(dict.fromkeys(whys))[:3])})])
+        out.append(lines.fill("hand.scan.unread", {"<finds>": lines.Shown("; ".join(shown))}))
+    if scan.why:
+        out.append(lines.fill("hand.scan.not-run", {"<why>": scan.why}))
+    return out
+
+
+def _ha_first_look(ctx):
+    """§2.4's first look, before anything has moved: (the paths this handoff would stage as they stand, the finds nobody has
+    answered for). Where it cannot be made nothing is asked here, since the second look comes right before the commit."""
+    takes = []
+    try:
+        takes = ctx.host.handoff_stage(ctx.root, ctx.declared, _ha_hidden(ctx), only_look=True)["staged"]
+        with ctx.sb.index_ahead(ctx.root, takes) as index:
+            return takes, ctx.scan.look(ctx.root, takes, index)
+    except (ctx.host.not_run, OSError):
+        return takes, []
+
+
+def _ha_stopped(ctx, out, takes, hits, switch=None, staged=False):
+    """*Stop*, whose handoff ends as a decline does: the consent entry acted, the declared paths recorded as declined, and §4.1's
+    *Stopped at the scan* row over <hits>, what is still to be found of what the question named, with the commands that bring
+    <takes> to origin once it is taken out, or is no secret: <switch>, a line that brings the checkout to the handoff's branch,
+    None where it stands there, the commit and, where there is an origin, the push. <staged>: the question came right before
+    the commit, so the paths are staged on that branch."""
+    lines, state, root = ctx.lines, ctx.host.state, ctx.root
+    title, takes = "", takes or ctx.declared
+    try:
+        with open(ctx.given["message_file"], encoding="utf-8", errors="replace") as fh:
+            title = ctx.host.look.through(fh.readline().strip())[0]
+    except (KeyError, OSError):
+        pass
+    lift = _lift(ctx) if switch else None
+    where = lines.placeholder("hand.secret.stopped", "<written")
+    folder = [p for p in takes if os.path.isdir(os.path.join(root, p)) and not os.path.islink(os.path.join(root, p))]
+    v = {"<SPECS_PATH>": root, "<branch>": out["branch"], "<current>": out["head"], "<default>": ctx.default, "<finds>": lines.Shown(ctx.scan.words(hits)) if hits else None,
+         lines.placeholder("hand.secret.stopped", "<: "): 0 if hits else 1, where: 1 if staged else 0,
+         "<the lift>": lines.AsIs(lift.text) if lift else None, "<the switch>": lines.AsIs(switch) if switch else None,
+         "<path list>": [lines.shell_paths(takes), lines.pathspecs([p for p in takes if p not in folder])],
+         "<title>": lines.sq_path(title or "NOISSUE Add the documents"),
+         "<the push>": lines.AsIs(lines.fill("hand.secret.push", {"<SPECS_PATH>": root, "<branch>": out["branch"]}))
+         if (out.get("remote") or (ctx.rec or {}).get("remote") or "origin") != "none" else None}
+
+    def close(rec):
+        consent = dict(rec.get("handoff_consent") or {})
+        entry = dict(consent.get(ctx.label or "") or {}, acted=True, at=time.strftime(state.STAMP, time.gmtime()))
+        entry.pop("look", None)
+        entry["declined"] = list(dict.fromkeys(list(entry.get("declined") or []) + state.add_declined(rec, ctx.declared)))
+        rec["handoff_consent"] = dict(consent, **{ctx.label or "": entry})
+    error = _ha_save(ctx, close)
+    return _ha_out(**dict(out, row="stopped", print=list(ctx.notes) + [lines.fill("hand.secret.stopped", v)], acted=True, error=error or out.get("error")))
+
+
 def _ha_acted(ctx):
     """The handoff's handoff_consent entry under its label marked acted, its at the stamp of this call: the mark every
     outcome of handoff act's own follows, so the run's end prints its Stopped before the handoff ran line only for an
@@ -3673,6 +3893,7 @@ def _ha_acted(ctx):
         consent = dict(rec.get("handoff_consent") or {})
         entry = dict(consent.get(ctx.label or "") or {})
         entry.update(acted=True, at=time.strftime(ctx.host.state.STAMP, time.gmtime()))
+        entry.pop("look", None)
         consent[ctx.label or ""] = entry
         rec["handoff_consent"] = consent
     ctx.acted = True
@@ -3889,6 +4110,14 @@ def _ha_cut(sb, root, name, at):
     """§2.2's cut of <name> at <at>, <default-ref>, or at HEAD where <at> is None: switch --no-track -c, which writes
     no upstream into .git/config, whatever branch.autoSetupMerge says, so a read-only config refuses nothing."""
     return sb.git(root, *(["switch", "--no-track", "-c", name] + ([at] if at else [])), check=False)
+
+
+def _ha_way(ctx, name, how, at):
+    """The command by which a person brings the checkout onto <name> as this handoff would have (rule 3's switch, or the cut at
+    <at>), for a line that gives them the rest to do."""
+    here = ctx.sb.rev(ctx.root, "refs/heads/" + name)
+    tid = "hand.secret.switch.cut" if how != "reuse" else "hand.secret.switch" if here else "hand.secret.switch.origin"
+    return ctx.lines.fill(tid, {"<SPECS_PATH>": ctx.root, "<branch>": name, "<default-ref>": at})
 
 
 def _ha_stacked(ctx, stacked):
@@ -4208,7 +4437,7 @@ def _ha_outcome(ctx, fields):
     return _ha_save(ctx, put)
 
 
-def _ha_finish(ctx, done, created, refused):
+def _ha_finish(ctx, done, created, refused, hidden=()):
     """phase-handoff §2.3 to §2.5 on the branch the handoff stands on, in the act call that reached it (§2.2's *Where
     the script runs the handoff*), <done> the JSON so far, <created> whether the call cut that branch, <refused>
     whether git refused its cut at <default-ref>. §2.3's stage (host.handoff_stage, the declared paths, an ignored
@@ -4252,7 +4481,7 @@ def _ha_finish(ctx, done, created, refused):
     copies = _ha_copy_clauses(ctx, _default_copies(ctx, ctx.ref)) if refused else []  # once §2.3 has staged (R-Y)
     st = st or {"staged": [], "unaccounted": [], "unreadable": [], "ignored": [], "ignored_error": None, "error": None}
     err = st.get("ignored_error")
-    hidden = [dict(e, staged=err is None) for e in st.get("ignored") or []]
+    hidden = [dict(e, staged=err is None) for e in st.get("ignored") or []] + list(hidden)  # one that is staged by now is hidden no more
 
     def clauses_for(row, branch, removed=False):  # Stacked and the copies where this run committed or staged
         out = ([] if removed else list(subst)) + ([] if row in ("nothing", "gate-failed") else stacked + copies)
@@ -4323,6 +4552,12 @@ def _ha_finish(ctx, done, created, refused):
                    clauses_for("push-failed", name), paths, sha=sha, committed=committed)
 
     commit = None
+    hits = ctx.scan.look(root, st["staged"])
+    if hits:
+        why = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)
+        if why is None:
+            return _ha_out(**dict(done, ask=_ha_ask(ctx, hits), print=list(ctx.notes), acted=False))
+        return _ha_stopped(ctx, dict(done, error=why), st["staged"], hits, staged=True)  # the answer would find nothing to go on from
     if st["staged"]:
         with _as_called(ctx):
             try:
@@ -4334,7 +4569,7 @@ def _ha_finish(ctx, done, created, refused):
                 "<the first line of git's error or the hook's output>": commit["error"], "<branch>": name}),
                 clauses_for("commit-failed", name))
     if commit is not None and commit["status"] == "committed":
-        ctx.notes += commit["left_out"]
+        ctx.notes += commit["left_out"] + _ha_lines_of_scan(ctx)
         carried = set(commit["paths"])
         hooked += [p for p in commit["hook_paths"] if p not in st["staged"]]
         return publish(commit["sha"], [p for p in st["staged"] if p in carried], True)
@@ -4366,7 +4601,7 @@ def _ha_finish(ctx, done, created, refused):
 
 
 def handoff_act(host, root, command, started, prefix, folder=None, keyless=None, label=None, recorded=None,
-                effect_started=False, declared=(), inputs=(), given=None, misrooted_notice=None, ended=()):
+                effect_started=False, declared=(), inputs=(), given=None, misrooted_notice=None, ended=(), secret=None, answers=None):
     """phase-handoff §2's handoff-to-main for the run of this session and <command> whose record <started> names, on
     the specs tree at <root> (SPECS_PATH as set, "" meaning unset), for a handoff of <prefix> and <folder> (or
     <keyless>) under <label>, its declared deliverable paths <declared> and the inputs the run read <inputs>: run only
@@ -4400,8 +4635,13 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
     where the record could not be saved, the call going on. Past its acted mark it exits 0, a signal during §2.5's push
     among its outcomes (_ha_push), save where a failure it did not foresee, or a signal outside its push, ends it past
     that mark (§2.2: the run's Gate failed line then says it stopped part-way)."""
-    return _ha_labelled(host.lines, _ha_act(host, root, command, started, prefix, folder, keyless, label, recorded,
-                                            effect_started, declared, inputs, given, misrooted_notice, ended), label)
+    scan = _Scan(host, secret, answers, declared)
+    out = _ha_labelled(host.lines, _ha_act(host, root, command, started, prefix, folder, keyless, label, recorded,
+                                           effect_started, declared, inputs, given, misrooted_notice, ended, scan), label)
+    if out["ask"] is None:  # the handoff has ended: so has the use of its answers
+        for left in {scan.folder, answers if answers and not _DIGEST.match(answers) else None} - {None}:
+            forget_answers(left)
+    return out
 
 
 def _ha_labelled(lines, out, label):
@@ -4415,7 +4655,7 @@ def _ha_labelled(lines, out, label):
 
 
 def _ha_act(host, root, command, started, prefix, folder, keyless, label, recorded, effect_started, declared, inputs,
-            given, misrooted_notice, ended):
+            given, misrooted_notice, ended, scan):
     """handoff_act's body: its JSON, before _ha_labelled gives its lines a labelled handoff's prefix."""
     lines, state, sb = host.lines, host.state, host.sb
     session = state.session_id()
@@ -4428,7 +4668,7 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
     ctx = types.SimpleNamespace(
         host=host, sb=sb, lines=lines, root=root, command=command, started=started, rec=rec, session=session,
         prefix=prefix, folder=folder, keyless=keyless, label=label, recorded=recorded, effect_started=effect_started,
-        declared=list(declared), inputs=list(inputs), given=dict(given or {}), notes=[], read_only=False,
+        declared=list(declared), inputs=list(inputs), given=dict(given or {}), notes=[], read_only=False, scan=scan, ended=list(ended), free=False,
         lazy=os.environ.get("GIT_NO_LAZY_FETCH"), acted=False, top=None, default=None, ref=None, values={})
     base = {"label": label, "remote": entry.get("remote"), "noted": entry.get("noted")}
 
@@ -4454,6 +4694,14 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
             if ctx.default is None:  # nothing to cut a branch from, or to aim a pull request at
                 return refuse("gate-failed", [], lines.PH_T["hand.gate.no-default"])
             _ha_read(host.refuse_links, root, ctx.declared)
+            held = entry.get("look") if isinstance(entry.get("look"), dict) else {}
+            if isinstance(held.get("done"), dict) and held["done"].get("branch") == head:  # the answer to the question before the commit
+                ctx.free, done = held.get("free", False), dict(held["done"], ask=None)
+                if scan.said == "stop":
+                    staged = _ha_read(host.handoff_stage, root, ctx.declared, _ha_hidden(ctx), only_look=True)["staged"]
+                    return _ha_stopped(ctx, done, staged, scan.look(root, staged), staged=True)
+                done["error"] = _ha_acted(ctx) or done.get("error")
+                return _ha_finish(ctx, done, held.get("created"), held.get("refused"), held.get("hidden") or ())
             intended = _ha_read(intended_name, host, root, prefix, folder, keyless)
             got = _ha_read(resolve_branch, host, root, prefix, folder, keyless,
                            [k for k in rec.get("keys") or [] if k], recorded=recorded,
@@ -4467,8 +4715,16 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
                 _ha_read(_mode, ctx)  # read before the move, so a failure of it is the Gate failed row, nothing moved
                 move = {"command": command, "the move": lines.fill("hand.switch.move", {"<branch>": name}),
                         "call": lambda stamps: _ha_call(ctx, stamps), "timeout_ms": GATE_TIMEOUT_MS}
+            takes, hits = _ha_first_look(ctx)
+            if scan.said == "stop":
+                return _ha_stopped(ctx, out, takes, hits, None if stay else _ha_way(ctx, name, how, at))
+            if hits:
+                _ha_asked(ctx)
+                return _ha_out(ask=_ha_ask(ctx, hits), **out)
+            if not stay:
                 ask = _ha_read(others_open, host, ctx.top, session, started, list(ended), move)[0]
                 if ask is not None:
+                    _ha_asked(ctx) if scan.folder else None
                     return _ha_out(ask=ask, **out)
             error = _ha_acted(ctx)  # the handoff's own outcome follows: mark it before the move
     except _ActStopped as e:  # a read that failed, a name outside the safe class, a failure after an ended protection
