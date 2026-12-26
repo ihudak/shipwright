@@ -42567,6 +42567,46 @@ exit 3
             globals()["AWAY"] = keep
         case("mw_away", away)
 
+        def by_the_text():
+            """specs-repo-git §4 step 4 as a run follows it by hand, its five commands taken out of the reference: whatever somebody
+            stages between two of them stays, but for the one case the text names, and a hook's leftover goes."""
+            with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
+                srg = fh.read()
+            step = srg[srg.index("4. **Commit — by pathspec, never the index.**"):srg.index("Nothing in this commit-and-restore form is particular")]
+            forms = re.findall(r'`git -C "\$SPECS_PATH" (diff --cached|commit|diff-tree|restore)\s([^`]*)`', step)
+            check([f for f, _ in forms] == ["diff --cached", "diff --cached", "commit", "diff-tree", "diff --cached", "restore"], "mw_text_forms: (%r)" % forms)
+            forms = [shlex.split(f + " " + rest.replace("…", "").replace("'<message>'", "m").replace("':(literal)<path>'", "")) for f, rest in forms]
+
+            def follow(r, some, step):
+                """The step over <some>, staged; <step>(n) is what somebody does ahead of the nth command, one with nothing to do too."""
+                def run(n, *paths):
+                    if n < 5:
+                        step(n)
+                    got = r.git(*forms[n], *[":(literal)" + p for p in paths])
+                    return [x for x in got.split("\0") if x]
+                raw = lambda fields: {p: meta.split()[1:4:2] for meta, p in zip(fields[::2], fields[1::2])}
+                listed = run(0, *some)
+                handed = raw(run(1))
+                run(2, *listed)
+                made, now = raw(run(3)), run(4)
+                left = [p for p in made if p in now and not (p in handed and p not in listed) and handed.get(p) != made[p]]
+                step(5)
+                if left:
+                    run(5, *left)
+            CHANGES, ADDS = "echo hook >> %s; git add %s\n" % (COST, COST), "echo hook > n.md; git add n.md\n"
+            ROWS = [(body, COST, n) for body in ("", ADDS) for n in range(3, 6)] + [("", "b.md", n) for n in range(6)] + [(CHANGES, "b.md", n) for n in range(6)]
+            for body, rel, n in ROWS + [(CHANGES, None, 9), (ADDS, None, 9), ("git rm -q b.md\n", None, 9), ("chmod +x %s; git add %s\n" % (COST, COST), None, 9)]:
+                r = repo({COST: "one\n", "b.md": "b\n"})
+                if body:
+                    hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), body)
+                r.write(COST, "two\n")
+                r.git("add", COST)
+                follow(r, [COST], lambda k: (save(r, rel), r.git("add", rel)) if k == n else None)
+                index = {p: r.git("show", ":" + p) + "\n" for p in r.git("diff", "--cached", "--name-only", "--no-renames").split("\n") if p}
+                check(index == ({rel: MINE} if rel else {}) and r.git("show", "HEAD:" + COST).startswith("two"),
+                      "mw_text: %r staged ahead of command %d is lost, or a hook's leftover stays (%r, %r)" % (rel, n, body, index))
+        case("mw_text", by_the_text)
+
         def staged_here():
             """The same at the here form's last step, whose commit moves the branch alone."""
             for what, act, when, want in (("nobody stages", None, None, {}), ("staged since the move", 1, "at once", {COST: MINE}),

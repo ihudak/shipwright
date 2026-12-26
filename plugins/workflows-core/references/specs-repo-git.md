@@ -1009,8 +1009,12 @@ before a docs repository is resolved, and `/docs-workflows:document` for a direc
    became one — which the commit would read as a repository of its own and
    refuse; it carries that file's staged removal with the files under it.
    Where it lists none, there is nothing to commit: emit step 3's outcome line
-   instead. Then read everything the index holds staged, the same command
-   with no path, which the restore below needs, and commit:
+   instead. Then read everything the index holds staged, which the restore
+   below needs,
+   `git -C "$SPECS_PATH" diff --cached --raw --no-abbrev -z --no-renames`: a
+   record for each path, `:<mode> <mode> <id> <id> <letter>`, the second mode
+   and the second id what the index holds, and then the path. Of the paths
+   listed above it shows what the commit is handed. Then commit:
    `git -C "$SPECS_PATH" commit -q -m '<message>' -- ':(literal)<path>' …`, one
    `':(literal)<path>'` argument per listed path. A plain `git commit` takes
    whatever the index holds, and §3.3 G1 lets this step run beside changes
@@ -1023,20 +1027,25 @@ before a docs repository is resolved, and `/docs-workflows:document` for a direc
    commit runs the `pre-commit` hook against a temporary index, so a file the
    hook fixes and re-stages, adds, or removes is committed while the real
    index keeps the old entry (measured on git 2.43: `MM`, `D ` beside `??`,
-   and `AD`). Once the commit lands, read the paths it carries,
-   `git -C "$SPECS_PATH" diff-tree --no-commit-id --name-only -r -z --root --no-renames HEAD`,
-   and the paths whose index entry now differs from `HEAD`,
+   and `AD`). Once the commit lands, read what it carries,
+   `git -C "$SPECS_PATH" diff-tree --no-commit-id --raw --no-abbrev -r -z --root --no-renames HEAD`,
+   in records like those, and the paths whose index entry now differs from `HEAD`,
    `git -C "$SPECS_PATH" diff --cached --name-only -z --no-renames`. Over the
    paths on both of those two lists, less every path the read before the
    commit listed that the commit's own pathspecs do not name — a change
-   somebody else had staged, left as they staged it — run
+   somebody else had staged, left as they staged it — and less every path
+   whose second mode and second id are the same in that read's record and in
+   the commit's, run
    `git -C "$SPECS_PATH" restore --staged -- ':(literal)<path>' …`, and run
    nothing where none is left. Never over the commit's whole list: a path the
    commit deleted is in neither `HEAD` nor the index, and one pathspec that
    matches nothing fails the whole `restore`, which then restores nothing.
-   **Where `specs-git.py` makes it, what somebody stages meanwhile stays.** The
-   two lists are read after the commit, so a `git add` made since would be on
-   both. The script takes an entry for the commit's leftover only where the
+   **A path the commit carries just as it was handed has no leftover**: no hook
+   touched it, so where the index holds it otherwise now, somebody has staged it
+   since, and it stays as they staged it. One case cannot be told: a file that a
+   hook changed and that somebody stages in the few calls between the commit and
+   this restore. That staging is undone; the file itself keeps what it holds.
+   **Where `specs-git.py` makes it, that window is all but gone.** The script takes an entry for the commit's leftover only where the
    commit carries that path otherwise than the index held it as the commit
    began, or where a hook put a file in the place of the folder that a path the
    commit was handed lies in. It brings those entries over, as step 1's here
