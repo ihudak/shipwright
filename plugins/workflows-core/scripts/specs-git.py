@@ -711,8 +711,8 @@ def _made_on(root, before):
 
 
 def _astray(root, entries, sha):
-    """{path: its entry there, None for none} for each of <entries> (staged_entries'), of which <sha>, a commit by pathspec just
-    made, carries another version, and git had read another one: a commit by pathspec reads the files anew, so what somebody
+    """{path: its entry there, None for none} for each of <entries>, what a commit of ours was to hold at each path, of which <sha>,
+    just made by pathspec, carries another version, and git had read another one: a commit by pathspec reads the files anew, so what somebody
     saved after they were staged and looked through goes into it. Where git read what was handed over, as the index says, which
     then has it, the other version is a hook's, or a filter's that never makes the same one twice."""
     made, read = _entries_of(root, sha, entries), _index_entries(root, entries)
@@ -725,17 +725,16 @@ def _entries_of(root, sha, paths):
     return {p: held[p] if p in held and held[p][0] != "040000" else None for p in paths}
 
 
-def _take_back(root, before, sha, last, paths):
-    """<sha>, the commit that this call has just made on <before> and nobody has seen, taken off HEAD's branch, the index and the
-    files as they stand. The reason, for a person, where it stands all the same: another commit stands on it (<last> False), or
-    git, or a hook, does not let the branch go back. Nothing is pushed then."""
-    r = sb.git(root, "update-ref", "-m", "commit taken back: a file was saved after it was looked through",
-               *(["HEAD", before] if before else ["-d", "HEAD"]), sha, check=False) if last else None
-    if r is not None and r.returncode == 0:
-        return None
-    return ("commit %s holds %s as saved while git committed, not looked through for secrets, and it could not be taken back (%s): "
-            "nothing was pushed; look at it before you push the branch" % (
-                sha[:7], _flow()[1].shown_list(paths), "another commit stands on it" if r is None else _first_line(r, error=True)))
+def _take_back(root, before, sha, last):
+    """Whether <sha>, the commit that this call has just made on <before> and nobody has seen, is off HEAD's branch, the index and
+    the files as they stand. Where another commit stands on it (<last> False), or git, or a hook, does not let the branch go
+    back, it stays, kept from every push until it has been looked through (sb.keep_from_push)."""
+    r = last and sb.git(root, "update-ref", "-m", "commit taken back: a file was saved after it was looked through",
+                        *(["HEAD", before] if before else ["-d", "HEAD"]), sha, check=False)
+    if r and r.returncode == 0:
+        return True
+    sb.keep_from_push(root, sha)
+    return False
 
 
 def handoff_commit(root, declared, message_file, entries=None, passes=None):
@@ -747,8 +746,7 @@ def handoff_commit(root, declared, message_file, entries=None, passes=None):
     then the index restore specs-repo-git §4 step 4 gives (_after_commit). With <entries>, staged_entries' map that the caller has
     had looked through, a commit that git made of files saved since (_astray) is taken back, and <passes>, given the entries that
     commit has, says whether nothing is to be found in them: it is put back then, and stays off otherwise.
-    status: committed, nothing, unlooked (taken back, the paths staged), stands (one that could not be taken back, error saying
-    so for a person), or failed with git's or the hook's first line; left_out, on a commit, the person's line for
+    status: committed, nothing, unlooked (taken back, the paths staged), or failed with git's or the hook's first line; left_out, on a commit, the person's line for
     what was taken out of its message, or for a message that could not be looked through."""
     if not declared:
         raise NotRun("usage: handoff-commit needs at least one --path or --paths-from entry")
@@ -756,7 +754,7 @@ def handoff_commit(root, declared, message_file, entries=None, passes=None):
         raise NotRun("usage: --message-file names no file: %s" % message_file)
     out = {"status": "nothing", "sha": None, "paths": [], "hook_paths": [], "error": None, "left_out": []}
     before = sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW))
-    listed = [p for p in declared if p in before and not _folder(root, p)]
+    listed = [p for p in declared if p in before and not _folder(root, p)] if entries is None else list(entries)
     if not listed:
         return out
     try:
@@ -771,13 +769,12 @@ def handoff_commit(root, declared, message_file, entries=None, passes=None):
                data=None if asis else message.encode("utf-8", "surrogateescape"))
     if r.returncode != 0:
         return dict(out, status="failed", error=_first_line(r))
-    sha, last = _made_on(root, on) if entries else (None, True)
-    astray = sha and _astray(root, entries, sha)
-    if astray:
-        stands = _take_back(root, on, sha, last, sorted(astray))
-        if stands:
-            return dict(out, status="stands", error=stands)
-        if not passes(_entries_of(root, sha, entries)):
+    if entries is not None:
+        sha, last = _made_on(root, on)
+        others = [p for p in declared if p not in entries]
+        due = {**(_entries_of(root, on, others) if on else dict.fromkeys(others)), **entries}
+    if entries is not None and _astray(root, due, sha) and _take_back(root, on, sha, last):
+        if not passes(_entries_of(root, sha, due)):
             return dict(out, status="unlooked")
         sb.git(root, "update-ref", "-m", "commit: looked through", "HEAD", sha, on or "")
     line = _Look.line("message", found, why)
@@ -2231,11 +2228,10 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
         astray = [p for p, e in _astray(root, entries, sha).items() if e and not look.passes(p, e[1])]
         if not astray:
             return dict(out, status="committed", **_after_commit(root, list(entries), before))
-        stands = _take_back(root, on, sha, last, sorted(astray))
-        if stands:
-            for p in astray:  # the message names them
+        if not _take_back(root, on, sha, last):
+            for p in astray:  # the push says it
                 sb.LOOKED.pop(p, None)
-            raise NotRun(stands)
+            return dict(out, status="committed", **_after_commit(root, list(entries), before))
         still = look.through(astray) if more > 1 else astray  # those that stray to the last stay out, and the others go
         _unstage(root, _index_entries(root, still))
         back += still

@@ -48,8 +48,12 @@ loop: a **run-start** flush and branch disposition (`specs-preflight`, §3) and 
    is pushed, and only while the branch still names it; it touches no
    working-tree file, and what the commit held stays staged, save a session
    file that is left out. Where the branch cannot go back, since another
-   commit stands on this one or a hook refuses, the call pushes nothing and
-   ends on a message that names the commit.
+   commit stands on this one or a hook refuses, the commit stays, and is
+   written down in `<git-common-dir>/workflows/not-looked-through/<commit>`:
+   every push the scripts make, a replay's and a later run's among them,
+   first looks through what such a commit adds, and is refused while
+   something is found there; the *push FAILED* row's reason names the commit
+   and the file to remove where it is no secret.
    §8's merges are of the default branch into the session branch, never the
    reverse, and move no checkout. **§4 step 6's replay is the named exception
    beside them, and it does move the checkout.** Where `origin` rejects a push
@@ -287,7 +291,7 @@ fragile to express and to review. Steps 1 and 2 are one call, `python3 "${CLAUDE
 - **Only what the commit adds.** A line that the version the commit builds on holds, whatever its indent, stays as it is, even where it looks like a secret: it is published, and it can be a person's. So does one that was uncommitted when a landing's run began, which is not in its change, and one that a folder's new name brought along. A private key whose body is new goes whole.
 - **In place**, the file's mode kept, and what somebody saves into it meanwhile too. In `.json`, `.jsonl` and `.sarif` a line break written as `\n` counts as one, and the file reads as JSON afterwards.
 - **Where the look cannot be made**, the file is committed as it stands, and a line says so; no look keeps a run's end from committing. One case is held back: a file in which something was found that could not be taken out, one that cannot be written or that somebody saves again each time, say. That file alone stays out of the commit, and nothing of it is left staged.
-- **A patch is never written over**, since one with a mark in it applies no more: a `.patch` or `.diff` in which something is found, one of a security scan's, say, is held back in the same way. **Nor is a file that is no text**, a picture, say, or an archive: it is committed as it stands, and a line says that it was not looked through.
+- **A patch is never written over**, since one with a mark in it applies no more: a `.patch` or `.diff` in which something is found, one of a security scan's, say, is held back in the same way. **Nor is a file that is no text**, a picture, say, an archive or one in UTF-16: the words in it are looked through, and a find holds it back.
 - **A file a filter driver applies to** is looked at as the commit will hold it, which nothing but the storing shows, so what is found there cannot be taken out, and holds the file back. One of which git-lfs commits a pointer alone is committed, and a line says that it was not looked through.
 - **By hand**, before this step's `update-index`: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "$SPECS_PATH" look-through` over what step 2 lists; it prints `{"held", "looked"}`: leave each path of `held` out of the staging, and print each entry of `looked` beside §6's line. Where it exits other than 0, stage as ever.
 

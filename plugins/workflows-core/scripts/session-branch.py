@@ -2286,6 +2286,69 @@ def refusal_record(root, branch):
     return config(root, "branch.%s.workflowsPushRefused" % branch)
 
 
+def _unlooked_folder(root):
+    """Where keep_from_push's records stand, beside the push refusals (refusal_path)."""
+    refusals = refusal_path(root, "")
+    return refusals and os.path.join(os.path.dirname(os.path.dirname(refusals)), "not-looked-through")
+
+
+def keep_from_push(root, sha):
+    """The commit <sha>, one of ours that holds a file as somebody saved it past the look, and that could not be taken back, written
+    down so that no push of the family takes it out, in this run or a later one, until a look over it finds nothing (unlooked).
+    NotRun where that cannot be written."""
+    folder = _unlooked_folder(root)
+    try:
+        if folder is None:
+            raise OSError("git names no common directory")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, sha), "w", encoding="utf-8") as fh:
+            fh.write(time.strftime("%Y-%m-%d") + "\n")
+    except OSError as e:
+        raise NotRun("commit %s holds a file saved past the look for secrets, and that could not be written down (%s): look at it "
+                     "before a push of its branch, by hand or by a later run" % (sha[:7], e.strerror or e))
+
+
+def _kept_from_push(root, tip):
+    """[(commit, its record)] of keep_from_push's that <tip> holds and no branch of origin does. The record of a commit that origin
+    has, or that is not here any more, is taken away."""
+    folder, out = _unlooked_folder(root), []
+    for sha in sorted(os.listdir(folder)) if folder and tip and os.path.isdir(folder) else ():
+        at = os.path.join(folder, sha)
+        if rev(root, sha) is None or text(git(root, "for-each-ref", "--count=1", "--contains", sha, "refs/remotes/origin")):
+            os.unlink(at)
+        elif is_ancestor(root, sha, tip):
+            out.append((sha, at))
+    return out
+
+
+def unlooked(root, tip):
+    """Why no push may take <tip> out, or None: it holds a commit that nobody has looked through (keep_from_push), and a look over
+    what that commit adds finds something, or cannot be made. One that finds nothing takes the record away."""
+    for sha, at in _kept_from_push(root, tip):
+        adds = {p: new for p, (_, new) in both_sides(git(root, "diff-tree", "--no-commit-id", "-r", "--root", *RAW, sha)).items() if new and new[0] != "160000"}
+        look = Look(root, list(adds), [rev(root, sha + "^")])
+        seen = {p: look.seen(p, new[1]) for p, new in adds.items()}
+        found, blind = [p for p, (kinds, _) in seen.items() if kinds], [p for p, (_, why) in seen.items() if why]
+        if not found and not blind:
+            os.unlink(at)
+            continue
+        return ("commit %s holds %s in %s, saved while git committed: take the commit off the branch, or, where it is no secret, "
+                "remove the file %s" % (sha[:7], "what looks like a secret" if found else "what could not be looked through for secrets",
+                                        (found or blind)[0], at))
+    return None
+
+
+def _pushed(root, args):
+    """The commits that `git push <args>` takes out."""
+    specs, it = [], iter(args[1:])
+    for a in it:
+        if a == "-o":
+            next(it, None)
+        elif not a.startswith("-"):
+            specs.append(a)
+    return [sha for sha in (rev(root, x.lstrip("+").partition(":")[0]) for x in specs[1:] if not x.startswith(":")) if sha]
+
+
 def mode(root, default):
     on = config(root, "workflows.sessionBranch", as_bool=True) == "true"
     refused = refusal_record(root, default)
@@ -2932,6 +2995,28 @@ def _is_text(data):
         return _NO_TEXT.search(data) is None
 
 
+_RUNS = re.compile(rb"[\x20-\x7e\t]{8,}")
+
+
+def _words_of(data):
+    """(the text of <data>, whether that is all of it as it stands). Of a file that is no text, as a picture, an archive or one in
+    UTF-16: the text it is without its NUL bytes, or else each run of eight printable signs or more, a line each. A rule reads
+    noise as a secret in a picture's other bytes; in these runs 1 of 1,500 pictures, fonts and archives held a find."""
+    if _is_text(data):
+        return data.decode("utf-8", "surrogateescape"), True
+    bare = data.replace(b"\0", b"")
+    return (bare if _is_text(bare) else b"\n".join(_RUNS.findall(bare))).decode("utf-8", "surrogateescape"), False
+
+
+def _looked_at(root, commit):
+    """<commit>, or the one before the first of keep_from_push's that it holds: what such a commit adds is no old line yet."""
+    kept = _kept_from_push(root, commit)
+    while kept:
+        commit = rev(root, kept[0][0] + "^")
+        kept = _kept_from_push(root, commit)
+    return commit
+
+
 class Look:
     """specs-repo-git §2.1 step 3's look over the session files one commit takes, <paths>, whichever way it is made. It asks
     nothing. A line stays that <commits>, the versions the commit builds on, or <had>, {path: a blob the file was made from}, hold
@@ -2952,7 +3037,7 @@ class Look:
         self.root, self.paths, self.had, self.net, self.at = root, list(paths), had or {}, None, []
         self.passed, self.moved, self.until, self.filtered = {}, None, time.monotonic() + LOOK_SECONDS, set()
         try:
-            commits = [c for c in dict.fromkeys(commits) if c]
+            commits = [c for c in dict.fromkeys(_looked_at(root, c) for c in commits) if c]
             self.filtered = set(filtered_paths(root, self.paths))
             self.at = [blobs(root, c, self.paths) for c in commits] if self.paths else []
             self.net = _published_text()
@@ -2968,8 +3053,7 @@ class Look:
         """The lines the versions hold of <ps>, as _as_held gives them; a blob of <had> that git holds no more has none."""
         shas = {by[p] for by in self.at for p in ps if by.get(p)}
         shas = [(sha, True) for sha in shas] + [(sha, False) for sha in {self.had.get(p) for p in ps} - shas if sha]
-        return {_as_held(x) for sha, must in shas for x in
-                git(self.root, "cat-file", "blob", sha, check=must).stdout.decode("utf-8", "surrogateescape").split("\n")}
+        return {_as_held(x) for sha, must in shas for x in _words_of(git(self.root, "cat-file", "blob", sha, check=must).stdout)[0].split("\n")}
 
     def _stays(self, p):
         stays = self._held(p)
@@ -2992,12 +3076,12 @@ class Look:
             stage = None
 
             def make(data):
-                if not _is_text(data):
-                    raise self.net.CouldNotLook("it is no text")
-                was, as_json = data.decode("utf-8", "surrogateescape"), p.endswith((".json", ".jsonl", ".sarif"))
+                (was, whole), as_json = _words_of(data), p.endswith((".json", ".jsonl", ".sarif"))
                 new, got = take_out_new(self.net, was, stays, as_json)
                 found.clear()  # here alone, once this version is looked through; whatever fails from here on, its finds are known
                 found.update(got)
+                if got and not whole:
+                    raise self.net.CouldNotLook("it is no text, so that a mark would break it")
                 if got and as_json and _less_json(p, was, new):
                     new, more = _take_out_of_json(self.net, was, stays, got)
                     if _less_json(p, was, new) or take_out_new(self.net, new, stays, True)[1]:
@@ -3052,12 +3136,8 @@ class Look:
                 kept.append(p)
         return kept
 
-    def passes(self, p, sha):
-        """Whether the blob <sha>, stored for <p>, is what a look has passed: the bytes through() left, or, where they are others --
-        saved since, there only now, or made by git or a filter driver of what the working tree holds -- ones in which a look
-        finds nothing, or that none can look through and in which nothing is held."""
-        if self.passed.get(p) is not None and blob_id(self.passed[p], len(sha)) == sha:
-            return True
+    def seen(self, p, sha):
+        """_look's answer over the blob <sha>, stored for <p>."""
         read = []
 
         def over(make):
@@ -3066,8 +3146,17 @@ class Look:
         found, why = self._look(p, over)
         if found:
             why = why or ("a filter driver applies to it" if p in self.filtered else "something else was writing it")
-        elif read and p in self.filtered and (_LFS_POINTER.match(read[0]) or not _is_text(read[0])):
-            why = "a filter driver applies to it" if why else "git-lfs keeps what it holds"
+        elif not why and p in self.filtered and _LFS_POINTER.match(read[0]):
+            why = "git-lfs keeps what it holds"
+        return found, why
+
+    def passes(self, p, sha):
+        """Whether the blob <sha>, stored for <p>, is what a look has passed: the bytes through() left, or, where they are others --
+        saved since, there only now, or made by git or a filter driver of what the working tree holds -- ones in which a look
+        finds nothing, or that none can look through and in which nothing is held."""
+        if self.passed.get(p) is not None and blob_id(self.passed[p], len(sha)) == sha:
+            return True
+        found, why = self.seen(p, sha)
         return not self._note(p, {}, found, why)
 
     def stored(self, paths, store):
@@ -4433,6 +4522,12 @@ def bring_changed(root, seconds, refs):
 def git_bounded(root, seconds, *args, bring=False, settings=()):
     """_git_bounded's call, or, for `pull --ff-only --no-rebase origin <branch>`, the pull's two halves (_pulled); what a
     pull or a merge that ended other than 0 left, at the cap or by a signal too, is put back (_move_ended)."""
+    for tip in _pushed(root, args) if args[0] == "push" else ():  # every push of the family comes by here
+        why = unlooked(root, tip)
+        if why:
+            r = subprocess.CompletedProcess(["git", *args], 1, b"", ("error: %s\n" % why).encode("utf-8", "surrogateescape"))
+            r.ran = ()
+            return r
     _about_to_move(root, args)
     before = _move_from(root, args)
     try:
@@ -5174,6 +5269,9 @@ def replay(root, branch, register_rebuild=None, set_upstream=False, attempts=3, 
                 refused = refused or _in_progress(root)
                 old, onto = rev(root, ref), rev(root, remote)
                 if refused is None:
+                    why = unlooked(root, old)  # ahead of the replay, whose commits have other names
+                    if why:
+                        raise NotRun(why)
                     commits, failed = push_scope(root, old, onto)
                     if failed:
                         refused = {"reason": "push-scope", "path": failed}

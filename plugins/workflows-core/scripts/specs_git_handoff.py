@@ -4652,8 +4652,6 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
                 commit = {"status": "failed", "error": _ha_first(host.redact_text(str(e))) or type(e).__name__}
         if commit["status"] == "unlooked":
             return stop()
-        if commit["status"] == "stands":  # past the acted mark: the call ends part-way (§2.2), and pushes nothing
-            raise host.not_run(commit["error"])
         if commit["status"] == "failed":
             return end("commit-failed", lines.fill("hand.commit.failed", {
                 "<the first line of git's error or the hook's output>": commit["error"], "<branch>": name}),

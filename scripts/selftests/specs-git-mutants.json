@@ -10720,14 +10720,6 @@
     "fails": "sf_read_doc_hook:"
   },
   {
-    "id": "own_read_doc_unlooked",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "        if not passes(_entries_of(root, sha, entries)):",
-    "new": "        if False:",
-    "fails": "sf_read_doc_asked:"
-  },
-  {
     "id": "own_patch",
     "group": "secret_files",
     "file": "plugins/workflows-core/scripts/session-branch.py",
@@ -10771,8 +10763,8 @@
     "id": "own_read_doc_back",
     "group": "secret_files",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "               *([\"HEAD\", before] if before else [\"-d\", \"HEAD\"]), sha, check=False) if last else None",
-    "new": "               *([\"HEAD\", sha] if before else [\"-d\", \"HEAD\"]), sha, check=False) if last else None",
+    "old": "                        *([\"HEAD\", before] if before else [\"-d\", \"HEAD\"]), sha, check=False)",
+    "new": "                        *([\"HEAD\", sha] if before else [\"-d\", \"HEAD\"]), sha, check=False)",
     "fails": "sf_read_doc_asked:"
   },
   {
@@ -10782,46 +10774,6 @@
     "old": "        sb.git(root, \"update-ref\", \"-m\", \"commit: looked through\", \"HEAD\", sha, on or \"\")",
     "new": "        pass",
     "fails": "sf_read_doc_passed:"
-  },
-  {
-    "id": "own_stands_top",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    if sb.rev(root, head + \"^\") == before:",
-    "new": "    if True:",
-    "fails": "sf_stands_on-top: handoff"
-  },
-  {
-    "id": "own_stands_ref",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    if r is not None and r.returncode == 0:",
-    "new": "    if r is not None:",
-    "fails": "sf_stands_ref: handoff"
-  },
-  {
-    "id": "own_stands_goes_on",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "            raise NotRun(stands)",
-    "new": "            pass",
-    "fails": "sf_stands_on-top: session"
-  },
-  {
-    "id": "docs_stands",
-    "group": "secret_docs",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        if commit[\"status\"] == \"stands\":  # past the acted mark: the call ends part-way (§2.2), and pushes nothing",
-    "new": "        if False:",
-    "fails": "sd_read_stands:"
-  },
-  {
-    "id": "own_no_text",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "                if not _is_text(data):",
-    "new": "                if False:",
-    "fails": "sf_no_text:"
   },
   {
     "id": "own_other_text",
@@ -10835,17 +10787,9 @@
     "id": "own_driver_lfs",
     "group": "secret_files",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        elif read and p in self.filtered and (_LFS_POINTER.match(read[0]) or not _is_text(read[0])):",
+    "old": "        elif not why and p in self.filtered and _LFS_POINTER.match(read[0]):",
     "new": "        elif False:",
     "fails": "sf_driver_lfs:"
-  },
-  {
-    "id": "own_driver_bytes",
-    "group": "secret_files",
-    "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            why = \"a filter driver applies to it\" if why else \"git-lfs keeps what it holds\"",
-    "new": "            why = why or \"git-lfs keeps what it holds\"",
-    "fails": "sf_driver_bytes:"
   },
   {
     "id": "own_unborn",
@@ -10870,5 +10814,85 @@
     "old": "        print(\"\".join(x + \"\\n\" for x in looked_lines()), end=\"\", file=sys.stderr)",
     "new": "        pass",
     "fails": "sf_failed_later:"
+  },
+  {
+    "id": "own_read_doc_unlooked",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if not passes(_entries_of(root, sha, due)):",
+    "new": "        if False:",
+    "fails": "sf_read_doc_asked:"
+  },
+  {
+    "id": "own_stands_top",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if sb.rev(root, head + \"^\") == before:",
+    "new": "    if True:",
+    "fails": "sf_stands_on-top: handoff"
+  },
+  {
+    "id": "own_stands_ref",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    sb.keep_from_push(root, sha)",
+    "new": "    pass",
+    "fails": "sf_stands_ref: handoff"
+  },
+  {
+    "id": "own_stands_push",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "    for tip in _pushed(root, args) if args[0] == \"push\" else ():  # every push of the family comes by here",
+    "new": "    for tip in ():",
+    "fails": "sf_stands_ref_push: handoff"
+  },
+  {
+    "id": "own_stands_replay",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                    if why:",
+    "new": "                    if False:",
+    "fails": "sf_stands_ref_replay: handoff"
+  },
+  {
+    "id": "own_stands_old",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            commits = [c for c in dict.fromkeys(_looked_at(root, c) for c in commits) if c]",
+    "new": "            commits = [c for c in dict.fromkeys(commits) if c]",
+    "fails": "sf_stands_ref_old: handoff"
+  },
+  {
+    "id": "own_stands_fine",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if not found and not blind:",
+    "new": "        if False:",
+    "fails": "sf_stands_ref_fine:"
+  },
+  {
+    "id": "own_no_text",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if got and not whole:",
+    "new": "                if False:",
+    "fails": "sf_no_text: nothing"
+  },
+  {
+    "id": "own_no_text_runs",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "_RUNS = re.compile(rb\"[\\x20-\\x7e\\t]{8,}\")",
+    "new": "_RUNS = re.compile(rb\"[\\x20-\\x7e\\t]{800,}\")",
+    "fails": "sf_no_text_held:"
+  },
+  {
+    "id": "own_no_text_old",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        return {_as_held(x) for sha, must in shas for x in _words_of(git(self.root, \"cat-file\", \"blob\", sha, check=must).stdout)[0].split(\"\\n\")}",
+    "new": "        return {_as_held(x) for sha, must in shas for x in git(self.root, \"cat-file\", \"blob\", sha, check=must).stdout.decode(\"utf-8\", \"surrogateescape\").split(\"\\n\")}",
+    "fails": "sf_no_text_old:"
   }
 ]
