@@ -23,10 +23,10 @@ Compare the team's decisions with the organisation's architecture, so a product 
    - Its status is its frontmatter `status:`, else the first word under its `## Status` heading, else a `Status:` label near its top — emphasis (`**Accepted**`) ignored.
    - A folder's `README.md` or `index.md` is not an artifact.
 2. **Read each candidate record:** its **Binds**, **Prevents**, **Rule** and **Alternatives**.
-3. **Relation,** for each candidate:
-   - `covered` — an `accepted` ADR or `active` standard already states this Rule, or a stricter one that implies it;
-   - `conflicts` — an `accepted` ADR's or `active` standard's rule is broken by this record's Rule;
-   - `new` — neither.
+3. **Relation,** for each candidate the first of these that holds. Take its Rule clause by clause: each thing it requires, forbids or says is allowed, with its figures, conditions and exceptions. Compare what a clause means, not its words.
+   - `conflicts` — the Rule requires, or says is allowed, what an `accepted` ADR or `active` standard forbids: a looser limit, `at most three times` beside a standard's two, or a condition of the standard's waived. What the Rule does not speak of is no conflict;
+   - `covered` — one `accepted` ADR or `active` standard comes to all that the Rule requires, forbids and allows. One that reaches further covers it too: every service where the Rule names one, or more on a point the Rule leaves open;
+   - `new` — neither. Where an artifact states some of the clauses, name the one that comes nearest, and list in `leaves_out` each clause it lacks, at least one: a standard that has failed calls retried leaves out the Rule's `at most three times` and `never a payment`. A clause another `accepted` ADR or `active` standard states has that one's id behind it: `never a payment (in ADR-0007)`. Later runs pass over a record marked `covered`, so what is left out would be lost.
 
    Search by the technologies, interfaces and constraints the Rule names. Read every artifact you cite.
 4. **Cluster.** Find the live records of *other* groups (`vi:` or `prd:`) that decide the same thing — the same technology, interface or constraint, read from Rule and Binds — whether or not they are candidates. Add one sentence on what they share. Two records that only share a word do not cluster.
@@ -52,7 +52,8 @@ records:
   - id: <record id>
     relation: covered | conflicts | new
     rule: "<the record's Rule, quoted as written>"
-    artifact: { id: <id>, title: <title>, path: <path relative to arch_root>, status: <status>, rule: "<quoted>" }   # null for new
+    artifact: { id: <id>, title: <title>, path: <path relative to arch_root>, status: <status>, rule: "<quoted>" }   # for new, the one that states a part, or null
+    leaves_out: ["<clause, in the Rule's words>", …]   # for new with an artifact; otherwise []
     cluster: { ids: [<record id>, …], shared: "<one sentence>" }   # null when none
 superseding:
   - adr: { id: <id>, title: <title>, path: <path relative to arch_root>, status: accepted, rule: "<quoted>" }

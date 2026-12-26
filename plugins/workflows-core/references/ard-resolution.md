@@ -134,6 +134,8 @@ ARD (role separation: the ARD is the architect's) — a line:
 and surfaces it in the run's final report. A reviewer treats a violating artifact **with** a matching
 deviation record as *allowed-but-flagged* (the architect adjudicates), **without** one as a **BLOCKER**.
 
+**A binding line of the ARD that carries no id**, such as one of its `## Stack & invariants`, is departed from in the same way and recorded in the same form, its section and opening words standing in the id's place: `- ARD deviation: [Stack & invariants: Prices are whole cents] — <what deviates> — <why> — flag: architect`. Citing the nearest `[AD#N]` instead sends the architect to a Rule nobody departed from.
+
 **One form, in every artifact**: a plain list line, a decision and no open question, so never a `- [ ]` item. An older
 specification can hold it as a checkbox item, and every reader takes it so: `- [ ] ARD deviation: …`, or a ticked one
 ending ` — adopted in Version <N>`, is the same record; any other ticked one is a departure that has ended, and records
@@ -160,4 +162,4 @@ plan conflict's (its Phase 3A step 1 and Phase 3B step 7), and a review's findin
 
 `components` and `contracts` are read by `${CLAUDE_PLUGIN_ROOT}/references/components.md` §3 and §6, read directly by `/specify`, `/design`, `/ready` and `/conformance`, and passed on by `/epics` to `epic-writer` and `epic-reviewer`, and by `/design` to `design-reviewer` (its interface rows); a caller that reads neither field behaves exactly as it did before they existed. Each invariant's `file` is read by `/conformance` (above); a caller that reads no `file` behaves exactly as it did before the field existed.
 
-Of the consumers listed above, `/design`, `/implement`, `/fix`, `/specify`, `/update-spec`, `/epics` and `/ready` pass `invariants` to their reviewer as `applicable_ard`; the reviewer's ARD-conformance dimension is skipped entirely when it is absent. `/create-ard` does not: it inherits PRD-level `AD#N` read-only straight into its own grill and drafting (Phase 4), and `ard-reviewer` checks non-contradiction directly against the drafted file, never via that field. `/conformance` passes them to no reviewer, since it traces each `Rule` itself.
+Of the consumers listed above, `/design`, `/implement`, `/fix`, `/specify`, `/update-spec`, `/epics` and `/ready` pass `invariants` to their reviewer as `applicable_ard`, `/design`, `/specify` and `/update-spec` by file: `ard_paths`, and under each path the ids that bind; the reviewer's ARD-conformance dimension is skipped entirely when it is absent. `/create-ard` does not: it inherits PRD-level `AD#N` read-only straight into its own grill and drafting (Phase 4), and `ard-reviewer` checks non-contradiction directly against the drafted file, never via that field. `/conformance` passes them to no reviewer, since it traces each `Rule` itself.

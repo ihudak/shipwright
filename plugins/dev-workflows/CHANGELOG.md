@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.90.0] — 2026-12-26
+
+**`/design` says where it read what it tells you, looks at the other Epics' designs before each review, and gives a new interface of a revision its threat review.** Real runs showed the need. Update `workflows-core` 1.188.0, `product-workflows` 3.128.0 and `dev-workflows` 4.90.0 together, then restart Claude Code. No session was run with it.
+
+### Changed
+
+- **A threat you drop stays dropped.** It is recorded with its title, is not proposed again, and is listed at the summary of a later revision, for you to take up. A drop that an older version recorded has no title, so that one can come back.
+- **An answer to a threat that the code, or another design, has since made wrong is put to you again.**
+- **A revision that adds or changes an interface gets threats of its own**, also when it was interrupted, and you are asked about what is new alone. A small revision asks nothing about threats.
+- **The push question can come back once.** `/design` looks at the other Epics' designs once more when you have agreed to the push. Where your answer to that look changes the design, it asks about the push again and names what no review has read.
+- A review that holds nothing but notes for the architect passes.
+
+### Fixed
+
+- **`/design` recommends another design's answer to a threat only where its Rule covers what the threat attacks here.**
+- **Whatever `/design` says of your code, a test, the CI, a package or another document carries the line it was read at**, also in a question put to you, or is marked unverified.
+- **A design that removes or renames something lists everything that still uses it**, tests, scripts and CI included.
+- Other Epics' designs are looked at again before each review, so that the review reads what they change.
+- A revision of a finished design is reviewed afresh, also where a run folder of the earlier text was left over.
+- Architecture rules that an agent could not open are read by the run and named, never passed over.
+- The read that looks for contradictions before the first summary is handed the draft of the design.
+- `design-reviewer` checks pools of worker processes, signed-in sessions, the outcomes a ratio counts, waits that add up and circular imports. For such a claim it can read the other repositories and the dependency sources that the design cites.
+
 ## [4.89.2] — 2026-12-26
 
 ### Changed

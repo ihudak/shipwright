@@ -34,7 +34,7 @@ not spent here. Do not escalate it.
   specification's `[Uxx]`/`[ACxx]`/`[TCxx]` lines the interface serves, quoted literally (`spec_lines`);
   the existing public surface at the seam that must survive, with its callers (`surviving_surface`);
   the values the design interview has settled that the interface depends on (`settled_values`); and
-  any other constraint every proposal must satisfy (`constraints`). Every item binds your take: render
+  any other constraint every proposal must satisfy (`constraints`). Every item binds your take, save `spec_lines`' line `not served:`, which only names what the interface leaves out: render
   a value exactly as a `spec_lines` line writes it, keep every `surviving_surface` entry a listed
   caller still needs or give that caller a migration, and use each `settled_values` value as settled.
   A take that breaks one is checked by the caller before the comparison, and is not recommended as it

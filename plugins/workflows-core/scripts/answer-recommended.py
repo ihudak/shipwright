@@ -55,14 +55,16 @@ RECOMMENDED = re.compile(r"\(Recommended\b")
 # Anywhere in it: a text to give, something the user does, an acceptance recorded in the user's name, a large download.
 # LEFT holds those that only their own words tell: worded anew, one drops out in silence, so the self-test looks for each in
 # the family's commands, and for a new label with a word of WEIGHTY that stands neither here nor in TAKEN.
-LEFT = ("Both have", "Confirm the answer", "Proceed as if the verdict", "Proceed — no BLOCKER", "Replace it", "Take the correction",
-        "Take the list as it stands", "Use it as shown", "Use these hours")
+LEFT = ("Accept all as recommended", "All correct (Recommended", "Both have", "Confirm the answer", "Proceed as if the verdict", "Proceed — no BLOCKER", "Replace it", "Same requirement as",
+        "Take the correction", "Take the list as it stands", "Use it as shown", "Use these hours")
+# In the question's own text: /brd-interview closes each question of the team's with it, since its options' words are new each time.
+TEAMS = "Your answer is recorded as the team's decision."
 USERS_OWN = re.compile(
     r"^(?:Approve|Next Epic|Stop|Cancel|Stash|Delete|Discard|Remove|Revert|Restore|Clean|Override|Merge|Start (?:fresh|again)|Archive|Ship|It is|They|Accept the risk|" + "|".join(map(re.escape, LEFT)) + r")\b"
     r"|you'll (?:be prompted|pick)|\bI'll\b|\bI accepted\b|\bdownloads\b", re.I)
 WEIGHTY = re.compile(r"\b(?:risks?|verdict|BLOCKERs?|customer|accept\w*|approv\w*|confirm\w*|dismiss\w*|drop\w*|overrid\w*|replac\w*|supersed\w*|delet\w*|discard\w*"
                      r"|remov\w*|withdraw\w*|revert\w*|reject\w*|refus\w*|publish\w*|send\w*|correction|hours|rates?|price\w*)\b", re.I)
-TAKEN = ("A changed decision", "Accept all as recommended", "Accept all proposed locations", "Accept proposed space mapping", "Accept revised classification",
+TAKEN = ("A changed decision", "Accept all proposed locations", "Accept proposed space mapping", "Accept revised classification",
          "Accept these slices as proposed", "Ask the customer about this", "Confirm these components", "Confirm this set", "It no longer applies",
          "Keep <the customer's word", "Open a pull request that deletes them", "Proceed — I confirm this is a docs repo", "Record it for a human",
          "Revise the PRD first", "Supersede it by a decision", "Use the acceptance criteria")  # weighed: a pull request or a later question shows it
@@ -92,7 +94,7 @@ def choose(questions):
     answers = {}
     for q in questions:
         labels = [o["label"] for o in q["options"] if RECOMMENDED.search(o["label"])]
-        if len(labels) != 1 or q.get("multiSelect") or USERS_OWN.search(labels[0].replace("\u2019", "'")) or q["question"] in answers:
+        if len(labels) != 1 or q.get("multiSelect") or TEAMS.rstrip(".").lower() in line(q["question"].replace("\u2019", "'")).lower() or USERS_OWN.search(labels[0].replace("\u2019", "'")) or q["question"] in answers:
             return None
         answers[q["question"]] = labels[0]
     return answers or None
@@ -287,11 +289,14 @@ def selftest():
                       "They hold no obligation — record that (Recommended)", "Revise this design (you'll be prompted for the change) (Recommended)", "Yes — I have new screenshots to add (you\u2019ll pick the sources in Phase 5.6) (Recommended)",
                       "Confirm the answer and every answer applied from it (Recommended)", "Proceed as if the verdict were PASS — every disposition is recorded (Recommended)",
                       "Proceed — no BLOCKER survived triage, and every disposition is recorded (Recommended)", "Take the list as it stands (Recommended)", "Use it as shown (Recommended)",
+                      "Accept all as recommended (Recommended)", "All correct (Recommended)", "Same requirement as [BR#7] (Recommended)",
                       "Use these hours (Recommended)", "Take the correction (Recommended)", "Replace it — mark the earlier note superseded (Recommended)", "Accept the risk (Recommended)",
                       "I'll relaunch /dev-workflows:design on Opus (Recommended)", "Mount the missing repo(s) now — I'll wait, then re-scan (Recommended)", "Proceed — record that I accepted these documents as they stand (Recommended)",
                       "Build the docs index now — one-time, 90 markdown files, downloads a ~1.3 GB model on first use (Recommended — faster)"):
             check("left to the user: " + label, taken(q("Q?", label, "Other way")) is None)
-        for label in ("Re-review the edited <artifact> once (Recommended)", "Apply them (Recommended)", "Branch + commit + push + open PR to main (Recommended)", "Resume — skip settled stages (Recommended)", "Defer to design (Recommended)",
+        for text in ("Q3/25 Who approves? " + TEAMS, "Who approves?\nYour answer is recorded as the team\u2019s\ndecision.", "Who approves? (**your answer is recorded as the team's decision**)"):
+            check("a decision of the team is left to the user", taken(q(text, "The planner (Recommended — the code asks nobody)", "The driver")) is None)
+        for label in ("All correct as listed (Recommended)", "Write it on Fable (Recommended)", "Re-review the edited <artifact> once (Recommended)", "Apply them (Recommended)", "Branch + commit + push + open PR to main (Recommended)", "Resume — skip settled stages (Recommended)", "Defer to design (Recommended)",
                       "Leave them out of the commit (Recommended)", "Keep the Rule (Recommended)", "Confirm — write it (Recommended)", "Install them now (Recommended)", "fetch + pull default branch (Recommended)", "It no longer applies — withdraw it (Recommended)"):
             check("taken: " + label, taken(q("Q?", label, "Other way")) == {"Q?": label})
 
@@ -302,6 +307,8 @@ def selftest():
             check("the family's marked labels are found", len(shown) > 200, len(shown))
             for opens in LEFT + TAKEN:
                 check("no list holds a marked label that opens \"%s\" any more: worded anew, it is no longer weighed here" % opens, any(x.startswith(opens) for x in shown))
+            with open(os.path.join(plugins, "product-workflows", "commands", "brd-interview.md"), encoding="utf-8") as fh:
+                check("/brd-interview closes both kinds of its questions with the sentence the hook knows", fh.read().count(TEAMS) == 2)
             for text, file in shown.items():
                 if WEIGHTY.search(text) and not USERS_OWN.search(text):
                     check("%s marks \"%s\": may the hook take it? Put its opening words into TAKEN, or into LEFT where a person answers" % (file, text), text.startswith(TAKEN))
