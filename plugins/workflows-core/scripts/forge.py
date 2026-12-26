@@ -74,12 +74,13 @@ class Stop(Exception):
     pass
 
 
-def _run(argv, cap=PROBE_CAP):
+def _run(argv, cap=PROBE_CAP, without=()):
     """The call's CompletedProcess, or None where it could not start or the cap ended it. It runs in a session of its own, so
-    nothing it starts can prompt, and the cap ends all of it. The clone's own ssh settings hold."""
+    nothing it starts can prompt, and the cap ends all of it. The clone's own ssh settings hold. Of the environment it gets no
+    variable that <without> names."""
     try:
         p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
-                             env=dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="", GLAB_CHECK_UPDATE="false", NO_PROMPT="1"))
+                             env=dict({k: v for k, v in os.environ.items() if k not in without}, GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="", GLAB_CHECK_UPDATE="false", GLAB_NO_PROMPT="1", NO_PROMPT="1"))
     except OSError:
         return None
     try:
@@ -240,15 +241,41 @@ def _settled(root, branch, tip):
 STATES = {"opened": "open", "locked": "open", "closed": "closed", "merged": "merged"}  # locked: while it is being merged
 
 
-def _glab(at, rest):
-    """GitLab's answer about origin's project, asked by glab, the user's own client, with the login it holds for that host;
-    None where it is not installed, holds none, or gave no JSON. It only reads. The host is given without a port, which glab
-    refuses there: a server on a port of its own is told to it once, at `glab auth login --api-host`."""
-    r = _run(["glab", "api", "--hostname", at["host"], "projects/%s/%s" % (urllib.parse.quote(at["slug"], safe=""), rest)]) if shutil.which("glab") else None
+TOKENS = ("GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN")  # what glab takes for a login before any that it holds
+SERVERS = ("GITLAB_HOST", "GITLAB_URI", "GL_HOST")  # what names its server, the first that is set
+
+
+def _others(host):
+    """Those of TOKENS in the environment that are not for <host>. A token there is for the server GITLAB_HOST names, or
+    glab's own setting, or else gitlab.com: glab's rule by now (docs.gitlab.com/cli/authentication, 2026-12-26), where
+    1.138.0 still sends it to any host it is asked about. Without it glab uses the login it holds for <host>, if any."""
+    held = [name for name in TOKENS if os.environ.get(name)]
+    named = next(filter(None, map(os.environ.get, SERVERS)), None) if held else None
+    if held and not named:
+        r = _run(["glab", "config", "get", "host"], without=TOKENS)
+        named = r.stdout.decode("utf-8", "replace").strip() if r and r.returncode == 0 else ""
+    server = re.sub(r"^https?://", "", named or "gitlab.com", flags=re.I).partition("/")[0].partition(":")[0]
+    return () if server.lower() == host.lower() else held
+
+
+def asked(at, rest):
+    """("answered", GitLab's answer about origin's project), asked by glab, the user's own client, with the login it holds for
+    that host; or, with None, why there is none: "capped", it is not installed or did not end in time, so that asking again
+    is no use; "no-answer", it failed, as where it holds no login there or nothing of that kind is; "malformed", no JSON. It
+    only reads. The host is given without a port, which glab refuses there: a server on a port of its own is told to it once,
+    at `glab auth login --api-host`."""
+    r = _run(["glab", "api", "--hostname", at["host"], "projects/%s/%s" % (urllib.parse.quote(at["slug"], safe=""), rest)], without=_others(at["host"])) if shutil.which("glab") else None
+    if r is None or r.returncode:
+        return "capped" if r is None else "no-answer", None
     try:
-        return json.loads(r.stdout) if r and r.returncode == 0 else None
-    except ValueError:
-        return None
+        return "answered", json.loads(r.stdout)
+    except (ValueError, RecursionError):
+        return "malformed", None
+
+
+def _glab(at, rest):
+    """asked's answer, None where there is none."""
+    return asked(at, rest)[1]
 
 
 def _inside(x):
@@ -309,7 +336,8 @@ def search(root, text, only_open=False):
         raise Stop("glab is not installed")
     got = _glab(at, "merge_requests?" + urllib.parse.urlencode([("state", "opened" if only_open else "all"), ("in", "title,description"), ("per_page", ROWS), ("search", text)]))
     if not isinstance(got, list):
-        raise Stop("glab gave no answer for %s; glab auth status --hostname %s says whether it is logged in there" % (at["host"], at["host"]))
+        raise Stop("glab gave no answer for %s; glab auth status --hostname %s says whether it is logged in there%s" % (at["host"], at["host"], (
+            ", and the token in %s is not sent to it: where it is for that server, set GITLAB_HOST to %s" % (" and ".join(_others(at["host"])), at["host"])) if _others(at["host"]) else ""))
     if len(got) >= ROWS:  # whatever they are: another one of the project's own can stand behind them
         raise Stop("GitLab gave %d merge requests, as many as were asked for, so there can be more, and these are not the answer" % len(got))
     out, want = [], " ".join(text.split()).lower()
@@ -505,9 +533,12 @@ echo "PTY allocation request failed: this is not GitLab" >&2; exit 1
 GLAB = """#!/usr/bin/env python3
 import json, os, sys
 with open(os.environ["SSH_LOG"], "a") as fh:
-    print("glab", *sys.argv[1:], file=fh)
+    print("glab", *sys.argv[1:], *(["with", os.environ["GITLAB_TOKEN"]] if os.environ.get("GITLAB_TOKEN") else []), file=fh)
 said = json.load(open(os.path.join(os.path.dirname(os.environ["SSH_LOG"]), "glab.json")))
 last = sys.argv[-1]
+if sys.argv[1:] == ["config", "get", "host"]:
+    print(said.get("host", "gitlab.com"))
+    sys.exit(0)
 print(said["raw"] if "raw" in said else json.dumps(said.get("many") if "?" in last else said.get("by", {}).get(last.rsplit("/", 1)[1], said.get("one"))))
 sys.exit(said.get("rc", 0))
 """
@@ -515,6 +546,8 @@ sys.exit(said.get("rc", 0))
 
 def selftest():
     failures, ran = [], [0]
+    for name in TOKENS + SERVERS:  # the machine's own, which decide what glab is given
+        os.environ.pop(name, None)
 
     def check(ok, what):
         ran[0] += 1
@@ -703,6 +736,20 @@ def selftest():
         for bad in ({"one": {"iid": 2, "state": "opened"}}, {"one": {"iid": 1, "state": "odd"}}, {"one": ["x"]}, {"raw": "no JSON"}, {"rc": 1, "one": {"iid": 1, "state": "opened"}}):
             glab(**bad)
             check(find("design/ACME-1-x")["state"] is None, "an answer that settles nothing: %r %r" % (bad, find("design/ACME-1-x")))
+        # a token in the environment is for one server
+        for host, own, sent in ((None, None, False), ("git.example.com", None, True), ("https://GIT.example.com:8443/x", None, True), ("gitlab.com", "git.example.com", False), (None, "git.example.com", True)):
+            glab(**dict({"host": own} if own else {}, one={"iid": 1, "state": "opened", "draft": False, "source_branch": "design/ACME-1-x"}))
+            os.environ.update({"GITLAB_TOKEN": "glpat-x"}, **({"GITLAB_HOST": host} if host else {}))
+            env.update({k: os.environ[k] for k in ("GITLAB_TOKEN", "GITLAB_HOST") if k in os.environ})
+            find("design/ACME-1-x")
+            lines = [x for x in open(log).read().splitlines() if x.startswith("glab")]
+            check((" with glpat-x" in next(x for x in lines[::-1] if " api " in x)) is sent and not any("config" in x and "with" in x for x in lines), "a token for %s, and glab's own setting %s: %r" % (host, own, lines[-2:]))
+            if not sent:
+                glab(rc=1, many=[])
+                got = run("search", "--repo", w, "--text", "x", code=2)
+                check("the token in GITLAB_TOKEN is not sent to it: where it is for that server, set GITLAB_HOST to git.example.com" in got, "and the search says so: %r" % got)
+            for k in ("GITLAB_TOKEN", "GITLAB_HOST"):
+                os.environ.pop(k, None), env.pop(k, None)
         # search: by a text its title or description holds, through glab alone
         many = [{"iid": 5, "state": "opened", "draft": False, "source_branch": "arch/promote-1", "title": "T", "description": "a\nProposes to supersede ADR-0001\nhttps://u:tok@h/x\nb"},
                 {"iid": 4, "state": "merged", "draft": False, "source_branch": "x", "title": "ADR-0002 proposes to Supersede", "description": None}, {"iid": 3, "state": "opened", "draft": False, "source_branch": "y", "title": "supersede", "description": "Proposes"}]

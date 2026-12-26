@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.180.0] — 2026-12-26
+
+**On GitLab, `/workflows-core:after-merge` now asks GitLab itself what became of your merge requests**, through `glab`, GitLab's own client, as it asks GitHub through `gh`. Until now it went by git alone there, which shows what has reached the default branch and nothing else. What you need is `glab`, logged in to your host: `glab auth login --hostname <your GitLab>`. Without it nothing changes, save that the report says what would bring GitLab's word. On GitHub nothing changes. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The script was run against a public project on gitlab.com, without a login; the command itself was not run, nor the script on a self-managed GitLab.
+
+### Added
+
+- **The report says `OPEN`, `OPEN, a draft` or `closed without merging`** of a merge request, where it said that git does not show its work and listed what that could mean.
+- **A merge is recognised however long ago it was.** GitLab drops a merge request's ref 14 days after the merge, and a request that was changed in review and squashed then read as not merged. The commit itself stays on the server, and the run now asks for it by name.
+- **More branches are cleaned up**: one whose lines a later merge or a revert has touched since, and one that merged by fast-forward and has no record on this machine.
+- **The clean-up of resume pointers** is offered beside the branch of an earlier one that was closed. That branch blocked it, since git cannot tell a closed request from an open one.
+- **In session-branch mode** the report names the session branch's open merge request, as it does on GitHub.
+
+### Changed
+
+- Where `glab` gives no answer, the report's note says so, and how to look into it: `glab auth status`. Where it is not installed, hangs or cannot read the project, it is called for that repository no more in that run.
+- **A token in `GITLAB_TOKEN` goes to one server**: the one `GITLAB_HOST` names, or gitlab.com. Older versions of `glab`, 1.138.0 for one, send it to any GitLab they are asked about, and newer ones no longer do. This is so for every command that asks through `glab`. Where your token is for a GitLab of your own, set `GITLAB_HOST` beside it, or log in with `glab auth login --hostname <your GitLab>`.
+
 ## [1.179.0] — 2026-12-26
 
 **A run no longer makes a second folder for a key beside one that may be that key's.** Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, whole commands were not.
