@@ -34,6 +34,7 @@ import posixpath
 import re
 import shlex
 import shutil
+import tempfile
 import time
 import types
 import unicodedata
@@ -4008,8 +4009,8 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
     what a push that landed printed, as git printed it, never shown so; None where a signal ended it. ctx.push_apart: whether
     git gave a ref's own refusal, a line opening !, and origin, asked then (_ha_origin_holds), has <branch> at a commit
     <branch> here does not hold: the push is refused until that is merged in. Git's words are not read for it, since they
-    are translated."""
-    ctx.push_said, ctx.push_apart = None, False
+    are translated. ctx.push_asked: whether the push that was read last carried <options>."""
+    ctx.push_said, ctx.push_apart, ctx.push_asked = None, False, bool(options)
     host, sb, lines = ctx.host, ctx.sb, ctx.lines
     with _as_called(ctx):
         try:
@@ -4019,6 +4020,7 @@ def _ha_push(ctx, branch, options=(), none_taken=None):
             full = "refs/heads/" + branch  # git refuses the plain name beside a tag of it
             p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", full, *options)
             if options and p.returncode not in (0, 124) and none_taken.encode() in (p.stderr or b""):
+                ctx.push_asked = False
                 p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", full)
         except host.not_run as e:
             with _no_lazy_fetch():
@@ -4072,14 +4074,16 @@ def _ha_origin_holds(ctx, branch):
 def _ha_push_asking(ctx, branch):
     """_ha_push on a GitLab origin the consent step found, the merge request asked for in the push itself (§2.6.2): the
     commit message's first line its title, the run's body file its text, <default> its target, by the options forge.py's plan
-    makes. (outcome, reason, asked), asked what its answer read in the server's words, for handoff pr and for act's JSON:
-    {forge, request, note, new}. Where no options could be made, the plain push."""
-    forge = ctx.host.forge()
+    makes, each looked through for passwords first (host.look, §2.7). (outcome, reason, asked), asked what its answer read in the server's words, for handoff pr and for act's JSON:
+    {forge, request, note, new}. Where no options could be made, the plain push. The person's lines on what was taken out go
+    into ctx.notes only where the push carried the two and a request of them stands."""
+    forge, look = ctx.host.forge(), ctx.host.look
     try:
         with open(ctx.given["message_file"], encoding="utf-8") as fh:
-            title = fh.readline().strip()
+            title, *of_title = look.through(fh.readline().strip())
+        body, *of_body = look.through(forge.read(ctx.given["body_file"]))
         with _as_called(ctx):
-            plan = forge.plan(ctx.root, branch, ctx.default, title, forge.read(ctx.given["body_file"]))
+            plan = forge.plan(ctx.root, branch, ctx.default, title, body)
     except (forge.Stop, OSError, ValueError):
         return _ha_push(ctx, branch) + (None,)
     was = {k: os.environ.get(k) for k in ("LC_ALL", "LANGUAGE")}
@@ -4094,6 +4098,8 @@ def _ha_push_asking(ctx, branch):
     if ctx.push_said is None:
         return "pushed", None, {"forge": "gitlab", "request": None, "new": None, "note": "the push was ended before the server's answer was read"}
     got = forge.answer(ctx.root, plan, ctx.push_said)
+    if ctx.push_asked and any(o.startswith("merge_request.description=") for o in plan["options"]) and (got["request"] or {}).get("open"):
+        ctx.notes += [x for x in (look.line("title", *of_title), look.line("pull-request", *of_body)) if x]
     return "pushed", None, {k: got[k] for k in ("forge", "request", "note", "new")}
 
 
@@ -4321,6 +4327,7 @@ def _ha_finish(ctx, done, created, refused):
                 "<the first line of git's error or the hook's output>": commit["error"], "<branch>": name}),
                 clauses_for("commit-failed", name))
     if commit is not None and commit["status"] == "committed":
+        ctx.notes += commit["left_out"]
         carried = set(commit["paths"])
         hooked += [p for p in commit["hook_paths"] if p not in st["staged"]]
         return publish(commit["sha"], [p for p in st["staged"] if p in carried], True)
@@ -4598,7 +4605,7 @@ def _hr_confirm(ctx, slug, branch, commit, n):
 
 def _hr_create(ctx, forge, branch, commit):
     """§2.6's open: gh auth status, then gh pr create -R <forge's owner_repo> --base <default> --head <branch> --title
-    <the run's title> --body-file <the run's file>, each in an argument list, the body never read. (number, url, None),
+    <ctx.title> --body-file <ctx.body_file>, _hr_looked's two, each in an argument list. (number, url, None),
     the pull request the last line it prints names -- only where that line is https://<host>/<owner>/<repo>/pull/<n>
     for <forge>'s host and slug, compared without regard to case, or, where it names another, the one _hr_confirm finds
     to be of <branch> at <commit> -- or (None, None, the reason): a call failed (_hr_gh), it printed no such line
@@ -4619,6 +4626,37 @@ def _hr_create(ctx, forge, branch, commit):
     return int(m.group(3)), said[-1], None
 
 
+def _hr_looked(ctx, title, body_file):
+    """The title and the body file as they go out, looked through for passwords (host.look, §2.7), into ctx.title and
+    ctx.body_file, and the person's lines: ctx.sent for a pull request that was opened, a line for each of the two, and
+    ctx.draft for one a person opens with them, one line. <body_file> stays as it is: where something was taken out, the body goes
+    into a file of its own beside it, ctx.own, which a pull request that was opened needs no more."""
+    look, own = ctx.host.look, None
+    title, of_title, no_title = look.through(title)
+    try:
+        with open(body_file, "rb") as fh:
+            body = fh.read().decode("utf-8", "surrogateescape")
+        kept, of_body, no_body = look.through(body)
+        if kept != body:
+            fd, own = tempfile.mkstemp(prefix="dw-handoff-body-", dir=os.path.dirname(os.path.abspath(body_file)))
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(kept.encode("utf-8", "surrogateescape"))
+    except OSError as e:
+        _hr_unlink(own)
+        own, of_body, no_body = None, {}, "its file cannot be read, or none written beside it: %s" % type(e).__name__
+    both = {k: of_title.get(k, 0) + of_body.get(k, 0) for k in {**of_title, **of_body}}
+    ctx.title, ctx.body_file, ctx.own = title, own or body_file, own
+    ctx.sent = [x for x in (look.line("title", of_title, no_title), look.line("pull-request", of_body, no_body)) if x]
+    unread = next((w for w in (no_body, no_title) if w is not None), None)
+    ctx.draft = [x for x in (look.line("draft", both), look.line("draft", {}, unread) if unread is not None else None) if x]
+
+
+def _hr_unlink(path):
+    if path is not None:
+        with contextlib.suppress(OSError):
+            os.unlink(path)
+
+
 def handoff_pr(host, root, command, started, branch, mode, title, body_file, label=None, misrooted_notice=None):
     """phase-handoff §2.6 as the script runs it (*Where the script runs §2.6*), for the run of this session and
     <command> whose record <started> names, in the repository at <root> where handoff act ran: <branch> the branch the
@@ -4631,8 +4669,8 @@ def handoff_pr(host, root, command, started, branch, mode, title, body_file, lab
     earlier, PR already existed; reused, act's line unchanged; none open, in earlier and reused, one whose headRefOid is
     refs/remotes/origin/<branch>'s commit, closed or merged, left as it is, act's line with hand.pr.closed appended,
     and each listed with another head named (hand.pr.other-head) -- after it, or after the row the open reaches where
-    none has that head; otherwise the open (_hr_create), <title> and <body_file> handed to gh as they stand: Committed,
-    pushed, PR opened, or PR not opened. The probe that cannot answer: in new and earlier, PR not opened; in reused,
+    none has that head; otherwise the open (_hr_create), <title> and <body_file> handed to gh without what looks like a
+    password (_hr_looked), a line saying so: Committed, pushed, PR opened, or PR not opened, whose text names the same two. The probe that cannot answer: in new and earlier, PR not opened; in reused,
     act's line with hand.pr.unchecked and no §4.2 text. Every row's line carries act's recorded clauses before the
     period its sentences end in, §2.6's appends after them, and its <downstream-clause> from the consent step's class (_DOWNSTREAM;
     gated's not-opened form on PR not opened); on new, the paths act's commit carried beneath it; PR not opened in its
@@ -4694,14 +4732,20 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         text = _render(ctx, tid, dict(v, **dict(extra, **{"<downstream-clause>": downstream(not_opened)})))
         return lines.joined(text, *clauses, *more, stop=True)
 
+    def looked():  # the two texts, looked through once, where the call hands them on
+        if not hasattr(ctx, "own"):
+            _hr_looked(ctx, title, body_file)
+        return ctx
+
     def not_opened(reason, more=()):  # §4.1's PR not opened, the paths beneath it, then §4.2's text
+        looked()
         form = ".no-default" if noted else ""
         line = row("hand.pr.not-opened" + form, {"<reason>": reason}, more, True)
         text = [lines.fill("hand.nogh.lead", {"<reason>": reason})]
         text += [_render(ctx, "hand.nogh.no-default", v)] if noted else []
-        text += [lines.fill("hand.nogh.open", v), lines.fill("hand.nogh.title", {"<title>": lines.AsIs(title)}),
-                 lines.fill("hand.nogh.body", {"<body-path>": lines.AsIs(lines.shown_path(body_file))}),
-                 downstream(True)]
+        text += [lines.fill("hand.nogh.open", v), lines.fill("hand.nogh.title", {"<title>": lines.AsIs(ctx.title)}),
+                 lines.fill("hand.nogh.body", {"<body-path>": lines.AsIs(lines.shown_path(ctx.body_file))}),
+                 *ctx.draft, downstream(True)]
         return _hr_out(row="pr-not-opened", print=notes + told(line) + text)
 
     def head():  # the commit left to merge: act's, or, where it pushed nothing, an earlier push's, as origin's ref has it
@@ -4747,7 +4791,7 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         mod = host.forge()
         try:
             held = got if isinstance(got, dict) else mod.find(root, branch)
-            new = asked.get("new") or mod.page(root, branch, ctx.default, title)
+            new = asked.get("new") or mod.page(root, branch, ctx.default, host.look.through(title)[0])
         except (mod.Stop, KeyError):
             held, new = {}, None
         now = held["state"] if "state" in held else {True: "open", False: "ended"}.get(held.get("open"))
@@ -4796,9 +4840,10 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
                 "hand.pr.closed", "<merged"): 0 if p["state"] == "MERGED" else 1}))
             return _hr_out(row="nothing", pr=p["number"], url=str(_hr_printable(lines, p["url"])),
                            print=[lines.joined(recorded, clause, *more, stop=True)])
-    n, url, why = _hr_create(ctx, forge, branch, tip)
+    n, url, why = _hr_create(looked(), forge, branch, tip)
     if n is None:
         return left(not_opened(why, more))
+    _hr_unlink(ctx.own)
     url = _hr_printable(lines, url)
     return left(_hr_out(row="pr-opened", pr=n, url=str(url),
-                        print=told(row("hand.pr.opened", {"<n>": n, "<url>": url}, more))))
+                        print=told(row("hand.pr.opened", {"<n>": n, "<url>": url}, more)) + ctx.sent))

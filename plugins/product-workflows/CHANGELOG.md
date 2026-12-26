@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.126.1] — 2026-12-26
+
+### Changed
+
+- The page of `/promote-decisions` says that the commit message and the pull request for the specs repository are looked through for passwords too (`workflows-core` 1.183.0). Nothing else changed.
+
 ## [3.126.0] — 2026-12-26
 
 **A run takes what looks like a password or a token out of a commit message and a pull request for the architecture repository before it goes out. It finds about two of three.** So go on reading a pull request before you share it. The script was run, no session was.

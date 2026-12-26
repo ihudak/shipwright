@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.183.0] — 2026-12-26
+
+**What looks like a password or a token is now taken out of the commit messages and the pull requests a run sends for your specs repository too. It finds about two of three.** So go on reading a pull request before you share it. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, no session was.
+
+### Added
+
+- **Every command that hands a document off in the specs repository** (`/create-prd`, `/specify`, `/design` and the rest) looks through the commit message, and the title and the text of the pull request or the merge request, right before they go out. `[left out: looks like a password]` stands in the place of what went, and a line tells you what kind of thing it was and what to do if it was none. Nobody is asked, and a run that finds nothing says nothing.
+  - Where the run cannot open the pull request and gives you the title and a file with the text, both are looked through too.
+  - Where the look cannot be made, the text goes out as it is, and a line says so.
+  - What it does not find: a password made of plain words, a short one in the middle of a sentence, one with nothing beside it that says what it is, and one in the name of a file or a folder. **The documents themselves are not looked through yet**, nor are the plugin's own files the run commits.
+
 ## [1.182.0] — 2026-12-26
 
 **A run takes what looks like a password or a token out of the merge requests it sends to a host such as GitLab before it goes out. It finds about two of three.** So go on reading a pull request before you share it. The script was run, no session was.

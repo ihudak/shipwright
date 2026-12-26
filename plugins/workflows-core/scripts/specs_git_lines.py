@@ -985,6 +985,7 @@ PH_T = {
     "hand.downstream.gated.not-opened": "The next phase will stop until it is merged.",
     "hand.downstream.advisory": "No command waits on this.",
     "hand.downstream.unread": "Nothing downstream reads it, so no command waits on this.",
+    "hand.look.not-run": "Not looked through for passwords (the look did not run): <the commit message | the pull request's title | the pull request's text | the pull request's draft>. Read it before you share it.",
     "hand.nogh.lead": "The branch is pushed but no pull request was opened (<reason>).",
     "hand.nogh.no-default": "Origin held no <default> when this run probed it: where it still holds none, run the command beneath first.\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<default>",
     "hand.nogh.open": "Open one from <branch> into <default> in the web UI, using this title:",

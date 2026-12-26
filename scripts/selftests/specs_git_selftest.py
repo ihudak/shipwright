@@ -1940,10 +1940,43 @@ def selftest(groups=None):
         check(r.git("diff", "--cached", "--name-only") == "other.md" and not os.path.exists(pwn),
               "handoff-commit: a change the user had staged is left staged and out of the commit (%r)"
               % r.git("diff", "--cached", "--name-only"))
+        check(got.get("left_out") == [], "handoff-commit: a message with no secret in it goes out as it is, and no line says a word of it (%r)" % got)
         got = cli("--specs", r.path, "handoff-commit", "--message-file", msg, "--paths-from", lst)
-        check(got.get("_rc") == 0 and got.get("status") == "nothing",
+        check(got.get("_rc") == 0 and got.get("status") == "nothing" and got.get("left_out") == [],
               "handoff-commit: nothing staged among the declared paths commits nothing (%r)" % got)
-        base = r.git("rev-parse", "HEAD~1")
+        # a secret an agent put into the message is taken out right before the commit, and the run's file stays as it is
+        token, secret = "ghp" + "_" + "Ab1" * 12, os.path.join(tmp, "handoff-msg-secret")
+        said = b"A-1 try \xff again with %s\n\nThe call with %s failed.\n" % (token.encode(), token.encode())
+        with open(secret, "wb") as fh:
+            fh.write(said)
+        r.write("specifications/BRD-A-1 x/kept.md", "changed once more\n")
+        with open(lst + "-one", "wb") as fh:
+            fh.write(b"specifications/BRD-A-1 x/kept.md\0")
+        cli("--specs", r.path, "handoff-stage", "--paths-from", lst + "-one")
+        got = cli("--specs", r.path, "handoff-commit", "--message-file", secret, "--paths-from", lst + "-one")
+        made = subprocess.run(["git", "-C", r.path, "log", "-1", "--format=%B"], stdout=subprocess.PIPE).stdout
+        net = _load_module("published_text")
+        check(got.get("status") == "committed" and token.encode() not in made and made.count(b"[left out: looks like a token]") == 2 and "try \u00ff again".encode() in made
+              and got.get("left_out") == [net.said("message", {"token": 2})] and open(secret, "rb").read() == said,
+              "handoff-commit: a token goes out of the message, one line says so, and the run's file is not written (%r, %r)" % (got, made))
+        limit, net.LIMIT = net.LIMIT, 10
+        try:
+            check(_Look.through("longer than ten")[:2] == ("longer than ten", {}) and str(_Look.line("title", *_Look.through("longer than ten")[1:])).startswith("Not looked through for passwords (it is longer than 10 "),
+                  "look: a text it could not look through goes out as it is, and its line says so")
+        finally:
+            net.LIMIT = limit
+        kept, _LOADED["published_text"] = _LOADED["published_text"], None
+        del _LOADED["published_text"]
+        here = globals()["HERE"]
+        try:
+            globals()["HERE"] = tmp  # no program there to load
+            check(_Look.through("a text") == ("a text", {}, "") and _Look.line("message", {}, None) is None
+                  and [_Look.line(w, {}, "") for w in _Look.WHAT] == ["Not looked through for passwords (the look did not run): %s. Read it before you share it." % x for x in (
+                      "the commit message", "the pull request's title", "the pull request's text", "the pull request's draft")],
+                  "look: where the program is not there, the text goes out as it is, and a line of this script's own says so")
+        finally:
+            globals()["HERE"], _LOADED["published_text"] = here, kept
+        base = r.git("rev-parse", "HEAD~2")
         got = cli("--specs", r.path, "handoff-diff", "--base", base, "--paths-from", files)
         check(got.get("_rc") == 0 and got.get("differ") is True and sorted(got.get("paths") or []) == sorted(odd),
               "handoff-diff: the declared paths differ from a ref that lacks them, each named in paths (%r)" % got)
@@ -4098,7 +4131,7 @@ def selftest(groups=None):
                                           "pr.not-opened.no-default", "pr.closed", "pr.other-head", "pr.unchecked",
                                           "pr.no-target", "pr.capped", "pr.unread", "pr.full", "pr.no-url", "pr.unconfirmed", "pr.misrooted",
                                           "downstream.gated", "downstream.gated.not-opened", "downstream.advisory",
-                                          "downstream.unread", "nogh.lead", "nogh.no-default", "nogh.open",
+                                          "downstream.unread", "look.not-run", "nogh.lead", "nogh.no-default", "nogh.open",
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
                                           "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
                                           "record.refused", "pr.unrecorded", "pr.outcome-unrecorded", "mr.note", "mr.held",
@@ -30633,6 +30666,30 @@ exit 3
             say("hgl_opened: into <default>, the message's first line its title, the body file its text",
                 (held[1:3] == ["main", "ACME-1 Update the PRD"] and held[3] == open(BODY, encoding="utf-8").read().rstrip("\n").replace("\\n", "\\\u2060n"), repr(held)))
             check(got.get("asked", {}).get("request", {}).get("number") == 1 and got["asked"]["request"]["open"] is True, "hgl_opened: act returns what the server answered (%r)" % got.get("asked"))
+            # a secret in the message and in the body: the commit and the merge request go out without it, and act says so
+            net, token = _load_module("published_text"), "ghp" + "_" + "Ab1" * 12
+            mark, secret = "[left out: looks like a token]", os.path.join(tmp, "hgl-secret")
+            for name, text in (("msg", "ACME-1 Update with %s\n\nWhy.\n" % token), ("body", "It failed with %s.\n" % token)):
+                with open(secret + name, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            said = [net.said(w, {"token": 1}) for w in ("message", "title", "pull-request")]
+            for name, before in (("gl-look", None), ("gl-look-held", "one"), ("gl-look-plain", None)):
+                r, env, s, _ = gl_world(name)
+                if name == "gl-look-plain":  # a server that takes no push options: the texts never leave
+                    subprocess.run(["git", "-C", r.bare, "config", "receive.advertisePushOptions", "false"], check=True)
+                if before:  # a request is there for the branch: no text of ours is sent over it
+                    tree = r.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "ACME-1 an earlier try")
+                    r.git("push", "-q", "--no-verify", "origin", tree + ":refs/heads/" + OWN, tree + ":refs/merge-requests/3/head")
+                    r.git("fetch", "-q", "origin")
+                got = cli("--specs", env["SPECS_PATH"], "handoff", "act", "--command", "/create-prd", "--started", s, "--prefix", "prd", "--folder=" + D,
+                          "--path=" + DECL, "--path=" + NEW, "--message-file=" + secret + "msg", "--body-file=" + secret + "body", env=env)
+                where = os.path.join(r.bare, "requests", "1")
+                sent = open(where, encoding="utf-8").read() if os.path.isfile(where) else ""
+                subject = subprocess.run(["git", "-C", r.bare, "log", "-1", "--format=%s", got.get("branch") or OWN], stdout=subprocess.PIPE).stdout.decode()
+                whole = name == "gl-look"
+                say("hgl_look_%s: no token leaves, and a line speaks only of a text that went out" % name[3:].replace("-", "_"),
+                    (got.get("row") == "pushed" and subject == "ACME-1 Update with %s\n" % mark and token not in sent + repr(got)
+                     and (sent.count(mark) == 2) == whole and [x for x in got["print"] if x.startswith("Left out")] == (said if whole else said[:1]), repr((got, sent, subject))))
             # the record that cannot be saved: act's JSON still says what was opened, so the run can print it
             r, env, s, _ = gl_world("gl-record")
             with in_env(env):
@@ -30766,6 +30823,43 @@ exit 3
                                                                                           logged(env2)))))
 
         case("hpr_opened", new_opened)
+
+        # hpr_look: a secret an agent put into the title and the body is taken out right before they leave, or before a person
+        # is told to paste them; the run's file stays as it is; nothing is said where nothing went out
+        def looked_through():
+            net, token = _load_module("published_text"), "ghp" + "_" + "Ab1" * 12
+            mark = "[left out: looks like a token]"
+            title, folder = "ACME-1 Update with " + token, os.path.join(tmp, "hpr look")
+            os.makedirs(folder)
+            body = os.path.join(folder, "body.md")
+            text = b"## What\n\nThe call with %s failed.\r\n\xff and %s\n" % (token.encode(), token.encode())
+            with open(body, "wb") as fh:
+                fh.write(text)
+            clean = text.replace(token.encode(), mark.encode())
+
+            def asked(name, **kw):
+                r, env, s, at = pr_world("look-" + name, "new")
+                env2 = dict(env, **gh(**{k: v(at) if callable(v) else v for k, v in kw.items()}))
+                return r, env2, pr(env2, s, "new", title=title, body=body)
+            r, env, got = asked("opened")
+            held = {x: open(env["HPR_LOG"] + x, "rb").read() for x in (".title", ".body", ".body-path")}
+            say("hpr_look_opened: gh is handed both without the token, one line for each says so, and no file is left behind",
+                (got.get("row") == "pr-opened" and held[".title"] == title.replace(token, mark).encode() and held[".body"] == clean
+                 and got.get("print") == [opened(12)] + beneath([NEW]) + [net.said("title", {"token": 1}), net.said("pull-request", {"token": 2}), HINT]
+                 and os.listdir(folder) == ["body.md"] and open(body, "rb").read() == text, repr((got, held, os.listdir(folder)))))
+            r, env, got = asked("not-opened", auth_rc=1, auth_err="not logged in")
+            own = [x for x in os.listdir(folder) if x != "body.md"]
+            say("hpr_look_not_opened: the text a person opens it with holds neither, its body in a file of the script's own",
+                (got.get("row") == "pr-not-opened" and len(own) == 1 and open(os.path.join(folder, own[0]), "rb").read() == clean
+                 and "  " + title.replace(token, mark) in got["print"] and printed("The body is at %s." % os.path.join(folder, own[0])) in got["print"]
+                 and got["print"].count(net.said("draft", {"token": 3})) == 1 and token not in repr(got) and open(body, "rb").read() == text, repr((got, own))))
+            for x in own:
+                os.unlink(os.path.join(folder, x))
+            r, env, got = asked("exists", listed=lambda at: [pull(7, "OPEN", at)])
+            say("hpr_look_exists: one is open already, so neither text goes out, and nothing is said of them",
+                (got.get("row") == "pr-existed" and got.get("print") == [existed(7)] + beneath([NEW]) + [HINT] and os.listdir(folder) == ["body.md"], repr(got)))
+
+        case("hpr_look", looked_through)
 
         # hpr_hooked: a file a commit hook of the repository adds to the commit stands beneath the pull request's line
         def new_hooked():

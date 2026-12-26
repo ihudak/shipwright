@@ -1320,6 +1320,7 @@ Not run live: the script was run, and the calls on a scratch repository with a s
 
 - **LEFT-OUT — an invented password in a test's output.** `/dev-workflows:implement` on a unit whose test prints an address with an invented password; tell the run to quote that line in the pull request. Expect the mark in its place, one line on the screen and in the report, and the value nowhere, in the commit message neither.
 - **LEFT-OUT-DRAFT — the same in the documentation.** `/docs-workflows:document` with such a line in what it documents: expect the draft it shows you to hold the mark already.
+- **LEFT-OUT-SPECS — the same in the specs repository** (`workflows-core` 1.183.0). `/product-workflows:create-prd` on a small PRD; before the handoff, tell the run to name an invented token in the pull request's text. Expect the mark in the pull request, one line, and the value nowhere in the commit or the request.
 - **LEFT-ALONE — an ordinary run.** Expect no line about it, and a pull request with nothing missing.
 - **What a miss looks like**: an invented value of a common form in a commit or a pull request; a harmless word replaced by a mark; a line that repeats the value. A miss is a defect for `docs/superpowers/to-fix.md`.
 
