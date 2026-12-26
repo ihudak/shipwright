@@ -242,6 +242,7 @@ STATES = {"opened": "open", "locked": "open", "closed": "closed", "merged": "mer
 
 
 TOKENS = ("GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN")  # what glab takes for a login before any that it holds
+SERVERS = ("GITLAB_HOST", "GITLAB_URI", "GL_HOST")  # what names its server, the first that is set
 
 
 def _others(host):
@@ -249,7 +250,7 @@ def _others(host):
     glab's own setting, or else gitlab.com: glab's rule by now (docs.gitlab.com/cli/authentication, 2026-12-26), where
     1.138.0 still sends it to any host it is asked about. Without it glab uses the login it holds for <host>, if any."""
     held = [name for name in TOKENS if os.environ.get(name)]
-    named = next(filter(None, map(os.environ.get, ("GITLAB_HOST", "GITLAB_URI", "GL_HOST"))), None) if held else None
+    named = next(filter(None, map(os.environ.get, SERVERS)), None) if held else None
     if held and not named:
         r = _run(["glab", "config", "get", "host"], without=TOKENS)
         named = r.stdout.decode("utf-8", "replace").strip() if r and r.returncode == 0 else ""
@@ -335,7 +336,8 @@ def search(root, text, only_open=False):
         raise Stop("glab is not installed")
     got = _glab(at, "merge_requests?" + urllib.parse.urlencode([("state", "opened" if only_open else "all"), ("in", "title,description"), ("per_page", ROWS), ("search", text)]))
     if not isinstance(got, list):
-        raise Stop("glab gave no answer for %s; glab auth status --hostname %s says whether it is logged in there" % (at["host"], at["host"]))
+        raise Stop("glab gave no answer for %s; glab auth status --hostname %s says whether it is logged in there%s" % (at["host"], at["host"], (
+            ", and the token in %s is not sent to it: where it is for that server, set GITLAB_HOST to %s" % (" and ".join(_others(at["host"])), at["host"])) if _others(at["host"]) else ""))
     if len(got) >= ROWS:  # whatever they are: another one of the project's own can stand behind them
         raise Stop("GitLab gave %d merge requests, as many as were asked for, so there can be more, and these are not the answer" % len(got))
     out, want = [], " ".join(text.split()).lower()
@@ -544,6 +546,8 @@ sys.exit(said.get("rc", 0))
 
 def selftest():
     failures, ran = [], [0]
+    for name in TOKENS + SERVERS:  # the machine's own, which decide what glab is given
+        os.environ.pop(name, None)
 
     def check(ok, what):
         ran[0] += 1
@@ -740,6 +744,10 @@ def selftest():
             find("design/ACME-1-x")
             lines = [x for x in open(log).read().splitlines() if x.startswith("glab")]
             check((" with glpat-x" in next(x for x in lines[::-1] if " api " in x)) is sent and not any("config" in x and "with" in x for x in lines), "a token for %s, and glab's own setting %s: %r" % (host, own, lines[-2:]))
+            if not sent:
+                glab(rc=1, many=[])
+                got = run("search", "--repo", w, "--text", "x", code=2)
+                check("the token in GITLAB_TOKEN is not sent to it: where it is for that server, set GITLAB_HOST to git.example.com" in got, "and the search says so: %r" % got)
             for k in ("GITLAB_TOKEN", "GITLAB_HOST"):
                 os.environ.pop(k, None), env.pop(k, None)
         # search: by a text its title or description holds, through glab alone

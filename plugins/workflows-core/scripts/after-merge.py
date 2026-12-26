@@ -487,9 +487,9 @@ def _earlier(sg, root, rec, pr, offline):
 def _service(sg, root, origin):
     """<origin>, that of the checkout at <root> as owner_repo_of gives it, with how its hosting service is asked, which _ask
     keeps up to date: gitlab, what _gitlab says of it where glab is asked, None where gh is; sign, what _gitlab says of it at
-    all; and capped, whether no more is asked."""
+    all; heard, whether glab has answered once; and capped, whether no more is asked."""
     at = _gitlab(sg, root, origin)
-    return dict(origin, gitlab=at if at and at["sure"] else None, sign=at, capped=False)
+    return dict(origin, gitlab=at if at and at["sure"] else None, sign=at, heard=False, capped=False)
 
 
 def _ask(sg, service, question):
@@ -523,9 +523,16 @@ def _by_gh(sg, service, branch, number):
 def _by_glab(sg, service, branch, number):
     """_by_gh on a GitLab, by glab. A record can hold the number of another branch's request: where the push itself named none,
     it was found by its commit, which two branches can share. So such a one, or a fork's, is not this branch's, nor is one
-    that is gone, and the branch's name is asked; the number is None then. Where that fails too, glab cannot read the
-    project, so that it counts as a call that hung: no more is asked."""
-    at, ask = service["gitlab"], _fo().asked
+    that is gone, and the branch's name is asked; the number is None then. Where a number got no answer and the name none of
+    the branch's own, nothing says that there is none. Where the name gets no answer, and no call before it did, glab cannot
+    read the project, so that it counts as one that hung: no more is asked."""
+    at, lost = service["gitlab"], False
+
+    def ask(at, rest):
+        said, got = _fo().asked(at, rest)
+        service["heard"] = service["heard"] or said == "answered"
+        return said, got
+
     if number:
         said, got = ask(at, "merge_requests/%d" % number)
         pr = _as_pull_request(at, got)
@@ -533,13 +540,16 @@ def _by_glab(sg, service, branch, number):
             return "capped" if said == "capped" else "malformed", None, None
         if pr and got.get("source_branch") == branch and not pr["isCrossRepository"]:
             return said, [pr], number
+        lost = said == "no-answer"
     said, got = ask(at, "merge_requests?" + urllib.parse.urlencode([
         ("source_branch", branch), ("state", "all"), ("scope", "all"), ("per_page", PR_READ)]))
     if said != "answered":
-        return "capped" if said == "no-answer" else said, None, None
+        return "capped" if said == "no-answer" and not service["heard"] else said, None, None
     found = [_as_pull_request(at, x) for x in got] if isinstance(got, list) else [None]
     if None in found or any(x.get("source_branch") != branch for x in got):
         return "malformed", None, None
+    if lost and all(pr["isCrossRepository"] for pr in found):
+        return "no-answer", None, None
     return said, found, None
 
 
@@ -5259,7 +5269,7 @@ def group_gitlab_says(tmp):
              ("open", "host", "answered", 9), 2),
             ("or not", [_mr(7, FEAT, "closed")], ("closed", "host", "answered", 7), 2),
             ("one that is gone", [_mr(9, FEAT, "opened")], ("open", "host", "answered", 9), 2),
-            ("and has no other", [], ("none", "host", "answered", None), 2)):
+            ("and has no other: nothing says that there is none", [], ("none", "git", "gitlab", 7), 2)):
         _glab_says(tmp, *mrs)
         got, lines = asked_of(said)
         _same((got, lines), (want, [by_number % 7, of_name][:calls]), "a recorded number: " + name)
@@ -5272,6 +5282,13 @@ def group_gitlab_says(tmp):
           "whether another pull request replaced it could not be told \u2014 " + home % ("api", 7) in lines and lines[-1]
           == "Next: look at !7, then run /workflows-core:after-merge again", "a closed one, and no word on whether another "
           "replaced it\n" + "\n".join(lines))
+
+    _no_records()
+    for n, branch in ((7, FEAT), (8, "feat/two"), (9, "feat/three")):
+        op.write(dict(rec, pr=n, branch=branch))
+    _glab_says(tmp, _mr(7, FEAT, "closed"), _mr(8, "feat/two", "closed"), _mr(9, "feat/three", "closed"), fail="list")
+    _same([tuple(i[f] for f in fields[:3]) for i in _check(tmp)["items"]], [("none", "host", "no-answer")] * 3,
+          "one call that fails, where GitLab has answered another, stops nothing")
 
     # An earlier push's request of the same name.
     _no_records()
@@ -9946,6 +9963,12 @@ def group_report_rest(tmp):
     has(_worded_plan(i(**lab), i("none", **lab), **done), "GitLab gave no answer that settles it, so git alone was asked: it shows what has "
         "reached the default branch, not whether a merge request is open or closed. GitLab answers through glab, its own client, "
         "logged in there: glab auth status", "what a GitLab's lines rest on, once")
+    said = []
+    for token in (None, "OAUTH_TOKEN"):
+        os.environ.update({token: "x"} if token else {})
+        said += ["set GITLAB_HOST beside it." in "\n".join(_ar().report(_worded_plan(one, **done))) for one in (i(**lab), i())]
+        os.environ.pop(token or "", None)
+    _same(said, [False, False, True, False], "and that a token of the environment is for one server, where there is one")
     _same(blocks(_worded_plan(i("none", **lab), **ran))[-1], "Next: merge !97; or, where it merged with all your commits, or was closed "
           "and you no longer need them, delete feat/x here and on origin, then run /workflows-core:after-merge PRD-12-3 again", "with nothing merged there, Next "
           "goes no further than git")
@@ -10590,6 +10613,8 @@ def selftest(args):
 
 
 def _part(names):
+    for name in _fo().TOKENS + _fo().SERVERS:  # the machine's own, which decide what glab is given and what the report says of it
+        os.environ.pop(name, None)
     saved = {k: os.environ.get(k) for k in ("HOME", "XDG_CONFIG_HOME")}
     words, report, asked = _ar(), _ar().report, _ar().asked  # those a group words by itself are held against the list too
     words.report = lambda *args: _kept("report", report(*args))

@@ -110,6 +110,9 @@ UNANSWERED = {"no-answer": "The hosting service did not answer, so git alone was
               "gitlab": "GitLab gave no answer that settles it, so git alone was asked: it shows what has reached the default "
                         "branch, not whether a merge request is open or closed. GitLab answers through glab, its own client, logged in there: glab auth "
                         "status"}
+# Behind the last of these, where the environment holds a token: forge.py's _others says for which server it is.
+TOKENED = ("The GitLab token in this session's environment goes only to the server that GITLAB_HOST names, or else gitlab.com: where "
+           "it is for another, set GITLAB_HOST beside it.")
 # What a terminal obeys rather than shows: control characters, the marks that turn or join text, and lone surrogates.
 _UNPRINTABLE = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ud800-\udfff]+")
 
@@ -977,7 +980,9 @@ def report(plan, ending=None):
     stale = "The specs repository could not be fetched: checks and resume pointers are as last fetched."
     session = "New resume pointers reach %s only once %s has merged." % (plan["specs"]["default"], plan["session_pr"])
     blocks = [[title], _nothing_found(plan), _repositories(plan), [] if ending else _again(plan, steps),
-              [text for answer, text in UNANSWERED.items() if answer in said], _lacking(plan), _records(plan),
+              [text for answer, text in UNANSWERED.items() if answer in said] + [TOKENED] * bool(
+                  "gitlab" in said and any(map(os.environ.get, ("GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN")))),
+              _lacking(plan), _records(plan),
               _left_alone(plan),
               unlooked, [] if ending else _cleanup_lines(plan), checks,
               pointers + [session] * bool(plan["session_pr"] and pointers),
