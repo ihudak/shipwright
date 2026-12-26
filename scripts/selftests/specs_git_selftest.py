@@ -36200,7 +36200,7 @@ exit 3
         # a value one of them takes (§3.7's on_main and repair, locate's where, --kind's), or an entry point's name
         ASK_KEYS = {"kind", "runs", "print", "choices", "on", "run", "timeout_ms", "stop", "wait"}
         GATE_VALUES = {"null", "true", "false", "pass", "pass_amending", "absent", "unmanaged", "made", "failed",
-                       "declined", "head", "default", "branch", "link", "none", "brd", "prd", "epic"}
+                       "declined", "head", "default", "branch", "link", "here", "none", "brd", "prd", "epic"}
 
         def gate_problems(text):
             sections = {s.split("\n", 1)[0]: s for s in text.split("\n## ")}
