@@ -634,26 +634,67 @@ def _folder(root, path):
     return os.path.isdir(full) and not os.path.islink(full)
 
 
+class _Look:
+    """The one way a text a handoff publishes is looked through for passwords and tokens, by published_text.py, right before
+    it leaves (phase-handoff §2.7): a net under feedback-emission §1.2, and in no case a reason not to publish. No line and no
+    error holds a value."""
+    WHAT = ("message", "title", "pull-request", "draft")  # hand.look.not-run's alternatives, in their order
+
+    @staticmethod
+    def through(text):
+        """(<text> without what looks like a secret, {kind: how many}, None); where it could not look (<text>, {}, why)."""
+        try:
+            net = _load_module("published_text")
+        except NotRun:
+            return text, {}, ""
+        try:
+            return (*net.take_out(text), None)
+        except net.CouldNotLook as e:
+            return text, {}, str(e)
+
+    @classmethod
+    def line(cls, what, found, why=None):
+        """The person's line for what through() gave of the text <what> names, or None where it found nothing."""
+        if why is None and not found:
+            return None
+        lines = _flow()[1]
+        if why == "":
+            return lines.fill("hand.look.not-run", {lines.placeholder("hand.look.not-run", "<the commit"): cls.WHAT.index(what)})
+        net = _load_module("published_text")
+        return net.not_said(what, why) if why else net.said(what, found)
+
+
 def handoff_commit(root, declared, message_file):
     """phase-handoff §2.4's commit, by pathspec, never the index: the paths §2.3 staged (step 3, and step 4's add -f)
     that git still lists as staged -- each declared path equal, whole, to a path the index lists as staged, so a declared directory matches
     nothing under it and a path outside the repository reaches no command, save one the working tree holds as a folder
     (_folder), whose staged removal the files under it carry -- committed by :(literal) pathspec with the
-    message read from <message_file> (-F), then the index restore specs-repo-git §4 step 4 gives (_after_commit).
-    status: committed, nothing, or failed with git's or the hook's first line."""
+    message read from <message_file> (-F), what looks like a password taken out of it first (_Look), the file left as it is,
+    then the index restore specs-repo-git §4 step 4 gives (_after_commit).
+    status: committed, nothing, or failed with git's or the hook's first line; left_out, on a commit, the person's line for
+    what was taken out of its message, or for a message that could not be looked through."""
     if not declared:
         raise NotRun("usage: handoff-commit needs at least one --path or --paths-from entry")
     if not os.path.isfile(message_file):
         raise NotRun("usage: --message-file names no file: %s" % message_file)
-    out = {"status": "nothing", "sha": None, "paths": [], "hook_paths": [], "error": None}
+    out = {"status": "nothing", "sha": None, "paths": [], "hook_paths": [], "error": None, "left_out": []}
     before = sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW))
     listed = [p for p in declared if p in before and not _folder(root, p)]
     if not listed:
         return out
-    r = sb.git(root, "commit", "-q", "-F", message_file, "--", *_literal(listed), check=False)
+    try:
+        with open(message_file, "rb") as fh:
+            given = fh.read().decode("utf-8", "surrogateescape")
+    except OSError as e:
+        raise NotRun("the commit message's file cannot be read: %s" % type(e).__name__)
+    message, found, why = _Look.through(given)
+    asis = message == given  # git reads the run's file then, as ever
+    r = sb.git(root, "commit", "-q", "-F", message_file if asis else "-", "--", *_literal(listed), check=False,
+               data=None if asis else message.encode("utf-8", "surrogateescape"))
     if r.returncode != 0:
         return dict(out, status="failed", error=_first_line(r))
-    return dict(out, status="committed", **_after_commit(root, listed, before))
+    line = _Look.line("message", found, why)
+    return dict(out, status="committed", left_out=[line] if line else [], **_after_commit(root, listed, before))
 
 
 def _after_commit(root, listed, before):
@@ -7245,7 +7286,7 @@ def _handoff_host():
     handoff_commit, §2.3's stage and §2.4's commit, refuse_links, §2.3's test of the declared paths for a symbolic link,
     and g0_block (_g0_block), the G0 block a handoff re-emits where HEAD
     is one no command may name; forge, the module that tells a GitLab origin and opens its merge request by the push
-    (§2.6.2); and not_run (NotRun)."""
+    (§2.6.2); look (_Look), the look for passwords over a text a handoff publishes (§2.7); and not_run (NotRun)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, prefixes=PREFIXES, safe_branch=safe_branch, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
@@ -7259,7 +7300,7 @@ def _handoff_host():
                                  reserved=adr.reserved, in_class=_in_class, survivors=adr.survivors, lost=adr.lost,
                                  key_re=KEY_RE, carrier_fields=carrier_fields, record_opened=_record_opened, handoff_diff=handoff_diff,
                                  handoff_stage=handoff_stage, handoff_commit=handoff_commit, refuse_links=refuse_links,
-                                 forge=lambda: _Forge(_load_module("forge")),
+                                 forge=lambda: _Forge(_load_module("forge")), look=_Look,
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 
 

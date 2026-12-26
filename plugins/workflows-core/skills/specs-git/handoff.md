@@ -2,7 +2,7 @@
 
 # Phase handoff — Shared Reference — skill file handoff
 
-This file holds §2.7 and §2.9, and in part §4.0 ("What declining costs", "takes the strongest class" and "Classify by naming the reader") of `phase-handoff`. Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`. This file is 71 lines long.
+This file holds §2.7 and §2.9, and in part §4.0 ("What declining costs", "takes the strongest class" and "Classify by naming the reader") of `phase-handoff`. Any other section is in the whole reference: `Skill(skill: "workflows-core:reference", args: "phase-handoff")`. This file is 79 lines long.
 
 `${CLAUDE_PLUGIN_ROOT}` in this file is `workflows-core`'s root, whichever plugin's run reads it.
 
@@ -15,6 +15,14 @@ Body: written to a file (never passed inline, which would break on newlines and 
 **The body holds words other people wrote, so its file is written with the Write tool**, its path first read with the Read tool where the file already stands, the empty one `mktemp` made included, since the Write tool can refuse to write over a file the run has not read. Where it refuses all the same, or only a shell can write the file, the body goes through a here-document whose delimiter, in single quotes, is the word `printf 'RUN_EOF_%s\n' "$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"` prints in a call of its own, with a run folder or without one: a fixed word can be a line of the body, and the shell would run the lines after it.
 
 **A tool's own words stay out**: the title, the body and the commit message name a failure by its step, its exit, and the file and line, as `feedback-emission.md` §1.2 says, never what a build, a test runner or git printed.
+
+**What looks like a password or a token is taken out of all three right before they leave.** No edit takes back what was once published, so `scripts/published_text.py` puts `[left out: looks like a password]`, or its like, in its place, asks nothing, and gives one line that says what went, by kind and count, and how to put it back. It is the net under the paragraph above, never its replacement: it knows a secret by its shape alone, and the name of a file goes out with the commit whatever the text says. A look that cannot be made holds no handoff back: the text goes out as it is, and a line says so.
+
+**The script's own calls make the look**, and leave the run's files as they were: §2.4's `handoff-commit` over the message, its line in `left_out`; `handoff act` over the message and over what §2.6.2's push carries, and `handoff pr` over what `gh` is handed, or §4.2's text names, their lines in `print`. There a body something was taken out of stands in a file of the script's own, beside the run's or in the system's folder for such files. Where neither takes one, what was found would go out with the run's file, so no pull request is opened: its `<reason>` is `its text holds what looks like a password or a token, and no file without it could be written (<reason>)`, and beneath §4.2's body line stands `The file at <body-path> still holds what looks like a password or a token, since no file without it could be written (<reason>): take it out before you use it.` §2.6.2's `forge.py push` makes the look too, its lines in its `left_out`. Where the program itself could not be loaded, the script's line is `Not looked through for passwords (the look did not run): <the commit message | the pull request's title | the pull request's text | the pull request's draft>. Read it before you share it.`
+
+**In a handoff made by hand the run makes it**, in the same Bash call as §2.6's `gh pr create`, ahead of it and joined to it by `;`, so that a look that fails keeps nothing back: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/published_text.py" --text '<body-path>' --what pull-request || [ $? = 3 ] || echo "Not looked through for passwords (the look did not run): the pull request's title and text. Read it before you share it."` **The title goes through it inside the command that carries it**: `--title "$(printf '%s' '<title>' | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/published_text.py" --line --what title || [ $? = 3 ] || printf '%s' '<title>')"`. Where §4.2's text names the two for the user to paste, by hand or after a `handoff pr` that did not end, make both looks in a call of their own first; a file looked through before gives nothing more. §4.2's `<title>` is what the title's look gave.
+
+**Print each of these lines as it stands**, and in the run's report too, since what went out differs there from what the run wrote. Never put a value back, and never write what it was.
 
 ### 2.7.1 The repository's own pull-request template
 

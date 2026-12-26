@@ -2675,8 +2675,8 @@
     "id": "hpr_hpr_nopr_probe_fails",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return _hr_out(row=\"nothing\", print=notes + [lines.joined(recorded, clause, stop=True)])",
-    "new": "        return _hr_out(row=\"nothing\", print=notes + [lines.joined(recorded, clause, stop=True)] + not_opened(reason)[\"print\"][-5:])",
+    "old": "        return _hr_out(row=\"nothing\", print=notes + [lines.joined(recorded, clause, stop=True), *filled])",
+    "new": "        return _hr_out(row=\"nothing\", print=notes + [lines.joined(recorded, clause, stop=True), *filled] + not_opened(reason)[\"print\"][-5:])",
     "fails": "hpr_nopr_probe_fails:"
   },
   {
@@ -7720,6 +7720,166 @@
     "fails": "hpr_fork: full, an own one closed"
   },
   {
+    "id": "look_message",
+    "group": "handoff",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    message, found, why = _Look.through(given)",
+    "new": "    message, found, why = given, {}, None",
+    "fails": "handoff-commit: a token goes out of the message"
+  },
+  {
+    "id": "look_message_unsaid",
+    "group": "handoff",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "left_out=[line] if line else [], **_after",
+    "new": "left_out=[], **_after",
+    "fails": "handoff-commit: a token goes out of the message"
+  },
+  {
+    "id": "look_failed_unsaid",
+    "group": "handoff",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        return net.not_said(what, why) if why else net.said(what, found)",
+    "new": "        return net.said(what, found)",
+    "fails": "look: a text it could not look through"
+  },
+  {
+    "id": "look_not_run",
+    "group": "handoff",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            return text, {}, \"\"",
+    "new": "            return text, {}, None",
+    "fails": "look: where the program is not there"
+  },
+  {
+    "id": "look_title",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    title, of_title, no_title = look.through(title)",
+    "new": "    of_title, no_title = {}, None",
+    "fails": "hpr_look_opened:"
+  },
+  {
+    "id": "look_body",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        kept, of_body, no_body = look.through(body)",
+    "new": "        kept, of_body, no_body = body, {}, None",
+    "fails": "hpr_look_opened:"
+  },
+  {
+    "id": "look_own_left",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    _hr_unlink(ctx.own)",
+    "new": "    pass",
+    "fails": "hpr_look_opened:"
+  },
+  {
+    "id": "look_draft_path",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "lines.AsIs(lines.shown_path(ctx.body_file))",
+    "new": "lines.AsIs(lines.shown_path(body_file))",
+    "fails": "hpr_look_not_opened:"
+  },
+  {
+    "id": "look_draft_unsaid",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                 *ctx.draft, downstream(True)]",
+    "new": "                 downstream(True)]",
+    "fails": "hpr_look_not_opened:"
+  },
+  {
+    "id": "look_push",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        body, *of_body = look.through(forge.read(ctx.given[\"body_file\"]))",
+    "new": "        body, *of_body = forge.read(ctx.given[\"body_file\"]), {}, None",
+    "fails": "hgl_look_look:"
+  },
+  {
+    "id": "look_push_said_of_none",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    carried = ctx.push_asked and any(o.startswith(\"merge_request.description=\") for o in plan[\"options\"])",
+    "new": "    carried = ctx.push_asked and bool(plan[\"options\"])",
+    "fails": "hgl_look_look_held:"
+  },
+  {
+    "id": "look_push_plain",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                ctx.push_asked = False",
+    "new": "                pass",
+    "fails": "hgl_look_look_plain:"
+  },
+  {
+    "id": "look_page",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                named, *of_title = host.look.through(title)",
+    "new": "                named, of_title = title, ({}, None)",
+    "fails": "hgl_look_page:"
+  },
+  {
+    "id": "look_page_unsaid",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                filled = [x for x in [host.look.line(\"title\", *of_title)] if x and mode == \"reused\"]",
+    "new": "                filled = []",
+    "fails": "hgl_look_page:"
+  },
+  {
+    "id": "look_folder",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    for folder in (beside, None):",
+    "new": "    for folder in (beside,):",
+    "fails": "hpr_look_folder:"
+  },
+  {
+    "id": "look_unwritten",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if looked().unwritten is not None:",
+    "new": "    if looked() is None:",
+    "fails": "hpr_look_unwritten:"
+  },
+  {
+    "id": "look_unread",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        look.line(\"draft\", both), unread is not None and look.line(\"draft\", {}, unread), unwritten is not None and ctx.lines.fill(",
+    "new": "        look.line(\"draft\", both), unwritten is not None and ctx.lines.fill(",
+    "fails": "hpr_look_unread:"
+  },
+  {
+    "id": "look_unread_sent",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    ctx.sent = [x for x in (look.line(\"title\", of_title, no_title), look.line(\"pull-request\", of_body, no_body)) if x]",
+    "new": "    ctx.sent = [x for x in (look.line(\"title\", of_title), look.line(\"pull-request\", of_body)) if x]",
+    "fails": "hpr_look_unread:"
+  },
+  {
+    "id": "look_silent",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        asked[\"left_out\"] = said",
+    "new": "        pass",
+    "fails": "hgl_look_silent_opened:"
+  },
+  {
+    "id": "look_silent_early",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if (got[\"request\"] or {}).get(\"open\"):",
+    "new": "    if said:",
+    "fails": "hgl_look_silent_opened:"
+  },
+  {
     "id": "rr_submodule_file",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
@@ -8731,8 +8891,8 @@
     "id": "handoff_commit_pathspec",
     "group": "handoff",
     "file": "plugins/workflows-core/scripts/specs-git.py",
-    "old": "    r = sb.git(root, \"commit\", \"-q\", \"-F\", message_file, \"--\", *_literal(listed), check=False)",
-    "new": "    r = sb.git(root, \"commit\", \"-q\", \"-F\", message_file, check=False)",
+    "old": "    r = sb.git(root, \"commit\", \"-q\", \"-F\", message_file if asis else \"-\", \"--\", *_literal(listed), check=False,",
+    "new": "    r = sb.git(root, \"commit\", \"-q\", \"-F\", message_file if asis else \"-\", check=False,",
     "fails": "handoff-commit:"
   },
   {
