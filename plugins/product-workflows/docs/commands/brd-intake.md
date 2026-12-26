@@ -98,7 +98,7 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   stands and ask for a key no folder asserts, since the run creates a BRD folder only where the key
   resolves to nothing; an existing root BRD is the one folder a key may name, and that is a re-run.
 - **No second folder for one BRD.** Where the key resolves to no folder in your checkout, the run asks `origin` which branches it has now and reads the default branch and every other branch, those a teammate pushed among them, before it creates anything. Where one holds a folder for the key, or part of your clone cannot be read to tell, it stops with `BRD_INTAKE_FOLDER_ELSEWHERE`, whose line says which branch, whether its pull request is open, and what brings the folder in — or, for a branch `origin` no longer has, how to push it again or drop it. With `workflows-core` 1.179.0 or newer it also stops where a folder of your checkout may be the key's and no key finds it, most often one made or copied by hand, or a document in it could not be read: the line names the folder and what it lacks. Put that right, the key and the kind in its document or the folder's name, and run again; a folder that is not the key's gets another name. Without a network it goes on, saying that `origin` did not answer, so you can still work offline.
-- **`@<brd-file>`** — mandatory; absent, or naming no file the run can read, it stops the run with
+- **`@<brd-file>`** — mandatory; absent, or naming no file the run can read, a git-lfs pointer among them, it stops the run with
   `BRD_INTAKE_NEEDS_SOURCE`.
 - **On a re-run, your consent to it.** Where the folder already holds an inventory with a row in it —
   or, with `--sort-existing`, one of the three seed files, whatever the inventory holds —
@@ -242,6 +242,7 @@ Behind Phase 7's consent choice, these are committed, pushed, and a pull request
 specs repo's default branch under a new `brd/<BRD-KEY>-<slug>` branch prefix (the slug in ASCII, `ö` as `o`). Declining leaves them
 for you to land, and that option says the next phase will stop until they are on main: it is each
 slice's `/brd-reconcile`, which waits at its gate on the defect log.
+What looks like a secret in the lines the commit adds is asked about first: see *A question about what a commit adds* on `workflows-core`'s Environment reference page.
 After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
 pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
 branch and names the next command.
@@ -421,7 +422,7 @@ Intake a synthetic customer BRD for a new BRD key:
 The run resolves or creates the BRD folder, walks every link `customer-brd.md` makes and shows you
 what it found — how many linked files of each kind (markdown, image, and files that are neither) lie
 inside the document's own folder and how many outside it, every target it could not resolve with its
-reason, and **by path** every file outside the folder and every file that is neither markdown nor an
+reason, how many files are here only as git-lfs pointers, which `git lfs pull` fetches, and **by path** every file outside the folder and every file that is neither markdown nor an
 image — copies it verbatim into `brd/source/` together with the files you took, records in
 `brd/brd-link-log.md` each link in a copied file whose target it did not copy, and why,
 transcribes the linked images,

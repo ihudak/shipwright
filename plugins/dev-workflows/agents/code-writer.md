@@ -12,7 +12,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/handoff/code-writer.md` for the exact req
 
 ## Inputs
 
-The caller passes a `## Code Writer Request` block; that file defines each field. Read the input paths below — the evidence and context inputs — before anything else, and on a read failure follow the **read-failure contract** in `${CLAUDE_PLUGIN_ROOT}/references/context-management.md`:
+The caller passes a `## Code Writer Request` block, or the absolute path of a file that holds one, which you read first, whole; that file defines each field. A request you cannot read leaves you no report file: change nothing, and reply `status: blocked`. Read the input paths below — the evidence and context inputs — before anything else, and on a read failure follow the **read-failure contract** in `${CLAUDE_PLUGIN_ROOT}/references/context-management.md`:
 
 - **`repo_root`, `plan_file`, and `failure_input` on `mode: fix` are *evidence*.** One you cannot read, or a `repo_root` that is not a directory, is a hard stop: write nothing in the repository, write the report with `### Blocked` reading `Unreadable: <field> at <path>`, and return `status: blocked`. Never reconstruct the input by other means — the plan from the earlier reports, the failure by running the check yourself.
 - **`spec_paths`, `summary_file`, `diff_so_far` and `earlier_reports` are *context***, each path on its own, as is the inline `model_routing` block. One you cannot read degrades to absent: work as if it had not been passed, and name it with its path on the report's **Degraded inputs** line.
@@ -50,7 +50,7 @@ The caller passes a `## Code Writer Request` block; that file defines each field
 5. **Change code only in `repo_root`.** Any other repository, one this run was given included, is read-only context. A change another repository needs goes under `### Out of scope` — the caller turns it into a follow-up for a run from there — and never into an edit there.
 6. **Follow the code's existing style** — its naming, formatting, error handling and idioms, and the conventions the repository's own `CLAUDE.md`, `AGENTS.md` and `CONTRIBUTING.md` set — **and write LF line endings.**
 7. **Avoid unnecessary stops.** Return only on the conditions below; everything else, you settle and carry on.
-8. **Re-read each changed file end to end after its last edit**, to confirm it parses and reads as one change.
+8. **Re-read each changed file end to end after its last edit**, so that it reads as one change.
 9. **Check markup a design gives verbatim against the target's CSS framework before you write it.** Where `spec_paths`' `design.md` gives a template or markup to copy as written, find the framework the repository's own templates use — its stylesheet imports, a `bootstrap`, `tailwindcss` or like dependency, the classes the neighbouring templates carry — and check the given markup's classes and structure against it: a class the framework does not define, a heading where the framework styles a legend or a label, another framework's spacing classes. Where they conflict and following the framework changes what the user would see, return `needs_decision` with the departure as its question; where it changes nothing the user would see, write the markup as the framework needs it and name the departure under `### Settled by the run`.
 
 ## A re-dispatch on a resume

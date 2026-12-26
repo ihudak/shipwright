@@ -83,9 +83,12 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   the specs repository and the documentation root, which are no code, though either may still be
   named. The list holds one clone for each repository, two clones being one repository only where
   their `origin` is the same: where you have a second clone or a worktree, it names the clone the run
-  would ground and, beside it, the others as not ground unless you type their path instead. One run
+  would ground — the one your session stands in, (on a resumed run, the one it began with), else a clone before a worktree, else by the
+  folder's name, an ending `-repo`, `_repo` or `_fast` first, then the one named as the repository — and, beside it, the others as not ground unless you type their path instead. One run
   grounds one repository of a name: where two share one — an `api` in each of two organisations — the
-  list shows both, the run offers no *all*, and it asks which one you mean wherever you name it. It asks on every run not given this flag, a re-run included — save a run that resumes,
+  list shows both, the run offers no *all*, and it asks which one you mean wherever you name it. A
+  clone that holds hardly any code, such as one that holds documents alone, says so in the list: it would cost what
+  any repository costs, and a document is no evidence. It asks on every run not given this flag, a re-run included — save a run that resumes,
   which takes the answer it recorded itself while the question it would ask, with its list of
   clones, is unchanged ([Stopping and resuming](#stopping-and-resuming)); where the folder's
   `grounding/baselines.md` records some of the clones listed, but not all, it offers those first, as
@@ -236,21 +239,27 @@ per repository — or, where a repository has more than 30 claims to answer, one
   read, such as one made with `--filter` that never fetched them. The stop names the repository, the commit, and the remedy: settle that working tree
   (commit, stash, or check out a clean copy) and re-run, or commit the changes and re-run with
   `--rebaseline` if they are what you meant to ground (unavailable under `--no-code`, which names
-  the plain re-run instead). The plugin never settles it for you — it mounts code repositories
+  the plain re-run instead). For a tracked file that holds settings of your own, it gives the git
+  command that has git pass your change over, so that the file stops no later run; the same command with `--no-skip-worktree` takes that back. The plugin never settles it for you — it mounts code repositories
   read-only and writes to none of them.
-- **`--rebaseline` when code has moved.** If a repository's `HEAD` has moved since the last
-  recorded pin and `--rebaseline` was not given, the run stops with `PRD_GROUND_NEEDS_REBASELINE`
-  rather than silently grounding against a snapshot the last package never saw.
+- **An answer, or `--rebaseline`, when code has moved.** If a repository's `HEAD` has moved since the last
+  recorded pin and `--rebaseline` was not given, the run asks, before it pays for anything, whether to
+  ground it again, which is what the flag does, or to stop. The question names each such repository with
+  both commits, and what grounding it again costs and supersedes. On *Stop*, and always under `--no-code`,
+  the run ends with `PRD_GROUND_NEEDS_REBASELINE`: with the clone back at that pin, the same command goes
+  on from the findings on file.
 - **A repository that stays put for the whole run.** If a resolved repository's `HEAD` moves, or a
   tracked file in it changes, *after* Phase 3 pinned it, the verifier refuses rather than verifying and the run stops with
   `PRD_GROUND_VERIFY_COMMIT_MISMATCH`, naming the finding, and the pinned commit with the `HEAD` it
-  actually found, or that the files changed. The remedy is a re-run from a clean tree **with `--rebaseline`**: a new pin is
+  actually found, or that the files changed. The cheap remedy is to put the clone back as it was at that
+  commit and type the same command again, which goes on with everything the run has saved. The other is
+  a re-run from a clean tree **with `--rebaseline`**, which grounds the repository anew: a new pin is
   written to `grounding/baselines.md` only in Phase 8, with the findings it pins, so the pin an
   earlier run recorded still stands, and a plain re-run would find its `HEAD` no longer matching it
-  and stop again, this time with `PRD_GROUND_NEEDS_REBASELINE`. Because no stop before Phase 8
+  and ask first. Because no stop before Phase 8
   records a pin, a `--rebaseline` run that stops midway leaves the old pin recorded, and its re-run
   supersedes the old findings as a completed run would have. A `code-grounder` dispatch that finds a moved
-  `HEAD` in Phase 5 stops the run with `PRD_GROUND_COMMIT_MISMATCH`, whose remedy is the same.
+  `HEAD` in Phase 5 stops the run with `PRD_GROUND_COMMIT_MISMATCH`, whose remedies are the same.
 
 ### On the BRD route
 
@@ -514,6 +523,7 @@ specs repo's default branch — under the shared `brd/<KEY>-<slug>` branch prefi
 `/create-prd`, `/update-prd`, [`/prd-proposal`](prd-proposal.md) and `/docs-workflows:release-notes`), the slug in ASCII (`ö` as `o`). Where such a branch is
 still open and unmerged — an `/update-prd` or a `/prd-proposal` one, say — the run commits onto it
 and the findings join its pull request.
+What looks like a secret in the lines the commit adds is asked about first: see *A question about what a commit adds* on `workflows-core`'s Environment reference page.
 After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
 pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
 branch and names the next command.
@@ -609,6 +619,12 @@ branch and names the next command.
   what the finding settled (`NOT-PROVABLE` over another verdict) is `unprovable`, so the finding
   stands, marked inconclusive, and the report lists it by id; any other difference is `contradict`. A
   return labelled otherwise is normalised and reported.
+
+  **Something the code does not have gets one verdict**, whatever the requirement says of it: `AMENDED`,
+  corrected to *the surface does not exist at `<commit>`; the rule is a requirement on new work*. Reports
+  written by an earlier release can say `REWRITTEN` where the requirement read as though the thing
+  existed. Such a finding keeps its word, counts as the same verdict in every later check, and is neither
+  superseded nor reopens a decision for that.
 
   **A second, independent route to `contradict` runs off the finding's positive control.** The
   verifier decides first whether the finding owed one at all — a baseline finding owes none, and
@@ -710,13 +726,14 @@ On the idea route, ground a PRD once [`/create-prd`](create-prd.md)'s handoff ha
 
 The run detects the idea route from the absence of `brd-link.md`, gates `prd.md` on main instead of
 a ledger, builds its claim list from the PRD's own `[AC#n]`/`[FR#n]` rows (reporting the count and
-the excluded prefixes), then runs the same repository resolution, pinning, fan-out, verification,
+the excluded prefixes, and handing on beside a claim the text of each requirement it cites), then runs the same repository resolution, pinning, fan-out, verification,
 and write as the BRD route. Its next-step offer names [`/create-ard`](create-ard.md) and
-[`/specify`](specify.md) side by side, with [`/update-prd`](update-prd.md) named first, marked
-`(Recommended)`, wherever a *requirement* claim came back `CONFIRMED` — the one of
+[`/specify`](specify.md) side by side, with [`/update-prd`](update-prd.md) named first wherever a
+*requirement* claim came back `CONFIRMED` — the one of
 the six verdicts that says the premise holds with evidence, so a
 PRD asking for something the code already does is worth revising before an architecture or a
-specification is authored against it. The count beside it is of distinct requirement claims; the
+specification is authored against it. It is not recommended by itself, since a criterion that asks for
+something to stay as it is comes back `CONFIRMED` too: the question lists those apart. The count beside it is of distinct requirement claims; the
 baseline finding the run writes per repository is `CONFIRMED` too, and is not one of them.
 
 ## What it offers next
@@ -726,7 +743,7 @@ Phase 10's offer depends on the route, and nothing is run for you. An offer mark
 **On the idea route:**
 
 - [`/specify <KEY>`](specify.md) (PE) — [`/update-spec <KEY>`](update-spec.md) where the folder has a merged specification — and [`/create-ard <KEY>`](create-ard.md) (PA, optional), side by side and both after the merge; neither is recommended over the other.
-- **Where any requirement claim came back `CONFIRMED`** → [`/update-prd <KEY>`](update-prd.md) (PM) first, recommended, with the count of distinct claims; it waits for nothing. The baseline finding does not count.
+- **Where any requirement claim came back `CONFIRMED`** → [`/update-prd <KEY>`](update-prd.md) (PM) first, not recommended over the others, with the count of distinct claims and those that only ask to keep what is there listed apart; it waits for nothing. The baseline finding does not count.
 
 **On the BRD route** (always a slice):
 
@@ -746,7 +763,7 @@ A session can end in the middle of a run — a crash, a container restart, usage
 **What a resume reuses.**
 
 - **Agent results.** Every result of `code-grounder`, `design-grounder` and `grounding-verifier`, and of Phase 4.5's one-claim re-dispatch, is saved once the run has gone on with it. A return that stops the run is never saved, nor is a dispatch that fails outright and stops it, so the run that resumes after that stop dispatches it again rather than meeting the same stop on a saved result. A resumed run reuses a saved result only while the dispatch it would make now is the same — the same clone at the same commit, the same claims and findings, the same frame-set files — and the agent's instructions and its model are unchanged, save a result you choose to keep (below); it dispatches the rest. An agent cut off mid-flight is dispatched again. Phase 4.5's `docs-grounder` is not saved, and runs again. Phase 11's maintenance dispatch is not saved either, but its step is made once (*The closing steps*, below). The Final report of a resumed run says what it reused, on one line — `Resumed: <r> saved agent result(s) reused, <d> dispatched (…)`, in all and for each agent — or, where it went on from the handoff, that it reused and dispatched nothing; a resume that redid work you expected it to reuse shows there.
-- **Your answers.** Phase 1's repository questions, Phase 3's rename question, Phase 4.5's leads question and Phase 9's handoff choice are recorded with what you were shown. A resumed run reuses each while the question it would ask is shown the same, printing `Answer reused from earlier in this run — …`, and asks again where it is not: Phase 4.5's documentation pass runs again, so its leads question is asked again wherever it returns other leads. An answer that ends the run — a *Cancel* in Phase 1, Phase 3's typed *cancel* — and *I'll clone it — wait* are never recorded, so a resume asks again rather than stopping, or waiting, on the same answer; Phase 9's *Cancel* only declines the handoff, and is recorded like any other answer. Every other question is asked again. To answer a recorded question again, start over.
+- **Your answers.** Phase 1's repository questions, Phase 3's rename question and its question on repositories that moved, Phase 4.5's leads question and Phase 9's handoff choice are recorded with what you were shown. A resumed run reuses each while the question it would ask is shown the same, printing `Answer reused from earlier in this run — …`, and asks again where it is not: Phase 4.5's documentation pass runs again, so its leads question is asked again wherever it returns other leads. An answer that ends the run — a *Cancel* in Phase 1, Phase 3's typed *cancel* or its *Stop* — and *I'll clone it — wait* are never recorded, so a resume asks again rather than stopping, or waiting, on the same answer; Phase 9's *Cancel* only declines the handoff, and is recorded like any other answer. Every other question is asked again. To answer a recorded question again, start over.
 - **What the run settled.** Each repository's pin and its place in the numbering are recorded, and so is the horizon Phase 6 settled each finding at, which a resumed run takes while the prerequisites' frozen decisions it was settled against are unchanged — so, where nothing they rest on has changed, findings are numbered and settled as the earlier session did. A part of that record that cannot be read is no stop: the findings it settled are settled again, against the same decisions. What Phase 7 decided on each verifier result — each finding's outcome, its retry or second opinion, and how a dispute was settled — is recorded beside that result too, so a resumed run that reuses the result reads the decision back rather than making it again — save a dispute's settlement whose first blind re-derivation has been made again since, which it settles again against the new one — and its verification figures come out as they would have without the stop.
 - **Phase 8's writes and Phase 9's handoff, each made once.** Before Phase 8 first writes, the run copies into the folder each file it may write that exists — `grounding/code-grounding.md`, `grounding/design-grounding.md`, `grounding/baselines.md` and, on the BRD route, `coverage-ledger.md`. A resumed run whose earlier session finished Phase 8 runs none of Phases 1 to 8: it goes on at Phase 9, or at Phase 10 where the handoff was made too, from the record that session saved — an index and the parts it names, its final-report lines among them — and grounds nothing again. One whose earlier session stopped part-way through Phase 8's writes first asks whether to restore those files to how they stood before that session began writing and write them again — recommended — or to stop. A handoff an earlier session began and never recorded as finished is made again on the branch that session made or found, where that branch is not merged, and shares a commit with the default branch where the clone is complete, so nothing is committed twice. On the BRD route, where an earlier session's Phase 8 left `coverage-ledger.md` changed and uncommitted on your default branch, Phase 0's ledger gate does not stop the resumed run on that change, which is the run's own.
 
@@ -762,7 +779,7 @@ A session can end in the middle of a run — a crash, a container restart, usage
 
 *Start over* deletes the folder, its saved results and recorded answers with it, and the run goes on as a new one.
 
-**Moved repositories.** A resumed run that reaches Phase 3 pins each repository again there. A pin `grounding/baselines.md` already records decides first, as on any run: a repository that has moved off it stops the run with `PRD_GROUND_NEEDS_REBASELINE` unless `--rebaseline` is given. Otherwise a repository whose `HEAD` has left the pin this run logged is pinned at its new `HEAD`, and its grounding and verification are redone, and so is every design pass that carries this run's code findings — every one but a frame-only pass — with the `[DG#n]` verification it feeds wherever those findings come back otherwise; every other repository's saved results are reused. The Final report says `<repo> moved since this run pinned it (<old> → <new>); its grounding is redone`.
+**Moved repositories.** A resumed run that reaches Phase 3 pins each repository again there. A pin `grounding/baselines.md` already records decides first, as on any run: for a repository that has moved off it the run asks whether to ground it again or to stop, unless `--rebaseline` is given. Otherwise a repository whose `HEAD` has left the pin this run logged is pinned at its new `HEAD`, and its grounding and verification are redone, and so is every design pass that carries this run's code findings — every one but a frame-only pass — with the `[DG#n]` verification it feeds wherever those findings come back otherwise; every other repository's saved results are reused. The Final report says `<repo> moved since this run pinned it (<old> → <new>); its grounding is redone`.
 
 **Changed instructions or models.** A saved result is also tied to its agent's own instructions — the `code-grounder`, `design-grounder` or `grounding-verifier` file — and to the model it ran on, so a plugin update that changes one of those three agents, or a session that resolves another model for them, makes it stale. A shared reference an agent reads while it works does not count: a change to one between two sessions — to `grounding-verifier`'s `grounding-format` reference, say — leaves the saved results reused, as written under the reference before it. A resumed run counts the stale results at the end of Phase 2, once it knows the model: ten or fewer are redone without asking, one line saying how many and why; more than ten, and it asks *Resume and redo them*, *Resume and keep them* or *Start over*, recommending none, where *Start over* begins a new run at Phase 1. Of those, a `grounding-verifier` result written below Opus is redone whatever you answer, since every verification is an Opus re-derivation. Answering *Resume and keep them* reuses any other stale result only where the run comes to its dispatch again with the same input: one whose input changed as well — the command's own text for that dispatch, which an update changed too, or a file the input is built from — is redone whatever you answer. The Final report names each kept result the run did not dispatch again, on a `Kept from earlier agent instructions or models:` line.
 

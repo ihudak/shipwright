@@ -13,6 +13,7 @@ search_hints:
   symbols:  [<optional>]
   paths:    [<optional directory globs>]
   keywords: [<optional>]
+do_not_read: [<optional: what the person said this run must not read>]
 refresh:
   switch_to_default_branch: true
   pull: true
@@ -66,7 +67,7 @@ gap_summary: |
   <1–2 paragraphs: what needs to be implemented from scratch>
 ```
 
-`prep.read_only`, `prep.scanned_ref`, `prep.ref_committed_at`, and `prep.head_divergence` are always present, so a caller never branches on absence. Every `evidence.path` is relative to the repo root and denotes content **at `scanned_ref`** — on a writable mount read by ref (`refresh.read_default_by_ref`), and on a read-only mount, open one through `read-only-repos.md` §9's call, with `show '<scanned_ref>:<path>'` (a read git did not make is not an absent file); on any other writable mount, it is the working tree of that branch, uncommitted changes included. A caller that records the ref records its commit, per `read-only-repos.md` §7. See `${CLAUDE_PLUGIN_ROOT}/references/read-only-repos.md`. `evidence.lines` is optional — present when the entry came from a grep hit, absent for a path glob or a whole-file read — and is meaningful only together with `scanned_ref`, because a line number moves with the ref it was read at. Every value lies within its file's line count at `scanned_ref`, a `dependency_coupling` call's `lines` included: the agent drops any that does not and says so in a `note`.
+`prep.read_only`, `prep.scanned_ref`, `prep.ref_committed_at`, and `prep.head_divergence` are always present, so a caller never branches on absence. Every `evidence.path` is relative to the repo root and denotes content **at `scanned_ref`** — on a writable mount read by ref (`refresh.read_default_by_ref`), and on a read-only mount, open one through `read-only-repos.md` §9's call, with `show '<scanned_ref>:<path>'` (a read git did not make is not an absent file); on any other writable mount, it is the working tree of that branch, uncommitted changes included. A caller that records the ref records its commit, per `read-only-repos.md` §7. See `${CLAUDE_PLUGIN_ROOT}/references/read-only-repos.md`. `evidence.lines` is optional — present when the entry came from a grep hit, absent for a path glob or a whole-file read — and is meaningful only together with `scanned_ref`, because a line number moves with the ref it was read at. Every value lies within its file's line count at `scanned_ref`, a `dependency_coupling` call's `lines` included, and holds the word its hit was found by: the agent drops any that does not and says so in a `note`. `(unverified: no line read shows it)` after a claim in a `note`, a `gap_summary` or `reusable_components` says what it says: read the code for it before anything rests on it, and keep the mark wherever the claim is copied.
 
 ## Status codes
 

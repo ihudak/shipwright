@@ -69,7 +69,7 @@ new) or proposes closing (every other, one beside a new finding naming it as bes
 squash names the unit, not the fix; and one raised for no unit and last seen off the default branch, which the
 scan is later than only through a later commit of --default-ref, is marked via: moved -- the default branch has
 moved on past the sighting, and nothing records that the fix merged), findings it did not report, as not_judged
-the active findings (the --unit's, with one) it neither reported nor judged, each with why, findings to
+the active findings (the --unit's, with one, the others' ids as not_judged_others) it neither reported nor judged, each with why, findings to
 reopen (a fixed finding reported
 again, unless the scan comes before its last-seen commit or before the commit of the scan that closed it),
 findings whose file is gone at a commit later than their last sighting, each marked via: moved as a closure is,
@@ -643,9 +643,10 @@ def merge_base(read, commit, ref):
 
 
 def _instant(text):
-    """An ISO-8601 time with its offset, as git's %cI writes it, or None."""
+    """An ISO-8601 time with its offset, as git's %cI writes it, or None. A recent git ends a time in UTC with Z, which
+    fromisoformat reads from Python 3.11 on alone."""
     try:
-        t = datetime.datetime.fromisoformat(text) if isinstance(text, str) else None
+        t = datetime.datetime.fromisoformat(text[:-1] + "+00:00" if text[-1:] == "Z" else text) if isinstance(text, str) else None
     except ValueError:
         return None
     return t if t is not None and t.tzinfo is not None else None
@@ -1510,7 +1511,7 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
            "renumbered": renumbered, "reserved_moves": _reserved_moves(fs, ahead, reserved, renumbered),
            "origins": {str(n): g["origin"] for n, g in sorted(fs.items())},
            "scan": None, "already_recorded": False, "recorded_on": None, "id_version_changed": False,
-           "new": [], "again": [], "possibly_same": [], "closable": [], "not_reported": [], "not_judged": [], "reopen": [],
+           "new": [], "again": [], "possibly_same": [], "closable": [], "not_reported": [], "not_judged": [], "not_judged_others": [], "reopen": [],
            "recheck": [], "copies": [],
            "gone": [], "unverifiable": [], "open": [], "still_reported": [], "pending_fix": [], "review_due": [],
            "unconfirmed": [], "shown": {}}
@@ -1682,6 +1683,8 @@ def plan(specs, slug, repo, scan_folder, unit, today, reserve_dir=None, default_
         def unjudged(g, why):
             if unit is None or unit in g["units"]:
                 out["not_judged"].append({"id": g["id"], "why": why})
+            else:
+                out["not_judged_others"].append(g["id"])
 
         # Of the copies of a block, fewer stand than findings hold its ID: some are fixed. Where git shows every other
         # one's code, the rules below close the rest; else nothing says which, and a person is asked. One whose own code
@@ -5063,8 +5066,9 @@ def case_what_a_scan_does_not_judge_is_listed_with_its_reason(tmp):
     # A key run names its own unit's alone, as its open rows do.
     _scan(specs, "s2", c2, [], mode="scan.changes")
     p = plan(specs, "code", repo, "s2", "ACME-1-01", "2026-10-16")
-    assert [e["id"] for e in p["not_judged"]] == [1], p["not_judged"]
-    assert plan(specs, "code", repo, None, None, "2026-10-16")["not_judged"] == []
+    assert [e["id"] for e in p["not_judged"]] == [1] and p["not_judged_others"] == [2], p
+    p = plan(specs, "code", repo, None, None, "2026-10-16")
+    assert p["not_judged"] == p["not_judged_others"] == []
 
 
 def case_a_percent_sign_in_a_name_is_read_back(tmp):
@@ -7344,7 +7348,7 @@ HELP = {
             " sighting's base, is proposed and marked via: moved -- the default branch has moved on past the sighting,"
             " and nothing records that the fix merged -- and without --default-ref that leg counts no commit),"
             " not_reported, not_judged (each {id, why}: an active finding, the --unit's with one, that the scan neither"
-            " reported nor is evidence about), reopen, gone (each {id}, only where the scan is later than the finding's last sighting,"
+            " reported nor is evidence about), not_judged_others (the ids of those no --unit names, with one), reopen, gone (each {id}, only where the scan is later than the finding's last sighting,"
             " marked via: moved, beside and elsewhere as a closable entry is, and with renamed, the file's new name, or null where git cannot tell,"
             " where this scan does not cover it); unverifiable (the findings"
             " this scan records nothing about: their last sighting cannot be"

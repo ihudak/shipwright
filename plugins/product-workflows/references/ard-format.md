@@ -29,7 +29,7 @@ epic: <EPIC-KEY | null — on a BRD-route slice's own ARD, the slice's own key>
 area: <name | null>
 status: draft | reviewed     # draft until /create-ard Phase 6; then reviewed, save where the last review returned BLOCK on the ARD
 grounded_repos:
-  - <repo-slug>              # never a path: a slug is the same in every clone
+  - <repo-slug> @ <commit>   # the commit it was scanned at; never a path: a slug is the same in every clone
 components:                  # PRD level only — the components this PRD touches (workflows-core:components §5)
   - id: <repo-slug> | <repo-slug>:<path>
     kind: code | deploy      # optional; default code
@@ -46,7 +46,7 @@ accepted:                    # where /create-ard's upstream-check was answered P
 
 **`components:` is the known set every Epic target is resolved against.** The architect confirms it in `/create-ard` Phase 3, and it lists the components this PRD touches, never every module a repository has. Every entry's repository is in `grounded_repos` or is named under `## Open questions`. It is written by a PRD-level run only — on the BRD route, a slice's own `/create-ard <SLICE>`, whose ARD carries `scope: epic` (below) yet is its slice's PRD-level ARD — and an Epic's ARD carries none; the PRD-level ARD's set applies to its Epics. An ARD with no `components:` key — every ARD written before the key existed — supplies no set, and §3 then takes the set from an `/epics` run's confirmation or from the targets the PRD's Epics carry, where either exists (`workflows-core:components` §3).
 
-**`grounded_repos:` entries are slugs** (`workflows-core:components` §1). An ARD of an earlier release holds `<repo-slug> @ <absolute path>`: a reader takes the text before ` @ `, and the next run that writes the file writes the slug alone.
+**A `grounded_repos:` entry is a slug** (`workflows-core:components` §1) and the id of the commit the ARD's claims were read at, by which a later refine tells whether the code has moved. It is the slug alone where the scan read a checkout with uncommitted changes, or no commit was recorded. An ARD of an earlier release holds the slug alone or `<repo-slug> @ <absolute path>`: a reader takes the text before ` @ `, and the next run that writes the file writes this form.
 
 **`inherits` and `derived_from` name a file by its path from the top of the specs repository**
 (`$SPECS_PATH`), and by its file name alone where the PRD folder lies outside it (`/create-ard` Phase 0) —

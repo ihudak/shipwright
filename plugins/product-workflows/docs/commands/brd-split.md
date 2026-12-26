@@ -535,6 +535,7 @@ In `allocate-only` mode the run writes exactly the two files above, `coverage-le
 Behind Phase 6's consent choice, these are committed, pushed, and a pull request opened against
 the specs repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix (the slug in ASCII, `ö` as `o`) — skipped
 with a "nothing to commit" report on the no-op path, and on a reconcile-path run that reconciled nothing and kept every empty child unchanged — unless the branch holds a deliverable commit an earlier run could not push, or a merge of the default branch you made and have not pushed, which is pushed then, or unless that branch is already on `origin`, holding the run's files unmerged, and no pull request was ever opened for that push, when one is opened.
+What looks like a secret in the lines the commit adds is asked about first: see *A question about what a commit adds* on `workflows-core`'s Environment reference page.
 After you merge the pull request, run `/workflows-core:after-merge`, which the run names once it has
 pushed: it checks the merge, brings the checkout back to the default branch, deletes the merged
 branch and names the next command.
@@ -759,7 +760,7 @@ its own pull request in that child's folder and its own cost entry under that ch
 creates the slice: to have them checked in that first pass, choose *Ground each child later*, export
 them into each slice's `design/`, run `/workflows-core:frames` on the slice, and then ground it. *Ground
 each child later* names the command and runs nothing; on an outcome that
-is neither an open pull request nor nothing to commit with the children's files already on the default branch — a declined handoff, a failed gate, a refused switch, a failed commit, no remote, an origin that could not be reached, a push that failed or was refused, a pull request not opened, or nothing to commit while those files are not on the default branch yet — *Ground now* is not offered,
+is neither an open pull request nor nothing to commit with the children's files already on the default branch — a declined handoff, one you stopped at the question on a possible secret, a failed gate, a refused switch, a failed commit, no remote, an origin that could not be reached, a push that failed or was refused, a pull request not opened, or nothing to commit while those files are not on the default branch yet — *Ground now* is not offered,
 and the run says what has to happen first.
 
 ## What it offers next

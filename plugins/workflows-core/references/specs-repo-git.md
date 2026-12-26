@@ -438,8 +438,9 @@ ancestry: the Epic is as much this run's key as the PRD is. Whether the run also
 from the folder above is the command's own business, and not every one does — `/frames` does not (it
 indexes what the resolved folder holds and never looks up) — so ancestry alone carries the PRD key,
 which is enough, because what the second key is for is §3.5 recognising a branch named for either
-(§3.6). Two keys in the set, one address on the command line (D4). When no key is resolved at the
-call site the set is empty and the run is **keyless**. Both are correct behaviour — a command runs
+(§3.6). Two keys in the set, one address on the command line (D4). A run whose several addresses
+had each resolved an `EPIC-` folder of one PRD by then, as `/epics`' have, contributes the key of
+each and the PRD's. When no key is resolved at the call site the set is empty and the run is **keyless**. Both are correct behaviour — a command runs
 its preflight once its key set is known (§3), and never defers it further to obtain a key some later
 phase would mint.
 

@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.73.0] — 2026-12-27
+
+**`/document` and `/release-notes` read the clone your session stands in.** Real runs showed the need. Update `workflows-core` 1.190.0, `product-workflows` 3.129.0, `dev-workflows` 4.91.0, `docs-workflows` 1.73.0 and `security-workflows` 0.16.0 together, then restart Claude Code. No session was run with it.
+
+### Changed
+
+- `/release-notes` says before it asks about the handoff that the note joins the PRD's own branch and pull request, where it does.
+- Its page says that what looks like a secret in the lines the commit adds is asked about first.
+
+### Fixed
+
+- **`/document` and `/release-notes` no longer read the last clone by the alphabet** where several clones of one repository stand under `$REPOS_PATH`. The one your session stands in goes first, then one that holds the recorded work.
+- **`/release-notes` checks numbers, dates and conditions against the acceptance criteria itself**, where its writer shows no such check.
+- The report of `/release-notes` names an early note left under another release, and the repositories that no implementation record names.
+- `/release-notes` no longer loads all of its rules before a test that needs none of them.
+
 ## [1.72.0] — 2026-12-26
 
 **Do you share a documentation repository? Then everybody who works on it needs `docs-workflows` 1.69.0 or later before a colleague works with this version.** On a file this one wrote, `/docs-write`, `/docs-verify` and `/docs-capture` of a version before 1.69.0 stop at every page that rests on code. They name `/docs-audit --refresh`, and that writes the file back in the older form. A version from 1.69.0 to 1.71.0 works with the file; its refresh writes the older form too, which breaks nothing.

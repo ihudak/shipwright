@@ -1135,7 +1135,7 @@ overwritten and archived nowhere. Where a prior brief is left standing beside a 
    at the first settle prompt — under `workflows-core:finding-triage` § On re-review. If the review **stayed
    blocked** — a BLOCKER survives that triage, or you keep the verdict at either settle prompt —
    escalate per the `Review verdict BLOCK (unresolved after one fix cycle) — commands that fix inline`
-   rule in `Skill(skill: "workflows-core:reference", args: "escalation-rules review")`; on
+   rule in `Skill(skill: "workflows-core:reference", args: "escalation-rules blocked")`; on
    `workflows-core:finding-triage` § On re-review's **Proceed**, proceed as after a verdict that is not `BLOCK`. `PASS` / `PASS WITH RECOMMENDATIONS`
    → after the first review and after the re-review alike, where it leaves open at least one surviving finding
    whose fix is only an edit, offer to apply them before going on, per the `Findings a review leaves open — the offer to apply

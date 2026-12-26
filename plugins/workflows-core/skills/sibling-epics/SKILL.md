@@ -1,6 +1,6 @@
 ---
 name: sibling-epics
-description: Runs workflows-core's sibling-epics.py for a command on one Epic — what the other Epics of its PRD, merged or on a branch, say about it, which files their designs and its own both change, and which threats their designs have taken — and prints the path of the index it wrote, or one line saying why it did not run. Fetches the siblings' branches, then reads git objects only, never the working tree. Called by commands only, never by an agent.
+description: Runs workflows-core's sibling-epics.py for a command on one Epic — what the other Epics of its PRD, merged or on a branch, say about it, which files their designs and its own both change, and which threats their designs have taken — and prints the path of the index it wrote, or one line saying why it did not run. Lays the threats a run takes for another design's beside that design's words, and reads the check of them. Fetches the siblings' branches, then reads git objects only. Called by commands only, never by an agent.
 user-invocable: false
 allowed-tools: Bash
 ---
@@ -27,4 +27,10 @@ fi
 - `<scratchpad>` is the scratchpad directory your session names. Where it names none, or one that does not exist, write `command mktemp -d -t dw-sibling-epics-XXXXXX` where the call has `command mktemp -d "<scratchpad>/dw-sibling-epics-XXXXXX"`.
 - Where your run took `$SPECS_PATH` from an answer rather than from the environment, open the call with `export SPECS_PATH='<the value>';`.
 
-Print the call's one line, verbatim, as your last line: the absolute path of `index.json`, or the line opening `sibling-epics: not run (`. Where the call prints nothing — the harness stopped it — print `sibling-epics: not run (the call did not finish)`. The folder is a temporary one: what it holds is a copy, never edited and never committed.
+**Two more forms work on an index already written**, and take the argument's first word and its flags in this order: `pair --index '<index.json>' --sorted '<file>' --interfaces '<file>' --model '<KEY>=<threat-model.md>'`, the last once for each model, and `judge --index '<index.json>' --reply '<file>'`, every path absolute. The same values are refused. Make one Bash call instead of the one above, and print its output, one JSON object, or its line opening `sibling-epics: not run (`, verbatim, as your last lines:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/sibling-epics.py" <pair or judge> <flags> 2>&1
+```
+
+For the first form, print the call's one line, verbatim, as your last line: the absolute path of `index.json`, or the line opening `sibling-epics: not run (`. Where the call prints nothing — the harness stopped it — print `sibling-epics: not run (the call did not finish)`. The folder is a temporary one: what it holds is a copy, never edited and never committed.

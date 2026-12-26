@@ -92,7 +92,7 @@ In this order, stopping at the first that applies:
    it answers `link` for, a link or reached through one, is no match. Every other candidate is a match, and,
    as in step 2, only one the program answers `file` for can be the target:
    - **Exactly one match** — that is the target where the answer was `file`; `none` —
-     a FIFO of that name, a file it cannot open, a link put there after its test — leaves the
+     a FIFO of that name, a file it cannot open, a link put there after its test — or `pointer` leaves the
      target `unreadable`.
    - **More than one** — the target is `ambiguous`, whatever the program's answers for them, a match it
      answers `none` for counted too: it is a second entry of that name, which the author may have meant, and a
@@ -104,7 +104,7 @@ In this order, stopping at the first that applies:
    Where no ancestor holds `.obsidian/`, there is no vault and this step is skipped: the target is
    `unreadable`.
 4. **Anything else step 2 did not resolve** is `unreadable` — a path naming no file, naming one
-   that cannot be read, or naming a link or reached through one (step 2).
+   that cannot be read, a git-lfs pointer among them, or naming a link or reached through one (step 2).
 
 **The link test:**
 
@@ -123,9 +123,14 @@ It opens the folder a path shares with the starting document's own directory, th
 turn, inside the folder opened before it: it tests the name without following it (`lstat`), then opens
 it with `O_NOFOLLOW`, which refuses a link put there between the test and the open. `file`: a readable
 regular file reached through no link — the target. `link`: the file, or a folder on its path below the
-shared one, is a symbolic link. `none`: nothing is there, it is not a regular file, it cannot be
+shared one, is a symbolic link. `pointer`: the few lines git-lfs leaves in a file's place until the file
+itself is fetched, so nothing it shows or says is here. `none`: nothing is there, it is not a regular file, it cannot be
 opened — a link put there after the test among them — or the path holds a line break, which no target
 this walk takes does.
+
+**Where any answer was `pointer`, say so once, beside what the caller shows of the walk and before anything is
+asked or dispatched**, `<n>` the files so answered in all its calls:
+`<n> linked files are git-lfs pointers, so this clone does not hold what they show. To have them read, stop here, run git lfs pull in it, and run this command again.`
 
 ## 4. The walk
 
@@ -134,7 +139,7 @@ they appear, then each linked markdown file's links the same way, and so on. The
 deterministic, so two walks over one tree reach the same files in the same order.
 
 **Transitive through every markdown file reached**, inside the starting document's own directory or
-outside it. **A visited set** of resolved absolute paths, the starting document first, makes every
+outside it, save one the caller takes without following its links (`/idea` Phase 1.5). **A visited set** of resolved absolute paths, the starting document first, makes every
 file visited once — a cycle is a silent skip, not an error — so the walk terminates on any tree.
 
 **Every resolved file has a kind**, read off its extension, case-insensitively: **markdown**

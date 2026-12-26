@@ -128,7 +128,7 @@ mockup existing.
 **The path a bullet cites is the vendored copy's, wherever one exists.** Phase 4.5 rewrites this
 section's links onto `attachments/` and `design/idea-sources/` per **Vendored sources** below. A link is
 only ever repointed at a copy that exists, so one to a file that was not copied — left out by the
-operator's Phase 1.5 answer, broken, unreadable, or not markdown/an image — is written as *A link
+operator's Phase 1.5 answer, broken, or not markdown/an image — is written as *A link
 nothing copied* says, below: by the file's name, with no folder of the operator's machine.
 
 **Cite a linked page or image in one of the two forms the digest carries — its `target` as the author
@@ -230,7 +230,7 @@ same brief. What breaks without this is the *record*.
 | What the digest reports as read | Where the copy lands |
 |---|---|
 | a markdown file — the source itself, and every `wikilinks_followed[]` page | `<PRD-folder>/attachments/<name>` |
-| an image carrying `read: true` | `<PRD-folder>/design/idea-sources/<name>` |
+| an image carrying `read: true` or `reason: unreadable` | `<PRD-folder>/design/idea-sources/<name>` |
 
 **Nothing else is ever copied** — no PDF, no archive, no other binary. A linked file nothing opens is
 left where it sits, its link in `idea.md` is written as *A link nothing copied* says, and it is reported
@@ -259,7 +259,9 @@ rule has nothing to copy:
 
 - the source file itself, unless `provenance: prompt` (there is no file);
 - every `wikilinks_followed[]` entry;
-- every `images[]` entry carrying `read: true`.
+- every `images[]` entry carrying `read: true`;
+- and, though nothing read it, every one whose `reason` is `unreadable`: the walk opened that file, so a
+  person can look at what the reader could not make out. It is reported as unread all the same.
 
 **Four sets are deliberately not copied, and every one of them is reported rather than dropped.** A
 partial read the operator is not told about is indistinguishable from a source that said less:
@@ -268,7 +270,7 @@ partial read the operator is not told about is indistinguishable from a source t
 |---|---|---|
 | `wikilinks_not_followed[]` | the operator's Phase 1.5 answer left it out | the target, the file that linked it, and its `excluded` reason |
 | `wikilinks_broken[]` | it resolves to nothing, or to more than one file | the target as written, and every candidate of an `ambiguous` one |
-| `images[]` with `read: false` | it was not transcribed — excluded, or the transcription failed | the path and its `excluded`/`missing`/`unreadable`/`not_an_image` reason |
+| `images[]` with `read: false`, save an `unreadable` one | the operator's answer left it out, or no picture is there | the path and its `excluded`/`missing`/`not_an_image` reason |
 | `links_other[]` | it resolves to a file nothing opens — not markdown, not an image | the path and its extension |
 
 **Nor is a file copied that names a folder of the machine, where the operator left it out** when `/idea` asked
@@ -313,8 +315,9 @@ the name the collision rule gave it — or by the file's own path there where it
 the folder; never by `from` itself, an absolute path on the operator's machine that resolves for
 nobody else reading the record (§6.2's `Linked from` semantics). Where that file has no copy because
 its own copy failed, the row takes `—`, and the failed copy is reported with the rest. An image the
-digest reports `read: false` carries no `description`, is not copied, and is accounted for nowhere —
-so a frame an earlier run vendored, or something other than an `/idea` run dropped in, lands on §6.2
+digest calls `unreadable` is copied and carries no `description`: its row says so, by the literal
+`commands/idea.md` Phase 4.5 step 3 gives it. Any other with `read: false` is not copied, and is
+accounted for nowhere — so a frame an earlier run vendored, or something other than an `/idea` run dropped in, lands on §6.2
 step 4 and is reported rather than described. `written_by` is `/idea`; `frame_set` is
 `idea-sources`; `key` is the key the run was invoked with, which is the PRD folder's own.
 
@@ -604,7 +607,7 @@ removed or renumbered here must be carried to `commands/brd-intake.md` Phase 2 i
 ### Link rewriting
 
 Repoint a link in `idea.md` **only** where its target was actually copied. Every other link — broken,
-left out by the operator's Phase 1.5 answer, an unreadable image, a PDF, a web address, a file
+left out by the operator's Phase 1.5 answer, an image that is missing or is none, a PDF, a web address, a file
 already in the PRD folder — is never given the shape of a repaired one. **A wikilink keeps its syntax,
 and deliberately so**: one that still reads `[[rollout]]` is the visible signal that nothing was copied
 for it, which is precisely what the author needs in order to vendor that file by hand, and converting

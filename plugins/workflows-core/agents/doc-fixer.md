@@ -47,7 +47,7 @@ Refuse to run without any of these, or on a list with no severity ≥ MAJOR in i
 5. **Skip all NIT findings entirely.** Do not mention them in the fix report.
 
 6. **When fixing:**
-   - Make the minimal change that addresses the finding's suggestion.
+   - Make the minimal change that addresses the finding's suggestion — or, where it reads `none shown to end it`, that ends what the finding observes.
    - Apply the **patch gate** (`${CLAUDE_PLUGIN_ROOT}/reference-parts/finding-triage/patch-gate.md`): the fix must
      introduce no new section, heading, page, or cross-reference beyond what the finding names, and
      add no content or structure the finding did not demonstrate is missing. If the smallest correct

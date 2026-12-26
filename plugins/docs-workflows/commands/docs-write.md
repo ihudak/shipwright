@@ -775,7 +775,7 @@ choices: ["Keep the drafts' words and go on", "Cancel"]
    ```
    choices: ["Provide manual fix notes (you'll be prompted)", "Defer — this unit is not committed, and the report records the finding", "Override and accept the finding (you'll be prompted for the rationale)", "Cancel the whole run"]
    ```
-   *Provide manual fix notes* gets the BLOCKER's notes as that file's *Manual fix notes — the run drafts them* says, and applies them through `doc-fixer` in one bounded pass, under *The writing agents' reach*, with no further re-review, then runs Phase 7 again. *Defer* is a unit-level end, the report recording the finding. *Override* asks in plain text for the rationale and records it with the finding, which makes the run's pull request a draft (§3.3 of the finish); the question's own text says so. *Cancel the whole run* takes Units and their ends' *Cancel*.
+   *Provide manual fix notes* gets the BLOCKER's notes as that file's *Manual fix notes — the run drafts them* (part `blocked`) says, and applies them through `doc-fixer` in one bounded pass, under *The writing agents' reach*, with no further re-review, then runs Phase 7 again. *Defer* is a unit-level end, the report recording the finding. *Override* asks in plain text for the rationale and records it with the finding, which makes the run's pull request a draft (§3.3 of the finish); the question's own text says so. *Cancel the whole run* takes Units and their ends' *Cancel*.
 
 **What permits the unit's move**, and nothing else:
 - a review that ended `PASS`;

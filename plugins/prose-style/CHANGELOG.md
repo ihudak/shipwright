@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.0 — 2026-12-27
+
+### Changed
+
+- **The style repair adds a missing comma before the *and* that closes a list of three or more like items**, in British texts too. Where your style has no such comma, turn `Prose.Formatting.SerialComma` off in the overlay.
+
+### Fixed
+
+- The style repair leaves quotations, and a page's title in a link's text, as they are.
+
 ## 0.10.7 — 2026-12-26
 
 ### Changed

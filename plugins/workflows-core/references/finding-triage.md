@@ -91,6 +91,8 @@ For each finding, **before any grouping or deduplication**:
    consequence actually occurs. Another finding's outcome, however adjacent, never settles this one.
 2. **Keep, mark unverified, or dismiss** — one outcome per finding, from what verification established:
    - **Keep** a finding where verification confirmed its consequence. A kept finding is a **survivor**.
+     Its suggested fix is a claim of its own: check that the fix would end that consequence, and where
+     that is not shown, correct it, or hand the finding on with `Suggestion: none shown to end it`.
    - **Dismiss** noise, and a claim the verification refuted — no path to the claimed consequence at the
      named site is a refutation, checked, and a valid disposal. Whatever the reason, **it must dispose
      of that finding's own claim** — by refuting it, or, for an unverified finding the next bullet
@@ -274,6 +276,7 @@ The orchestrator's run report carries one triage line per review pass, and the l
   a reviewer that found less;
 - every unverified finding with its grade if true and what would settle it;
 - every raise, with the grade it moved from and to and the effect that moved it;
+- every suggested fix corrected or left out, and why;
 - where the review carried a `### Declined to judge` list, each line with its ruling;
 - where a settle prompt was asked, its answer, so a verdict the user settled is never left unmarked.
 <!-- /part -->

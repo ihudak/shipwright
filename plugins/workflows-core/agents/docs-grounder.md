@@ -100,6 +100,9 @@ exhaustive): resource altitude/scope (e.g. environment vs cluster), required
 permissions/scopes, config/settings-schema shape, versioning & lifecycle/update
 mechanics, naming pattern.
 
+**A fact read off a page that names the commit it was written at** — a grounding file, a scan — is
+as old as that commit: its `salient_summary` says `as of <commit>`.
+
 ## Bounding
 
 Read at most the top **8** pages. `docs_references[]` capped at **8**;

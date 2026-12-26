@@ -192,6 +192,44 @@ def _coded(lines, starts):
     return out
 
 
+def _code(kind, lines):
+    """The indexes of a document's lines inside a code block (_coded), by its kind row: an item, and a section the row names,
+    end one left open."""
+    row = kinds()[kind]
+    starts = [re.compile(it["start"]) for it in row["items"]]
+    named = [re.compile(p) for p in [*row["notes"], *(row.get("drop_sections") or []), *("^%s$" % re.escape(n) for n in row.get("section_altitude") or ())]]
+    return _coded(lines, lambda ln: any(rx.search(ln) for rx in starts) or any(rx.search(t) for rx in named for t in (ln, ln.lstrip("#").strip())))
+
+
+def _noted(kind, lines, code):
+    """The indexes of a document's lines in the sections its kind row calls notes, each heading among them. This is the one place
+    that finds them: what stands there is beside the document's own text, whoever wrote it, so it is no item of it (_items), and
+    an id in it is none the document cites (_own)."""
+    notes, out, depth = [re.compile(p) for p in kinds()[kind]["notes"]], set(), None
+    for i, line in enumerate(lines):
+        h = None if i in code else HEADING.match(line)
+        if h and (depth is None or len(h.group(1)) <= depth):
+            depth = len(h.group(1)) if any(rx.search(line) for rx in notes) else None
+        if depth is not None:
+            out.add(i)
+    return out
+
+
+def _own(kind, body):
+    """A document's body less its notes (_noted)."""
+    lines = body.split("\n")
+    noted = _noted(kind, lines, _code(kind, lines))
+    return "\n".join(line for i, line in enumerate(lines) if i not in noted)
+
+
+def _notes_name(kind, body):
+    """The id paths a document's notes (_noted) name, of those written in a form that can be read. Whose each is nobody can tell:
+    a note can be the Epic's own open question, or another Epic's request."""
+    lines = body.split("\n")
+    said = "\n".join(lines[i] for i in sorted(_noted(kind, lines, _code(kind, lines))))
+    return {(n,) for n in _named(said)} | {p for c in _CITED.findall(said) for p in _id_paths(c)}
+
+
 def _key_col(line):
     return len(line) - len(line.lstrip(" -"))
 
@@ -216,6 +254,23 @@ def _items(kind, text):
     live item carrying none), and the keys of the items every regex of the row's item_quiet matches.
     Both are read only at the column of the item's own id key, so a block-scalar line inside another
     field is never taken for one. The frontmatter keys the row counts stand among the items (_front)."""
+    held, under, alts, quiet = _lines_of(kind, text)
+    out = {key: val if isinstance(val, str) else _norm(val) + (f"\0{under[key]}" if key in under else "") for key, (val, _) in held.items()}
+    return {**{k: v for k, v in out.items() if v != ""}, **_front(kind, text)}, alts, quiet
+
+
+def _said(kind, text):
+    """Item key -> what items() compares it by, in the lines it stands in, the story whose label it stands under above them; of
+    an item not live, its own line, which says what became of it."""
+    held, under, _, _ = _lines_of(kind, text)
+    out = {key: said if val == WITHDRAWN else (f"(listed under {under[key]})\n" if key in under else "") + "\n".join(val).strip("\n")
+           for key, (val, said) in held.items()}
+    return {**out, **_front(kind, text)}
+
+
+def _lines_of(kind, text):
+    """({item key: (its lines, or WITHDRAWN, and then the line that marks it)}, item key -> the story it stands under, and the
+    altitudes and the quiet items of _items)."""
     row = kinds()[kind]
     not_live = re.compile(row["not_live"]) if row.get("not_live") else None  # a marker on an item's own opening line
     unlinked = re.compile(row["ignore_links"]) if row.get("ignore_links") else None
@@ -226,11 +281,11 @@ def _items(kind, text):
     key_col = None
     starts = [(it["level"], re.compile(it["start"])) for it in row["items"]]
     sec_alt = row.get("section_altitude") or {}
+    marked = {}  # item key -> the line that marks it not live
     drop = [re.compile(p) for p in row.get("drop_sections") or []]
     fields = row.get("ignore_fields") or []
     field_rx = re.compile(r"^\s*(?:-\s+)?(?:%s):" % "|".join(map(re.escape, fields))) if fields else None
     skipping = False  # inside an ignored field: its continuation lines run past the key column
-    notes = [re.compile(p) for p in row["notes"]]
     ignore = [re.compile(p) for p in row["ignore_lines"]]
     label_rx = re.compile(row["label"]) if row.get("label") else None
     label, under = None, {}  # the story the last label line named, and item key -> the one it stands under
@@ -240,7 +295,6 @@ def _items(kind, text):
     section = "§header"
     current = section
     dead_level = None  # inside a not-live item at this level
-    notes_level = None  # inside a notes section opened by a heading of this depth
 
     def put(key, line):
         if key is None:  # a dropped section's own text
@@ -252,20 +306,13 @@ def _items(kind, text):
             buckets[key].append(_without_links(line, unlinked) if unlinked and key.startswith("[") else line)
 
     lines = _strip_frontmatter(text).split("\n")
-    named = notes + drop + [re.compile("^%s$" % re.escape(name)) for name in sec_alt]
-    code = _coded(lines, lambda ln: any(rx.search(ln) for _, rx in starts)
-                  or any(rx.search(t) for rx in named for t in (ln, ln.lstrip("#").strip())))
+    code = _code(kind, lines)
+    noted = _noted(kind, lines, code)
     for i, line in enumerate(lines):
+        if i in noted:
+            continue
         h = None if i in code else HEADING.match(line)
         depth = len(h.group(1)) if h else None
-        if notes_level is not None:
-            if depth is not None and depth <= notes_level:
-                notes_level = None
-            else:
-                continue
-        if depth is not None and any(n.search(line) for n in notes):
-            notes_level = depth
-            continue
         if i not in code and RULE.match(line):
             continue
         if depth is not None:
@@ -292,7 +339,7 @@ def _items(kind, text):
             stack = [s for s in stack if s[0] < level] + [(level, ident)]
             current = "/".join(f"[{s[1]}]" for s in stack)
             if not_live and not_live.search(line):
-                buckets[current] = WITHDRAWN
+                buckets[current], marked[current] = WITHDRAWN, line
                 order.append(current)
                 dead_level = level
                 continue
@@ -333,11 +380,7 @@ def _items(kind, text):
         if any(i.search(line) for i in ignore):
             continue
         put(current, _TICK.sub(r"\1", line) if row.get("ticks") else line)
-    out = {}
-    for key in order:
-        val = buckets[key]
-        out[key] = val if val == WITHDRAWN else _norm(val) + (f"\0{under[key]}" if key in under else "")
-    return {**{k: v for k, v in out.items() if v != ""}, **_front(kind, text)}, alts, {k for k, n in met.items() if quiet_rx and len(n) == len(quiet_rx)}
+    return {key: (buckets[key], marked.get(key)) for key in order}, under, alts, {k for k, n in met.items() if quiet_rx and len(n) == len(quiet_rx)}
 
 
 def _in_order(keys):
@@ -980,9 +1023,16 @@ def _version_any(path, text):
     return version_of(kind, text) if kind else None
 
 
-def stamp(specs, ref, doc, captured):
+def stamp(specs, ref, doc, captured, shown=None, go_on=()):
     """Write upstreams: from a capture; carry forward each accepted entry still current at ref, under the path its document
-    stands at now."""
+    stands at now. shown: what the run's last moved call wrote. An input it asks about, whose capture still names the copy the run
+    had read, is a LineageError with nothing written, unless go_on names it: nobody has answered yet, as where one shell call
+    makes both calls, or the answer was to take the change in and that input was never captured again."""
+    asked = {m["path"]: m["read"]["blob"] for m in shown["moved"] if not m.get("amended")} if shown else {}
+    open_ = [e["path"] for e in captured if asked.get(e["path"]) == e["blob"] and e["path"] not in go_on]
+    if open_:
+        raise LineageError(f"moved during the run, and not answered for: {', '.join(open_)}; nothing was written: show and ask as document-lineage section 8 step 4 says, "
+                           "then stamp with the input captured again, or named by --go-on")
     found, _ = read_record(_read(specs, doc))
     carried, dropped = [], []
     for e in found["accepted"]:  # a path outside its class is dropped unread (document-lineage §1)
@@ -1048,7 +1098,8 @@ def check(specs, ref, docs, output=None, accepted_from=()):
     read (_epic_then): an item that moved before it and concerns the Epic only as the Epic now reads is listed again, and
     `taken` names it. A ref that does not resolve is an error. walked lists
     every document the walk reached: each of docs, and each upstream a record it read names, wherever
-    the ref holds that upstream. Each stale link carries `touches` and `unsure` (_Judge). recommend is "stop" where any
+    the ref holds that upstream. Each stale link carries `touches` and `unsure` (_Judge), and `unread`, why both are None where the Epic's
+    ids cannot be told. recommend is "stop" where any
     link's touches is not empty or cannot be told (None), else "neither" where any's unsure is not empty, else "proceed",
     and None with nothing stale. highest is the topmost document among the links that decided it, or among them all where
     it is "proceed", and top_missing the topmost of missing and arrived (_topmost).
@@ -1316,6 +1367,7 @@ def _settle(res, judge, link, copy, givers, after):
     link.setdefault("accepted_copy", None)
     link["taken"] = []
     link["touches"], link["unsure"] = judge.lists(link)
+    link["unread"] = judge.unread(link) if link["touches"] is None else None
     taken = judge.taken(link, givers) if copy else None
     if taken is not None:
         keep = (after | taken) & {k for h in HOWS for k in link[h]}
@@ -1391,13 +1443,13 @@ def _decisions(text):
     return {k: v for k, v in items("ard", text).items() if k.startswith("[")}
 
 
-def _unheld(specs, ref, doc, entry, up, cur, link, was):
+def _unheld(specs, ref, doc, entry, up, cur, link, was, cur_text=None):
     """What moved in a decision register at architecture altitude since the copy a specification read of it, where neither its
     folder nor the register's holds an ARD, the one document such a decision is taken up in: [] or one entry, its reviser the
     command that writes one. What the specification's own link lists is left out."""
     if _ards(specs, ref, posixpath.dirname(up)) or _ards(specs, ref, posixpath.dirname(doc)):
         return []
-    other = _link(specs, ref, doc, entry, up, cur, "architecture", was=was)
+    other = _link(specs, ref, doc, entry, up, cur, "architecture", cur_text=cur_text, was=was)
     if other is None or other["unavailable"]:
         return []
     asked = {k for h in HOWS for k in link[h]} if link else set()
@@ -1611,12 +1663,16 @@ Covers', those on a line that says anything beside its ids (loose), those beside
 after a whole set its line takes, or in the list such a line opens (beside); and whether any line of it takes one (wider)."""
 
 
-def _epic_ids(text):
+def _epic_ids(text, why=None):
     """The _Epic of an epic.md, or None where its ids cannot be told: no `## Covers`, a line of it naming no id, a line
     _line_ids cannot read, a [[link]] holding an id, or a criterion or test case with no story, or no criterion, before it.
-    HTML comments and other links are left out, an id in a heading counts, and an indented line goes on the one above."""
+    HTML comments, other links and the Epic's notes (_own) are left out, an id in a heading counts, and an indented line goes on
+    the one above. why: a list that gains the reason for None, in words."""
+    def untold(reason):
+        if why is not None:
+            why.append(reason)
     lines, section, skip, loose, wide = [], None, None, set(), set()  # lines: [where it stands, text]
-    for line in re.sub(r"<!--.*?-->", "", _strip_frontmatter(text), flags=re.S).split("\n"):
+    for line in _own("epic", re.sub(r"<!--.*?-->", "", _strip_frontmatter(text), flags=re.S)).split("\n"):
         line = re.sub(r"\[\[([^\]]*)\]\]", lambda m: "US#0" if _HASH_ID.search(m.group(1)) else "", line)  # an id no list can hold
         line = _ADDRESS.sub(lambda m: m.group(0) if _ANY_ID.search(m.group(1)) else "]", line)  # its dots are no range
         h = HEADING.match(line)
@@ -1648,7 +1704,9 @@ def _epic_ids(text):
             ids["out"].update(got or ())
             continue
         if got is None or where == "covers" and not got and not line.rstrip().endswith(":"):
-            return None
+            said = line.strip()
+            return untold(("an id in a form that cannot be read" if got is None else "a line of its Covers that names no id")
+                          + ", in: " + (said if len(said) <= 160 else said[:159] + "\u2026"))
         ids[where].update(got)
         if where == "covers":
             at = _takes_a_set(line)
@@ -1662,8 +1720,11 @@ def _epic_ids(text):
             if _WIDE.search(said) or _OPEN_LAST.match(_CITED.split(line)[-1]):
                 wide.update(got)
     cited = ids["covers"] | ids["text"]
-    if not ids["covers"] or any("#" not in i[0] and not i[0].startswith("U") or len(i) == 2 and i[1].startswith("TC") for i in cited):
-        return None
+    if not ids["covers"]:
+        return untold("it has no Covers that names an id")
+    alone = sorted("/".join(i) for i in cited if "#" not in i[0] and not i[0].startswith("U") or len(i) == 2 and i[1].startswith("TC"))
+    if alone:
+        return untold("a criterion or a test case named without what it stands under: " + ", ".join(alone))
     return _Epic(frozenset(cited), frozenset(ids["covers"]), frozenset(ids["out"]), frozenset(loose), frozenset(wide), frozenset(beside), wider)
 
 
@@ -1738,12 +1799,16 @@ def _vague(story, epic, stories):
 
 # Which list of a stale link a moved item is in (document-lineage §6 step 3).
 #
-# `touches` holds each moved item that is cited, lies beneath a cited one or holds one, and each PRD criterion of a story the
+# `touches` holds each moved item that is cited, lies beneath a cited one or holds one, save one whose text changed in
+# the ids it names alone (_ids_alone), and each PRD criterion of a story the
 # Epic covers whole: one its `## Covers` cites beside none of that story's criteria there, and not after a whole set its line
 # takes (_takes_a_set), whatever the rest of its text names. A PRD story holds each criterion, or other item, listed under its
 # `**For [US#N]**` label.
 #
-# `unsure` holds what moved that nothing written settles, silence being no evidence: text outside every item; a decision not
+# `unsure` holds what moved that nothing written settles, silence being no evidence: text outside every item; an item
+# `touches` would hold whose text changed in the ids it names alone, as where one was superseded and the text now names what
+# replaced it, since whether it still says the same is told by reading the two and never by the ids; an item that a note of
+# the Epic's, or of a document of its folder, names and nothing else ties to it (_notes_name); a decision not
 # cited, since a decision binds a requirement that does not name it; a PRD item in no story whose text names no story, such as
 # a metric or a requirement on the whole product; an item new in a PRD story the Epic cites, or in any story it cites a
 # criterion of, or moved into one, since no Epic can cite an id made after it — a criterion new in a specification story the
@@ -1892,6 +1957,21 @@ def _says(kind, copies, prd, spec, epic):
     return _Up()
 
 
+# an id as an item's text names one, of the series the kind table's items open with
+_NAMED_ID = re.compile(r"\b(?:US|AC|SMC?|UC|FR|AD|TH|CG|DG|VD|CD|AS|BR)#\d+|(?<=[\[/])(?:U|AC|TC)\d+(?=[\]/])")
+
+
+def _ids_alone(kind, link, old, new):
+    """The keys of a link whose item changed in the ids its text names and in nothing else, the story it is listed under included.
+    old: the recorded copy's text; new: the texts of the files that hold the upstream's items now."""
+    was, now = items(kind, old), {k: v for text in new for k, v in items(kind, text).items()}
+
+    def bare(value):
+        said, _, under = value.partition("\0")
+        return _NAMED_ID.sub("#", said), under
+    return {k for k in link["changed"] if k.startswith("[") and k in was and k in now and bare(was[k]) == bare(now[k])}
+
+
 def _same_folder(a, b):
     """Whether two paths stand in one folder, whichever form each writes an accented name in."""
     import unicodedata
@@ -1902,8 +1982,9 @@ def _same_folder(a, b):
 class _Judge:
     """What a stale link says to the Epic it bears on (document-lineage §6 step 3), by the ids that Epic cites:
     its own downstream where that is an epic.md, else the one Epic the walk reached, a document of whose own folder adds
-    the PRD and ARD ids its text cites, or, where the walk reached none, output, the epic.md the run rewrites. touches: the
-    moved items _bears says yes to; unsure: those it cannot say, and text moved outside every item; a component the Epic builds in is
+    the PRD and ARD ids its text cites outside its notes, or, where the walk reached none, output, the epic.md the run rewrites.
+    touches: the moved items _bears says yes to; unsure: those it cannot say, those it says yes to that changed in cited ids alone
+    (_ids_alone), those it says no to that a note names (_notes_name), and text moved outside every item; a component the Epic builds in is
     among touches, or among unsure where its entry is new (_asked_of leaves every other component out of the link). Both are None where no Epic's ids can be read against the link: no Epic or several, an Epic
     whose ids _epic_ids cannot tell, a copy not comparable, an upstream whose kind row has no `epic_ids`, or one in the
     Epic's own folder, whose ids are its own series, which the Epic does not name."""
@@ -1911,7 +1992,7 @@ class _Judge:
     def __init__(self, specs, ref, walked, output, now, was):
         self.specs, self.ref, self.now, self.was = specs, ref, now, was
         self.epics = [d for d in walked if kind_of(d) == "epic"] or [d for d in [output] if d and kind_of(d) == "epic"]
-        self.read, self.ids = set(), {}  # the Epics a link was read by; an epic.md's text -> its _Epic
+        self.read, self.ids = set(), {}  # the Epics a link was read by; an epic.md's text -> its _Epic, or why there is none
 
     def text_of(self, path):
         blob = _blob_at(self.specs, self.ref, path)
@@ -1926,49 +2007,72 @@ class _Judge:
             return None
         return doc
 
-    def lists(self, link, epic_text=None):
-        """(touches, unsure) of a link, by its Epic as ref holds it or as epic_text has it, or (None, None)."""
+    def lists(self, link, epic_text=None, notes=True):
+        """(touches, unsure) of a link, by its Epic as ref holds it or as epic_text has it, or (None, None). notes: whether an item
+        is unsure that a note names and nothing else ties to the Epic."""
         doc = self.epic_of(link)
         if doc is None:
             return None, None
         self.read.add(doc)
         text = self.text_of(doc) if epic_text is None else epic_text
-        if text not in self.ids:
-            self.ids[text] = _epic_ids(text)
-        epic = self.ids[text]
-        if epic is None:
+        epic = self.epic(text)
+        if isinstance(epic, str):
             return None, None
         down, up = link["downstream"], link["upstream"]
-        also = frozenset(_named(self.text_of(down))) if down != doc and _same_folder(down, doc) else frozenset()
+        also = frozenset(_named(_own(kind_of(down), self.text_of(down)))) if down != doc and _same_folder(down, doc) else frozenset()
+        noted = _notes_name("epic", _strip_frontmatter(text)) if notes else set()
+        if notes and down != doc and _same_folder(down, doc):
+            noted |= _notes_name(kind_of(down), _strip_frontmatter(self.text_of(down)))
         copies = _cat_blob(self.specs, link["recorded"]["blob"]) or "", self.text_of(up)
         beside = posixpath.dirname(up)
         says = _says(kind_of(up), copies, self.text_of(posixpath.join(beside, "prd.md")), self.text_of(posixpath.join(beside, "specification.md")), epic)
-        touches, unsure, mine = [], [], _builds_in(text) or ()
+        touches, unsure, mine, alone = [], [], _builds_in(text) or (), None
         for key in _in_order(link["added"] + link["changed"] + link["withdrawn"]):
             part = key.startswith("§components/") and key.partition("/")[2] in mine and key not in link["added"]
             how = _bears(key, key in link["added"], epic, says, also) if key.startswith("[") else "yes" if part else "unsure"
+            if how == "yes" and key in link["changed"]:
+                if alone is None:
+                    alone = _ids_alone(kind_of(up), link, copies[0], [self.text_of(p["path"]) for p in link["now_in"]] if "now_in" in link else copies[1:])
+                how = "unsure" if key in alone else how
+            if how == "no" and noted:
+                path = _id_path(key)
+                if any(path[:len(n)] == n[:len(path)] or n[0] in says.stories.get(path[0], ()) for n in noted):
+                    how = "unsure"
             if how != "no":
                 (touches if how == "yes" else unsure).append(key)
         return touches, unsure
 
+    def epic(self, text):
+        """The _Epic of an epic.md's text, or the reason why its ids cannot be told."""
+        if text not in self.ids:
+            why = []
+            self.ids[text] = _epic_ids(text, why) or why[0]
+        return self.ids[text]
+
+    def unread(self, link):
+        """Why a link's lists are None though one Epic is there to read it by, or None."""
+        doc = self.epic_of(link)
+        epic = self.epic(self.text_of(doc)) if doc else None
+        return epic if isinstance(epic, str) else None
+
     def taken(self, link, givers):
         """The keys of a link accepted already that concern its Epic only as the Epic reads since: those each acceptance was given
-        without, its lists holding them now and not then. None where the Epic's ids can no longer be told and its text is another,
+        without, its lists holding them now and not then. What a note alone names is left out, since adding a note answers nothing anew. None where the Epic's ids can no longer be told and its text is another,
         so that which they are cannot be told either."""
         doc = self.epic_of(link)
         if doc is None or link["touches"] == [] and link["unsure"] == []:
             return set()
-        text, out = self.text_of(doc), None
+        text, out, (touched, unsettled) = self.text_of(doc), None, self.lists(link, notes=False)
         for giver in givers:
             then = _epic_then(self.specs, self.ref, giver, doc, self.now, self.was)
             if then is None or items("epic", then) == items("epic", text):
                 return set()
-            touches, unsure = self.lists(link, then)
+            touches, unsure = self.lists(link, then, notes=False)
             if touches is None:
                 return set()  # its ids could not be told then either: all that moved was shown, and accepted
             if link["touches"] is None:
                 continue
-            new = {k for k in link["touches"] if k not in touches} | {k for k in link["unsure"] if k not in touches and k not in unsure}
+            new = {k for k in touched if k not in touches} | {k for k in unsettled if k not in touches and k not in unsure}
             out = new if out is None else out & new
         return out
 
@@ -2261,8 +2365,13 @@ def _kept_in(text, session):
 
 
 def keep(specs, session, captured):
-    """Write a capture into a session file, over the one it keeps, else at its end; every other byte is kept."""
+    """Write a capture into a session file, over the one it keeps, else at its end; every other byte is kept. dropped: each path
+    the file named and this capture does not, as where a run gives its capture files in two calls, not in one."""
     text = _read(specs, session)
+    try:
+        before = _kept_in(text, session) or []
+    except LineageError:
+        before = []  # written over, as it was before this said anything of it
     eol = _eol_of(text)
     block = ["## Inputs read", "", _KEPT_NOTE, "", "```json", "[", *("  " + json.dumps(e) + "," * (n < len(captured)) for n, e in enumerate(captured, 1)), "]", "```"]
     m = _KEPT.search(text)
@@ -2272,7 +2381,7 @@ def keep(specs, session, captured):
     else:
         text += ("" if text.endswith("\n") or not text else eol) + eol + eol.join(block) + eol
     _write(specs, session, text)
-    return {"kept": session, "inputs": len(captured)}
+    return {"kept": session, "inputs": len(captured), "dropped": [e["path"] for e in before if e["path"] not in {c["path"] for c in captured}]}
 
 
 def built(specs, doc):
@@ -2284,20 +2393,48 @@ def built(specs, doc):
     return [e for _, e, ok in ups if ok] if has else None, [n for n, _, ok in ups if not ok]
 
 
-def resume(specs, ref, session, captured, doc=None, refined=None):
+def _changes(path, link, old, new):
+    """What a link lists of an upstream, in words, from the two copies' texts, each item in the lines it stands in, so that a run
+    reads these and neither copy: of a changed one both texts in one, as `git diff --word-diff` marks them; of a withdrawn one what
+    it said, and the line that says what became of it where the new copy keeps one."""
+    kind = kind_of(path)
+    was, now = (_said(kind, text) if kind else {"§file": _strip_frontmatter(text)} for text in (old, new))
+    out = [f"# {path}", ""]
+    for how, name in (("changed", "changed"), ("added", "new"), ("withdrawn", "withdrawn")):
+        for key in link[how]:
+            says = _word_diff(was.get(key, ""), now.get(key, "")) if how == "changed" else now.get(key, "") if how == "added" else "\n\n".join(
+                [was.get(key, "")] + ([f"Now: {now[key]}"] if key in now else []))
+            out += [f"## {name}: {key}", "", says, ""]
+    return "\n".join(out)
+
+
+def _word_diff(old, new):
+    """Two texts in one: `[-…-]` stands in the old alone, `{+…+}` in the new alone."""
+    import difflib
+    a, b = (re.findall(r"\s+|\S+\s*", text) for text in (old, new))
+    out = []
+    for how, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=len(a) > 2000).get_opcodes():
+        gone, come = "".join(a[i:j]), "".join(b[k:m])
+        space = (come or gone)[len((come or gone).rstrip()):]  # outside the marks, so that they stand around words
+        out.append(gone if how == "equal" else (f"[-{gone.rstrip()}-]" if gone.strip() else "") + (f"{{+{come.rstrip()}+}}" if come.strip() else "") + space)
+    return "".join(out)
+
+
+def resume(specs, ref, session, captured, doc=None, refined=None, texts=None):
     """What differs between the inputs a session file keeps and captured, those the session that goes on from it reads, and the
     capture that session goes on with (document-lineage §9). changed: each input read in another copy than the kept one, with
     the items that differ, by the altitude of doc's kind; new and gone: each only captured, or only the file, names; behind:
     each this checkout holds in an older copy of ref's than the kept one, whose kept entry stands, `taken`, to be read by its
     blob. recorded is false where the file keeps none.
     With refined, a document the run rewrites, in place of the session file, the inputs are those its own record names (§10),
-    doc is that document, and unchecked holds what built names by its place. An input whose folder was renamed since is the one
-    captured where it stands now (_where_now)."""
+    doc is that document, unchecked holds what built names by its place, and no_ard, for a specification, what check lists under
+    that name. An input whose folder was renamed since is the one captured where it stands now (_where_now). texts: a list that
+    gains what each changed input's items said and say (_changes)."""
     if refined is None:
         was, res = kept(specs, session), {}
     else:
         (was, unchecked), doc = built(specs, refined), refined
-        res = {"unchecked": unchecked}
+        res = {"unchecked": unchecked, "no_ard": []}
     res = {"recorded": was is not None, "changed": [], "new": [], "gone": [], "behind": [], **res}
     if was is None:
         return res, captured
@@ -2318,12 +2455,135 @@ def resume(specs, ref, session, captured, doc=None, refined=None):
                 out[-1] = {**e, **old, "taken": True}  # a document's record holds no at_ref and no ref_commit: this capture's stand
                 continue
             text = _cat_blob(specs, e["blob"])
-            link = _link(specs, ref, doc, old, path, e["blob"], altitude, _skip_set(specs, ref, path),
-                         _read_input(specs, path).decode("utf-8", "replace") if text is None else text, was=stood)
+            text = _read_input(specs, path).decode("utf-8", "replace") if text is None else text
+            link = _link(specs, ref, doc, old, path, e["blob"], altitude, _skip_set(specs, ref, path), text, was=stood)
             if link is not None:
+                if texts is not None and not link["unavailable"]:
+                    texts.append(_changes(path, link, _cat_blob(specs, old["blob"]), text))
                 res["changed"].append(dict({k: link[k] for k in ("current", "added", "changed", "withdrawn", "unavailable")}, path=path, read=link["recorded"]))
+            if refined is not None and kind_of(doc) == "specification" and kind_of(path) == "decisions":
+                res["no_ard"] += _unheld(specs, ref, os.path.relpath(os.path.abspath(doc), os.path.abspath(specs)).replace(os.sep, "/"), old, path, e["blob"], link, stood, text)
     res["gone"] = list(before)
     return res, out
+
+
+_Part = collections.namedtuple("_Part", "path line lines live note")
+_Part.__doc__ = """One item of a specification, or one section outside every item: its id path as the text writes it, () for a section; the line it
+opens with; the lines that are its own, by their places in the document, open questions among them, and no item's beneath it;
+whether it, and each item above it, is live; and whether it is a section of notes (_noted)."""
+
+
+def _outline(text):
+    """The _Parts of a specification.md, in its order. A test case, which opens on a bold line, ends at any heading; an item that is
+    a heading, and a section, at one of its own depth or a higher."""
+    row = kinds()["specification"]
+    starts, dead = [re.compile(it["start"]) for it in row["items"]], re.compile(row["not_live"])
+    lines = _strip_frontmatter(text).split("\n")
+    code = _code("specification", lines)
+    noted = _noted("specification", lines, code)
+    out, stack = [_Part((), "", {}, True, False)], []  # stack: (depth, the item's part)
+    for i, line in enumerate(lines):
+        h = None if i in code else HEADING.match(line)
+        item = next((m for m in (rx.search(line) for rx in starts) if m), None)  # in a code block too, as _lines_of has it
+        if h or item:
+            depth = len(h.group(1)) if h else 7
+            stack = [s for s in stack if s[0] < depth]
+        if item:
+            above = stack[-1][1] if stack else _Part((), "", {}, True, False)
+            part = _Part((*above.path, item.group(1)), line, {i: line}, above.live and not dead.search(line), False)
+            out.append(part)
+            stack.append((depth, part))
+        elif h and not stack and (depth <= 2 or out[-1].path or (i in noted) != out[-1].note):
+            out.append(_Part((), line, {i: line}, True, i in noted))
+        elif i in code or not RULE.match(line):
+            (stack[-1][1] if stack else out[-1]).lines[i] = line
+    return out
+
+
+def cited(specs, ref, doc, epic=None, ids=()):
+    """(what a run on one Epic reads of a PRD-level specification in place of the whole of it, and that text) (document-lineage §11). doc: that
+    specification, at ref, or as this checkout holds it where ref is None; epic: the epic.md, by its path; ids: more items to write
+    out. The text holds, in the document's order, each live item the Epic cites outside its notes and its Out of scope, whole, or what
+    replaced it, along the chain, and of a story it cites a part of, the story's own lines; the text outside every item, its notes left
+    out; each open question, and each plain bullet of a section of notes, elsewhere that names an item written out or none; the line of every item that was replaced or withdrawn; and the
+    title of every live story and criterion not written out, so that a run sees what it has not read. The text is None, and why says
+    the reason, where the Epic's ids cannot bound what it takes of the document: the run then reads the whole."""
+    if kind_of(doc) != "specification":
+        raise LineageError(f"{doc} is no specification.md")
+    if ref is None:
+        text = _read(specs, os.path.join(specs, doc))
+    else:
+        blob = _blob_at(specs, ref, doc)
+        if blob is None:
+            raise LineageError(f"{doc} is not on {ref}")
+        text = _text_at(specs, blob, doc)
+    want = {_id_path(i) for i in ids}
+    if () in want:
+        raise LineageError("an --id that names no id")
+    if epic is not None:
+        why = []
+        takes = _epic_ids(_read(specs, epic), why)
+        if takes is None or takes.wider or all("#" in c[0] for c in takes.covers):
+            return {"out": None, "why": why[0] if why else "its Covers takes a whole set in words" if takes.wider else "its Covers names no item of that specification"}, None
+        want |= {c for c in takes.ids if "#" not in c[0]}  # a PRD's or an ARD's id is none of that document's
+    parts = _outline(text)
+    items_, at = [p for p in parts if p.path], {}
+    for part in items_:
+        at.setdefault(tuple(map(_part, part.path)), part)
+    marker = re.compile(kinds()["specification"]["not_live"])
+    show = lambda path: "/".join(f"[{x}]" for x in (at[path].path if path in at else path))
+
+    def now(path, seen=()):
+        """What stands for a cited item now: [its path] where it is live, those that replaced it or the item it stands under, [] where
+        it was withdrawn; None where the document holds no such item, or names what replaced one in a circle."""
+        if path not in at or path in seen:
+            return None
+        gone = next((path[:n] for n in range(1, len(path) + 1) if marker.search(at[path[:n]].line)), None)
+        if gone is None:
+            return [path]
+        m = marker.search(at[gone].line)
+        if "Withdrawn" in m.group(0):
+            return []
+        after = [i if len(gone) == 1 or i[0].startswith("U") else gone[:-1] + i for c in _CITED.findall(at[gone].line[m.start():]) for i in _id_paths(c)]
+        found = [f for f in (now(i, (*seen, path)) for i in after) if f is not None]
+        return [p for f in found for p in f] if found else None
+    stands = {path: now(path) for path in sorted(want)}
+    take = {p for found in stands.values() for p in found or ()}
+
+    # 2 for an item written out whole, 1 for one whose own lines alone stand there, above an item written out, else 0
+    above, grade = {t[:n] for t in take for n in range(1, len(t))}, {}
+    for part in items_:
+        path = tuple(map(_part, part.path))
+        grade[id(part)] = 0 if not part.live else 2 if any(path[:n] in take for n in range(1, len(path) + 1)) else int(path in above)
+    written = lambda part: grade.get(id(part), 0)
+    asks = []  # the open points elsewhere that name an item written out, or, outside every item, none at all
+    for part in parts:
+        if not part.live or written(part) or not part.path and not part.note:  # a section outside every item stands there whole
+            continue
+        story, question = tuple(map(_part, part.path)), None
+        plain = re.match(r"##\s+(?:Refinement notes|Engineering review)\b", part.line)  # there a plain bullet is open too, until it is ticked
+        for line in [*part.lines.values(), ""]:
+            if question and line.strip() and line[0] in " \t" and not re.match(r"\s*[-*]\s", line):
+                question.append(line)
+                continue
+            if question:
+                named = {i if i[0].startswith("U") else story[:_LEVELS.get(re.match("[A-Z]+", i[0]).group(0), 0)] + i
+                         for c in _CITED.findall(" ".join(question)) for i in _id_paths(c) if "#" not in i[0]}  # a PRD's id names none of its items
+                if not named and not story or any(i[:len(t)] == t or t[:len(i)] == i for n in named for i in now(n) or () for t in take):
+                    asks += [f"{'Under ' + show(story) if story else 'In ' + part.line.lstrip('# ').strip()}:", *question]
+            question = [line] if re.match(r"\s*[-*]\s+\[ \]\s", line) or plain and re.match(r"\s*[-*]\s+(?!\[[ xX]\])", line) else None
+    whole, left = [p for p in items_ if written(p) == 2], [p for p in items_ if p.live and not written(p)]
+    counts = lambda found: {name: sum(len(p.path) == n for p in found) for n, name in enumerate(("stories", "criteria", "test_cases"), 1)}
+    title = lambda p: f"- {show(tuple(map(_part, p.path)))}{re.sub('^.*?' + re.escape('[' + p.path[-1] + ']'), '', p.line).replace('**', '').rstrip()}"
+    body = lambda found: re.sub(r"\n{3,}", "\n\n", "\n".join(line for _, line in sorted(x for p in found for x in p.lines.items()))).strip("\n") + "\n"
+    out = [f"# What an Epic takes of {doc}", "", "Written by lineage.py cited. Every other live item stands under *Not written out*, by its title alone.", "",
+           "# Outside every item", "", body([p for p in parts if not p.path and not p.note and any(x.strip() for x in p.lines.values() if x != p.line)]),
+           "# Written out", "", body([p for p in items_ if written(p)])]
+    for name, lines in (("Open questions elsewhere that name one of these, or no item at all", asks), ("Replaced or withdrawn", [title(p) for p in items_ if marker.search(p.line)]),
+                        ("Not written out", [title(p) for p in left if len(p.path) < 3])):
+        out += [f"# {name}", "", *(lines or ["None."]), ""]
+    return {"written": counts(whole), "not_written": counts(left), "replaced": {show(p): [show(x) for x in f] for p, f in stands.items() if f and f != [p]},
+            "withdrawn": [show(p) for p, f in stands.items() if f == []], "absent": [show(p) for p, f in stands.items() if f is None]}, "\n".join(out)
 
 
 # --------------------------------------------------------------------------- selftest
@@ -3934,6 +4194,134 @@ def test_epic_untouched_recommends_proceed():
     _with_repo(body)
 
 
+def test_what_a_note_names_is_not_the_epics():
+    """Requests other Epics leave under `## Refinement notes`, and every other section the kind table calls notes, cite ids of
+    their own: none is the Epic's, none leaves its ids unreadable, and none in a specification's notes counts as one that specification
+    cites. The one function that finds such sections is the one the items are read by."""
+    asked = ("PRD-1-02 asks: read [AC04] of its specification", "PRD-1-02 needs [U02]/[AC01] to [U02]/[AC04]", "as AD#9 says", "[AD#9] and [AC#4] are PRD-1-02's")
+    for heading in ("## Refinement notes", "## Engineering review", "## Open questions", "### Open questions"):
+        for note in asked:
+            for text in (EPIC + f"\n{heading}\n\n- {note}\n", EPIC.replace("## Contract\n", f"{heading}\n\n- {note}\n\n## Contract\n")):
+                _check(f"{heading}, {note}", epic_cites(text) == epic_cites(EPIC), str(epic_cites(text)))
+    _check("a comment that holds the heading hides nothing after it", epic_cites(EPIC.replace("## Contract", "<!--\n## Refinement notes\n-->\n## Contract")) == epic_cites(EPIC))
+    for kind, text in (("epic", EPIC), ("specification", SPEC), ("prd", PRD), ("ard", ARD)):
+        body = _strip_frontmatter(text) + "\n## Engineering review\n\n- [ ] one\n\n### deeper\n\ntwo\n\n## After\n\nthree\n"
+        _check(f"the notes of a {kind}", _own(kind, body) == body.replace("## Engineering review\n\n- [ ] one\n\n### deeper\n\ntwo\n\n", "")
+               and items(kind, _own(kind, body)) == items(kind, body))
+
+    for name, note, unsure in (
+            ("no note", "", []), ("one whose ids cannot be read", "## Refinement notes\n\n- PRD-1-02 asks for AC-4 and its own [AC04]\n", []), ("another item", "## Refinement notes\n\n- [AC#5] is late\n", []),
+            ("the Epic's own word", "## Refinement notes\n\n- Decided: this Epic builds [AC#4] too\n", ["[AC#4]"]), ("its story", "## Refinement notes\n\n- [US#2] is half ours\n", ["[AC#4]"]),
+            ("an open question", "## Open questions\n\n- [ ] Does [AC#4] hold here?\n", ["[AC#4]"]), ("beside ids that cannot be read", "## Engineering review\n\n- [ ] [AC04] of theirs, and [AC#4]\n", ["[AC#4]"])):
+        def body(r):
+            epic, _ = _epic_chain(r, EPIC.replace("- [U01/AC01] (API side), [U03]/[AC02]\n", "") + "\n" + note)
+            _edit(r, r.prd, "within one minute", "within two minutes")
+            got = check(r.root, "main", [epic])
+            link = next(s for s in got["stale"] if s["downstream"] == epic)
+            _check(f"what a note alone names is not settled by its id: {name}", (link["touches"], link["unsure"], link["unread"], got["recommend"]) == ([], unsure, None, "neither" if unsure else "proceed"), json.dumps(got))
+        _with_repo(body)
+
+    def body(r):
+        """An answered question does not come back because somebody adds a note, and does once the Epic's text takes the item up."""
+        epic, _ = _epic_chain(r)
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        own = f"{os.path.dirname(epic)}/specification.md"
+        r.write(own, SPEC)
+        stamp(r.root, "main", os.path.join(r.root, own), capture(r.root, "main", [epic], []))
+        accept(r.root, os.path.join(r.root, own), check(r.root, "main", [epic]))
+        r.commit()
+        answered = lambda: check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, own)])["stale"]
+        _check("answered", answered() == [])
+        r.write(epic, r.read(epic) + "\n## Refinement notes\n\n- [AC#4] is asked for by PRD-1-02\n")
+        r.commit()
+        _check("a note brings nothing back", answered() == [], json.dumps(answered()))
+        _edit(r, epic, "- [US#1], [AC#1] (page side)", "- [US#1], [AC#1] (page side)\n- [AC#4]")
+        _check("a new id under Covers does", [s["taken"] for s in answered() if s["downstream"] == epic] == [["[AC#4]"]], json.dumps(answered()))
+    _with_repo(body)
+
+    def body(r):
+        epic, _ = _epic_chain(r)
+        own = f"{os.path.dirname(epic)}/specification.md"
+        note = "\n## Refinement notes\n\n- [AC#4] is another Epic's\n"
+        for tail, lists in ((note, ([], ["[AC#4]"])), ("\nIt answers [AC#4].\n" + note, (["[AC#4]"], []))):
+            r.write(own, SPEC + tail)
+            stamp(r.root, "main", os.path.join(r.root, own), capture(r.root, "main", [epic, r.prd], []))
+            r.commit()
+            _edit(r, r.prd, "An invoice is issued", "An invoice is now issued")
+            got = next(s for s in check(r.root, "main", [own])["stale"] if (s["downstream"], s["upstream"]) == (own, r.prd))
+            _check("what a specification's note names, and what its text does", (got["touches"], got["unsure"]) == lists, json.dumps(got))
+            _edit(r, r.prd, "An invoice is now issued", "An invoice is issued")
+    _with_repo(body)
+
+
+def test_why_an_epics_ids_cannot_be_told():
+    """Each stale link says why it could not be read by the Epic's ids: the line of the Epic to mend."""
+    first = "- [US#1], [AC#1] (page side)"
+    for old, new, said in ((first, "- [US#1], [AC#1]–[AC#3]", "an id in a form that cannot be read, in: - [US#1], [AC#1]–[AC#3]"),
+                           (first, "- everything about cards", "a line of its Covers that names no id, in: - everything about cards"),
+                           ("## Covers", "## Covered", "it has no Covers that names an id"),
+                           ("[U03]/[AC02]", "[AC02]", "a criterion or a test case named without what it stands under: AC2"),
+                           (first, "- US#1 " + "x" * 300, "an id in a form that cannot be read, in: - US#1 " + "x" * 152 + "\u2026")):
+        why = []
+        _check(f"why: {said[:60]}", _epic_ids(EPIC.replace(old, new), why) is None and why == [said], str(why))
+    why = []
+    _check("why: nothing", _epic_ids(EPIC, why) is not None and not why)
+
+    def body(r):
+        epic, ard = _epic_chain(r, EPIC.replace(first, "- [US#1], [AC#1]–[AC#3]"))
+        _edit(r, ard, "one gateway.", "two gateways.")
+        got = check(r.root, "main", [epic])["stale"][0]
+        _check("the link says it", got["touches"] is None and got["unread"].endswith("in: - [US#1], [AC#1]–[AC#3]"), json.dumps(got))
+        r.write(f"{r.dir}/grounding.md", "x")
+        got = check(r.root, "main", [r.design])["stale"]
+        _check("no Epic, no reason", not got, json.dumps(got))
+        _edit(r, r.spec, "record the payment.", "log the payment.")
+        got = check(r.root, "main", [r.design])["stale"][0]
+        _check("no Epic, no reason", got["touches"] is None and got["unread"] is None, json.dumps(got))
+    _with_repo(body)
+
+
+def test_an_item_that_changed_in_the_ids_it_names_alone():
+    """A cited item whose text now names what replaced an id, and says nothing else anew, is left to be read: it recommends neither.
+    Any other word, a mark that is no id, or another story it is listed under, still touches."""
+    ids = {s for row in kinds().values() for it in row["items"] for s in re.findall("[A-Z]+", it["start"])}
+    named = {s: f"[{s}7]" if s in _LEVELS else f"{s}#7" for s in ids}
+    _check("each series the kind table reads", all(_NAMED_ID.search(n) for n in named.values()), str(named))
+    rule = "**Rule:** one gateway"
+    for name, old, new, touches in (
+            ("an id replaced", f"{rule}, as [AD#2] says.", f"{rule}, as [AD#9] says.", False),
+            ("two of them, one a path", f"{rule}: [U01/AC01], AD#2.", f"{rule}: [U01/AC03], AD#9.", False),
+            ("a word beside it", f"{rule}, as [AD#2] says.", f"{rule}, as [AD#9] states.", True),
+            ("one id more", f"{rule}, as [AD#2] says.", f"{rule}, as [AD#2], [AD#9] says.", True),
+            ("a language's version", f"{rule} in C#12.", f"{rule} in C#13.", True),
+            ("a cipher", f"{rule} with [AES128].", f"{rule} with [AES256].", True)):
+        def body(r):
+            epic, ard = _epic_chain(r)
+            _edit(r, ard, f"{rule}.", old)
+            stamp(r.root, "main", os.path.join(r.root, epic), capture(r.root, "main", [r.prd, r.spec, ard], []))
+            r.commit()
+            _edit(r, ard, old, new)
+            got = check(r.root, "main", [epic])
+            _check(f"ids alone: {name}", (got["stale"][0]["touches"], got["stale"][0]["unsure"], got["recommend"])
+                   == ((["[AD#1]"], [], "stop") if touches else ([], ["[AD#1]"], "neither")), json.dumps(got))
+            text = r.read(ard)  # the same where the decisions were split between two files since
+            os.unlink(os.path.join(r.root, ard))
+            cut = text.index("### [AD#2]")
+            r.write(f"{r.dir}/ard-a.md", text[:cut])
+            r.write(f"{r.dir}/ard-b.md", text[:text.index("### [AD#1]")] + text[cut:])
+            r.commit()
+            got = next(s for s in check(r.root, "main", [epic])["stale"] if "now_in" in s)
+            _check(f"ids alone, split: {name}", ("[AD#1]" in got["touches"], "[AD#1]" in got["unsure"]) == (touches, not touches), json.dumps(got))
+        _with_repo(body)
+
+    def body(r):
+        r.write(r.prd, PRD)
+        _put(os.path.join(r.root, r.prd), PRD.replace("**For [US#2] — Pay by invoice**", "**For [US#1] — Pay by card**"))
+        link = {"changed": ["[AC#4]"]}
+        _check("a story it is listed under is no id it names", _ids_alone("prd", link, PRD, [r.read(r.prd)]) == set())
+    _with_repo(body)
+
+
 def test_links_above_an_epic_read_by_its_ids():
     """A stale link above the one Epic a check reaches -- the PRD-level specification behind the PRD -- is read
     by the same ids; with no Epic on the walk nothing can be told, and Stop stays recommended."""
@@ -5539,6 +5927,9 @@ def test_an_architecture_decision_no_ard_takes_in():
         res = check(r.root, "main", [r.spec])
         _check("no ARD: named, and not asked", [(n["downstream"], n["upstream"], n["added"], n["changed"], n["withdrawn"], n["reviser"]) for n in res["no_ard"]]
                == [(r.spec, dec, ["[VD#4]"], ["[CD#1]"], [], "/product-workflows:create-ard <KEY>")] and [s["changed"] for s in res["stale"]] == [["[CD#2]"]], json.dumps(res))
+        built_on = lambda doc: resume(r.root, "main", None, capture(r.root, "main", [r.prd, dec], []), refined=os.path.join(r.root, doc))[0]
+        got = built_on(r.spec)
+        _check("no ARD: a run that revises the specification is told the same", got["no_ard"] == res["no_ard"] and [c["changed"] for c in got["changed"]] == [["[CD#2]"]], json.dumps(got))
         own = f"{r.dir}/EPIC-PRD-1-01-pay/specification.md"
         _stamped(r, own, SPEC, dec)
         _edit(r, dec, "altitude: architecture\n  chosen: C", "altitude: architecture\n  chosen: D")
@@ -5548,7 +5939,7 @@ def test_an_architecture_decision_no_ard_takes_in():
         _check("no ARD: one stands in the Epic's own folder", check(r.root, "main", [own])["no_ard"] == [] and check(r.root, "main", [r.spec])["no_ard"] != [])
         r.write(f"{r.dir}/ard.md", ARD)
         r.commit()
-        _check("no ARD: one stands", check(r.root, "main", [r.spec])["no_ard"] == [])
+        _check("no ARD: one stands", check(r.root, "main", [r.spec])["no_ard"] == [] == built_on(r.spec)["no_ard"])
     _with_repo(body)
 
 
@@ -6009,6 +6400,10 @@ def test_a_session_file_keeps_the_versions_it_was_built_on():
             keep(r.root, doc, two)
             _check("written over in place", kept(r.root, doc) == two and _see(doc).startswith(text) and _see(doc).endswith("```" + _eol_of(text) + "- Stage 2 settled.\n")
                    and _see(doc).count("```json") == 1, _see(doc))
+        name, other = [dict(one[0], path=f"{r.dir}/{n}.md") for n in ("ard", "epic")]
+        for given, dropped in ((one, []), ([*one, name], []), ([name], [e["path"] for e in one]), ([other], [name["path"]])):
+            got = keep(r.root, doc, given)
+            _check("what a call left out is named", (got["inputs"], got["dropped"]) == (len(given), dropped), str(got))
         for bad in ("not json", "{}", '[{"path": "../x", "blob": "%s"}]' % ("a" * 40), '[{"path": "a/prd.md", "blob": "main:x"}]', '[{"path": "a/prd.md", "blob": "%s", "at_ref": "--all"}]' % ("a" * 40)):
             _put(doc, SESSION)
             keep(r.root, doc, one)
@@ -6116,7 +6511,7 @@ def test_a_refined_document_compares_with_the_versions_it_was_built_on():
         stamp(r.root, "main", doc, capture(r.root, "main", [], [r.prd, dec]))
         r.commit()
         got, now, out = call(r, doc, r.prd, dec)
-        _check("nothing changed", got == {"recorded": True, "changed": [], "new": [], "gone": [], "behind": [], "unchecked": []} and out == now, json.dumps(got))
+        _check("nothing changed", got == {"recorded": True, "changed": [], "new": [], "gone": [], "behind": [], "unchecked": [], "no_ard": []} and out == now, json.dumps(got))
         old = r.read(r.prd)
         _edit(r, r.prd, "within one minute", "within two minutes")
         _edit(r, dec, "text: a", "text: c")
@@ -6277,6 +6672,211 @@ def test_session_command_line():
         _put(os.path.join(tmp, "prd.md"), PRD)
         got = body(tmp, "prd.md", lambda: _put(os.path.join(tmp, "prd.md"), PRD.replace("one minute", "two minutes")))
         _check("no repository", [(c["path"], c["unavailable"]) for c in got] == [("prd.md", True)], json.dumps(got))
+
+
+def test_what_changed_is_written_out():
+    """resume --texts: each item its JSON lists, and nothing else, as it was and as it is, less what no document asks about."""
+    def body(r):
+        r.chain()
+        cg, dec = f"{r.dir}/grounding/code-grounding.md", f"{r.dir}/decisions.md"
+        os.makedirs(os.path.join(r.root, r.dir, "grounding"))
+        finding = "- id: [CG#%d]\n  altitude: %s\n  claim: %s\n  outcome: %s\n"
+        r.write(cg, "".join(finding % (n, "implementation" if n < 4 else "product", "one", "kept") for n in range(1, 5)))
+        r.write(dec, "- id: [VD#1]\n  altitude: implementation\n  text: a\n")
+        r.commit()
+        ups = [r.prd, cg, dec]
+        stamp(r.root, "main", os.path.join(r.root, r.spec), capture(r.root, "main", ups, []))
+        r.commit()
+        r.write(cg, "".join(finding % (n, "implementation" if n < 4 else "product", "two" if n != 1 else "one", "new") for n in (1, 2, 4, 5)))
+        r.write(r.prd, PRD.replace("within one minute", "within two minutes").replace("**For [US#2] — Pay by invoice**", "**For [US#1] — Pay by card**"))
+        r.commit()
+        a, b, words = (os.path.join(r.root, n) for n in ("a.json", "b.json", "words.md"))
+        _captured(r, a, *ups)
+        p = _cli("resume", "--specs", r.root, "--ref", "main", "--built", os.path.join(r.root, r.spec), "--capture", a, "--out", b, "--texts", words)
+        want = f"""# {r.prd}
+
+## changed: [AC#4]
+
+(listed under [-US#2)-]{{+US#1)+}}
+- [AC#4] An invoice is issued within [-one minute.-]{{+two minutes.+}}
+
+# {cg}
+
+## changed: [CG#2]
+
+- id: [CG#2]
+  altitude: implementation
+  claim: [-one-]{{+two+}}
+
+## withdrawn: [CG#3]
+
+- id: [CG#3]
+  altitude: implementation
+  claim: one
+"""
+        _check("each item, once, and no other", p.returncode == 0 and _see(words) == want, p.stderr + _see(words))
+        _check("the JSON is as it was", [c["path"] for c in json.loads(p.stdout)["changed"]] == [r.prd, cg], p.stdout)
+        spec = SPEC.replace("#### [AC01]: Invoice issued", "#### [AC01]: Invoice issued — Superseded by [AC02], 2026-02-01")
+        old, new = items("specification", SPEC), items("specification", spec)
+        got = _changes(r.spec, _moved_items(old, new), SPEC, spec)
+        _check("a withdrawn item says what became of it", got.endswith("shall issue an invoice.\n\nNow: #### [AC01]: Invoice issued — Superseded by [AC02], 2026-02-01\n"), got)
+        got = _changes("x/brief.md", {"changed": ["§file"], "added": [], "withdrawn": []}, "a b", "a c")
+        _check("a file of no kind", got == "# x/brief.md\n\n## changed: §file\n\na [-b-]{+c+}\n", got)
+    _with_repo(body)
+
+
+CITED = """---
+kind: specification
+---
+# Specification
+
+- **Version**: 3
+
+## Problem statement
+
+Carts are abandoned.
+
+### Open questions
+
+- [ ] Does [U01/AC01] hold for guests?
+- [ ] Which currency?
+
+## User stories
+
+### [U01]: Pay by card
+
+As a buyer, I pay by card.
+
+#### [AC01]: Accepted — Superseded by [AC03], 2026-02-01
+
+Old words.
+
+**[TC01]: Old — Happy path:** old.
+
+#### [AC02]: Receipt
+
+The system shall mail a receipt.
+
+#### [AC03]: Any scheme — Superseded by [U01/AC04], 2026-03-01
+
+Later words.
+
+#### [AC04]: Every scheme
+
+The system shall record the payment.
+
+##### Test cases
+
+**[TC01]: Card — Happy path:** recorded.
+
+**[TC02]: Dead — Happy path:** — Withdrawn 2026-03-02: no such card
+
+###### Open questions
+
+- [ ] [TC01] With which card?
+
+#### Open questions
+
+- [ ] Card first?
+
+---
+
+### [U02]: Pay later — Superseded by [U03], 2026-02-01
+
+#### [AC01]: Later
+
+Gone with its story.
+
+### [U03]: Pay by invoice
+
+#### [AC01]: Issued
+
+The system shall issue an invoice.
+
+##### Open questions
+
+- [ ] In step with
+  [U01]/[AC04]?
+- [ ] In step with [AC01]?
+
+#### [AC02]: Copy — Withdrawn 2026-02-02: moved to [U01]/[AC02]
+
+A copy.
+
+## Engineering review
+
+- [ ] [U01/AC04] names no field
+- [ ] [U03/AC01] names no field
+- [x] [U01/AC04] settled
+- [U01]/[AC04] — proposed-change: name the field
+  and its length
+- [U03]/[AC01] — clarify
+
+## Refinement notes
+
+- [AC#7] is measured twice
+- [x] an old one
+"""
+
+
+def test_what_an_epic_cites_of_a_specification():
+    """cited writes out, whole and live, what an Epic's Covers and text name of the PRD-level specification, by what replaced it, and
+    lists by title all it does not write; where the Epic's ids do not bound that, it writes nothing and says why."""
+    def body(r):
+        folder = f"{r.dir}/EPIC-PRD-1-01-cards"
+        os.makedirs(os.path.join(r.root, folder))
+        epic, doc, out = os.path.join(r.root, folder, "epic.md"), f"{r.dir}/specification.md", os.path.join(r.root, "out.md")
+        r.write(doc, CITED)
+        r.write(f"{folder}/epic.md", "# E\n\n## Covers\n\n- [U01/AC01], [U03]/[AC02]\n- [U09]\n- [US#1]\n\n## Refinement notes\n\n- PRD-1-02 reads [U03/AC01] and [AC07]\n")
+        r.commit()
+        r.write(doc, "# Specification\n")  # the checkout's copy is not the one read
+
+        def run(*args, ref=("--ref", "main")):
+            if os.path.exists(out):
+                os.unlink(out)
+            p = _cli("cited", "--specs", r.root, *ref, "--doc", doc, "--out", out, *args)
+            _check("cited: exit, one line", p.returncode == 0 and p.stdout.count("\n") == 1, p.stderr + p.stdout)
+            return json.loads(p.stdout), _see(out) if os.path.exists(out) else None
+        got, text = run("--epic", epic)
+        _check("counted", got == {"out": out, "written": {"stories": 0, "criteria": 1, "test_cases": 1}, "not_written": {"stories": 1, "criteria": 2, "test_cases": 0},
+                                  "replaced": {"[U01]/[AC01]": ["[U01]/[AC04]"]}, "withdrawn": ["[U03]/[AC02]"], "absent": ["[U9]"]}, json.dumps(got))
+        parts = dict(re.findall(r"(?ms)^# (Outside every item|Written out|Open questions elsewhere[^\n]*|Replaced or withdrawn|Not written out)\n\n(.*?)(?=^# (?!Spec)|\Z)", text))
+        asks = parts.pop("Open questions elsewhere that name one of these, or no item at all", None)
+        _check("the sections", sorted(parts) == ["Not written out", "Outside every item", "Replaced or withdrawn", "Written out"], text)
+        def cut(first, then):
+            return CITED[CITED.index(first):CITED.index(then)]
+        _check("the item that holds now, whole, below its story's own lines, in the document's order", parts["Written out"].strip() == (
+            cut("### [U01]", "#### [AC01]") + cut("#### [AC04]", "**[TC02]") + cut("###### Open", "---\n\n### [U02]")).strip(), parts["Written out"])
+        _check("the text outside every item, less its questions", "Carts are abandoned." in parts["Outside every item"] and "currency" not in parts["Outside every item"], text)
+        _check("the open points that name it, by the id it had too, or no item of the document,", asks.strip().split("\n") == [
+            "In Open questions:", "- [ ] Does [U01/AC01] hold for guests?", "In Open questions:", "- [ ] Which currency?", "Under [U03]/[AC01]:", "- [ ] In step with", "  [U01]/[AC04]?",
+            "In Engineering review:", "- [ ] [U01/AC04] names no field", "In Engineering review:", "- [U01]/[AC04] — proposed-change: name the field", "  and its length",
+            "In Refinement notes:", "- [AC#7] is measured twice"], asks)
+        _check("what was replaced or withdrawn, whoever cites it", parts["Replaced or withdrawn"].strip().split("\n") == [
+            "- [U01]/[AC01]: Accepted — Superseded by [AC03], 2026-02-01", "- [U01]/[AC03]: Any scheme — Superseded by [U01/AC04], 2026-03-01",
+            "- [U01]/[AC04]/[TC02]: Dead — Happy path: — Withdrawn 2026-03-02: no such card", "- [U02]: Pay later — Superseded by [U03], 2026-02-01",
+            "- [U03]/[AC02]: Copy — Withdrawn 2026-02-02: moved to [U01]/[AC02]"], parts["Replaced or withdrawn"])
+        _check("the titles of the rest", parts["Not written out"].strip().split("\n") == ["- [U01]/[AC02]: Receipt", "- [U03]: Pay by invoice", "- [U03]/[AC01]: Issued"], parts["Not written out"])
+        got, text = run("--epic", epic, "--id", "[U02/AC01]", "--id", "U01/AC02")
+        _check("more ids, one of a story replaced", got["not_written"] == {"stories": 0, "criteria": 0, "test_cases": 0} and got["replaced"]["[U02]/[AC01]"] == ["[U03]"]
+               and "The system shall mail a receipt." in text and "issue an invoice" in text and "Gone with its story" not in text, text)
+        got, text = run("--id", "[U03]")
+        _check("ids alone", got["written"] == {"stories": 1, "criteria": 1, "test_cases": 0}, json.dumps(got))
+        got, text = run("--id", "[U03]", ref=())
+        _check("this checkout's copy, where no ref is given", got["absent"] == ["[U3]"], json.dumps(got))
+        for covers, why in (("- [US#1]", "its Covers names no item of that specification"), ("- every criterion but [U01/AC02]", "its Covers takes a whole set in words"),
+                            ("- [U01]/[AC01] to [U01]/[AC04]", "an id in a form that cannot be read, in: - [U01]/[AC01] to [U01]/[AC04]")):
+            r.write(f"{folder}/epic.md", f"# E\n\n[U01] is its story.\n\n## Covers\n\n{covers}\n")
+            got, text = run("--epic", epic)
+            _check(f"nothing written: {why}", got == {"out": None, "why": why} and text is None, json.dumps(got))
+        for args, said in ((("--doc", r.prd), "is no specification.md"), (("--doc", "specifications/PRD-2-x/specification.md"), "is not on main"), (("--doc", doc, "--id", "x"), "names no id")):
+            p = _cli("cited", "--specs", r.root, "--ref", "main", *args, "--out", out)
+            _check(f"refused: {said}", p.returncode == 1 and said in p.stderr, p.stderr)
+        circle = CITED.replace("Superseded by [U01/AC04]", "Superseded by [AC01]")
+        r.write(doc, circle)
+        got, _ = run("--id", "[U01/AC01]", ref=())
+        _check("one replaced in a circle", got["absent"] == ["[U01]/[AC01]"], json.dumps(got))
+    _with_repo(body)
 
 
 def test_flow_empty_spaced_and_commented():
@@ -6946,6 +7546,63 @@ def _captured(r, out, *paths):
     _check("capture exit", p.returncode == 0, p.stderr.strip())
 
 
+def test_stamp_waits_for_the_answer():
+    """Given the file moved wrote, stamp writes nothing while an input it asks about is neither captured again nor gone on past:
+    both calls in one shell command stop there. What asks nothing keeps none from being stamped."""
+    def body(r):
+        r.chain()
+        a, b, shown, doc = (os.path.join(r.root, n) for n in ("a.json", "b.json", "shown.json", r.spec))
+        base = ("--specs", r.root, "--ref", "main")
+        _captured(r, a, r.prd)
+        _cli("moved", *base, "--capture", a, "--doc", doc, "--out", shown)
+        _check("nothing moved", _cli("stamp", *base, "--doc", doc, "--capture", a, "--moved", shown).returncode == 0)
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        _cli("moved", *base, "--capture", a, "--doc", doc, "--out", shown)
+        before = r.read(r.spec)
+        for more in ((), ("--go-on", r.design)):
+            p = _cli("stamp", *base, "--doc", doc, "--capture", a, "--moved", shown, *more)
+            _check("not answered for", p.returncode == 1 and p.stderr.startswith(f"lineage.py stamp: moved during the run, and not answered for: {r.prd}; nothing was written")
+                   and r.read(r.spec) == before, p.stderr)
+        _cli("recapture", "--specs", r.root, "--capture", a, "--moved", shown, "--path", r.prd, "--out", b)
+        for name, flags in (("gone on past", ("--capture", a, "--moved", shown, "--go-on", r.prd)), ("taken in", ("--capture", b, "--moved", shown)),
+                            ("an earlier call, with no --moved", ("--capture", a))):
+            p = _cli("stamp", *base, "--doc", doc, *flags)
+            _check(name, p.returncode == 0, p.stderr)
+        _put(b, "")
+        _check("the empty file of a call that failed asks nothing", _cli("stamp", *base, "--doc", doc, "--capture", a, "--moved", b).returncode == 0)
+        _check("a file that is not there is an error", _cli("stamp", *base, "--doc", doc, "--capture", a, "--moved", b + "x").returncode == 1)
+        amended = dict(_load_json(shown))
+        amended["moved"] = [dict(m, amended=True) for m in amended["moved"]]
+        _put(shown, json.dumps(amended))
+        _check("a copy of this branch's own is never asked about", _cli("stamp", *base, "--doc", doc, "--capture", a, "--moved", shown).returncode == 0)
+        _put(b, json.dumps({"stale": []}))
+        for ref in ((), ("--ref", "main")):
+            p = _cli("accept", "--specs", r.root, *ref, "--doc", doc, "--check", b)
+            _check("accept takes stamp's flags", p.returncode == 0, p.stderr)
+    _with_repo(body)
+
+
+def test_a_call_with_its_json_in_a_file_prints_one_line():
+    """capture, recapture, check and moved print one line of counts where --out holds the whole; without it, the whole."""
+    def body(r):
+        r.chain()
+        a, b, c, m = (os.path.join(r.root, n) for n in ("a.json", "b.json", "c.json", "m.json"))
+        base = ("--specs", r.root, "--ref", "main")
+        said = {"capture": _cli("capture", *base, "--from-disk", r.prd, r.spec, "--out", a)}
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        said["moved"] = _cli("moved", *base, "--capture", a, "--out", m)
+        said["recapture"] = _cli("recapture", "--specs", r.root, "--capture", a, "--moved", m, "--path", r.prd, "--out", b)
+        said["check"] = _cli("check", *base, "--out", c, r.spec)
+        for name, p in said.items():
+            _check(f"{name}: one line", p.returncode == 0 and p.stdout.count("\n") == 1, p.stdout + p.stderr)
+        got = {name: json.loads(p.stdout) for name, p in said.items()}
+        _check("counts", got["capture"] == {"out": a, "inputs": 2} and got["recapture"] == {"out": b, "inputs": 2} and got["moved"] == {"out": m, "moved": 1, "gone": 0, "landed": 0}
+               and (got["check"]["stale"], got["check"]["recommend"], got["check"]["highest"]) == (1, "stop", {"downstream": r.spec, "reviser": "/product-workflows:update-spec <KEY>"}), str(got))
+        whole = json.loads(_cli("check", *base, r.spec).stdout)
+        _check("the file holds what is printed without one", whole == _load_json(c) and [s["changed"] for s in whole["stale"]] == [["[AC#4]"]], str(whole))
+    _with_repo(body)
+
+
 def test_stamp_capture_two_blobs_refused():
     """One path in two capture files at two blobs is refused, and the document is left as it was."""
     def body(r):
@@ -7025,6 +7682,8 @@ def main(argv):
     s.add_argument("--ref", required=True)
     s.add_argument("--doc", required=True)
     s.add_argument("--capture", required=True, action="append")
+    s.add_argument("--moved")
+    s.add_argument("--go-on", action="append", default=[])
     k = sub.add_parser("check")
     k.add_argument("--specs", required=True)
     k.add_argument("--ref", required=True)
@@ -7057,13 +7716,22 @@ def main(argv):
     g.add_argument("--capture", required=True, action="append")
     g.add_argument("--doc")
     g.add_argument("--out", required=True, action="append")
+    g.add_argument("--texts")
     f = sub.add_parser("fetch")
     f.add_argument("--specs", required=True)
     f.add_argument("--folder", required=True)
     a = sub.add_parser("accept")
     a.add_argument("--specs", required=True)
+    a.add_argument("--ref")  # stamp's, which a run gives here too: nothing accept does reads a ref
     a.add_argument("--doc", required=True)
     a.add_argument("--check", required=True)
+    e = sub.add_parser("cited")
+    e.add_argument("--specs", required=True)
+    e.add_argument("--ref")
+    e.add_argument("--doc", required=True)
+    e.add_argument("--epic")
+    e.add_argument("--id", action="append", default=[])
+    e.add_argument("--out", required=True)
     args = p.parse_args(argv[1:])
     try:
         if args.cmd == "capture":
@@ -7071,7 +7739,8 @@ def main(argv):
             with open(args.out, "w", encoding="utf-8") as fh:
                 json.dump(result, fh, indent=2)
         elif args.cmd == "stamp":
-            result = stamp(args.specs, args.ref, args.doc, _captures(args.capture))
+            result = stamp(args.specs, args.ref, args.doc, _captures(args.capture),
+                           _load_json(args.moved) if args.moved and os.path.getsize(args.moved) else None, args.go_on)  # empty: that call failed, and asked nothing
         elif args.cmd == "moved":
             result = moved(args.specs, args.ref, _captures(args.capture), args.doc)
             if args.out:
@@ -7088,11 +7757,21 @@ def main(argv):
         elif args.cmd == "resume":
             if len(args.out) != len(args.capture):
                 raise LineageError("one --out for each --capture, in the same order")
-            result, out = resume(args.specs, args.ref, args.session, _captures(args.capture), args.doc, args.built)
+            texts = []
+            result, out = resume(args.specs, args.ref, args.session, _captures(args.capture), args.doc, args.built, texts)
             now, files = {e["path"]: e for e in out}, [[e["path"] for e in _load_json(f)] for f in args.capture]
             for name, paths in zip(args.out, files):
                 with open(name, "w", encoding="utf-8") as fh:
                     json.dump([now[p] for p in paths], fh, indent=2)
+            if args.texts:
+                with open(args.texts, "w", encoding="utf-8") as fh:
+                    fh.write("\n".join(texts))
+        elif args.cmd == "cited":
+            result, text = cited(args.specs, args.ref, args.doc, args.epic, args.id)
+            if text is not None:
+                result = {"out": args.out, **result}
+                with open(args.out, "w", encoding="utf-8") as fh:
+                    fh.write(text)
         elif args.cmd == "check":
             result = check(args.specs, args.ref, args.docs, output=args.output,
                            accepted_from=args.accepted_from)
@@ -7104,7 +7783,12 @@ def main(argv):
     except (LineageError, OSError, ValueError, KeyError) as exc:
         print(f"lineage.py {args.cmd}: {exc}", file=sys.stderr)
         return 1
-    print(json.dumps(result, indent=2))
+    if args.cmd == "cited":
+        print(json.dumps(result, ensure_ascii=False))
+    elif args.cmd in ("capture", "recapture", "check", "moved") and args.out:  # the whole of it is in that file
+        print(json.dumps({"out": args.out, **({k: len(v) if isinstance(v, list) else v for k, v in result.items()} if isinstance(result, dict) else {"inputs": len(result)})}))
+    else:
+        print(json.dumps(result, indent=2))
     return 0
 
 

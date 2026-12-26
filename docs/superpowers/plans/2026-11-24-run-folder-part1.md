@@ -59,7 +59,7 @@
 | `root-default` | `XDG_STATE_HOME` unset | folder under `$HOME/.local/state/ai-workflows/runs/` |
 | `root-empty-and-relative` | `XDG_STATE_HOME=""`, then `XDG_STATE_HOME=rel/dir` | both fall back to `$HOME/.local/state/…` |
 | `open-new-0700` | first `open` | `state == "new"`, folder mode `0o700`, `run.json` holds command, key, identity, args, run id, started, owner |
-| `run-key-shape` | `--command product-workflows.prd-ground --key MWC-001-01` | `run_key` matches `^product-workflows\.prd-ground-MWC-001-01-[0-9a-f]{8}$`; without `--key`: `^…prd-ground-[0-9a-f]{8}$` |
+| `run-key-shape` | `--command product-workflows.prd-ground --key ACME-001-01` | `run_key` matches `^product-workflows\.prd-ground-ACME-001-01-[0-9a-f]{8}$`; without `--key`: `^…prd-ground-[0-9a-f]{8}$` |
 | `identity-specs-origin` | two specs repos, same KEY, different `origin` URLs | two different folders |
 | `identity-specs-path` | a specs repo with no `origin`, opened via two spellings of its path (a symlink) | one folder |
 | `identity-workdir-optional` | same specs and KEY, `open` from two working directories without `--workdir` | one folder; with `--workdir` of two repositories: two |

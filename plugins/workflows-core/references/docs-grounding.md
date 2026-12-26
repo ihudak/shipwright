@@ -30,6 +30,8 @@ documentation does not inform that decision.
 3. **Validity gate — ON only when all hold** (else `OFF` with a one-line reason):
    - `docs_root` is non-empty,
    - it is an existing, readable directory (`test -d "$docs_root" && test -r "$docs_root"`),
+   - unless `--docs` named it, it is not the specifications repository: its `realpath` is neither
+     `$SPECS_PATH`'s nor below it, where a run would be handed its own documents as the product's,
    - it contains at least one markdown page, a `.md`, `.mdx` or `.markdown` file outside any
      `node_modules/`
      (`find -H "$docs_root" -name node_modules -prune -o -type f \( -name '*.md' -o -name '*.mdx' -o -name '*.markdown' \) -print -quit`
@@ -129,7 +131,7 @@ dispatch three values: its `run_folder`, an id prefix and the area (`main`). Wit
 through `run-dispatch` (`Skill(skill: "workflows-core:reference", args: "run-folder run-dispatch")`):
 id `<prefix>-docs-grounder`; agent `docs-grounder`, its file the path
 `Skill(skill: "workflows-core:agent-file", args: "docs-grounder")` prints; the model above; an inline
-return, saved with `done <folder> <id> --from -`, a `status: ERROR` being the dispatch failing and
+return, saved as `run-dispatch` step 4 saves one, a `status: ERROR` being the dispatch failing and
 never saved. The input is the block above, each placeholder replaced by its value and nothing else
 changed — `feature_summary` and `themes` as the caller wrote them with `put` when it first generated
 them (`workflows-core:run-folder` §5), so a resumed run passes the same bytes. It names the docs root

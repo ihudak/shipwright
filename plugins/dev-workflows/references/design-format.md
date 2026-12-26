@@ -28,7 +28,8 @@ answers, what a deploy step changes in the running processes, what a running job
 an existing test asserts or its harness can show, how a package behaves, installed or one the design adds —
 cites the `path:line` it was read at, in the repository and at the commit `/design` Phase 4 scanned —
 or, where Phase 4 recorded that commit `with uncommitted changes`, in the working tree it scanned; a
-package's, in its source at the version the design names. One that could not be read is marked
+package's, in its source at the version the design names, and what a browser, a protocol or a service
+does, the page of its documentation. One that could not be read is marked
 *unverified*, with what would settle it.
 A precedent or a count claims no more than its citations show: one handler cited proves that
 handler, not every handler like it. A statement of what changed between two commits is such a claim: it rests on an unfiltered `git -C '<repo>' diff --name-only '<old>' '<new>'`, named beside it in that form and made as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/git-read.py" -C '<repo>' diff --no-relative --name-only '<old>' '<new>'`, and never on a diff limited to the paths a scan was asked about. `design-reviewer` re-derives each such statement from the
@@ -155,8 +156,8 @@ reach.
      this signal countable.
 6. **## Data flow** (scaled) — how data moves through the changed path; state transitions; persistence.
 7. **## Error handling & edge cases** (scaled) — failure modes, boundaries, and the defined behaviour
-   for each. A time bound adds up every wait on its path, each limit as often as it applies — per lock,
-   per statement, per request — and holds for the second in a queue too.
+   for each. A time bound adds up every wait on its path, each limit as often as it applies on
+   that path, and holds also for whoever has to wait behind another.
 8. **## Test strategy** (core) — what is tested and how (unit / integration / e2e), keyed to the seams;
    cite existing test prior art in the scanned repos.
    Key each seam's approach to the **dependency category** recorded for it in `## Seams` — a
@@ -184,7 +185,7 @@ reach.
    names the state it relies on and shows the running system provides it, as section 11's
    *Post-release checks* do.
 9. **## Risks & mitigations** (scaled) — engineering risks (performance, concurrency, data-loss, blast
-   radius) and the mitigation or explicit acceptance for each. Each `Architecture deviation:` line and each `Known weakness:` line (§ Architecture governance) is recorded here. A repository added to a targeted Epic's design at `/design` Phase 3, or another component of the target's own repository the design must change, is recorded here as `- Target span: <component> — <why>`: in another repository `/implement` will plan the change as a companion change, and in the same one it implements it beyond the Epic's target, and the line is what says so before it does.
+   radius) and the mitigation or explicit acceptance for each. Each `Architecture deviation:` line and each `Known weakness:` line (§ Architecture governance) is recorded here, and each `- Left open by the review: …` line, a review finding nobody has settled yet. A repository added to a targeted Epic's design at `/design` Phase 3, or another component of the target's own repository the design must change, is recorded here as `- Target span: <component> — <why>`: in another repository `/implement` will plan the change as a companion change, and in the same one it implements it beyond the Epic's target, and the line is what says so before it does.
 10. **## Migration / rollout / backward-compatibility** (scaled) — schema/data migration, feature
     flags, rollout order, compat guarantees. `_N/A — why_` when the change is additive and
     self-contained.

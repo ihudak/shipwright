@@ -15,7 +15,7 @@ Plan the questions of one sitting, and nothing more. The caller — `/brd-intake
 mode `intake`, and `/brd-interview` in modes `merge`, `plan` and `strategic`, the last before each
 of its strategic sittings (rulebook §7) — hands over its run's
 questions as a file, and records what this agent returns in the run's registry: each merge, each
-drop, each applied answer and proposal, each strategic question and the ranks (rulebook §12).
+drop, each applied answer, proposal and re-tag, each strategic question and the ranks (rulebook §12).
 **This agent proposes; it closes nothing.** It never runs the registry script, never reads the registry, and asks no one anything.
 
 **Distinction from `answer-applier`.** That agent runs after each answer and says which other open
@@ -88,7 +88,17 @@ word.
      one line: the same four fields, `answer` being what the team proposes. A `[C]` is never answered
      by the delivery team (§8): the caller records the proposal beside the question, which stays open,
      a carried one exactly as the customer holds it. None where the question's `proposed` already
-     holds that answer.
+     holds that answer, and none for a question in `retags`.
+   - **`retags`** — an open `[C]`, not carried and not strategic, that was never the customer's to
+     answer: it asks what the delivery team decides — how a thing is built, or what a decision of the
+     team's already fixes — and one delivery-team decision of `decisions`, a `[VD#n]`, determines it
+     as an `applied` entry is determined, in one line from that decision alone. The same four fields:
+     `answer` as an `applied` entry has it, and `reason` the cause first, why the question was the
+     team's all along (`product-workflows:interview-tagging` §3), then the derivation. What the
+     customer's own document means, what they want built, and whether they accept that something is not
+     built, or comes later, stay theirs, whatever the team has decided: those take a proposal at most, and so does a
+     question you are not sure of. A question in `retags` appears nowhere else in the result but
+     `code_defects`.
 
    **`merge`** — after a round's questions are generated and tagged, before the first is asked
    (rulebook §5).
@@ -107,11 +117,11 @@ word.
      propose a drop, the reason saying concretely why. A question that might matter is kept, and so is
      a `[C]` asking what the customer's own document means or whether they accept that a requirement
      is not built: only the customer can answer it, and the caller records no such drop.
-   - A question in `applied` takes part in no merge and no drop, and a question a merge takes `from`
+   - A question in `applied` or `retags` takes part in no merge and no drop, and a question a merge takes `from`
      or a drop names gets no proposal.
 
    **`plan`** — the opening of a detailed sitting of the interview (rulebook §6, §9).
-   - The questions planned are the open, uncarried ones not in `applied`. Rank them by §6 —
+   - The questions planned are the open, uncarried ones in neither `applied` nor `retags`. Rank them by §6 —
      coverage first, how many open questions this one's answer would close, its own included; then
      Impact × Uncertainty, the least certain and the most rows touched first — and give each its
      place in `ranks`: a whole number from 0, lower asked first, no two the same.
@@ -191,7 +201,9 @@ word.
      `decisions`, and its qid appears nowhere else in the result but `code_defects`;
    - each `proposals` entry names an open `[C]` and one `[VD#n]` of `decisions`, and no merge's
      `from` and no drop names it;
-   - in a mode producing `plan`, every open, uncarried question not in `applied` appears once in
+   - each `retags` entry names an open, uncarried `[C]` that is not strategic and one `[VD#n]` of
+     `decisions`, and its qid appears nowhere else in the result but `code_defects`;
+   - in a mode producing `plan`, every open, uncarried question in neither `applied` nor `retags` appears once in
      `plan` — in `ask`, as a `table` row, or in `wait` — and once in `ranks`, save a group's
      candidates after its first, which appear in neither; no carried question appears in either;
    - `ask` holds at most the budget, less one where `table` holds a row, a group counting one;
@@ -216,6 +228,7 @@ file's extension, with every one of these keys:
   "drops": [{"qid": "<qid>", "reason": "..."}],
   "applied": [{"qid": "<qid>", "applied_from": "<decision id>", "answer": "...", "reason": "..."}],
   "proposals": [{"qid": "<qid>", "applied_from": "<decision id>", "answer": "...", "reason": "..."}],
+  "retags": [{"qid": "<qid>", "applied_from": "<decision id>", "answer": "...", "reason": "..."}],
   "strategic": [{"text": "...", "why": "...", "covers": ["<qid>", ...], "options": ["...", ...],
                  "recommended": "...", "reason": "...", "tag": "V" | "C"}],
   "groups": [{"text": "...", "covers": ["<qid>", ...], "reason": "..."}],
@@ -229,8 +242,8 @@ file's extension, with every one of these keys:
 
 | Mode | Produces |
 |---|---|
-| `merge` | `merges`, `drops`, `applied`, `proposals` |
-| `plan` | `plan`, `ranks`, `code_defects`, `applied`, `proposals` |
+| `merge` | `merges`, `drops`, `applied`, `proposals`, `retags` |
+| `plan` | `plan`, `ranks`, `code_defects`, `applied`, `proposals`, `retags` |
 | `strategic` | `strategic`, `plan`, `ranks` |
 | `intake` | `groups`, `plan`, `ranks` |
 
@@ -240,7 +253,7 @@ empty: no merge found is an answer, not a failure.
 Reply with exactly one line:
 
 ```
-RESULT <result_path> mode=<mode> merges=<n> drops=<n> applied=<n> proposals=<n> strategic=<n> groups=<n> ask=<n> table=<n> wait=<n> code_defects=<n>
+RESULT <result_path> mode=<mode> merges=<n> drops=<n> applied=<n> proposals=<n> retags=<n> strategic=<n> groups=<n> ask=<n> table=<n> wait=<n> code_defects=<n>
 ```
 
 each `<n>` the number of entries of that list in the file, 0 for a key the mode does not produce.

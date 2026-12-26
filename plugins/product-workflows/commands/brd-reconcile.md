@@ -5003,7 +5003,7 @@ this phase offers.
   a condition this command can test for the operator. What each needs beyond the two conditions is this
   slice's folder, which `resolve-address` finds at whatever level it sits, plus its own altitude's seed — and an
   absent `ard-seed.md` or `spec-seed.md` is reported by those runs, never a stop. Each takes **one**
-  address: a second positional token is refused on every route (`CREATE_ARD_ONE_ADDRESS` /
+  address: a second one is refused on every route (`CREATE_ARD_ONE_ADDRESS` /
   `SPECIFY_ONE_ADDRESS`), so neither is ever offered with an Epic beside it.
 
 **Advance and re-entry are two lists, not one, and they are mutually exclusive.** Resolve `advance_ready` first, from what **this run actually left behind**, and present exactly one
