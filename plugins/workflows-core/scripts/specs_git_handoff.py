@@ -878,7 +878,7 @@ def _on_ref(ctx):
         if not untracked:
             return done("A", on_main="pass")
         form = 0 if _default_bytes(host, root, ref, path) else 1
-        quoted = [lines.AsIs(lines.sq_path(path))] * (5 if form == 0 else 3)
+        quoted = [lines.AsIs(lines.sq_path(path))] * 5
         line = lines.fill("rom.untracked", {"<path>": [path, path] + quoted, "<default>": ctx.default,
                                             "<SPECS_PATH>": root, "<blob>": _copy_blob(ctx, path),
                                             lines.placeholder("rom.untracked", "<remove it"): form})
@@ -1248,8 +1248,8 @@ def _render(ctx, tid, extra=None, tree=None):
     return lines.fill(t, values)
 
 
-# A Fix: line: its text, the commands it is or quotes (remedy's), and the PH_T ids it was rendered from, its own and
-# its quotes' -- which WARNS reads, and which _stop drops a row's own commit of an ignored copy by.
+# A Fix: line: its text, a finished line with its commands beneath it (specs_git_lines.joined) or a command alone, those
+# commands (remedy's), and the PH_T ids it was rendered from, its own and its commands' -- which WARNS reads, and which _stop drops a row's own commit of an ignored copy by.
 _Line = collections.namedtuple("_Line", "text cmds tids")
 
 # A row's own commit of the uncommitted copy at <path> -- B′'s on its last finding, C″'s -- which the ignored copy's
@@ -1265,9 +1265,9 @@ def _cmd(ctx, tid, extra=None, tree=None):
 
 
 def _say(ctx, tid, extra=None, quotes=(), tree=None):
-    """A Fix: line of prose, and the commands it quotes (each a PH_T id), for remedy."""
-    return _Line(_render(ctx, tid, extra, tree), [_render(ctx, q, extra, tree) for q in quotes],
-                 (tid,) + tuple(quotes))
+    """A Fix: line of prose, with the commands its template names beneath it, for remedy; <quotes> the PH_T id of each."""
+    text = _render(ctx, tid, extra, tree)
+    return _Line(text, ctx.lines.parted(text)[1], (tid,) + tuple(quotes))
 
 
 def _others_open(ctx):
@@ -1371,7 +1371,7 @@ def _stop(ctx, row, finding, form, out, runs):
     form names), by that copy's line (rom.ignored), the row's own commit of it dropped (_OWN_COMMIT), then the lines for
     each other copy a merge it names would write over (_merge_meets), and before them, on
     a read-only mount where they name a command, the read-only line -- then the re-run clause, each line after the
-    first indented under it; If ignored:, the row's -- Not done: rom.stop.not-done.moved on every row, in place of the
+    first and each command indented under it, the label alone on its line where a command comes first (specs_git_lines.part); If ignored:, the row's -- Not done: rom.stop.not-done.moved on every row, in place of the
     row's own, where row C's repair switched HEAD off another branch (ctx.switched). Sets out's remedy, every command the Fix: part names in its order,
     and rerun, the re-run clause, in <out>. The frame's lines, in order."""
     lines = ctx.lines
@@ -1393,16 +1393,12 @@ def _stop(ctx, row, finding, form, out, runs):
     out["remedy"] = [c for line in fix for c in line.cmds]
     out["rerun"] = rerun
     key = _ROW_KEY[row]
-    body = [line.text for line in fix] + [rerun]
-    indent = " " * T["rom.stop.fix"].index("<fix>")
     not_done = "rom.stop.not-done.moved" if getattr(ctx, "switched", False) else "rom.stop.not-done." + key
-    return ([T["rom.stop.heading"],
-             lines.fill(T["rom.stop.found"], {"<finding>": lines.AsIs(finding)}),
-             lines.fill(T["rom.stop.not-done"], {"<not done>": lines.AsIs(_render(ctx, not_done))}),
-             lines.fill(T["rom.stop.fix"], {"<fix>": lines.AsIs(body[0])})]
-            + [indent + b for b in body[1:]]
-            + [lines.fill(T["rom.stop.if-ignored"], {"<if ignored>": lines.AsIs(
-                _render(ctx, "rom.stop.if-ignored." + {"D": "d", "E": "e"}.get(row, key)))})])
+    label = {tid: T["rom.stop." + tid].partition(":")[0] + ":" for tid in ("found", "not-done", "fix", "if-ignored")}
+    return ([T["rom.stop.heading"]] + lines.part(label["found"], finding)
+            + lines.part(label["not-done"], _render(ctx, not_done))
+            + lines.part(label["fix"], *[line.text for line in fix], rerun)
+            + lines.part(label["if-ignored"], _render(ctx, "rom.stop.if-ignored." + {"D": "d", "E": "e"}.get(row, key))))
 
 
 def _free(ctx, base):
@@ -1472,8 +1468,8 @@ def held_by(sb, root, branch):
 def _held_lines(ctx, held, branch=None):
     """The Fix: line §3.3's *Another worktree that holds <default>* puts before a switch for <held> (_held):
     rom.stop.switch.held for a worktree that holds <default>; rom.stop.switch.prunable, <the branch> <branch> --
-    <default> where None -- for a prunable one, quoting rom.stop.switch.prune-dry and rom.stop.switch.prune, its
-    commands in remedy; [] where None.
+    <default> where None -- for a prunable one, rom.stop.switch.prune-dry and rom.stop.switch.prune beneath
+    it and in remedy; [] where None.
     <worktree> single-quoted in B78's form (_render)."""
     if held is None:
         return []
@@ -1571,27 +1567,25 @@ def _unrelated(ctx, words, reads, extra=None):
     histories share no commit*), which name no merge and no deepening: (the opening, rom.stop.bprime.unrelated; the
     words after it -- off a read-only mount, where the run carries session_branch, rom.stop.bprime.unrelated.lift and
     a space first -- then <words>' (rom.stop.bprime.unrelated.switch, bc.unrelated.switch), filled with <extra> and
-    quoting the switch onto <default> in the form §3.3 selects (_switch) and <reads>, [(placeholder, the read
-    rendered)], the reads of what HEAD's branch holds; the commands they quote, in their order: the lift's, the
-    switch's, each read's; the switch's _Line, whose tid puts the move in WARNS' reach; and the worktree that holds
+    naming the switch onto <default> in the form §3.3 selects (_switch) and <reads>, [(placeholder, the read
+    rendered)], the reads of what HEAD's branch holds, its commands beneath it: the lift's, the switch's, each read's; the
+    switch's _Line, whose tid puts the move in WARNS' reach; and the worktree that holds
     <default>, _switch's)."""
     lines = ctx.lines
     sw, held = _switch(ctx)
     lift = None if ctx.read_only else _lift(ctx)
-    body = ""
+    first = ()
     if lift:
-        body = _render(ctx, "rom.stop.bprime.unrelated.lift", {"<script>": ctx.host.session_branch_script,
-                                                                "<session branch>": _mode(ctx)[1]}) + " "
+        first = (_render(ctx, "rom.stop.bprime.unrelated.lift", {"<script>": ctx.host.session_branch_script,
+                                                                 "<session branch>": _mode(ctx)[1]}), " ")
     fill = dict(extra or {}, **{"<the switch>": lines.AsIs(sw.text)})
     fill.update((slot, lines.AsIs(text)) for slot, text in reads)
-    body += _render(ctx, words, fill)
-    cmds = ([lift.text] if lift else []) + [sw.text] + [text for _, text in reads]
-    return _render(ctx, "rom.stop.bprime.unrelated"), body, cmds, sw, held
+    return _render(ctx, "rom.stop.bprime.unrelated"), lines.joined(*first, _render(ctx, words, fill)), sw, held
 
 
 def _form_bprime(ctx, finding):
     """§4.4's B′: *Row B′'s remedy* in the form the run's state selects -- misrooted, lift or plain -- its text after
-    `<finding> — ` one line, the commands it quotes in remedy; on No fork point (<finding> no-base) in a complete clone
+    `<finding> — ` one line, its commands beneath it and in remedy; on No fork point (<finding> no-base) in a complete clone
     (_shallow false), the remedy's form for histories that share no commit in their place (_unrelated), one line, the
     reads rom.stop.bprime.list and rom.stop.bprime.read, the line naming a worktree that holds <default> before it
     (_held_lines); else before it, on a form that names a merge, the deepening on No fork point -- a shallow clone,
@@ -1603,9 +1597,10 @@ def _form_bprime(ctx, finding):
     if unrelated:  # git refuses the merge and the deepening alike: the switch, and the read of what HEAD's branch holds
         reads = [("<the list>", _render(ctx, "rom.stop.bprime.list")),
                  ("<the read>", _render(ctx, "rom.stop.bprime.read"))]
-        opening, body, cmds, sw, held = _unrelated(ctx, "rom.stop.bprime.unrelated.switch", reads)
+        opening, body, sw, held = _unrelated(ctx, "rom.stop.bprime.unrelated.switch", reads)
         tids = ("rom.stop.bprime.unrelated",) + sw.tids + ("rom.stop.bprime.list", "rom.stop.bprime.read")
-        return _held_lines(ctx, held) + [_Line(opening + " " + body, cmds, tids)]
+        text = ctx.lines.joined(opening, " ", body)
+        return _held_lines(ctx, held) + [_Line(text, ctx.lines.parted(text)[1], tids)]
     fix = []
     if finding == "no-base":
         fix.append(_cmd(ctx, "rom.stop.bprime.deepen"))
@@ -1687,7 +1682,7 @@ def _form_cdoubleprime(ctx):
 def _form_c(ctx):
     """§4.4's C, where the offer was not made or did not hold: under misrooted, no command; else the repair the run did
     not make -- where git refused the repair's switch or its pull, first each copy §2.2's paragraph names (ctx.copies,
-    _default_copies), in its words, its rm quoted; then the lift where the run carries session_branch, the switch onto
+    _default_copies), in its words, its rm beneath them; then the lift where the run carries session_branch, the switch onto
     <default> -- the line naming a worktree that holds it before it (_held_lines) -- and the pull where origin
     exists."""
     if _misrooted_of(ctx) is not None:
@@ -1816,7 +1811,13 @@ def _bc_rel(sb, specs, folder):
     """<folder> -- absolute, or relative to SPECS_PATH <specs> -- as a path relative to <specs>, as git there spells it
     (session-branch.py's as_git), or None where it lies outside it."""
     if os.path.isabs(folder):
-        rel = os.path.relpath(os.path.realpath(folder), os.path.realpath(specs)).replace(os.sep, "/")
+        at, below = os.path.realpath(folder), []
+        while not sb.same_folder(at, specs):  # by the folder, not by its text: one typed in another case is the same
+            up, name = os.path.split(at)
+            if up == at:
+                return None
+            at, below = up, [name] + below
+        rel = "/".join(below) or "."
     else:
         rel = posixpath.normpath(folder)
     return None if rel in (".", "..") or rel.startswith(("../", "/")) else sb.as_git(specs, [rel])[0]
@@ -1998,61 +1999,52 @@ def _bc_stop(ctx, root, changed, left, base=None):
     unrelated = no_base and builds and not _shallow(ctx, ctx.root)
     if unrelated:  # §3.3's form for histories that share no commit: no merge, no deepening; the switch and the read
         read = _render(ctx, "bc.read", {"<root>": lines.AsIs(lines.sq_path(root))})
-        opening, body, cmds, _sw, held = _unrelated(ctx, "bc.unrelated.switch", [("<the read>", read)],
-                                                    {"<root>": root_shown})
+        opening, body, _sw, held = _unrelated(ctx, "bc.unrelated.switch", [("<the read>", read)],
+                                              {"<root>": root_shown})
         opening = (_render(ctx, "rom.stop.read-only") + " " if ctx.read_only else "") + opening + " "
     elif builds:
         opening = _render(ctx, "rom.stop.read-only") + " " if ctx.read_only else ""
         if lift:
             extra = {"<script>": host.session_branch_script, "<session branch>": _mode(ctx)[1]}
-            body, cmds = _render(ctx, "rom.stop.bprime.lift", extra), [lift.text]
+            body = _render(ctx, "rom.stop.bprime.lift", extra)
         else:
-            body, cmds = _render(ctx, "rom.stop.bprime.plain"), []
-        cmds += [_render(ctx, "rom.stop.merge"), _render(ctx, "rom.stop.push-merge")]
+            body = _render(ctx, "rom.stop.bprime.plain")
     else:
         sw, held = _switch(ctx)
         the = {"<the switch>": lines.AsIs(sw.text)}
         if ctx.read_only:
             opening, body = _render(ctx, "bc.nobuild.read-only") + " ", _render(ctx, "bc.nobuild.read-only.switch", the)
-            cmds = [sw.text]
         elif lift:
             opening = _render(ctx, "bc.nobuild") + " "
             body = _render(ctx, "bc.nobuild.lift", dict(the, **{"<script>": host.session_branch_script,
                                                                  "<session branch>": _mode(ctx)[1]}))
-            cmds = [lift.text, sw.text]
         else:
-            opening, body, cmds = _render(ctx, "bc.nobuild") + " ", _render(ctx, "bc.nobuild.switch", the), [sw.text]
-    words, first = _bc_warn(ctx, _bc_writes(ctx, builds and not unrelated, base), [ctx.ref] + (
+            opening, body = _render(ctx, "bc.nobuild") + " ", _render(ctx, "bc.nobuild.switch", the)
+    words = _bc_warn(ctx, _bc_writes(ctx, builds and not unrelated, base), [ctx.ref] + (
         [] if builds and not unrelated or not ctx.sb.rev(ctx.root, "refs/heads/" + ctx.default) else ["refs/heads/" + ctx.default]))
     if no_base and builds and not unrelated:  # a shallow clone, given the test above: the deepening first
-        deepen = _render(ctx, "rom.stop.bprime.deepen")
-        opened = _render(ctx, "bc.deepen", {"<the deepening>": lines.AsIs(deepen)})
-        words = opened + ("; then " + words if words else "")
-        first = [deepen] + first
-    hw, hcmds = _bc_held(ctx, held)
-    return (finding + " — " + opening + (words + "; then " if words else "") + (hw + "; then " if hw else "") + body,
-            first + hcmds + cmds, finding)
+        deepen = lines.AsIs(_render(ctx, "rom.stop.bprime.deepen"))
+        words = lines.joined(_render(ctx, "bc.deepen", {"<the deepening>": deepen}), words, sep="; then ")
+    said = lines.joined(finding + " — " + opening, lines.joined(words, _bc_held(ctx, held), body, sep="; then "))
+    return said, lines.parted(said)[1], finding
 
 
 def _bc_held(ctx, held):
     """§6.1's *Another worktree that holds <default>*: for <held> (_held), the words a form naming the switch onto
     <default> puts after its opening and the ignored copies' words -- bc.held, or, for a prunable worktree, bc.prunable
-    -- and the commands they quote, rom.stop.switch.prune-dry's and rom.stop.switch.prune's; ("", []) where None."""
+    -- with its commands beneath them; "" where None."""
     if held is None:
-        return "", []
+        return ""
     kind, folder = held
-    if kind == "held":
-        return _render(ctx, "bc.held", {"<worktree>": folder}), []
-    return _render(ctx, "bc.prunable", {"<worktree>": folder}), [_render(ctx, "rom.stop.switch.prune-dry"),
-                                                                 _render(ctx, "rom.stop.switch.prune")]
+    return _render(ctx, "bc.held" if kind == "held" else "bc.prunable", {"<worktree>": folder})
 
 
 def _bc_warn(ctx, paths, ends):
     """§6.1's *An ignored copy the merge or the switch would meet*: for each file an ignore rule hides here in the way of
-    <paths>, a move that ends at the commits <ends> (in_the_way, §4.4's read), in its order, _keep_out's words, joined by "; ", and its command, the move --
-    ("", []) where none stands."""
-    out = [_keep_out(ctx, p, rule) for p, rule in in_the_way(ctx.host, ctx.root, paths, ends).items()]
-    return "; ".join(line.text for line in out), [c for line in out for c in line.cmds]
+    <paths>, a move that ends at the commits <ends> (in_the_way, §4.4's read), in its order, _keep_out's words, joined by
+    "; ", with its command, the move, beneath them -- "" where none stands."""
+    return ctx.lines.joined(*[_keep_out(ctx, p, rule).text for p, rule in in_the_way(ctx.host, ctx.root, paths, ends).items()],
+                            sep="; ")
 
 
 def _bc_behind(ctx):
@@ -2082,10 +2074,10 @@ def _bc_behind(ctx):
 
 def _bc_result(ctx, stops, lead=(), switched=None):
     """The JSON for §6.1's <stops> (_bc_behind), printed under the lines <lead>: each stop's words and the re-run
-    clause, after bc.stop's lead, one line per root; and state, each stop's finding alone, one line per root -- no
+    clause, after bc.stop's lead, one line per root, its commands beneath it; and state, each stop's finding alone, one line per root -- no
     remedy and no re-run clause, so a caller that goes on past the stop can record what it found (§6.3)."""
     rerun = _render(ctx, "rom.stop.rerun")
-    texts = [words + " " + rerun for words, _, _ in stops]
+    texts = [ctx.lines.joined(words, " ", rerun) for words, _, _ in stops]
     return _bc_out(stopped=bool(stops), finding="\n".join(texts) or None,
                    state="\n".join(found for _, _, found in stops) or None, switched=switched,
                    remedy=[c for _, cmds, _ in stops for c in cmds], rerun=rerun if stops else None,
@@ -2265,7 +2257,7 @@ def _bc_own(ctx, lead, asked, short):
         _bc_behind(ctx)  # where the merge then fails, the check goes on to this read: one that raises does so unanswered
     if runs:  # nobody is asked to end a run's protection for a move git then refuses
         try:
-            way = _bc_in_way(ctx, _bc_diff(ctx, "HEAD", ctx.theirs), _lift(ctx))[2]
+            way = _bc_in_way(ctx, _bc_diff(ctx, "HEAD", ctx.theirs), _lift(ctx))[1]
         except (host.not_run, _Unread) as e:
             if has or host.signal_of(e) is not None:
                 raise
@@ -2408,16 +2400,16 @@ def branch_switch(host, root, command, folders, started, prefix, branch, misroot
             ctx.lags = {0: "apart", 2: None}.get(said, "parted")
         if ctx.lags == "behind":
             brings = list(dict.fromkeys(brings + _bc_diff(ctx, mine, ctx.theirs)))
-        words, cmds = _bc_warn(ctx, brings, [target] * bool(target) + [ctx.theirs] * (ctx.lags == "behind"))
+        words = _bc_warn(ctx, brings, [target] * bool(target) + [ctx.theirs] * (ctx.lags == "behind"))
         _mode(ctx)
         if words and not ctx.ended:  # D15's copy stops the switch before any move: a call with no answer asks nothing
-            return _bc_switch_ignored(ctx, branch, words, cmds, _others_open(ctx))
+            return _bc_switch_ignored(ctx, branch, words, _others_open(ctx))
         move = {"command": command, "the move": lines.fill("bc.switch.move", {"<branch>": branch}),
                 "call": lambda stamps: _bc_call(ctx, stamps, branch), "timeout_ms": GATE_TIMEOUT_MS}
         ask = others_open(host, ctx.top, host.state.session_id(), started, ctx.ended, move)[0]
         if ask is not None:
             return _bc_out(ask=ask)
-        return _bc_switch(ctx, branch, target, words, cmds, lazy)
+        return _bc_switch(ctx, branch, target, words, lazy)
 
 
 def _bc_lags(ctx, mine):
@@ -2431,9 +2423,9 @@ def _bc_lags(ctx, mine):
     return None if lacks == 0 else "behind" if behind == 0 else "apart"
 
 
-def _bc_switch_ignored(ctx, branch, words, cmds, runs):
-    """§6.2's *Switch*, its stop on a copy an ignore rule hides at a path the switch writes (D15's read: <words> and
-    <cmds>, _bc_warn's), nothing moved: bc.switch.ignored, each copy's _keep_out words, ".", then the re-run clause,
+def _bc_switch_ignored(ctx, branch, words, runs):
+    """§6.2's *Switch*, its stop on a copy an ignore rule hides at a path the switch writes (D15's read: <words>,
+    _bc_warn's), nothing moved: bc.switch.ignored, each copy's _keep_out words, ".", then the re-run clause,
     the copies' commands in remedy -- or, where <runs> (_others_open's (path, record) for each other run of the session
     open on HEAD's branch, oldest first) holds any, the mid-run form, naming nothing, since the move
     would take a file out of the checkout those runs work in: the same opening, then bc.midrun.switch for each run, <branch> HEAD's, and the
@@ -2445,15 +2437,14 @@ def _bc_switch_ignored(ctx, branch, words, cmds, runs):
         text = opening + " " + " ".join(lines.fill("bc.midrun.switch", {
             "<command>": rec.get("command"), "<branch>": ctx.head,
             "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None}) for _, rec in runs) + " " + rerun
-        cmds = []
     else:
-        text = opening + " " + words + ". " + rerun
-    return _bc_out(stopped=True, finding=text, remedy=list(cmds), rerun=rerun,
+        text = lines.joined(opening + " ", words, ". ", rerun)
+    return _bc_out(stopped=True, finding=text, remedy=lines.parted(text)[1], rerun=rerun,
                    print=list(ctx.notes) + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
 
 
-def _bc_switch(ctx, branch, target, words, cmds, lazy):
-    """The --switch call past its first write: where D15's read found a copy (<words>, <cmds>) -- on an answer call,
+def _bc_switch(ctx, branch, target, words, lazy):
+    """The --switch call past its first write: where D15's read found a copy (<words>) -- on an answer call,
     the protection its --ended named ended first -- the plain stop naming its move out, nothing moved
     (_bc_switch_ignored); else the switch -- switch <branch>, or switch --no-track -c <branch> refs/remotes/origin/<branch> where
     only origin's ref exists -- with GIT_NO_LAZY_FETCH as the call found it (<lazy>), uncapped, as row C's repair's
@@ -2471,12 +2462,12 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
     v = {"<branch>": branch}
     rerun = _render(ctx, "rom.stop.rerun")
 
-    def stopped(text, remedy=(), clause=None):
-        return _bc_out(stopped=True, finding=text, remedy=list(remedy), rerun=clause,
+    def stopped(text):
+        return _bc_out(stopped=True, finding=text, remedy=lines.parted(text)[1],
                        print=list(ctx.notes) + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
 
     if words:
-        return _bc_switch_ignored(ctx, branch, words, cmds, [])
+        return _bc_switch_ignored(ctx, branch, words, [])
 
     def move():
         with _no_lazy_fetch():
@@ -2499,10 +2490,7 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
         copies = _default_copies(ctx, target) if target else []
         text = lines.fill("bc.refused", dict(v, **{"<git's first line>": host.first_line(r, error=True),
                                                    lines.placeholder("bc.refused", "<: clear"): 0 if named else 1}))
-        if copies:
-            text = text[:-1] + "; " + "; ".join(_render(ctx, "rom.stop.default-copy", {"<path>": p})
-                                                for p in copies) + "."
-        return stopped(text, [_render(ctx, "rom.stop.rm-copy", {"<path>": p}) for p in copies])
+        return stopped(lines.joined(text, *_ha_copy_clauses(ctx, copies), stop=True))
     root_ = _bc_root(ctx.folders[0])
     lead = list(ctx.notes)
     switched = None
@@ -2525,14 +2513,14 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
 
 def _bc_in_way(ctx, paths, lift):
     """What stands at <paths>, those a merge writes, that git refuses to write over, or that a person's own pull would
-    without a word: the words and commands for each copy an ignore rule hides (_bc_warn), and every such path, those
+    without a word: the words for each copy an ignore rule hides (_bc_warn), and every such path, those
     first, then each other file that stands uncommitted -- less, where a lift takes them back first (<lift>), the session
     files."""
-    words, cmds = _bc_warn(ctx, paths, [ctx.theirs])
+    words = _bc_warn(ctx, paths, [ctx.theirs])
     hidden = in_the_way(ctx.host, ctx.root, paths, [ctx.theirs]) if words else {}
     mine = set(_changed(ctx.host, ctx.root, "HEAD", [], relative=True)[0]) | _names(
         ctx.host, ctx.root, "ls-files", "--others", "--exclude-standard", "-z")
-    return words, cmds, list(hidden) + [
+    return words, list(hidden) + [
         p for p in paths if p in mine and p not in hidden and not (lift and ctx.sb.classify(p) and not ctx.sb.linked(ctx.root, p))]
 
 
@@ -2559,15 +2547,15 @@ def _bc_apart(ctx, merged, lead, switched, runs=(), way=()):
             "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None}) for _, rec in runs] + [rerun])
         return _bc_out(stopped=True, finding=text, rerun=rerun,
                        print=lead + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
-    each, words, cmds, lift = not merged, "", [], _lift(ctx)
+    each, words, lift = not merged, "", _lift(ctx)
     try:
         each = each or merged.returncode != 124 and _bc_lags(ctx, "HEAD") == "apart"
         paths = _bc_diff(ctx, "HEAD", ctx.theirs)
-        words, cmds, found = _bc_in_way(ctx, paths, lift)
+        words, found = _bc_in_way(ctx, paths, lift)
         hidden = in_the_way(host, ctx.root, paths, [ctx.theirs]) if words else {}
         dirty = [p for p in found if p not in hidden]
         if dirty:
-            words += ("; " if words else "") + _render(ctx, "bc.apart.dirty", {"<path list>": lines.shown_list(dirty)})
+            words = lines.joined(words, _render(ctx, "bc.apart.dirty", {"<path list>": lines.shown_list(dirty)}), sep="; ")
         elif not words and not each and merged.returncode != 124:
             words = _render(ctx, "bc.apart.cause")
     except (host.not_run, _Unread) as e:
@@ -2578,11 +2566,10 @@ def _bc_apart(ctx, merged, lead, switched, runs=(), way=()):
            else _refused_over(ctx, merged))
     merge = _render(ctx, "rom.stop.d.pull")
     rerun = _render(ctx, "rom.stop.rerun")
-    text = _render(ctx, "bc.apart", dict(opening, **{
+    text = lines.joined(_render(ctx, "bc.apart", dict(opening, **{
         "<the reason>": why, "<the merge>": lines.AsIs(merge), "<the lift>": lines.AsIs(lift.text) if lift else None,
-        "<the copies>": lines.AsIs(words) if words else None})) + " " + rerun
-    return _bc_out(stopped=True, finding=text, rerun=rerun, switched=switched,
-                   remedy=([lift.text] if lift else []) + cmds + [merge],
+        "<the copies>": lines.AsIs(words) if words else None})), " ", rerun)
+    return _bc_out(stopped=True, finding=text, rerun=rerun, switched=switched, remedy=lines.parted(text)[1],
                    print=lead + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
 
 
@@ -2631,16 +2618,12 @@ def _loc_carrier(ctx, commit, folder):
 
 
 def _loc_find(ctx, commit):
-    """addressing §3's resolve-key filter, steps 1 and 2 and §5's fallback, on the tree of the commit <commit> in place
+    """addressing §3.3's filter, address.py's survivors (host.survivors), on the tree of the commit <commit> in place
     of the working tree: the folder, relative to SPECS_PATH, that survives -- the first in the listing's order where
     several do -- or None. Its directories are those git ls-tree -r -d lists under specifications/ (a :(literal)
-    pathspec), at most three
-    levels below it, passing over §2's reserved names (host.reserved) and hidden ones with everything under them, in
-    the program's order; the candidates, the names holding -<KEY>-, then, only where none survives, §5's unprefixed
-    <KEY>- or <KEY>_ names, the top level first and one level inside only where the top level kept none; a candidate
-    survives where its carrier (_loc_carrier) asserts the key -- and, given a kind, that kind -- or, on §5's fallback
-    alone, where it has none. One with none whose name goes on after the key with a number, ACME-7-01-child for ACME-7, may
-    as well be a longer key's (§5): it is left out wherever another survives, on this commit or on another (_locate). So
+    pathspec), at most three levels below it, passing over §2's reserved names (host.reserved) and hidden ones with
+    everything under them, in address.py's order. A folder the filter calls doubtful, ACME-7-01-child for ACME-7, is left
+    out wherever another survives, on this commit or on another (_locate). So
     the key is compared as a member of the set of keys the carriers assert, never matched against a name. _Unread where the listing or a candidate's carrier cannot be read. Where the call was given a path
     in place of a key (ctx.path), that path as the commit's tree spells it, where it holds a file there; a symbolic link is none,
     and that spelling is kept in ctx.links under its commit.
@@ -2669,25 +2652,10 @@ def _loc_find(ctx, commit):
             continue
         walk.append((rel, comps[-1], len(comps) - 1))
     walk.sort(key=lambda w: [_loc_bytes(c) for c in w[0].split("/")])
-    found, longer = [], re.compile(re.escape(key) + "-[0-9]+([-_]|$)")
-
-    def keep(rel, missing_ok):
-        c = _loc_carrier(ctx, commit, rel)
-        if (c is None and missing_ok) or (c is not None and c[1] == key and (not kind or c[0] == kind)):
-            found.append((rel, rel, not longer.match(rel.rpartition("/")[2])) if c is None else (rel, "%s/%s" % (rel, c[2]), True))
-
-    for rel, name, depth in walk:
-        if "-%s-" % key in name:
-            keep(rel, False)
-    if not found:  # §5: the unprefixed form, the top level first, one level inside only where it kept none
-        legacy = re.compile(re.escape(key) + "[-_]+.")
-        for level in (1, 2):
-            for rel, name, depth in walk:
-                if depth == level and legacy.match(name):
-                    keep(rel, True)
-            if any(f[2] for f in found):
-                break
-    return next((f for f in found if f[2]), found[0] if found else None)
+    kept, doubtful, _ = ctx.host.survivors(walk, key, kind, lambda rel: _loc_carrier(ctx, commit, rel))
+    for rel, c in kept[:1] or doubtful[:1]:
+        return (rel, rel if c is None else "%s/%s" % (rel, c[2]), bool(kept))
+    return None
 
 
 def _loc_rank(ctx, name, where):
@@ -2832,7 +2800,7 @@ def _loc_gone(ctx, shown, name, entry, untold):
     if g.ref is None:
         return _loc_branch_line(ctx, "loc.branch.gone.apart", dict(v, **{"<the look>": look}), untold=untold)
     v.update({"<the push>": lines.AsIs(_cmd(ctx, "rom.stop.e.gone.push", {"<ref>": g.ref, "<branch>": name}).text),
-              "<the delete>": lines.AsIs(", then ".join(x.text for x in g.drops)) if g.drops else None,
+              "<the delete>": [x.text for x in g.drops] or None,
               "<the look>": look if g.ahead else None})
     return _loc_branch_line(ctx, "loc.branch.gone", v, untold=untold)
 
@@ -2986,11 +2954,11 @@ def _locate(ctx, out):
                        if other != name and _loc_rank(ctx, other, where) == _loc_rank(ctx, name, at)])[0]
         also = also if also and also[2][0] != name else None  # a search that finds none gives the first untold again
         out.update(where="branch", branch=name, pr=n, print=[lines.PH_T["rom.stop.read-only"]] * mount + [
-            line.text for line in (_held_lines(ctx, held) if mount else [])] + [_loc_branch_line(
+            line.text for line in (_held_lines(ctx, held) if mount else [])] + [lines.joined(_loc_branch_line(
                 ctx, "loc.branch.mount" if mount else "loc.branch", {
                     "<folder>": sh, "<branch>": lines.Shown(lines.shown_path(name)), "<n>": n,
-                    "<the switch>": lines.AsIs(sw.text) if mount else None}, not ctx.asked or at == "stale", late)
-                + (" " + _render(ctx, "loc.branch.also", {
+                    "<the switch>": lines.AsIs(sw.text) if mount else None}, not ctx.asked or at == "stale", late),
+                " " + _render(ctx, "loc.branch.also", {
                     "<folder>": sh, "<branch>": lines.Shown(lines.shown_path(also[2][0]))}) if also else "")])
     else:
         out.update(where="default", print=_loc_move(ctx, kind == "here", sh))
@@ -3362,7 +3330,7 @@ def _hp_line(host, root, remote, noted, default, forge=None):
             found.append("hand.no-remote.no-slug")
         elif got is not None and got.get("host") != "github.com":
             found.append("hand.no-remote.not-github")
-    return " ".join(lines.fill(tid, v) for tid in found) or None
+    return lines.joined(*[lines.fill(tid, v) for tid in found], sep=" ") or None
 
 
 def _hp_own(host, root, rec, d, remote, prefix, folder, keyless, recorded, declared, inputs):
@@ -3479,7 +3447,7 @@ def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyl
     line = _hp_line(host, root, remote, noted, default, forge)
     if default is not None and g["state"] == "pass":
         own = _hp_own(host, root, rec, d, remote, prefix, folder, keyless, recorded, declared, inputs)
-        line = " ".join(x for x in (line, own) if x) or None
+        line = lines.joined(line, own, sep=" ") or None
     return _finish_prepare(host, session, command, started, cls, label, remote, noted, line, forge)
 
 
@@ -3618,7 +3586,7 @@ def _ha_out(**kw):
     it, §4.1's row §2.3 to §2.5 reached: pushed, nothing, commit-failed, push-failed, push-refused, no-remote,
     unreachable, or gate-failed where §2.3's stage could not run or git refused it; null only beside an ask -- print,
     the lines to print where the handoff ended here (session-branch.py's could-not-run lines, then the row's line, the
-    clauses before its closing period, then the paths the commit carried, two spaces in), none of the row's where next
+    clauses before the period its sentences end in, then the paths the commit carried, two spaces in), none of the row's where next
     names handoff pr, which prints it; ask; label, branch, intended, how, substituted, head (HEAD's branch before the
     move, §2.2's noted branch), moved, cut_at (head or default-ref, for a cut), stacked; clauses, §4.1's clauses the
     row's line carries, each opening "; ", in *Where the appended clauses go*'s order; remote and noted (the consent
@@ -3923,8 +3891,8 @@ def _ha_stacked(ctx, stacked):
 
 def _ha_copy_clauses(ctx, copies):
     """§4.1's Untracked default copy clause for each of <copies>, each opening "; ": §2.2's words, the path shown, and
-    single-quoted in the rm it names, "<SPECS_PATH>" the resolved path, double-quoted (B78's form)."""
-    return ["; " + _render(ctx, "rom.stop.default-copy", {"<path>": p}) for p in copies]
+    single-quoted in the rm beneath it, "<SPECS_PATH>" the resolved path, double-quoted (B78's form)."""
+    return [ctx.lines.joined("; ", _render(ctx, "rom.stop.default-copy", {"<path>": p})) for p in copies]
 
 
 def _ha_listed(ctx, r, target):
@@ -3955,7 +3923,7 @@ def _ha_switch_refused(ctx, branch, head, why, listed=(), copies=()):
     where more are left -- the slot's empty alternative where none is left -- then what to do: the branch's pull request
     merged or closed, only where a file of the user's or the run's stands in the way (<listed>, <copies>); else the
     worktree that has the branch checked out (_held), read only then; else what stopped the switch put right -- and each
-    copy's clause (<copies>) before the line's closing period."""
+    copy's clause (<copies>) before the period its sentences end in."""
     lines = ctx.lines
     shown = [p for p in listed if p not in copies]
     alt = lines.placeholder("hand.switch.refused", "<, naming")
@@ -3971,8 +3939,7 @@ def _ha_switch_refused(ctx, branch, head, why, listed=(), copies=()):
     if held:
         v["<worktree>"] = held[1]
     text = _render(ctx, "hand.switch.refused", v)
-    clauses = _ha_copy_clauses(ctx, copies)
-    return text[:-1] + "".join(clauses) + "." if clauses else text
+    return lines.joined(text, *_ha_copy_clauses(ctx, copies), stop=True)
 
 
 PUSH_CAP = 60  # seconds: §2.5's push, as the script runs it, capped as the preflight caps a push
@@ -3981,17 +3948,12 @@ _ACCESS = re.compile(r"Permission denied|Permission to \S+ denied|denied to |(?:
                      r"|\b403 Forbidden")
 
 
-def _ha_with(line, clauses):
-    """<line> with <clauses> at its end, before its closing period where it ends in one (§4.1's *Where the appended
-    clauses go*)."""
-    return line[:-1] + "".join(clauses) + "." if clauses and line.endswith(".") else line + "".join(clauses)
-
-
-def _ha_beneath(lines, paths, hooked=()):
+def _ha_beneath(lines, line, paths, hooked=()):
     """§4.1's committed paths beneath the line: each shown, two spaces in, the first eight and hand.more after them; then
     the paths a commit hook added (<hooked>), marked so, the first eight of them and hand.more, so that no long list of the
-    run's own hides that there are any."""
-    out = []
+    run's own hides that there are any; hand.in-commit above them where <line> names a command, so that none reads as a part
+    of it."""
+    out = [lines.PH_T["hand.in-commit"]] if paths and lines.parted(line)[1] else []
     for listed, form in ((paths, "<path>"), (hooked, "hand.hook-path")):
         out += ["  " + lines.fill(form, {"<path>": p}) for p in listed[:8]]
         out += ["  " + lines.fill("hand.more", {"<n>": len(listed) - 8})] if len(listed) > 8 else []
@@ -4232,7 +4194,7 @@ def _ha_finish(ctx, done, created, refused):
     branch -d (_ha_switch_back), then §2.3's two tests (_ha_place) on the branch the run stands on; where the branch
     was reused, origin holds it, and remote is origin, B78's two cases name handoff pr in next and print no row --
     earlier where the caller found the effect started, else reused where the deliverable sits on the branch unmerged
-    -- otherwise hand.nothing is the line. Each row's line carries §4.1's clauses before its closing period, in *Where
+    -- otherwise hand.nothing is the line. Each row's line carries §4.1's clauses before the period its sentences end in, in *Where
     the appended clauses go*'s order: Branch name substituted (never where the branch was removed), Stacked and
     Untracked default copy (never on Nothing to commit or Gate failed, which leave nothing this run committed or
     staged on the branch), Commits of a reused branch (only on a row whose push carries them, _ha_held), Reused unfetched (its before-you-push form on Origin
@@ -4283,8 +4245,8 @@ def _ha_finish(ctx, done, created, refused):
     hooked = []  # the paths the commit carries that a hook of the repository added to it
 
     def end(row, line, clauses, paths=(), record_line=None, asked=None, **more):
-        printed = list(ctx.notes) + ([_ha_with(line, clauses)] + _ha_beneath(lines, list(paths), hooked)
-                                     if line is not None else [])
+        whole = lines.joined(line, *clauses, stop=True) if line is not None else None
+        printed = list(ctx.notes) + ([whole] + _ha_beneath(lines, whole, list(paths), hooked) if whole is not None else [])
         error = _ha_outcome(ctx, {"row": row, "sha": more.get("sha"), "paths": list(paths), "hook_paths": list(hooked), "clauses": clauses,
                                   "line": record_line, "nothing_at": more.get("nothing_at"), "asked": asked})
         if error is not None and (more.get("next") or {}).get("run"):  # pr reads that outcome: name no call (§2.2)
@@ -4365,7 +4327,7 @@ def _ha_finish(ctx, done, created, refused):
     if how == "reuse" and remote == "origin" and sb.rev(root, "refs/remotes/origin/" + name):
         mode = "earlier" if ctx.effect_started else "reused" if place == "branch-unmerged" else None
         if mode is not None:  # §2.6's B78 cases: handoff pr prints the row
-            recorded = _ha_with(line, clauses)
+            recorded = lines.joined(line, *clauses, stop=True)
             return end("nothing", None, clauses, record_line=recorded, nothing_at=place,
                        next=_ha_pr_call(ctx, name, mode, recorded))
     return end("nothing", line, clauses, nothing_at=place)
@@ -4653,8 +4615,8 @@ def handoff_pr(host, root, command, started, branch, mode, title, body_file, lab
     and each listed with another head named (hand.pr.other-head) -- after it, or after the row the open reaches where
     none has that head; otherwise the open (_hr_create), <title> and <body_file> handed to gh as they stand: Committed,
     pushed, PR opened, or PR not opened. The probe that cannot answer: in new and earlier, PR not opened; in reused,
-    act's line with hand.pr.unchecked and no §4.2 text. Every row's line carries act's recorded clauses before its
-    closing period, §2.6's appends after them, and its <downstream-clause> from the consent step's class (_DOWNSTREAM;
+    act's line with hand.pr.unchecked and no §4.2 text. Every row's line carries act's recorded clauses before the
+    period its sentences end in, §2.6's appends after them, and its <downstream-clause> from the consent step's class (_DOWNSTREAM;
     gated's not-opened form on PR not opened); on new, the paths act's commit carried beneath it; PR not opened in its
     no-default form where the consent step noted no-default, then §4.2's text (hand.nogh.*, the same form). Every line
     it prints takes §4.1's prefix of a producer that offers more than one handoff where <label> is set (_ha_labelled).
@@ -4699,8 +4661,7 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
                                 read_only=False, title=title, body_file=body_file)
     noted = consent.get("noted") == "no-default"
     clauses = [c for c in entry.get("clauses") or [] if isinstance(c, str)]
-    beneath = _ha_beneath(lines, *([p for p in entry.get(k) or [] if isinstance(p, str)] for k in ("paths", "hook_paths"))
-                          ) if mode == "new" else []
+    carried = [[p for p in entry.get(k) or [] if isinstance(p, str)] for k in ("paths", "hook_paths")]
     recorded = entry.get("line")
     v = {"<branch>": branch, "<default>": ctx.default}
     notes = []
@@ -4708,9 +4669,12 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
     def downstream(not_opened=False):
         return lines.PH_T["hand.downstream." + cls + (".not-opened" if not_opened and cls == "gated" else "")]
 
+    def told(line):  # <line>, and the paths act's commit carried beneath it
+        return [line] + (_ha_beneath(lines, line, *carried) if mode == "new" else [])
+
     def row(tid, extra, more=(), not_opened=False):
         text = _render(ctx, tid, dict(v, **dict(extra, **{"<downstream-clause>": downstream(not_opened)})))
-        return _ha_with(text, clauses + list(more))
+        return lines.joined(text, *clauses, *more, stop=True)
 
     def not_opened(reason, more=()):  # §4.1's PR not opened, the paths beneath it, then §4.2's text
         form = ".no-default" if noted else ""
@@ -4720,7 +4684,7 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         text += [lines.fill("hand.nogh.open", v), lines.fill("hand.nogh.title", {"<title>": lines.AsIs(title)}),
                  lines.fill("hand.nogh.body", {"<body-path>": lines.AsIs(lines.shown_path(body_file))}),
                  downstream(True)]
-        return _hr_out(row="pr-not-opened", print=notes + [line] + beneath + text)
+        return _hr_out(row="pr-not-opened", print=notes + told(line) + text)
 
     def head():  # the commit left to merge: act's, or, where it pushed nothing, an earlier push's, as origin's ref has it
         try:
@@ -4743,7 +4707,7 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         if mode != "reused":
             return not_opened(reason)
         clause = lines.fill("hand.pr.unchecked", dict(v, **{"<reason>": reason}))
-        return _hr_out(row="nothing", print=notes + [_ha_with(recorded, [clause])])
+        return _hr_out(row="nothing", print=notes + [lines.joined(recorded, clause, stop=True)])
 
     misrooted = _misrooted(host, root, rec, misrooted_notice)
     if misrooted is not None:
@@ -4760,8 +4724,7 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         if isinstance(got, dict) and got.get("open"):
             url = _hr_printable(lines, str(got["url"]))
             return left(_hr_out(row="pr-existed" if got["existed"] else "pr-opened", pr=got["number"], url=str(url),
-                                print=[row("hand.pr.existed" if got["existed"] else "hand.pr.opened", {"<n>": got["number"], "<url>": url})]
-                                + beneath
+                                print=told(row("hand.pr.existed" if got["existed"] else "hand.pr.opened", {"<n>": got["number"], "<url>": url}))
                                 + ([lines.fill("hand.mr.note", {"<note>": _hr_printable(lines, asked["note"])})] if asked.get("note") else [])))
         mod = host.forge()
         try:
@@ -4773,12 +4736,12 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         url = _hr_printable(lines, str(held.get("url")))
         if held.get("number") and now == "open":  # as glab says it, or GitLab's own merge commit: the lines gh's answer gives
             return left(_hr_out(row="nothing", pr=held["number"], url=str(url), print=[recorded]) if mode == "reused" else _hr_out(
-                row="pr-existed", pr=held["number"], url=str(url), print=[row("hand.pr.existed", {"<n>": held["number"], "<url>": url})] + beneath))
+                row="pr-existed", pr=held["number"], url=str(url), print=told(row("hand.pr.existed", {"<n>": held["number"], "<url>": url}))))
         if held.get("number") and now in ("merged", "closed"):
             which = lambda tid, start: {lines.placeholder(tid, start): 0 if now == "merged" else 1}
             if mode != "new":
                 clause = lines.fill("hand.pr.closed", dict(v, **{"<n>": held["number"]}, **which("hand.pr.closed", "<merged")))
-                return _hr_out(row="nothing", pr=held["number"], url=str(url), print=[_ha_with(recorded, [clause])])
+                return _hr_out(row="nothing", pr=held["number"], url=str(url), print=[lines.joined(recorded, clause, stop=True)])
             ended = lines.fill("hand.mr.ended", {"<n>": held["number"], "<url>": url, **which("hand.mr.ended", "<merged")})
             return left(cannot(lines.fill("hand.mr.none", {"<reason>": lines.AsIs(ended), "<url>": _hr_printable(lines, new)})))
         if held.get("number") and now != "ended":
@@ -4803,7 +4766,7 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
         if mode == "reused":
             return left(_hr_out(row="nothing", pr=n, url=str(url), print=[recorded]))
         return left(_hr_out(row="pr-existed", pr=n, url=str(url),
-                            print=[row("hand.pr.existed", {"<n>": n, "<url>": url})] + beneath))
+                            print=told(row("hand.pr.existed", {"<n>": n, "<url>": url}))))
     more = []
     if mode != "new":
         same = [p for p in listed if tip and p["headRefOid"] == tip]
@@ -4814,10 +4777,10 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
             clause = lines.fill("hand.pr.closed", dict(v, **{"<n>": p["number"], lines.placeholder(
                 "hand.pr.closed", "<merged"): 0 if p["state"] == "MERGED" else 1}))
             return _hr_out(row="nothing", pr=p["number"], url=str(_hr_printable(lines, p["url"])),
-                           print=[_ha_with(recorded, [clause] + more)])
+                           print=[lines.joined(recorded, clause, *more, stop=True)])
     n, url, why = _hr_create(ctx, forge, branch, tip)
     if n is None:
         return left(not_opened(why, more))
     url = _hr_printable(lines, url)
     return left(_hr_out(row="pr-opened", pr=n, url=str(url),
-                        print=[row("hand.pr.opened", {"<n>": n, "<url>": url}, more)] + beneath))
+                        print=told(row("hand.pr.opened", {"<n>": n, "<url>": url}, more))))

@@ -21,6 +21,12 @@ takes an id PH_T holds where neither T nor TAIL_T does. sq_path() writes a path 
 such a line prints, in B78's form.
 
 A template that is a piece of another line says, in the comment above it, how a renderer puts it in.
+
+A template that names commands to run is its sentences, then a line break and the command for each, in the order its words
+name them: "the command beneath", "the second command beneath", "the two commands beneath" (specs-repo-git §5, *A command
+stands on a line of its own*; its references write the break as ⏎). fill() renders one, joined() puts finished lines
+together, and part() lays them out in a notice or a stop: no other code adds a clause to a line, or takes a command out of
+one.
 """
 
 import unicodedata
@@ -36,10 +42,12 @@ Not done: this run's feedback, cost, follow-ups, and resume pointer will NOT be
           committed and will NOT reach the plugin maintainer. A commit made here
           would be reachable from no branch and eligible for deletion by git's
           garbage collector, so the plugin refuses to make one.
-Fix:      git -C "<SPECS_PATH>" switch -c rescue/<YYYY-MM-DD>
+Fix:
+          git -C "<SPECS_PATH>" switch -c rescue/<YYYY-MM-DD>
 If ignored: the artifacts stay in your working tree, uncommitted and intact; the
           next run's preflight picks them up once HEAD is on a branch — the one
-          Fix creates, or an existing one you rejoin instead with
+          Fix creates, or an existing one you rejoin instead with the command
+          beneath.
           git -C "<SPECS_PATH>" switch --no-overwrite-ignore <branch>"""
 
 G1 = """⚠ SPECS REPO — UNCOMMITTED FILES THAT ARE NOT THE PLUGIN'S
@@ -51,7 +59,8 @@ Not done: the preflight did not switch branches, and did not commit or push
           carry them along. This run's own artifacts WILL still be committed at
           the end of the run — commit-artifacts stages only the §2.1 artifact
           paths.
-Fix:      git -C "<SPECS_PATH>" status
+Fix:
+          git -C "<SPECS_PATH>" status
           git -C "<SPECS_PATH>" update-index --add --remove --replace -- <path list> && git -C "<SPECS_PATH>" commit -- <path list>
 If ignored: nothing is lost — your files stay uncommitted, and this run's
           artifacts are committed alongside them. But the preflight ends here
@@ -71,7 +80,8 @@ Not done: the preflight did not switch away from it — the plugin manages only
           `<branch>`, and not pushed — unless this run hands its deliverable
           off: it moves to a branch of its own for that, and the artifacts
           then go where that branch goes.
-Fix:      git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>
+Fix:
+          git -C "<SPECS_PATH>" switch --no-overwrite-ignore <default>
 If ignored: the artifacts land on `<branch>` and reach the maintainer when you
           push or merge that branch; run Fix only if that is the wrong place
           for them. Before a handoff the run asks, and says which commits of
@@ -89,7 +99,7 @@ T = {
     # §3.2's safe class.
     "g0.if_ignored.no-rejoin": "the artifacts stay in your working tree, uncommitted and intact; the next run's preflight picks them up once HEAD is on a branch — the one Fix creates",
     "g0.unsafe.if_ignored.no-rejoin": "the artifacts stay in your working tree, uncommitted and intact; the next run's preflight picks them up once HEAD is on a branch named inside that class — the one Fix creates",
-    "g0.unsafe.if_ignored": "the artifacts stay in your working tree, uncommitted and intact; the next run's preflight picks them up once HEAD is on a branch named inside that class — the one Fix creates, or an existing one you rejoin instead with git -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <branch>",
+    "g0.unsafe.if_ignored": "the artifacts stay in your working tree, uncommitted and intact; the next run's preflight picks them up once HEAD is on a branch named inside that class — the one Fix creates, or an existing one you rejoin instead with the command beneath\ngit -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <branch>",
     # §5's G1 on a branch the run would have left (§4 step 1's landing), and under a run typed mid-run: each replaces
     # the text after its label ("Not done: ", "Fix:      ", "If ignored: ") in G1, rendered on its one line, unwrapped;
     # <path list> on the Fix line is the plain block's: shell_paths() for update-index, pathspecs() for commit. The
@@ -130,8 +140,8 @@ T = {
     # g1.embedded.found's after "; " where both are so; the in-progress form's Found takes precedence. <path> is each
     # unread path; where every listed path is one, the Fix line is g1.by-hand.fix.
     "g1.linked.found": "<SPECS_PATH> has <N> uncommitted change(s) outside the plugin's artifact area: <path list>; a symbolic link stands at <path>[, …], where this plugin keeps a file of its own, and this notice stages and commits none: put the file itself in the link's place, or take the link away, and the preflight stops ending here for it",
-    "g1.unread.found": "<N> path(s) outside the plugin's artifact area that changed, or may have: <path list>; a filter driver applies to <path>[, …] (git-lfs, say), so a read that runs nothing could not tell whether it changed: git -C \"<SPECS_PATH>\" status once settles it",
-    "g1.unread.clause": "a filter driver applies to <path>[, …] (git-lfs, say), so it is counted above whether or not it changed: a read that runs nothing could not tell, and git -C \"<SPECS_PATH>\" status once settles it",
+    "g1.unread.found": "<N> path(s) outside the plugin's artifact area that changed, or may have: <path list>; a filter driver applies to <path>[, …] (git-lfs, say), so a read that runs nothing could not tell whether it changed; the command beneath, run once, settles it\ngit -C \"<SPECS_PATH>\" status",
+    "g1.unread.clause": "a filter driver applies to <path>[, …] (git-lfs, say), so it is counted above whether or not it changed: a read that runs nothing could not tell, and the command beneath, run once, settles it\ngit -C \"<SPECS_PATH>\" status",
     # §5: where a rebase, merge, cherry-pick or revert, or an unresolved conflict, is in progress in the checkout
     # (session-branch.py's _in_progress, its path <path>): each replaces the text after its label ("Found:    ",
     # "Fix:      ") in G1, whatever form G1 takes, save that the mid-run form's empty Fix stands; <path list> is the Found
@@ -149,7 +159,7 @@ T = {
     # The line under such a Fix, whichever switch it opens with, where another worktree has <default> checked out
     # (phase-handoff §3.3's *Another worktree that holds <default>*); judged with it.
     "fix.held": "Another worktree, '<worktree>', has <default> checked out, and git will not switch to <default> here while it does: switch that worktree off <default> first, or work there, with SPECS_PATH set to it.",
-    "fix.prunable": "Another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <default> checked out, and git will not switch to <default> here until it is pruned: see first what a prune would drop (git -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose), then prune (git -C \"<SPECS_PATH>\" worktree prune), which drops every worktree git cannot find from here, so run it only where those folders are really gone.",
+    "fix.prunable": "Another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <default> checked out, and git will not switch to <default> here until it is pruned. See with the first command beneath, run on its own, what a prune would drop, then prune with the second command beneath: it drops every worktree git cannot find from here, so run it only where those folders are really gone.\ngit -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose\ngit -C \"<SPECS_PATH>\" worktree prune",
     "g1.merged.if_ignored": "nothing is lost — your files stay uncommitted, and nothing of this run's is committed with them. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed. Fix commits them on <default>, not on <branch>, and where git refuses its switch it commits nothing, git naming the files in its way; committed on <branch>, they make it read unmerged, and no later run removes it. A deliverable whose handoff was declined — \"just write the files\" — is the usual cause, and it is a supported state — this is what it costs.",
     # §5's G2 variants: each replaces the text after its label ("Not done: ", "Fix:      ", "If ignored: ") in G2,
     # rendered on its one line, unwrapped; an empty Fix leaves the label alone (§5: nothing to run, or nothing it can
@@ -163,7 +173,7 @@ T = {
     # §5: in session-branch mode where §8.1 resolves no identity, nothing is committed in the mode until one is set.
     "g2.no-identity.not_done": "the preflight did not switch away from it — the plugin manages only branches it created. Session-branch mode is on and no identity names its branch, so this run's artifacts will NOT be committed until one is set.",
     "g2.no-identity.fix": "",
-    "g2.no-identity.if_ignored": "the artifacts stay in your working tree, and the first run after you set GIT_USER_INITIALS, or git -C \"<SPECS_PATH>\" config user.initials, to your initials, in lowercase letters, digits and -, a letter or digit first, commits them, or says why it cannot.",
+    "g2.no-identity.if_ignored": "the artifacts stay in your working tree, and the first run after you set your initials commits them, or says why it cannot. Set GIT_USER_INITIALS to them, or run the command beneath with them in place of <your initials>: lowercase letters, digits and -, a letter or digit first.\ngit -C \"<SPECS_PATH>\" config user.initials '<your initials>'",
     "g2.implement.not_done": "the preflight did not switch away from it — the plugin manages only branches it created. This run changes code here, so its artifacts WILL be committed on the branch it cuts for that, or, if it stops first, on the branch it then stands on — <branch>, or <default> after a fresh start — and not pushed unless that branch is <default> or its name carries one of this plugin's prefixes.",
     "g2.implement.fix": "",
     "g2.implement.if_ignored": "nothing is to be run here: the artifacts stay on that branch until it is pushed or merged, and reach the maintainer then.",
@@ -177,25 +187,29 @@ T = {
 
     # §6's rows, in its order (ROWS below); "silent" prints nothing and has none.
     "row.pushed-plugin": "Specs repo: committed <sha7> (<N> files) on <branch> — pushed",
-    "row.pushed-default": "Specs repo: committed <sha7> (<N> files) on <default> — pushed straight to <default>, and no pull request was opened: this plugin lands its session files there without review; to land them through a pull request of your own instead, turn on session-branch mode (§8) with git -C \"<SPECS_PATH>\" config workflows.sessionBranch true — where a container mounts this repository's .git/config read-only, run it on the host",
-    "row.pushed-session": "Specs repo: committed <sha7> (<N> files) on session/<identity> — pushed; <F> session file(s) not on <default> yet: merge its pull request, or open one with gh pr create --head session/<identity> --base <default>",
+    "row.pushed-default": "Specs repo: committed <sha7> (<N> files) on <default> — pushed straight to <default>, and no pull request was opened: this plugin lands its session files there without review; to land them through a pull request of your own instead, turn on session-branch mode (§8) with the command beneath; where a container mounts this repository's .git/config read-only, run it on the host\ngit -C \"<SPECS_PATH>\" config workflows.sessionBranch true",
+    "row.pushed-session": "Specs repo: committed <sha7> (<N> files) on session/<identity> — pushed; <F> session file(s) not on <default> yet: merge its pull request, or open one with the command beneath\ngh pr create --head session/<identity> --base <default>",
     "row.no-identity": "Specs repo: NOT COMMITTED — session-branch mode is on and <no identity names its branch | the value of GIT_USER_INITIALS names no branch | the value of git config user.initials names no branch>; set GIT_USER_INITIALS (or git config user.initials) to your initials, in lowercase letters, digits and -, a letter or digit first, and the next run tries to commit these files",
-    "row.no-default": "Specs repo: NOT COMMITTED — no default branch is known here, so where these files belong cannot be told; they stay in your working tree, and the next run commits them once one is known: to record it, run git -C '<SPECS_PATH>' fetch origin '+refs/heads/*:refs/remotes/origin/*' && git -C '<SPECS_PATH>' remote set-head origin --auto, or, where origin names none, end that with the branch's own name in place of --auto; where origin does not have that branch yet, put it there first with git -C '<SPECS_PATH>' push -u origin main, its own name in place of main, and where this repository has none either, make it before that with git -C '<SPECS_PATH>' branch main, which makes it where this checkout stands; a branch a handoff made, and one whose name holds a character outside letters, digits and . _ / @ + -, is never taken for it, so where origin names such a one, give it another default branch",
-    "row.no-default.local": "Specs repo: NOT COMMITTED — no default branch is known here, so where these files belong cannot be told; they stay in your working tree, and the next run commits them once one is known: this repository has no origin to ask, so <switch to your default branch | make main from <branch>, since no other branch here can be it, with git -C '<SPECS_PATH>' branch main <branch>, after which what <branch> holds counts as approved,> before that run",
+    "row.no-default": "Specs repo: NOT COMMITTED — no default branch is known here, so where these files belong cannot be told; they stay in your working tree, and the next run commits them once one is known: to record it, run the first command beneath on its own; where origin names none, end that command with the branch's own name in place of --auto; the others are for two cases alone: where origin does not have that branch yet, put it there first with the second command beneath, its own name in place of main; where this repository has none either, make it before that with the third command beneath, which makes it where this checkout stands; a branch a handoff made, and one whose name holds a character outside letters, digits and . _ / @ + -, is never taken for it, so where origin names such a one, give it another default branch\ngit -C '<SPECS_PATH>' fetch origin '+refs/heads/*:refs/remotes/origin/*' && git -C '<SPECS_PATH>' remote set-head origin --auto\ngit -C '<SPECS_PATH>' push -u origin main\ngit -C '<SPECS_PATH>' branch main",
+    "row.no-default.local": "Specs repo: NOT COMMITTED — no default branch is known here, so where these files belong cannot be told; they stay in your working tree, and the next run commits them once one is known: this repository has no origin to ask, so <switch to your default branch | make main from <branch> with the command beneath, since no other branch here can be it, after which what <branch> holds counts as approved,> before that run\ngit -C '<SPECS_PATH>' branch main <branch>",
     "row.session-not-run": "Specs repo: NOT COMMITTED — session-branch.py could not run (<the first line of its stderr>); the files stay in your working tree, and the next run tries again",
     "row.not-ours": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: this plugin pushes only the default branch and the branches it creates, so <branch> is yours to push; the artifacts reach the maintainer when you push or merge it",
     "row.no-remote": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: this specs repo has no origin remote",
     "row.elsewhere": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: your git configuration pushes <branch> to <remote>, not to origin, which is the remote this plugin reads; push it where it belongs yourself",
     "row.remote-deleted": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: origin has no <branch> any more, so it was renamed or deleted there, and this step does not recreate it; the commit stays on local <branch>",
     # Appended to row.remote-deleted where <branch> is the default branch.
-    "row.remote-deleted.default-tail": "; if origin renamed it, git -C '<SPECS_PATH>' fetch origin '+refs/heads/*:refs/remotes/origin/*' && git -C '<SPECS_PATH>' remote set-head origin --auto names the new one",
-    "row.origin-lacks": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: origin has no <branch>, and this plugin puts a branch of its own there only by handing off its deliverable; the commit stays on local <branch> until a later handoff of <branch> pushes the branch, or you run git -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
-    "row.refused-before": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: origin refused pushes to <branch> on <date> (<record>), and every commit since stays on local <branch>; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed, and holds every commit <branch> has by then: git -C \"<SPECS_PATH>\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \"<SPECS_PATH>\" push -u origin session-files-<YYYY-MM-DD> && git -C \"<SPECS_PATH>\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <branch> && git -C \"<SPECS_PATH>\" reset --keep origin/<branch>; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, rm \"<record>\"",
-    "row.push-refused": "Specs repo: committed <sha7> (<N> files) on <branch> — push REFUSED by origin (<the reason in parentheses>): a rule there takes no push of <branch>, so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed, and holds every commit <branch> has by then: git -C \"<SPECS_PATH>\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \"<SPECS_PATH>\" push -u origin session-files-<YYYY-MM-DD> && git -C \"<SPECS_PATH>\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <branch> && git -C \"<SPECS_PATH>\" reset --keep origin/<branch>; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, rm \"<record>\"",
-    # Replaces row.push-refused's and row.refused-before's remedy from its first "git -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <branch>"
-    # through "names a branch for it" where another worktree, <path>, has <branch> checked out and the checkout at
+    "row.remote-deleted.default-tail": "; if origin renamed it, the command beneath names the new one\ngit -C '<SPECS_PATH>' fetch origin '+refs/heads/*:refs/remotes/origin/*' && git -C '<SPECS_PATH>' remote set-head origin --auto",
+    "row.origin-lacks": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: origin has no <branch>, and this plugin puts a branch of its own there only by handing off its deliverable; the commit stays on local <branch> until a later handoff of <branch> pushes the branch, or you do, with the command beneath\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
+    "row.refused-before": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: origin refused pushes to <branch> on <date> (<record>), and every commit since stays on local <branch>; <the remedy>",
+    "row.push-refused": "Specs repo: committed <sha7> (<N> files) on <branch> — push REFUSED by origin (<the reason in parentheses>): <the refusal>",
+    "app.refusal": "a rule there takes no push of <branch>, <so this is recorded and no later run pushes it; <the remedy> | but this could not be recorded (<error>, the configuration write's), so a later run pushes <branch> again>",
+    # <the refusal> of row.push-refused and of row.moved is app.refusal, its second alternative where step 6 could record the
+    # refusal neither way. <the remedy> of it, of row.refused-before and of pre.refused is remedy.refused, or, on a run that
+    # turns the mode on, app.mode-on, or, for the session branch, app.session.refused-remedy (specs-git.py's
+    # _refused_remedy); <the record's removal> app.record-rm, or app.record-unset for the older configuration-key record.
+    # In place of remedy.refused where another worktree, <path>, has <branch> checked out and the checkout at
     # <SPECS_PATH> does not; <path> as shell_path writes it, and never inside the echo's double quotes.
-    "remedy.refused.elsewhere": "{ test \"$(git -C <path> branch --show-current)\" = <branch> || { echo \"<branch> is no longer checked out there, so the line stops here\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, its merge-base call and then, only where that exits 0, git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \"<SPECS_PATH>\" worktree list names, or, where none has, git -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <branch> && git -C \"<SPECS_PATH>\" reset --keep origin/<branch>; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it",
+    "remedy.refused.elsewhere": "to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own; where <path> has moved to another branch, run the line's merge-base call, and only where that exits 0 look with the second command beneath which worktree has <branch> checked out now, and run the third command beneath with that worktree's folder in place of <that worktree>, or, where none has, run the fourth command beneath; where the merge-base call stops it without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the fifth command beneath, which removes the record of its refusal\ngit -C \"<SPECS_PATH>\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \"<SPECS_PATH>\" push -u origin session-files-<YYYY-MM-DD> && git -C \"<SPECS_PATH>\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && { test \"$(git -C <path> branch --show-current)\" = <branch> || { echo \"<branch> is no longer checked out there, so the line stops here\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>\ngit -C \"<SPECS_PATH>\" worktree list\ngit -C '<that worktree>' reset --keep origin/<branch>\ngit -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <branch> && git -C \"<SPECS_PATH>\" reset --keep origin/<branch>\n<the record's removal>",
     # <sha7> names two commits here: pass a list, the run's commit first.
     "row.scope": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: the push would also publish commits that are not this plugin's session-file commits, the oldest <sha7> <subject>, which carries <path>; push <branch> once they are ready to go, and the artifacts go with them",
     # Each replaces "which carries <path>" in row.scope.
@@ -207,10 +221,10 @@ T = {
     "row.scope.hook": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: a pre-commit hook added <path>[, and <M-1> more] to this commit, so it carries more than this plugin's session files; check what the hook added before you push <branch>",
     "row.replayed": "Specs repo: committed <sha7> (<N> files) on <branch> — pushed after a replay: origin's <branch> had moved on, so the run replayed its <K> commit(s) onto it[, <D> of them already there and dropped][; <the register clause>]",
     "row.already-there": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed, and nothing is left to push: origin's <branch> had moved on and already holds every change <branch> carries, so <branch> now stands on it[; <the register clause>]",
-    "row.moved": "Specs repo: committed <sha7> (<N> files) on <branch> — origin's <branch> had moved on, so the run replayed its <K> commit(s) onto it[, <D> of them already there and dropped][; <the register clause>] and moved <branch> there, but <why>; the commits are on local <branch>, and a later run retries the push",
-    # The refused form of row.moved: replaces it from "but" on, followed by row.push-refused from "a rule there" on.
-    "row.moved.refused": "but push REFUSED by origin (<the reason in parentheses>): ",
-    "row.rejected": "Specs repo: committed <sha7> (<N> files) on <branch> — push REJECTED: origin's <branch> has commits this one lacks, and the run could not take them in: <reason clause>; run git -C \"<SPECS_PATH>\" pull --rebase --no-autostash origin refs/heads/<branch>, then git -C \"<SPECS_PATH>\" push origin refs/heads/<branch>",
+    "row.moved": "Specs repo: committed <sha7> (<N> files) on <branch> — origin's <branch> had moved on, so the run replayed its <K> commit(s) onto it[, <D> of them already there and dropped][; <the register clause>] and moved <branch> there, but <<why>; the commits are on local <branch>, and a later run retries the push | push REFUSED by origin (<the reason in parentheses>): <the refusal>>",
+    # <the remedy> one of the four below ("The push-rejected remedies"), none where the reason is checkout-moved, and <what comes first>
+    # app.rejected.meets or app.rejected.unread, where the pull it names would write over a file, or that could not be read.
+    "row.rejected": "Specs repo: committed <sha7> (<N> files) on <branch> — push REJECTED: origin's <branch> has commits this one lacks, and the run could not take them in: <reason clause>[; <what comes first>][; <the remedy>]",
     "row.failed": "Specs repo: committed <sha7> (<N> files) on <branch> — push FAILED (<reason>); the commit is local and a later run retries it",
     "row.nothing": "Specs repo: no session artifacts to commit",
     "row.locked": "Specs repo: skipped — another session holds the repo (index.lock); the next run picks the artifacts up",
@@ -227,7 +241,7 @@ T = {
     # alternation by the stay's kind (STAY_KINDS, specs-git.py). row.held's tail, like pre.held.failed's, is its second
     # alternative where session-branch mode takes the files from the next run (specs-git.py's mode_takes).
     "row.held": "Specs repo: NOT COMMITTED — this run's preflight stayed on <branch>, <which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>, and its files could not be committed on <default> without leaving it: <reason clause>; they stay in your working tree, <held for <default>, and the next run tries again | and the next run, in session-branch mode, drops this hold and commits them as that mode commits session files, or says why it cannot>",
-    "row.held-stuck": "Specs repo: NOT COMMITTED — this run's preflight stayed on <branch>, <which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>, and its files cannot be committed on <default> without leaving it: <reason clause>; they stay in your working tree, and no landing takes them; dropping the hold — as a later run on <default> or in session-branch mode does, or as you can — leaves them ordinary uncommitted files, which a later commit takes: see their change with 'git -C \"<SPECS_PATH>\" show <sha7>', put it on <default> yourself if you want it there, then run 'python3 \"<specs-git.py's path>\" --specs \"<SPECS_PATH>\" land --default-ref <default-ref> --drop-held <sha7>'",
+    "row.held-stuck": "Specs repo: NOT COMMITTED — this run's preflight stayed on <branch>, <which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>, and its files cannot be committed on <default> without leaving it: <reason clause>; they stay in your working tree, and no landing takes them; dropping the hold — as a later run on <default> or in session-branch mode does, or as you can — leaves them ordinary uncommitted files, which a later commit takes: see their change with the first command beneath, run on its own, put it on <default> yourself if you want it there, then run the second command beneath, which drops the hold\ngit -C \"<SPECS_PATH>\" show <sha7>\npython3 \"<specs-git.py's path>\" --specs \"<SPECS_PATH>\" land --default-ref <default-ref> --drop-held <sha7>",
     # §6's mid-run row (§3.5): a here form whose apply refused, or an end with no start that found a run open.
     "row.midrun-kept": "Specs repo: NOT COMMITTED — <command>'s run in this session is still open on <branch>, and this run's own changes could not be committed apart from that run's: <reason clause>; they stay in your working tree, and that run's terminal commit takes them with its own; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it, and a later run's commit takes them",
     "row.there": "Specs repo: nothing to commit on <default>, which already holds this run's session-file changes; they were taken out of your working tree on <branch>",
@@ -243,20 +257,20 @@ T = {
 
     # §6's appends and the pieces its paragraphs substitute.
     "app.hook-line": "Specs repo: <path>[, …] is now committed in <sha7>, put there by a pre-commit hook, and not pushed",
-    # The older configuration-key record: app.record-key replaces <record>, app.record-unset replaces rm "<record>".
+    # The push-refusal record: the command that removes it, and, for the older configuration-key record, the key named in
+    # its path's place and the command that unsets it.
     "app.record-key": "branch.<branch>.workflowsPushRefused",
     "app.record-unset": "git -C \"<SPECS_PATH>\" config --unset branch.<branch>.workflowsPushRefused",
-    # Replaces "so this is recorded and no later run pushes it" in row.push-refused; the remedy is then dropped.
-    "app.unrecorded": "but this could not be recorded (<error>, the configuration write's), so a later run pushes <branch> again",
+    "app.record-rm": "rm \"<record>\"",
     # Once per security/<slug>/ the replay's moves name; each <move> is app.register-move.
     "app.register-clause": "the rebuild of security/<slug>/ renumbered <move>[, <move>…], and the next run that records in that register lists the lines that cite an old number",
     "app.register-move": "[SEC#<from>] → [SEC#<to>] (<origin>, <whose number>)",
     # <whose number> in app.register-move, by the move's side.
     "app.register-move.run": "the local number",
     "app.register-move.remote": "origin's number",
-    # On the rejected row, after its remedy: what the pull it names writes over (specs-git.py's _pull_meets).
-    "app.rejected.meets": "; before that pull: <the copies>",
-    "app.rejected.unread": "; that pull writes over a file an ignore rule hides without a word, and whether one stands in its way could not be read, so look first (git -C <path> status --short --ignored)",
+    # On the rejected row, before its remedy: what the pull it names writes over (specs-git.py's _pull_meets).
+    "app.rejected.meets": "before the pull: <the copies>",
+    "app.rejected.unread": "look first, with the command beneath, run on its own, for a file an ignore rule hides: the pull writes over one without a word, and whether one stands in its way could not be read\ngit -C <path> status --short --ignored",
     "app.upstream-error": "; its upstream could not be set (<upstream_error>)",
     # row.moved's <why>, by the first that holds.
     "app.why.later-refused": "a later attempt could not take origin's newer commits in: <reason clause>",
@@ -275,22 +289,22 @@ T = {
     "app.session.sync-error": "; the merge of <default> into session/<identity> could not run (<sync.error>), and the next run tries again",
     # Once for each path unsettled names, then app.session.unsettled.close once after them; the show's operand is
     # session/<identity>:<path> as shell_path writes it.
-    "app.session.unsettled": "; <path> and session/<identity>'s version of it each hold a change the other lacks, so it was left out of this commit and is as it was in your working tree — git -C \"<SPECS_PATH>\" show <session/<identity>:<path>, as one shell word> shows the branch's version",
+    "app.session.unsettled": "; <path> and session/<identity>'s version of it each hold a change the other lacks, so it was left out of this commit and is as it was in your working tree — the command beneath shows the branch's version\ngit -C \"<SPECS_PATH>\" show <session/<identity>:<path>, as one shell word>",
     "app.session.unsettled.close": "; once a copy left out is the branch's version with your own entries added after it, in the line endings your checkout gives the file, the next run commits it, or says why it cannot, and an edit or removal of an entry the branch your specs checkout stands on holds can then be made again; until then lift will not discard it, so each move of the specs checkout is skipped",
     # In place of both where a filter covers the path (sb.commit's filtered): each such path, then the closing clause.
-    "app.session.unsettled.filtered": "; git keeps <path> through a filter (git-lfs, say), so nothing here can put your copy and session/<identity>'s version of it together: it was left out of this commit and is as it was in your working tree — git -C \"<SPECS_PATH>\" cat-file --filters <session/<identity>:<path>, as one shell word> shows the branch's version",
+    "app.session.unsettled.filtered": "; git keeps <path> through a filter (git-lfs, say), so nothing here can put your copy and session/<identity>'s version of it together: it was left out of this commit and is as it was in your working tree — the command beneath shows the branch's version\ngit -C \"<SPECS_PATH>\" cat-file --filters <session/<identity>:<path>, as one shell word>",
     "app.session.unsettled.filtered.close": "; make a copy so left out hold what both hold and commit it on <default> by hand, and the next run takes it onto session/<identity>; until then lift will not discard it, so each move of the specs checkout is skipped",
     # In place of them for the paths something else was writing (sb.commit's busy), together.
     "app.session.unsettled.busy": "; not in this commit, since something else was writing it just then: <path>[, …] — your working copy is untouched, and the next run commits it",
     # sb.folders_gone's, once a folder.
     "app.session.folder-gone": "; <default> holds no <folder> any more, renamed or removed there, and session/<identity> still holds <path>[, …] in it, so its pull request would bring the folder back: before you merge that, check session/<identity> out in a worktree of its own (git worktree add), move them to the folder's new place with git mv, or remove them, commit, and remove the worktree, since no run commits session files while it stands",
-    "app.session.ahead": "; your local <default> still holds <K> commit(s) origin lacks (<sha7>[, …]), whose files are on session/<identity> now — to drop them, run python3 '<specs-git.py's path>' --specs '<SPECS_PATH>' drop-ahead --default <default> --branch session/<identity>, which looks again before it moves <default>, and moves nothing where a change of theirs is not on that branch",
+    "app.session.ahead": "; your local <default> still holds <K> commit(s) origin lacks (<sha7>[, …]), whose files are on session/<identity> now — to drop them, run the command beneath, which looks again before it moves <default>, and moves nothing where a change of theirs is not on that branch\npython3 '<specs-git.py's path>' --specs '<SPECS_PATH>' drop-ahead --default <default> --branch session/<identity>",
     # In its place where the branch does not hold all of it (sb.commit's stays), save where another clause names the path.
-    "app.session.stays": "; your local <default> still holds <K> commit(s) origin lacks (<sha7>[, …]), and session/<identity> does not hold <path>[, …] as they have it, so no command that drops them is named here: git -C '<SPECS_PATH>' log -p origin/<default>..<default> shows them, and what to keep of them is yours to say",
+    "app.session.stays": "; your local <default> still holds <K> commit(s) origin lacks (<sha7>[, …]), and session/<identity> does not hold <path>[, …] as they have it, so no command that drops them is named here: the command beneath shows them, and what to keep of them is yours to say\ngit -C '<SPECS_PATH>' log -p origin/<default>..<default>",
     "app.session.unsupported": "; session-branch mode is on for this clone, but this git's merge-tree cannot merge without a checkout (it needs --write-tree and -X), so these files stay on <branch> until git is upgraded",
     # What drop-ahead, the command app.session.ahead names, says to the person who runs it: the reason a clause of its own
     # (drop.refused.*), or reason.in-progress, reason.locked or reason.cannot-move.
-    "drop.done": "Dropped <K> commit(s) from your local <default>, which stands at origin's now. Their files are on session/<identity>. <default> stood at <sha7> before: while git keeps it, git -C '<SPECS_PATH>' log <sha7> shows them.",
+    "drop.done": "Dropped <K> commit(s) from your local <default>, which stands at origin's now. Their files are on session/<identity>. <default> stood at <sha7> before: while git keeps it, the command beneath shows them.\ngit -C '<SPECS_PATH>' log <sha7>",
     "drop.none": "Nothing to drop: your local <default> holds no commit that origin's lacks.",
     "drop.refused": "Nothing was dropped, and nothing was moved: <reason>.",
     "drop.refused.not-standing": "the checkout at <SPECS_PATH> stands on <branch>, so switch to <default> first, then run this again",
@@ -298,15 +312,14 @@ T = {
     "drop.refused.not-session": "<sha7> is no commit of session files alone, so it is yours to push or to keep",
     "drop.refused.no-branch": "there is no session/<identity> here to hold their files",
     "drop.refused.checked-out": "session/<identity> is checked out at <path>, so switch that checkout to another branch first, then run this again",
-    "drop.refused.unheld": "session/<identity> does not hold <path>[, …] as your local <default> has it, so its commits stay there: the next run that ends on <default> takes along what it can, and git -C '<SPECS_PATH>' log -p origin/<default>..<default> shows them",
+    "drop.refused.unheld": "session/<identity> does not hold <path>[, …] as your local <default> has it, so its commits stay there: the next run that ends on <default> takes along what it can, and the command beneath shows them\ngit -C '<SPECS_PATH>' log -p origin/<default>..<default>",
     "drop.refused.unpreserved": "<path>[, …] holds something uncommitted that session/<identity> lacks; the next run commits it there, so run this again after one",
     "drop.refused.would-overwrite": "moving the checkout would write over <path>[, …], which you changed, left untracked or ignore, so clear that first, then run this again",
     "drop.refused.branch-moved": "a commit or a switch was made meanwhile, so run this again",
     "drop.put-back": "The session files could not all be put back into your working tree (<reason>); the next run puts them back.",
-    # Replaces the push-refused and refused-before remedies from "to land the commits" on, for the session branch.
-    "app.session.refused-remedy": "once origin takes pushes to session/<identity>, rm \"<record>\"",
-    # Replaces the push-refused remedy from "to land the commits" on where it names the default branch and was
-    # recorded; app.mode-on.no-identity replaces "session/<identity>" in it where no identity resolves.
+    # The push-refused and refused-before remedy for the session branch.
+    "app.session.refused-remedy": "once origin takes pushes to session/<identity>, run the command beneath, which removes the record of its refusal\n<the record's removal>",
+    # The push-refused remedy where it names the default branch and was recorded; app.mode-on.no-identity replaces "session/<identity>" in it where no identity resolves.
     "app.mode-on": "from the next run on, session files go to session/<identity>, a branch of your own whose pull request lands them (session-branch mode), and these commits' files go there too",
     "app.mode-on.no-identity": "a session branch of your own, once GIT_USER_INITIALS names it",
     # D2: on either decline; <path> is artifacts() of the declared paths git status still lists.
@@ -326,7 +339,7 @@ T = {
     # those the snapshot holds at false (a filtered file no read could tell); <branch> the stayed branch, or HEAD's in
     # the here form.
     "app.start-dirty-kept": "; <path>[, …] stayed out, as they stand in your working tree: uncommitted when this run started, they are left for a later commit on <branch>",
-    "app.held.stuck": "; <path>[, …] could not go with them: <reason clause>; they stay in your working tree, and no landing takes them; dropping the hold — as a later run on <default> or in session-branch mode does, or as you can — leaves them ordinary uncommitted files, which a later commit takes: see their change with 'git -C \"<SPECS_PATH>\" show <sha7>', put it on <default> yourself if you want it there, then run 'python3 \"<specs-git.py's path>\" --specs \"<SPECS_PATH>\" land --default-ref <default-ref> --drop-held <sha7>'",
+    "app.held.stuck": "; <path>[, …] could not go with them: <reason clause>; they stay in your working tree, and no landing takes them; dropping the hold — as a later run on <default> or in session-branch mode does, or as you can — leaves them ordinary uncommitted files, which a later commit takes: see their change with the first command beneath, run on its own, put it on <default> yourself if you want it there, then run the second command beneath, which drops the hold\ngit -C \"<SPECS_PATH>\" show <sha7>\npython3 \"<specs-git.py's path>\" --specs \"<SPECS_PATH>\" land --default-ref <default-ref> --drop-held <sha7>",
 
     # §6's reason clauses, by refused.reason, and §4 step 6's own three.
     "reason.conflict": "both sides changed <path>, or the folder holding it, and the run cannot settle it",
@@ -344,7 +357,7 @@ T = {
     "reason.cannot-move": "git could not move the checkout onto the replay (a folder it cannot write, say), and nothing moved",
     "reason.checkout-moved": "the checkout switched to or from <branch> while the run was moving it — another session's preflight or handoff, say — so <branch> was not moved; the next run that commits session files on <branch> settles the push itself",
     "reason.not-run": "session-branch.py could not run (<the first line of its stderr>)",
-    "reason.timed-out": "session-branch.py did not finish within 420 s, so <branch> may already stand on the replay (git -C \"<SPECS_PATH>\" log -1 <branch> shows it); the next run whose preflight gets past its guards retries the push where it stands on <branch> or <branch> is a plugin branch",
+    "reason.timed-out": "session-branch.py did not finish within 420 s, so <branch> may already stand on the replay, which the command beneath shows; the next run whose preflight gets past its guards retries the push where it stands on <branch> or <branch> is a plugin branch\ngit -C \"<SPECS_PATH>\" log -1 <branch>",
     "reason.session-mode": "session-branch mode is on, which replays nothing",
 
     # §6's landing reason clauses, by the landing's refused reason (LAND_REASONS, specs-git.py; locked reuses
@@ -373,14 +386,14 @@ T = {
     # journal's, which is HEAD's.
     "reason.land.unfinished": "<branch> moved on without the commit this run was making on it when it was cut off, so that commit was dropped unfinished",
 
-    # The push-rejected remedies, each replacing remedy.rejected in row.rejected (and its Specs preflight: form):
-    # not-standing on a branch the run is not standing on, checked-out for that reason, its <path> the worktree's as
+    # The push-rejected remedies, <the remedy> of row.rejected (and of its Specs preflight: form): rejected; not-standing on a branch the run is not standing on, checked-out for that reason, its <path> the worktree's as
     # shell_path writes it, session-wrap around whichever applies in session-branch mode. checkout-moved names none:
     # the line ends at its reason clause.
-    "remedy.rejected": "run git -C \"<SPECS_PATH>\" pull --rebase --no-autostash origin refs/heads/<branch>, then git -C \"<SPECS_PATH>\" push origin refs/heads/<branch>",
-    "remedy.not-standing": "run git -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <branch>, git -C \"<SPECS_PATH>\" pull --rebase --no-autostash origin refs/heads/<branch> and git -C \"<SPECS_PATH>\" push origin refs/heads/<branch>, then switch back to <the branch the run stands on>",
-    "remedy.checked-out": "run git -C <path> pull --rebase --no-autostash origin refs/heads/<branch>, then git -C <path> push origin refs/heads/<branch>",
-    "remedy.session-wrap": "run python3 \"<the script's path>\" --specs \"<SPECS_PATH>\" lift --branch session/<identity>, then <the remedy as it reads without this wrapping, from its first git on>, then python3 \"<the script's path>\" --specs \"<SPECS_PATH>\" put-back --branch session/<identity> --default-ref origin/<default>",
+    "remedy.rejected": "run the two commands beneath, one after the other\ngit -C \"<SPECS_PATH>\" pull --rebase --no-autostash origin refs/heads/<branch>\ngit -C \"<SPECS_PATH>\" push origin refs/heads/<branch>",
+    "remedy.refused": "to land the commits on local <branch>, run the first command beneath, one line, then open a pull request from session-files-<YYYY-MM-DD>: the line puts the commits on that branch and pushes it, and moves local <branch> back to origin's only after that, and only where that branch holds every commit <branch> has by then; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear the way and run what follows the push on its own; where that stops without a word, <branch> has a commit since that session-files-<YYYY-MM-DD> lacks, and the next line a run prints here names a branch for it; once origin takes pushes to <branch> again, and not before, run the second command beneath, which removes the record of its refusal\ngit -C \"<SPECS_PATH>\" branch --no-track session-files-<YYYY-MM-DD> refs/heads/<branch> && git -C \"<SPECS_PATH>\" push -u origin session-files-<YYYY-MM-DD> && git -C \"<SPECS_PATH>\" merge-base --is-ancestor refs/heads/<branch> refs/heads/session-files-<YYYY-MM-DD> && git -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <branch> && git -C \"<SPECS_PATH>\" reset --keep origin/<branch>\n<the record's removal>",
+    "remedy.not-standing": "run the three commands beneath, one after the other, then switch back to <the branch the run stands on>\ngit -C \"<SPECS_PATH>\" switch --no-overwrite-ignore <branch>\ngit -C \"<SPECS_PATH>\" pull --rebase --no-autostash origin refs/heads/<branch>\ngit -C \"<SPECS_PATH>\" push origin refs/heads/<branch>",
+    "remedy.checked-out": "run the two commands beneath, one after the other\ngit -C <path> pull --rebase --no-autostash origin refs/heads/<branch>\ngit -C <path> push origin refs/heads/<branch>",
+    "remedy.session-wrap": "lift the session files out of git's way with the first command beneath, then <the remedy>, then put them back with the second command beneath\npython3 \"<the script's path>\" --specs \"<SPECS_PATH>\" lift --branch session/<identity>\npython3 \"<the script's path>\" --specs \"<SPECS_PATH>\" put-back --branch session/<identity> --default-ref origin/<default>",
 
     # The preflight's own lines (§1 rule 5, §3.1, §3.4, §3.5, §4 step 6, §8).
     "pre.nonrepo": "Specs preflight: SPECS_PATH is <value>, which <is not a directory | is not in a git repository> — nothing this run writes there is committed or handed off; set SPECS_PATH to your specs repository's top level, where it is set, and re-run.",
@@ -388,20 +401,19 @@ T = {
     # <git's first error line> reads text.pull-capped where the cap ended the pull.
     "pre.default-refused": "Specs preflight: origin's default branch <has a name holding a character outside letters, digits and . _ / @ + -, or starting with one other than a letter, a digit or _, which this plugin never writes into a command | is one a handoff made, on which no document has landed>; <default> stands in for it",
     # §3.2's, where origin named another branch in place of origin/HEAD's <old>, and where no default branch is known.
-    "pre.default-renamed": "Specs preflight: origin has no <old> any more and names <default> as its default branch, so this run works from <default>; to record that in this clone, run git -C '<SPECS_PATH>' remote set-head origin <default>",
-    "pre.default-unknown": "Specs preflight: no default branch is known here — this clone holds no main or master, and origin, asked for its own, <gave no answer | names none | names one that is never taken for it> — and <branch>, where this checkout stands, is not taken for it: until one is known, no document passes its gate, and nothing is switched, pulled, committed or handed off here. To record it, run git -C '<SPECS_PATH>' fetch origin '+refs/heads/*:refs/remotes/origin/*' && git -C '<SPECS_PATH>' remote set-head origin --auto, or, where origin names none, end that with the branch's own name in place of --auto; where origin does not have that branch yet, put it there first with git -C '<SPECS_PATH>' push -u origin main, its own name in place of main, and where this repository has none either, make it before that with git -C '<SPECS_PATH>' branch main, which makes it where this checkout stands; a branch a handoff made, and one whose name holds a character outside letters, digits and . _ / @ + -, is never taken for it, so where origin names such a one, give it another default branch",
-    "pre.default-unknown.local": "Specs preflight: no default branch is known here — this repository has no origin and holds no main or master — and <branch>, where this checkout stands, is not taken for it, since a handoff made it: until one is known, no document passes its gate, and nothing is switched, pulled, committed or handed off here. <Switch to your default branch, then run again | No other branch here can be it, so it was never made: to make main from <branch>, run git -C '<SPECS_PATH>' branch main <branch>, after which what <branch> holds counts as approved, then run again>",
+    "pre.default-renamed": "Specs preflight: origin has no <old> any more and names <default> as its default branch, so this run works from <default>; to record that in this clone, run the command beneath\ngit -C '<SPECS_PATH>' remote set-head origin <default>",
+    "pre.default-unknown": "Specs preflight: no default branch is known here — this clone holds no main or master, and origin, asked for its own, <gave no answer | names none | names one that is never taken for it> — and <branch>, where this checkout stands, is not taken for it: until one is known, no document passes its gate, and nothing is switched, pulled, committed or handed off here. To record it, run the first command beneath on its own; where origin names none, end that command with the branch's own name in place of --auto; the others are for two cases alone: where origin does not have that branch yet, put it there first with the second command beneath, its own name in place of main; where this repository has none either, make it before that with the third command beneath, which makes it where this checkout stands; a branch a handoff made, and one whose name holds a character outside letters, digits and . _ / @ + -, is never taken for it, so where origin names such a one, give it another default branch\ngit -C '<SPECS_PATH>' fetch origin '+refs/heads/*:refs/remotes/origin/*' && git -C '<SPECS_PATH>' remote set-head origin --auto\ngit -C '<SPECS_PATH>' push -u origin main\ngit -C '<SPECS_PATH>' branch main",
+    "pre.default-unknown.local": "Specs preflight: no default branch is known here — this repository has no origin and holds no main or master — and <branch>, where this checkout stands, is not taken for it, since a handoff made it: until one is known, no document passes its gate, and nothing is switched, pulled, committed or handed off here. <Switch to your default branch, then run again | No other branch here can be it, so it was never made: make main from <branch> with the command beneath, after which what <branch> holds counts as approved, then run again>\ngit -C '<SPECS_PATH>' branch main <branch>",
     # §3.2's host-key line, once in the run: <host> and <port> as keyscan_target gives them, [-p <port> ] dropped where
-    # <port> is None, and <known-hosts name> the name known_hosts holds the key under (_host_key_line); each command
-    # in single quotes, so a full stop after it is never copied with it; the unnamed form where it gives no host.
-    "pre.host-key": "Specs preflight: the fetch from origin failed host-key verification — ssh could not match <host>'s key to one this machine's known_hosts holds, so nothing can be fetched from origin or pushed to it here until it can, and this run tests merges against the ref it last fetched. To add the key, run 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && ssh-keyscan [-p <port> ]<host> > ~/.ssh/<host>.keyscan && ssh-keygen -lf ~/.ssh/<host>.keyscan', and check that each fingerprint it prints is one published for <host> before you trust it, since a key that changed can mean the connection is being intercepted; then, where known_hosts holds a key for <host> that changed, run 'ssh-keygen -R <known-hosts name>', and run 'cat ~/.ssh/<host>.keyscan >> ~/.ssh/known_hosts'. Where ssh reads this host's keys from elsewhere — a HostKeyAlias or UserKnownHostsFile in its configuration, or an ssh command git runs from core.sshCommand or GIT_SSH_COMMAND — add the key where that setup reads it instead.",
+    # <port> is None, and <known-hosts name> the name known_hosts holds the key under (_host_key_line); the unnamed form where it gives no host.
+    "pre.host-key": "Specs preflight: the fetch from origin failed host-key verification — ssh could not match <host>'s key to one this machine's known_hosts holds, so nothing can be fetched from origin or pushed to it here until it can, and this run tests merges against the ref it last fetched. To add the key, run the first command beneath on its own, and go no further before you have checked that each fingerprint it prints is one published for <host>, since a key that changed can mean the connection is being intercepted; then, where known_hosts holds a key for <host> that changed, remove that one with the second command beneath, and add the new one with the third command beneath. Where ssh reads this host's keys from elsewhere — a HostKeyAlias or UserKnownHostsFile in its configuration, or an ssh command git runs from core.sshCommand or GIT_SSH_COMMAND — add the key where that setup reads it instead.\nmkdir -p ~/.ssh && chmod 700 ~/.ssh && ssh-keyscan [-p <port> ]<host> > ~/.ssh/<host>.keyscan && ssh-keygen -lf ~/.ssh/<host>.keyscan\nssh-keygen -R <known-hosts name>\ncat ~/.ssh/<host>.keyscan >> ~/.ssh/known_hosts",
     "pre.host-key.unnamed": "Specs preflight: the fetch from origin failed host-key verification — ssh could not match its host's key to one this machine's known_hosts holds, so nothing can be fetched from origin or pushed to it here until it can, and this run tests merges against the ref it last fetched. That host is not named here, since origin's URL or ssh's configuration names it by no plain host name: run ssh-keyscan with that host into a file, print the fingerprint of each key it holds with ssh-keygen -lf, and check that each is one published for that host before you trust it; then, where known_hosts holds a key for it that changed, remove that key with ssh-keygen -R, and append the file to ~/.ssh/known_hosts, in a ~/.ssh of mode 700. Where ssh reads that host's keys from elsewhere — a HostKeyAlias or UserKnownHostsFile in its configuration, or an ssh command git runs from core.sshCommand or GIT_SSH_COMMAND — add the key where that setup reads it instead.",
     # §3.2's *One login question a run*, once in the run, at the end of what the call prints it happened in, or above its
     # question (asked_once).
     "origin.no-login": "Login: origin <asked for a login and got none it takes | had not let this run in when the run stopped waiting for it, as where a login window stays open>, so this run asks for none again. A stored login still works; without one this run goes on by what this clone holds, and what it cannot push stays here, as the line on it says. To be asked by no run, store a login for origin: a git credential helper where its address starts with https, a key in your ssh agent where it goes by ssh.",
     "pre.pull-failed": "Specs preflight: could not fast-forward <default> (<git's first error line>); the run goes on from it as it stands",
     # §3.4's, for row C's repair and branch-check too (submodules_line).
-    "pre.submodules": "Submodules: what stands at <path list> is not the commit this checkout names for it, since no switch, pull, merge or replay this plugin makes updates a submodule. git -C \"<SPECS_PATH>\" submodule update --init --recursive --checkout -- <path list> does; it writes over a file an ignore rule hides in one, without a word, and moves one off a commit no branch there holds, so save such a file or commit first.",
+    "pre.submodules": "Submodules: what stands at <path list> is not the commit this checkout names for it, since no switch, pull, merge or replay this plugin makes updates a submodule. The command beneath does; it writes over a file an ignore rule hides in one, without a word, and moves one off a commit no branch there holds, so save such a file or commit first.\ngit -C \"<SPECS_PATH>\" submodule update --init --recursive --checkout -- <path list>",
     # After it, or alone: a submodule the new commit does not hold, whose folder git leaves (submodules_named_after).
     "pre.submodules.gone": "Submodules: a submodule still stands at <path list>, where this checkout holds none any more, since no switch, pull, merge or replay this plugin makes removes one. git status lists its folder as untracked: move it away, or remove it once nothing in it is wanted.",
     "pre.leave-failed": "Specs preflight: could not switch from merged <branch> to <default> (<git's first error line>)",
@@ -410,20 +422,17 @@ T = {
     "pre.merged-unknown": "Specs preflight: could not tell whether <branch> is merged (<the first line of its stderr>), so it reads unmerged",
     "pre.status-failed": "Specs preflight: could not list the uncommitted paths (<the first line of its stderr>), so nothing is staged",
     "pre.scope-failed": "Specs preflight: could not measure what a push of <branch> would publish (<the first line of its stderr>), so <branch> is not pushed",
-    "pre.merged-flush": "Specs preflight: <branch> is merged, and this flush committed <sha7> on it, which no run pushes; to land it, standing on <default>, run git -C \"<SPECS_PATH>\" cherry-pick <sha7>",
-    "pre.refused": "Specs preflight: <branch> not pushed — origin refused it (<the reason in parentheses>), and this is recorded so no later run pushes it; <the remedy §6's push-refused line gives>",
-    # Replaces pre.refused from ", and this is recorded" on.
-    "pre.refused.unrecorded": ", and this could not be recorded (<error>), so a later run pushes it again",
+    "pre.merged-flush": "Specs preflight: <branch> is merged, and this flush committed <sha7> on it, which no run pushes; to land it, standing on <default>, run the command beneath\ngit -C \"<SPECS_PATH>\" cherry-pick <sha7>",
+    "pre.refused": "Specs preflight: <branch> not pushed — origin refused it (<the reason in parentheses>), and this <is recorded so no later run pushes it; <the remedy> | could not be recorded (<error>), so a later run pushes it again>",
     "pre.created.empty": "Specs preflight: created local session/<identity> at <base short sha>; no session file to commit yet",
     "pre.created.committed": "Specs preflight: created local session/<identity> at <base short sha>, and committed <sha7> on it",
     "pre.deleted": "Specs preflight: deleted merged <branch>",
     "pre.delete-failed": "Specs preflight: could not delete merged <branch> (<git's first error line>)",
-    "pre.advisory-D": "Specs preflight: <branch> is merged into <default>, which git branch -d cannot see from here — delete it with test \"$(git -C \"<SPECS_PATH>\" rev-parse refs/heads/<branch>)\" = <tip> && git -C \"<SPECS_PATH>\" branch -D <branch>, which deletes nothing once <branch> has moved",
+    "pre.advisory-D": "Specs preflight: <branch> is merged into <default>, which git branch -d cannot see from here — delete it with the first command beneath, which deletes nothing once <branch> has moved[, then remove the record of origin's refusal of its pushes with the second command beneath]\ntest \"$(git -C \"<SPECS_PATH>\" rev-parse refs/heads/<branch>)\" = <tip> && git -C \"<SPECS_PATH>\" branch -D <branch>\nrm -f \"<record>\"",
     # Follows pre.advisory-D or pre.b2-squash where the branch's push-refusal record stands.
-    "pre.advisory-D.rm": "rm -f \"<record>\"",
     "pre.pushed-left": "Specs preflight: pushed <N> session-file commit(s) left on <branch>",
-    "pre.b2-config": "Specs preflight: <branch> left configuration this container cannot remove — run git -C \"<SPECS_PATH>\" config --remove-section branch.<branch> where .git/config is writable",
-    "pre.b2-squash": "Specs preflight: <branch> is merged into <default> by a rebase or a squash, which git branch -d cannot see — delete it with test \"$(git -C \"<SPECS_PATH>\" rev-parse refs/heads/<branch>)\" = <tip> && git -C \"<SPECS_PATH>\" branch -D <branch>, which deletes nothing once <branch> has moved",
+    "pre.b2-config": "Specs preflight: <branch> left configuration this container cannot remove — run the command beneath where .git/config is writable\ngit -C \"<SPECS_PATH>\" config --remove-section branch.<branch>",
+    "pre.b2-squash": "Specs preflight: <branch> is merged into <default> by a rebase or a squash, which git branch -d cannot see — delete it with the first command beneath, which deletes nothing once <branch> has moved[, then remove the record of origin's refusal of its pushes with the second command beneath]\ntest \"$(git -C \"<SPECS_PATH>\" rev-parse refs/heads/<branch>)\" = <tip> && git -C \"<SPECS_PATH>\" branch -D <branch>\nrm -f \"<record>\"",
     "pre.b4": "Specs preflight: left <branch> for <default>, since no key of this run names it — the branch and its pull request are as they were",
     # Appended to pre.b4 where the branch holds commits a push would publish.
     "pre.b4.count": "; <N> commit(s) on it are not on origin, and a later run's preflight pushes them where §4 step 5 lets it",
@@ -435,7 +444,7 @@ T = {
     # §3.2's held stage, each held entry by what came of it; <branch> HEAD's.
     "pre.held.landed": "Specs preflight: committed <sha7> (<N> files) on <default>: the session files an earlier run held for it, now committed without leaving <branch> and taken out of your working tree there",
     "pre.held.failed": "Specs preflight: could not commit the session files an earlier run held for <default> (<reason clause>); they stay in your working tree, <and the next run tries again | and the next run, in session-branch mode, drops this hold and commits them as that mode commits session files, or says why it cannot>",
-    "pre.held.stuck": "Specs preflight: the session files an earlier run held for <default> cannot be committed there: <reason clause>; they stay in your working tree, and no landing takes them; dropping the hold — as a later run on <default> or in session-branch mode does, or as you can — leaves them ordinary uncommitted files, which a later commit takes: see their change with 'git -C \"<SPECS_PATH>\" show <sha7>', put it on <default> yourself if you want it there, then run 'python3 \"<specs-git.py's path>\" --specs \"<SPECS_PATH>\" land --default-ref <default-ref> --drop-held <sha7>'",
+    "pre.held.stuck": "Specs preflight: the session files an earlier run held for <default> cannot be committed there: <reason clause>; they stay in your working tree, and no landing takes them; dropping the hold — as a later run on <default> or in session-branch mode does, or as you can — leaves them ordinary uncommitted files, which a later commit takes: see their change with the first command beneath, run on its own, put it on <default> yourself if you want it there, then run the second command beneath, which drops the hold\ngit -C \"<SPECS_PATH>\" show <sha7>\npython3 \"<specs-git.py's path>\" --specs \"<SPECS_PATH>\" land --default-ref <default-ref> --drop-held <sha7>",
     # §3.2's held stage, for each here-form journal it finishes with its commit on HEAD's branch, <branch> HEAD's.
     "pre.here.finished": "Specs preflight: finished the commit an earlier run was making on <branch> when it was cut off: <sha7> (<N> files), that run's own session files, committed apart from another run's",
     # §3.4's flush, of a held file changed since it was held.
@@ -444,7 +453,7 @@ T = {
     # The re-run's switch back left undone where status could not run earlier in the run (specs-repo-git §3.5).
     "pre.rerun-stay": "Specs preflight: staying on <current> — the uncommitted paths could not be listed, so no branch is switched (it would have switched back to <branch>, as a key of this run names it)",
     # §8.1's, once in a run, by its start, or by the end of a run that ran no preflight.
-    "session.waiting": "Session branch: your initials name session/<initials>, and this run still goes on with session/<identity>, the one used so far, so that none of its files is left behind; the first run that finds them all on <default> takes the new name[, and until then the files <that branch> holds are not in this checkout]. To get there, <merge session/<identity>'s pull request, or open one with gh pr create --head session/<identity> --base <default> | merge session/<identity> into <default>, once its files are lifted out of this checkout, since git refuses to write over them>",
+    "session.waiting": "Session branch: your initials name session/<initials>, and this run still goes on with session/<identity>, the one used so far, so that none of its files is left behind; the first run that finds them all on <default> takes the new name[, and until then the files <that branch> holds are not in this checkout]. To get there, <merge session/<identity>'s pull request, or open one with the command beneath | merge session/<identity> into <default>, once its files are lifted out of this checkout, since git refuses to write over them>\ngh pr create --head session/<identity> --base <default>",
     "pre.session-not-run": "Specs preflight: session-branch.py could not run (<the first line of its stderr>)",
     "pre.stopped": "Specs preflight: stopped early (<the error>) — what it did is above, and the next run's preflight goes on from where this one stands",
     # §8: commit-artifacts' report of a lift or put-back around step 2, or a step 4 commit after a lift's commit made the
@@ -494,6 +503,33 @@ T = {
     "root.left-behind.nested": "<value>/specifications/ (<folder>, …), which belongs in <the value the walk found>/specifications/ | the specs repository's specifications/, and which the first run after SPECS_PATH is fixed searches for keys and commits bookkeeping from, in the wrong place, unless it is moved first",
     "root.left-behind.dir": "<value>/<bookkeeping directory>/, which belongs at <the value the walk found>/<bookkeeping directory>/ | the same path at the specs repository's top level[, which the first run after SPECS_PATH is fixed commits there in the wrong place unless it is moved first]",
     "root.left-behind.close": ". Move them yourself, commit the move, then re-run — the plugin moves nothing.",
+
+    # addressing's lines that address.py prints: §3.1's ADDRESS_FOLDER_NAME, its <where> addr.at's or addr.below's text or the
+    # bare subject; §3.3's ADDRESS_AMBIGUOUS; §1's and §4's stops; the notes on a reading and on an old layout; §2's position.
+    "addr.at": "<subject> — entry <n> of the checkout's listing of <P>'s folders, at depth <d> below SPECS_PATH (<SPECS_PATH>) —",
+    "addr.below": "<subject> — a folder below <P> —",
+    "addr.name": "ADDRESS_FOLDER_NAME: <where> is named outside workflows-core:addressing §2's class of a folder's name (letters, digits and combining marks of any script and . _ @ + -, first a letter, a digit or _, no ..), so this run reads nothing under it and stops. Rename that folder into the class, or move it out of <P>, then re-run.",
+    "addr.unreadable": "ADDRESS_FOLDER_NAME: <where> could not be read, so this run cannot tell what it holds and stops before reading anything under it. Make it readable[, or move it out of <P>], then re-run.",
+    "addr.control": "ADDRESS_FOLDER_NAME: <subject> — its path holds a line feed, another control character or a bidirectional control, or is not UTF-8, so this run prints none of it and stops before reading anything under it. Rename each directory on that path whose name holds such a character or is not UTF-8 — setting SPECS_PATH anew where one is in it — then re-run.",
+    "addr.link": "ADDRESS_FOLDER_NAME: <subject> is reached through a symbolic link: <link>, below SPECS_PATH (<SPECS_PATH>), is one. Git keeps a link and never what it points to, and one somebody committed can point anywhere on this machine, so this run reads and writes nothing through it. Put the file or the folder itself in its place, then re-run — or, where the link is your own, <remedy>.",
+    "addr.link.path": "give this run the path of the folder it points to",
+    "addr.link.search": "give this run the path of the folder it points to, or, where it is not that key's folder any more, give the link another name",
+    "addr.link.root": "set SPECS_PATH to the folder that holds the specifications/ it points to — or, where that folder has another name, rename it to specifications first",
+    "addr.ambiguous": "ADDRESS_AMBIGUOUS: <folder list> each assert the key <KEY>, and a key is one folder's, so this run stops rather than pick one. Correct the key: of the one that is not <KEY>'s — or give this run the path of the one you mean in the key's place, <address list> — then re-run.",
+    "addr.ambiguous.name": "ADDRESS_AMBIGUOUS: <folder list> each bear the name <TOKEN>, so this run stops rather than pick one. Rename one of them — or give this run the path of the one you mean in the name's place, <address list> — then re-run.",
+    "addr.bare": "ADDRESS_AMBIGUOUS: <folder list> <holds | each hold> no document that asserts a key, and <its name reads | their names read> as <KEY>'s and as a longer key's, so this run stops rather than take one for <KEY>'s. In the frontmatter of the document such a folder is read by — prd.md, epic.md, a slice's brd-link.md or a root's brd/brd-inventory.md, or idea.md where it holds no prd.md — write key: <KEY> and the folder's kind, kind: prd, kind: epic or kind: brd, where the folder is <KEY>'s, and its own key and kind where it is not, a folder named by that key alone taking a slug too; then re-run.",
+    "addr.disagrees": "ADDRESS_KEY_DISAGREES: <path> asserts the key <KEY>, and its name does not begin with it, so this run cannot tell which of the two is right and stops. Correct the key: in the folder's document, or rename the folder, then re-run.",
+    "addr.kind": "ADDRESS_KIND: <path> asserts kind: <kind>, and this run takes a folder of kind: <KIND>, so it stops.",
+    "addr.gone": "ADDRESS_FOLDER_GONE: '<TOKEN>' named a folder when this run read it, on <the branch <branch> | a detached HEAD>, and <this checkout now stands on the branch <branch> | HEAD, detached now>, where that folder is not. Nothing was created. Merge the branch it was read on, then re-run; do not create the folder a second time.",
+    "addr.prefix": "'<TOKEN>' names a <prefix>- folder, and this command creates a <its kind>- folder — re-run it with the bare key <key>.",
+    "addr.read.name": "Read '<TOKEN>' as the key <key> — the name of its folder, <path below specifications/>.",
+    "addr.read.prefix": "Read '<TOKEN>' as the key <key> — <prefix>- is a folder kind prefix, not part of a key.",
+    "addr.legacy": "<folder> bears no kind prefix: the layout from before the prefixes, deprecated and still read.",
+    "addr.no-directory": "SPECS_PATH is <value>, which is no directory, so no folder can be looked up in it.",
+    "addr.position": "entry <n> of the <checkout's | default branch's> listing of <P>'s <folders | files>",
+    "addr.remedy": "rename it into workflows-core:addressing §2's class — letters, digits and combining marks of any script and . _ @ + -, first a letter, a digit or _, no .. — or move it out of <P>",
+    "addr.unlisted": "<P>, in this checkout, could not be listed, so which <kind> it holds is not known: it is never read as holding none.",
+    "addr.unlisted.ref": "<P>, on <ref>, could not be listed, so which <kind> it holds there is not known: it is never read as holding none.",
 
     # session-hygiene §7's notice, which end's environment comparison prints (D4).
     "env.changed": "Environment changed: started in <the values the line recorded>, now <the values printed now> — nothing more is committed, handed off or recorded here, and what this run already wrote stays where it is. Re-run in the container the run started in.",
@@ -580,7 +616,7 @@ PH_T = {
     # §3.3 row A's untracked-copy line, in B78's two forms: the first alternative where §2.2's *An untracked copy that
     # holds the default branch's bytes* finds the copy holding <default-ref>'s bytes, the second where git's filters
     # alone make it identical. <path>: shown twice, then sq_path in every command.
-    "rom.untracked": "Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git can refuse a switch or a merge onto a branch that holds <path> while it stands. Before one, <remove it (git -C \"<SPECS_PATH>\" cat-file blob <blob>|cmp -s - \"<SPECS_PATH>\"/'<path>' && rm -- \"<SPECS_PATH>\"/'<path>'), which loses nothing, or commit it | commit it> (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Add <path>' -- ':(literal)<path>').",
+    "rom.untracked": "Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git can refuse a switch or a merge onto a branch that holds <path> while it stands. Before one, <remove it with the first command beneath, which loses nothing, or commit it with the second and third commands beneath | commit it with the second and third commands beneath>.\ngit -C \"<SPECS_PATH>\" cat-file blob <blob>|cmp -s - \"<SPECS_PATH>\"/'<path>' && rm -- \"<SPECS_PATH>\"/'<path>'\ngit -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>'\ngit -C \"<SPECS_PATH>\" commit -m 'Add <path>' -- ':(literal)<path>'",
     # §3.6's degraded clause, printed where the preflight could not fetch (the record's offline) or on a read-only mount
     # with origin.
     "rom.degraded": "offline — ancestry checked against the last-fetched ref",
@@ -644,12 +680,12 @@ PH_T = {
     # open on HEAD's branch, one line per run -- <command> that run's, <keys> its key set joined by " and ".
     "rom.midrun": "<command>'s run in this session is still open on <branch>, so nothing is named here to run: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
     # §4.4's *An ignored copy before a switch, a merge or a pull* (D15, L7): the line that opens the Fix: where a
-    # command of WARNS would meet a copy of <path> an ignore rule hides, and the two commands it quotes; <rule> the
+    # command of WARNS would meet a copy of <path> an ignore rule hides, and its two commands; <rule> the
     # rule check-ignore names; in another worktree's form, '<worktree>' in place of "<SPECS_PATH>".
-    "rom.ignored": "An ignore rule (<rule>) hides the copy of <path> these commands meet: git stops at it in a switch or a fast-forward, and writes over it without a word in any other merge; commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>').",
+    "rom.ignored": "An ignore rule (<rule>) hides a copy of <path> here, in the way of the switch, pull or merge named below: git stops at it in a switch or a fast-forward, and writes over it without a word in any other merge. Commit it first, with the two commands beneath.\ngit -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>'\ngit -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>'",
     # Of any other file an ignore rule hides in a move's way, which file being for another branch to decide: no command
     # that puts what it holds into a git object, which the handoff's push would publish. One text for every place.
-    "rom.hidden": "<path> stands here, hidden by an ignore rule (<rule>), where git stops at it in a switch or a fast-forward and writes over it without a word in any other merge: commit it nowhere, since it can hold a secret, and move it out of the repository first (d=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\")",
+    "rom.hidden": "<path> stands here, hidden by an ignore rule (<rule>), where git stops at it in a switch or a fast-forward and writes over it without a word in any other merge: commit it nowhere, since it can hold a secret, and move it out of the repository first with the command beneath\nd=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\"",
     "rom.hidden.move": "d=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\"",
     "rom.ignored.add": "git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>'",
     "rom.ignored.commit": "git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>'",
@@ -681,14 +717,14 @@ PH_T = {
     "rom.stop.lift": "python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>",
     # §3.3's *Another worktree that holds <default>* (specs_git_handoff._held): the line before the switch where a
     # worktree other than this checkout holds <default>, and, where each that holds it is prunable -- git cannot find
-    # it from here -- the line that quotes the prune's dry run, then the prune; also row D's, <the branch> its
+    # it from here -- the line that names the prune's dry run, then the prune; also row D's, <the branch> its
     # <branch> (§4.4's D). <worktree> single-quoted in B78's form.
     "rom.stop.switch.held": "Another worktree, '<worktree>', has <default> checked out, and git will not switch to <default> here while it does: switch that worktree off <default> before the switch, or run <command> in that worktree instead, with SPECS_PATH set to it.",
-    "rom.stop.switch.prunable": "Another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <the branch> checked out, and git will not switch to <the branch> here until it is pruned: see first what a prune would drop (git -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose), then prune (git -C \"<SPECS_PATH>\" worktree prune), which drops every worktree git cannot find from here, so run it only where those folders are really gone.",
+    "rom.stop.switch.prunable": "Another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <the branch> checked out, and git will not switch to <the branch> here until it is pruned. See with the first command beneath, run on its own, what a prune would drop, then prune with the second command beneath: it drops every worktree git cannot find from here, so run it only where those folders are really gone.\ngit -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose\ngit -C \"<SPECS_PATH>\" worktree prune",
     "rom.stop.switch.prune-dry": "git -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose",
     "rom.stop.switch.prune": "git -C \"<SPECS_PATH>\" worktree prune",
-    # §2.2's words for an untracked copy that holds the default branch's bytes, and the rm they quote (C′).
-    "rom.stop.default-copy": "<path> is untracked here and holds <default>'s own copy byte for byte, so removing it (git -C \"<SPECS_PATH>\" cat-file blob <blob>|cmp -s - \"<SPECS_PATH>\"/'<path>' && rm -- \"<SPECS_PATH>\"/'<path>') loses nothing",
+    # §2.2's words for an untracked copy that holds the default branch's bytes, and their rm (C′).
+    "rom.stop.default-copy": "<path> is untracked here and holds <default>'s own copy byte for byte, so removing it with the command beneath loses nothing\ngit -C \"<SPECS_PATH>\" cat-file blob <blob>|cmp -s - \"<SPECS_PATH>\"/'<path>' && rm -- \"<SPECS_PATH>\"/'<path>'",
     "rom.stop.rm-copy": "git -C \"<SPECS_PATH>\" cat-file blob <blob>|cmp -s - \"<SPECS_PATH>\"/'<path>' && rm -- \"<SPECS_PATH>\"/'<path>'",
     # I
     "rom.stop.i.rescue": "git -C \"$SPECS_PATH\" switch -c rescue/<YYYY-MM-DD>",
@@ -704,14 +740,14 @@ PH_T = {
     "rom.stop.g.fetch": "git -C \"$SPECS_PATH\" fetch origin",
     "rom.stop.g.fetch-all": "git -C \"$SPECS_PATH\" fetch origin '+refs/heads/*:refs/remotes/origin/*'",
     "rom.stop.g.set-head": "git -C \"$SPECS_PATH\" remote set-head origin --auto",
-    "rom.stop.g.set-head.say": "Where the second says that it cannot determine origin's HEAD, end it with the default branch's own name in place of --auto; where origin's default branch is one a handoff made, give origin another first; where origin does not have that branch yet, put it there first with git -C \"<SPECS_PATH>\" push -u origin main, its own name in place of main, and where this repository has none either, make it before that with git -C \"<SPECS_PATH>\" branch main, which makes it where this checkout stands.",
+    "rom.stop.g.set-head.say": "Where the second command above says that it cannot determine origin's HEAD, end it with the default branch's own name in place of --auto; where origin's default branch is one a handoff made, give origin another first; the commands beneath are for two cases alone: where origin does not have that branch yet, put it there first with the first command beneath, its own name in place of main; where this repository has none either, make it before that with the second command beneath, which makes it where this checkout stands.\ngit -C \"<SPECS_PATH>\" push -u origin main\ngit -C \"<SPECS_PATH>\" branch main",
     "rom.stop.g.switch.say": "This repository has no origin to name its default branch, and <branch> was made by a handoff, so <switch it to your default branch, where it can be written. | make main from it, where it can be written, since no other branch here can be the default one; what <branch> holds then counts as approved:>",
     "rom.stop.g.make-main": "git -C \"$SPECS_PATH\" branch main <branch>",
     "rom.stop.g.push": "git -C \"$SPECS_PATH\" push -u origin refs/heads/<default>",
-    # B′: *Row B′'s remedy*'s forms, each its text after `<finding> — ` -- a line quoting the commands after it -- and
+    # B′: *Row B′'s remedy*'s forms, each its text after `<finding> — `, its commands beneath it -- the commands after them -- and
     # the lines §4.4 puts around it.
-    "rom.stop.bprime.plain": "merge <default> into <branch> ('git -C \"$SPECS_PATH\" merge --no-overwrite-ignore <default-ref>'); where git stops on a conflict in a file the plugin commits beside the documents, keep every line either side holds — a line one side changed in place, such as a ticked follow-up, in its changed form, and a heading both sides wrote, once — and either side of the legacy dev-workflows/resume.md, which only an earlier release still rewrites whole, then commit the merge, before the re-run. You push the merge — 'git -C \"$SPECS_PATH\" push origin refs/heads/<branch>', where <branch> is on origin — or the next handoff of <branch> does; this plugin pushes only commits of its own, so the session commits later runs make on <branch> stay unpushed until then.",
-    "rom.stop.bprime.lift": "lift the session files ('python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>'), since git will not merge over them, then merge <default> into <branch> ('git -C \"$SPECS_PATH\" merge --no-overwrite-ignore <default-ref>'); the re-run puts them back. You push the merge — 'git -C \"$SPECS_PATH\" push origin refs/heads/<branch>', where <branch> is on origin — or the next handoff of <branch> does; this plugin pushes only commits of its own, and session files go to <session branch>, not to <branch>.",
+    "rom.stop.bprime.plain": "merge <default> into <branch> with the first command beneath; where git stops on a conflict in a file the plugin commits beside the documents, keep every line either side holds — a line one side changed in place, such as a ticked follow-up, in its changed form, and a heading both sides wrote, once — and either side of the legacy dev-workflows/resume.md, which only an earlier release still rewrites whole, then commit the merge, before the re-run. You push the merge with the second command beneath, where <branch> is on origin, or the next handoff of <branch> does; this plugin pushes only commits of its own, so the session commits later runs make on <branch> stay unpushed until then.\ngit -C \"$SPECS_PATH\" merge --no-overwrite-ignore <default-ref>\ngit -C \"$SPECS_PATH\" push origin refs/heads/<branch>",
+    "rom.stop.bprime.lift": "lift the session files with the first command beneath, since git will not merge over them, then merge <default> into <branch> with the second command beneath; the re-run puts them back. You push the merge with the third command beneath, where <branch> is on origin, or the next handoff of <branch> does; this plugin pushes only commits of its own, and session files go to <session branch>, not to <branch>.\npython3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>\ngit -C \"$SPECS_PATH\" merge --no-overwrite-ignore <default-ref>\ngit -C \"$SPECS_PATH\" push origin refs/heads/<branch>",
     "rom.stop.bprime.misrooted": "this run carries specs_git: misrooted, so no merge is named here: set SPECS_PATH as this run's misplaced-SPECS_PATH notice says.",
     "rom.stop.merge": "git -C \"$SPECS_PATH\" merge --no-overwrite-ignore <default-ref>",
     "rom.stop.push-merge": "git -C \"$SPECS_PATH\" push origin refs/heads/<branch>",
@@ -722,12 +758,12 @@ PH_T = {
     "rom.stop.bprime.settle": "Where the merge stops on <path> itself, settle it by hand: it is a document both sides changed.",
     # §3.3's *No merge is named where the histories share no commit*: on *No fork point* in a complete clone, in place
     # of the plain, lift and read-only forms (specs_git_handoff._unrelated), the opening, then -- where the run carries
-    # session_branch -- the lift's words and a space, then the switch's words: row B′'s, quoting rom.stop.bprime.list
-    # as <the list> and rom.stop.bprime.read as <the read>, or branch-check's (bc.unrelated.switch), quoting bc.read;
+    # session_branch -- the lift's words and a space, then the switch's words: row B′'s, naming rom.stop.bprime.list
+    # as <the list> and rom.stop.bprime.read as <the read>, or branch-check's (bc.unrelated.switch), naming bc.read;
     # <the switch> rom.stop.switch or rom.stop.switch.make rendered.
     "rom.stop.bprime.unrelated": "<branch> shares no commit with <default>, so git will not merge them:",
-    "rom.stop.bprime.unrelated.lift": "lift the session files ('python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>'), since git will not switch over them, and the re-run puts them back; then",
-    "rom.stop.bprime.unrelated.switch": "switch to <default> ('<the switch>') and re-run there, carrying across by hand what <branch> holds, which these reads show without changing anything: each path where it differs from <default> (<the list>), and how <path> differs (<the read>); the re-run's handoff cuts this run's own branch from <default>, and never reuses <branch>, which shares no commit with it.",
+    "rom.stop.bprime.unrelated.lift": "lift the session files with the command beneath, since git will not switch over them, and the re-run puts them back; then\npython3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>",
+    "rom.stop.bprime.unrelated.switch": "switch to <default> with the first command beneath and re-run there, carrying across by hand what <branch> holds, which the other two commands show without changing anything: the second command beneath each path where it differs from <default>, the third command beneath how <path> differs; the re-run's handoff cuts this run's own branch from <default>, and never reuses <branch>, which shares no commit with it.\n<the switch>\n<the list>\n<the read>",
     "rom.stop.bprime.list": "git -C \"$SPECS_PATH\" diff --name-status <default-ref> refs/heads/<branch>",
     "rom.stop.bprime.read": "git -C \"$SPECS_PATH\" diff <default-ref> refs/heads/<branch> -- ':(literal)./<path>'",
     # C′: the three ways, all printed; <file> every file a command takes.
@@ -787,28 +823,28 @@ PH_T = {
     "bc.finding": "<n> path(s) under <root> changed on <default> after <branch> was cut: <path list>[ and <m> more]",
     # §6.1's *No fork point*: its finding, and the deepening a form naming a merge opens with, then "; then ".
     "bc.finding.no-base": "this clone holds no commit <branch> and <default> share, so whether <default> changed anything under <root> after <branch> was cut cannot be told",
-    "bc.deepen": "deepen this clone first ('<the deepening>'), since git refuses to merge histories that share no commit",
+    "bc.deepen": "deepen this clone first with the command beneath, since git refuses to merge histories that share no commit\n<the deepening>",
     # In a complete clone, the switch's words *Row B′'s remedy*'s forms for histories that share no commit take here,
-    # and the read they quote (<the read>): what HEAD's branch holds under <root>, <root> single-quoted.
-    "bc.unrelated.switch": "switch to <default> ('<the switch>') and re-run there, carrying across by hand what <branch> holds under <root>, which this read shows without changing anything (<the read>); the re-run's handoff cuts this run's own branch from <default>, and never reuses <branch>, which shares no commit with it.",
+    # and the read they name (<the read>): what HEAD's branch holds under <root>, <root> single-quoted.
+    "bc.unrelated.switch": "switch to <default> with the first command beneath and re-run there, carrying across by hand what <branch> holds under <root>, which the second command beneath shows without changing anything; the re-run's handoff cuts this run's own branch from <default>, and never reuses <branch>, which shares no commit with it.\n<the switch>\n<the read>",
     "bc.read": "git -C \"$SPECS_PATH\" diff <default-ref> refs/heads/<branch> -- ':(literal)./<root>/'",
     # §6.1's mid-run forms, one sentence per open run, oldest first: <command> and <keys> that run's.
     "bc.midrun.merge": "<command>'s run in this session is still open on <branch>, so no merge is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
     "bc.midrun.switch": "<command>'s run in this session is still open on <branch>, so no switch is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
     # §6.1's second bullet: its opening, then its plain, lift, misrooted and read-only forms.
     "bc.nobuild": "this run builds nothing on <branch>:",
-    "bc.nobuild.switch": "switch to <default> ('<the switch>'); the re-run's preflight brings <default> up to date, and its handoff cuts this run's own branch from it.",
-    "bc.nobuild.lift": "lift the session files ('python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>'), since git will not switch over them, then switch to <default> ('<the switch>'); the re-run puts them back.",
+    "bc.nobuild.switch": "switch to <default> with the command beneath; the re-run's preflight brings <default> up to date, and its handoff cuts this run's own branch from it.\n<the switch>",
+    "bc.nobuild.lift": "lift the session files with the first command beneath, since git will not switch over them, then switch to <default> with the second command beneath; the re-run puts them back.\npython3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>\n<the switch>",
     "bc.nobuild.misrooted": "this run carries specs_git: misrooted, so no switch is named here: set SPECS_PATH as this run's misplaced-SPECS_PATH notice says.",
     "bc.nobuild.read-only": "$SPECS_PATH is mounted read-only here, so no switch can run in it:",
-    "bc.nobuild.read-only.switch": "switch the repository it shows to <default> where it can be written ('<the switch>').",
+    "bc.nobuild.read-only.switch": "switch the repository it shows to <default> with the command beneath, where it can be written.\n<the switch>",
     # §6.1's *An ignored copy the merge or the switch would meet* (D15): one per copy, joined by "; ", then "; then "
     # before a form's words -- or, in §6.2's switch's stop (bc.switch.ignored), then "." and the re-run clause.
     # §6.1's *Another worktree that holds <default>*: before a form's words that name the switch onto <default>, after
     # the ignored copies' words, then "; then " -- bc.prunable quoting rom.stop.switch.prune-dry, then
     # rom.stop.switch.prune.
     "bc.held": "another worktree, '<worktree>', has <default> checked out, and git will not switch to <default> here while it does, so switch that worktree off <default> before the switch, or run <command> in that worktree instead, with SPECS_PATH set to it",
-    "bc.prunable": "another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <default> checked out, and git will not switch to <default> here until it is pruned, so see first what a prune would drop (git -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose), then prune (git -C \"<SPECS_PATH>\" worktree prune), which drops every worktree git cannot find from here, so run it only where those folders are really gone",
+    "bc.prunable": "another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <default> checked out, and git will not switch to <default> here until it is pruned, so see with the first command beneath, run on its own, what a prune would drop, then prune with the second command beneath, which drops every worktree git cannot find from here, so run it only where those folders are really gone\ngit -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose\ngit -C \"<SPECS_PATH>\" worktree prune",
     # §6.2's question (kind reuse), presented verbatim, its offline line above it and its Stop option's line.
     "bc.choice.switch": "Switch to <branch> and continue there (Recommended)",
     "bc.choice.stop": "Stop — merge <branch>'s pull request, opening one where it has none, or close it and delete <branch>, first",
@@ -816,7 +852,7 @@ PH_T = {
     # §6.2's lines where origin did not say what it holds: no question to print above, and a branch that did not come in.
     "bc.unasked": "Branch check: origin <could not be fetched at this run's start | did not answer, or not in full, when this run asked which branches it has>, so whether another clone has pushed <branch> cannot be seen: this run goes on by what this clone holds.",
     "bc.gone": "Branch check: origin had <branch> and has it no longer: its pull request was closed, or merged in a way this clone cannot see, so check it before you switch to it.",
-    "bc.shallow": "Branch check: this run's handoff would switch onto <branch>, but this clone is shallow and holds no commit <branch> and <default> share, so whether <branch> is still open, and what it changed, cannot be told, and you are not asked about it. To be asked where it is, deepen this clone (<the deepening>), then re-run.",
+    "bc.shallow": "Branch check: this run's handoff would switch onto <branch>, but this clone is shallow and holds no commit <branch> and <default> share, so whether <branch> is still open, and what it changed, cannot be told, and you are not asked about it. To be asked where it is, deepen this clone with the command beneath, then re-run.\n<the deepening>",
     "bc.unfetched": "Branch check: origin has a branch <branch>, which could not be fetched here, so this run goes on without the work open on it, and a push of this run's own <branch> can be refused.",
     # §6.3's *A --started that names no record* (GATE-STARTED-NONE): opening the call's print -- or §6.2's question's,
     # in the offline line's place -- where its --started names no record of <command> in this session; never where
@@ -838,24 +874,24 @@ PH_T = {
     "bc.brought": "Branch check: your <branch> here was behind origin's, so it was brought up to this clone's copy of origin's (<sha7>)",
     "bc.own.way": "it would write over <path list>",
     "bc.apart.midrun": "<branch> is checked out here, and <it and origin's <branch> each hold commits the other lacks | its fast-forward to origin's would write over <path list>>, so a push of this run's work would be refused.",
-    "bc.apart": "<switched to <branch> | <branch> is checked out here>, but origin's <branch> holds commits the one here lacks, and no fast-forward brought them in (<the reason>), so a push of this run's work would be refused.[ Lift the session files first (<the lift>), since git will not merge over them; the re-run puts them back.][ Before that merge: <the copies>.] Merge origin's in (<the merge>), settling any conflict and committing the merge.",
+    "bc.apart": "<switched to <branch> | <branch> is checked out here>, but origin's <branch> holds commits the one here lacks, and no fast-forward brought them in (<the reason>), so a push of this run's work would be refused.[ First lift the session files with the first command beneath, since git will not merge over them; the re-run puts them back.][ Before that merge: <the copies>.] Merge origin's in with the second command beneath, settling any conflict and committing the merge.\n<the lift>\n<the merge>",
     "bc.apart.each": "each holds commits the other lacks",
     "bc.apart.capped": "the merge did not finish within 60 s",
     "bc.apart.dirty": "commit or remove what stands uncommitted at <path list>",
     "bc.apart.cause": "put right what stopped git here",
     "bc.parted": "Branch check: <your <branch> here and this clone's copy of origin's each hold commits the other lacks | your <branch> here is behind this clone's copy of origin's, and no fast-forward brought it up (<the reason>)>, and origin did not answer, so this run goes on from yours: merge origin's in before its handoff, whose push is refused otherwise",
-    "bc.apart.unread": "look for a file an ignore rule hides, which it would write over without a word and which could not be read here (git -C \"$SPECS_PATH\" status --short --ignored)",
+    "bc.apart.unread": "look with the command beneath, run on its own, for a file an ignore rule hides, which the merge would write over without a word: whether one stands in its way could not be read here\ngit -C \"$SPECS_PATH\" status --short --ignored",
     "bc.unread": "<switched to <branch> | brought <branch> up to origin's>, but git could not read what <default> changed under <root> after <branch> was cut (<git's first line>), so whether <branch> is behind <default> there is not known.",
     # §4.3's consent step (handoff prepare, specs_git_handoff.handoff_prepare): the flag line, above the array in place
     # of the no-remote line, its two alternations picked together (blocked's, or misrooted's).
-    "hand.no-default": "No default branch is known in the specs repository, so the first option will be refused: nothing is committed, pushed or opened, and the deliverable stays written and uncommitted — unless, before you pick it, you have recorded one: run git -C '<SPECS_PATH>' fetch origin '+refs/heads/*:refs/remotes/origin/*' && git -C '<SPECS_PATH>' remote set-head origin --auto, or, where origin names none, end that with the branch's own name in place of --auto; where origin does not have that branch yet, put it there first with git -C '<SPECS_PATH>' push -u origin main, its own name in place of main, and where this repository has none either, make it before that with git -C '<SPECS_PATH>' branch main, which makes it where this checkout stands; a branch a handoff made, and one whose name holds a character outside letters, digits and . _ / @ + -, is never taken for it, so where origin names such a one, give it another default branch.",
-    "hand.no-default.local": "No default branch is known in the specs repository, so the first option will be refused: nothing is committed, pushed or opened, and the deliverable stays written and uncommitted — unless, before you pick it, you have <switched that repository, which has no origin to ask, to your default branch | made main from <branch> in that repository, which has no origin to ask and no other branch that can be it, with git -C '<SPECS_PATH>' branch main <branch>: what <branch> holds then counts as approved>.",
+    "hand.no-default": "No default branch is known in the specs repository, so the first option will be refused: nothing is committed, pushed or opened, and the deliverable stays written and uncommitted — unless, before you pick it, you have recorded one: run the first command beneath on its own; where origin names none, end that command with the branch's own name in place of --auto; the others are for two cases alone: where origin does not have that branch yet, put it there first with the second command beneath, its own name in place of main; where this repository has none either, make it before that with the third command beneath, which makes it where this checkout stands; a branch a handoff made, and one whose name holds a character outside letters, digits and . _ / @ + -, is never taken for it, so where origin names such a one, give it another default branch.\ngit -C '<SPECS_PATH>' fetch origin '+refs/heads/*:refs/remotes/origin/*' && git -C '<SPECS_PATH>' remote set-head origin --auto\ngit -C '<SPECS_PATH>' push -u origin main\ngit -C '<SPECS_PATH>' branch main",
+    "hand.no-default.local": "No default branch is known in the specs repository, so the first option will be refused: nothing is committed, pushed or opened, and the deliverable stays written and uncommitted — unless, before you pick it, you have <switched that repository, which has no origin to ask, to your default branch | made main from <branch> in that repository, which has no origin to ask and no other branch that can be it, with the command beneath: what <branch> holds then counts as approved>.\ngit -C '<SPECS_PATH>' branch main <branch>",
     "hand.flags": "This run carries specs_git: <blocked | misrooted> (<a detached HEAD, or a branch name it will not write into a command, in the specs repository | a misplaced SPECS_PATH>), so the first option will be refused: nothing is committed, pushed or opened, and the deliverable stays written and uncommitted whichever option you pick.",
     # §4.3's no-remote line: the notices that apply, in this order, each after the one before and a space (_hp_line).
     "hand.no-remote.none": "This specs repo has no `origin` remote: the first option will branch and commit locally, and the push and pull request cannot run.",
     "hand.no-remote.unreachable": "This specs repo's origin could not be fetched at this run's start, and did not answer now: the first option will branch and commit locally and print the push for you to run once origin can be reached, but it will not push or open a pull request — and a branch it reuses may already be merged on origin, since it tests that against origin/<default> as last fetched.",
     "hand.no-remote.fetch-failed": "This specs repo's origin answers, but could not be fetched at this run's start or now: the first option will push as ever, and a branch it reuses may already be merged on origin, since it tests that against origin/<default> as last fetched.",
-    "hand.no-remote.no-default": "This specs repo's origin holds no <default> for a pull request to go into: before you pick the first option, run git -C \"<SPECS_PATH>\" push -u origin refs/heads/<default>, since that option pushes its own branch, which can otherwise become origin's default, as GitHub makes the first branch pushed to an empty repository; where <default> is not on origin by then, the pull request is opened by hand once it is.",
+    "hand.no-remote.no-default": "This specs repo's origin holds no <default> for a pull request to go into: before you pick the first option, run the command beneath, since that option pushes its own branch, which can otherwise become origin's default, as GitHub makes the first branch pushed to an empty repository; where <default> is not on origin by then, the pull request is opened by hand once it is.\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<default>",
     "hand.no-remote.no-slug": "This specs repo's origin names no repository gh can address: the first option will branch, commit and push, then print how to open the pull request by hand.",
     "hand.no-remote.not-github": "This specs repo's origin is not on github.com: the first option will branch, commit and push, and opens the pull request only where gh is logged in to origin's host, as on GitHub Enterprise; otherwise it prints how to open it by hand.",
     # ... and the notice, the last of them, on commits of the user's own that the branch this run cuts can carry (_hp_own).
@@ -886,9 +922,11 @@ PH_T = {
     # §4.1's Switch refused row: git's refusal of rule 3's switch, or of a reused suffixed branch's, or a lift that
     # skips the move (its lift found line in place of git's); <paths> each shown and joined by ", ", hand.more after
     # the eighth, the slot's second alternative empty; each Untracked default copy clause before its closing period.
-    "hand.switch.refused": "Phase handoff: refused — git would not switch to <branch> (<git's first line>)<, naming <paths>, which this run changed and <branch> changed too | >. Nothing was committed, pushed or opened, and nothing was moved or removed: the deliverable stays written and uncommitted on <current>. <Merge <branch>'s pull request, opening one from <branch> into <default> where it has none, or close it and delete <branch> from this clone and from origin, then re-run this command | Another worktree, '<worktree>', has <branch> checked out, and git will not switch to <branch> here while it does: switch that worktree off <branch>, then re-run this command, or run this command in that worktree instead, with SPECS_PATH set to it | Another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <branch> checked out, and git will not switch to <branch> here until it is pruned: see first what a prune would drop (git -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose), then prune (git -C \"<SPECS_PATH>\" worktree prune), which drops every worktree git cannot find from here, so run it only where those folders are really gone, then re-run this command | Put right what stopped it, then re-run this command>.",
+    "hand.switch.refused": "Phase handoff: refused — git would not switch to <branch> (<git's first line>)<, naming <paths>, which this run changed and <branch> changed too | >. Nothing was committed, pushed or opened, and nothing was moved or removed: the deliverable stays written and uncommitted on <current>. <Merge <branch>'s pull request, opening one from <branch> into <default> where it has none, or close it and delete <branch> from this clone and from origin, then re-run this command | Another worktree, '<worktree>', has <branch> checked out, and git will not switch to <branch> here while it does: switch that worktree off <branch>, then re-run this command, or run this command in that worktree instead, with SPECS_PATH set to it | Another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <branch> checked out, and git will not switch to <branch> here until it is pruned: see with the first command beneath, run on its own, what a prune would drop, then prune with the second command beneath, which drops every worktree git cannot find from here, so run it only where those folders are really gone, then re-run this command | Put right what stopped it, then re-run this command>.\ngit -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose\ngit -C \"<SPECS_PATH>\" worktree prune",
     "hand.more": "…and <n> more",
     # §4.1's *Every committed path is named*: a path the commit carries that this run did not stage.
+    # Above the committed paths where the line they stand beneath names a command.
+    "hand.in-commit": "In that commit:",
     "hand.hook-path": "<path> — added by a commit hook of this repository",
     # §4.1's Stacked on another branch clause, which the outcome line appends (handoff act's clauses).
     "hand.stacked": "; cut from <HEAD's branch>, whose unmerged commits this pull request carries[: <commits>] — <it changed <path>, which this run builds on | git refused the switch to <default-ref>: <git's first line> | the test of what it changed could not run (<why>)>",
@@ -896,7 +934,7 @@ PH_T = {
     # to commit, its two alternations picked by what became of the branch the run cut and where §2.3's two tests place
     # the deliverable; Commit failed; Push failed and Push refused for access (§2.5's script form); No remote and
     # Origin unreachable -- the committed paths beneath each that committed, two spaces in; and the clauses §4.1
-    # appends, each opening "; ", before the line's closing period, in *Where the appended clauses go*'s order.
+    # appends, each opening "; ", before the period the line's sentences end in, in *Where the appended clauses go*'s order.
     "hand.gate.failed": "Phase handoff: NOT handed off — <reason>",
     # The Gate failed reason of a failure handoff act meets past its consent check and before its move (§2.2, R-AC).
     "hand.act.stopped": "handoff act stopped before its move (<the first line of its error>) — nothing was moved, committed or pushed",
@@ -904,10 +942,10 @@ PH_T = {
     "hand.stage.refused": "git would not stage the deliverable on <branch> (<git's first line>)",
     "hand.nothing": "Phase handoff: no deliverable changes to commit on <branch><, which this run cut and has removed | , which this run cut and left in place, holding no commit of its own, since git would not delete it (<git's first line>) — a later run standing on <default> deletes it | , which this run cut and stays on, since git refused the switch back (<git's first line>) | >. Nothing was pushed, and no pull request was opened; the deliverable <is already on <default> | sits on <current>, unmerged | changed on <default> after <current> was cut, and <current> has not changed it | changed on <default-ref>, which your local <default> is behind | could not be placed, since the test that places it failed (<the first line of its stderr>)>.",
     "hand.commit.failed": "Phase handoff: NOT handed off — the commit failed (<the first line of git's error or the hook's output>). The deliverable is staged on <branch>, not committed. Nothing was pushed, and no pull request was opened.",
-    "hand.push.failed": "Phase handoff: committed <sha7> on <branch> — push FAILED (<reason>). The phase is NOT handed off; <sha7> stays on local <branch>. <Origin's <branch> holds commits yours lacks, so look first for a file an ignore rule hides here, which a merge writes over without a word (git -C \"<SPECS_PATH>\" status --short --ignored), then merge origin's in (git -C \"<SPECS_PATH>\" pull --no-rebase --no-autostash origin refs/heads/<branch>), settling any conflict and committing the merge; then | Once the cause is fixed,> run git -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>, then open its pull request into <default>; a later handoff of <branch> re-publishes it too (§2.3).",
-    "hand.push.refused": "Phase handoff: committed <sha7> on <branch> — push REFUSED: this identity may not push to origin (<git's first error line>). The phase is NOT handed off; <sha7> stays on local <branch>. Once you have push access, run git -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>, then open its pull request into <default>.",
+    "hand.push.failed": "Phase handoff: committed <sha7> on <branch> — push FAILED (<reason>). The phase is NOT handed off; <sha7> stays on local <branch>. <Origin's <branch> holds commits yours lacks: look first, with the first command beneath, run on its own, for a file an ignore rule hides here, which a merge writes over without a word; merge origin's in with the second command beneath, settling any conflict and committing the merge; then push with the third command beneath | Once the cause is fixed, push with the third command beneath>, and open its pull request into <default>; a later handoff of <branch> re-publishes it too (§2.3).\ngit -C \"<SPECS_PATH>\" status --short --ignored\ngit -C \"<SPECS_PATH>\" pull --no-rebase --no-autostash origin refs/heads/<branch>\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
+    "hand.push.refused": "Phase handoff: committed <sha7> on <branch> — push REFUSED: this identity may not push to origin (<git's first error line>). The phase is NOT handed off; <sha7> stays on local <branch>. Once you have push access, run the command beneath, then open its pull request into <default>.\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
     "hand.remote.none": "Phase handoff: committed <sha7> on <branch> — this specs repo has no origin remote, so nothing was pushed and no PR was opened. The phase is NOT handed off.",
-    "hand.remote.unreachable": "Phase handoff: committed <sha7> on <branch> — origin could not be fetched at this run's start, and did not answer before this offer, so nothing was pushed and no PR was opened. The phase is NOT handed off; <sha7> stays on local <branch>. Once origin can be reached, run git -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>, then open its pull request into <default>.",
+    "hand.remote.unreachable": "Phase handoff: committed <sha7> on <branch> — origin could not be fetched at this run's start, and did not answer before this offer, so nothing was pushed and no PR was opened. The phase is NOT handed off; <sha7> stays on local <branch>. Once origin can be reached, run the command beneath, then open its pull request into <default>.\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<branch>",
     "hand.substituted": "; branch name <intended> was taken, used <actual>",
     "hand.substituted.open": "; used <actual>, this document's open branch, not <intended>",
     "hand.held": "; <this branch held commits that origin lacked, which its push carries too: <commits> | whether this branch held commits that origin lacked could not be read (<why>), and its push carries any it did>",
@@ -916,13 +954,13 @@ PH_T = {
     "hand.unaccounted": "; <path> was declared but staged by nothing — this run put nothing on <branch> for it",
     "hand.unreadable": "; a status record could not be read as a path (<record>) — nothing was staged for it",
     # handoff pr (specs_git_handoff.handoff_pr, §2.6's *Where the script runs §2.6*): §4.1's three pull-request rows,
-    # the clauses act recorded before the line's closing period and §2.6's after them; §2.6's three appends; the
+    # the clauses act recorded before the period its sentences end in and §2.6's after them; §2.6's three appends; the
     # <reason>s the call gives; the <downstream-clause>, by the class the consent step recorded (§4.1); and §4.2's
     # text, its lines in order, each printed after the PR not opened line and the paths beneath it.
     "hand.pr.opened": "Phase handoff: <branch> pushed — PR #<n> open (<url>). <downstream-clause>",
     "hand.pr.existed": "Phase handoff: <branch> pushed to existing PR #<n> (<url>). <downstream-clause>",
     "hand.pr.not-opened": "Phase handoff: <branch> pushed — PR NOT opened (<reason>). Open it manually. <downstream-clause>",
-    "hand.pr.not-opened.no-default": "Phase handoff: <branch> pushed — PR NOT opened (<reason>); origin held no <default> when this run probed it. Where it still holds none, run git -C \"<SPECS_PATH>\" push -u origin refs/heads/<default> — and, where origin made <branch> its default, as GitHub does with the first branch pushed to an empty repository, make <default> its default — then open the pull request from <branch> into <default>. <downstream-clause>",
+    "hand.pr.not-opened.no-default": "Phase handoff: <branch> pushed — PR NOT opened (<reason>); origin held no <default> when this run probed it. Where it still holds none, run the command beneath; where origin made <branch> its default, as GitHub does with the first branch pushed to an empty repository, make <default> its default. Then open the pull request from <branch> into <default>. <downstream-clause>\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<default>",
     "hand.pr.closed": "; its pull request #<n> is <merged | closed — no re-run opens another for this commit: reopen it, or open one from <branch> into <default>>",
     "hand.pr.other-head": "; pull request #<n>, opened for another commit of <branch>, is <closed | merged>",
     "hand.pr.unchecked": "; whether <branch> has a pull request could not be checked (<reason>) — where it has none, open one from <branch> into <default>",
@@ -948,7 +986,7 @@ PH_T = {
     "hand.downstream.advisory": "No command waits on this.",
     "hand.downstream.unread": "Nothing downstream reads it, so no command waits on this.",
     "hand.nogh.lead": "The branch is pushed but no pull request was opened (<reason>).",
-    "hand.nogh.no-default": "Origin held no <default> when this run probed it: where it still holds none, run git -C \"<SPECS_PATH>\" push -u origin refs/heads/<default> first.",
+    "hand.nogh.no-default": "Origin held no <default> when this run probed it: where it still holds none, run the command beneath first.\ngit -C \"<SPECS_PATH>\" push -u origin refs/heads/<default>",
     "hand.nogh.open": "Open one from <branch> into <default> in the web UI, using this title:",
     "hand.nogh.title": "  <title>",
     "hand.nogh.body": "The body is at <body-path>.",
@@ -980,10 +1018,10 @@ PH_T = {
     "loc.started-none": "locate: --started <stamp> names no record of <command> in this session, so this look on the refs read none of what that record holds: the run's specs_git: misrooted flag and its Environment: line; and its session-branch mode, read from the checkout instead.",
     "loc.head": "Not found here: <folder> is in this checkout's last commit, but its working tree no longer holds it as that commit does: it was removed or changed here, and that is not committed. Bring it back from that commit, then re-run; do not author <folder> again.",
     "loc.link": "Not read here: <link> is a symbolic link <in this checkout | on <ref>>, and git keeps a link and never what it points to, so no branch is named here to merge or to pull for <folder>. Put the file or the folder itself in the link's place, then re-run.",
-    "loc.default": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled. Bring <default> up to date (git -C \"<SPECS_PATH>\" fetch origin \"+refs/heads/<default>:refs/remotes/origin/<default>\" && git -C \"<SPECS_PATH>\" merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>, on <default>), then re-run.",
-    "loc.default.switch": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and this checkout is not on <default>. Switch to <default> and bring it up to date (<the switch>, then git -C \"<SPECS_PATH>\" fetch origin \"+refs/heads/<default>:refs/remotes/origin/<default>\" && git -C \"<SPECS_PATH>\" merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>), then re-run.",
-    "loc.default.merge": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and your <default> holds commits origin's lacks, so no fast-forward brings it in. On <default>[ (switch to it first: <the switch>)], merge origin's in (git -C \"<SPECS_PATH>\" pull --no-rebase --no-autostash origin refs/heads/<default>), settling any conflict and committing the merge, then re-run.",
-    "loc.default.here": "Not found here: <folder> is on your <default> here, which this checkout is not on. Switch to it (<the switch>), then re-run.",
+    "loc.default": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled. Bring <default> up to date, on <default>, with the command beneath, then re-run.\ngit -C \"<SPECS_PATH>\" fetch origin \"+refs/heads/<default>:refs/remotes/origin/<default>\" && git -C \"<SPECS_PATH>\" merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>",
+    "loc.default.switch": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and this checkout is not on <default>. Switch to <default> with the first command beneath, bring it up to date with the second command beneath, then re-run.\n<the switch>\ngit -C \"<SPECS_PATH>\" fetch origin \"+refs/heads/<default>:refs/remotes/origin/<default>\" && git -C \"<SPECS_PATH>\" merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>",
+    "loc.default.merge": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and your <default> holds commits origin's lacks, so no fast-forward brings it in. On <default>[, which the first command beneath switches to], merge origin's in with the second command beneath, settling any conflict and committing the merge, then re-run.\n<the switch>\ngit -C \"<SPECS_PATH>\" pull --no-rebase --no-autostash origin refs/heads/<default>",
+    "loc.default.here": "Not found here: <folder> is on your <default> here, which this checkout is not on. Switch to it with the command beneath, then re-run.\n<the switch>",
     # Where the local <default> is ahead of <default-ref> and lacks the folder: commits of its own took it out.
     "loc.default.removed": "Not found here: <folder> is on <default> at origin, but commits on your <default> here that origin's lacks removed it. Bring it back on your <default> — from <default-ref>, or by dropping those commits — and re-run from there; do not author <folder> again.",
     # The first sentence of loc.default and of loc.default.here, which stands alone before the mid-run line
@@ -997,10 +1035,10 @@ PH_T = {
     "loc.unread.found": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether <what> is there cannot be told.",
     # Where a read after the fetch that guards or chooses a loc.default form fails: the ignored-copy read's line, above
     # the form, and the line after loc.default.found where the read of how the local <default> stands fails.
-    "loc.ignored.unread": "Whether an ignore rule hides a copy the command below would overwrite could not be read here (<git's first line>); git stops at such a copy in a switch or a fast-forward, and writes over it without a word in any other merge, so look first (git -C \"<SPECS_PATH>\" status --short --ignored).",
+    "loc.ignored.unread": "Whether an ignore rule hides a copy in the way of the switch, pull or merge named below could not be read here (<git's first line>); git stops at such a copy in a switch or a fast-forward, and writes over it without a word in any other merge, so look first with the command beneath, run on its own.\ngit -C \"<SPECS_PATH>\" status --short --ignored",
     "loc.move.unread": "Which move brings it in could not be read here (<git's first line>), so none is named: bring <default> into this checkout as origin holds it, then re-run.",
     # The line above a loc.default form in session-branch mode; <the lift> rom.stop.lift rendered.
-    "loc.lift": "Lift the session files first (<the lift>), since git will not switch or pull over them; the re-run puts them back.",
+    "loc.lift": "First lift the session files with the command beneath, since git will not switch or pull over them; the re-run puts them back.\n<the lift>",
     "loc.misrooted": "This run carries specs_git: misrooted, so nothing is named here to run: do what its misrooted notice says, then re-run.",
     # In its place where the run creates what was not found, and so goes on.
     "loc.misrooted.create": "This run carries specs_git: misrooted, so origin was not asked, and a branch pushed from another clone cannot be seen.",
@@ -1009,21 +1047,21 @@ PH_T = {
     "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Merge it, then re-run; do not author <folder> again.",
     # After either line of a branch, where a second branch that ranks with it holds the file too (_loc_rank).
     "loc.branch.also": "<branch> holds <folder> too: which of the two to merge first is yours to say.",
-    "loc.branch.mount": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Merge it, then bring <default> up to date in the repository this mount shows, since a run on the mount fetches nothing (<the switch>, then git -C \"<SPECS_PATH>\" fetch origin \"+refs/heads/<default>:refs/remotes/origin/<default>\" && git -C \"<SPECS_PATH>\" merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>), then re-run; do not author <folder> again.",
+    "loc.branch.mount": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Merge it, then bring <default> up to date in the repository this mount shows, since a run on the mount fetches nothing: switch to it there with the first command beneath, and bring it up to date with the second command beneath. Then re-run; do not author <folder> again.\n<the switch>\ngit -C \"<SPECS_PATH>\" fetch origin \"+refs/heads/<default>:refs/remotes/origin/<default>\" && git -C \"<SPECS_PATH>\" merge --ff-only --no-overwrite-ignore refs/remotes/origin/<default>",
     # Where origin was asked and no longer has the branch: <the push> and <the delete> rom.stop.e.gone.push and the
     # rom.stop.e.gone.local and .tracking rendered; .unnamed for a name outside the safe class.
-    "loc.branch.gone": "Not found here: <folder> is on <branch>, which origin had and has no longer, and which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]: this clone holds the last copy it knows of. Where <folder> is still wanted, push that branch again (<the push>), merge it, then re-run[; where the branch was deleted on purpose, delete it here too (<the delete>), then re-run].[ Your local branch of that name holds commits this clone's copy of origin's lacks, so look at what the two differ in before you push or delete either (<the look>).]",
-    "loc.branch.gone.apart": "Not found here: <folder> is on <branch>, which origin had and has no longer, and which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Your local branch of that name and this clone's copy of origin's differ, and a push of either would leave out commits or <folder> itself, so none is named here: merge the two on your local branch first, with <folder> in it, then re-run. This lists what they differ in: <the look>.",
+    "loc.branch.gone": "Not found here: <folder> is on <branch>, which origin had and has no longer, and which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]: this clone holds the last copy it knows of.[ Your local branch of that name holds commits this clone's copy of origin's lacks, so look, with the first command beneath, run on its own, at what the two differ in before you push or delete either.] Where <folder> is still wanted, push that branch again with the second command beneath, merge it, then re-run[; where the branch was deleted on purpose, delete it here too with the third command beneath, then re-run].\n<the look>\n<the push>\n<the delete>",
+    "loc.branch.gone.apart": "Not found here: <folder> is on <branch>, which origin had and has no longer, and which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]. Your local branch of that name and this clone's copy of origin's differ, and a push of either would leave out commits or <folder> itself, so none is named here: merge the two on your local branch first, with <folder> in it, then re-run. The command beneath lists what they differ in.\n<the look>",
     "loc.branch.gone.unnamed": "Not found here: <folder> is on <branch>, which origin had and has no longer, and which is not merged into <default>[ — this clone is shallow, so whether <default> has removed it since that branch was cut cannot be told]: this clone holds the last copy it knows of. This plugin writes that branch's name into no command: push it again and merge it yourself where <folder> is still wanted, delete it here where it was deleted on purpose, then re-run.",
     # <what> _loc_what's: a folder for the key, of the kind given, or the path.
     "loc.none": "Not found on <default>, on any other branch this clone holds or on any branch origin has now: <what>.",
-    "loc.none.unasked": "Not found on <default> or on any branch this clone holds: <what>. Origin was not asked, or did not answer, so a branch pushed from another clone, or a merge into origin's <default>, since this clone last fetched cannot be seen; where one may exist, fetch (git -C \"<SPECS_PATH>\" fetch --no-prune origin '+refs/heads/*:refs/remotes/origin/*') and re-run.",
+    "loc.none.unasked": "Not found on <default> or on any branch this clone holds: <what>. Origin was not asked, or did not answer, so a branch pushed from another clone, or a merge into origin's <default>, since this clone last fetched cannot be seen; where one may exist, fetch with the command beneath and re-run.\ngit -C \"<SPECS_PATH>\" fetch --no-prune origin '+refs/heads/*:refs/remotes/origin/*'",
     # addressing §3's *A scan for an open branch asks first* (specs_git_handoff.ask_origin), above what the scan finds.
     "loc.scan.unasked": "Open branches: origin <could not be fetched at this run's start | did not answer when this run asked which branches it has | was not asked, since SPECS_PATH is read-only here | was not asked, since this run carries specs_git: misrooted>, so a branch another clone has pushed since this one last fetched cannot be seen, and one deleted there since still counts: this run goes on by what this clone holds.",
     "loc.scan.unfetched": "Open branches: origin has <branch list>, which could not be fetched here, so what is open there cannot be told: this run goes on by what this clone holds.",
     "loc.none.no-origin": "Not found on <default> or on any branch this clone holds: <what>. This specs repository has no origin, so no other clone's branch can hold it.",
-    "loc.unfetched": "Not found on any branch this clone could read: origin has <n> branches it could not fetch, <branch> the first of them, so whether <what> is there cannot be told. Fetch them (git -C \"<SPECS_PATH>\" fetch --no-prune origin '+refs/heads/*:refs/remotes/origin/*'), then re-run.",
-    "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether <what> is there cannot be told. This fetches every version of specifications/ on every branch, local and origin's, and on HEAD: python3 \"<script dir>/lineage.py\" fetch --specs \"<SPECS_PATH>\" --folder specifications; then re-run.",
+    "loc.unfetched": "Not found on any branch this clone could read: origin has <n> branches it could not fetch, <branch> the first of them, so whether <what> is there cannot be told. Fetch them with the command beneath, then re-run.\ngit -C \"<SPECS_PATH>\" fetch --no-prune origin '+refs/heads/*:refs/remotes/origin/*'",
+    "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether <what> is there cannot be told. The command beneath fetches every version of specifications/ on every branch, local and origin's, and on HEAD; then re-run.\npython3 \"<script dir>/lineage.py\" fetch --specs \"<SPECS_PATH>\" --folder specifications",
 }
 
 # The rom.stop. templates whose command is a switch, a merge or a pull -- a git -C, its path quoted either way, then
@@ -1046,8 +1084,8 @@ def consent_choices(cls):
 
 
 def source_of(tid):
-    """Which reference holds template <tid>: addressing §3 for root.*, session-hygiene §7 for env.*, else SRG."""
-    if tid.startswith("root."):
+    """Which reference holds template <tid>: addressing for root.* (§3.2) and addr.*, session-hygiene §7 for env.*, else SRG."""
+    if tid.startswith(("root.", "addr.")):
         return "addressing"
     if tid.startswith("env."):
         return "hygiene"
@@ -1300,32 +1338,172 @@ def placeholder(tid, start):
     return found[0]
 
 
-def _value(span, values, used, joined, root):
-    value = values.get(span)
+# What a line after a break opens with: a program this plugin names to a person, or, in a template, one placeholder that
+# stands for whole commands. Prose that only opens with a program's name (git could not read …) is none.
+COMMAND = re.compile(r"""git -C |python3 ["'/]|rm (?:-f |-- )?["']|test "\$\(|gh pr create --|mkdir -p |"""
+                     r"""ssh-keygen -R |cat ~/|d=\$\(mktemp |\{ test |<the [a-z' ]+>\Z""")
+# How a line's sentences name the commands beneath them: "the command beneath", "the second command beneath", "the second
+# and third commands beneath", "the second to fourth commands beneath", "the two commands beneath" (all there are).
+_NTH = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth")
+_COUNT = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
+_ONE = r"(?:%s|\d+(?:st|nd|rd|th))" % "|".join(_NTH)
+NAMING = re.compile(r"\b([Tt])he (?:(%s(?:(?:, | and | to )%s)*) commands?|(%s|\d+) commands|command) beneath\b"
+                    % (_ONE, _ONE, "|".join(_COUNT)))
+# What stands for such words while a line is put together: the commands they name, by their place in a list, and the words.
+_MARK = re.compile("\0([Ttx])([0-9,]+):([^\0]*)\0")
+INDENT = " " * 10  # what a line of a notice's or a stop's part, after its first, stands behind (specs-repo-git §5)
+
+
+def parted(line):
+    """(the sentences, [each command]) of a finished line, or of a template: what stands before its first break, and each
+    line after it. (<line>, []) where a line after a break is no command, as in a notice's block."""
+    text, *rest = line.split("\n")
+    return (text, rest) if rest and all(COMMAND.match(c) for c in rest) else (line, [])
+
+
+def named(words, count):
+    """The numbers, from 1, of the commands <words> names, a match of NAMING, in a line of <count> commands."""
+    if words.group(2):
+        found = [_NTH.index(w) + 1 if w in _NTH else int(re.match(r"\d+", w).group()) for w in re.findall(_ONE, words.group(2))]
+        return list(range(found[0], found[-1] + 1)) if " to " in words.group(2) else found
+    return list(range(1, count + 1)) if words.group(3) else [1]
+
+
+def _nth(n):
+    if n <= len(_NTH):
+        return _NTH[n - 1]
+    return "%d%s" % (n, "th" if n % 100 in (11, 12, 13) else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th"))
+
+
+def _held(line, held):
+    """<line>'s sentences, the words that name its commands replaced by marks, its commands added to <held>, each a list of
+    its own. A command no words name keeps a silent mark at the end, so that none is ever left out."""
+    text, commands = parted(line)
+    if not commands:
+        return line
+    text = _marked(text, len(commands), len(held))
+    held.extend([c] for c in commands)
+    return text
+
+
+def _marked(text, count, base):
+    """<text>, its words that name one of its <count> commands replaced by marks, counted from <base>. Every such word is
+    read as the line's own, one that git or a hook wrote into a message quoted there too: what it then says stays true to
+    the commands beneath, though no longer to the message."""
+    seen = set()
+
+    def mark(m):
+        numbers = named(m, count)
+        if max(numbers) > count:
+            return m.group()
+        seen.update(numbers)
+        return "\0%s%s:%s\0" % (m.group(1), ",".join(str(base + n - 1) for n in numbers), m.group())
+
+    text = NAMING.sub(mark, text)
+    return text + "".join("\0x%d:\0" % (base + n - 1) for n in range(1, count + 1) if n not in seen)
+
+
+def _numbered(text, held):
+    """The finished line of <text>, its marks turned back into words: the commands of <held> beneath it, each on a line of
+    its own, in the order the sentences name them first, and the words counting them so."""
+    at, count = {}, 0
+    for m in _MARK.finditer(text):
+        for i in map(int, m.group(2).split(",")):
+            if i not in at:
+                at[i], count = count, count + len(held[i])
+
+    def words(m):
+        if m.group(1) == "x":
+            return ""
+        ranks = sorted({at[i] + k + 1 for i in map(int, m.group(2).split(",")) for k in range(len(held[i]))})
+        if len(ranks) == 1:
+            which = "command" if count == 1 else _nth(ranks[0]) + " command"
+        elif len(ranks) == count:
+            which = "%s commands" % (_COUNT[count - 2] if count - 2 < len(_COUNT) else count)
+        elif len(ranks) > 2 and ranks[-1] - ranks[0] == len(ranks) - 1:
+            which = "%s to %s commands" % (_nth(ranks[0]), _nth(ranks[-1]))
+        else:
+            which = "%s and %s commands" % (", ".join(map(_nth, ranks[:-1])), _nth(ranks[-1]))
+        return "%she %s beneath" % (m.group(1), which)
+
+    return "\n".join([_MARK.sub(words, text)] + [c for i in sorted(at, key=at.get) for c in held[i]])
+
+
+def joined(*pieces, sep="", stop=False):
+    """The one place that puts a finished line together (specs-repo-git §5, *A command stands on a line of its own*): the
+    sentences of <pieces> as they stand, one after the other, then each piece's commands, each on a line of its own, in the
+    order the sentences name them, which count them through. Each piece is a finished line, a clause, or the text between
+    two; an empty one is left out, and <sep> stands between the others. With <stop>, the pieces after the first go before
+    the period the first one's sentences end in, where they do."""
+    held = []
+    texts = [_held(p, held) for p in pieces if p]
+    if stop and len(texts) > 1 and texts[0].endswith("."):
+        texts = [texts[0][:-1]] + texts[1:] + ["."]
+    return _numbered(sep.join(texts), held)
+
+
+def part(label, *entries):
+    """The lines of a notice's or a stop's part (specs-repo-git §5): <label>, the first of <entries>, each a finished line
+    or a command, behind it, and what follows under it, every command on a line of its own; the label alone on its line
+    where the part opens with a command, or holds nothing."""
+    rows = [row for entry in entries if entry for row in entry.split("\n")]
+    if not rows or COMMAND.match(rows[0]):
+        return [label] + [INDENT + row for row in rows]
+    return [(label + " ").ljust(len(INDENT)) + rows[0]] + [INDENT + row for row in rows[1:]]
+
+
+class _Filling:
+    """One fill(): its <values>, the template <root>, how many values of each list were used, the commands the template
+    ends in (<own>), and <held>, the lists of commands its line can name: one for each of <own>, then those the values
+    bring along."""
+
+    def __init__(self, values, root, own):
+        self.values, self.root, self.own = values, root, own
+        self.used, self.held = {}, [None] * len(own)
+
+    def has(self, inner):
+        """Whether every placeholder of <inner>, an optional segment, and of each command its words name, has a value."""
+        named_here = [self.own[int(i)] for m in _MARK.finditer(inner) for i in m.group(2).split(",")]
+        return all(self.values.get(p) is not None for text in [inner] + named_here for p in _placeholders(text))
+
+    def command(self, i):
+        """The commands the template's <i>th, from 0, stands for: itself, filled -- a list value's item the one its place
+        in the template gives it -- or each of the list its one placeholder stands for."""
+        text = self.own[i]
+        if isinstance(self.values.get(text), (list, tuple)):
+            return [str(v) for v in self.values[text]]
+        before = "\n".join(self.root.split("\n")[:i + 1])
+        self.used = {span: before.count(span) for span, v in self.values.items() if isinstance(v, (list, tuple))}
+        return [_render(text, self)]
+
+
+def _value(span, f, joined):
+    key = _MARK.sub(lambda m: m.group(3), span)  # as the template writes it
+    value = f.values.get(key)
     if value is None:
-        raise ValueError("fill: no value for %s" % span)
+        raise ValueError("fill: no value for %s" % key)
     alternatives = _alternatives(span[1:-1])
     if len(alternatives) > 1:
         if isinstance(value, bool) or not isinstance(value, int):
-            raise ValueError("fill: %s is an alternation, whose value is the int of an alternative, not %r" % (span, value))
+            raise ValueError("fill: %s is an alternation, whose value is the int of an alternative, not %r" % (key, value))
         if not 0 <= value < len(alternatives):
-            raise ValueError("fill: %s has no alternative %d" % (span, value))
-        named = "<%s>" % alternatives[value]
-        if named in root:  # an alternative that names a placeholder of the same template is that placeholder
-            return _value(named, values, used, False, root)
-        return _render(alternatives[value], values, used, root)
+            raise ValueError("fill: %s has no alternative %d" % (key, value))
+        one = "<%s>" % alternatives[value]
+        if one in f.root:  # an alternative that names a placeholder of the same template is that placeholder
+            return _value(one, f, False)
+        return _render(alternatives[value], f)
     if isinstance(value, (list, tuple)):
         if joined:
-            return ", ".join(_shown(span, v) for v in value)
-        k = used.get(span, 0)
+            return ", ".join(_held(_shown(span, v), f.held) for v in value)
+        k = f.used.get(span, 0)
         if k >= len(value):
             raise ValueError("fill: no value for occurrence %d of %s" % (k + 1, span))
-        used[span] = k + 1
-        return _shown(span, value[k])
-    return _shown(span, value)
+        f.used[span] = k + 1
+        return _held(_shown(span, value[k]), f.held)
+    return _held(_shown(span, value), f.held)
 
 
-def _render(t, values, used, root):
+def _render(t, f):
     out, i = [], 0
     while i < len(t):
         ch = t[i]
@@ -1339,13 +1517,13 @@ def _render(t, values, used, root):
                     i += len(marker)
                     joined = True
                     break
-            out.append(_value(span, values, used, joined, root))
+            out.append(_value(span, f, joined))
         elif ch == "[" and not t.startswith("[SEC#", i):
             j = _close(t, i, "[", "]")
             inner = t[i + 1:j]
             i = j + 1
-            if all(values.get(p) is not None for p in _placeholders(inner)):
-                out.append(_render(inner, values, used, root))
+            if f.has(inner):
+                out.append(_render(inner, f))
         else:
             out.append(ch)
             i += 1
@@ -1366,7 +1544,15 @@ def fill(template_or_id, values):
     shell_paths, pathspecs). A placeholder left with no value,
     and an alternation given anything but an int naming one of its alternatives, raises ValueError naming it, so no
     placeholder reaches a user; so does a TAIL_T id whose template holds a bare N, which fill_count() renders. A
-    template holding a repeated clause ("; …") is never filled whole: left_behind() renders addressing §3's."""
+    template holding a repeated clause ("; …") is never filled whole: left_behind() renders addressing §3's.
+
+    A template that names a command holds its sentences first, then a break and the command, for each one (specs-repo-git
+    §5, *A command stands on a line of its own*), and so does the line this returns. A command goes with the words that
+    name it: where an alternative or an optional segment that holds them is left out, so is the command, whose
+    placeholders then need no value, and the words left count what is left; an optional segment that names one is kept
+    where that command's placeholders have their values too. A placeholder that stands for whole commands takes one, or a
+    list of them. A value that is a finished line, a clause with a command of its own say, gives its sentences to the
+    place and its commands to the line's."""
     t = T.get(template_or_id, TAIL_T.get(template_or_id, PH_T.get(template_or_id, template_or_id)))
     if template_or_id not in T and template_or_id in TAIL_T and _BARE_N.search(t):
         raise ValueError("fill: %s's count is a bare N; render it with fill_count" % template_or_id)
@@ -1377,7 +1563,13 @@ def fill(template_or_id, values):
         if values.get("<N>") is None:
             raise ValueError("fill: no value for <N>")
         t = t.replace("(<N> files)", count_files(values["<N>"]))
-    return _render(t, values, {}, t)
+    text, own = parted(t)
+    f = _Filling(values, t, own)
+    line = _render(_marked(text, len(own), 0), f)
+    for i in {int(i) for m in _MARK.finditer(line) for i in m.group(2).split(",")}:
+        if i < len(own):
+            f.held[i] = f.command(i)
+    return _numbered(line, f.held)
 
 
 def fill_count(tid, n):
@@ -1432,8 +1624,17 @@ def left_behind(values, folders, dirs, two_readings):
     return fill(opening, vals) + "; ".join(clauses) + T["root.left-behind.close"]
 
 
+BREAK = "⏎"  # how a reference writes the break before a command, in a table's cell say, which holds none itself
+
+
 def _collapse(text):
-    return " ".join(text.split())
+    return re.sub(" ?%s ?" % BREAK, BREAK, " ".join(text.split()))
+
+
+def _written(text):
+    """A template as its reference writes it, collapsed: each break before a command a BREAK, never a blank, so a
+    reference that lacks one does not hold the template."""
+    return _collapse(BREAK.join([parted(text)[0]] + parted(text)[1]))
 
 
 def section5_blocks(srg):
@@ -1455,7 +1656,7 @@ def section5_blocks(srg):
 
 def pins(srg, addressing, hygiene):
     """One failure per template its source does not hold: each compared whitespace-collapsed on both sides, a table
-    cell's \\| read as |, save §5's three blocks, compared line for line with specs-repo-git §5's fenced blocks."""
+    cell's \\| read as | and the break before a command written BREAK, save §5's three blocks, compared line for line with specs-repo-git §5's fenced blocks."""
     failures = []
     try:
         blocks = section5_blocks(srg)
@@ -1469,7 +1670,7 @@ def pins(srg, addressing, hygiene):
         if tid in BLOCKS:
             continue
         src = source_of(tid)
-        if _collapse(text) not in sources[src]:
+        if _written(text) not in sources[src]:
             failures.append("%s: not found in %s" % (tid, SOURCE_NAMES[src]))
     return failures
 
@@ -1507,8 +1708,8 @@ def ph_pins(ph, addressing=""):
         elif not tid.startswith(("rom.", "bc.", "loc.", "hand.")):
             failures.append("%s: no gate's prefix begins this id" % tid)
         elif tid.startswith("loc."):
-            if _collapse(text) not in loc:
+            if _written(text) not in loc:
                 failures.append("%s: not found in addressing.md" % tid)
-        elif _collapse(text) not in source:
+        elif _written(text) not in source:
             failures.append("%s: not found in phase-handoff.md" % tid)
     return failures

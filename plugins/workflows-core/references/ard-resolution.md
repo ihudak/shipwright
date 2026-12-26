@@ -11,12 +11,12 @@ convention live in ONE place.
 
 ## Resolution (most-specific first)
 
-1. Resolve the PRD folder by calling `resolve-address <PRD>` — the entry point
-   `${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §3 defines. It searches every level §3 bounds and
+1. Resolve the PRD folder by calling `resolve-address <PRD>` — `Skill(skill: "workflows-core:address", args: "")` for `resolve-address`, the entry point
+   `workflows-core:addressing` §3 defines. It searches every level §3 bounds and
    carries §5's legacy fallback, so this step states no matching rule of its own: a key-number match
    tolerating a stray `-`/`_` and a human-adjusted slug is exactly what §5 does, and a second copy of
-   it here is the drift `addressing.md` §1 warns about. `status: absent` → no ARD exists; return
-   `none`. `status: misrooted` is `addressing.md` §3's hard stop and stops the run here with
+   it here is the drift `workflows-core:addressing` §1 warns about. `status: absent`, or `needs-tree`, with no specs tree to look in → no ARD exists; return
+   `none`. `status: misrooted` is `workflows-core:addressing` §3's hard stop and stops the run here with
    its `SPECS_PATH_INSIDE_TREE` message, and `status: misnamed` its stop with the `ADDRESS_FOLDER_NAME`
    message — never `none`, which would let the caller go on without an ARD it should have enforced.
 
@@ -26,7 +26,7 @@ convention live in ONE place.
    `/implement` included, which resolves its own folder on a keyed run and still reaches an ARD
    solely by citing this file.
 2. Collect candidate ARD files **inside the folder step 1 resolved**, by filename — never a path
-   re-derived from the key (`addressing.md` §4):
+   re-derived from the key (`workflows-core:addressing` §4):
    - **Epic-level** (`epic` set): the Epic folder's `ard.md` and any `ard-<area>.md` (the area-scoped
      file when `area` is given, else every per-area ARD) **plus** the PRD folder's own `ard.md` for
      inherited invariants.
@@ -42,11 +42,11 @@ convention live in ONE place.
    Phase 0 step 4), read off a line of that listing that is, whole,
    `<folder>/` followed by one path component, or off the working tree's listing of the folder's
    files, `(builtin cd "$SPECS_PATH" >/dev/null && find './<folder>' -mindepth 1 -maxdepth 1 -type f -print0) 2>/dev/null | LC_ALL=C sort -z | tr '\n\0' '?\n'`,
-   `addressing.md` §2's listing of a folder's files, a line feed inside a name printed as `?`.
-   A name of the second kind is held to `addressing.md` §2's class of a folder's name before any
+   `workflows-core:addressing` §2's listing of a folder's files, a line feed inside a name printed as `?`.
+   A name of the second kind is held to `workflows-core:addressing` §2's class of a folder's name before any
    command is built from it, `require-on-main`'s and every read below among them: checked as text
-   for a `'`, then handed, as one single-quoted argument, to that section's `python3 -I -X utf8 -c`
-   program, in the class only where it exits 0. One outside it is no candidate and is never read,
+   for a `'`, then handed, as one single-quoted argument, to that section's program (`Skill(skill: "workflows-core:address", args: "")` for `class`),
+   in the class only where it exits 0. One outside it is no candidate and is never read,
    and the run prints, once for each, `ARD: a file of <the folder's key> named outside workflows-core:addressing §2's class is not read — entry <n> of <the default branch's | the checkout's> listing of that folder's files; rename it into that class — letters, digits and combining marks of any script and . _ @ + -, first a letter, a digit or _, no ..`,
    `<n>` its place among the lines that listing prints, counting from 1 — the checkout's where the
    working tree holds it, else the default branch's. A listing that fails — `$SPECS_PATH` no git repository, or no
@@ -70,9 +70,9 @@ convention live in ONE place.
    drain. Failing to parse it is silent in the worst way: the file still resolves `status: found`, but
    with an empty `invariants` list every consumer's ARD-conformance dimension is skipped exactly as if
    no ARD existed — a binding architecture document enforcing nothing, under a run that reports success.
-4. From the PRD-level ARD alone — the PRD folder's `ard.md`, or, where `epic` names a `PRD-` folder (a BRD-route slice, `addressing.md` §4.1), that slice's own `ard.md`, which `/create-ard <SLICE>` writes as the slice's PRD-level ARD; on an Epic-level resolution too, since an Epic's ARD carries neither (the ARD format's `components:` rule) — read the frontmatter `components:` list into `components`, and the `## Contracts` section into `contracts`: one row per line of its interface table (`| AD | Producer | Consumers | Kind | Status | Artifact |`, the `Consumers` cell split on commas, an `Artifact` of `—` read as null) and the ids of its `### Landing order` list, in order. Accept `[AD#N]` and the legacy dash form in the `AD` column exactly as step 3 does, emitting the `#` form. This step runs on `status: found` and `unmerged` alike — `/ready` reads both. An ARD with no `components:` key yields `components: []`; one with no `## Contracts` heading yields `contracts: null`.
+4. From the PRD-level ARD alone — the PRD folder's `ard.md`, or, where `epic` names a `PRD-` folder (a BRD-route slice, `workflows-core:addressing` §4.1), that slice's own `ard.md`, which `/create-ard <SLICE>` writes as the slice's PRD-level ARD; on an Epic-level resolution too, since an Epic's ARD carries neither (the ARD format's `components:` rule) — read the frontmatter `components:` list into `components`, and the `## Contracts` section into `contracts`: one row per line of its interface table (`| AD | Producer | Consumers | Kind | Status | Artifact |`, the `Consumers` cell split on commas, an `Artifact` of `—` read as null) and the ids of its `### Landing order` list, in order. Accept `[AD#N]` and the legacy dash form in the `AD` column exactly as step 3 does, emitting the `#` form. This step runs on `status: found` and `unmerged` alike — `/ready` reads both. An ARD with no `components:` key yields `components: []`; one with no `## Contracts` heading yields `contracts: null`.
 
-**A folder outside the work tree** (`folder` passed). Step 1 resolves no key, since `resolve-address` finds a folder by its key under `$SPECS_PATH` and would collect another tree's ARD, or none: the folder of the deepest key is `folder`, and, where `epic` is set, the folder `prd` names is the one directly containing `folder`, taken only where its own `key:`, read as `addressing.md` §4 reads one, is `prd` — otherwise no PRD-level file is collected. Step 2 lists those folders in the working tree alone, since no ref of that repository holds them, and puts no candidate through `require-on-main`: each file found is read as on a specs tree that is no git repository, so the status is `found` or `none`, never `unmerged`. Steps 3 and 4 run unchanged.
+**A folder outside the work tree** (`folder` passed). Step 1 resolves no key, since `resolve-address` finds a folder by its key under `$SPECS_PATH` and would collect another tree's ARD, or none: the folder of the deepest key is `folder`, and, where `epic` is set, the folder `prd` names is the one directly containing `folder`, taken only where its own `key:`, read as `workflows-core:addressing` §4 reads one, is `prd` — otherwise no PRD-level file is collected. Step 2 lists those folders in the working tree alone, since no ref of that repository holds them, and puts no candidate through `require-on-main`: each file found is read as on a specs tree that is no git repository, so the status is `found` or `none`, never `unmerged`. Steps 3 and 4 run unchanged.
 
 ## Output — the ARD context, or `none`
 

@@ -3,7 +3,9 @@
 
   waiting-versions.py look --specs <SPECS_PATH> --default-ref <ref> --command /<name> [--started <stamp>] --own <prefix>|none
                       [--writes <noun>] [--unmerged-ard ask|tell] [--doc=<path>]... [--landed=<path>]... [--base=<path>]...
-                      [--tell=<path>]... [--answered=<commit>]...
+                      [--tell=<path>]... [--work=<path>]... [--aside=<path>]... [--answered=<commit>]...
+  waiting-versions.py pending --specs <SPECS_PATH> --default-ref <ref> --command /<name> [--started <stamp>] --prefix <prefix>...
+                      --path=<path>...
   waiting-versions.py first --specs <SPECS_PATH> --default-ref <ref> --key <KEY> --path=<path> [--areas]
   waiting-versions.py --selftest [--group <name>]...
 
@@ -17,8 +19,10 @@ look. Each document is a path relative to --specs, given by how the run reads it
   --landed  as the default branch holds it, whatever the checkout holds
   --base    in the checkout, to write the next version of it, so that a note on a branch counts as a version
   --tell    for a line alone: never a question, never a stop
-A path is found in either spelling of an accented letter, one character or two, as the default branch holds it (_forms); the
-answer has it as it was given.
+  --work    in the checkout, where no gate compares it, on the branch the run goes on with; one the default branch lacks counts
+  --aside   the same, for a line alone. In both a * stands for the name of one folder
+A path is found in either spelling of an accented letter, one character or two, as the default branch holds it, save where this
+disk has two files under the two (_forms); the answer has it as it was given, and in switch_agreed as the gate gives it back.
 ard.md stands for each ARD of its folder, never the seed ard-seed.md. A document the default branch lacks is passed over,
 since the gate that reads it says so; so is one outside --specs. An ARD it lacks is not: --unmerged-ard says whether a
 finished one that waits is asked about or, as without the flag, told; an unfinished one is told. --own is the prefix of the
@@ -111,8 +115,10 @@ PREFIXES = ("idea", "prd", "ard", "spec", "epics", "design", "ready", "brd", "fr
 OWN = {"prd.md": "prd", "ard.md": "ard", "specification.md": "spec"}  # a first document's file name: the prefix its handoff uses
 WRITES = {"prd": "the PRD", "updated-prd": "the updated PRD", "ard": "the ARD", "specification": "the specification",
           "revised-specification": "the revised specification", "epics": "the Epics", "epic": "the Epic", "design": "the design",
-          "code": "the code", "conformance": "the conformance record", "package": "the package"}
-HOWS = ("tell", "landed", "doc", "base")  # how a document is read: the last one counts, where one path is given twice
+          "code": "the code", "conformance": "the conformance record", "package": "the package", "round": "the round",
+          "reconciliation": "the reconciliation", "allocation": "the allocation", "grounding": "the grounding"}
+HOWS = ("tell", "aside", "landed", "doc", "work", "base")  # how a run reads a document: of one given twice the last here counts
+STANDS, WHOLE = ("work", "aside", "base"), ("base", "whole")  # read in the checkout, whatever branch it stands on; compared with its notes
 CHOICES = ["Stop \u2014 {0} what waits first, then run this again (Recommended)", "Go on without it"]
 # State 9's two sentences: at the stop, and behind the line where a gate would first switch another branch's checkout. phase-handoff
 # section 2.2, *Where a new branch is cut*, says when the commits only this clone has go along: read both again when that changes.
@@ -123,6 +129,7 @@ GOING = "Going on switches this checkout{0} to {1}: its {2} differ{3} from {1}'s
 SWITCHED = "As you chose, this checkout now stands on {0}{1}."
 FROM_THERE = " From {0}, this command asks whether to go on without it."  # a gate stops on a first ARD that stands here
 STEPS = ("idea", "brd") + tuple(p for p in PREFIXES if p not in ("idea", "brd"))  # the prefixes in the order their documents are written
+STAMP = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
 KEY = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")  # addressing section 1
 SAFE_BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*\Z")  # specs-repo-git section 3.2's safe class
 HIDDEN = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")  # letters and marks nobody sees
@@ -206,10 +213,31 @@ def _fit(path):
     return len(path) <= PATH and all(_seen(p, "._@+-") and ".." not in p and (p[0] == "_" or p[0].isalnum()) for p in path.split("/"))
 
 
-def _forms(path):
-    """A path as it is given, then composed, then decomposed. git on a Mac composes a path it commits, while the folder on disk
-    keeps the spelling it was made with; elsewhere a tree can hold either. SETTINGS has git take each as it is spelled."""
-    return list(dict.fromkeys([path] + ([] if path.isascii() else [unicodedata.normalize(form, path) for form in ("NFC", "NFD")])))
+def _one(a, b):
+    """Whether two paths are one file on this disk: a Mac's finds a name under either spelling of its accents, another holds two."""
+    with contextlib.suppress(OSError):
+        return os.path.samestat(os.lstat(a), os.lstat(b))
+    return False
+
+
+def _forms(root, path):
+    """A path below <root> as it is given, then composed, then decomposed. git on a Mac composes a path it commits, while the folder
+    on disk keeps the spelling it was made with; elsewhere a tree can hold either. SETTINGS has git take each as it is spelled. Of what
+    stands on this disk another spelling counts only where the disk finds the very same file by it: elsewhere it is another file. Of
+    a path that is not here, the part that is, and the rest in either: a caller takes another than the first only where git holds
+    none under that."""
+    if path.isascii():
+        return [path]
+    head, tail = path, ""
+    while head and not _one(os.path.join(root, head), os.path.join(root, head)):
+        head, _, last = head.rpartition("/")
+        tail = "/" + last + tail
+    found = [path]
+    for form in ("NFC", "NFD"):
+        f = unicodedata.normalize(form, head)
+        if f == head or _one(os.path.join(root, f), os.path.join(root, head)):
+            found += [(f + rest).lstrip("/") for rest in (tail, unicodedata.normalize(form, tail))]
+    return list(dict.fromkeys(found))
 
 
 def _branch(name):
@@ -244,16 +272,30 @@ def _aside(path):
     return any(RESERVED.match(p) for p in path.split("/")[:-1])
 
 
+def _matches(path, pattern):
+    """Whether a path is one of <pattern>, in which a * stands for the name of one folder."""
+    return re.fullmatch("[^/]+".join(map(re.escape, pattern.split("*"))), path) is not None
+
+
 def _joined(names):
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def _named(paths, among):
-    """Documents as a sentence names them: by file name, with its folder's where two of <among> share one; by number where
-    a name is not shown, or where the list is longer than a line takes."""
+def _owner(path):
+    """Where the name of the folder a document belongs to begins in its path: of the nearest one above it that is named after a key; 0
+    where none is, or its name may not be shown."""
+    parts = path.split("/")[:-1]
+    at = next((i for i in range(len(parts) - 1, 0, -1) if KEY.search(parts[i])), None)
+    start = 0 if at is None else len("/".join(parts[:at])) + 1
+    return start if _fit(path[start:]) else 0
+
+
+def _named(paths, among, many):
+    """Documents as a sentence names them: by file name, with its folder's where two of <among> share one, or from
+    where <many> says; by number where a name is not shown, or where the list is longer than a line takes."""
     base, names, ards, others, cut = posixpath.basename, [], 0, 0, 0
     for p in paths:
-        name = base(p) if sum(base(q) == base(p) for q in among) < 2 else "/".join(p.split("/")[-2:])
+        name = p[many(p):] if many(p) else base(p) if sum(base(q) == base(p) for q in among) < 2 else "/".join(p.split("/")[-2:])
         if not _fit(name):
             ards, others = ards + _ard(p), others + (not _ard(p))
         elif names and sum(map(len, names)) + len(name) > DOCS:
@@ -392,6 +434,16 @@ class Repo:
     def said(self, *args, **kw):
         return self.git(*args, **kw).decode("utf-8", "surrogateescape")
 
+    def as_git(self, paths):
+        """Each path as git here spells it, as a gate of specs-git.py prints it: session-branch.py's as_git, which says why, made by the
+        inert read. On a Mac git composes it; elsewhere, and where the index holds it as given, it stays."""
+        asked = [p for p in paths if not p.isascii()]
+        r = asked and self.gr.run(self.read, "check-attr", "-z", "filter", "--", *asked, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        taken = r.stdout.decode("utf-8", "surrogateescape").split("\0")[0:-1:3] if r and not r.returncode else asked  # by the clone's own setting
+        other = {p: q for p, q in zip(asked, taken) if p != q}
+        held = self.said("ls-files", "-z", "--", *("./" + p for p in other)).split("\0")[:-1] if other else []
+        return [p if p in held else other.get(p, p) for p in paths]
+
     def words(self, *args, **kw):
         """The words of an answer that holds ids, counts and dates alone: a name can hold what split() takes for a space."""
         return self.said(*args, **kw).split()
@@ -527,11 +579,15 @@ class Repo:
             return [(next(words, "") if what.strip("\n").startswith("R") else None, next(words, "")) for what in words if what.strip("\n")]
         return []
 
+    def recorded(self, blob):
+        """Whether a document's frontmatter holds the lineage record a run writes last."""
+        return "upstreams" in _fields(self.text(blob))
+
     @functools.lru_cache(maxsize=None)
     def finished(self, t, path, blob, prefix):
         """Whether a first copy is finished: it holds the lineage record a run writes last, or holds none on a branch of
         <prefix>, where only a handoff puts it, and never held one there."""
-        return "upstreams" in _fields(self.text(blob)) or t.name.startswith(prefix + "/") and not self.said(
+        return self.recorded(blob) or t.name.startswith(prefix + "/") and not self.said(
             "log", "-1", "--format=%h", "-G^upstreams:", t.oid, "--", "./" + path).strip()
 
     # ---- what a commit holds ----
@@ -593,8 +649,8 @@ class Repo:
 # ==== look ====
 
 class Doc:
-    """One document looked for. how: doc, landed, base or tell. names: each path it has had, the present one first. key: its own
-    key:. first: whether the default branch holds none, an ARD."""
+    """One document looked for. how: one of HOWS, or whole, for pending. names: each path it has had, the present one first. key:
+    its own key:. first: whether the default branch holds none."""
 
     def __init__(self, path, how, first=False):
         self.path, self.how, self.first, self.names, self.key = path, how, first, (path,), None
@@ -644,41 +700,58 @@ class _Look:
     def _documents(self, given):
         """Finds each document of <given>, {path: how}, on the default branch, whose spelling of its path is used from here on:
         as_given has what was given in its place, for the answer."""
-        repo = self.repo
-        at = ["./" + (posixpath.dirname(p) + "/" if posixpath.basename(p) == "ard.md" else p) for path in given for p in _forms(path)]
+        repo, wild = self.repo, [p for p in given if "*" in p]
+        self.forms = {p: _forms(repo.specs, p) for p in given}  # each document, or pattern, in the spellings that are this very one
+        at = ["./" + (posixpath.dirname(p) + "/" if posixpath.basename(p) == "ard.md" and how != "whole" else p) for path, how in given.items() if path not in wild for p in self.forms[path]]
         try:
             rows = [r.partition("\t") for r in repo.said("ls-tree", "-z", repo.tip, "--", *at).split("\0") if r] if at else []
+            for p in wild:
+                rows += [r.partition("\t") for r in repo.said("ls-tree", "-r", "-z", repo.tip, "--", *("./" + f.partition("*")[0] for f in self.forms[p])).split("\0") if r and self.form(r.partition("\t")[2], p)]
         except Unread:
             raise NotRun("git could not read the default branch")
         held = {path: what.split()[2] for what, _, path in rows if what.startswith("100")}
         repo.at.update(((repo.tip, path), oid) for path, oid in held.items())
         folders, spelled, self.as_given = {posixpath.dirname(path) for _, _, path in rows}, {}, {}
         for path, how in given.items():
-            p = next((p for p in _forms(path) if p in held or posixpath.basename(p) == "ard.md" and posixpath.dirname(p) in folders), path)
-            if p not in spelled or HOWS.index(how) >= HOWS.index(spelled[p]):  # given in two spellings: as where one path is given twice
+            p = next((p for p in self.forms[path] if p in held or posixpath.basename(p) == "ard.md" and how != "whole" and posixpath.dirname(p) in folders), path)
+            if p not in spelled or how == "whole" or HOWS.index(how) >= HOWS.index(spelled[p]):  # given in two spellings: as where one path is given twice
                 spelled[p], self.as_given[p] = how, path
         given = spelled
+        self.forms.update({p: self.forms[path] for p, path in self.as_given.items()})
         for path, how in given.items():
             folder = posixpath.dirname(path)
-            if posixpath.basename(path) == "ard.md":
+            if path in wild:
+                self.docs += [Doc(p, how) for p in sorted(held) if self.form(p, path) and p not in given]
+            elif posixpath.basename(path) == "ard.md" and how != "whole":
                 self.folders[folder] = how
                 self.docs += [Doc(p, how) for p in sorted(held) if posixpath.dirname(p) == folder and _ard(p) and (p == path or p not in given)]
             elif path in held:
                 self.docs.append(Doc(path, how))
         self.order = list(given)
+        self.many = lambda path: next((self.form(path, p).index("*") for p in wild if path != p and self.form(path, p)), 0)  # where the name of one of several begins
         self.lacking = [p for p, how in given.items() if how == "doc" and posixpath.basename(p) != "ard.md" and p not in held]
+        self.fresh = {p: how for p, how in given.items() if how in ("work", "aside", "whole") and p not in held}  # looked for on the branches alone, too
         self.beside = {f: [p for p in held if posixpath.dirname(p) == f and p.endswith(".md")] for f in self.folders}
         self.held = held
 
+    def form(self, path, asked):
+        """The spelling of <asked>, a path or a pattern of the caller's, that <path> is one of; None where it is none."""
+        return next((f for f in self.forms[asked] if path == f or "*" in f and _matches(path, f)), None)
+
     def told(self, path):
-        """The path of a document as the run gave it: an ARD's by the ard.md that was given for its folder."""
+        """The path of a document as the run gave it: an ARD's by the ard.md that was given for its folder, one of several's by their
+        pattern."""
+        asked = path if path in self.as_given else next((p for p in self.as_given if self.form(path, p)), None)
+        if asked:
+            given = self.as_given[asked]
+            return given.partition("*")[0] + path[self.form(path, asked).index("*"):] if "*" in given else given
         folder, _, name = path.rpartition("/")
-        return self.as_given.get(path) or posixpath.join(posixpath.dirname(self.as_given.get(posixpath.join(folder, "ard.md"), path)), name)
+        return posixpath.join(posixpath.dirname(self.as_given.get(posixpath.join(folder, "ard.md"), path)), name)
 
     def names(self):
         """The file names the branches are read for."""
-        names = {posixpath.basename(d.path) for d in self.docs if not _ard(d.path)}
-        ards = bool(self.folders) or any(_ard(d.path) for d in self.docs)
+        names = {posixpath.basename(p) for p in [d.path for d in self.docs] + list(self.fresh) if not _ard(p)}
+        ards = bool(self.folders) or any(map(_ard, [d.path for d in self.docs] + list(self.fresh)))
         return sorted(names | ({"ard.md", "ard-*.md"} if ards else set()) | ({"prd.md", "epic.md"} if self.folders else set()))
 
     def _chain(self, path):
@@ -703,9 +776,12 @@ class _Look:
         repo, every = self.repo, [t for held in self.tips.values() for t in held]
         repo.read_branches(self.names(), self.tips)
         lost = [t.name for t in every if t.oid in repo.lost and t is not self.main]
-        self.unread.update(dict.fromkeys(lost, self.docs + [Doc(f + "/ard.md", how, True) for f, how in self.folders.items() if not any(map(_ard, self.beside[f]))]))
+        lacking = [Doc(p, how, True) for p, how in self.fresh.items() if "*" not in p or not any(self.form(d.path, p) for d in self.docs)]
+        lacking += [Doc(f + "/ard.md", how, True) for f, how in self.folders.items() if not any(map(_ard, self.beside[f]))]
+        self.unread.update(dict.fromkeys(lost, self.docs + lacking))
         if not any(t.touched for t in every):
             return
+        repo.look_up([(rev, p) for t in every for p in t.touched if self.fresh for rev in (t.oid, repo.tip)])
         for d in self.docs:
             d.names = self._chain(d.path)
         known = {n for d in self.docs for n in d.names}
@@ -727,6 +803,23 @@ class _Look:
             self._try(t, d, self._place)
         for folder, how in self.folders.items():
             self._firsts(folder, how, beside[folder], every)
+        self._newcomers(every)
+
+    def _newcomers(self, every):
+        """Finds the documents of fresh that a branch holds and the default branch does not."""
+        repo, found = self.repo, {}
+        for t in every:
+            for p in sorted(t.touched):
+                how = p not in self.held and next((how for path, how in self.fresh.items() if self.form(p, path)), None)
+                if how:
+                    d = found.setdefault(p, Doc(p, how, True))
+
+                    def place(t, d):
+                        blob = None if repo.blob(repo.tip, d.path) else repo.blob(t.oid, d.path)
+                        if blob:
+                            t.place[d] = d.path, blob
+                    self._try(t, d, place)
+        self.docs += [d for d in found.values() if any(d in t.place for t in every)]
 
     def _try(self, t, d, read):
         """What <read> says of a document on a branch, None where git could not tell, which is kept."""
@@ -810,7 +903,7 @@ class _Look:
         """(a version of the document as it is compared, its lines, the set of them): whole for a --base, whose notes the run
         settles."""
         text = self.repo.text(blob)
-        text = text if d.how == "base" else _plain(d.path, text)
+        text = text if d.how in WHOLE else _plain(d.path, text)
         return text, _close(text), frozenset(_close(text))
 
     @functools.lru_cache(maxsize=None)
@@ -873,16 +966,16 @@ class _Look:
         if not since:
             raise Unread()
         repo.load([theirs, base] + versions)
-        return (d.how != "base" and self._text(theirs, d)[1] == self._text(base, d)[1]
+        return (d.how not in WHOLE and self._text(theirs, d)[1] == self._text(base, d)[1]
                 or any(self._takes_in(v, base, theirs, d) for v in versions)
                 or any(self._brought(v, older, base, theirs, d) for v, older in dict.fromkeys(zip(rows, rows[1:] + [base])) if older))
 
     def _has_first(self, rev, t, d):
-        """The same of an ARD the default branch lacks: by its very text, or by the branch's commit."""
+        """The same of a file the default branch lacks: by its very text, an ARD's wherever it stood, or by the branch's commit."""
         at, theirs = t.place[d]
         if rev == self.repo.tip:
             self.repo.text(theirs)  # whether it is finished is told by its text
-            return any(theirs in r[3].values() for r in self.repo.history(rev))
+            return any(theirs in (r[3].values() if _ard(d.path) else [r[3].get(d.path)]) for r in self.repo.history(rev))
         return t.oid in self.repo.beyond(rev) or theirs in (self.repo.blob(rev, d.path), self.repo.blob(rev, at))
 
     def _read_ahead(self):
@@ -910,7 +1003,7 @@ class _Look:
     def state(self, t, d):
         """waiting or unpushed, or None where nothing of the document waits on <t>."""
         has, unread = self._has_first if d.first else self._has, False
-        readers = [self.repo.tip] + ([self.repo.here] if self.repo.here and (d.how == "base" or d.how == "doc" and self.mine) else [])
+        readers = [self.repo.tip] + ([self.repo.here] if self.repo.here and (d.how in STANDS and not self.leaves() or d.how == "doc" and self.mine) else [])
         for rev in readers:
             try:
                 if has(rev, t, d):
@@ -919,7 +1012,7 @@ class _Look:
                 unread = True
         if unread:
             raise Unread()
-        if d.first:
+        if d.first and _ard(d.path) or d.how == "whole":
             self._finished(t, d)  # read here, where a branch git cannot read costs its own line and not the whole look
         ours = self.repo.ours and self._at(self.repo.ours, d, (t.place[d][0],))[1] != self.held.get(d.path)  # not one taken back here since
         return "unpushed" if t is self.main or ours and has(self.repo.ours, t, d) else "waiting"
@@ -938,33 +1031,38 @@ class _Look:
     @staticmethod
     def named_after(name, d):
         """Whether a branch is named after the key of the document's folder, as a handoff names one."""
-        key = d.key or (KEY.search(posixpath.basename(posixpath.dirname(d.path))) or [None])[0]
+        key = d.key or (KEY.search(d.path[_owner(d.path):].partition("/")[0]) or [None])[0]
         return bool(key) and re.match(re.escape(key) + r"(?![A-Za-z0-9])", name.partition("/")[2]) is not None
 
+    def newest(self, held):
+        """The newest of one branch's tips, or those neither of which holds the other."""
+        return [t for t in held if not any(t.oid != x.oid and t.oid in self.repo.beyond(x.oid) for x in held)]
+
     def finished_on(self, held, d):
-        """Whether the branch of the tips <held> holds a finished copy of a first ARD: at the newest of them, or at one of those neither
-        of which holds the other."""
-        last = [t for t in held if not any(t.oid != x.oid and t.oid in self.repo.beyond(x.oid) for x in held)]
-        return any(self._finished(t, d) for t in last)
+        """Whether the branch of the tips <held> holds, at its newest, a finished copy of a first ARD, or, for pending, one that carries
+        a lineage record."""
+        if d.how == "whole":
+            return any(self.repo.recorded(t.place[d][1]) for t in self.newest(held))
+        return not _ard(d.path) or any(self._finished(t, d) for t in self.newest(held))
 
     def asks(self, held, d):
         """Whether a branch, a list of tips, is asked about for the document; else it is told. What is told never takes the place of what
         is asked about: every cut here and in _answer keeps to that."""
-        return d.how != "tell" and not {t.oid for t in held} <= self.answered and not (d.first and (self.ard != "ask" or not self.finished_on(held, d)))
+        return d.how not in ("tell", "aside") and not {t.oid for t in held} <= self.answered and not (d.first and _ard(d.path) and (self.ard != "ask" or not self.finished_on(held, d)))
 
     def _fewest(self, found, d):
         """The branches of <found>, {name: tips}, less each whose change another one holds: of two that hold each other's the
         one with fewer commits, as the lower one of a stack; of two at one commit the one this checkout stands on, where a
-        gate asks to leave it, else the earlier step's. An unfinished copy of a first ARD never stands for a finished one. MOST are
-        looked at: those asked about first, among them this checkout's, then those named after the document's folder; the names of
-        the rest go to over."""
+        gate asks to leave it, else the earlier step's. An unfinished copy of a first ARD, and for
+        pending of any document, never stands for a finished one. MOST are looked at: those asked about first, then the finished, then this checkout's, then those
+        named after the document's folder; the names of the rest go to over."""
         def rank(name):
             return min(len(self.repo.beyond(t.oid)) for t in found[name]), not (name == self.repo.head and self.gated(d)), _step(name), name
         asked = {n for n in found if self.asks(found[n], d)}
-        whole = {n for n in found if not d.first or self.finished_on(found[n], d)}
+        whole = {n for n in found if not d.first and d.how != "whole" or self.finished_on(found[n], d)}
         named, names = [], sorted(found, key=rank)
         if len(names) > MOST:
-            names.sort(key=lambda n: (n not in asked, n != self.repo.head, not self.named_after(n, d)))
+            names.sort(key=lambda n: (n not in asked, n not in whole, n != self.repo.head, not self.named_after(n, d)))
             for n in names[MOST:]:
                 self.over.setdefault(n, ([], []))[n not in asked].append(d)
             names = sorted(names[:MOST], key=rank)
@@ -1025,7 +1123,7 @@ class _Look:
         why = folder = word = None
         finished = not d.first or self.finished_on(held, d)
         if kind == "waiting" and d.first:
-            kind, word = "first", "a finished" if finished else "an unfinished"
+            kind, word = "first", ("a finished" if finished else "an unfinished") if _ard(d.path) else ""
         elif kind == "waiting":
             word = "another version of" if self._later(t, d) else "a newer"
         if kind != "unpushed" and posixpath.dirname(place) != posixpath.dirname(d.path):
@@ -1097,6 +1195,11 @@ class _Look:
         """Whether the gate of this document asks to switch this checkout to the default branch."""
         return self.differs(d) and self.repo.head not in (None, self.repo.into) and d.path not in self.edited()[0]
 
+    @functools.lru_cache(maxsize=None)
+    def leaves(self):
+        """Whether a gate asks to leave this checkout's branch, so that what is read in the checkout is the default branch's then."""
+        return bool(self.leaving())
+
     def leaving(self):
         """The documents whose gate asks to switch this checkout to the default branch."""
         try:
@@ -1114,8 +1217,8 @@ class _Look:
         """Whether a branch a command made holds one of <paths>, which the default branch lacks, and did not only inherit it. A path
         it held once does not count: the branch can have merged since."""
         repo, tips = self.repo, [t for n, held in self.tips.items() if self.family(n) for t in held]
-        paths = [f for p in paths if not repo.said("log", "-1", "--format=%h", "--full-history", repo.tip, "--", *("./" + f for f in _forms(p))).strip()
-                 for f in _forms(p)]
+        paths = [f for p in paths if not repo.said("log", "-1", "--format=%h", "--full-history", repo.tip, "--", *("./" + f for f in self.forms[p])).strip()
+                 for f in self.forms[p]]
         repo.look_up([(t.oid, p) for t in tips for p in paths])
         for t, p in ((t, p) for t in tips for p in paths if repo.blob(t.oid, p)):
             since = repo.fork(repo.tip, t.oid)
@@ -1167,9 +1270,11 @@ class _Words:
         self.look, self.repo, self.among = look, look.repo, [d.path for d in look.docs]
         self.pushed = {f[len(ORIGIN):] for held in look.tips.values() for t in held for f in t.refs if f.startswith(ORIGIN)}
 
-    def docs(self, docs):
-        found = [d.path for d in docs]
-        return _named([p for p in dict.fromkeys(self.among + found) if p in found], self.among)
+    def docs(self, docs, branch=None):
+        """Documents by name, each with its folder's where <branch> is named after another folder's key."""
+        other = branch and self.look.family(branch) and KEY.match(branch.partition("/")[2])
+        found, others = [d.path for d in docs], {d.path for d in docs if other and not self.look.named_after(branch, d)}
+        return _named([p for p in dict.fromkeys(self.among + found) if p in found], self.among, lambda p: self.look.many(p) or (_owner(p) if p in others else 0))
 
     def day(self, e, docs):
         days = [day for d in docs for t in e.tips if d in t.place for _, day in [self.repo.changed(t.oid, (t.place[d][0],))]]
@@ -1178,7 +1283,7 @@ class _Words:
     def line(self, e, docs=None):
         """An entry's sentence, without what it says of this checkout."""
         docs = docs or e.docs
-        into, what, day = self.repo.into, self.docs(docs), self.day(e, docs)
+        into, what, day = self.repo.into, self.docs(docs, e.branch), self.day(e, docs)
         only = ", in this clone only," if self.repo.origin and e.branch not in self.pushed else ""
         if e.kind == "unpushed" and e.branch == into:
             return "%s in this clone holds a newer %s, last changed there on %s, that is not on origin's %s yet." % (into, what, day, into)
@@ -1188,8 +1293,8 @@ class _Words:
         if e.folder == "":
             return "Branch %s%s holds %s %s under a folder's or a file's name outside the class such names are held to." % (e.branch, only, e.word, what)
         if e.kind == "first":
-            return "Branch %s%s holds %s %s, last changed there on %s%s, and %s holds none%s." % (
-                e.branch, only, e.word, what, day, ", in " + e.folder if e.folder else "", into, ": " + e.why if e.why else "")
+            return "Branch %s%s holds %s%s, last changed there on %s%s, and %s holds none%s." % (
+                e.branch, only, e.word and e.word + " ", what, day, ", in " + e.folder if e.folder else "", into, ": " + e.why if e.why else "")
         return "Branch %s%s holds %s %s, last changed there on %s, that no merge has carried into %s%s.%s" % (
             e.branch, only, e.word, what, day, into, ", in %s: %s" % (e.folder, e.why) if e.folder else "", self.items(e, docs))
 
@@ -1337,7 +1442,7 @@ def look(specs, default_ref, given, own="none", writes=None, ard="tell", answere
     except NoBranch:
         return out
     this = _Look(repo, given, own, ard, frozenset(answered), record)
-    if not this.docs and not this.folders:
+    if not this.docs and not this.folders and not this.fresh:
         return out
     found = this.entries()
     for most in (MOST, 10, 4, 1):
@@ -1393,7 +1498,7 @@ def _answer(this, entries, other, hidden, writes, most):
         out["ask"] = {"text": text, "choices": say.choices(asked)}
         out["stop"] = {"lines": [say.line(e) + say.stands(e) for e in asked] + rest, "needs": say.needs(asked)}
         out["tips"] = list(dict.fromkeys(t.oid for e in asked for t in e.tips))
-        out["switch_agreed"] = [this.told(d.path) for d in leaving if _fit(d.path)][:LISTED]
+        out["switch_agreed"] = repo.as_git([this.told(d.path) for d in leaving if _fit(d.path)][:LISTED])
         if leaving:
             out["switched"] = SWITCHED.format(repo.into, "; it stood on %s, which is unchanged" % repo.head if _branch(repo.head) else "")
 
@@ -1445,9 +1550,9 @@ def _keys(record):
 
 # ==== first ====
 
-def _copies(repo, t, path, key, landed):
-    """(path, finished, who, when) of each copy the tip <t> holds."""
-    folders, base = [posixpath.dirname(f) for f in _forms(path)], posixpath.basename(path)
+def _copies(repo, t, mine, key, landed):
+    """(path, finished, who, when) of each copy the tip <t> holds, <mine> being the path the document would have, in each spelling."""
+    folders, base = [posixpath.dirname(p) for p in mine], posixpath.basename(mine[0])
     out = []
     if t.oid in repo.lost:
         raise Unread()
@@ -1473,7 +1578,7 @@ def first(specs, default_ref, key, path, areas=False):
         repo = Repo(specs, default_ref)
     except NoBranch:
         raise NotRun("SPECS_PATH is in no git repository, or in one that holds no commit yet")
-    tips = repo.tips()
+    tips, mine = repo.tips(), _forms(repo.specs, path)
     repo.read_branches([base] + ["ard-*.md"] * areas, tips)
     every = [t for held in tips.values() for t in held]
     repo.look_up([(t.oid, p) for t in every for p in t.touched])
@@ -1493,7 +1598,7 @@ def first(specs, default_ref, key, path, areas=False):
         found = {}
         try:
             for t in tips[name]:
-                for at, done, who, when in _copies(repo, t, path, key, landed):
+                for at, done, who, when in _copies(repo, t, mine, key, landed):
                     entry = found.setdefault(at, {"refs": [], "finished": True, "who": who, "when": when})
                     entry["refs"] += t.refs
                     entry["finished"] = entry["finished"] and done
@@ -1511,15 +1616,15 @@ def first(specs, default_ref, key, path, areas=False):
         if len(found) >= MOST:
             more.add(name)
         here = ", in this clone only," if repo.origin and not any(f.startswith(ORIGIN) for t in tips[name] for f in t.refs) else ""
-        if any(at not in _forms(path) and not _fit(at) for at in found):
+        if any(at not in mine and not _fit(at) for at in found):
             unfit.append(name)
         for at, e in sorted(found.items()):
-            if at not in _forms(path) and not _fit(at):
+            if at not in mine and not _fit(at):
                 continue
             place, _, file = at.rpartition("/")
             line = "Branch %s%s holds %s of %s, last changed there by %s on %s" % (
                 name, here, ("a finished " if e["finished"] else "an unfinished ") + file, key, e["who"], e["when"])
-            if place not in map(posixpath.dirname, _forms(path)):
+            if place not in map(posixpath.dirname, mine):
                 line += ", in %s: the branch was cut before the folder was renamed" % place
             line += "." if e["finished"] else ". It carries no lineage record: a run that stopped left it so, or an early release wrote it."
             out["copies"].append({"branch": name, "refs": e["refs"], "path": at, "finished": e["finished"], "line": line})
@@ -1546,6 +1651,46 @@ def first(specs, default_ref, key, path, areas=False):
     return out
 
 
+# ==== pending ====
+
+def pending(specs, default_ref, paths, prefixes, record=None):
+    """The branches of <prefixes> that hold a change to one of <paths> which no merge has carried into the default branch: any
+    change, a note among them; and a file the default branch lacks. What this checkout's own commits hold is left out. at is where
+    the branch holds it, None where that path may not be shown."""
+    out = {"pending": [], "unread": [], "unnamed": 0, "more": 0}
+    try:
+        repo = Repo(specs, default_ref)
+    except NoBranch:
+        return out
+    this = _Look(repo, dict.fromkeys(paths, "whole"), "none", "tell", frozenset(), record)
+    this.tips = {n: held for n, held in this.tips.items() if n.partition("/")[0] in prefixes and "/" in n and n != repo.into}
+    this.main = None
+    this.find()
+    mine = repo.beyond(repo.here) if repo.here else frozenset()
+    say, hidden, ref = _Words(this), set(), lambda t: min(t.refs, key=lambda f: not f.startswith(ORIGIN))
+    for d in sorted(this.docs, key=lambda d: (paths.index(this.told(d.path)), d.path)):
+        found = {}
+        for name, held in this.tips.items():
+            waits = [t for t in held if d in t.place and not (name == repo.head and t.oid in mine) and this._try(t, d, this.state)]
+            if waits:
+                found[name] = waits
+        hidden |= {n for n in found if not _branch(n)}
+        for name in this._fewest({n: ts for n, ts in found.items() if _branch(n)}, d):
+            entries = {}
+            this._enter(entries, "waiting", name, found[name], d)
+            last = this.newest(found[name])
+            t = next((x for x in last if repo.recorded(x.place[d][1])), last[-1])
+            at = t.place[d][0]
+            out["pending"].append({"branch": name, "path": this.told(d.path), "at": at if at == d.path or _fit(at) else None, "ref": ref(t),
+                                   "finished": repo.recorded(t.place[d][1]), "line": say.line(*entries.values())})
+    out["more"] = len(set(this.over)) + max(0, len(out["pending"]) - MOST)
+    out["pending"] = out["pending"][:MOST]
+    unread = sorted(({"branch": n, "path": this.told(d.path), "ref": ref(this.tips[n][-1])} for n, docs in this.unread.items() if _branch(n) for d in docs), key=lambda e: paths.index(e["path"]))
+    out["unread"], out["more"] = unread[:MOST], out["more"] + max(0, len(unread) - MOST)
+    out["unnamed"] = len(hidden | {n for n in this.unread if not _branch(n)})
+    return out
+
+
 # ==== the command line ====
 
 class _Parser(argparse.ArgumentParser):
@@ -1559,13 +1704,20 @@ def _usage(error):
     said = str(error)
     m = re.match(r"argument (--[a-z-]+)", said) or re.match(r"the following arguments are required: ((?:--[a-z-]+(?:, )?)+)\Z", said)
     return "usage: %s %s" % (m[1], "is missing" if said.startswith("the") else "is given a value it does not take") if m else (
-        "usage: look or first, each with the flags its docstring gives")
+        "usage: look, first or pending, each with the flags its docstring gives")
 
 
 def _path(value):
-    if not value.isprintable() or not value.rpartition("/")[2].strip("."):
+    name = value.rpartition("/")[2]
+    if not value.isprintable() or not name.strip(".") or "*" in name:
         raise ValueError()
     return posixpath.normpath(value)
+
+
+def _one_path(value):
+    if "*" in value:
+        raise ValueError()
+    return _path(value)
 
 
 def _inside(path, specs):
@@ -1600,29 +1752,34 @@ def _call(argv):
         ap.add_argument("--key", required=True, type=_matching(KEY.pattern))
         ap.add_argument("--path", required=True, type=_first_path)
         ap.add_argument("--areas", action="store_true")
+    elif argv[:1] == ["pending"]:
+        ap.add_argument("--command", required=True, type=_matching(r"/[a-z][a-z0-9-]*"))
+        ap.add_argument("--started", type=_matching(STAMP))
+        ap.add_argument("--prefix", required=True, action="append", choices=PREFIXES)
+        ap.add_argument("--path", required=True, action="append", type=_one_path)
     elif argv[:1] == ["look"]:
         ap.add_argument("--command", required=True, type=_matching(r"/[a-z][a-z0-9-]*"))
-        ap.add_argument("--started", type=_matching(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"))
+        ap.add_argument("--started", type=_matching(STAMP))
         ap.add_argument("--own", required=True, choices=PREFIXES + ("none",))
         ap.add_argument("--writes", choices=tuple(WRITES))
         ap.add_argument("--unmerged-ard", choices=("ask", "tell"), default="tell")
-        for flag in ("--doc", "--landed", "--base", "--tell"):
-            ap.add_argument(flag, action="append", default=[], type=_path)
+        for flag in HOWS:
+            ap.add_argument("--" + flag, action="append", default=[], type=_path if flag in ("work", "aside") else _one_path)
         ap.add_argument("--answered", action="append", default=[], type=_matching(r"[0-9a-f]{40}(?:[0-9a-f]{24})?"))
     else:
-        raise NotRun("usage: look or first, each with the flags its docstring gives")
+        raise NotRun("usage: look, first or pending, each with the flags its docstring gives")
     try:
         a, more = ap.parse_known_args(argv[1:])
     except (argparse.ArgumentError, SystemExit) as e:
         raise NotRun(_usage(e)) from None
     if more:
-        raise NotRun("usage: look or first, each with the flags its docstring gives")
+        raise NotRun("usage: look, first or pending, each with the flags its docstring gives")
     if argv[0] == "first" and a.areas and not a.path.endswith("/ard.md"):
         raise NotRun("usage: --areas goes with an ard.md")
     if argv[0] == "look":
-        if not a.doc + a.landed + a.base + a.tell:
+        if not any(getattr(a, how) for how in HOWS):
             raise NotRun("usage: look takes one document at the least")
-        if a.doc + a.landed + a.base and not a.writes:
+        if a.doc + a.landed + a.work + a.base and not a.writes:
             raise NotRun("usage: --writes is missing")
         a.given = {_inside(p, a.specs): how for how in HOWS for p in getattr(a, how)}
         a.given.pop(None, None)
@@ -1637,6 +1794,9 @@ def main(argv):
         with _in_time():
             if argv[0] == "first":
                 out = first(a.specs, a.default_ref, a.key, a.path, a.areas)
+            elif argv[0] == "pending":
+                paths = [p for p in dict.fromkeys(_inside(p, a.specs) for p in a.path) if p]
+                out = pending(a.specs, a.default_ref, paths, a.prefix, _record(a.command, a.started))
             else:
                 out = look(a.specs, a.default_ref, a.given, a.own, a.writes, a.unmerged_ard, a.answered, _record(a.command, a.started))
     except (NotRun, Unread) as e:
@@ -1955,6 +2115,182 @@ def group_merged(lab):
     check(r.look(doc=path, own="design", ard="ask")["ask"], "a copy here behind one that did not merge waits with it")
 
 
+def group_route(lab):
+    """The BRD route: documents a run reads and writes in the checkout, on one branch, many times over."""
+    found, frames = F + "/grounding/code-grounding.md", F + "/design/login/index.md"
+    ground = "- id: [CG#1]\n  finding: It is kept.\n  consumed_by: %s\n"
+    register = lambda mark="none", **more: _lines(**more) + "  consumed_by: %s\n" % mark
+    files = {**BARE, DEC: register(), found: ground % "none", frames: "# login\n\n- a.png\n"}
+    route = dict(work=[DEC, LED], doc=found, aside=F + "/design/*/index.md", own="brd", writes="round", record={"keys": ["A-1"]})
+    close = CLOSE.replace("the design", "the round")
+    line = "Branch prd/A-1-x holds a newer decisions.md, last changed there on %s, %s" % (DAY, WAITS)
+    r = lab(files)
+    same(r.look(**route), QUIET, "nothing waits")
+    r.branch("prd/A-1-x", {DEC: register(l3="a new assumption")})
+    same(r.look(**route)["ask"], _asked(line, close=close), "the PRD's run added to the register: asked")
+    r("switch", "-q", "prd/A-1-x")
+    same(r.look(**route), QUIET, "the checkout holds it, and no gate leaves it")
+    r.put({found: ground % "PRD"})
+    r("push", "-q", "origin", "prd/A-1-x")
+    out = r.look(**route)
+    same((out["ask"], out["switch_agreed"]), (_asked(line + " This checkout stands on it.", close="Going on switches this checkout from prd/A-1-x to main: its code-grounding.md differs from main's. " + close), [found]),
+         "a gate leaves it, and the register with it")
+    r = lab(files)
+    r.branch("ard/A-1-x", {found: ground % "ARD", DEC: register("ARD")})
+    same(r.look(**route), QUIET, "a mark that something was taken up is no version")
+    r.branch("brd/A-1-x", {DEC: register(l3="the round before"), LED: _lines(l4="its row")})
+    r("switch", "-q", "brd/A-1-x")
+    same(r.look(**route), QUIET, "the run's own branch, on which it goes on")
+    r("switch", "-q", "main")
+    r.branch("brd/A-9-x", {LED: _lines(l4="cut again")})
+    same(_by(r.look(**route)), {"brd/A-1-x": ["coverage-ledger.md", "decisions.md"], "brd/A-9-x": ["coverage-ledger.md"]}, "another folder's branch that changed the ledger")
+
+    # whose document it is, where the branch is another folder's
+    r = lab(files)
+    r.branch("brd/A-9-x", {DEC: register(l3="its review"), found: ground % "none" + "\nMore.\n"})
+    r.branch("prd/A-1-x", {DEC: register(l9="its own")})
+    out = r.look(**route)
+    same([l.split(", ")[0] for l in out["stop"]["lines"]], ["Branch brd/A-9-x holds a newer PRD-A-1-x/grounding/code-grounding.md and PRD-A-1-x/decisions.md", "Branch prd/A-1-x holds a newer decisions.md"], "a sibling's branch: the folder is named")
+
+    # what the run would say only in a line, sets of frames the default branch does not hold among them
+    r = lab(files)
+    r.branch("frames/A-1-x", {frames: "# login\n\n- a.png\n- b.png\n", F + "/design/pay/index.md": "# pay\n", F + "/design/pay/deep/index.md": "# no set\n", "specifications/PRD-A-2-y/design/pay/index.md": "# another folder's\n"})
+    more = "Branch frames/A-1-x holds a newer login/index.md, last changed there on %s, %s" % (DAY, WAITS)
+    new = "Branch frames/A-1-x holds pay/index.md, last changed there on %s, and main holds none." % DAY
+    out = r.look(**route)
+    same((out["ask"], out["print"], out["not_read"]), (None, [more + ON, new + ON], [more, new]), "frames that wait: a line each")
+    r("switch", "-q", "frames/A-1-x")
+    same(r.look(**route), QUIET, "and none where the checkout holds them")
+    r("switch", "-q", "main")
+    r.land("--squash", "frames/A-1-x", then={F + "/design/pay/index.md": "# pay, later\n"})
+    same(r.look(**route), QUIET, "nor once they merged")
+    r("rm", "-q", "-r", os.path.join(r.specs, F, "design", "pay"))
+    r("commit", "-q", "-m", "not wanted")
+    r("push", "-q", "origin", "main")
+    same(r.look(**route), QUIET, "nor once main took one out again")
+    # a document of the run that the default branch does not hold yet
+    first = {k: v for k, v in files.items() if k != DEC}
+    r = lab(first)
+    r.branch("brd/A-2-y", {DEC: _lines()})
+    same(r.look(**route)["ask"], _asked("Branch brd/A-2-y holds PRD-A-1-x/decisions.md, last changed there on %s, and main holds none." % DAY, close=close), "a first register, which no gate speaks of")
+    same(r.look(doc=[found, DEC], own="brd"), QUIET, "where a gate does, it is the gate's")
+    same(_by(r.look(work=DEC, own="brd", writes="round")), {"brd/A-2-y": ["decisions.md"]}, "the same, where it is the one document of the look")
+    r.branch("frames/A-1-x", {F + "/design/pay/index.md": "# pay\n"})
+    dark = r.at + "/dark"
+    r.run("-C", r.origin, "config", "uploadpack.allowFilter", "true")
+    r("clone", "-q", "--no-single-branch", "--filter=tree:0", "file://" + r.origin, dark)
+    for how, what in ((dict(work=DEC), "decisions.md"), (dict(aside=F + "/design/2026/*/index.md"), "index.md"), (dict(work=[DEC, found]), "code-grounding.md and decisions.md")):
+        same(r.look(specs=dark, own="brd", writes="round", **how), {**QUIET, "print": ["Whether 2 branches hold a newer %s could not be read here." % what]}, "branches git cannot read, for %s" % what)
+    # a BRD cut again: what its slices hold, one of them not interviewed on the default branch
+    r = lab(files)
+    one, two = F + "/PRD-A-1-01-one", F + "/PRD-A-1-02-two"
+    r.put({one + "/coverage-ledger.md": _lines(), two + "/coverage-ledger.md": _lines()})
+    r("push", "-q", "origin", "main")
+    r.branch("brd/A-1-01-one", {one + "/coverage-ledger.md": _lines(l9="deferred"), one + "/interview/round-1.md": "# Round 1\n", one + "/interview/deep/round-1.md": "# none\n"})
+    slices = [F + "/*/coverage-ledger.md", F + "/*/interview/round-1.md"]
+    lines = ["Branch brd/A-1-01-one holds a newer PRD-A-1-01-one/coverage-ledger.md, last changed there on %s, %s" % (DAY, WAITS),
+             "Branch brd/A-1-01-one holds PRD-A-1-01-one/interview/round-1.md, last changed there on %s, and main holds none." % DAY]
+    out = r.look(work=[LED] + slices, own="brd", writes="allocation")
+    same((out["ask"] or {}).get("text", "").split("\n")[:2], lines, "each slice's, asked about")
+    out = r.look(work=LED, aside=slices, own="brd", writes="allocation")
+    same((out["ask"], out["print"]), (None, [line + ON for line in lines]), "or told")
+    # the run's own branch, which a colleague's push took further
+    r = lab(files)
+    r.branch("brd/A-1-x", {DEC: register(l3="round one")})
+    r("switch", "-q", "brd/A-1-x")
+    r.put({DEC: register(l3="round one", l9="round two")})
+    r("push", "-q", "origin", "brd/A-1-x")
+    r("reset", "-q", "--hard", "HEAD~1")
+    same(_by(r.look(**route)), {"brd/A-1-x": ["decisions.md"]}, "its newer copy on origin")
+
+
+def group_pending(lab):
+    """Which branches hold a change to a document that no merge has carried: every change, a note among them."""
+    note, name = "\n## Engineering review\n\n- [ ] a note\n", "spec/A-1-01-cart"
+    def of(r, *paths, prefixes=("spec", "design", "conformance"), gone=None, **more):
+        return pending(r.specs, "origin/main", paths or (SPEC,), prefixes, {"origin_gone": gone} if gone is not None else None)
+    none = {"pending": [], "unread": [], "unnamed": 0, "more": 0}
+    r = lab()
+    same(of(r), none, "nothing")
+    r.branch(name, {SPEC: _spec(note)})
+    r.branch("prd/A-1-shop", {SPEC: _spec(l5="another prefix")})
+    line = "Branch spec/A-1-01-cart holds a newer specification.md, last changed there on %s, %s" % (DAY, WAITS)
+    entry = {"branch": name, "path": SPEC, "at": SPEC, "ref": ORIGIN + name, "finished": True, "line": line}
+    same(of(r), {**none, "pending": [entry]}, "a note, on a branch of the prefixes given")
+    same(of(r, gone=[ORIGIN + name, LOCAL + name]), none, "gone on origin")
+    r("switch", "-q", name)
+    same(of(r), none, "this checkout's own is the checkout's to say")
+    r.put({SPEC: _spec(note, l5="not pushed")})
+    same(of(r), none, "nor is origin's older copy of it")
+    r("reset", "-q", "--hard", "HEAD~1")
+    r.put({SPEC: _spec(note, l5="a colleague's")})
+    r("push", "-q", "origin", name)
+    r("reset", "-q", "--hard", "HEAD~1")
+    same([(e["branch"], e["ref"]) for e in of(r)["pending"]], [(name, ORIGIN + name)], "what origin's copy of it has on top is not")
+    r("push", "-q", "-f", "origin", name)
+    r("switch", "-q", "main")
+    r.land("--squash", name, then={SPEC: _spec(note.replace("a note", "a note, answered"))})
+    same(of(r), none, "merged by a squash, and written over since")
+    r.branch("design/A-1-01-cart", {SPEC: _spec(l5="a note of the design's")})
+    r.land("--squash", "design/A-1-01-cart", then={SPEC: _spec(note, l5="that note, answered")})
+    same(of(r), none, "merged so into a text another branch had changed, and written over since")
+    r("push", "-q", "origin", "--delete", "design/A-1-01-cart"), r("branch", "-q", "-D", "design/A-1-01-cart")
+    r.branch("conformance/A-1-01-cart", {U + "/_conformance.md": "# Record\n"})
+    record = U + "/_conformance.md"
+    out = of(r, record, prefixes=("conformance",))
+    same([(e["branch"], e["finished"], e["line"]) for e in out["pending"]], [("conformance/A-1-01-cart", False, "Branch conformance/A-1-01-cart holds _conformance.md, last changed there on %s, and main holds none." % DAY)], "a file the default branch does not hold")
+    r.land("--squash", "conformance/A-1-01-cart", then={record: "# Record\n\nMore.\n"})
+    same(of(r, record, prefixes=("conformance",)), none, "and once it merged so")
+    r.branch("ard/A-1-shop", {ARD: _doc("ard", "A-1"), P + "/ard-pay.md": _doc("ard", "A-1", done=False)})
+    same([(e["path"], e["finished"]) for e in of(r, ARD, P + "/ard-pay.md", prefixes=("ard",))["pending"]], [(ARD, True), (P + "/ard-pay.md", False)], "each ARD by itself, and whether it is finished")
+    r.branch("design/A-1-01-cart", {SPEC: _spec(l5="lost")})
+    lost = r("rev-parse", "design/A-1-01-cart:" + os.path.relpath(os.path.join(r.specs, SPEC), r.top)).strip()
+    os.remove(os.path.join(r.top, ".git", "objects", lost[:2], lost[2:]))
+    r("config", "remote.origin.promisor", "true")
+    same((of(r)["pending"], of(r)["unread"]), ([], [{"branch": "design/A-1-01-cart", "path": SPEC, "ref": ORIGIN + "design/A-1-01-cart"}]), "one whose text a partial clone left out")
+    r("update-ref", "-d", ORIGIN + "design/A-1-01-cart"), r("branch", "-q", "-D", "design/A-1-01-cart")
+    dark = r.at + "/dark"
+    r.branch("conformance/A-1-01-more", {U + "/_first.md": "# First\n"})
+    r.run("-C", r.origin, "config", "uploadpack.allowFilter", "true")
+    r("clone", "-q", "--no-single-branch", "--filter=tree:0", "file://" + r.origin, dark)
+    out = pending(dark, "origin/main", (U + "/_first.md",), ("conformance",))
+    same((out["pending"], [(e["branch"], e["path"]) for e in out["unread"]]), ([], [(n, U + "/_first.md") for n in ("conformance/A-1-01-cart", "conformance/A-1-01-more")]), "branches git cannot read, for a file the default branch does not hold")
+    out = pending(dark, "origin/main", (U + "/_first.md", record), ("conformance",))
+    same([posixpath.basename(e["path"]) for e in out["unread"]], ["_first.md"] * 2 + ["_conformance.md"] * 2, "in the order of the paths, so that a cut keeps the first")
+    r("switch", "-q", "--no-track", "-c", "spec/A-1-01-moved", "main")
+    r.move(U, P + "/EPIC-A-1-01-$(id)", then={P + "/EPIC-A-1-01-$(id)/specification.md": _spec(note, l5="moved")})
+    r("push", "-q", "origin", "HEAD")
+    r("switch", "-q", "main")
+    out = of(r)
+    same([(e["branch"], e["path"], e["at"]) for e in out["pending"]], [("spec/A-1-01-moved", SPEC, None)], "a folder's name no command may hold is not handed on")
+    check("$(id)" not in json.dumps(out), "nor said anywhere", out)
+    r("push", "-q", "origin", "--delete", "spec/A-1-01-moved"), r("branch", "-q", "-D", "spec/A-1-01-moved")
+    r.branch("spec/$(id)", {SPEC: _spec(l5="odd")})
+    same((of(r)["pending"], of(r)["unnamed"]), ([], 1), "a name no command may hold is counted")
+    args = ("pending", "--specs", r.top, "--default-ref", "origin/main", "--command", "/update-spec", "--prefix", "conformance", "--path=" + record)
+    same(json.loads(r.script(*args).stdout), none, "the command line")
+    same([r.script(*args[:-1]).returncode, r.script(*args[:7], "--path=" + record).returncode, r.script(*args[:-3], "--prefix", "jane", args[-1]).returncode], [2, 2, 2], "with no path, no prefix, or one no command hands off on")
+    # a finished document, and a draft of it beside, before or behind it
+    prd, draft = P + "/prd.md", lambda n=0: _doc("prd", "A-1", done=False, l5="draft %d" % n)
+    said = lambda r: {e["branch"]: e["finished"] for e in of(r, prd, prefixes=("prd",))["pending"]}
+    for held in (False, True):
+        files, where = {**STORE, prd: _doc("prd", "A-1", l5="the one before")} if held else {k: v for k, v in STORE.items() if k != prd}, ", over one the default branch holds" if held else ""
+        r = lab(files)
+        r.branch("prd/A-1-shop", {prd: draft()})
+        r("switch", "-q", "prd/A-1-shop")
+        r.put({prd: _doc("prd", "A-1", l5="finished")})
+        r("switch", "-q", "main")
+        out = of(r, prd, prefixes=("prd",))["pending"]
+        same([(e["finished"], e["ref"]) for e in out], [(True, LOCAL + "prd/A-1-shop")], "finished in this clone, and a draft of it pushed" + where)
+        r("push", "-q", "origin", "prd/A-1-shop")
+        r.branch("prd/A-1-again", {prd: draft()}, off="prd/A-1-shop")
+        same(said(r).get("prd/A-1-shop"), True, "a draft cut from the finished one" + where)
+        for n in range(MOST + 1):
+            r.branch("prd/A-1-%02d" % n, {prd: draft(n + 1)}, push=False)
+        r.branch("prd/other", {prd: _doc("prd", "A-1", l7="finished elsewhere")})
+        seen = said(r)
+        same((len(seen), seen.get("prd/A-1-shop"), seen.get("prd/other")), (MOST, True, True), "more drafts than are named" + where)
+
 def group_records(lab):
     """A register, whose records are alike but for their ids: a line that changed in one stands in another too."""
     def register(*status):
@@ -2232,7 +2568,7 @@ def group_odd_names(lab):
         out = r.look(**both)
         same((out["ask"], [d["path"] for d in out["docs"]]), (_asked(line), sorted(files)), "a branch named in ASCII after %a" % name)
         r("switch", "-q", branch)
-        same(r.look(**both)["switch_agreed"], sorted(files), "and from it the switch is named")
+        same(r.look(**both)["switch_agreed"], _load("session-branch").as_git(r.specs, sorted(files)), "and from it the switch is named, as the gate spells it")
         same(r.look(doc=sorted(files), own="prd", record={"keys": ["Z-3"]}), QUIET, "it is the run's own, by its key")
         r("switch", "-q", "main")
         r.push_many([("idea/A-9-%02d" % n, "refs/heads/main^0", {folder + "/decisions.md": _lines(l3=str(n))}) for n in range(MOST)])
@@ -2270,6 +2606,52 @@ def group_odd_names(lab):
         out = both(doc=["prd.md"])
         check("prd.md is changed here and not committed" in str(out["print"]), "one edited here", out)
 
+        # the documents of the BRD route, new ones among them, and what pending tells
+        area = [unicodedata.normalize(form, P + "/ard-gr\u00f6\u00dfe.md") for form in (held, asked)]
+        r = lab({"notes.txt": "x\n"})
+        r("config", "core.precomposeunicode", "false")
+        r("branch", "-q", "prd/A-1-none")  # cut before the folders
+        r.put({folder + "/decisions.md": _lines(), folder + "/one/coverage-ledger.md": _lines(), P + "/ard-pay.md": _doc("ard", "A-1")})
+        r("push", "-q", "origin", "main")
+        r.branch("brd" + rest, {folder + "/decisions.md": _lines(l3="theirs"), folder + "/one/coverage-ledger.md": _lines(l3="theirs"), folder + "/two/coverage-ledger.md": _lines(), folder + "/new.md": "new\n",
+                                folder + "/ard.md": _doc("ard", "Z-3"), area[0]: _doc("ard", "A-1", l9="its area"), P + "/ard-pay.md": _doc("ard", "A-1", l3="theirs")})
+        out = r.look(work=[typed + "/new.md", typed + "/*/coverage-ledger.md", typed + "/decisions.md"], own="prd", writes="round")
+        same(sorted(d["path"] for d in out["docs"]), sorted(typed + n for n in ("/new.md", "/one/coverage-ledger.md", "/two/coverage-ledger.md", "/decisions.md")), "%s: each document, a new one and one of several too" % held)
+        for paths, what in (((typed + "/new.md", typed + "/decisions.md"), "a new one and another"), ((area[1],), "a new one whose own name has the accent"),
+                            ((area[1], P + "/ard-pay.md"), "the same beside one the default branch holds"), ((typed + "/ard.md", typed + "/decisions.md"), "a first ARD beside another document")):
+            same([e["path"] for e in pending(r.specs, "origin/main", paths, ("brd",))["pending"]], list(paths), "%s: pending, %s" % (held, what))
+        r("switch", "-q", "prd/A-1-none")
+        same([d["path"] for d in r.look(landed=typed + "/decisions.md", own="prd")["docs"]], [typed + "/decisions.md"], "%s: a checkout that lacks the folder" % held)
+
+        # in a clone as git makes it here: the switch is agreed to by the very paths its gate gives back
+        r = lab({"notes.txt": "x\n"})
+        r.put({folder + "/prd.md": _doc("prd", "Z-3")})
+        r("push", "-q", "origin", "main")
+        r.branch("prd" + rest, {folder + "/prd.md": _doc("prd", "Z-3", l5="theirs")})
+        r("switch", "-q", "prd" + rest)
+        for path in (typed + "/prd.md", folder + "/prd.md"):
+            out = r.look(own="spec", doc=path)
+            same((out["switch_agreed"], [d["path"] for d in out["docs"]]), (_load("session-branch").as_git(r.specs, [path]), [path]), "%s: as the gate spells it" % held)
+
+    # what stands on this disk under both spellings: one file, as on a Mac and here by a second name of it, or two
+    one, two = (unicodedata.normalize(form, P + "/ard-gr\u00f6\u00dfe.md") for form in ("NFC", "NFD"))
+    r = lab({"notes.txt": "x\n"})
+    r("config", "core.precomposeunicode", "false")
+    r.put({one: _doc("ard", "A-1")})
+    r("push", "-q", "origin", "main")
+    r.branch("ard/A-1-shop", {one: _doc("ard", "A-1", l5="theirs")})
+    first, second = (os.path.join(r.specs, path) for path in (one, two))
+    if not os.path.exists(second):
+        os.link(first, second)
+    asks = lambda path: [e["path"] for e in pending(r.specs, "origin/main", (path,), ("ard",))["pending"]]
+    same((asks(one), asks(two)), ([one], [two]), "one file under both spellings is one document")
+    if not (os.remove(second) or os.path.exists(first)):
+        r("checkout", "-q", "--", ".")  # a Mac's one file, back again
+    else:
+        r.write({two: _doc("ard", "A-1", l9="another document")})
+        same((asks(one), asks(two)), ([one], []), "two files are two")
+        same((bool(r.look(doc=one, own="prd")["docs"]), r.look(doc=two, own="prd")), (True, QUIET), "and a look takes neither for the other")
+
 
 def _folds(r):
     """Whether the file system takes two names that differ only in case for one, as git found it."""
@@ -2300,7 +2682,7 @@ def group_states(lab):
     same(r.look(answered=[ahead, tip], **docs)["ask"], None, "and not once both were answered")
     r("update-ref", "refs/heads/" + name, tip)
     r.branch("epics/A-1-shop", {EPIC: _doc("epic", "A-1-01", l5="theirs")})
-    more = "Branch epics/A-1-shop holds a newer epic.md, last changed there on %s, %s" % (DAY, WAITS)
+    more = "Branch epics/A-1-shop holds a newer EPIC-A-1-01-cart/epic.md, last changed there on %s, %s" % (DAY, WAITS)
     out = r.look(answered=[tip], **docs)
     same((out["print"], out["ask"], out["tips"], out["not_read"]), ([line + ON], _asked(more), [r("rev-parse", "epics/A-1-shop").strip()], [line, more] if out["not_read"][0] == line else [more, line]),
          "and another branch still is")
@@ -2665,7 +3047,7 @@ def group_first_ard(lab):
     r("switch", "-q", name)
     r.branch("epics/A-1-shop", {EPIC: _doc("epic", "A-1-01", l5="theirs")})
     r("switch", "-q", name)
-    epic = "Branch epics/A-1-shop holds a newer epic.md, last changed there on %s, %s" % (DAY, WAITS)
+    epic = "Branch epics/A-1-shop holds a newer EPIC-A-1-01-cart/epic.md, last changed there on %s, %s" % (DAY, WAITS)
     same(r.look(doc=[SPEC, EPIC, ARD], ard="ask")["ask"], None, "state 8: held here, with no other gate to switch first, the gate stops")
     same(r.look(doc=[SPEC, EPIC, ARD])["ask"], _asked(spec, epic), "state 8: and a run that only tells of it may go on past it, so the question is asked")
     os.unlink(os.path.join(r.top, ARD))
@@ -2910,7 +3292,7 @@ def group_gates(lab):
           and "and 1 more\n" + _going(last, "EPIC-A-1-16-x/specification.md") in out["ask"]["text"] and out["switched"] == FROM % last, "past the fifth line the switch is said by itself", out)
     # a document the run needs, which the default branch lacks and a branch holds
     first = {k: v for k, v in STORE.items() if k != SPEC}
-    epic = "Branch epics/A-1-shop holds a newer epic.md, last changed there on %s, %s" % (DAY, WAITS)
+    epic = "Branch epics/A-1-shop holds a newer EPIC-A-1-01-cart/epic.md, last changed there on %s, %s" % (DAY, WAITS)
     r = lab(first)
     r.branch("epics/A-1-shop", {EPIC: _doc("epic", "A-1-01", l5="theirs")})
     needs = dict(doc=[SPEC, EPIC], own="design")
@@ -3340,9 +3722,11 @@ def group_calls(lab):
     wrong("a tip that is no commit", *base, *doc, "--answered=HEAD", says="usage: --answered is given a value it does not take")
     wrong("a stamp that is none", *base, *doc, "--started", "today", says="usage: --started is given a value it does not take")
     wrong("a command that is none", "look", "--specs", r.top, "--default-ref", "main", "--command", "design", "--own", "none", *doc)
-    wrong("an unknown flag", *base, *doc, "--x$(id)", says="usage: look or first, each with the flags its docstring gives")
-    wrong("no subcommand", says="usage: look or first, each with the flags its docstring gives")
+    wrong("an unknown flag", *base, *doc, "--x$(id)", says="usage: look, first or pending, each with the flags its docstring gives")
+    wrong("no subcommand", says="usage: look, first or pending, each with the flags its docstring gives")
     wrong("a path that is none", *base, "--writes", "design", "--doc=x/")
+    wrong("a * in a --doc", *base, "--writes", "design", "--doc=x/*/ard.md", says="usage: --doc is given a value it does not take")
+    wrong("a * in a file's name", *base, "--writes", "design", "--work=x/*.md", says="usage: --work is given a value it does not take")
     wrong("SPECS_PATH empty", "look", "--specs", "", *base[3:], *doc, says="SPECS_PATH is empty")
     wrong("a ref that reads as an option", "look", "--specs", r.top, "--default-ref=--all", *base[5:], *doc)
     wrong("a ref that is not there", *base[:4], "origin/none", *base[5:], *doc, says=r"the repository at SPECS_PATH holds no such ref, or git could not read it")
@@ -3378,7 +3762,7 @@ def group_calls(lab):
 
 
 # Each group_ of this file, the longest first: they run side by side.
-GROUPS = (group_first, group_states, group_clones, group_calls, group_unpushed, group_merged, group_records, group_reads, group_landed, group_odd_names, group_changes, group_bounds, group_first_ard, group_named_once,
+GROUPS = (group_first, group_states, group_clones, group_calls, group_unpushed, group_merged, group_route, group_pending, group_records, group_reads, group_landed, group_odd_names, group_changes, group_bounds, group_first_ard, group_named_once,
           group_gates, group_record, group_notes)
 AT_MOST = 4  # groups side by side
 

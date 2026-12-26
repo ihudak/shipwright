@@ -17,7 +17,8 @@ the document. The document is followed where its folder was renamed: over the re
 the branch itself, and by its own key: to a file of its name below specifications/ whose frontmatter holds that key, whole. It
 is never followed over a copy, nor to a file under another key: that is another document, written after the same template.
 <path> is found in either spelling of an accented letter, one character or two, as this checkout's commit or the default branch
-holds it: on a Mac, git holds the one and a folder on disk can have the other.
+holds it, else a branch, save where this disk has two files under the two: on a Mac, git holds the one and a folder on disk can
+have the other.
 Local branches and origin's are read as this clone holds them, less those whose every ref a --gone names, which origin has no
 longer: nothing is fetched and no remote is asked. A local branch that was pushed, is on origin no longer and was pruned here
 is passed over: its pull request was closed.
@@ -51,6 +52,7 @@ in a temporary folder. git is read through git-read.py, the copy beside this fil
 from __future__ import annotations
 
 import argparse
+import contextlib
 import functools
 import importlib.util
 import json
@@ -109,10 +111,31 @@ def _fit(path):
     return len(path) <= PATH and all(_seen(p, "._@+-") and ".." not in p and (p[0] == "_" or p[0].isalnum()) for p in path.split("/"))
 
 
-def _forms(path):
-    """A path as it is given, then composed, then decomposed. git on a Mac composes a path it commits, while the folder on disk
-    keeps the spelling it was made with; elsewhere a tree can hold either. SETTINGS has git take each as it is spelled."""
-    return list(dict.fromkeys([path] + ([] if path.isascii() else [unicodedata.normalize(form, path) for form in ("NFC", "NFD")])))
+def _one(a, b):
+    """Whether two paths are one file on this disk: a Mac's finds a name under either spelling of its accents, another holds two."""
+    with contextlib.suppress(OSError):
+        return os.path.samestat(os.lstat(a), os.lstat(b))
+    return False
+
+
+def _forms(root, path):
+    """A path below <root> as it is given, then composed, then decomposed. git on a Mac composes a path it commits, while the folder
+    on disk keeps the spelling it was made with; elsewhere a tree can hold either. SETTINGS has git take each as it is spelled. Of what
+    stands on this disk another spelling counts only where the disk finds the very same file by it: elsewhere it is another file. Of
+    a path that is not here, the part that is, and the rest in either: a caller takes another than the first only where git holds
+    none under that."""
+    if path.isascii():
+        return [path]
+    head, tail = path, ""
+    while head and not _one(os.path.join(root, head), os.path.join(root, head)):
+        head, _, last = head.rpartition("/")
+        tail = "/" + last + tail
+    found = [path]
+    for form in ("NFC", "NFD"):
+        f = unicodedata.normalize(form, head)
+        if f == head or _one(os.path.join(root, f), os.path.join(root, head)):
+            found += [(f + rest).lstrip("/") for rest in (tail, unicodedata.normalize(form, tail))]
+    return list(dict.fromkeys(found))
 
 
 def _branch(name):
@@ -138,6 +161,7 @@ class Copies:
 
     def __init__(self, specs, path):
         self.gr, self.path = _load("git-read"), path
+        self.asked = _forms(specs, path)  # in each spelling that is this very file
         self.names = (path,)  # each path the document has had, or has on a branch; the first one a commit holds is its place there
         self.key = None  # the document's own key: a file at another of those paths under another key is another document
         try:
@@ -167,8 +191,15 @@ class Copies:
         return next(((found[n], n) for n in names if n in found), (None, None))
 
     def spell(self, *revs):
-        """Takes the document's path as the first of <revs> that holds it spells it; as it was given, where none does."""
-        self.path = next((form for rev in revs for form in _forms(self.path) if self._held(rev, (form,))[0]), self.path)
+        """Takes the document's path as the first of <revs> that holds it spells it; as it was given, where none does, or it has one
+        spelling."""
+        if len(self.asked) == 1:
+            return
+
+        def holds(rev, form):
+            with contextlib.suppress(Unread):  # what git cannot read here is said where the branch itself is looked at
+                return self._held(rev, (form,))[0]
+        self.path = next((form for rev in revs for form in self.asked if holds(rev, form)), self.path)
         self.names = (self.path,)
 
     def held(self, rev):
@@ -269,7 +300,7 @@ class Copies:
         if prefix not in PREFIXES or not rest:
             return ""
         top = self.path.partition("/")[0]
-        own_path = {part for form in _forms(self.path) for part in form.split("/")}
+        own_path = {part for form in self.asked for part in form.split("/")}
         folders = sorted({os.path.basename(p) for p in self.said("ls-tree", "-r", "-d", "-z", "--name-only", tip, "--", "./" + top + "/").split("\0") if p})
         for wanted in (rest, re.sub(r"-[0-9]+\Z", "", rest)):  # phase-handoff section 2.2 adds -<n> where a name is taken
             key = wanted[:-len("-folder")] if wanted.endswith("-folder") else None
@@ -317,7 +348,7 @@ def look(specs, default_ref, path, gone=()):
         listed = copies.gr.run(copies.read, "for-each-ref", "--format=%(objectname) %(refname) %(upstream) %(symref)", LOCAL, ORIGIN,
                                settings=SETTINGS, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         origin = bool(copies.git("config", "--get-regexp", r"^remote\.origin\.", codes=(0, 1)))
-        copies.spell(here, tip)
+        copies.spell(here, tip, *(row.split(b" ")[0].decode("ascii") for row in listed.stdout.split(b"\n") if row))
         path = copies.path
         dirty = bool(copies.gr.changes(copies.read, ":(literal)" + path)[0])
         copies.follow(here, tip)
@@ -574,13 +605,13 @@ class _Lab:
     def look(self, path=DOC, **kw):
         return look(self.top, "origin/main", path, **kw)
 
-    def follow(self, out):
+    def follow(self, out, path=DOC):
         """Runs the commands an answer gives, as a person would, and looks again."""
         for command in out["commands"]:
             r = subprocess.run(["bash", "-c", command], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             if r.returncode:
                 return {"state": "failed", "said": command + ": " + r.stderr.decode("utf-8", "replace")}
-        return self.look()
+        return self.look(path)
 
 
 def selftest():
@@ -693,13 +724,66 @@ def selftest():
             out = r.look(doc)
             check("asked for as %s, held as %s" % (asked, held), is_(out, "elsewhere", branch=branch, at=None, name=os.path.basename(folder))
                   and "renamed" not in out["lines"][0], out)
-            out = r.follow(out)  # on the branch now
+            out = r.follow(out, doc)  # on the branch now
             check("and its command leads to it", is_(out, "edit", also=[], dirty=False), out)
             other = unicodedata.normalize(held, ROOT + "/PRD-BOOK-2-1-ausl\u00f3sung")  # its branch would have the same name, and it sorts first
             r.write("another\n", other + "/prd.md")
             r("switch", "-q", "main")
             out = reach(r.top, doc, branch)
             check("reached as %s: of two such folders its own is named" % asked, out["name"] == os.path.basename(folder), out)
+
+            r = lab()
+            there, keyed = folder + "/prd.md", lambda **changed: "---\nkey: BOOK-2-1\n---\n" + lines(**changed)
+            r("config", "core.precomposeunicode", "false")
+            r("branch", "-q", "by-hand")  # cut before the folder has its name
+            r("rm", "-q", "-r", os.path.dirname(DOC))
+            r.write(keyed(), there)
+            r.push("main")
+            r("switch", "-q", "-c", branch)
+            r.write(keyed(l5="theirs", l20="a reviewer's"), there)
+            r.push(branch)
+            r("reset", "-q", "--hard", "HEAD~1")
+            r.write(keyed(l5="theirs", l28="mine"), there, commit=False)
+            out = r.look(doc)
+            check("held as %s: changed here, behind origin's" % held, is_(out, "behind", dirty=True) and is_(r.follow(out, doc), "edit", dirty=False), out)
+            r("switch", "-q", "-c", "prd/BOOK-2-1-moved", "main")
+            r.write(keyed(l9="moved"), there)
+            r("mv", folder, ROOT + "/PRD-BOOK-2-1-moved")
+            r("commit", "-q", "-m", "moved")
+            r("switch", "-q", "main")
+            out = r.look(doc)
+            check("held as %s: moved on another branch" % held, "prd/BOOK-2-1-moved" in [out["branch"], *out["others"]] and any("the branch moved it" in x for x in out["lines"]), out)
+            r("switch", "-q", "by-hand")
+            out = r.look(doc)
+            check("held as %s: from a checkout that lacks it" % held, branch in [out["branch"], *out["others"], *out["also"]], out)
+            r("switch", "-q", "-c", "prd/BOOK-2-8-new", "main")
+            r.write(keyed().replace("2-1", "2-8"), folder.replace("2-1", "2-8") + "/prd.md")
+            r("switch", "-q", "main")
+            out = r.look(typed.replace("2-1", "2-8") + "/prd.md")
+            check("held as %s: a document that a branch alone holds" % held, is_(out, "elsewhere", branch="prd/BOOK-2-8-new", at=None), out)
+            lost = r("commit-tree", "-p", "main", "-m", "lost", "main^{tree}").stdout.decode().strip()
+            r("update-ref", "refs/heads/a/lost", lost)
+            os.remove(os.path.join(r.top, ".git", "objects", lost[:2], lost[2:]))
+            out = r.look(typed.replace("2-1", "2-8") + "/prd.md")
+            check("held as %s: beside a branch git cannot read, which has a line of its own" % held, is_(out, "elsewhere", branch="prd/BOOK-2-8-new") and "branch a/lost" in str(out["notes"]), out)
+
+        # what stands on this disk under both spellings: one file, as on a Mac and here by a second name of it, or two
+        one, two = (unicodedata.normalize(form, os.path.dirname(DOC) + "/gr\u00f6\u00dfe.md") for form in ("NFC", "NFD"))
+        r = lab()
+        r("config", "core.precomposeunicode", "false")
+        r.write(lines(), one)
+        r.push("main")
+        r("switch", "-q", "-c", "prd/BOOK-2-1-theirs")
+        r.write(lines(l5="theirs"), one)
+        r("switch", "-q", "main")
+        first, second = (os.path.join(r.top, path) for path in (one, two))
+        if not os.path.exists(second):
+            os.link(first, second)
+        check("one file under both spellings is one document", [r.look(path)["state"] for path in (one, two)] == ["elsewhere"] * 2, r.look(two))
+        os.remove(second)
+        if os.path.exists(first):
+            r.write("another\n", two, commit=False)
+            check("two files are two", [r.look(path)["state"] for path in (one, two)] == ["elsewhere", "edit"], r.look(two))
 
         # two folders whose branches would have one name: the document's own is named, though the other sorts before it
         r = lab()

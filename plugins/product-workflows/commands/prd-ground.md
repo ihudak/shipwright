@@ -280,6 +280,8 @@ behaviour, not the behaviour.
     §5.3, never from memory, `<re-run>` being `/product-workflows:prd-ground <BRD-KEY>` with the other
     arguments this run was given. Past it, every
     `brd-link.md` step 6 reads names a `parent:`.
+**A newer version of a document this run builds on can wait on a branch**, which no gate says: the pictures the last `/workflows-core:frames` run described, say, on its open `frames/` branch. Load `Skill(skill: "workflows-core:waiting-versions", args: "")` for `look` right before the check below, and make its look right after it, before step 6, with `--writes grounding` and, by the route, `--own brd --doc='<BRD-dir>/coverage-ledger.md' --doc='<BRD-dir>/brd/brd-inventory.md'` on `route: brd` or `--own prd --doc='<PRD-dir>/prd.md'` on the idea route; and, unless `--no-design`, `--work='<that folder>/design/*/index.md'`, each index of the frame sets the design pass reads, one the default branch does not hold yet among them. What the run goes on without, the look's `not_read`, is named in this run's final report and in its handoff's `body_facts`. Where the Skill tool answers `Unknown skill`, or the skill's text has no section `pending`, print `Newer versions of the documents were not looked for: update workflows-core` once, and make no look.
+
 **Check the branch the run stands on.** Execute `branch-check` (`Skill(skill: "workflows-core:specs-git", args: "")` for `phase-handoff branch-check`, §6) on the resolved folder, with `prefix: brd` on `route: brd` and `prefix: prd` on the idea route, the prefix its handoff names; a stop it makes ends the run here.
 
 6. **On `route: brd`, gate this BRD's own inventory and ledger on main.** (The idea route's own
@@ -3928,7 +3930,7 @@ resolved in Phase 0; `deliverable_paths` = every file this run wrote or updated 
 step 4's *Record what the run reads* noted, `branch_fact: p9-handoff-branch` where the run folder
 is open (`workflows-core:phase-handoff` §2.9: the branch §2.2 settles is recorded as that fact
 before anything is pushed), and `body_facts` =
-the finding counts by verdict, the verifier agreement/extend/contradict/unprovable tally, and the
+each `Not read:` line of Phase 0's look, the finding counts by verdict, the verifier agreement/extend/contradict/unprovable tally, and the
 prerequisite-readiness block — **on `route: idea` the prerequisite-readiness block is
 `prerequisites: none declared` on every run, since `--depends-on` cannot reach Phase 4 there**, and
 `body_facts` additionally carries the exclusion count and prefixes step 8i reported (`route: idea`
@@ -4358,7 +4360,7 @@ is a one-part report, a report part of at most 50 entries beside those lines. Wh
 takes the run over during Phase 11, the parts already printed stand and no further part is printed
 (Phase 11, step 4).
 
-Report: the BRD or PRD folder + resolved repositories (with each one's pinned commit), and each
+Report: each `Not read:` line of Phase 0's look; the BRD or PRD folder + resolved repositories (with each one's pinned commit), and each
 `moved since this run pinned it` line Phase 3 (*This run's own pins*) held; on a run that resumed,
 the `Resumed:` line (`workflows-core:run-folder`, `run-dispatch`) from the counts held as each
 `dispatch` call returned (Phase 5, *Saved dispatches*) — on a run that went on at Phase 9 or 10

@@ -600,6 +600,14 @@ jobs:
         # refuses its default branch.
         run: python3 plugins/workflows-core/scripts/session-branch.py --selftest
 
+      - name: Self-test the resolution of an address
+        # Every command that addresses a folder of the specs tree asks this script which one. Its failure modes are
+        # silent: a run that works on another folder than the one named, or that is told a folder is not there when it
+        # could not be read, or is a link, or only its name is outside the class, and then makes a second one. Its trees
+        # are built at run time; each rule is then broken in turn, and the case that holds it has to fail. The tests are
+        # in scripts/selftests/address_selftest.py, outside the plugin.
+        run: python3 plugins/workflows-core/scripts/address.py --selftest
+
       - name: Self-test the specs-repo git primitives
         # specs-repo-git and phase-handoff call specs-git.py for the status classifier,
         # branch-merged, branch-key, push-scope, owner-repo and mode, and addressing for

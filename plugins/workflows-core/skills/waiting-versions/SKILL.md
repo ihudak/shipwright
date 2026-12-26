@@ -1,13 +1,13 @@
 ---
 name: waiting-versions
-description: Runs workflows-core's waiting-versions.py for a command — names the branches on which a newer version of a document it builds on waits (look), or that hold a folder's first PRD, ARD or specification already (first), and says what the run prints, asks and stops on. Called by commands only, never by an agent.
+description: Runs workflows-core's waiting-versions.py for a command — names the branches with a newer version of a document it builds on (look), a folder's first PRD, ARD or specification (first), or a change to a document it writes (pending), and says what it prints and asks. Called by commands only, not by any agent.
 user-invocable: false
 allowed-tools: Bash, Skill, AskUserQuestion
 ---
 
 # waiting-versions — a newer version of a document waits on a branch, and the run says so
 
-A run reads a document as the default branch holds it, so it builds on the version before the last while the last one's pull request is open. `look` finds such a version and words what you print, ask and stop on. `first` finds a first document that another branch holds already. The sentence that calls this skill names one of the two, right after the call, whose argument stays empty: with another argument this whole text comes again. `${CLAUDE_PLUGIN_ROOT}/scripts/waiting-versions.py` computes both. **Where the call brings no more than a line or a note, this text stands in this conversation already: do again what it says, the asking of `origin` included.**
+A run reads a document as the default branch holds it, so it builds on the version before the last while the last one's pull request is open. `look` finds such a version and words what you print, ask and stop on. `first` finds a first document that another branch holds already, `pending` any change to a document that no merge has carried. The sentence that calls this skill names one of the three, right after the call, whose argument stays empty: with another argument this whole text comes again. `${CLAUDE_PLUGIN_ROOT}/scripts/waiting-versions.py` computes each. **Where the call brings no more than a line or a note, this text stands in this conversation already: do again what it says, the asking of `origin` included.**
 
 ## Ask `origin` first
 
@@ -23,7 +23,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/waiting-versions.py" look --specs "${SPEC
 
 - `<default-ref>` and `<stamp>` — `default_ref` and `started` of your last `start` JSON. Where you hold no `started`, leave `--started` out. Where there is no `<default-ref>`, make no call and say nothing: nothing can wait.
 - `/<name>` — your command, the slash and the name, never the plugin.
-- `<flags>` — as your command's text gives them. A document is its path relative to `$SPECS_PATH`, in the `=` form, between single quotes, each `'` in it written `'\''`: `--doc='<path>'`. One that is not there is named all the same: the script passes over it.
+- `<flags>` — as your command's text gives them. A document is its path relative to `$SPECS_PATH`, in the `=` form, between single quotes, each `'` in it written `'\''`: `--doc='<path>'`. A `*` in one goes to the script as it stands. One that is not there is named all the same: the script passes over it.
 - Where your run took `$SPECS_PATH` from an answer, open the call with `export SPECS_PATH='<the value>';`.
 
 **On exit 2**, print the line it wrote on stderr — save once, where it begins `waiting-versions: not run (usage:`: your call was wrong, so correct it and make it again —; on any other exit but 0, and where the harness stopped the call, `waiting-versions: did not finish`. Behind either stands `: whether a newer version waits on a branch is not known here; look at the open pull requests of the specs repository before you build on this.` Neither stops the run, and that line is its `not_read`.
@@ -70,3 +70,15 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/waiting-versions.py" first --specs "${SPE
 ```
 
 `<KEY>` is the folder's key, and `--areas` goes behind for the ARD of an Epic. It takes no `--command` and no `--started`. Print nothing of its JSON here: `copies`, `unread` and `unnamed` are read by the text that sent you, `product-workflows:branch-copies` §1, which also says what stands behind the line of an exit other than 0.
+
+## `pending`
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/waiting-versions.py" pending --specs "${SPECS_PATH-}" --default-ref '<default-ref>' --command /<name> --started <stamp> --prefix <prefix> --path='<path>'
+```
+
+One `--prefix` for each prefix and one `--path` for each document that the sentence names. Print nothing of its JSON, and of an exit other than 0 the line on stderr alone: the text that sent you says what each means.
+
+- **`pending`** — an entry for each branch and document: `branch`, `ref`, `path`, `line`, which says it, `finished`, whether the copy there carries `upstreams:`, and `at`, where the branch holds it: null where a folder's name there is one no command may hold, and then nothing of it is read from the branch.
+- **`unread`** — `branch`, `ref` and `path` of each that git could not read.
+- **`unnamed`** — how many branches with such a change, or that git could not read, have a name no line may show; **`more`** — how many entries are left out.

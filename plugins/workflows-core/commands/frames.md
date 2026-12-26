@@ -60,7 +60,7 @@ Usage: `/frames <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=
    A discarded second address is a folder the operator believes was indexed and was not.
 
 1. **The address (mandatory).** Parse the first non-flag token and resolve it with `resolve-address`
-   (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §3) — a key, or `@<path>` to a folder or a file
+   (`Skill(skill: "workflows-core:address", args: "")` for `resolve-address`, `workflows-core:addressing` §3) — a key, or `@<path>` to a folder or a file
    inside one. **Pass no `<KIND>`**: `design/` is reserved at every level, so a BRD folder, a PRD
    folder and an Epic folder are all valid targets and narrowing the resolution would refuse two of
    the three. Absent or malformed → stop:
@@ -101,7 +101,7 @@ Usage: `/frames <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=
    asserting nothing — a frame set not yet indexed, whose `index.md` does not exist yet, is the
    reachable one — is not this case and goes on to the kind test, whose message is the right one for
    it. Stop:
-   `FRAMES_NO_CARRIER: <path> is a spec folder carrying no artifact that asserts its kind and key (it holds <the carrier files present>) — a folder written before workflows-core:addressing §4's rule, which /frames cannot index. Give it a carrier as addressing.md §5 says — add key: and its folder kind to one of those files — then re-run '/workflows-core:frames <KEY>'.`
+   `FRAMES_NO_CARRIER: <path> is a spec folder carrying no artifact that asserts its kind and key (it holds <the carrier files present>) — a folder written before workflows-core:addressing §4's rule, which /frames cannot index. Give it a carrier as workflows-core:addressing §5 says — add key: and its folder kind to one of those files — then re-run '/workflows-core:frames <KEY>'.`
    — and where it holds an `idea.md` and no `prd.md`, add `Or run '/product-workflows:create-prd <KEY>', whose prd.md gives it one.` — **on an `@<path>` run, only where the folder's name carries no kind prefix**: `/create-prd <KEY>` resolves by key, and a prefixed folder asserting no key is dropped by §3 step 2 and never matched by §5's fallback, so that run would resolve `absent` and create a second folder. On a `<KEY>` run the folder came back through §5's fallback and is unprefixed by construction. On a `<KEY>` run `<KEY>` is the key it was addressed by; on an `@<path>` run, which holds no key, write `<KEY>` literally, as the key the operator supplies (§3 step 1). Addressing it by its key instead is not offered as a way on, as §3 step 1 offers it to a caller that needs only the key: §5's fallback resolves such a folder with its key and still with no kind, which this step stops on the same way. **Where the folder holds its PRD under its pre-rename file name and no `prd.md`** — a test a `<KEY>` run makes with the key it holds — the `Or run` sentence is not added, since `/create-prd` never reads that file: `workflows-core:addressing` §4.1's *The rename* stands in its place, its way on `re-run '/workflows-core:frames <KEY>'`, naming no run. An `@<path>` run, which holds no key to make that test with, adds the `Or run` sentence where the rules above add it, followed by *The rename*'s `@<path>` clause.
    **Where it holds none of those files** — reachable only on a `<KEY>` run, since the `@<path>` test above requires one; a folder whose PRD still carries its pre-rename name is one such — write `(it holds none of them)` in the parenthesis, and in place of `add key: and its folder kind to one of those files` write `where its PRD still carries a pre-rename name such as <KEY>_<slug>.md, rename it to prd.md and add kind: prd and key: <KEY> to it; otherwise add the carrier file its level takes, with key: and its folder kind`, which is §5's own advice for a folder written before the artifact filenames lost their keys.
 
@@ -161,8 +161,9 @@ aside — as `inputs_read`, as it reads it, for the handoff contract, which take
    **Then list the immediate subdirectories of `<folder>/design/`.** Each one is a frame set. Do not
    recurse: §6.1 fixes one set per *immediate* subdirectory, and a directory nested deeper is part of
    whatever that set holds, not a set of its own. **Each subdirectory's name is held to
-   `${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §2's class before any command is built from it**,
-   checked as text for a `'`, then with that section's program; one outside it is no set this run
+   `workflows-core:addressing` §2's class before any command is built from it**,
+   checked as text for a `'`, then with that section's program — `Skill(skill: "workflows-core:address", args: "")` for `children`, with
+   `--under` the `design/` folder's path, makes the listing and the test in one call; one outside it is no set this run
    indexes, reads or writes into, and is named by its position, with its remedy, in one line, as §2's
    *A folder refused by its name* says, `<P>` the `design/` folder's path. **A subdirectory that is a
    link is no set either** (§6.2 step 1): make the test above on each one in the class, print
@@ -245,7 +246,7 @@ aside — as `inputs_read`, as it reads it, for the handoff contract, which take
 
 5. **Say so where no other command reads these frames, before any is described.** `/product-workflows:prd-ground`
    is the one command that reads a frame set, and it grounds a BRD-route slice and an idea-route PRD
-   folder. Where `${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §4.1 places this folder as a BRD
+   folder. Where `workflows-core:addressing` §4.1 places this folder as a BRD
    container, or as an Epic's, and a set in it holds an image, print
    `No other command reads the frames of <a BRD's own folder | an Epic>: /product-workflows:prd-ground reads those in a slice's design/, or in an idea-route PRD's. This run describes and indexes these all the same.`
    and go on. It comes first because describing the frames is what this run spends on: whoever meant them

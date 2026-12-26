@@ -24,12 +24,12 @@ not only by the commands named above.
 
 ## The picker
 
-Given a resolved `PRD-` folder (`references/addressing.md` §3) and no Epic in the address:
+Given a resolved `PRD-` folder (`workflows-core:addressing` §3) and no Epic in the address:
 
 1. **Enumerate the `EPIC-` folders directly under it.** A directory listing — the tree *is* the
    hierarchy, so there is nothing to read and nothing to import. **Each name the listing prints is
-   held to `references/addressing.md` §2's class before any command is built from it** — checked as
-   text for a `'`, then with that section's program — and a folder outside it that may be an Epic
+   held to `workflows-core:addressing` §2's class before any command is built from it** — checked as
+   text for a `'`, then with that section's program, or in one call with the listing, `Skill(skill: "workflows-core:address", args: "")` for `children` — and a folder outside it that may be an Epic
    folder is named by its position, with its remedy, and left out of the picker, as §2's *A folder
    refused by its name* says, `<P>` the PRD folder's path; the count below is of the folders in the
    class. A command lists only the Epics it
@@ -175,7 +175,7 @@ printed. Five Epics, with no option added:
 Choosing the last option asks for the key in plain text, and a key typed straight into the
 harness's free-text option is taken as given (`${CLAUDE_PLUGIN_ROOT}/references/escalation-rules.md`
 §0, *A selection carries no text*); either way the run first reads the typed token with `read-key`
-(`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §1), so that `EPIC-ACME-77-05` and `ACME-77-05`
+(`Skill(skill: "workflows-core:address", args: "")` for `read-key`, `workflows-core:addressing` §1), so that `EPIC-ACME-77-05` and `ACME-77-05`
 both yield the key `ACME-77-05`, and then resolves that key **against the keys the picker listed** —
 the array's rows and the remainder option's description — never by parsing one out of the answer.
 

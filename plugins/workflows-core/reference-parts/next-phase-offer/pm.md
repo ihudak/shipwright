@@ -90,7 +90,7 @@ commands so the routing graph and the offer rules live in ONE place (the same sh
    first token, and the second either disagrees with it or is refused. Write `/product-workflows:specify
    <EPIC>` for an Epic-scoped step and `/product-workflows:specify <PRD>` for a PRD-scoped one — the
    prefix of the folder the address resolves to is what sets the altitude, and a folder with none is
-   placed by what it holds (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §4.1), so the offer
+   placed by what it holds (`workflows-core:addressing` §4.1), so the offer
    never has to say it twice.
 
 **A specification that is there is revised, never authored again.** Where an offer, an option or a line of a lane below would name `/product-workflows:specify <KEY>` and the default branch holds that unit's `specification.md`, it names `/product-workflows:update-spec <KEY>` in its place: the lead-in reads `Revise` for `Author`, and the address, the role, the marker and the `<merge-clause>` stay. `/product-workflows:specify` would hold the whole interview again and write the specification over, under ids its design, its code and its conformance record do not know; `/product-workflows:update-spec` takes what changed above it as its change list and keeps the ids. The test is `git -C "$SPECS_PATH" ls-tree --name-only "<default-ref>" -- './<unit folder>/specification.md' 2>/dev/null` printing the path. It is the default branch's copy alone, since `/product-workflows:update-spec` stops without one: a specification only in its folder or on an unmerged branch, any on a specs tree that is no git repository, and one git could not look for keep `/product-workflows:specify`, which goes on from what it finds. `/product-workflows:update-spec` applies no slice's ledger tests, so the line on them that follows an offer on a BRD-route slice speaks of the other runs it names. No other document needs the test: `/product-workflows:create-ard <KEY>`, `/product-workflows:epics <EPIC>` and `/dev-workflows:design <KEY>` each revise the one they find.
@@ -219,7 +219,7 @@ Where the caller's PRD folder holds a `prd.md` asserting no `kind: prd`
 — which `/epics` reads as no PRD and `/product-workflows:create-prd` counts as found, offering
 `/product-workflows:update-prd` or an overwrite — the offer names neither: in their place it says
 that the file asserts no `kind: prd`, and that adding the `kind: prd` and `key: <PRD>` its format
-carries (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §5) is what lets
+carries (`workflows-core:addressing` §5) is what lets
 `/product-workflows:epics <PRD>` read it, once that edit is merged to the default branch or, on a
 specs tree that is no git repository, once it is made — where the offer is an option of a
 question, the option left out and that said in the question's own text. An offer whose run stops the moment it starts is the same defect the

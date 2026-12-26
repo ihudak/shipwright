@@ -4,7 +4,8 @@ workflows-core:phase-handoff, one implementation every command reaches through t
 
 The rules are the references'; this script is their plumbing, and a change to either is a change to
 both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 step 5 push-scope walk,
-§8.1's mode and the git helper exist once. Python standard library only.
+§8.1's mode and the git helper exist once, and address.py for the rules of workflows-core:addressing that a program settles
+(a key, a folder's name, a carrier, resolve-key's filter). Python standard library only.
 
 Every git call goes through session-branch.py's git helper, which makes a read inert (git-read.py): no program the
 repository's configuration names is run by it, and in a partial clone nothing is fetched by it: the fetch a run makes brings
@@ -265,7 +266,6 @@ import sys
 import tempfile
 import time
 import types
-import unicodedata
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
 # the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
@@ -308,6 +308,13 @@ def _load_module(name):
             raise NotRun("%s could not be loaded: %s" % (name, " ".join(str(e).split())))
         _LOADED[name] = module
     return _LOADED[name]
+
+
+try:
+    adr = _load_module("address")
+except NotRun as e:
+    print("specs-git: not run (%s)" % e, file=sys.stderr)
+    sys.exit(2)
 
 
 def _flow():
@@ -1218,52 +1225,12 @@ def env_line(specs):
     return out[:-1] if out.endswith("\n") else out
 
 
-# addressing §2's register of reserved subdirectory names, as a whole-name match; the selftest fails where it
-# differs from that list, or from session-branch.py's EXCLUDED, which holds the same names but dev-workflows.
-RESERVED = re.compile(r"\A(?:brd|grounding|interview|dev-workflows|design|attachments|revisions"
-                      r"|bundle-[0-9]{8}|customer-sent-[0-9]{8}|Doc screenshots)\Z")
-FOLDER_KINDS = {"brd": "BRD", "prd": "PRD", "epic": "EPIC"}
-_FIELD = re.compile(r"(key|kind)\s*:\s*(.*?)(\s#.*)?")  # addressing §4: a field, its value, a comment behind it
-_KEY = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")  # addressing §1's grammar
-
-
-def _in_class(name):
-    """addressing §2's class of a folder's name, on <name>'s bytes read as UTF-8."""
-    try:
-        n = os.fsencode(name).decode("utf-8")
-    except UnicodeError:
-        return False
-    return n != "" and ".." not in n and (n[0] == "_" or n[0].isalnum()) and all(
-        c.isalnum() or c in "._@+-" or unicodedata.category(c).startswith("M") for c in n)
-
-
-def carrier_fields(data):
-    """key: and kind: off a file's bytes <data>, as addressing §3's resolution program reads them (its frontmatter()), for
-    every reader of a folder's carrier here (_carrier, and locate's on a commit): UTF-8, a byte-order mark taken off and
-    errors replaced; the first line, stripped, ---; then each field of the top level (§4), at the start of its line, the
-    quotes and a comment behind it taken off, the last of one written twice, up to the next --- line -- {} where none
-    closes it. An indented key: is a field of the one above it, never the folder's."""
-    lines, fields = data.decode("utf-8-sig", "replace").split("\n"), {}
-    if lines[0].strip() != "---":
-        return {}
-    for line in lines[1:]:
-        if line.strip() == "---":
-            return fields
-        field = _FIELD.fullmatch(line.rstrip())
-        if field:
-            fields[field[1]] = field[2].strip().strip("\"'")
-    return {}
-
-
-def _frontmatter(path):
-    """carrier_fields of the file at <path>, which is read past its first line only where that opens a frontmatter; {}
-    where it cannot be read."""
-    try:
-        with open(path, "rb") as fh:
-            first = fh.readline(4096)
-            return carrier_fields(first + fh.read()) if first.decode("utf-8-sig", "replace").strip() == "---" else {}
-    except OSError:
-        return {}
+# addressing's rules a program settles stand once, in address.py: §1's grammar (KEY_RE, below), §2's kinds, class and reserved
+# names, §4's fields and carrier, §4.1's prefix, and §3.3's filter, which locate runs on a commit's tree.
+RESERVED = adr.RESERVED
+FOLDER_KINDS = adr.KINDS
+_in_class = adr.in_class
+carrier_fields = adr.fields
 
 
 def _names(directory):
@@ -1275,21 +1242,14 @@ def _names(directory):
 
 
 def _carrier(folder):
-    """addressing §4's carrier of <folder>: (kind, key) off the first of its top-level files named in §2's class, in
-    byte-wise order, whose frontmatter holds a key: §1's grammar holds and a kind: of brd, prd or epic, else off
-    brd/brd-inventory.md; None where none. A symbolic link is no such file, as §3's program lists none."""
-    for name in [n for n in _names(folder) if _in_class(n)] + ["brd/brd-inventory.md"]:
-        path = os.path.join(folder, name)
-        fm = _frontmatter(path) if sb.link_on(folder, name) is None and os.path.isfile(path) else {}
-        if _KEY.fullmatch(fm.get("key", "")) and fm.get("kind") in FOLDER_KINDS:
-            return fm["kind"], fm["key"]
-    return None
+    """addressing §4's carrier of <folder>, (kind, key), None where none: a file that cannot be read is passed over here, since
+    what asks for it reports where a folder stands and never says that one is not there."""
+    return adr.carrier(folder, lenient=True)
 
 
 def _prefixed(name, key):
-    """addressing §4.1's prefix test: <name> begins <KIND>-<key>-, <KIND> one of §2's three, <key> the carrier's.
-    The key is the one read off the carrier, so nothing is parsed out of the name."""
-    return any(name.startswith("%s-%s-" % (kind, key)) for kind in FOLDER_KINDS.values())
+    """addressing §4.1's prefix test, by the key read off the carrier."""
+    return adr.prefix_of(name, key) is not None
 
 
 def _git_line(path, *args):
@@ -1305,7 +1265,7 @@ def _strays(specs):
     tree = os.path.realpath(tree) if os.path.isdir(tree) else None
     for name in _names(specs):
         path = os.path.join(specs, name)
-        if not os.path.isdir(path) or RESERVED.match(name):
+        if not os.path.isdir(path) or adr.reserved(name):
             continue
         real = os.path.realpath(path)
         if tree and (real == tree or real.startswith(tree.rstrip(os.sep) + os.sep)):
@@ -1336,10 +1296,10 @@ def _left_behind(lines, specs, walk, two_readings):
     """addressing §3's left-behind line for <specs>: the folders of a nested specifications/, then whichever of
     dev-workflows-feedback/, dev-workflows-cost/ and documentation/<slug>/dev-workflows/ exist; None where none."""
     nested = os.path.join(specs, "specifications")
-    folders = [n for n in _names(nested) if os.path.isdir(os.path.join(nested, n))] if os.path.isdir(nested) else None
+    folders = [lines.shown_path(n) for n in _names(nested) if os.path.isdir(os.path.join(nested, n))] if os.path.isdir(nested) else None
     dirs = [d for d in ("dev-workflows-feedback", "dev-workflows-cost") if os.path.isdir(os.path.join(specs, d))]
     docs = os.path.join(specs, "documentation")
-    dirs += ["documentation/%s/dev-workflows" % slug for slug in _names(docs)
+    dirs += ["documentation/%s/dev-workflows" % lines.shown_path(slug) for slug in _names(docs)
              if os.path.isdir(os.path.join(docs, slug, "dev-workflows"))]
     return lines.left_behind({"<value>": specs, "<the value the walk found>": walk}, folders, dirs, two_readings)
 
@@ -1388,18 +1348,18 @@ def specs_root_check(specs):
         walk_top = _git_line(walk, "--show-toplevel") if walk is not None and _git_line(walk, "--show-prefix") else None
         line = lines.fill("root.one-line", {
             "<value>": specs, lines.placeholder("root.one-line", "<is itself"): choice, "<key>": key,
-            "<subdirectory>": first, "<the value the walk found>": walk,
+            "<subdirectory>": first and lines.shown_path(first), "<the value the walk found>": walk,
             lines.placeholder("root.one-line", "<the value the walk found |"): 0 if walk is not None else 1,
             "<that repository's top level>": walk_top})
     elif form == "stray":
         subdirs += list(strays)
         line = lines.fill("root.stray", {
             "<value>": specs, lines.placeholder("root.stray", "<the top level"): 0 if prefix == "" else 1,
-            "<subdirectory>": subdirs, "<that repository's top level>": top})
+            "<subdirectory>": [lines.shown_path(n) for n in subdirs], "<that repository's top level>": top})
     else:
         in_repo = prefix is not None
         line = lines.fill("root.two-readings", {
-            "<value>": specs, "<subdirectory>": first,
+            "<value>": specs, "<subdirectory>": lines.shown_path(first),
             lines.placeholder("root.two-readings", "<move them"): 0 if in_repo else 1,
             "<the parent of <value>>": os.path.dirname(os.path.realpath(specs)) if in_repo else None,
             lines.placeholder("root.two-readings", "<, and make"): 1 if in_repo else 0,
@@ -1452,9 +1412,7 @@ def gate(specs, notices=True):
     return dict(out, misrooted=misrooted, lines=found)
 
 
-# workflows-core:addressing §1's key grammar, ^[A-Z][A-Z0-9_]*(-\d+)+$, its \d spelt [0-9] (Python's \d takes any
-# Unicode digit) and matched whole with fullmatch, so a trailing newline never passes; the selftest pins it to §1.
-KEY_RE = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")
+KEY_RE = adr.KEY  # workflows-core:addressing §1's grammar, matched whole with fullmatch; the selftest pins it to §1
 SHA_RE = re.compile(r"[0-9a-f]{4,40}")
 # specs-repo-git §4 step 6: a reason after [remote rejected] that begins with one of these is a push a concurrent
 # update or a server fault broke, which failed and is retried; every other reason is a refusal.
@@ -2216,7 +2174,7 @@ def _row_line(lines, row, f):
     words."""
     T = lines.T
     v = {"<sha7>": f.get("sha7"), "<N>": f.get("files"), "<branch>": f.get("branch"), "<default>": f.get("default"),
-         "<SPECS_PATH>": f.get("specs"), "<YYYY-MM-DD>": _today(), "<identity>": _identity(f.get("session_branch"))}
+         "<SPECS_PATH>": f.get("specs"), "<identity>": _identity(f.get("session_branch"))}
     t, tail = T["row.session-rejected" if row == "rejected" else "row." + row], ""
     if row == "remote-deleted" and f.get("branch") == f.get("default"):
         tail = lines.fill("row.remote-deleted.default-tail", {"<SPECS_PATH>": lines.sq_path(f.get("specs") or "")})
@@ -2238,31 +2196,12 @@ def _row_line(lines, row, f):
             t = _swap(t, "; a later run takes them in and pushes", T["row.session-rejected.conflict-ending"])
     elif row in ("refused-before", "push-refused"):
         v.update({"<record>": f.get("record"), "<date>": f.get("date"), "<the reason in parentheses>": f.get("reason")})
-        if row == "push-refused" and f.get("record_kind") is None:
-            t = _swap(t, "so this is recorded and no later run pushes it", T["app.unrecorded"])
-            t = t[:t.index("; to land the commits")]
-            v["<error>"] = f.get("record_error")
+        if row == "push-refused":
+            v["<the refusal>"] = _refusal(lines, row, f)
         else:
-            if f.get("session_branch"):  # never stood on, so no reset is named for it
-                t = t[:t.index("to land the commits")] + T["app.session.refused-remedy"]
-            elif row == "push-refused" and f.get("mode_on"):  # this run is the one that turns the mode on
-                remedy = T["app.mode-on"]
-                if not f.get("identity"):
-                    remedy = _swap(remedy, "session/<identity>", T["app.mode-on.no-identity"])
-                t, v["<identity>"] = t[:t.index("to land the commits")] + remedy, f.get("identity")
-            if f.get("record_kind") == "config" and 'rm "<record>"' in t:
-                t = _swap(t, 'rm "<record>"', T["app.record-unset"]).replace("<record>", T["app.record-key"])
-        here = 'git -C "<SPECS_PATH>" switch --no-overwrite-ignore <branch>'
-        if "session-files-<YYYY-MM-DD>" in t and here not in t:
-            raise ValueError("render: %r is not in %r" % (here, row))
-        if here in t:  # its last steps run in the worktree that has <branch> checked out, where that is another one
-            elsewhere = _refused_elsewhere(f.get("specs"), f.get("branch"))
-            if elsewhere is not None:
-                end = "names a branch for it"
-                i, j = t.index(here), t.index(end) + len(end)
-                t, v["<path>"] = t[:i] + T["remedy.refused.elsewhere"] + t[j:], lines.shell_path(elsewhere)
-        if "session-files-<YYYY-MM-DD>" in t:  # the remedy's own branch: the lowest free name, read before it prints
-            v["<YYYY-MM-DD>"] = _free_day(f.get("specs"), "session-files-")
+            v["<the remedy>"] = _refused_remedy(lines, row, f)
+        if f.get("record_kind") == "config":
+            t = t.replace("<record>", T["app.record-key"])
     elif row == "scope":
         failed = f["scope"]["failed"]
         if failed["reason"] == "branch-path":  # §8.4: the session branch's whole change names <path>
@@ -2278,7 +2217,28 @@ def _row_line(lines, row, f):
             elif failed["path"] is None:
                 t = _swap(t, "which carries <path>", T["row.scope.no-file"])
             v.update({"<sha7>": [f.get("sha7"), failed["sha"][:7]], "<subject>": f.get("subject"), "<path>": failed["path"]})
-    return lines.fill(t, v) + tail
+    return lines.joined(lines.fill(t, v), tail)
+
+
+def _refused_remedy(lines, row, f):
+    """specs-repo-git §6's <the remedy> of a push origin refused, for <row> and <f>, _row_line's: the commits put on a
+    branch of their own by one line, whose last steps run in the worktree that has <branch> checked out where that is
+    another one (_refused_elsewhere), then the record's removal; for the session branch, never stood on, that removal
+    alone, since no reset is named for it; and, on a run that turns the mode on, that the mode takes the files from the next run on."""
+    T = lines.T
+    v = {"<branch>": f.get("branch"), "<SPECS_PATH>": f.get("specs"), "<record>": f.get("record"),
+         "<identity>": _identity(f.get("session_branch"))}
+    v["<the record's removal>"] = lines.fill("app.record-unset" if f.get("record_kind") == "config" else "app.record-rm", v)
+    if f.get("session_branch"):
+        return lines.fill("app.session.refused-remedy", v)
+    if row == "push-refused" and f.get("mode_on"):  # this run is the one that turns the mode on
+        t = T["app.mode-on"] if f.get("identity") else _swap(T["app.mode-on"], "session/<identity>", T["app.mode-on.no-identity"])
+        return lines.fill(t, dict(v, **{"<identity>": f.get("identity")}))
+    elsewhere = _refused_elsewhere(f.get("specs"), f.get("branch"))
+    v["<path>"] = lines.shell_path(elsewhere) if elsewhere is not None else None
+    v["<that worktree>"] = "<that worktree>"  # the person's to put in: as it stands, the command finds no such folder
+    v["<YYYY-MM-DD>"] = _free_day(f.get("specs"), "session-files-")  # the lowest free name, read before it prints
+    return lines.fill("remedy.refused" if elsewhere is None else "remedy.refused.elsewhere", v)
 
 
 def _appends(lines, f):
@@ -2291,44 +2251,44 @@ def _appends(lines, f):
     which §6 puts after these, is _declined's, which finish_end and the blocked rows add. The blocked rows and a line on
     a detached HEAD pass the created clause's facts alone, since §6 gives them no other session append; the misrooted
     row takes none, the declined append included."""
-    T, out = lines.T, ""
+    T, out = lines.T, []
     branch = f.get("session_branch")
     v = {"<identity>": _identity(branch), "<default>": f.get("default"), "<SPECS_PATH>": f.get("specs"),
          "<the script's path>": SB_SCRIPT, "<specs-git.py's path>": lines.sq_path(SG_SCRIPT)}
     if branch and f.get("created"):
-        out += lines.fill("app.session.created", dict(v, **{"<base short sha>": f["created"]}))
+        out.append(lines.fill("app.session.created", dict(v, **{"<base short sha>": f["created"]})))
     sync = f.get("sync") or {}
     if branch:
-        out += _conflict_clause(lines, "app.session.conflict-default", f.get("default_ref"), sync, v)
-        out += _conflict_clause(lines, "app.session.conflict-origin", "origin/" + branch, sync, v)
+        out.append(_conflict_clause(lines, "app.session.conflict-default", f.get("default_ref"), sync, v))
+        out.append(_conflict_clause(lines, "app.session.conflict-origin", "origin/" + branch, sync, v))
         if sync.get("error"):
-            out += lines.fill("app.session.sync-error", dict(v, **{"<sync.error>": " ".join(str(sync["error"]).split())}))
+            out.append(lines.fill("app.session.sync-error", dict(v, **{"<sync.error>": " ".join(str(sync["error"]).split())})))
         def left(tid, path):  # the command's operand, pasted as one shell word
             return lines.fill(tid, dict(v, **{"<path>": path, lines.placeholder(tid, "<session/"): lines.shell_path(
                 "%s:%s" % (branch, path))}))
 
         through, busy = f.get("filtered") or [], f.get("busy") or []  # git shows what the filter made of the first, never the file
         plain = [path for path in f.get("unsettled") or [] if path not in through and path not in busy]
-        out += "".join(left("app.session.unsettled", path) for path in plain)
+        out.extend(left("app.session.unsettled", path) for path in plain)
         if plain:
-            out += T["app.session.unsettled.close"]
-        out += "".join(left("app.session.unsettled.filtered", path) for path in through)
+            out.append(T["app.session.unsettled.close"])
+        out.extend(left("app.session.unsettled.filtered", path) for path in through)
         if through:
-            out += lines.fill("app.session.unsettled.filtered.close", v)
+            out.append(lines.fill("app.session.unsettled.filtered.close", v))
         if busy:
-            out += lines.fill("app.session.unsettled.busy", dict(v, **{"<path>": busy}))
+            out.append(lines.fill("app.session.unsettled.busy", dict(v, **{"<path>": busy})))
         for folder, paths in (f.get("gone") or {}).items():
-            out += lines.fill("app.session.folder-gone", dict(v, **{"<folder>": lines.shown_path(folder), "<path>": paths}))
+            out.append(lines.fill("app.session.folder-gone", dict(v, **{"<folder>": lines.shown_path(folder), "<path>": paths})))
         if f.get("stays"):
             stays = f["stays"]
-            out += lines.fill("app.session.stays", dict(v, **{"<K>": len(stays["commits"]), "<sha7>": [c[:7] for c in stays["commits"]],
-                                                              "<path>": stays["paths"], "<SPECS_PATH>": lines.sq_path(f.get("specs") or "")}))
+            out.append(lines.fill("app.session.stays", dict(v, **{"<K>": len(stays["commits"]), "<sha7>": [c[:7] for c in stays["commits"]],
+                                                              "<path>": stays["paths"], "<SPECS_PATH>": lines.sq_path(f.get("specs") or "")})))
         if f.get("ahead"):
-            out += lines.fill("app.session.ahead", dict(v, **{"<K>": len(f["ahead"]), "<sha7>": [c[:7] for c in f["ahead"]],
-                                                              "<SPECS_PATH>": lines.sq_path(f.get("specs") or "")}))
+            out.append(lines.fill("app.session.ahead", dict(v, **{"<K>": len(f["ahead"]), "<sha7>": [c[:7] for c in f["ahead"]],
+                                                              "<SPECS_PATH>": lines.sq_path(f.get("specs") or "")})))
     if f.get("mode") == "unsupported":
-        out += lines.fill("app.session.unsupported", {"<branch>": f.get("branch")})
-    return out
+        out.append(lines.fill("app.session.unsupported", {"<branch>": f.get("branch")}))
+    return lines.joined(*out)
 
 
 def _conflict_clause(lines, tid, source, sync, v):
@@ -2623,7 +2583,7 @@ def finish_end(run, row, line, view, commit=None, branch=None, pushed=False, hoo
     line for those of them the block or the declined paths name; the record removed. <run> holds state, lines, specs,
     session, command, record, and pre (lines printed before the outcome line)."""
     lines = run["lines"]
-    line += _declined(run, view)
+    line = lines.joined(line, _declined(run, view))
     printed = _pre(run) + [line]
     if view["guard_block"]:
         printed.append(view["guard_block"])
@@ -2645,6 +2605,8 @@ def _end_view(lines, rec, view, default, specs, stay, committed):
     block's Fix switch to <default> is judged again (_make_default_fix)."""
     rec = rec or {}
     top = rec.get("specs") or specs
+    if view.get("guard_block"):
+        view = dict(view, guard_block=_fix_alone(lines, view["guard_block"]))
     if view.get("guard_block") and rec.get("guard") == "G2" and rec.get("midrun"):
         return dict(view, guard_block=_g2_midrun(lines, view["guard_block"], rec["midrun"]))
     if view.get("guard_block") and rec.get("guard") == "G2":
@@ -2701,21 +2663,21 @@ def _landing_append(lines, commit, rec):
     if not isinstance(landing, dict):
         return ""
     stay, default = rec.get("stay") or {}, rec.get("default")
-    out = lines.fill("app.landed", {"<branch>": stay.get("branch"), "<default>": default, "<command>": stay.get("command"),
-                                    lines.placeholder("app.landed", "<which no key"): STAY_KINDS.index(stay.get("kind"))})
+    out = [lines.fill("app.landed", {"<branch>": stay.get("branch"), "<default>": default, "<command>": stay.get("command"),
+                                     lines.placeholder("app.landed", "<which no key"): STAY_KINDS.index(stay.get("kind"))})]
     if "pre.status-failed" in (rec.get("reported") or []):
-        out += lines.fill("app.landed.unlisted", {"<branch>": stay.get("branch")})
-    out += _kept_append(lines, landing.get(KEPT), stay.get("branch"))
+        out.append(lines.fill("app.landed.unlisted", {"<branch>": stay.get("branch")}))
+    out.append(_kept_append(lines, landing.get(KEPT), stay.get("branch")))
     clause = _register_clause(lines, landing.get("moves"))
     if clause:
-        out += "; " + clause
+        out.append("; " + clause)
     stuck = landing.get("stuck")
     if stuck:
-        out += lines.fill("app.held.stuck", {
+        out.append(lines.fill("app.held.stuck", {
             "<path>": stuck["paths"], "<reason clause>": _land_clause(lines, stuck["refused"], default),
             "<SPECS_PATH>": rec.get("specs"), "<sha7>": stuck["sha"][:7], "<default>": default,
-            "<specs-git.py's path>": SG_SCRIPT, "<default-ref>": rec.get("default_ref")})
-    return out
+            "<specs-git.py's path>": SG_SCRIPT, "<default-ref>": rec.get("default_ref")}))
+    return lines.joined(*out)
 
 
 def _push_step(run, rec, commit, default, view):
@@ -2770,9 +2732,9 @@ def _push_step(run, rec, commit, default, view):
             if failed["sha"] and failed["sha"][:7] == commit["sha7"]:  # this run's own commit: a hook added the rest
                 hook = [path for path in commit["hook_paths"] if not sb.classify(path)]
                 facts["hook"] = hook
-    line = (_row_line(lines, row, facts) + _landing_append(lines, commit, rec)
-            + _kept_append(lines, commit.get(KEPT), branch)
-            + _appends(lines, _append_facts(specs, rec, branch, session)))
+    line = lines.joined(_row_line(lines, row, facts), _landing_append(lines, commit, rec),
+                        _kept_append(lines, commit.get(KEPT), branch),
+                        _appends(lines, _append_facts(specs, rec, branch, session)))
     return finish_end(run, row, line, view, commit=commit, branch=branch, pushed=pushed, hook=hook)
 
 
@@ -2791,11 +2753,12 @@ def _beside_line(run, rec, commit, opened, refused=None):
     the appends every row of a commit carries: what becomes of it, the next push, or none where origin refused the
     branch on <refused>, a date."""
     lines, branch = run["lines"], commit["branch"]
-    return (lines.fill("row.beside", {"<sha7>": commit["sha7"], "<N>": commit["files"], "<branch>": branch,
-                                      "<command>": opened.get("command"), "<keys>": open_run_keys(opened),
-                                      "<date>": refused, lines.placeholder("row.beside", "<the commit stays"): (
-                                          1 if refused else 0)})
-            + _kept_append(lines, commit.get(KEPT), branch) + _appends(lines, _append_facts(run["specs"], rec, branch)))
+    alt = lines.placeholder("row.beside", "<the commit stays")
+    line = lines.fill("row.beside", {"<sha7>": commit["sha7"], "<N>": commit["files"], "<branch>": branch,
+                                     "<command>": opened.get("command"), "<keys>": open_run_keys(opened),
+                                     "<date>": refused, alt: 1 if refused else 0})
+    return lines.joined(line, _kept_append(lines, commit.get(KEPT), branch),
+                        _appends(lines, _append_facts(run["specs"], rec, branch)))
 
 
 def _record_at(state, session, command, started):
@@ -2991,8 +2954,8 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
         return _stop(run, "misrooted", [line] + notice, line)
     if flag == "blocked":  # §6: the created clause, which names no branch the files stay on, then the declined append
         sbranch = rec.get("session_branch") if rec.get("mode") == "on" else None
-        line = lines.fill("row.blocked", {}) + _appends(lines, {"session_branch": sbranch, "created": (
-            session_branch_created or rec.get("session_branch_created"))}) + _declined_checked(run, rec, view)
+        line = lines.joined(lines.fill("row.blocked", {}), _appends(lines, {"session_branch": sbranch, "created": (
+            session_branch_created or rec.get("session_branch_created"))}), _declined_checked(run, rec, view))
         return _stop(run, "blocked", [line] + ([rec["guard_block"]] if rec.get("guard_block") else []), line)
 
     # Step 1's gate, then G0's state where no flag stands: a commit on a detached HEAD is reachable from no branch.
@@ -3020,11 +2983,11 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
         mode, session_branch = "off", None
     if branch is None:
         if status(specs)["artifact"]:
-            line = lines.fill("row.blocked", {}) + _appends(lines, {"session_branch": session_branch, "created": (
-                session_branch_created or (keep or {}).get("session_branch_created"))}) + _declined(run, view)
+            line = lines.joined(lines.fill("row.blocked", {}), _appends(lines, {"session_branch": session_branch, "created": (
+                session_branch_created or (keep or {}).get("session_branch_created"))}), _declined(run, view))
             return _stop(run, "blocked", [line, _g0_block(lines, specs, d["default"])], line)
-        line = lines.fill("row.nothing", {}) + _appends(lines, {"session_branch": session_branch, "created": (
-            session_branch_created or (keep or {}).get("session_branch_created"))})
+        line = lines.joined(lines.fill("row.nothing", {}), _appends(lines, {"session_branch": session_branch, "created": (
+            session_branch_created or (keep or {}).get("session_branch_created"))}))
         return finish_end(run, "nothing", line, _end_view(lines, keep, view, d["default"], specs, None, False))
 
     if d["default"] is None:  # §3.2's *No default branch is known*: nothing tells on which branch the files belong
@@ -3134,7 +3097,7 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
     if c["status"] != "committed":
         row = {"nothing": "nothing", "locked": "locked", "failed": "commit-failed", "in-progress": "in-progress"}[
             c["status"]]
-        line = _row_line(lines, row, {"error": c["error"]}) + _appends(lines, _append_facts(specs, saved, branch))
+        line = lines.joined(_row_line(lines, row, {"error": c["error"]}), _appends(lines, _append_facts(specs, saved, branch)))
         return finish_end(run, row, line, run["view"], branch=branch)
     commit = {"sha7": c["sha"][:7], "files": len(c["paths"]), "branch": branch, "paths": c["paths"],
               "hook_paths": c["hook_paths"]}
@@ -3164,10 +3127,10 @@ def _midrun_kept(run, opened, branch, clause, view, facts, remove=True):
     lines = run["lines"]
     line = lines.fill("row.midrun-kept", {"<command>": opened.get("command"), "<keys>": open_run_keys(opened),
                                           "<branch>": branch, "<reason clause>": clause})
-    line += _appends(lines, dict(facts, mode=None))
+    line = lines.joined(line, _appends(lines, dict(facts, mode=None)))
     if remove:
         return finish_end(run, "midrun-kept", line, view, branch=branch)
-    line += _declined(run, view)
+    line = lines.joined(line, _declined(run, view))
     printed = _pre(run) + [line] + ([view["guard_block"]] if view.get("guard_block") else [])
     return _end_result(print=printed, line=line, row="midrun-kept", branch=branch, record=run["record"])
 
@@ -3247,8 +3210,8 @@ def _here_outcome(run, saved, d, branch, got, view, standing, midrun):
         line = lines.fill("row.here", {"<sha7>": commit["sha7"], "<N>": commit["files"], "<branch>": branch,
                                        "<command>": midrun.get("command"), "<keys>": open_run_keys(midrun),
                                        lines.placeholder("row.here", "<the next push"): alt})
-        line += _kept_append(lines, got.get("kept"), branch)
-        line += _appends(lines, _append_facts(specs, saved, branch))
+        line = lines.joined(line, _kept_append(lines, got.get("kept"), branch),
+                            _appends(lines, _append_facts(specs, saved, branch)))
         return finish_end(run, "here", line, shown, commit=commit, branch=branch)
     shown = _end_view(lines, saved, view, default, specs, None, False)
     if status == "kept":
@@ -3258,8 +3221,8 @@ def _here_outcome(run, saved, d, branch, got, view, standing, midrun):
         return _midrun_kept(run, midrun, branch, clause, shown, _append_facts(specs, saved, branch))
     if status in ("there", "nothing", "locked"):
         row = "locked" if status == "locked" else "nothing"
-        line = (lines.fill("row." + row, {}) + _kept_append(lines, got.get("kept"), branch)
-                + _appends(lines, _append_facts(specs, saved, branch)))
+        line = lines.joined(lines.fill("row." + row, {}), _kept_append(lines, got.get("kept"), branch),
+                            _appends(lines, _append_facts(specs, saved, branch)))
         return finish_end(run, row, line, shown, branch=branch)
     raise NotRun("the here form returned %s, for which §4 step 1 gives it no row" % status)
 
@@ -3277,7 +3240,7 @@ def _resume_here(run, rec, view, commit_key, journal):
     d = {k: rec.get(k) for k in ("default", "default_ref", "remote")}
     head, midrun = _head_branch(specs), rec.get("midrun") or {}
     if os.path.lexists(sb.git_paths(specs, "index.lock")[0][1]):
-        line = lines.fill("row.locked", {}) + _appends(lines, _append_facts(specs, rec, head))
+        line = lines.joined(lines.fill("row.locked", {}), _appends(lines, _append_facts(specs, rec, head)))
         return finish_end(run, "locked", line, run["view"], branch=head)
     if head is None or head != journal.get("onto"):
         _held_remove(specs, [journal["c2"]])
@@ -3426,8 +3389,8 @@ def _landing_end(run, saved, d, stay, got, view):
         if not got["pushed"]:
             return _push_step(run, saved, commit, default, view)
         facts = {"sha7": commit["sha7"], "files": commit["files"], "branch": default, "default": default, "specs": specs}
-        line = (_row_line(lines, "pushed-default", facts) + _landing_append(lines, commit, saved)
-                + _appends(lines, _append_facts(specs, saved, default)))
+        line = lines.joined(_row_line(lines, "pushed-default", facts), _landing_append(lines, commit, saved),
+                            _appends(lines, _append_facts(specs, saved, default)))
         return finish_end(run, "pushed-default", line, view, commit=commit, branch=default, pushed=True)
     if got["status"] == "held":
         refused = got["refused"]
@@ -3441,15 +3404,15 @@ def _landing_end(run, saved, d, stay, got, view):
         line = lines.fill("row." + row, v)
     elif got["status"] in ("there", "nothing", "locked"):
         row = got["status"]
-        line = lines.fill("row." + row, {"<default>": default, "<branch>": branch})
-        line += _kept_append(lines, got.get("kept"), branch)
+        line = lines.joined(lines.fill("row." + row, {"<default>": default, "<branch>": branch}),
+                            _kept_append(lines, got.get("kept"), branch))
     else:  # kept is the here form's alone, which no landing's journal takes
         raise NotRun("the landing returned %s, for which §4 step 1 gives the landing no row" % got["status"])
     # §6: the held, held-stuck and there rows, none of which commits the files this run, take no unsupported clause
     facts = _append_facts(specs, saved, branch)
     if row in ("held", "held-stuck", "there"):
         facts["mode"] = None
-    line += _appends(lines, facts)
+    line = lines.joined(line, _appends(lines, facts))
     return finish_end(run, row, line, view, branch=branch)
 
 
@@ -3469,7 +3432,7 @@ def _resume_landing(run, rec, view, commit_key, landing):
     d = {k: rec.get(k) for k in ("default", "default_ref", "remote")}
     stay, head = rec.get("stay"), _head_branch(specs)
     if os.path.lexists(sb.git_paths(specs, "index.lock")[0][1]):
-        line = lines.fill("row.locked", {}) + _appends(lines, _append_facts(specs, rec, head))
+        line = lines.joined(lines.fill("row.locked", {}), _appends(lines, _append_facts(specs, rec, head)))
         return finish_end(run, "locked", line, run["view"], branch=head)
     if _verified(specs, landing, d["default"]):
         record = held_entries(specs)
@@ -3519,8 +3482,8 @@ def _end_session(run, saved, d, head, message, view, boundary, catch=True):
     session_branch = saved["session_branch"]
 
     def ending(row, line, facts=None):  # a row that commits nothing: the block in the form run["view"] holds for it
-        return finish_end(run, row, line + _appends(lines, _append_facts(specs, saved, head, facts)), run["view"],
-                          branch=head)
+        return finish_end(run, row, lines.joined(line, _appends(lines, _append_facts(specs, saved, head, facts))),
+                          run["view"], branch=head)
 
     if session_branch is None:
         pulled = catch_up(specs, d["default"], d["default_ref"], on_write=boundary) if catch else None
@@ -3655,6 +3618,16 @@ def _replay_sha7(cls, result, sha7):
     return tip[:7] if tip and cls["row"] != "rejected" else sha7
 
 
+def _refusal(lines, row, f):
+    """specs-repo-git §6's <the refusal>, what follows a push origin refused for <row> and <f>, _row_line's: the refusal
+    recorded, with <the remedy> (_refused_remedy), or, where it could be recorded neither way, that a later run pushes
+    again."""
+    kept = f.get("record_kind") is not None
+    return lines.fill("app.refusal", {
+        "<branch>": f.get("branch"), "<error>": f.get("record_error"), "<the remedy>": _refused_remedy(lines, row, f) if kept else None,
+        lines.placeholder("app.refusal", "<so this is recorded"): 0 if kept else 1})
+
+
 def _replay_line(lines, cls, result, f):
     """specs-repo-git §6's row for a replay classify_replay read as <cls>, from <result> (None where it printed none) and
     the facts <f>: sha7 and files (the run's commit), branch, specs (<SPECS_PATH> as the run holds it), default,
@@ -3678,36 +3651,32 @@ def _replay_line(lines, cls, result, f):
                   "<the register clause>": _register_clause(lines, result.get("moves"))})
     if row == "replayed" and result.get("upstream_error"):
         tail = lines.fill("app.upstream-error", {"<upstream_error>": result["upstream_error"]})
-    elif row == "moved" and cls["why"] == "refused":  # from "but" on: row.moved.refused, then push-refused's own end
-        t = t[:t.index("but <why>")] + T["row.moved.refused"]
-        v["<the reason in parentheses>"] = f["reason"]
-        refused_row = _row_line(lines, "push-refused", dict(f, sha7=sha7, files=files))
-        tail = refused_row[refused_row.index("a rule there"):]
     elif row == "moved":
-        v["<why>"] = _why(lines, cls, result, f)
-    elif row == "rejected":
-        refused, remedy = result.get("refused"), T["remedy.rejected"]
-        v["<reason clause>"] = _reason_clause(lines, cls["reason"], refused, f)
-        if cls["reason"] == "checkout-moved":  # the line ends at its reason clause
-            t = t[:t.index("; " + remedy)]
+        refused = cls["why"] == "refused"  # push-refused's own end, whose <branch>, commits and remedy are this run's
+        v[lines.placeholder("row.moved", "<<why>;")] = 1 if refused else 0
+        if refused:
+            v.update({"<the reason in parentheses>": f["reason"], "<the refusal>": _refusal(lines, "push-refused", f)})
         else:
-            new = remedy
+            v["<why>"] = _why(lines, cls, result, f)
+    elif row == "rejected":
+        refused = result.get("refused")
+        v["<reason clause>"] = _reason_clause(lines, cls["reason"], refused, f)
+        if cls["reason"] != "checkout-moved":  # that line ends at its reason clause
+            remedy = "remedy.rejected"
             if cls["reason"] == "checked-out":  # run in that worktree, no switch; its path pasted as shell words
-                new = T["remedy.checked-out"]
-                v["<path>"] = lines.shell_path(refused["path"])
+                remedy, v["<path>"] = "remedy.checked-out", lines.shell_path(refused["path"])
             elif f.get("standing") != f["branch"]:
-                new = T["remedy.not-standing"]
-                v["<the branch the run stands on>"] = f.get("standing")
+                remedy, v["<the branch the run stands on>"] = "remedy.not-standing", f.get("standing")
+            v["<the remedy>"] = lines.fill(remedy, v)
             if cls["reason"] == "session-mode" and f.get("session_branch"):  # the overlay's lift and put-back around it
-                new = _swap(T["remedy.session-wrap"], "<the remedy as it reads without this wrapping, from its first git on>",
-                            new[len("run "):])
-                v.update({"<the script's path>": SB_SCRIPT, "<identity>": _identity(f["session_branch"])})
-            if new != remedy:
-                t = _swap(t, remedy, new)
-            if f.get("meets") != []:
-                tail = (lines.fill("app.rejected.meets", {"<the copies>": lines.AsIs("; ".join(f["meets"]))}) if f.get("meets")
-                        else lines.fill("app.rejected.unread", {"<path>": v.get("<path>") or lines.AsIs('"%s"' % f["specs"])}) if "meets" in f else "")
-    line = lines.fill(t, v) + tail
+                v["<the remedy>"] = lines.fill("remedy.session-wrap", dict(v, **{
+                    "<the script's path>": SB_SCRIPT, "<identity>": _identity(f["session_branch"])}))
+            if f.get("meets"):
+                v["<what comes first>"] = lines.fill("app.rejected.meets", {"<the copies>": lines.joined(*f["meets"], sep="; ")})
+            elif "meets" in f and f["meets"] is None:
+                v["<what comes first>"] = lines.fill("app.rejected.unread", {
+                    "<path>": v.get("<path>") or lines.AsIs('"%s"' % f["specs"])})
+    line = lines.joined(lines.fill(t, v), tail)
     return lines.preflight_form(line) if f.get("preflight") else line
 
 
@@ -3883,9 +3852,9 @@ def _replay_end(run, rec, branch, set_upstream, timed_out):
     cls = classify_replay(result, error, partial, timed_out)
     f = _replay_facts(run, rec, cls, result, error, branch, (stay or {}).get("branch") or branch, False)
     shown = dict(commit, sha7=_replay_sha7(cls, result, commit["sha7"]))
-    line = (_replay_line(lines, cls, result, f) + _landing_append(lines, commit, rec)
-            + _kept_append(lines, commit.get(KEPT), branch)
-            + _appends(lines, _append_facts(run["specs"], rec, branch)))
+    line = lines.joined(_replay_line(lines, cls, result, f), _landing_append(lines, commit, rec),
+                        _kept_append(lines, commit.get(KEPT), branch),
+                        _appends(lines, _append_facts(run["specs"], rec, branch)))
     view = _end_view(lines, rec, _view(run["specs"], rec), rec.get("default"), run["specs"], stay, not (landing or {}).get("stuck"))
     return finish_end(run, cls["row"], line, view, commit=shown, branch=branch, pushed=cls["row"] == "replayed")
 
@@ -4079,7 +4048,7 @@ def _g1_block(lines, specs, paths, in_progress=None, unread=()):
     if embedded:
         found = lines.fill("g1.embedded.found", dict(v, **{"<path list>": shown, "<path>": embedded}))
         if unread:
-            found += "; " + lines.fill("g1.unread.clause", dict(v, **{"<path>": list(unread)}))
+            found = lines.joined(found, "; ", lines.fill("g1.unread.clause", dict(v, **{"<path>": list(unread)})))
         block = _block_part(block, "Found:", found)
     elif unread:
         block = _block_part(block, "Found:", lines.fill("g1.unread.found", dict(
@@ -4379,9 +4348,10 @@ def _restarts(state, session, command, keys, head, top, now):
 
 def _block_part(block, label, text):
     """<block> with the part <label> opens -- its line from the label on, and the indented lines that continue it --
-    replaced by the label, the padding its line gives it, and <text>, unwrapped on one line; an empty <text> (a Fix
-    part with nothing to run, or nothing it can give ready to paste, specs-repo-git §5) leaves the label alone, with no
-    padding after it. ValueError where <block> has no such part: it is not a block §5 renders."""
+    replaced by the part <text> makes (specs_git_lines.part): the label and <text>'s sentences, unwrapped on one line, each
+    command on a line of its own beneath; an empty <text> (a Fix part with nothing to run, or nothing it can give ready to
+    paste, specs-repo-git §5) leaves the label alone. ValueError where <block> has no such part: it is not a block §5
+    renders."""
     rows = block.split("\n")
     i = next((k for k, row in enumerate(rows) if row.startswith(label)), None)
     if i is None:
@@ -4389,8 +4359,7 @@ def _block_part(block, label, text):
     j = i + 1
     while j < len(rows) and rows[j].startswith(" "):
         j += 1
-    pad = re.match(re.escape(label) + " *", rows[i]).group(0)
-    return "\n".join(rows[:i] + [(pad + text).rstrip()] + rows[j:])
+    return "\n".join(rows[:i] + _load_module("specs_git_lines").part(label, text) + rows[j:])
 
 
 def _g2_block(lines, specs, branch, default, variant=None, values=None):
@@ -4403,7 +4372,8 @@ def _g2_block(lines, specs, branch, default, variant=None, values=None):
     if variant:
         for label, part in (("Not done:", "not_done"), ("Fix:", "fix"), ("If ignored:", "if_ignored")):
             block = _block_part(block, label, lines.T["g2.%s.%s" % (variant, part)])
-    return lines.fill(block, dict({"<SPECS_PATH>": specs, "<branch>": branch, "<default>": default}, **(values or {})))
+    return lines.fill(block, dict({"<SPECS_PATH>": specs, "<branch>": branch, "<default>": default,
+                                   "<your initials>": "<your initials>"}, **(values or {})))  # the person's to put in
 
 
 def _g2_midrun(lines, block, midrun):
@@ -4416,8 +4386,14 @@ def _g2_midrun(lines, block, midrun):
         "<command>": midrun.get("command"), "<keys>": open_run_keys(midrun), "<branch>": midrun.get("branch")}))
 
 
+def _fix_alone(lines, block):
+    """<block>, from a run's record, its Fix: alone on its line: a run that started before the plugin was updated to 1.176.0
+    keeps one whose first command stands behind the label, where _make_default_fix would not find it."""
+    return re.sub(r"(?m)^Fix: +(?=\S)(?=(.*))", lambda m: "Fix:\n" + lines.INDENT if lines.COMMAND.match(m.group(1)) else m.group(), block)
+
+
 def _make_default_fix(lines, specs, default, ref, block):
-    """specs-repo-git §5 part 3: <block> with its Fix line, where that line opens with the switch to <default>
+    """specs-repo-git §5 part 3: <block> with its Fix, where its first command opens with the switch to <default>
     (g2.self.fix's text, which G2's plain block and g1.merged.fix open with too), opening with fix.make-default in that
     switch's place where refs/heads/<default> names no commit and <ref>, <default-ref>, names one: the branch made with
     no configuration write, its upstream set best-effort behind a `;`, then `switch --no-guess`, so git's guess, whose
@@ -4432,21 +4408,17 @@ def _make_default_fix(lines, specs, default, ref, block):
     values = {"<SPECS_PATH>": specs, "<default>": default, "<default-ref>": ref}
     switch, made = lines.fill("g2.self.fix", values), lines.fill("fix.make-default", values)
     rows = block.split("\n")
-    for i, row in enumerate(rows):
-        if not row.startswith("Fix:"):
-            continue
-        pad = re.match(r"Fix: *", row).group(0)
-        text = row[len(pad):]
-        text = switch + text[len(made):] if text.startswith(made) else text
-        if text == switch or text.startswith(switch + " "):
-            missing = sb.rev(specs, "refs/heads/" + default) is None and sb.rev(specs, ref) is not None
-            rows[i] = pad + (made + text[len(switch):] if missing else text)
-            held = _load_module("specs_git_handoff").held_by(sb, specs, default)
-            if held:  # the record keeps the block without this line, so no earlier print's stands here
-                rows.insert(i + 1, " " * len(pad) + lines.fill("fix." + held[0], dict(values, **{
-                    "<worktree>": lines.AsIs(lines.sq_path(held[1]))})))
-        return "\n".join(rows)
-    return block
+    i = rows.index("Fix:") + 1 if "Fix:" in rows else len(rows)  # the Fix's first command, where it holds one
+    text = rows[i].strip() if i < len(rows) and rows[i].startswith(" ") else ""
+    text = switch + text[len(made):] if text.startswith(made) else text
+    if text == switch or text.startswith(switch + " "):
+        missing = sb.rev(specs, "refs/heads/" + default) is None and sb.rev(specs, ref) is not None
+        rows[i] = lines.INDENT + (made + text[len(switch):] if missing else text)
+        held = _load_module("specs_git_handoff").held_by(sb, specs, default)
+        if held:  # the record keeps the block without these lines, so no earlier print's stand here
+            rows[i + 1:i + 1] = [lines.INDENT + x for x in lines.fill("fix." + held[0], dict(values, **{
+                "<worktree>": lines.AsIs(lines.sq_path(held[1]))})).split("\n")]
+    return "\n".join(rows)
 
 
 def _inside(top):
@@ -4537,19 +4509,18 @@ def _remove_refusal(root, branch):
         sb.git(root, "config", "--unset", key, check=False)
 
 
-def _rm_line(run, branch):
-    """B2's `rm -f "<record>"`, after a -D line, where <branch>'s push-refusal record file stands: branch -D, unlike -d
-    here, does not take the record with it."""
+def _record_file(run, branch):
+    """<branch>'s push-refusal record, where that file stands: what the -D line has removed too, since branch -D, unlike
+    -d here, does not take the record with it; else None."""
     path = sb.refusal_path(run["specs"], branch)
-    if path and os.path.isfile(path):
-        _emit(run, run["lines"].fill("pre.advisory-D.rm", {"<record>": path}))
+    return path if path and os.path.isfile(path) else None
 
 
 def _delete(run, branch, merged):
     """`branch -d <branch>`, never -D (specs-repo-git §3.4, and §3.5's B2), <merged> being _merged's answer for it. Where it deleted the branch -- exit 0, or the branch gone, as git leaves it where it could not write
     .git/config -- the push-refusal record removed, pre.deleted, and pre.b2-config where the branch's configuration
     still stands. Otherwise pre.delete-failed; for B2 on a branch merged by its second, third or fourth test, then
-    pre.b2-squash and the record's rm, the branch recorded in advised_D so the run gives the -D line once. Whether
+    pre.b2-squash, which names the record's removal too, the branch recorded in advised_D so the run gives the -D line once. Whether
     the branch was deleted."""
     rec, specs, lines = run["rec"], run["specs"], run["lines"]
     r = sb.git(specs, "branch", "-d", branch, check=False)
@@ -4557,8 +4528,7 @@ def _delete(run, branch, merged):
         _emit(run, lines.fill("pre.delete-failed", {"<branch>": branch, "<git's first error line>": _first_line(r, error=True)}))
         if merged["test"] in (2, 3, 4):
             _emit(run, lines.fill("pre.b2-squash", {"<branch>": branch, "<default>": rec["default"], "<SPECS_PATH>": specs,
-                                                    "<tip>": merged["tip"]}))
-            _rm_line(run, branch)
+                                                    "<tip>": merged["tip"], "<record>": _record_file(run, branch)}))
             if branch not in rec["advised_D"]:
                 rec["advised_D"].append(branch)
         return False
@@ -4571,22 +4541,16 @@ def _delete(run, branch, merged):
 
 def _refused_line(lines, specs, branch, default, p, extra=None):
     """specs-repo-git §4 step 6's refusal inside §3.4, for push()'s result <p>: pre.refused, with the remedy §6's push
-    refused row gives -- what follows its `no later run pushes it; ` -- in the form <extra>'s facts give it (the session
-    branch's, or the one that says the mode turns on: _row_line); or, where the refusal could be recorded neither way,
-    its unrecorded form, which names no remedy."""
-    T = lines.T
-    v = {"<branch>": branch, "<the reason in parentheses>": p["reason"]}
-    if p["recorded"] is None:
-        t = T["pre.refused"]
-        return lines.fill(t[:t.index(", and this is recorded")] + T["pre.refused.unrecorded"],
-                          dict(v, **{"<error>": p["record_error"]}))
-    row = _row_line(lines, "push-refused", dict({"sha7": "-", "files": 0, "branch": branch, "default": default,
-                                                 "specs": specs, "reason": p["reason"], "record": p["record"],
-                                                 "record_kind": p["recorded"], "record_error": p["record_error"]},
-                                                **(extra or {})))
-    opening = "no later run pushes it; "
-    v["<the remedy §6's push-refused line gives>"] = row[row.index(opening) + len(opening):]
-    return lines.fill("pre.refused", v)
+    refused row gives (_refused_remedy), in the form <extra>'s facts give it (the session branch's, or the one that says the
+    mode turns on); or, where the refusal could be recorded neither way, that a later run pushes the branch again, with no
+    remedy."""
+    kept = p["recorded"] is not None
+    f = dict({"branch": branch, "default": default, "specs": specs, "record": p["record"], "record_kind": p["recorded"]},
+             **(extra or {}))
+    return lines.fill("pre.refused", {
+        "<branch>": branch, "<the reason in parentheses>": p["reason"], "<error>": p["record_error"],
+        "<the remedy>": _refused_remedy(lines, "push-refused", f) if kept else None,
+        lines.placeholder("pre.refused", "<is recorded"): 0 if kept else 1})
 
 
 def _session_rejected_preflight(lines, branch, default, sync):
@@ -4595,7 +4559,8 @@ def _session_rejected_preflight(lines, branch, default, sync):
     ending -- §6's clause for those paths after it, the clause that ending points at."""
     row = _row_line(lines, "rejected", {"sha7": "-", "files": 0, "branch": branch, "session_branch": branch, "sync": sync})
     v = {"<identity>": _identity(branch), "<default>": default}
-    return lines.preflight_form(row) + _conflict_clause(lines, "app.session.conflict-origin", "origin/" + branch, sync, v)
+    return lines.joined(lines.preflight_form(row), _conflict_clause(
+        lines, "app.session.conflict-origin", "origin/" + branch, sync, v))
 
 
 def _push(run, branch, sync=None):
@@ -4825,8 +4790,8 @@ def _b4(run, branch):
 def _host_key_line(run):
     """specs-repo-git §3.2's host-key line, once in the run: pre.host-key naming origin's host and port as
     keyscan_target gives them, and <known-hosts name>, the name known_hosts holds the host's key under -- the host,
-    or "[<host>]:<port>" where a port is named, double-quoted for the shell since [ is a pattern character there,
-    and since the line single-quotes each command it names -- or pre.host-key.unnamed where it names none."""
+    or "[<host>]:<port>" where a port is named, double-quoted for the shell since [ is a pattern character there
+    -- or pre.host-key.unnamed where it names none."""
     url = sb.git(run["specs"], "remote", "get-url", "origin", check=False)
     target = keyscan_target(sb.text(url) if url.returncode == 0 else None)
     if target["host"]:
@@ -5392,8 +5357,7 @@ def _settle_branch(run, branch, landed=None):
             _delete(run, branch, merged)
         elif branch not in rec["advised_D"]:
             _emit(run, lines.fill("pre.advisory-D", {"<branch>": branch, "<default>": rec["default"], "<SPECS_PATH>": specs,
-                                                     "<tip>": merged["tip"]}))
-            _rm_line(run, branch)
+                                                     "<tip>": merged["tip"], "<record>": _record_file(run, branch)}))
             rec["advised_D"].append(branch)
         return
     commits = (_scope(run, branch) or {}).get("commits")
@@ -7219,7 +7183,7 @@ def _handoff_host():
                                  session_branch_script=os.path.join(HERE, "session-branch.py"), session=_Session,
                                  session_subject=session_subject, signal_of=_signal_of, today=_today,
                                  carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
-                                 reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
+                                 reserved=adr.reserved, in_class=_in_class, survivors=adr.survivors,
                                  key_re=KEY_RE, carrier_fields=carrier_fields, record_opened=_record_opened, handoff_diff=handoff_diff,
                                  handoff_stage=handoff_stage, handoff_commit=handoff_commit, refuse_links=refuse_links,
                                  forge=lambda: _Forge(_load_module("forge")),

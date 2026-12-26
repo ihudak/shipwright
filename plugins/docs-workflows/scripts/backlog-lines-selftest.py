@@ -10,6 +10,7 @@ DW_PATH = os.path.join(HERE, os.pardir, "commands", "docs-write.md")
 DV_PATH = os.path.join(HERE, os.pardir, "commands", "docs-verify.md")
 DC_PATH = os.path.join(HERE, os.pardir, "commands", "docs-capture.md")
 DA_PATH = os.path.join(HERE, os.pardir, "commands", "docs-audit.md")
+PS_PATH = os.path.join(HERE, os.pardir, "references", "docs-profiles", "docs-profile-schema.md")
 BR_PATH = os.path.join(HERE, os.pardir, "references", "docs-iteration", "backlog-run.md")
 # ARGV-LOCALE: the lead of every inline program in docs-workflows' commands, references, agents, skills and hooks --
 # python3 in isolated mode and in UTF-8 mode, so a program decodes its arguments as UTF-8 whatever the locale, as it
@@ -340,6 +341,39 @@ def case_formatter_stops_pinned(tmp):
     for word in ('`"shape": "ok"`', "`duplicates` empty", "`duplicates_outside_class` 0", "`unprotected` empty", "`%s`" % IGNORE_LINE, "carry each comment Phase 0 held",
                  "where `units` is another number"):
         _true(word in phase, "/docs-audit's Phase 5 names " + word)
+
+
+def case_audit_folder_without_origin(tmp):
+    """A recorded folder whose entry holds no origin has nothing to compare: /docs-audit takes it without a question only
+    under $REPOS_PATH. The schema states the rule, the command makes the place test and asks the question it has."""
+    with open(PS_PATH, encoding="utf-8") as fh:
+        rule = [ln for ln in fh.read().split("\n") if ln.startswith("- `source_repos[].path` is an absolute path")]
+    _eq(len(rule), 1, "the schema's paragraph on path, once")
+    _true("**An entry that records no `origin` leaves nothing to compare.**" in rule[0], "the schema's rule")
+    with open(DA_PATH, encoding="utf-8") as fh:
+        step = fh.read().split("\n5. **Resolve the source repositories.**", 1)[1].split("\n6. ", 1)[0]
+    lead = [ln for ln in step.split("\n") if ln.startswith("   - **Where the profile records the key**")]
+    _eq(len(lead), 1, "step 5's bullet on a recorded set, once")
+    for word in ("§7's place test prints `inside`", "is asked about as a clone of another `origin` is"):
+        _true(word in lead[0], "step 5 names " + word)
+    _true("records no origin, and that clone lies in no folder of $REPOS_PATH" in step, "the question says why it is put")
+    # The repository the run was started on is known where the entry records no origin: the same folder, by any path to it.
+    same = "test '<path>' -ef '<top>'"
+    known = "where the entry records none, is `<top>` itself, as `%s` exits 0" % same
+    _true(known in lead[0], "step 5 takes the repository of the run")
+    _true("where the entry records an `origin`, is a clone of it" in lead[0].split(known)[0], "and only after a recorded origin")
+    held = "   - **A recorded `path` is held to a class before any command names it.**"
+    _true(0 <= step.find(held) < step.find("   - **The clone test.**"), "the class test stands before every command that takes the path")
+    _true("given `'abs-path'` and the path" in step[step.find(held):], "and names the class")
+    _true("abs-path` class" in rule[0], "the schema holds the path to it too")
+    _true("`%s`" % same in rule[0], "the schema's rule names it")
+    top, other = os.path.join(tmp, "docs repo"), os.path.join(tmp, "other")
+    os.mkdir(top)
+    os.mkdir(other)
+    os.symlink(top, os.path.join(tmp, "link"))
+    for path, code in ((top, 0), (os.path.join(tmp, "link"), 0), (other, 1), (os.path.join(tmp, "gone"), 1)):
+        r = subprocess.run(["bash", "-c", same.replace("<path>", path).replace("<top>", top)])
+        _eq(r.returncode, code, "%s against the run's repository" % os.path.basename(path))
 
 
 def case_quoted_scalars_in(tmp):
@@ -14880,7 +14914,7 @@ def case_utf8_restart(tmp):
 
 
 CASES = (case_bf_sample_in_shape, case_crlf_ok, case_byte_order_mark, case_unprotected_named, case_formatter_form_told,
-         case_formatter_stops_pinned, case_quoted_scalars_in, case_block_scalar_out,
+         case_formatter_stops_pinned, case_audit_folder_without_origin, case_quoted_scalars_in, case_block_scalar_out,
          case_quoted_multiline_out, case_flow_question_out,
          case_flow_items_out, case_top_key_twice_out, case_flow_multiline_out, case_continuation_out, case_nested_continuation_out,
          case_anchor_alias_tag_tab_out, case_control_out, case_encoding_out, case_key_out, case_second_id_out,

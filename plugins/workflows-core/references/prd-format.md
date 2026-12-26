@@ -1,6 +1,6 @@
 # Product Requirements Document format (embedded authority)
 
-The canonical structure and per-section rules for a `prd.md` PRD file — one per PRD folder, its identity carried by the folder rather than by its own name (`references/addressing.md` §2, §4). `/create-prd` and `/update-prd` author
+The canonical structure and per-section rules for a `prd.md` PRD file — one per PRD folder, its identity carried by the folder rather than by its own name (`workflows-core:addressing` §2, §4). `/create-prd` and `/update-prd` author
 against this file; `prd-reviewer` reviews against it, and `/release-notes` reads its former mirror fields. The PRD is **product-level** (a PRD): what / why /
 for-whom, **not** how — no implementation detail. A mandatory **spine** (always present) plus an
 **adapt-in menu** whose clusters are pulled only when the idea warrants them (never an empty section).
@@ -94,7 +94,7 @@ behaviour on commands used heavily by non-BRD routes and belongs in its own incr
 They are written, and preserved through a refresh, because provenance recorded at authoring time is the
 precondition for any build-ladder consumer: re-deriving it later would mean re-reading a BRD tree that may
 have moved on. A `brd_key` may carry a third numeric segment
-(`references/addressing.md` §1 fixes no depth), so a PRD authored inside a BRD slice is filed
+(`workflows-core:addressing` §1 fixes no depth), so a PRD authored inside a BRD slice is filed
 under a key the two-segment form would reject — validate **that folder-side key**, and the
 folder name built from it, against §1's grammar rather than a narrower one. **The same holds of
 `key`**, which on the BRD route *is* that slice key: it fixes no depth either, and a rule that
@@ -107,7 +107,7 @@ forward unchanged rather than re-deriving it. **It was for a time deferred on th
 tracker step that minted a second identity and wrote it back; that step is gone, nothing replaced it,
 and the field simply stayed unset — which left `/document` and `/release-notes` grepping commits for
 an empty key. (The folder itself still resolved: a slice's carrier is its `brd-link.md`, `kind: brd`,
-which sorts before `prd.md` in `references/addressing.md` §4's order whether or not `prd.md` carries
+which sorts before `prd.md` in `workflows-core:addressing` §4's order whether or not `prd.md` carries
 a key.) There is no second identity to keep straight: one namespace, one grammar, and the folder's
 key is the key. **So there is no
 legitimate state in which `brd_key` stands beside an absent `key`** — `product-workflows:prd-reviewer` raises
@@ -142,7 +142,7 @@ own `clickup_id` disappears on the next run and nothing reports it. <!-- vendor-
 radius is not: it is what makes the frontmatter extensible rather than a closed vocabulary.
 
 **There is one key namespace.** `brd_key` and `key` both name a folder in `$SPECS_PATH`, validated
-for shape and never looked up anywhere (`references/addressing.md` §1). The second, narrower grammar
+for shape and never looked up anywhere (`workflows-core:addressing` §1). The second, narrower grammar
 this paragraph used to police belonged to a tracker-minted key, and no tracker mints anything now.
 
 **`release_versions`, `change_type` and `release_notes_category` are authored here, and that is a

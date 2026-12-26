@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.176.0] — 2026-12-26
+## [1.179.0] — 2026-12-26
 
 **On GitLab, `/workflows-core:after-merge` now asks GitLab itself what became of your merge requests**, through `glab`, GitLab's own client, as it asks GitHub through `gh`. Until now it went by git alone there, which shows what has reached the default branch and nothing else. What you need is `glab`, logged in to your host: `glab auth login --hostname <your GitLab>`. Without it nothing changes, save that the report says what would bring GitLab's word. On GitHub nothing changes. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The script was run against a public project on gitlab.com, without a login; the command itself was not run, nor the script on a self-managed GitLab.
 
@@ -21,6 +21,63 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - Where `glab` gives no answer, the report's note says so, and how to look into it: `glab auth status`. Where it is not installed, hangs or cannot read the project, it is called for that repository no more in that run.
 - **A token in `GITLAB_TOKEN` goes to one server**: the one `GITLAB_HOST` names, or gitlab.com. Older versions of `glab`, 1.138.0 for one, send it to any GitLab they are asked about, and newer ones no longer do. This is so for every command that asks through `glab`. Where your token is for a GitLab of your own, set `GITLAB_HOST` beside it, or log in with `glab auth login --hostname <your GitLab>`.
+
+## [1.178.0] — 2026-12-26
+
+**A command finds the folder you name with far less reading.** Until now a run read 150,000 characters of rules, about 60,000 tokens, to find one folder of your specs repository, and carried them to its end. A script finds the folder now, and the run reads about 11,000 characters for it, or 19,000 where it needs a rare rule. For a `/design` that is about $1 to $3 less, worked out from token counts and not measured in a whole run. Update `workflows-core` alone, then restart Claude Code: the commands of every other plugin gain at once, and nothing breaks beside an older one. The address step was run 36 times with Claude Haiku 5.5 on a small made-up repository: it found the right folder or stopped rightly each time. No whole command was run.
+
+### Added
+
+- **`workflows-core`'s skill `address`, with `scripts/address.py`.** It says which folder a key, a folder's whole name or an `@<path>` names, whether that is a BRD, a PRD or an Epic, and which folder stands above it. It lists the folders under one and makes a new folder's name from a title. It writes nothing and asks nothing.
+
+### Changed
+
+- **Two folders with one key**: the run names both and gives each one's path as you would type it, `@<path>`.
+- **A folder that is there is found, or the run says why not**, where it was *not found* before:
+  - its name, or a path to it, typed with an accent as one letter where the folder holds a letter and an accent, or the other way round;
+  - a folder you have no right to open on the way to the one you name;
+  - a folder whose document is a symbolic link. The run reads nothing through a link, and says so.
+- Where `SPECS_PATH` names no directory, a run says so, and no longer that there is no such folder.
+- **A folder you name by its whole name is that folder.** Where another one had the same key, a run could take that other one without a word. It names both now and stops.
+- **A folder named by its whole name or by its path that is gone once the run has changed branches**: the run says on which branch it was and which one you stand on now.
+- A folder's whole name with an underscore behind the key, `ACME-40_ledger`, is read as that folder.
+
+### Fixed
+
+- On a Mac, a handoff takes a folder for the one it is where your `SPECS_PATH` is typed in another case. It stopped with `--folder= lies outside SPECS_PATH`. Tried with a stand-in on Linux, not on a Mac.
+
+## [1.177.0] — 2026-12-26
+
+**The look for a newer version that waits on a branch serves the whole BRD route now**, and after a compaction a run that has made its last commit finds its way on too. Update `workflows-core`, `product-workflows` and `dev-workflows` together, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- The look for a newer version that waits on a branch now serves the whole BRD route, and says of a branch it could not read that it could not, for a document your default branch does not hold yet as well.
+- Where a branch is named after another folder than the document's, the line about a newer version names the document's folder.
+- The rule on refreshing clones puts its question last: after the clones are looked for and the list of repositories is settled, and not at all where no clone is left. `/design`, `/create-ard`, `/update-spec` and `/epics` follow it.
+
+### Fixed
+
+- **After a compaction, Claude is also told how a run goes on that has made its last commit but not finished**, as `/product-workflows:brd-split` with *Ground now*.
+- **On a Mac, a sibling Epic is read, and a document under git-lfs is not refused as changed, where a name holds an accent.** This goes on from 1.175.1 and 1.175.2.
+- On a Mac, going on without a version that waits no longer brings the question about the switch a second time where the folder's name was given with its accent apart.
+- On Linux, two files whose names differ only in how an accent is saved are two files again: since 1.175.1 the look for a waiting version, and `/prompt`'s for an open branch, could take one for the other, and since 1.175.2 `/frames` could ask for one picture's description again and again.
+
+## [1.176.0] — 2026-12-26
+
+**A command that a run gives you to copy now stands on a line of its own.** Until now it stood inside a sentence, with a comma, a bracket or more words behind it, and a comma copied along names another branch or file. Now the sentences come first and say what each command is for (*the command beneath*, *the first command beneath*), and the commands follow, one on each line, in that order. This holds for the lines about your specs repository that all commands share: the notices and the last line of a run, the stops before a run reads a document, the lines after a handoff, and what a run says where it does not find a folder. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, whole commands were not.
+
+### Changed
+
+- **The commands themselves are the same**, with two exceptions:
+  - where you have set no initials, the notice gives a whole command to set them, which you complete;
+  - where a second folder of the repository has the refused branch checked out, the `git reset --keep` for that folder is a command to copy too, in which you put the folder.
+- Behind the command that deletes a merged branch, the one that removes the record of a refused push has a sentence now that says what it is for.
+- In a notice and in a stop, a `Fix:` that opens with a command stands alone on its line, and the command beneath it.
+- **Where you have to look at something before the next command, the line says to run the first on its own**: a new key for a host, what a prune would drop, a file that a pull would write over. The commands stand in one block now, and one copy takes them all.
+- **Where a pull can write over a file that git ignores, the line says so before it names the pull**, no longer behind it, so that you can run the commands from top to bottom.
+- Where a branch was deleted on the server and yours holds more, the line has you look at the difference first.
+- After a push that failed, `In that commit:` stands above the files the commit holds, so that no file name reads as a part of the command above it.
 
 ## [1.175.3] — 2026-12-25
 

@@ -76,6 +76,11 @@ plain `init` and `init --resume` are not guarded. `session`, `started`, `updated
   redact_url, and every other string through strip_userinfo, which strips the userinfo of a URL's
   authority -- through the last @ before the first / after its :// -- and keeps an @ in a URL's
   path. Every write stores `run_environment.specs_origin` as redact_url gives it.
+  --from <file>                      for init, init --recover, init --resume, set and append: the JSON
+                                     object is read from that file in place of stdin, and set and
+                                     append then take no pairs. `/implement` writes the file with the
+                                     Write tool, so no text of it is typed into a command. A file that
+                                     cannot be read exits 2, nothing written.
   run-state.py redact-text           stdin, as one text, printed through redact_text -- git's output,
                                      which can quote origin's URL with a credential in it -- bytes
                                      that are no UTF-8 coming back as they came; it reads no file and
@@ -862,9 +867,9 @@ def pairs(args, stdin, verb):
                            % (verb, show(args[i]), verb, PAIRS))
         return [(args[i], parse(args[i + 1], "the value for %s" % show(args[i])))
                 for i in range(0, len(args), 2)]
-    obj = parse(stdin.read(), "stdin")
+    obj = parse(stdin.read(), "the object handed")
     if not isinstance(obj, dict) or not obj:
-        raise Fail(2, "%s with no pairs reads a non-empty JSON object of key: value on stdin" % verb)
+        raise Fail(2, "%s with no pairs reads a non-empty JSON object of key: value, from the file --from names" % verb)
     return list(obj.items())
 
 
@@ -895,9 +900,9 @@ def cmd_init(f, args, stdin, out, session):
     if args not in ([], ["--recover"]):
         raise Fail(2, "init takes only --recover or --resume")
     recover = args == ["--recover"]
-    d = parse(stdin.read(), "stdin")
+    d = parse(stdin.read(), "the object handed")
     if not isinstance(d, dict) or d.get("format", 2) != 2:
-        raise Fail(2, "init reads a JSON object on stdin, its format 2 where it gives one")
+        raise Fail(2, "init reads one JSON object, from the file --from names, its format 2 where it gives one")
     d = merged(d)
     os.makedirs(os.path.dirname(f), exist_ok=True)
     dd = durable_dir(f)
@@ -969,9 +974,9 @@ def resumable(f):
 
 def cmd_resume(f, stdin, out, session):
     resumable(f)  # the file first: no file exits 1 whatever stdin holds
-    given = parse(stdin.read(), "stdin")
+    given = parse(stdin.read(), "the object handed")
     if not isinstance(given, dict):
-        raise Fail(2, "init --resume reads a JSON object on stdin, holding only %s" % ", ".join(RESUME_KEYS))
+        raise Fail(2, "init --resume reads one JSON object, from the file --from names, holding only %s" % ", ".join(RESUME_KEYS))
     refuse("init --resume: the object", [show(k) for k in given if k not in RESUME_KEYS], [])
     checked(list(given.items()), "init --resume: the object")
     want = dict(KEYS)
@@ -1369,6 +1374,20 @@ def rescue(keep, f, dd, out):
 VERBS = ("init", "open", "read", "peek", "set", "append", "persist", "remove", "redact-text")
 
 
+class given_in:
+    """The file --from names, read as stdin is: as UTF-8, a byte that is none kept."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def read(self):
+        try:
+            with open(self.path, encoding="utf-8", errors="surrogateescape") as r:
+                return r.read()
+        except (OSError, ValueError) as e:
+            raise Fail(2, "the file --from names cannot be read: %s" % type(e).__name__)
+
+
 def run(argv, stdin, out, repo=".", session=None):
     """One call; session is the caller's CLAUDE_CODE_SESSION_ID, None where it has none."""
     if argv[:1] == ["--repo"]:
@@ -1386,6 +1405,11 @@ def run(argv, stdin, out, repo=".", session=None):
         data = stdin.buffer.read().decode("utf-8", "surrogateescape") if hasattr(stdin, "buffer") else stdin.read()
         out.write(redact_text(data).encode("utf-8", "surrogateescape"))
         return
+    if verb in ("init", "set", "append") and "--from" in (args if verb == "init" else args[:1]):
+        i = args.index("--from")
+        if len(args) != i + 2:
+            raise Fail(2, "%s: --from takes one file, last in the call, and no pairs beside it" % verb)
+        stdin, args = given_in(args[i + 1]), args[:i]
     f = state_path(repo)
     try:
         if verb == "init":
@@ -1570,6 +1594,44 @@ def selftest():
         code, out = call(["open", "Phase 1.6"], repo=repo)
         check("open prints non-ASCII unescaped", code == 0 and "ünï cöde" in out and "\\u00fc" not in out)
 
+        # the object in a file, --from, in place of stdin, for each verb that takes one
+        held = os.path.join(tmp, "held")
+        subprocess.run(["git", "init", "-q", held], check=True)
+        given, kept = os.path.join(tmp, "given.json"), state_path(held)
+
+        def put(text):
+            with open(given, "w", encoding="utf-8") as w:
+                w.write(text)
+            return given
+
+        def now_held():
+            with open(kept, encoding="utf-8") as r:
+                return json.load(r)
+        code, _ = call(["init", "--from", put(json.dumps(fresh(**{"class": "MODERATE"})))], repo=held)
+        check("init --from reads the object from a file (%s)" % said[0], code == 0 and now_held()["class"] == "MODERATE")
+        if code:  # so that the rows below stand on a file
+            call(["init"], json.dumps(fresh()), held)
+        code, _ = call(["set", "--from", put('{"class": "HIGH-RISK", "assumptions": ["a\\nb"]}')], repo=held)
+        check("set --from reads the object from a file, a line break in a text kept", code == 0 and now_held()["class"] == "HIGH-RISK"
+              and now_held()["assumptions"] == ["a\nb"])
+        code, _ = call(["append", "--from", put('{"assumptions": "c"}')], repo=held)
+        check("append --from reads the object from a file", code == 0 and now_held()["assumptions"] == ["a\nb", "c"])
+        code, _ = call(["init", "--resume", "--from", put('{"specs_git": null}')], repo=held)
+        check("init --resume --from reads the object from a file", code == 0)
+        for argv, text in ((["set", "--from", given], "[1]"), (["init", "--from", given], "no JSON"), (["set", "--from", given + ".gone"], "{}"),
+                           (["set", "--from"], "{}"), (["set", "--from", given, "class", '"X"'], '{"class": "X"}')):
+            before = now_held()
+            put(text)
+            code, _ = call(argv, repo=held)
+            check("--from: %r over %r changes nothing and exits 2 (%d)" % (argv[:2], text, code), code == 2 and now_held() == before)
+        call(["set", "--from", given + ".gone"], repo=held)
+        check("a file --from cannot read is named by the reason alone (%s)" % said[0], "FileNotFoundError" in said[0] and "gone" not in said[0])
+        # what an error says to correct is the file handed over, never standard input
+        for argv, text in ((["init"], "no JSON"), (["init"], "[1]"), (["init", "--resume"], "no JSON"), (["init", "--resume"], "[1]"),
+                           (["set"], "no JSON"), (["set"], "[1]"), (["append"], "[1]")):
+            call(argv + ["--from", put(text)], repo=held)
+            check("--from: %r over %r names the object handed (%s)" % (argv, text, said[0]), said[0] and "stdin" not in said[0]
+                  and ("the object handed" in said[0] or "from the file --from names" in said[0]))
         # multi-key set: argv pairs and a stdin object, dotted keys
         plan_x = os.path.join(tmp, "dw-impl-plan-x")
         code, _ = call(["set", "class", '"SIGNIFICANT"', "files.plan_file", json.dumps(plan_x)], repo=repo)

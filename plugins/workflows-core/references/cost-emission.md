@@ -448,7 +448,7 @@ discriminator is the presence of **downstream engineering artifacts** — any
 
 **`/frames` inference (which route the indexed folder sits on).** The
 discriminator is the **resolved folder's own `kind`**, which the run has already
-read off its frontmatter (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §4) in
+read off its frontmatter (`workflows-core:addressing` §4) in
 order to address it at all — re-derivable from disk, like `/release-notes`'s and
 unlike the `target_command` one below:
 
@@ -473,7 +473,7 @@ unlike the `target_command` one below:
   this command's only branch outside the BRD route already uses.
 
 **No indexing run reaches a third kind**, because §3 of
-`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` returns exactly those three kinds
+`workflows-core:addressing` returns exactly those three kinds
 and `/frames` refuses an address that resolves to none of them; that refusal's own
 entry takes the branch above. Indexing
 a frame set is real spend on a real artifact in the specs tree, which is why this
@@ -592,7 +592,7 @@ a requirement set rather than a step that advances one. Both proposal commands t
 it, at the `pm` role.
 
 **Keys.** Reuse the run's own resolution — `resolve-address`
-(`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §3) plus the specs-dir matching feedback and
+(`workflows-core:addressing` §3) plus the specs-dir matching feedback and
 follow-ups already use. Record `prd` always and `epic` when the resolved kind is `epic`.
 
 ## 8. Persistence ladder (specs-first; never cwd)
@@ -602,7 +602,7 @@ subdir. Walk top-down; stop at the first tier that applies:
 
 **Run `env-check` first** (`Skill(skill: "workflows-core:reference", args: "session-hygiene env-check")`, `session-hygiene.md` §7), before tier 1: it sets `specs_git: misrooted` where the run no longer stands in the environment its preflight printed.
 
-**Before tier 1: the run carries `specs_git: misrooted`** (`specs-repo-git.md` §3.1, `addressing.md` §3 `specs-root-check`'s stop, `session-hygiene.md` §7's `env-check`, or its §6's *Stop*) → **report-only**, as in tier 4, whatever else would apply. Where `$SPECS_PATH` is set but misplaced, any write under it lands where `specs-repo-git.md` §2.1's classifier puts it in OTHER, or takes it for an artifact that cannot be staged from `$SPECS_PATH` and that the first run after the variable is fixed would commit in the wrong place; after `session-hygiene.md` §6's *Stop* the run is no longer in the environment it recorded, and writes nothing more. A pending entry written there would never reconcile, and §9 does not run either.
+**Before tier 1: the run carries `specs_git: misrooted`** (`specs-repo-git.md` §3.1, `workflows-core:addressing` §3 `specs-root-check`'s stop, `session-hygiene.md` §7's `env-check`, or its §6's *Stop*) → **report-only**, as in tier 4, whatever else would apply. Where `$SPECS_PATH` is set but misplaced, any write under it lands where `specs-repo-git.md` §2.1's classifier puts it in OTHER, or takes it for an artifact that cannot be staged from `$SPECS_PATH` and that the first run after the variable is fixed would commit in the wrong place; after `session-hygiene.md` §6's *Stop* the run is no longer in the environment it recorded, and writes nothing more. A pending entry written there would never reconcile, and §9 does not run either.
 
 **Before tier 1, too: the caller passes `report_only: true`** → **report-only**, as in tier 4. Its tree belongs to another session now — `/dev-workflows:implement`'s stop on its run-state file's exit `9`, on a direct run from inside the specs repository, which is the code repository the session that took the run over works in — so a cost file written there would land in that session's tree, and its `commit-artifacts` or a later commit of that session's would take it; `specs-repo-git.md` §4 step 1's *Superseded* outcome commits nothing there either. §9 does not run.
 

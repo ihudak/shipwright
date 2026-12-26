@@ -94,7 +94,7 @@ Where the caller's PRD folder holds a `prd.md` asserting no `kind: prd`
 — which `/epics` reads as no PRD and `/product-workflows:create-prd` counts as found, offering
 `/product-workflows:update-prd` or an overwrite — the offer names neither: in their place it says
 that the file asserts no `kind: prd`, and that adding the `kind: prd` and `key: <PRD>` its format
-carries (`${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §5) is what lets
+carries (`workflows-core:addressing` §5) is what lets
 `/product-workflows:epics <PRD>` read it, once that edit is merged to the default branch or, on a
 specs tree that is no git repository, once it is made — where the offer is an option of a
 question, the option left out and that said in the question's own text. An offer whose run stops the moment it starts is the same defect the
