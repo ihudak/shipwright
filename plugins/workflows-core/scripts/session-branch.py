@@ -2031,6 +2031,22 @@ def _filter_stores(root, path):
     return fields[1]
 
 
+@contextlib.contextmanager
+def index_ahead(root, paths):
+    """An index of its own, for a `with`: a copy of the one here in which each file of <paths> that git does not track stands as one
+    to come (add -N), an ignored one too, so that a diff against HEAD by it says what a commit of <paths> will add, a rename as
+    a rename, before anything is staged. That add stores nothing of a file."""
+    index = os.path.join(root, text(git(root, "rev-parse", "--git-path", "index")))
+    here = [p for p in paths if os.path.lexists(os.path.join(root, p)) and (linked(root, p) or not os.path.isdir(os.path.join(root, p)))]
+    with tempfile.TemporaryDirectory(prefix="session-branch-") as td:
+        scratch = os.path.join(td, "index")
+        if os.path.exists(index):
+            shutil.copy2(index, scratch)
+        for i in range(0, len(here), 500):
+            git(root, "add", "-N", "-f", "--", *[":(literal)" + p for p in here[i:i + 500]], env={"GIT_INDEX_FILE": scratch}, settings=_WHOLE_INDEX)
+        yield scratch
+
+
 def worktree_blob(root, path, write=False):
     """The blob id git would store for the working copy of <path>, or None; with write, the blob is stored. Where the
     path is tracked and its working copy is unchanged against the index (changed_paths), it is the
@@ -2268,6 +2284,69 @@ def refusal_record(root, branch):
             except (OSError, ValueError):
                 return "an earlier run"
     return config(root, "branch.%s.workflowsPushRefused" % branch)
+
+
+def _unlooked_folder(root):
+    """Where keep_from_push's records stand, beside the push refusals (refusal_path)."""
+    refusals = refusal_path(root, "")
+    return refusals and os.path.join(os.path.dirname(os.path.dirname(refusals)), "not-looked-through")
+
+
+def keep_from_push(root, sha):
+    """The commit <sha>, one of ours that holds a file as somebody saved it past the look, and that could not be taken back, written
+    down so that no push of the family takes it out, in this run or a later one, until a look over it finds nothing (unlooked).
+    NotRun where that cannot be written."""
+    folder = _unlooked_folder(root)
+    try:
+        if folder is None:
+            raise OSError("git names no common directory")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, sha), "w", encoding="utf-8") as fh:
+            fh.write(time.strftime("%Y-%m-%d") + "\n")
+    except OSError as e:
+        raise NotRun("commit %s holds a file saved past the look for secrets, and that could not be written down (%s): look at it "
+                     "before a push of its branch, by hand or by a later run" % (sha[:7], e.strerror or e))
+
+
+def _kept_from_push(root, tip):
+    """[(commit, its record)] of keep_from_push's that <tip> holds and no branch of origin does. The record of a commit that origin
+    has, or that is not here any more, is taken away."""
+    folder, out = _unlooked_folder(root), []
+    for sha in sorted(os.listdir(folder)) if folder and tip and os.path.isdir(folder) else ():
+        at = os.path.join(folder, sha)
+        if rev(root, sha) is None or text(git(root, "for-each-ref", "--count=1", "--contains", sha, "refs/remotes/origin")):
+            os.unlink(at)
+        elif is_ancestor(root, sha, tip):
+            out.append((sha, at))
+    return out
+
+
+def unlooked(root, tip):
+    """Why no push may take <tip> out, or None: it holds a commit that nobody has looked through (keep_from_push), and a look over
+    what that commit adds finds something, or cannot be made. One that finds nothing takes the record away."""
+    for sha, at in _kept_from_push(root, tip):
+        adds = {p: new for p, (_, new) in both_sides(git(root, "diff-tree", "--no-commit-id", "-r", "--root", *RAW, sha)).items() if new and new[0] != "160000"}
+        look = Look(root, list(adds), [rev(root, sha + "^")])
+        seen = {p: look.seen(p, new[1]) for p, new in adds.items()}
+        found, blind = [p for p, (kinds, _) in seen.items() if kinds], [p for p, (_, why) in seen.items() if why]
+        if not found and not blind:
+            os.unlink(at)
+            continue
+        return ("commit %s holds %s in %s, saved while git committed: take the commit off the branch, or, where it is no secret, "
+                "remove the file %s" % (sha[:7], "what looks like a secret" if found else "what could not be looked through for secrets",
+                                        (found or blind)[0], at))
+    return None
+
+
+def _pushed(root, args):
+    """The commits that `git push <args>` takes out."""
+    specs, it = [], iter(args[1:])
+    for a in it:
+        if a == "-o":
+            next(it, None)
+        elif not a.startswith("-"):
+            specs.append(a)
+    return [sha for sha in (rev(root, x.lstrip("+").partition(":")[0]) for x in specs[1:] if not x.startswith(":")) if sha]
 
 
 def mode(root, default):
@@ -2746,6 +2825,360 @@ def rewrite_copy(root, path, make):
     return _rewritten(path, read, lambda had: None if had is None else make(had), write)
 
 
+LOOK_SECONDS = 60  # for all the files of one Look; published_text.py gives one text 20 of its own at most
+LOOKED = {}  # what the looks of this call came to (Look), path by path, for the lines that say it (specs-git.py's looked_lines)
+_NET = []
+
+
+def _published_text():
+    """published_text.py, the copy beside this script, as a module, loaded at the first look."""
+    if not _NET:
+        spec = importlib.util.spec_from_file_location("published_text", os.path.join(HERE, "published_text.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _NET.append(module)
+    return _NET[0]
+
+
+def _as_held(line):
+    """A line as a Look compares one: neither its indent nor its line end nor a comma behind it makes it a new one."""
+    return line.strip().rstrip(",")
+
+
+# In a file of JSON a line break inside a text is written as two signs, whose second reads as a letter of the word behind it. The
+# look has a sign there that no file of JSON holds and that a rule reads as a blank.
+_JSON_BREAKS = {"\\n": "\x1e", "\\r": "\x1d", "\\t": "\x1f"}
+
+
+# What a run writes in the place of a secret it left out itself (feedback-emission §1.1). The look would take one behind a name for
+# the secret, so it sees a stand-in of a form it passes, `<SECRET-1>`, which is turned back. Never the mark of a host or of a mail
+# address: a password in an address is known by the host behind it, and `[HOST-1]` reads as one where `<HOST-1>` does not.
+_LEFT_OUT = re.compile(r"\[(SECRET-[0-9]+)\]")
+
+
+def _less_json(path, was, now):
+    """Whether <now>, what a look has made of <was>, a file of JSON by its name <path>, reads as less JSON than that did: the whole
+    of a .json or a .sarif, and each line of a .jsonl, of which a run or a killed program can have left one that is broken already."""
+    def reads(text):
+        out = []
+        for part in text.split("\n") if path.endswith(".jsonl") else [text]:
+            try:
+                json.loads(part)
+                out.append(True)
+            except ValueError:
+                out.append(False)
+        return out
+    then, since = reads(was), reads(now)
+    return len(then) != len(since) or any(a and not b for a, b in zip(then, since))
+
+
+_ENTRIES = re.compile(r"(?m)^(?=## \d{4}-\d{2}-\d{2})")  # where an entry of an appended file begins (ENTRY_HEAD)
+
+
+def _added(one, two):
+    return {k: one.get(k, 0) + two.get(k, 0) for k in {**one, **two}}
+
+
+def take_out_new(net, text, held, as_json=False):
+    """(<text> without what looks like a password or a token on a line that is not among <held>, lines as _as_held gives them,
+    {kind: how many}), by <net>, published_text.py. Every line of <held> stays as it is, whatever it holds: a commit has it
+    already. The look sees a line of ours in its place, so that nothing can be read out of it, save that its name for a secret
+    still stands before a value on the next line. A private key goes whole where one line of its body is new, since the first
+    line of every key reads the same. net.CouldNotLook where the look was not made."""
+    given, own = text, next(x for x in ("", "A-", "THE-", "ONE-" * 9) if "<%sSECRET-" % x not in text)
+    text = _LEFT_OUT.sub(r"<%s\1>" % own, text)
+    if text != given:
+        held = {_LEFT_OUT.sub(r"<%s\1>" % own, x) for x in held}
+    if as_json and not any(c in text for c in _JSON_BREAKS.values()):
+        text, held = (re.sub(r"\\.", lambda m: _JSON_BREAKS.get(m[0], m[0]), x) for x in (text, "\n".join(held)))
+        held = set(held.split("\n"))
+    else:
+        as_json = False
+    lines = text.split("\n")
+    old = [_as_held(x) in held for x in lines]
+    if all(o or not x.strip() for x, o in zip(lines, old)):
+        return given, {}
+    keys = []
+    net._key_blocks(text, keys, time.monotonic() + net.SECONDS)
+    for a, b, _kind in keys:
+        first, last = text.count("\n", 0, a), text.count("\n", 0, b)
+        if not all(old[i] for i in range(first, last + 1) if lines[i].strip() and "PRIVATE KEY" not in lines[i] or first == last):
+            old[first:last + 1] = [False] * (last + 1 - first)
+    sign = next(c for c in map(chr, range(0xE000, 0xF8FF)) if c not in text)
+    seen, stands, i = [], [], 0
+    while i < len(lines):
+        if not (old[i] and lines[i].strip()):
+            seen.append(lines[i])
+            i += 1
+            continue
+        end = i
+        while end < len(lines) and old[end] and lines[end].strip():
+            end += 1
+        # A long run of them reads as eight, more than the look passes over on its way from a key's first line to its body.
+        for k in range(i, min(end, i + 8)):
+            stands.append("\n".join(lines[k:end if k == i + 7 else k + 1]))
+            names = net._NAME_ENDS_LINE.search(lines[end - 1][-120:]) if k == min(end, i + 8) - 1 else None
+            seen.append("%s%d%s%s" % (sign, len(stands) - 1, sign, " password:" if names else ""))
+        i = end
+    parts, found, until = [], {}, time.monotonic() + net.SECONDS
+    for part in _ENTRIES.split("\n".join(seen)):  # a key that is cut off goes on to the last line that can be one: never past its entry
+        if time.monotonic() > until:
+            raise net.CouldNotLook("it took longer than %d s" % net.SECONDS)
+        part, got = net.take_out(part)
+        parts.append(part)
+        found = _added(found, got)
+    new = "".join(parts)
+    if not found:
+        return given, {}
+    ours, order, out = re.compile("%s([0-9]+)%s(?: password:)?" % (sign, sign)), [], []
+    for line in new.split("\n"):
+        m = ours.fullmatch(line)
+        order += [int(m[1])] if m else []
+        out.append(stands[int(m[1])] if m else line)
+    if order != list(range(len(stands))):  # never a line of somebody's lost, whatever a rule comes to
+        raise net.CouldNotLook("a line that stood there before was not found again")
+    new = "\n".join(out)
+    if as_json:
+        for pair, one in _JSON_BREAKS.items():
+            new = new.replace(one, pair)
+    return re.sub("<%s(SECRET-[0-9]+)>" % own, r"[\1]", new), found
+
+
+_JSON_TEXT = r'"(?:[^"\\]|\\.)*"'
+_JSON_TEXTS, _JSON_PAIR = re.compile(_JSON_TEXT), re.compile(r"(%s)(\s*:\s*)(%s)" % (_JSON_TEXT, _JSON_TEXT))
+
+
+def _take_out_of_json(net, text, held, found):
+    """take_out_new's answer for a file of JSON whose quotes or brackets its look over whole lines would take along, as with a key
+    that is cut off, which goes to the end of its line, or a value behind an escaped quote: each text of a new line is looked
+    through as what it says, and written as JSON again where something goes; then each behind its name. <found> is that look's
+    own, given back where this one finds nothing."""
+    mine, until = {}, time.monotonic() + net.SECONDS
+
+    def looked(said):
+        if time.monotonic() > until:
+            raise net.CouldNotLook("it took longer than %d s" % net.SECONDS)
+        new, got = net.take_out(said)
+        mine.update(_added(mine, got))
+        return new if got else None
+
+    def one(m):
+        try:
+            new = looked(json.loads(m[0], strict=False))
+        except ValueError:  # no text of JSON after all, in a line that is none
+            new = None
+        return m[0] if new is None else json.dumps(new, ensure_ascii=m[0].isascii())
+
+    def pair(m):
+        name, value = (json.loads(m[i], strict=False).replace("\n", " ").replace('"', "'") for i in (1, 3))
+        new = looked('%s: "%s"' % (name, value))
+        return m[0] if new is None else m[1] + m[2] + json.dumps(new[len(name) + 3:-1], ensure_ascii=m[3].isascii())
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if _as_held(line) not in held:
+            lines[i] = _JSON_PAIR.sub(pair, _JSON_TEXTS.sub(one, line))
+    return "\n".join(lines), mine or found
+
+
+_NO_TEXT = re.compile(rb"[\x00-\x07\x0e-\x1a\x1c-\x1f\x7f]")
+
+
+def _is_text(data):
+    """Whether <data> is text, whatever its encoding: no picture, archive or UTF-16 file, in whose bytes a rule finds what is none
+    and a mark would destroy the file."""
+    if b"\0" in data:
+        return False
+    try:
+        data.decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        return _NO_TEXT.search(data) is None
+
+
+_RUNS = re.compile(rb"[\x20-\x7e\t]{8,}")
+
+
+def _words_of(data):
+    """(the text of <data>, whether that is all of it as it stands). Of a file that is no text, as a picture, an archive or one in
+    UTF-16: the text it is without its NUL bytes, or else each run of eight printable signs or more, a line each. A rule reads
+    noise as a secret in a picture's other bytes; in these runs 1 of 1,500 pictures, fonts and archives held a find."""
+    if _is_text(data):
+        return data.decode("utf-8", "surrogateescape"), True
+    bare = data.replace(b"\0", b"")
+    return (bare if _is_text(bare) else b"\n".join(_RUNS.findall(bare))).decode("utf-8", "surrogateescape"), False
+
+
+def _looked_at(root, commit):
+    """<commit>, or the one before the first of keep_from_push's that it holds: what such a commit adds is no old line yet."""
+    kept = _kept_from_push(root, commit)
+    while kept:
+        commit = rev(root, kept[0][0] + "^")
+        kept = _kept_from_push(root, commit)
+    return commit
+
+
+class Look:
+    """specs-repo-git §2.1 step 3's look over the session files one commit takes, <paths>, whichever way it is made. It asks
+    nothing. A line stays that <commits>, the versions the commit builds on, or <had>, {path: a blob the file was made from}, hold
+    at that path, and in a file none of them has, one that a file held which the commit removes, as where a folder was renamed
+    (_as_held says what makes two lines one).
+    **What is committed is what was looked at**: through() takes what looks like a password or a token out of the working tree, in
+    its place, and stored() gives a caller the blob it commits only once a look has passed that very blob, whatever somebody has
+    saved between the two.
+    **What was found stays found until a look through the whole file has been made**: in the version somebody has saved over
+    since, in an earlier look of this call, and where a step behind the find fails. A file in which something is held is no part
+    of the commit. One that could not be looked through, and in which nothing was ever found, is committed as it stands, since a
+    look that fails is no reason not to commit.
+    What the looks came to goes into LOOKED, for the lines that say it, by path: out, {kind: how many} of what was taken out;
+    held, the same of what is known to stand in the file and could not be taken out; and why it could not, or why the file was
+    not looked through."""
+
+    def __init__(self, root, paths, commits, had=None):
+        self.root, self.paths, self.had, self.net, self.at = root, list(paths), had or {}, None, []
+        self.passed, self.moved, self.until, self.filtered = {}, None, time.monotonic() + LOOK_SECONDS, set()
+        try:
+            commits = [c for c in dict.fromkeys(_looked_at(root, c) for c in commits) if c]
+            self.filtered = set(filtered_paths(root, self.paths))
+            self.at = [blobs(root, c, self.paths) for c in commits] if self.paths else []
+            self.net = _published_text()
+        except _Signalled:
+            raise
+        except Exception:  # its own words can quote what was read
+            pass
+
+    def _files(self, paths):
+        return [p for p in paths if os.path.isfile(os.path.join(self.root, p)) and not linked(self.root, p)]
+
+    def _held(self, *ps):
+        """The lines the versions hold of <ps>, as _as_held gives them; a blob of <had> that git holds no more has none."""
+        shas = {by[p] for by in self.at for p in ps if by.get(p)}
+        shas = [(sha, True) for sha in shas] + [(sha, False) for sha in {self.had.get(p) for p in ps} - shas if sha]
+        return {_as_held(x) for sha, must in shas for x in _words_of(git(self.root, "cat-file", "blob", sha, check=must).stdout)[0].split("\n")}
+
+    def _stays(self, p):
+        stays = self._held(p)
+        if not stays:
+            if self.moved is None:
+                self.moved = self._held(*set(self.paths).difference(self._files(self.paths)))
+            stays = self.moved
+        return stays
+
+    def _look(self, p, over):
+        """(what <over>(make) found with it in <p>, None), or (what is known to stand there, why it could not be taken out or
+        looked for). make(bytes) gives them without what looks like a secret."""
+        found, stage = {}, "the version it was made from could not be read"
+        if self.net is None:
+            return found, "the look did not run"
+        if time.monotonic() > self.until:
+            return found, "the look took longer than %d s" % LOOK_SECONDS
+        try:
+            stays = self._stays(p)
+            stage = None
+
+            def make(data):
+                (was, whole), as_json = _words_of(data), p.endswith((".json", ".jsonl", ".sarif"))
+                new, got = take_out_new(self.net, was, stays, as_json)
+                found.clear()  # here alone, once this version is looked through; whatever fails from here on, its finds are known
+                found.update(got)
+                if got and not whole:
+                    raise self.net.CouldNotLook("it is no text, so that a mark would break it")
+                if got and as_json and _less_json(p, was, new):
+                    new, more = _take_out_of_json(self.net, was, stays, got)
+                    if _less_json(p, was, new) or take_out_new(self.net, new, stays, True)[1]:
+                        raise self.net.CouldNotLook("without it the file would be no JSON any more")
+                    found.clear()
+                    found.update(more)
+                return new.encode("utf-8", "surrogateescape") if got else data
+            over(make)
+            return found, None
+        except self.net.CouldNotLook as e:  # whose words name no part of the text
+            return found, str(e)
+        except KeptOn:
+            return found, "something else was writing it"
+        except _Signalled:
+            raise
+        except Exception as e:
+            return found, stage or "it could not be %s: %s" % ("written" if found else "read", getattr(e, "strerror", None) or type(e).__name__)
+
+    def _note(self, p, out, found, why):
+        """<p>'s entry in LOOKED: <out> taken out of it, and <found> standing in it, which is held where there is a <why>; whether
+        something is held in it, and then that alone is said of it, since somebody can have saved over the marks."""
+        before = LOOKED.pop(p, {})
+        held = (found or before.get("held")) if why else None
+        now = {"out": {} if held else _added(before.get("out", {}), out), "held": held, "why": why}
+        now = {k: v for k, v in now.items() if v}
+        if now:
+            LOOKED[p] = now
+        return "held" in now
+
+    def through(self, paths=None, alone=False):
+        """Each file of <paths>, the commit's where none are given, looked through and written over without what was found, by
+        rewrite_copy, so that what somebody saves meanwhile is not lost and the file's mode stays; those of them in which
+        something is held, for the caller to leave out. One a filter driver applies to waits for stored(), since no read here
+        gives its own form of it; <alone>, no such call follows, and it was not looked through. It raises for a signal alone."""
+        kept = []
+        for p in self._files(self.paths if paths is None else paths):
+            if p in self.filtered:
+                if alone:
+                    self._note(p, {}, {}, "a filter driver applies to it")
+                continue
+
+            def over(make):
+                if p.endswith((".patch", ".diff")):  # one with a mark in it applies no more, and here can stand the only copy
+                    data = _bytes_of(self.root, p)
+                    if make(data) != data:
+                        raise self.net.CouldNotLook("a patch applies no more once something is taken out of it")
+                else:
+                    data = rewrite_copy(self.root, p, make)
+                self.passed[p] = data
+            found, why = self._look(p, over)
+            if self._note(p, {} if why else found, found, why):
+                kept.append(p)
+        return kept
+
+    def seen(self, p, sha):
+        """_look's answer over the blob <sha>, stored for <p>."""
+        read = []
+
+        def over(make):
+            read.append(git(self.root, "cat-file", "blob", sha).stdout)
+            make(read[0])
+        found, why = self._look(p, over)
+        if found:
+            why = why or ("a filter driver applies to it" if p in self.filtered else "something else was writing it")
+        elif not why and p in self.filtered and _LFS_POINTER.match(read[0]):
+            why = "git-lfs keeps what it holds"
+        return found, why
+
+    def passes(self, p, sha):
+        """Whether the blob <sha>, stored for <p>, is what a look has passed: the bytes through() left, or, where they are others --
+        saved since, there only now, or made by git or a filter driver of what the working tree holds -- ones in which a look
+        finds nothing, or that none can look through and in which nothing is held."""
+        if self.passed.get(p) is not None and blob_id(self.passed[p], len(sha)) == sha:
+            return True
+        found, why = self.seen(p, sha)
+        return not self._note(p, {}, found, why)
+
+    def stored(self, paths, store):
+        """{path: the blob of it that goes into the commit, None for a file that is gone}, for each of <paths> of which <store>(some
+        paths), which gives such a map of the working copies it stores, came to a blob that passes(). Where one does not, the file
+        is looked through and stored again, TRIES times in all. A path that is not among them is held, and no part of the commit."""
+        out, left = {}, list(paths)
+        for more in range(TRIES - 1, -1, -1):
+            got = store(left) if left else {}
+            out.update((p, sha) for p, sha in got.items() if sha is None or self.passes(p, sha))
+            left = [p for p in got if p not in out and p not in self.filtered]
+            if more:
+                back = self.through(left)
+                left = [p for p in left if p not in back]
+        return out
+
+
+def blob_id(data, size):
+    """The object id git gives a blob of <data>, in the format whose ids have <size> digits."""
+    return (hashlib.sha1 if size == 40 else hashlib.sha256)(b"blob %d\0" % len(data) + data).hexdigest()
+
+
 def settle_copy(root, path, tip, theirs):
     """<theirs>, the bytes of <path>'s working copy, settled with <tip>'s version (settle(), the tip's side first, its
     entries being the older), so an entry only the branch holds survives a working copy that lacks it
@@ -3214,6 +3647,9 @@ def commit(root, branch, default_ref, message, include_ahead=False):
         if (_ours_to_take(root, tip, p, w, t, h, was.get(p), placed) if p in extra else
                 w != t and not not_in_place(w, h, p, placed.get(p))):
             judged[p] = w
+    look = Look(root, list(judged), [tip, rev(root, "HEAD"), rev(root, default_ref)], placed)
+    back = look.through()
+    judged = {p: w for p, w in judged.items() if p not in back}
     paths = list(judged)
     added, dropped, unsettled, through = {}, [], list(busy), []
     committed, changed = None, []
@@ -3261,7 +3697,10 @@ def commit(root, branch, default_ref, message, include_ahead=False):
                                     raise FileNotFoundError(p)
                                 unsettled.append(p)
                                 continue
-                    sha = worktree_blob(root, p, write=True)
+                    stored = look.stored([p], lambda _: {p: worktree_blob(root, p, write=True)})
+                    if p not in stored:  # held, and LOOKED says it
+                        continue
+                    sha = stored[p]
                     mode_bits = "100755" if os.stat(full).st_mode & stat.S_IXUSR else "100644"
                     if sha is None:
                         raise FileNotFoundError(p)
@@ -4083,6 +4522,12 @@ def bring_changed(root, seconds, refs):
 def git_bounded(root, seconds, *args, bring=False, settings=()):
     """_git_bounded's call, or, for `pull --ff-only --no-rebase origin <branch>`, the pull's two halves (_pulled); what a
     pull or a merge that ended other than 0 left, at the cap or by a signal too, is put back (_move_ended)."""
+    for tip in _pushed(root, args) if args[0] == "push" else ():  # every push of the family comes by here
+        why = unlooked(root, tip)
+        if why:
+            r = subprocess.CompletedProcess(["git", *args], 1, b"", ("error: %s\n" % why).encode("utf-8", "surrogateescape"))
+            r.ran = ()
+            return r
     _about_to_move(root, args)
     before = _move_from(root, args)
     try:
@@ -4824,6 +5269,9 @@ def replay(root, branch, register_rebuild=None, set_upstream=False, attempts=3, 
                 refused = refused or _in_progress(root)
                 old, onto = rev(root, ref), rev(root, remote)
                 if refused is None:
+                    why = unlooked(root, old)  # ahead of the replay, whose commits have other names
+                    if why:
+                        raise NotRun(why)
                     commits, failed = push_scope(root, old, onto)
                     if failed:
                         refused = {"reason": "push-scope", "path": failed}
@@ -9004,7 +9452,7 @@ def dispatch(a):
     if a.cmd == "sync":
         return sync(a.specs, a.branch, a.default_ref)
     if a.cmd == "commit":
-        return commit(a.specs, a.branch, a.default_ref, a.message, a.include_ahead)
+        return dict(commit(a.specs, a.branch, a.default_ref, a.message, a.include_ahead), looked=LOOKED)
     if a.cmd == "lift":
         return lift(a.specs, a.branch)
     if a.cmd == "put-back":

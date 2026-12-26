@@ -15,7 +15,8 @@ Single source of truth for the findings register `/security-workflows:scan` keep
 
 ```
 $SPECS_PATH/security/<repo-slug>/
-  scans/<UTC-timestamp>-<commit7>/   one Claude Security scan's products, unchanged: the report, the JSONL,
+  scans/<UTC-timestamp>-<commit7>/   one Claude Security scan's products, unchanged but for a secret taken out as
+                                     they are committed (specs-repo-git §2.1 step 3): the report, the JSONL,
                                      the SARIF, the revision stamp, and patches/ where patches were made
   runs/<seq>-<UTC>-<hash8>.json      the run records: one per run that changed the register, and a second, small one
                                      where that run's preview cancelled a finding's follow-up line; <seq> has four

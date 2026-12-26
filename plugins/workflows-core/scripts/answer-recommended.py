@@ -282,7 +282,7 @@ def selftest():
         for name, questions in (("no recommendation", [q("Q?", "A", "B")]), ("two of them", [q("Q?", "A (Recommended)", "B (Recommended)")]), ("several choices", [q("Q?", "A (Recommended)", "B", multi=True)]),
                                 ("one question of two", [plain, q("2?", "C", "D")]), ("one text twice", [q("S?", "A (Recommended)", "B"), q("S?", "C (Recommended)", "D")]), ("no question", [])):
             check(name + " is asked", taken(*questions) is None)
-        for label in ("Approve & continue (Recommended)", "Next Epic (Recommended)", "Stop — revise prd.md first (Recommended)", "Cancel — rerun after /model opus (Recommended)", "Stash changes and continue (Recommended)",
+        for label in ("Approve & continue (Recommended)", "Next Epic (Recommended)", "Stop — revise prd.md first (Recommended)", "Stop — leave it uncommitted so I can remove it (Recommended)", "Cancel — rerun after /model opus (Recommended)", "Stash changes and continue (Recommended)",
                       "Delete them (Recommended)", "Remove them (Recommended)", "Revert the changes (Recommended)", "Restore the files to how they were before and write again (Recommended)", "Clean these up (Recommended)",
                       "Override and accept the finding (Recommended)", "Merge it now (Recommended)", "Start fresh — discard the prior session (Recommended)", "Start again — archive this file and author the PRD afresh (Recommended)",
                       "Archive the existing design and continue (Recommended)", "Ship anyway — name them in the Final report (Recommended)", "Both have run — look again (Recommended)", "It is out of the folder — check again (Recommended)",

@@ -5,11 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.188.1] — 2026-12-26
+## [1.189.1] — 2026-12-26
 
 ### Fixed
 
 - **The message that `/workflows-core:answer-recommended` prints when you switch it on names what 1.187.0 and 1.188.0 left to you**: a review that ended in `BLOCK`, each decision of your team in `/brd-interview`, what your customer answered, and the profile and the hours of a proposal. Nothing changes in which answers it takes.
+
+## [1.189.0] — 2026-12-26
+
+**Before a run commits your documents to the specs repository, it now asks about what looks like a password or a token in them; and it takes the like out of the files it writes about itself.** Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, no session was.
+
+### Added
+
+- **A question before the documents of a handoff are committed** (`/create-prd`, `/specify`, `/design`, `/epics`, `/frames` and every other command that offers *Branch + commit + push + open PR*). The run looks through the lines the commit adds, and for a `.env`, keystore or key file. Where something looks like a secret, it names the file and the line, never the value, and asks once: leave it uncommitted, which is recommended, or commit it.
+  - The first look comes before anything has moved, so after a *Stop* your checkout is as it was. The `Phase handoff:` line then gives the commands that bring the documents to a branch and to `origin`, once you have taken the value out or found that it was none.
+  - It looks again right before the commit, and asks about what has changed since, up to the moment in which git reads the files.
+  - A line that a document already held is no find, also in a renamed document. Samples such as `<token>` or `changeme` pass.
+  - The question reaches you also where `/workflows-core:answer-recommended` is on. Where nobody can answer, the documents stay uncommitted.
+- **What looks like a password or a token is taken out of the files a run writes about itself**, as they are committed: feedback, follow-ups, cost entries, the implementation record, the resume pointer, the lists of automatic answers and the security register. `[left out: looks like a password]` stands in its place in the file, and a line that starts `Left out of` names the file. Only the lines the commit adds are looked at. If it was no secret, write it back and commit the file yourself.
+  - What is committed is what was looked at: a file saved in between is looked through again. One in which a find could not be taken out stays out of the commit, with a line that says so, and so does a patch or a picture, which a mark would break.
+  - Where somebody saves a file in the moment in which git commits it, the run looks at what the commit holds before it pushes. With a find in it, the commit is taken back; where that cannot be done, no run pushes it, and the line names it.
+  - It holds for each way these files are committed: at a run's end and start, on the default branch, on your session branch, and in `/workflows-core:after-merge`.
+- **What neither finds**: a password made of plain words; in a document, also one that stands without quotes behind its name; a token in the name of a file; and what a commit hook of the repository writes into the commit. A session file of which git-lfs commits a pointer alone is committed, and a line says that it was not looked through. [A question about what a commit adds](docs/reference/environment.md#a-question-about-what-a-commit-adds) has the whole of it.
 
 ## [1.188.0] — 2026-12-26
 

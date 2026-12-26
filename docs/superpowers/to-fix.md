@@ -15,15 +15,14 @@ An entry was read from the texts and not run, unless it says so. Line numbers ar
 
 | | Entries | For whom, and what it costs them | Size |
 |---|---|---|---|
-| 1 | PUBLISHED-TEXT-NET | Everybody, once: a password an agent forgot in a document of the specifications repository | half a day |
-| 2 | *Rare* | Nobody known | 1 to 2 hours each |
-| 3 | *Antora* | Only a site built by Antora | half a day together |
+| 1 | *Rare* | Nobody known | 1 to 2 hours each |
+| 2 | *Antora* | Only a site built by Antora | half a day together |
 
 Sizes are an agent's working time with one review, judged by the batches of 24 and 25 December 2026.
 
 ## Faults, the first to mend first
 
-- **PUBLISHED-TEXT-NET — the files a run commits to the specifications repository are not looked through for passwords and tokens.** Owner: `workflows-core`: `scripts/specs-git.py`. Every commit message and pull request is looked through (`published_text.py`), and so are the lines a commit adds to a code, a documentation or an architecture repository (`secret-scan.py`, whose find is put to the person). `specs-git.py` makes no such call yet, though `workflows-core` ships the script. **What would fix it:** the same scan and question for the documents; for the files a run writes about itself, feedback, follow-ups and the session's cost, `published_text.py` without a question. It finds a secret by its shape, so it stays a net under the rule of `feedback-emission.md` §1.2 and never replaces it. What a commit hook writes into a commit is looked at nowhere; that is rare, and the pages say so. Priority: Minor.
+None is known.
 
 ## Rare faults
 
