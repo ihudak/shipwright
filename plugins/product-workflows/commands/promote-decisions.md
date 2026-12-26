@@ -113,7 +113,7 @@ Report:
 - the two shortlists as shown, and the architect's answer;
 - each draft: id, title, kind, and the records it came from;
 - §8's lines on the numbers: what the first was read from, each one held elsewhere, with what holds it, each file that left a doubt and what the architect decided, each branch not looked at, that origin could not be fetched, and that proposals in review at once conflict in the catalog and the table;
-- the decision-test line, and that no secret scan ran;
+- the decision-test line, and the scan line (§11.1 step 4);
 - the architecture pull request's URL, or `committed locally on <branch>`, and that the clone is back on its default branch — pull it once the pull request merges;
 - the specs `Phase handoff:` outcome line;
 - every problem the script reported;

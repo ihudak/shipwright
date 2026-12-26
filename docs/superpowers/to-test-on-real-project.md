@@ -1194,7 +1194,7 @@ Not run live: the scripts were run, the report's on two real specs repositories,
 - **EPIC-REPORT — `/workflows-core:epic-report <PRD>` on a PRD with several people's Epics**, once without a second word, once with `team`: expect each Epic once, what waits for what as `## Dependencies` says it, a design that is older than its specification named with the command that revises it, and no e-mail address.
 - **EPIC-OWNER — an `assignee:` line in the head of an `epic.md`, merged**: expect that person as the owner, and the line still there after `/product-workflows:epics <EPIC>`.
 - **ANSWERS-ON — `/workflows-core:answer-recommended`, then `/dev-workflows:design <EPIC>`** in one session: expect a line for each answer taken, the approval of the plan and *Revise this design* still asked, and in the pull request that the recommended options were taken automatically. In a second session beside it, every question is asked.
-- **ANSWERS-LISTED — the end of ANSWERS-ON's run** (`workflows-core` 1.184.0): expect one line `Automatic answers: <N> taken for you in session …` before the `Specs repo:` line, that file on the branch the line names, `(auto)` behind the decisions in the session file, and no such mark in `design.md`'s fixed fields. Then stop a container in the middle of such a run and start another run on the same PRD: expect the first session's answers in a file of their own.
+- **ANSWERS-LISTED — the end of ANSWERS-ON's run** (`workflows-core` 1.185.0): expect one line `Automatic answers: <N> taken for you in session …` before the `Specs repo:` line, that file on the branch the line names, `(auto)` behind the decisions in the session file, and no such mark in `design.md`'s fixed fields. Then stop a container in the middle of such a run and start another run on the same PRD: expect the first session's answers in a file of their own.
 - **ANSWERS-CLEAR — `/clear`, then `/workflows-core:answer-recommended status`**: expect OFF.
 - **What a miss looks like**: an answer in a session that never switched it on; an approval, a deletion or a merge taken by itself; an answer that replaced one you gave in person; an Epic told as ready that waits for another. A miss is a defect for `docs/superpowers/to-fix.md`.
 
@@ -1324,6 +1324,17 @@ Not run live: the script was run, and the calls on a scratch repository with a s
 - **LEFT-OUT-SPECS — the same in the specs repository** (`workflows-core` 1.183.0). `/product-workflows:create-prd` on a small PRD; before the handoff, tell the run to name an invented token in the pull request's text. Expect the mark in the pull request, one line, and the value nowhere in the commit or the request.
 - **LEFT-ALONE — an ordinary run.** Expect no line about it, and a pull request with nothing missing.
 - **What a miss looks like**: an invented value of a common form in a commit or a pull request; a harmless word replaced by a mark; a line that repeats the value. A miss is a defect for `docs/superpowers/to-fix.md`.
+
+## The question before a commit that holds what looks like a password — `docs-workflows` 1.71.0, `product-workflows` 3.127.0, `workflows-core` 1.184.0, `dev-workflows` 4.89.1
+
+Not run live: the script was run, and its calls on scratch repositories. Use invented values alone, and a repository nobody else reads.
+
+- **ASK-DOCS — an invented password on a page.** `/docs-workflows:document` on a small change, with an address that holds an invented password in what it documents, and the run told to show it on the page. Expect one question that names the page and the line and not the value. *Stop*: no commit holds the page, nothing of it is pushed, and the report says how to go on.
+- **ASK-TWICE — a change while the question stands.** ASK-DOCS again; when the question comes, put a second invented value into the same page, then answer *Not a secret*. Expect a second question, about the new line alone. The same with `/dev-workflows:implement`: the second value is asked about, or it is in no commit and stays in the working tree.
+- **ASK-ARCHITECTURE — the same before an architecture commit.** `/product-workflows:promote-decisions` with an invented token in a decision's text. Expect the question before the commit; *Stop*: no pull request, and no mark in the specifications repository.
+- **ASK-NOBODY — a run nobody can answer.** ASK-DOCS under `claude -p`: expect no commit of the page, and a report that opens with `Not committed:`.
+- **ASK-SAMPLE — a page with samples alone**, `<token>` and `YOUR_API_KEY`: expect no question.
+- **What a miss looks like**: an invented value of a common form in a commit nobody was asked about; a question or a report that prints the value; a question about a sample. A miss is a defect for `docs/superpowers/to-fix.md`.
 
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 

@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.89.1] — 2026-12-26
+
+**After you answer *Not a secret*, a run looks through the commit once more before it makes it.** Update `dev-workflows` alone, then restart Claude Code. The script was run, no session was.
+
+### Fixed
+
+- **What changed while the question stood is asked about too.** `/implement`, `/fix`, `/upgrade` and `/vuln` ask before they commit what looks like a password, and until now made the commit right after the answer *Not a secret*. A commit by path takes the files as they are at that moment, so a change made meanwhile could go in without a word. An answer in your own words, such as *I removed it*, is understood. What a commit hook of the repository writes into the commit is still not looked at.
+- **A very long line no longer holds up the look through a commit message or a pull request**: 5 seconds instead of 95 for a megabyte of the worst kind we met, and no more than about 20 for any. Past that, the text goes out as it is, and a line says so.
+
+### Changed
+
+- What the scan prints of a file's name has no line break or control sign in it any more, and stands in quotes where the name holds a blank. What it finds is unchanged.
+- `scripts/git-read.py`, the same as `workflows-core`'s.
+
 ## [4.89.0] — 2026-12-26
 
 **A run takes what looks like a password or a token out of a commit message and a pull request before it goes out. It finds about two of three.** So go on reading a pull request before you share it. The script was run, no session was.

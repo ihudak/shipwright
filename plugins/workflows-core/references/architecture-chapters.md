@@ -205,7 +205,7 @@ A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, 
 
 The commit, the consent, the push, the branch's record for `/workflows-core:after-merge` with the line that follows it, and the way back to the default branch are that section's, save its step 6's question where the review still says `BLOCK`: `choices: ["Keep the commit local — I'll look at it first (Recommended)", "Push the branch and open a pull request anyway"]`, the body then opening with the findings left.
 
-**A stop after the branch is cut** — a test that fails twice, stray paths, a commit a hook refuses — names the branch and the paths left on it, uncommitted, and the ways on, in place of `workflows-core:architecture-promotion` §8's, whose drafts are not chapters:
+**A stop after the branch is cut** — a test that fails twice, stray paths, a *Stop* at the scan for secrets, a commit a hook refuses — names the branch and the paths left on it, uncommitted, and the ways on, in place of `workflows-core:architecture-promotion` §8's, whose drafts are not chapters:
 - **fix what stopped it, commit all of them, `applied.yaml` included, and merge that branch**: until it is merged the next run stops at `APPLY_RUN_PENDING`, since the branch holds what the architect settled;
 - **or discard them**, by the commands that section gives: nothing is then settled, and the next run offers every row again.
 

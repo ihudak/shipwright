@@ -5,6 +5,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.127.0] — 2026-12-26
+
+**`/promote-decisions`, `/apply-decisions` and `/init-architecture` now ask before they commit what looks like a password or a token to your architecture repository.** Update it together with `workflows-core` 1.184.0, then restart Claude Code. The script was run, no session was.
+
+### Added
+
+- **Before a commit to the architecture repository, the three commands look through the lines it adds and the names of its files for secrets.** Where something looks like one, the run names the file and the line, never the value, and asks once for the whole commit:
+  - **Stop — leave it uncommitted so I can remove it**, which is recommended: no commit is made, nothing is pushed, no mark is written in the specifications repository, and the run names the two ways on.
+  - **Not a secret — commit it**: the run looks once more right before it commits, and asks about what has changed since.
+  - Where nobody can be asked, as in a run started with `claude -p`, the work stays uncommitted, and the report opens with that.
+  - What it does not see: what a commit hook of the repository writes into the commit; a file it cannot read, one that git-lfs keeps for instance, which is committed, and the report says so; and a secret of no form it knows. It goes by the shape alone.
+  - The files a run commits to the specifications repository are not looked through yet.
+
+### Changed
+
+- `scripts/git-read.py`, the same as `workflows-core`'s.
+
+### Fixed
+
+- **A very long line no longer holds up the look through a commit message or a pull request**: 5 seconds instead of 95 for a megabyte of the worst kind we met, and no more than about 20 for any. Past that, the text goes out as it is, and a line says so.
+
 ## [3.126.1] — 2026-12-26
 
 ### Changed

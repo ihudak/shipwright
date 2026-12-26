@@ -39,6 +39,7 @@ this file, and CI holds the copies equal. Python standard library only.
 
 import functools
 import argparse
+import bisect
 import os
 import re
 import sys
@@ -125,7 +126,7 @@ def is_placeholder(value):
 # --- the texts a run publishes --------------------------------------------------------------
 
 LIMIT = 1000000  # characters; a pull request's text ends at 65,536
-SECONDS = 20     # a text that takes longer was not looked through
+SECONDS = 20     # a text that takes longer, all told, was not looked through
 
 PASSWORD, TOKEN, KEY = "password", "token", "private key"
 # kind: (one of them, several of them, what the mark in the text calls it)
@@ -286,9 +287,34 @@ def _judge(value, assigned, quoted):
     return True
 
 
+def _in_time(until):
+    if time.monotonic() > until:
+        raise CouldNotLook("it took longer than %d s" % SECONDS)
+
+
+class _Line(str):
+    """A line, with the time by which the whole look has to be done, and with where its quotes stand, counted once: a line can be a
+    million characters long and hold a hundred thousand names, so nothing may go over it again for each of them."""
+
+    def __new__(cls, text, until):
+        line = super().__new__(cls, text)
+        line.until, line.quotes = until, None
+        return line
+
+    def each(self, rule, *bounds):
+        """Each place where <rule> matches. The clock is looked at first and at each: one line can run past it by no more than one rule
+        that finds nothing takes to read it."""
+        _in_time(self.until)
+        for m in rule.finditer(self, *bounds):
+            _in_time(self.until)
+            yield m
+
+
 def _open_quote(line, at):
     """The quotes and backticks that stand open before <at>: each ends what follows, and another one does not."""
-    return "".join(q for q in "\"'`" if line.count(q, 0, at) % 2)
+    if line.quotes is None:
+        line.quotes = [(q, [m.start() for m in re.finditer(q, line)]) for q in "\"'`"]
+    return "".join(q for q, places in line.quotes if bisect.bisect_left(places, at) % 2)
 
 
 def _run_end(line, at, most):
@@ -338,6 +364,7 @@ _LOOPBACK = re.compile(r"(?i)(?:localhost|127\.0\.0\.1|\[::1\])(?![\w-]|\.\w)") 
 def _in_addresses(line, spans):
     at = 0
     while True:
+        _in_time(line.until)
         m = _ADDRESS.search(line, at)
         if not m:
             return
@@ -370,13 +397,26 @@ def _in_addresses(line, spans):
 
 def _in_three_parts(line, spans):
     """A token of three parts, by its parts and not by the rule's pattern, which goes back over a long word for each start."""
-    for m in _DOTTED.finditer(line):
+    for m in line.each(_DOTTED):
         parts, at = m[0].split("."), m.start()
         for i, part in enumerate(parts[:-2]):
             one = re.search(r"(?:^|-)(eyJ[A-Za-z0-9_-]{10,})", part)
             if one and re.match(r"eyJ[A-Za-z0-9_-]{10}", parts[i + 1]) and len(parts[i + 2]) >= 10:
                 spans.append((at + one.start(1), at + sum(len(x) + 1 for x in parts[i:i + 3]) - 1, "token"))
             at += len(part) + 1
+
+
+def three_parts(text):
+    """[(start, end)] of what the rule `jwt` matches in <text>, for the scan of a commit's lines: found by its parts, since the rule
+    itself reads on to the end of a long line from each `eyJ` in it."""
+    found, done, spans = [], 0, []
+    if ".eyJ" in text:
+        _in_three_parts(_Line(text, float("inf")), spans)
+    for a, b, _ in spans:
+        if a >= done:
+            found.append((a, b))
+            done = b
+    return found
 
 
 # Behind the forms above stands one rule without a form: near a secret's name, what is clearly made goes, whatever ties the two.
@@ -417,15 +457,15 @@ def _as_the_scan(line, spans):
     that scan would have shown is left. Its tokens are looked for with the others, and its private key by the whole text."""
     for name, rule, group in CONTENT_RULES:
         if name == "url-credentials":
-            spans += [(*m.span(group), "address-password") for m in rule.finditer(line) if not is_placeholder(m[group])]
-    given = [m.span(1) for m in ASSIGN_QUOTED.finditer(line)]
+            spans += [(*m.span(group), "address-password") for m in line.each(rule) if not is_placeholder(m[group])]
+    given = [m.span(1) for m in line.each(ASSIGN_QUOTED)]
     if not given:  # as in a file of settings: a text can hold a line of one, or a program's, which has no quotes there
-        given = [m.span(1) for m in ASSIGN_BARE.finditer(line) if not (_PROGRAM.match(m[1]) and _code(m[1]))]
+        given = [m.span(1) for m in line.each(ASSIGN_BARE) if not (_PROGRAM.match(m[1]) and _code(m[1]))]
     spans += [(a, b, "named-value") for a, b in given if not is_placeholder(line[a:b])]
 
 
 def _in_queries(line, spans):
-    for m in _PARAMETER.finditer(line):
+    for m in line.each(_PARAMETER):
         name, value = urllib.parse.unquote(m[1]).lower(), m[2]
         if (name.endswith(_SECRET_NAMES) or name in _SECRET_WHOLE and len(value) >= 12) and not _plain(value) and any(c.isalpha() for c in value):
             spans.append((m.start(2), m.end(2) - (value.endswith(")") and value.count(")") > value.count("(")), "address-token"))
@@ -434,7 +474,7 @@ def _in_queries(line, spans):
 def _in_encoded(line, spans):
     """An address inside an address, its signs written %3A%2F%2F, or %253A%252F%252F: read as what it stands for, by the rules for an
     address, and each find carried back to where it stands."""
-    for m in _ENCODED.finditer(line):
+    for m in line.each(_ENCODED):
         run, at = m[0], list(range(m.start(), m.end() + 1))
         for _ in range(3):
             if "%3a%2f%2f" not in run.lower() and "%25" not in run:
@@ -446,7 +486,7 @@ def _in_encoded(line, spans):
                 where.append(at[i])
                 i += 3 if sign else 1
             run, at = "".join(signs), where + [at[-1]]
-        here = []
+        run, here = _Line(run, line.until), []
         _in_addresses(run, here)
         _in_queries(run, here)
         spans += [(at[a], at[b], kind) for a, b, kind in here]
@@ -458,7 +498,7 @@ def _in_line(line, spans):
     _in_queries(line, spans)
     if "%" in line:
         _in_encoded(line, spans)
-    for m in _HEADER.finditer(line):
+    for m in line.each(_HEADER):
         if not _plain(m[1]) and any(c.isalpha() for c in m[1]):
             spans.append((*m.span(1), "token"))
     if "eyJ" in line:
@@ -466,43 +506,55 @@ def _in_line(line, spans):
     for name, rule, group in CONTENT_RULES:
         if name in ("private-key", "url-credentials", "jwt"):
             continue
-        for m in rule.finditer(line):
+        for m in line.each(rule):
             if not (_stands_for_none(re.sub(r"^[A-Za-z]+[_-]", "", m[group])) and any(w in m[group].lower() for w in TOKEN_PLACEHOLDER)):
                 spans.append((*m.span(group), "token"))
-    for m in _MORE_TOKENS.finditer(line):
+    for m in line.each(_MORE_TOKENS):
         spans.append((*m.span(), "token"))
     out, parameters = 0, {a for a, _, kind in spans if kind == "address-token"}
-    for m in _NAMED.finditer(line):
+    for m in line.each(_NAMED):
         if m.start() >= out and m.end() not in parameters:
             had = len(spans)
             if m["type"]:  # it can be the value itself, `password: <value> = text`; a type is a word or a piece of a program to _judge
                 _given(line, m.end("type") - len(m["type"].lstrip(": \t")), False, "named-value", spans)
             _given(line, m.end(), "=" in m["sign"], "named-value", spans)
             out = spans[-1][1] if len(spans) > had else out
-    for m in _TOLD.finditer(line):
+    for m in line.each(_TOLD):
         _given(line, m.end(), False, "named-value", spans, lambda v, *_: len(v) > 7 and _mixed(v) and not _plain(v))
     for rule in (_FLAG, _ELEMENT, _SHORT_FLAG) + ((_USER,) if "curl" in line else ()):
-        for m in rule.finditer(line):
-            _given(line, m.end(), rule is _ELEMENT, "named-value", spans)
-    seen = 0
-    for near in _NEAR.finditer(line):
+        out = 0
+        for m in line.each(rule):
+            if m.end() >= out:
+                had = len(spans)
+                _given(line, m.end(), rule is _ELEMENT, "named-value", spans)
+                out = spans[-1][1] if len(spans) > had else out
+    seen, taken = 0, None
+    for near in line.each(_NEAR):
         if near.end() < seen:
             continue  # what stands behind this one was looked at behind the name before it
-        for m in _CANDIDATE.finditer(line, near.end(), near.end() + _NEAR_WITHIN + 200):
+        for m in line.each(_CANDIDATE, near.end(), near.end() + _NEAR_WITHIN + 200):
             if m.start() > near.end() + _NEAR_WITHIN:
                 break
-            if _clearly_made(m[0]) and not any(a < m.end() and m.start() < b for a, b, _ in spans):
-                spans.append((m.start(), m.start() + len(m[0].rstrip(".:!?")), "named-value"))
+            if _clearly_made(m[0]):
+                if taken is None:  # what a form above has found, sign by sign
+                    taken = bytearray(len(line))
+                    for a, b, _ in spans:
+                        taken[a:b] = b"\1" * (b - a)
+                if taken.find(1, m.start(), m.end()) < 0:
+                    a, b = m.start(), m.start() + len(m[0].rstrip(".:!?"))
+                    spans.append((a, b, "named-value"))
+                    taken[a:b] = b"\1" * (b - a)
         seen = near.end() + _NEAR_WITHIN // 2
-    for m in _COOKIE.finditer(line):
+    for m in line.each(_COOKIE):
         if _mixed(m[1]) and not _plain(m[1]):
             spans.append((*m.span(1), "token"))
     _as_the_scan(line, spans)
 
 
-def _key_blocks(text, spans):
+def _key_blocks(text, spans, until):
     m = _KEY_BLOCK.search(text)
     while m:
+        _in_time(until)
         at, begun = m.end(), m.start()
         m = _KEY_BLOCK.search(text, at)
         bound = min(at + _KEY_BOUND, m.start() if m else len(text))
@@ -514,6 +566,7 @@ def _key_blocks(text, spans):
         # each of them; a few lines without one can stand before the first
         end, column, without = None, 0, 0
         while at < bound:
+            _in_time(until)
             stop = text.find("\n", at, bound)
             stop = bound if stop < 0 else stop
             got = text[at:stop].rstrip()
@@ -532,12 +585,13 @@ def _key_blocks(text, spans):
             spans.append((begun, end, "private-key"))
 
 
-def _look(text):
-    began, spans, at = time.monotonic(), [], 0
-    _key_blocks(text, spans)
+def _look(text, until):
+    spans, at = [], 0
+    _key_blocks(text, spans, until)
     named = False  # whether the line before ended with a secret's name
     for line in text.split("\n"):
-        here = []
+        _in_time(until)
+        here, line = [], _Line(line, until)
         if len(line) > 7:
             _in_line(line, here)
             alone = _LINE_IS_VALUE.match(line) if named else None
@@ -546,8 +600,6 @@ def _look(text):
         named = _NAME_ENDS_LINE.search(line, max(0, len(line) - 120)) is not None
         spans += [(at + a, at + b, kind) for a, b, kind in here]
         at += len(line) + 1
-        if time.monotonic() - began > SECONDS:
-            raise CouldNotLook("it took longer than %d s" % SECONDS)
     out, found, done = [], {}, 0
     for a, b, kind in sorted(spans, key=lambda s: (s[0], -s[1])):
         if b <= done:
@@ -569,9 +621,9 @@ def take_out(text):
     if len(text) > LIMIT:
         raise CouldNotLook("it is longer than %s characters" % format(LIMIT, ","))
     try:
-        all_found = {}
-        for _ in range(8):  # a mark can part what stood together, so what is left is looked at until nothing more goes
-            text, found = _look(text)
+        all_found, until = {}, time.monotonic() + SECONDS
+        while True:  # a mark can part what stood together, or draw it near a name: what is left is looked at until nothing more goes
+            text, found = _look(text, until)
             if not found:
                 break
             for kind, n in found.items():
@@ -642,6 +694,13 @@ def look_through(path, what, shown=False):
 _LOW, _UP, _DIG, _HEX = "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789", "0123456789abcdef"
 
 
+def _n(text):
+    """<text> without the sign that stands in each name of a secret in the two sets and the self-tests, `pa¤ss`. Their values are made
+    up, and a service that reads a pull request for real ones, as GitGuardian does, would report each line that holds a name with a
+    value beside it. A row of the self-test holds this file and secret-scan.py to that."""
+    return text.replace("\u00a4", "")
+
+
 class _Made:
     def __init__(self, seed):
         import random
@@ -685,8 +744,10 @@ def _tokens(m):
 
 
 _SIGNS = "!$%^&*()-_=+[]{}|;:,.?/#~<>`@"
-_SECRET_FIELDS = ("password", "DB_PASSWORD", "POSTGRES_PASSWORD", "PGPASSWORD", "MYSQL_PWD", "SMTP_PASS", "spring.datasource.password", "passphrase", "client_secret", "JWT_SECRET", "secret", "secretKey",
-                  "SECRET_KEY_BASE", "API_KEY", "apiKey", "x-api-key", "access_token", "refreshToken", "GITHUB_TOKEN", "token", "AccountKey", "SharedAccessKey", "aws_secret_access_key", "private_token")
+_FIELDS = tuple(_n("pa¤ssword DB_PA¤SSWORD POSTGRES_PA¤SSWORD PGPA¤SSWORD MYSQL_PW¤D SMTP_PA¤SS spring.datasource.pa¤ssword "
+                          "pa¤ssphrase client_se¤cret JWT_SE¤CRET se¤cret se¤cretKey SE¤CRET_KEY_BASE AP¤I_KEY ap¤iKey x-ap¤i-key "
+                          "access_to¤ken refreshTo¤ken GITHUB_TO¤KEN to¤ken Ac¤countKey SharedAc¤cessKey aws_se¤cret_ac¤cess_key "
+                          "private_to¤ken").split())
 _CARRIERS = ("fix: the login failed with %s", "- Evidence: %s", "The job printed %s and stopped.", "> %s", "%s", "| login | %s |", "ran %s; it exited 1", "see %s, for example", "The call (%s) was refused.", "1. `%s`")
 
 
@@ -727,7 +788,7 @@ def _must_go(seed=7):
     add("a password in an address", "https://jane:%s@git.example.org/x" % p, p)
     # names with a value: each name in several forms
     forms = ("%s=%s", "%s: %s", '"%s": "%s"', '%s = "%s"', "'%s' => '%s'", "export %s=%s", "docker run -e %s=%s app", '%s := "%s"', "`%s=%s`", "**%s**: %s", "{'%s': '%s', 'user': 'jane'}", '{\\"%s\\":\\"%s\\"}')
-    for i, name in enumerate(_SECRET_FIELDS):
+    for i, name in enumerate(_FIELDS):
         for j in range(4):
             v = m.word(m.one(10, 14, 20, 32))
             add("a value behind a name", forms[(i * 4 + j) % len(forms)] % (name, v), v)
@@ -737,30 +798,30 @@ def _must_go(seed=7):
         add("a value with a sign in it", "%s=%s%s%s" % (m.one("DB_PASSWORD", "password", "client_secret"), a, sign, b), a, b)
     for tail in (",example", ";sample=1", "&example=1", "|example", ", for example", "; a sample", ")", ").", ",changeme", ";Encrypt=true;", "&x=1", "...", ":", "', 'your-name'"):
         v = m.word(12)
-        add("a value with something right behind it", "password=%s%s" % (v, tail), v)
+        add("a value with something right behind it", _n("pa¤ssword=%s%s") % (v, tail), v)
     for v in (m.word(8) + "." + m.word(9), m.word(6) + "." + m.word(6) + "." + m.word(6), "s." + m.word(24)):
-        add("a dotted value", "token=%s" % v, v)
-        add("a dotted value", '"api_key": "%s"' % v, v)
+        add("a dotted value", _n("to¤ken=%s") % v, v)
+        add("a dotted value", _n('"ap¤i_key": "%s"') % v, v)
     for size in (15, 24, 48, 64):
-        for form in ("AccountKey=%s", "secret: %s", '"client_secret": "%s"', "password=/%s"):
+        for form in (_n("Ac¤countKey=%s"), _n("se¤cret: %s"), _n('"client_se¤cret": "%s"'), _n("pa¤ssword=/%s")):
             v = m.base64(size)
             add("a value in base64", form % v, v)
     for v in ("Hunter" + "TwoXq", "qRt" + "ZpLmNwV", "Zebra" + "Quilt" + "Sun", m.of(12, _LOW + _UP) + "qZ"):
-        for form in ("password=%s", 'password: "%s"'):
+        for form in (_n("pa¤ssword=%s"), _n('pa¤ssword: "%s"')):
             add("mixed case without a digit", form % v, v)
     for v in ("hunter" + "22", "s3cr3t" + "Passw0rd", "Winter" + "2024!", "p4ss" + "w0rd1", "letmein" + "#1"):
-        for form in ("password=%s", "password: %s", "--password %s"):
+        for form in (_n("pa¤ssword=%s"), _n("pa¤ssword: %s"), "--password %s"):
             add("a weak password", form % v, v)
     for v in ("my pass " + "12word", "Tr0ub4dor" + " and 3", "a7 b8" + " c9 d0x"):
-        add("a quoted value with a blank", 'password="%s"' % v, v)
-        add("a quoted value with a blank", '"passphrase": "%s"' % v, v)
+        add("a quoted value with a blank", _n('pa¤ssword="%s"') % v, v)
+        add("a quoted value with a blank", _n('"pa¤ssphrase": "%s"') % v, v)
     # headers, flags, elements, lines of a log and of a trace
-    for form in ("Authorization: Bearer %s", "authorization: token %s", "-H 'Authorization: Bearer %s'", "X-Api-Key: %s", "PRIVATE-TOKEN: %s", "Set-Cookie: session=%s; Path=/", "sent Bearer %s to it", "Proxy-Authorization: Basic %s=",
-                 "mysql --password=%s -h db", "psql --password %s -h db", "curl -u jane:%s https://git.example.org/x", "sshpass -p %s ssh jane@db", "<password>%s</password>", '<add key="password" value="%s"/>',
-                 'time="2026-12-25T10:11:12Z" level=error msg="refused" password=%s user=jane', "2026-12-25 10:11:12 ERROR login refused: token=%s (401)", "    at connect (config.js:12:7) { password: '%s' }",
-                 "ValueError: bad url, password=%s, host=db", "https://api.example.org/v1/x?access_token=%s&page=2", "https://example.org/a.zip?X-Amz-Signature=%s", "https://example.org/cb#access_token=%s", "user=jane&password=%s&remember=1",
-                 "Server=db;User Id=sa;Password=%s;Encrypt=true", "jdbc:sqlserver://db:1433;user=sa;password=%s;encrypt=true", '{"auths": {"r.example.org": {"auth": "%s"}}}', "INSERT INTO users (name, password) VALUES ('jane', '%s')",
-                 "the password is %s", "password for jane: %s"):
+    for form in (_n("Au¤thorization: Be¤arer %s"), _n("au¤thorization: to¤ken %s"), _n("-H 'Au¤thorization: Be¤arer %s'"), _n("X-Ap¤i-Key: %s"), _n("PRIVATE-TO¤KEN: %s"), _n("Set-Co¤okie: session=%s; Path=/"), "sent Bearer %s to it", _n("Proxy-Au¤thorization: Basic %s="),
+                 _n("mysql --pa¤ssword=%s -h db"), "psql --password %s -h db", "curl -u jane:%s https://git.example.org/x", "sshpass -p %s ssh jane@db", "<password>%s</password>", '<add key="password" value="%s"/>',
+                 _n('time="2026-12-25T10:11:12Z" level=error msg="refused" pa¤ssword=%s user=jane'), _n("2026-12-25 10:11:12 ERROR login refused: to¤ken=%s (401)"), _n("    at connect (config.js:12:7) { pa¤ssword: '%s' }"),
+                 _n("ValueError: bad url, pa¤ssword=%s, host=db"), _n("https://api.example.org/v1/x?access_to¤ken=%s&page=2"), "https://example.org/a.zip?X-Amz-Signature=%s", _n("https://example.org/cb#access_to¤ken=%s"), _n("user=jane&pa¤ssword=%s&remember=1"),
+                 _n("Server=db;User Id=sa;Pa¤ssword=%s;Encrypt=true"), _n("jdbc:sqlserver://db:1433;user=sa;pa¤ssword=%s;encrypt=true"), '{"auths": {"r.example.org": {"auth": "%s"}}}', "INSERT INTO users (name, password) VALUES ('jane', '%s')",
+                 _n("the pa¤ssword is %s"), "password for jane: %s"):
         for size in (16, 28):
             v = m.word(size)
             add("a header, a flag, a line of a log", form % v, v)
@@ -768,16 +829,16 @@ def _must_go(seed=7):
         t = m.of(10, "123456789") + ":AA" + m.of(33)
         add("a token in its address", "https://api.telegram.org/bot" + t + "/getMe", t)
     # German, and a value in quotes right behind the name
-    for form in ("Passwort: %s", "Kennwort: %s", "Passwort=%s", "das Passwort ist %s", "Kennwort lautet %s", "the password `%s` was refused", "das Passwort \"%s\" gilt nicht", "DB_PASSWORT=%s", "das Passwort für den Dienst heißt jetzt %s", "Passwörter: jane %s"):
+    for form in (_n("Pa¤sswort: %s"), _n("Ke¤nnwort: %s"), _n("Pa¤sswort=%s"), _n("das Pa¤sswort ist %s"), _n("Ke¤nnwort lautet %s"), "the password `%s` was refused", "das Passwort \"%s\" gilt nicht", _n("DB_PA¤SSWORT=%s"), "das Passwort für den Dienst heißt jetzt %s", _n("Pa¤sswörter: jane %s")):
         for size in (11, 16):
             v = m.word(size)
             add("German, or in quotes behind the name", form % v, v)
-    for form in ("pw: %s", "PW %s", "the pw is %s", "PW=%s", "user jane, pw %s", "dbpwd=%s", "the rootpwd is %s"):
+    for form in (_n("pw¤: %s"), "PW %s", _n("the pw¤ is %s"), _n("PW¤=%s"), "user jane, pw %s", _n("dbpw¤d=%s"), _n("the rootpw¤d is %s")):
         for size in (11, 16):
             v = m.word(size)
             add("pw, as in a chat", form % v, v)
     # forms of programs that have a shape
-    for form in ("auth: { user: 'jane', pass: '%s' }", "DB_PW=%s", "_auth=%s", "//npm.example.org/:_auth=%s", "Authorization: %s", '"Authorization": "Api-Token %s"', "docker login -u jane -p %s r.example.org", "podman login r.example.org -p %s", "redis-cli -h db -a %s ping", "twine upload -u jane -p %s dist"):
+    for form in (_n("au¤th: { user: 'jane', pa¤ss: '%s' }"), "DB_PW=%s", _n("_au¤th=%s"), _n("//npm.example.org/:_au¤th=%s"), _n("Au¤thorization: %s"), _n('"Au¤thorization": "Api-To¤ken %s"'), "docker login -u jane -p %s r.example.org", "podman login r.example.org -p %s", "redis-cli -h db -a %s ping", "twine upload -u jane -p %s dist"):
         for size in (14, 24):
             v = m.word(size)
             add("a form of a program", form % v, v)
@@ -788,7 +849,7 @@ def _must_go(seed=7):
             v = m.word(size)
             add("an address inside an address", form % v, v)
     # a value where a type can stand
-    for form in ("password: %s: failed", "password: %s = refused", "api_key %s = used twice", "DB_PASSWORD: %s := x", "client_secret: %s | None = None", "secret: %s: string", "token %s: expired"):
+    for form in (_n("pa¤ssword: %s: failed"), _n("pa¤ssword: %s = refused"), "api_key %s = used twice", _n("DB_PA¤SSWORD: %s := x"), _n("client_se¤cret: %s | None = None"), _n("se¤cret: %s: string"), "token %s: expired"):
         for size in (8, 10, 16):
             v = m.word(size)
             add("a value where a type can stand", form % v, v)
@@ -805,8 +866,8 @@ def _must_go(seed=7):
     for join in ("\\n", " ", "\\r\\n"):
         body = [m.base64(48)[:64] for _ in range(3)]
         first, last = "-----BEGIN " + "PRIVATE KEY-----", "-----END " + "PRIVATE KEY-----"
-        add("a private key on one line", '"private_key": "' + join.join([first, *body, last]) + '"', *body)
-        add("a private key on one line", "PRIVATE_KEY=" + join.join([first, *body]), *body)
+        add("a private key on one line", _n('"pr¤ivate_key": "') + join.join([first, *body, last]) + '"', *body)
+        add("a private key on one line", _n("PR¤IVATE_KEY=") + join.join([first, *body]), *body)
     return out
 
 
@@ -823,23 +884,23 @@ def _must_stay(seed=7):
     add("a name in a program", *["%s%s%s" % (n, s, c) for c in ("config.db1.password", "os.environ[\"DB_PASSWORD\"]", "getPassword(user1)", "self.read_token(path)", "settings.API_KEY_V2", "module.db1.password", "aws_secretsmanager_secret.db1.id",
                                                                  "var.token_v2", "process.env.TOKEN2", "crypt(clear, salt1)", "user.password1", "req.body.password", "None", "str", "Optional[str]", "${{ secrets.NPM_TOKEN }}", "$(cat /run/secrets/db1)", "hash_v2(value)", "data[\"token\"]", "vault.read(\"kv/db1\")")
                                   for n, s in (("password", " = "), ("secret", "="), ("api_key", ": "), ("token", "="))])
-    add("a stand-in", *["%s%s%s" % (a, b, "@h/x" if a[:5] == "https" else "") for b in ("<password>", "<your-token-1>", "$DB_PASSWORD", "${TOKEN1}", "%PASSWORD1%", "{{ token1 }}", "********", "xxxxxxxx", "changeme", "changeme123", "your-api-key-1", "example-token-1", "REDACTED", "...", "\u2026", "[left out: looks like a password]", "my_sample_key1", "TODO", "null", "''", "dummy-secret-2")
-                         for a in ("password=", "API_KEY: ", "https://jane:")])
+    add("a stand-in", *["%s%s%s" % (a, b, "@h/x" if a[:5] == "https" else "") for b in (_n("<pa¤ssword>"), _n("<your-to¤ken-1>"), _n("$DB_PA¤SSWORD"), _n("${TO¤KEN1}"), _n("%PA¤SSWORD1%"), _n("{{ to¤ken1 }}"), "********", "xxxxxxxx", "changeme", "changeme123", _n("your-ap¤i-key-1"), _n("example-to¤ken-1"), "REDACTED", "...", "\u2026", _n("[left out: looks like a pa¤ssword]"), "my_sample_key1", "TODO", "null", "''", _n("dummy-se¤cret-2"))
+                         for a in (_n("pa¤ssword="), _n("AP¤I_KEY: "), "https://jane:")])
     add("a commit, a digest, a version", *["%s" % x for x in ("reverts " + h(40), "since " + h(7) + ", " + h(9) + " too", "sha256:" + h(64), "nginx:1.25@sha256:" + h(64), "integrity=\"sha512-" + m.base64(64) + "\"", "h1:" + m.base64(32) + " go.sum", "token-kit 3.14.2-rc.1+build.77",
                                                           "key: ACME-7-01, workitem_key: SHOP-1234", "uuid " + "-".join(h(k) for k in (8, 4, 4, 4, 12)), "etag W/\"" + h(20) + "\"", "blob " + h(40) + " secret.md", "Change-Id: I" + h(40), "npm@10.8.2, node v22.1.0, secret-tool 0.20.5", "tag v1.2.3-7-g" + h(8),
                                                           "\"resolved\": \"https://registry.npmjs.org/token-stream/-/token-stream-1.0.0.tgz\"")])
     add("a small icon", *["%s" % x for x in ("![](data:image/png;base64," + m.base64(120) + ")", "background: url(data:image/gif;base64," + m.base64(60) + ")", "<img src=\"data:image/svg+xml;base64," + m.base64(90) + "\">", "icon = \"" + m.base64(80) + "\"", "logo: " + m.base64(99))])
     add("an address without a secret", "http://localhost:8080/@vite/client", "https://git.example.org:8443/users/jane@example.org", "ssh://git@git.example.org:7999/a/b.git", "git@github.com:acme/shop1.git", "https://medium.example/@name/post-1", "http://web:8080/@scope/pkg1", "https://example.org/a?page=2&sort=name&key=ACME-12#top1",
-        "https://jane@git.example.org/x.git", "https://example.org/?q=password&lang=en1", "mailto:jane.doe1@example.org", "redis://cache1:6379/0", "2014-09-19:20140919102345.GA1234@mail.example.org: a patch", "postgres://localhost:5432/orders1", "https://example.org/reset?token=<token>", "https://user:" + "password@host/x", "see https://a.example/x:y@z", "as its [authentication token](../API%20Context%20Information.md#tokens), it must")
-    add("a program's own line", "secret=secrets.token_hex(16)", "password = settings.DB_PASSWORD", "password: process.env.DB_PASSWORD", "  secret: config.auth.secret1", "token=self.read_token(path1)", "api_key = os.environ[\"API_KEY_V2\"]")
-    add("an address without a secret", "postgres://postgres:" + "postgres@localhost:5432/app", "amqp://guest:" + "guest@127.0.0.1/x", "mysql://root:" + "root@[::1]:3306/x", "guest:" + "guest@localhost", "the token is read in lib/git.py#L10 and [here](docs/a-b/auth_v2.md#L7-L9)", "see the token in [its file](../src/git.py#L10-L20)")
-    add("a sentence, German", "Passwort: siehe Tresor", "Kennwort: Pflichtfeld", "Das Passwort ist abgelaufen, das Kennwort war falsch", "Passwort vergessen? Kennwort: mindestens 12 Zeichen")
-    add("a sentence", "The access token is read once; the secret: rotate it yearly.", "API key required, password (hashed) and pass: 12 of 14.", "The password must have 12 characters, one of them a digit.", "token: 12 of 14 tests, 3 skipped", "a key is (^|[^A-Za-z0-9_-])<token>($|[^A-Za-z0-9_-]), token=[A-Za-z0-9]{36}", "max_tokens=4096, token_count: 1234567", "Bearer authentication, Basic Authentication and Bearer tokens2",
-        "fix(auth): the token expires after 3600s [ACME-7]", "secret: db-credentials-v2 is mounted twice", "secretName: app-tls-2024", "with existingSecret=pg-auth-1", "def f(password: Optional[str] = None, token: str = REQUIRED, secret: list[Field] | None = None)", "password: required, 8 to 64 characters", "The key: value pairs of the header1", "passwords1.md and secrets2.md are gone", "the secret is that nobody reads line2",
-        "password=True in the test, password=None in the other", "auth: oauth2, token: opaque", "--password-stdin and --token-file2 are new", "cookie: SameSite=Lax", "a password in base64 is no secret kept", "here secret=SecretManagerServiceClient", "token=AccessTokenProvider", "password: \"must be at least 12 characters\"", "passphrase: \"Enter the passphrase for key 2\"",
+        "https://jane@git.example.org/x.git", "https://example.org/?q=password&lang=en1", "mailto:jane.doe1@example.org", "redis://cache1:6379/0", "2014-09-19:20140919102345.GA1234@mail.example.org: a patch", "postgres://localhost:5432/orders1", _n("https://example.org/reset?to¤ken=<to¤ken>"), "https://user:" + "password@host/x", "see https://a.example/x:y@z", "as its [authentication token](../API%20Context%20Information.md#tokens), it must")
+    add("a program's own line", _n("se¤cret=se¤crets.to¤ken_hex(16)"), _n("pa¤ssword = settings.DB_PA¤SSWORD"), _n("pa¤ssword: process.env.DB_PA¤SSWORD"), _n("  se¤cret: config.auth.se¤cret1"), _n("to¤ken=self.read_to¤ken(path1)"), _n("ap¤i_key = os.environ[\"AP¤I_KEY_V2\"]"))
+    add("an address without a secret", "postgres://postgres:" + "postgres@localhost:5432/app", "amqp://guest:" + "guest@127.0.0.1/x", "mysql://root:" + "root@[::1]:3306/x", "guest:" + "guest@localhost", _n("the to¤ken is read in lib/git.py#L10 and [here](docs/a-b/auth_v2.md#L7-L9)"), "see the token in [its file](../src/git.py#L10-L20)")
+    add("a sentence, German", _n("Pa¤sswort: siehe Tresor"), _n("Ke¤nnwort: Pflichtfeld"), _n("Das Pa¤sswort ist abgelaufen, das Ke¤nnwort war falsch"), _n("Pa¤sswort vergessen? Ke¤nnwort: mindestens 12 Zeichen"))
+    add("a sentence", _n("The access to¤ken is read once; the se¤cret: rotate it yearly."), _n("AP¤I key required, pa¤ssword (hashed) and pa¤ss: 12 of 14."), "The password must have 12 characters, one of them a digit.", _n("to¤ken: 12 of 14 tests, 3 skipped"), _n("a key is (^|[^A-Za-z0-9_-])<to¤ken>($|[^A-Za-z0-9_-]), to¤ken=[A-Za-z0-9]{36}"), _n("max_to¤kens=4096, to¤ken_count: 1234567"), "Bearer authentication, Basic Authentication and Bearer tokens2",
+        "fix(auth): the token expires after 3600s [ACME-7]", _n("se¤cret: db-cr¤edentials-v2 is mounted twice"), _n("se¤cretName: app-tls-2024"), _n("with existingSe¤cret=pg-auth-1"), _n("def f(pa¤ssword: Optional[str] = None, to¤ken: str = REQUIRED, se¤cret: list[Field] | None = None)"), _n("pa¤ssword: required, 8 to 64 characters"), "The key: value pairs of the header1", "passwords1.md and secrets2.md are gone", _n("the se¤cret is that nobody reads line2"),
+        _n("pa¤ssword=True in the test, pa¤ssword=None in the other"), _n("au¤th: oauth2, to¤ken: opaque"), "--password-stdin and --token-file2 are new", _n("co¤okie: SameSite=Lax"), "a password in base64 is no secret kept", _n("here se¤cret=Se¤cretManagerServiceClient"), _n("to¤ken=AccessTo¤kenProvider"), _n("pa¤ssword: \"must be at least 12 characters\""), _n("pa¤ssphrase: \"Enter the pa¤ssphrase for key 2\""),
         "session=1 of 3, key=42, sig=ok", "OPENAI_API_KEY and DB_PASSWORD are read from the environment2", "the BEGIN PRIVATE KEY line is missing", "-----BEGIN CERTIFICATE-----", "a key block opens with -----BEGIN " + "PRIVATE KEY----- and has to be whole", "ssh-ed25519 " + "AAAAC3NzaC1lZDI1NTE5AAAAI" + m.of(43) + " jane@laptop")
-    names = ("password", "secret", "token", "api_key", "client_secret")
-    add("a word behind a name", *["%s%s%s" % (n, s, w) for n in names for s in ("=", ": ") for w in ("required", "optional", "string", "postgres", "db-credentials", "my-app-db-secret-v2", "SecretName", "True", "read-only", "hashed", "rotated", "42")])
+    names = _n("pa¤ssword se¤cret to¤ken ap¤i_key client_se¤cret").split()
+    add("a word behind a name", *["%s%s%s" % (n, s, w) for n in names for s in ("=", ": ") for w in ("required", "optional", "string", "postgres", _n("db-cr¤edentials"), _n("my-app-db-se¤cret-v2"), _n("Se¤cretName"), "True", "read-only", "hashed", "rotated", "42")])
     return out
 
 
@@ -850,7 +911,7 @@ def _of_any_kind(seed=7):
     values = (("every sign", lambda: m.word(4) + m.of(12, _LOW + _UP + _DIG + signs.translate({34: None, 39: None, 96: None, 92: None}))), ("every sign and quotes", lambda: m.word(4) + m.of(12, _LOW + _UP + _DIG + signs)),
               ("eight signs", lambda: m.word(4) + m.of(4, "!#$%*+?@^~" + _LOW)), ("small letters and digits", lambda: m.of(11, _LOW) + m.of(5, _DIG)), ("a digest's", lambda: m.of(31, _HEX) + "7a"), ("url-safe", lambda: m.of(43, _LOW + _UP + _DIG + "-_")),
               ("a uuid", lambda: "-".join(m.of(n, _HEX) for n in (8, 4, 4, 4, 11)) + "b"), ("words and a number", lambda: "-".join(m.one("coral", "maple", "otter", "violet", "stone") for _ in range(3)) + "-" + m.of(2, _DIG)), ("letters alone", lambda: m.of(16, _LOW + _UP)))
-    forms = ("password=%s", "DB_PASSWORD: %s", 'api_key = "%s"', '{"token": "%s"}', "export SECRET_KEY=%s", "`client_secret=%s`", "refused (password=%s)", "--token %s", "postgres://app:%s@db.example.org/x", "| x | API_TOKEN=%s |", "password=%s, user=jane", "TOKEN=%s npm publish", "- name: DB_PASSWORD\n  value: \"%s\"")
+    forms = (_n("pa¤ssword=%s"), _n("DB_PA¤SSWORD: %s"), _n('ap¤i_key = "%s"'), _n('{"to¤ken": "%s"}'), _n("export SE¤CRET_KEY=%s"), _n("`client_se¤cret=%s`"), _n("refused (pa¤ssword=%s)"), "--token %s", "postgres://app:%s@db.example.org/x", _n("| x | API_TO¤KEN=%s |"), _n("pa¤ssword=%s, user=jane"), _n("TO¤KEN=%s npm publish"), "- name: DB_PASSWORD\n  value: \"%s\"")
     for kind, value in values:
         for form in forms * 2:
             v = value()
@@ -873,7 +934,8 @@ def _bent(n, seed=7, broken=True):
     form instead, with no name, glued between any two signs, and, where <broken>, now and then one more sign anywhere, in the name too."""
     m, out = _Made(seed), []
     signs = "".join(c for c in map(chr, range(33, 127)) if not c.isalnum() and c not in "\"'`\\")
-    names = _SECRET_FIELDS + ("db.password", "app_secret", "authToken", "signing_key", "sharedSecret", "hmac_key", "X_API_KEY", "private-key", "npm_authToken", "Password", "MY_SECRET")
+    names = _FIELDS + tuple(_n("db.pa¤ssword app_se¤cret authTo¤ken si¤gning_key sharedSe¤cret hm¤ac_key X_AP¤I_KEY pr¤ivate-key "
+                                      "npm_authTo¤ken Pa¤ssword MY_SE¤CRET").split())
     types = ("",) * 6 + (": str", ": String", " string", ": str | None", ": Optional[str]", ": &'static str", " : string", ": Final[str]", ": SecretStr", " varchar")
     ops = ("=", "=", ":", ": ", " = ", " := ", " => ", " : ", "  =  ", "=\t", "==")
     heads = ("",) * 6 + ("XXX,", "example,", "$TOKEN,", "/etc/app/x.pem;", "config.db.password,", "changeme|", "None&", "REDACTED;", "true,", "<token>,", "getSecret();", "a,", "user;", "${X}|")
@@ -953,7 +1015,7 @@ def selftest():
         ("a signed address", "GET https://files.example.org/a.zip?X-Amz-Signa" + "ture" + eq, word(64, hexa), "&x=1 403", "address-token"),
         ("a token in an address's query", "GET https://api.example.org/v1/x?access_" + "token" + eq, word(32), " 401", "address-token"),
         ("a token of three parts", "invalid token ", "ey" + "J" + word(20) + ".ey" + "J" + word(40) + "." + word(43), "", "token"),
-        ("a cloud's key id", "InvalidClientTokenId: ", "AK" + "IA" + word(16, up + dig), "", "token"),
+        ("a cloud's key id", _n("InvalidClientTo¤kenId: "), "AK" + "IA" + word(16, up + dig), "", "token"),
         ("a cloud's secret, named", "aws_secret_access_" + "key = ", v[40], "", "named-value"),
     ]
     for sign in "?#<>/@:|(":
@@ -974,12 +1036,12 @@ def selftest():
         ("a flag with a blank after it", "mysql --" + pw + " ", word(12), " -h db", "named-value"),
         ("curl's user", "curl -u jane:", word(12), " https://git.example.org/x", "named-value"),
         ("a bearer without its header", "it sent Bearer ", word(32), " to the server", "token"),
-        ("a cookie", "Set-" + "Cookie: session" + eq, word(32), "; Path=/", "token"),
+        ("a cookie", "Set-" + _n("Co¤okie: session") + eq, word(32), "; Path=/", "token"),
         ("a parameter whose name is encoded", "https://example.org/x?pass%77ord" + eq, word(12), "", "address-token"),
         ("a parameter behind a #", "https://example.org/cb#access_" + "token" + eq, word(12), "&x=1", "address-token"),
         ("a login in JSON", '{"au' + 'th": "', word(40), '"}', "named-value"),
         ("a short parameter of an address inside another", "next=https%3A%2F%2Fapi.example.org%2F%3Faccess_" + "token%3D", word(7), "%26x%3D1", "address-token"),
-        ("a parameter at the end of a link", "see [this](https://example.org/x?token=", word(12), ") again", "address-token"),
+        ("a parameter at the end of a link", _n("see [this](https://example.org/x?to¤ken="), word(12), ") again", "address-token"),
         ("a made value with a link's end in it", "the token for the build is now here " + "", word(9) + "#L" + "4" + word(6), " in use", "named-value"),
         ("a made value ahead of a link's end", "the token for it: see ", word(16) + ".py#L10", " in use", "named-value"),
         ("told in words", "the " + pw + " is ", word(8), " for now", "named-value"),
@@ -1008,20 +1070,20 @@ def selftest():
     ending = "-----END " + "RSA PRIVATE" + " KEY-----"
     for name, text in (
             ("an ordinary message", "fix(cart): expected 2 items, got 0 [ACME-7-01]\n\n- src/cart.py:14, 3 failed of 41, exit 1\n\n" + trailer),
-            ("stand-ins", "https://user:%s@host/x https://u:<%s>@h DB_PASSWORD=$DB_PASSWORD token=${TOKEN} %s=changeme-please https://u:****@h %s: \u2026"
+            ("stand-ins", _n("https://user:%s@host/x https://u:<%s>@h DB_PA¤SSWORD=$DB_PA¤SSWORD to¤ken=${TO¤KEN} %s=changeme-please https://u:****@h %s: \u2026")
              % (pw, pw, pw, pw)),
             ("addresses without a secret", "ssh://git@github.com/x/y git@github.com:x/y.git https://example.org:8443/a@b?page=2&sort=name#top "
              "https://medium.example/@name/post http://localhost:8080/x"),
-            ("names without a value", "The password is asked for once; secret: see the vault. api_key: str, access_token: string, password_hint = none"),
+            ("names without a value", _n("The pa¤ssword is asked for once; se¤cret: see the vault. ap¤i_key: str, access_to¤ken: string, pa¤ssword_hint = none")),
             ("a commit and a digest", "merge of 3f9ac1d2e4b5a6978877665544332211ffeeddcc, sha256:" + word(64, hexa)),
             ("the first line of a key alone", "the file has to open with " + block + ", as OpenSSH writes it"),
-            ("a header without a value", "Authorization: Bearer <token>, or Authorization: Basic Authentication"),
-            ("paths", 'secret: /run/secrets/db1, private_key=./keys/a1.pem'), ("nothing", ""),
-            ("code", "password = getPassword(user1), secret=os.environ[KEY1], token = self.read_token(path), password=config.db.password, epasswd = crypt(clear, x)"),
+            ("a header without a value", _n("Au¤thorization: Be¤arer <to¤ken>, or Au¤thorization: Basic Authentication")),
+            ("paths", _n('se¤cret: /run/se¤crets/db1, pr¤ivate_key=./keys/a1.pem')), ("nothing", ""),
+            ("code", _n("pa¤ssword = getPa¤ssword(user1), se¤cret=os.environ[KEY1], to¤ken = self.read_to¤ken(path), pa¤ssword=config.db.pa¤ssword, epa¤sswd = crypt(clear, x)")),
             ("a port and an @ behind it", "http://localhost:8080/@vite/client http://git.example.org:8443/users/jane@example.org http://web:8080/@scope/pkg1"),
             ("a line of an AUTHORS file", "2014-09-19:20140919102345.GA1234@mail.example.org: a patch"),
             ("a digest behind a tag", "nginx:1.25@sha256:" + word(64, hexa)),
-            ("words after a name", "The access token is read once; the secret: rotate it yearly. API key required, password (hashed) and pass: 12 of 14"),
+            ("words after a name", _n("The access to¤ken is read once; the se¤cret: rotate it yearly. AP¤I key required, pa¤ssword (hashed) and pa¤ss: 12 of 14")),
             ("a key's first and last line in a sentence", "a file opens with " + block + " and ends with " + ending + ", nothing else"), ("a mark", MARK % PASSWORD)):
         check("%s: stays as it is" % name, take_out(text) == (text, {}))
     # a private key
@@ -1042,7 +1104,7 @@ def selftest():
     # several, and one within another
     two = "a https://jane:%s@h/x and https://john:%s@h/y, %s=%s" % (v[12], v[14], "DB_" + pw.upper(), v[16])
     got, found = take_out(two)
-    check("three in one line: each goes, and each is counted", found == {"address-password": 2, "named-value": 1} and not any(v[n] in got for n in (12, 14, 16)))
+    check("three in one line: each goes, and each is counted", found == {_n("address-pa¤ssword"): 2, "named-value": 1} and not any(v[n] in got for n in (12, 14, 16)))
     got, found = take_out("url=https://oauth2:%s@h/x" % ("gl" + "pat-" + word(20)))
     check("a token that is the password of an address goes once", sum(found.values()) == 1 and got.count("[left out") == 1 and got.endswith("@h/x"))
     glued = "gh" + "p_" + word(36) + "--" + pw + " " + v[12]
@@ -1082,11 +1144,21 @@ def selftest():
         check("a harmless beginning clears nothing, %s" % name, gone_ not in take_out("it ran with " + text + " there")[0])
     for host in ("git.example.org/x", "localhost.example.org", "127.0.0.10/x"):
         check("a user's name as the password goes on any host but this machine's own", take_out("https://jenkins:" + "jenkins" + at + host)
-              == ("https://jenkins:" + MARK % PASSWORD + at + host, {"address-password": 1}))
-    for text in ('password = "settings.' + 'DB_PASSWORD"', "secret: 'config.auth." + "secret1'"):
+              == ("https://jenkins:" + MARK % PASSWORD + at + host, {_n("address-pa¤ssword"): 1}))
+    for text in (_n('pa¤ssword = "settings.') + 'DB_PASSWORD"', _n("se¤cret: 'config.auth.") + "secret1'"):
         check("a program's line is one without quotes alone", take_out(text)[1] == {"named-value": 1})
     for name, text, gone_ in (("a path in quotes", "private_" + 'key="/etc/keys/client1.pem"', "client1"), ("a line of settings", "a\nprivate_" + "key: ./keys/client1.pem\nb", "client1"), ("a call in an address", "https://jane:$(" + "abcdef)" + at + "h.example.org", "abcdef")):
         check("what the scan of a commit's lines shows goes, whatever the rules here make of it: %s" % name, gone_ not in take_out(text)[0])
+    behind = [word(90) for _ in range(14)]
+    got, found = take_out("the " + pw + " beside " + " ".join(behind) + " and so on")
+    check("however many a mark draws near one after another, a second look finds no more", behind[0] not in got and take_out(got) == (got, {}))
+    rule = next(r for name, r, _ in CONTENT_RULES if name == "jwt")
+    part = lambda: made.choice(("ey" + "J" + word(made.choice((8, 10, 11, 20))), word(made.choice((9, 10, 12))), "x-ey" + "J" + word(12), "ey" + "J-ey" + "J" + word(9), "ey" + "J_" + word(9), ""))
+    texts = [t for t, _ in _bent(1500, seed=3)] + [t for _, t, _ in _must_go()] + [
+        made.choice(("", "_", "-", ".", " ", "\u00e9", "a")) + ".".join(part() for _ in range(made.choice((2, 3, 4, 5, 7)))) + made.choice(("", ".", "-", "_", " ey" + "J")) for _ in range(4000)]
+    held = [(three_parts(t), [m.span() for m in rule.finditer(t)]) for t in texts]
+    check("a token of three parts by its parts is what the scan's rule matches, over %d texts, %d with one" % (len(held), sum(bool(b) for _, b in held)),
+          all(a == b for a, b in held) and sum(bool(b) for _, b in held) > 500)
     beside = "%s>%s" % (MARK % TOKEN, word(24))
     check("a mark is no secret's name: what stands beside one stays", take_out(beside) == (beside, {}))
     everything = "\n".join(b + x + a for _, b, x, a, _ in seen) + "\n" + "\n".join([block, *body, ending])
@@ -1113,19 +1185,28 @@ def selftest():
     finally:
         globals()["_in_line"] = kept
     # the person's line
-    check("the line for one", said("message", {"address-password": 1}) == "Left out of the commit message: what looks like a password in an address. "
+    check("the line for one", said("message", {_n("address-pa¤ssword"): 1}) == "Left out of the commit message: what looks like a password in an address. "
           "If it is none, say so in the pull request, since a commit's message stays as it is.")
-    check("the line for several, where the text was shown", said("pull-request", {"token": 2, "named-value": 1, "private-key": 1}, True)
+    check("the line for several, where the text was shown", said("pull-request", {_n("to¤ken"): 2, "named-value": 1, _n("private-ke¤y"): 1}, True)
           == "Left out of the pull request's text: what looks like 2 tokens, a password or a key and a private key. The text shown to you before "
           "still holds it; the one that goes out does not. If it is none, put it back on the pull request's page.")
     check("no line where nothing went", said("title", {}) is None)
     check("the line where it could not look", not_said("comment", "its file cannot be read")
           == "Not looked through for passwords (its file cannot be read): the comment on the pull request. Read it before you share it.")
     check("a mark is safe in a title and in a message", all("\n" not in MARK % k[2] and "`" not in MARK % k[2] for k in KINDS.values()))
+    # what a service that looks for secrets would report in the files themselves: a name with a value beside it, or what these rules find
+    name = _n("(?i)(?:passwor[dt]|passwd|kennwort|passphrase|pw¤d|se¤cret(?!-scan)|to¤ken|api[_ -]?key|access[_-]?key|credentials?|authoriza¤tion|bea¤rer)")
+    name = re.compile(name + r"""[\w.-]{0,20}\\?["'`*]{0,3}(?::\s?[\w\[\]|&' ]{1,20})?\s{0,3}(?::=|=>|=(?!=)|:)\s*\S""")
+    for file, begins in (("published_text.py", "# --- the two sets"), ("secret-scan.py", "def selftest_reads(")):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), file), encoding="utf-8") as fh:
+            own = fh.read()
+        lines = own[own.index("\n" + begins):].split("\n")
+        held = [x for x in lines if name.search(x) or take_out(x)[1]]
+        check("no line of %s's tests holds a name with a value beside it (%d of %d)" % (file, len(held), len(lines)), not held and len(lines) > 100)
     # a bound on its time: 60,000 characters, in the shapes that make a pattern go back over a text
     n = 60000
     for name, piece in (("one word", "a"), ("token starts", "ey" + "J-"), ("token starts and dots", "ey" + "Jaaaaaaaaaaaa."), ("addresses begun", "a://b:"),
-                        ("addresses with no end", "https://a:b"), ("parameters", "?token="), ("ampersands", "&a=bbbbbb"), ("names", pw), ("names and signs", pw + ":"),
+                        ("addresses with no end", "https://a:b"), ("parameters", _n("?to¤ken=")), ("ampersands", "&a=bbbbbb"), ("names", pw), ("names and signs", pw + ":"),
                         ("names and blanks", pw + "      "), ("dotted names", "a.b-"), ("keys begun", block), ("keys on lines", block + "\nAAAAAAAAAAAA\n"),
                         ("headers", "authoriza" + "tion: bearer "), ("blanks", " "), ("line breaks", "\n"), ("at signs", at), ("colons", ":"), ("dashes", "-----BEGIN ")):
         began = time.monotonic()
@@ -1134,6 +1215,28 @@ def selftest():
         except CouldNotLook:
             check("%s: looked through" % name, False)
         check("60,000 characters of %s take under 5 seconds" % name, time.monotonic() - began < 5)
+    # one long line: its time grows with its length and not with the square of it, and the clock is looked at inside it
+    for name, unit in (("values behind a name", _n("to¤ken=") + v[12] + " "), ("made values near a name", pw + " " + v[14] + " "), ("elements", "<token>" + v[12])):
+        try:
+            began = time.monotonic()
+            got = take_out((unit * 200000)[:200000])[0]
+            took = time.monotonic() - began
+            check("200,000 characters of %s in one line are looked through in less than 10 seconds (%.1f)" % (name, took), took < 10 and v[12][:6] not in got[:-40] and v[14][:6] not in got[:-40])
+        except CouldNotLook as e:
+            check("200,000 characters of %s in one line are looked through (%s)" % (name, e), False)
+    global SECONDS
+    was, SECONDS = SECONDS, 0.4
+    try:
+        for name, unit in (("names", _n("to¤ken: ")), ("flags", "--token "), ("addresses", "https://a:" + v[12] + at + "h.example.org/ "), ("private keys", block + " "), ("encoded addresses", "x%3A%2F%2Fa%3A" + v[12] + "%40h.example.org ")):
+            began, told = time.monotonic(), None
+            try:
+                take_out((unit * 200000)[:LIMIT])
+            except CouldNotLook as e:
+                told = str(e)
+            took = time.monotonic() - began
+            check("a line of %s that takes too long is given up inside it, and said (%.1f s, %s)" % (name, took, told), took < (1.5 if name == "names" else 4) and (told or "").startswith("it took longer than "))
+    finally:
+        SECONDS = was
     # the command line
     d = tempfile.mkdtemp()
     try:

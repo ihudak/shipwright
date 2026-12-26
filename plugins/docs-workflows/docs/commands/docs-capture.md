@@ -208,7 +208,7 @@ The consent comes before any scan, any branch and any write — save what git wr
 
 The next step is `/docs-write <unit-id>`, which drafts the page from the walkthrough.
 
-What looks like a password or a token is taken out of the commit message and the pull request before they go out, `[left out: looks like a password]` in its place; [what that does not see](document.md#what-is-taken-out-of-a-text-before-it-goes-out).
+What looks like a password or a token is taken out of the commit message and the pull request before they go out, `[left out: looks like a password]` in its place; [what that does not see](document.md#what-is-taken-out-of-a-text-before-it-goes-out). What looks like a secret in the lines a commit adds is [asked about first](document.md#a-question-about-what-a-commit-adds).
 
 ## Failure modes
 
