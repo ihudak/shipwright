@@ -30689,7 +30689,7 @@ exit 3
                 whole = name == "gl-look"
                 say("hgl_look_%s: no token leaves, and a line speaks only of a text that went out" % name[3:].replace("-", "_"),
                     (got.get("row") == "pushed" and subject == "ACME-1 Update with %s\n" % mark and token not in sent + repr(got)
-                     and (sent.count(mark) == 2) == whole and [x for x in got["print"] if x.startswith("Left out")] == (said if whole else said[:1]), repr((got, sent, subject))))
+                     and (sent.count(mark) == 2) == whole and [x for x in got["print"] if x.startswith("Left out")] == (said if whole else said[:1]) and "left_out" not in (got.get("asked") or {}), repr((got, sent, subject))))
             # the server takes the texts and its answer names no request: pr says it of the open one it finds, or of the draft
             for said_, row_ in (("opened", "pr-existed"), (None, "pr-not-opened")):
                 r, env, s, _ = gl_world("gl-look-silent-%s" % (said_ or "none"))
@@ -30890,7 +30890,7 @@ exit 3
                     r, env, got = asked("folder")
                 finally:
                     os.chmod(folder, 0o755)
-                at = open(env["HPR_LOG"] + ".body-path", encoding="utf-8").read()
+                at = open(env["HPR_LOG"] + ".body-path", encoding="utf-8").read() if os.path.exists(env["HPR_LOG"] + ".body-path") else folder
                 say("hpr_look_folder: where no file can stand beside the run's, the body goes out from one in the system's own folder",
                     (got.get("row") == "pr-opened" and open(env["HPR_LOG"] + ".body", "rb").read() == clean and not at.startswith(folder) and not os.path.exists(at), repr((got, at))))
                 os.chmod(body, 0)
