@@ -525,6 +525,11 @@ def _forms(path):
     return list(dict.fromkeys([path] + ([] if path.isascii() else [unicodedata.normalize(f, path) for f in ("NFC", "NFD")])))
 
 
+def _composed(path):
+    import unicodedata
+    return unicodedata.normalize("NFC", path)
+
+
 _BLOB = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")  # a blob id: SHA-1's 40 lowercase hex, or SHA-256's 64
 
 
@@ -588,8 +593,12 @@ _KEY = r"[A-Z][A-Z0-9_]*(?:-[0-9]+)+"  # addressing §1
 def _folder_key(specs, ref, folder):
     """The key a folder's carrier asserts at ref (addressing §4): its first document, by name, that says a folder's kind and a
     key; else brd/brd-inventory.md; None where none does."""
-    rc, out = _git(specs, "ls-tree", "-z", "--name-only", ref, "--", "./" + folder + "/", settings=("--literal-pathspecs", *_AS_SPELLED))
-    names = sorted(posixpath.basename(n) for n in os.fsdecode(out).split("\0") if n) if rc == 0 else []
+    for form in _forms(folder):  # as _blob_at asks for a path: as it stands, and in another form only where the tree holds none so
+        rc, out = _git(specs, "ls-tree", "-z", "--name-only", ref, "--", "./" + form + "/", settings=("--literal-pathspecs", *_AS_SPELLED))
+        names = sorted(posixpath.basename(n) for n in os.fsdecode(out).split("\0") if n) if rc == 0 else []
+        if names:
+            folder = form
+            break
     for name in [n for n in names if n.endswith(".md")] + ["brd/brd-inventory.md"]:
         blob = _blob_at(specs, ref, f"{folder}/{name}")
         said = {}
@@ -740,15 +749,15 @@ class _Adder:
         if any(rc for rc, _ in said):
             return None
         prefix, top, out, written = (answer for _, answer in said)
-        name = posixpath.normpath(os.fsdecode(prefix.removesuffix(b"\n")) + path)
+        name = _composed(posixpath.normpath(os.fsdecode(prefix.removesuffix(b"\n")) + path))  # git on macOS can answer in the other form
         # By the times and the size the index holds, never by the content, which was stored before a filter covered it where
         # it is the blob's own. diff-files looks inside a file written in the second the index was, which those times tell too.
-        if name in os.fsdecode(written).split("\0") and name not in gr._unwritten(read, os.fsdecode(top.removesuffix(b"\n")), [spec], None):
+        if name in _composed(os.fsdecode(written)).split("\0") and name not in map(_composed, gr._unwritten(read, os.fsdecode(top.removesuffix(b"\n")), [spec], None)):
             return None
         for record in out.split(b"\0"):
             head, _, held = record.partition(b"\t")
             fields = head.decode("ascii", "replace").split()
-            if os.fsdecode(held) == name and len(fields) == 4 and fields[0] == "H" and fields[1] != "160000" and fields[3] == "0":
+            if _composed(os.fsdecode(held)) == name and len(fields) == 4 and fields[0] == "H" and fields[1] != "160000" and fields[3] == "0":
                 return fields[2]
         return None
 
@@ -2123,12 +2132,12 @@ def _arrived(specs, ref, doc, upstreams, read):
     where a commit of ref's history, on any side of a merge, holds doc with the record and the Version it has now and not that document, or
     where ref did not hold it as the run that wrote doc read its inputs (_read_at), which a squash or a rebase leaves standing. So one
     the run saw and left out, or that an early release read and did not record, is none."""
-    import unicodedata
     row, own = kinds()[kind_of(doc)], posixpath.dirname(doc)
     if not row.get("takes") or doc.startswith("../"):
         return []
     folders = {own} | ({posixpath.dirname(own)} if _in_epic(specs, ref, own) else set())
-    late = _beside(specs, ref, doc, folders) - {unicodedata.normalize("NFC", p) for p in read}
+    seen = {_composed(p) for p in read}
+    late = {p for p in _beside(specs, ref, doc, folders) if _composed(p) not in seen}
     out, commits, starts, same = [], None, None, {None: False}
     version = _version_any(doc, _text_at(specs, _blob_at(specs, ref, doc), doc)) if late else None
 
@@ -4405,6 +4414,44 @@ def test_paths_and_records_as_people_store_them():
             _check(f"asked for as {form}", _blob_at(r.root, "main", unicodedata.normalize(form, folder) + "/prd.md") == blob)
         _check("a path that is not there", _blob_at(r.root, "main", "specifications/PRD-3-l\u00f6sung/prd.md") is None)
     _with_repo(names)
+
+    def other(r):
+        """What a run asks for in the one form where the tree holds the other: the folder's key, a document that landed
+        after the one built from it, and the blob of one a filter covers."""
+        forms = [unicodedata.normalize(form, "specifications/PRD-4-l\u00f6sung") for form in ("NFC", "NFD")]
+        r.write("README.md", "x")
+        r.commit()
+        for held, asked in (forms, forms[::-1]):
+            os.makedirs(os.path.join(r.root, held), exist_ok=True)
+            r.write(held + "/prd.md", PRD.replace("PRD-1", "PRD-4"))
+            r.write(held + "/specification.md", SPEC)
+            stamp(r.root, "main", os.path.join(r.root, held, "specification.md"), capture(r.root, "main", [], [held + "/prd.md"]))
+            r.run("add", "--", held + "/specification.md")
+            r.run("commit", "-q", "-m", "the specification first")
+            r.commit()  # what it was built from, after it
+            held = r.run("-c", "core.quotePath=false", "ls-files", "--", held).split("/prd.md")[0]  # on macOS git composes it
+            key = [_folder_key(r.root, "main", folder) for folder in (held, asked)]
+            _check("a folder's key, asked for in the other form", key[0] and key[0] == key[1], str(key))
+            spec, read = _blob_at(r.root, "main", held + "/specification.md"), {held + "/prd.md"}
+            ups = read_record(_text_at(r.root, spec, ""))[0]["upstreams"]
+            got = [_arrived(r.root, "main", folder + "/specification.md", ups, read) for folder in (held, asked)]
+            _check("a document that was read has not arrived", got == [[], []], str(got))
+            got = [[p for p, *_ in _arrived(r.root, "main", folder + "/specification.md", ups, set())] for folder in (held, asked)]
+            _check("one that has is named as the document is", got == [[held + "/prd.md"], [asked + "/prd.md"]], str(got))
+            r.run("rm", "-q", "-r", held)
+            r.commit()
+        composed = forms[0] + "/prd.md"
+        os.makedirs(os.path.join(r.root, forms[0]), exist_ok=True)
+        r.write(composed, PRD)
+        r.commit()
+        real = globals()["_git"]
+        globals()["_git"] = lambda specs, *a, **k: real(specs, *(unicodedata.normalize("NFC", x) for x in a), **k)  # as git on macOS does
+        try:
+            got = [_Adder(r.root)._unwritten(form + "/prd.md") for form in forms]
+        finally:
+            globals()["_git"] = real
+        _check("a file nothing wrote since git looked at it, in either form", got == [_blob_at(r.root, "main", composed)] * 2, str(got))
+    _with_repo(other)
 
     def body(r):
         r.chain()

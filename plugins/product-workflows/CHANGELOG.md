@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.125.0] — 2026-12-26
+
+**On the BRD route, four more commands ask when a newer version of a document waits on a branch nobody has merged.** If you merge each pull request before the next run, they ask nothing. **Update `workflows-core`, `product-workflows` and `dev-workflows` together, then restart Claude Code.** The scripts were run, no session was.
+
+### Security
+
+- `/brd-intake` and `/idea` hand the links of a document over in a file, all links of one depth in one call.
+
+### Added
+
+- **`/prd-ground`, `/brd-split`, `/brd-interview` and `/brd-reconcile` tell you when a newer version of a document they build on waits on a branch that is not merged**: an assumption the last `/create-prd` recorded, a sibling's review that changed this slice's register, a new cut of the BRD, frames exported again. They ask once: stop and merge it first (recommended), or go on without it. They ask `origin` for its branches at their start: one call more.
+
+### Changed
+
+- `/create-ard`, `/update-spec` and `/epics` ask how to refresh the clones only once they know which repositories they scan, and not at all where there is none. `/specify` asks in its first phase, as before, and not where there is no clone at all. `/specify` and `/create-ard` say which repositories have no clone.
+- `/update-spec` no longer recommends going on where it could not tell whether a change to the specification waits.
+
+### Fixed
+
+- **`/brd-split`'s *Ground now* no longer loses the slices still to ground when Claude Code compacts the conversation.** The list stands in a run folder outside every repository until *Ground now* ends. A new session does not go on from it: run `/prd-ground` on each slice that is left.
+- **`/update-spec` no longer stops on a branch that was merged by a squash beside another change, with the specification written again since.** The question of `/create-prd`, `/create-ard` and `/specify` about a draft no longer names such a branch either.
+- On a Mac, a name with an accent is one name for the package a prerequisite handed over, and for what a slice holds before it is removed.
+
 ## [3.124.1] — 2026-12-25
 
 **A package told your customer that every requirement you had put off is in scope.** It now says which ones you plan for later. Update `product-workflows` and `workflows-core` together, on every machine that works on one BRD, then restart Claude Code. Not run live: what a run writes was read, and played with a small model of the rules.

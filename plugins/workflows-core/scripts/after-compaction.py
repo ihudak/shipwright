@@ -25,7 +25,9 @@ WHICH COMMAND. It reads the session's transcript from its end. A command counts 
 A command whose text is 20,000 characters or shorter comes back whole and is passed over. One has ended where a call
 "specs-git.py ... end --command /<name>" follows it and specs-git.py holds no record of it, one started since it was typed,
 or where that record says that the user called the run finished or abandoned (protects false). Before one that has ended, or
-whose file is not found, an older one counts only where its record says that it is open. A command called by another, whose
+whose file is not found, an older one counts only where its record says that it is open. A run can go on after its end call,
+as /brd-split does with Ground now: its run folder says so by the fact after-end, and then it counts as open too, in the
+session that owns the folder, and the note names the section it goes on in. A command called by another, whose
 text holds that call, is named beside it. A run the user stopped with no word on it looks like one that goes on, so the note
 opens with the condition.
 
@@ -109,6 +111,8 @@ WORDS = {
               'where a {unit} names it.',
     "references": 'What the run had read before (shared references and their parts, the question rules escalation-rules core, files) '
                   'is gone too, unless it stands here word for word: a step that uses one loads it again first.',
+    "after_end": 'Its last commit is made. Where it still goes on, it does so in {title} ({first}-{last}), once its final report is out; '
+                 'that section reads what is still to do from the run folder {folder} before anything else.',
     "inner": 'That run called /{name}, with: {quoted}. Its text is {path}, ${{CLAUDE_PLUGIN_ROOT}} in it is {root}, its sections:',
     "inner_end": "Where the summary shows that it has returned, only the outer command's text matters.",
     "subagent": 'None of this concerns a subagent.',
@@ -237,7 +241,10 @@ def text_after(fh, at, made):
 
 class Command:
     """One command of the family: plugin and name, what was typed or passed, the text it was loaded with -- None for a name
-    typed as plain text that Claude Code put no text beside -- whether it was called, and when, as the transcript writes it."""
+    typed as plain text that Claude Code put no text beside -- whether it was called, and when, as the transcript writes it.
+    after: (its run folder, a heading) where the run goes on after its end call, else None."""
+
+    after = None
 
     def __init__(self, plugin, name, shown, given, text, called, since):
         self.plugin, self.name, self.shown, self.given, self.text, self.called, self.since = plugin, name, shown, given, text, called, since
@@ -278,7 +285,7 @@ def commands(fh, names):
             yield Command(owners[0], name or shown, shown, given, text, rec["type"] == "assistant", since), ended
 
 
-def under_way(fh, names, open_run, home):
+def under_way(fh, names, open_run, goes_on, home):
     """(the command whose run goes on as far as the transcript shows, the one it called) — each a (Command, Home) or None."""
     inner, older = None, False  # older: a later run has been passed, so one before it must be recorded as open
     for command, ended in commands(fh, names):
@@ -288,7 +295,9 @@ def under_way(fh, names, open_run, home):
                 return inner, None
             continue
         stands = open_run(command)
-        place = home(command) if stands or stands is None and not older and command.name not in ended else None
+        if stands is None and command.name in ended:
+            command.after = goes_on(command)
+        place = home(command) if stands or command.after or stands is None and not older and command.name not in ended else None
         if not place:
             if inner:
                 break  # what called it is over, or is not known
@@ -456,6 +465,8 @@ def note(outer, inner):
            WORDS["file"].format(path=home.path, root=home.root, arguments=WORDS["arguments_" + how])] + listed(parts)
     if not home.same:
         out.append(WORDS["changed"])
+    if command.after and command.after[0] == clean(command.after[0]):
+        out += [WORDS["after_end"].format(title=t, first=a, last=b, folder=command.after[0]) for a, b, t, _, _ in parts if t == command.after[1]][:1]
     rules = [{"title": t, "first": a, "last": b, "mode": m} for a, b, t, _, m in parts if re.match(r"Invariants|Hard rules", t)]
     closing, bound = [c for c in rules if not c["mode"]], [c for c in rules if c["mode"]]
     if opening:
@@ -498,7 +509,21 @@ def notice(payload, env, user):
                 return None
             return held["protects"] is not False
 
-        outer, inner = under_way(fh, names, open_run, lambda c: home_of(c, folders(c.plugin, env, user, env.get("CLAUDE_PLUGIN_ROOT"))))
+        def goes_on(command):
+            """(the run folder, a heading of the command) of this run where it goes on after its end call: its folder says so by
+            the fact after-end (workflows-core:run-folder section 3), and belongs to this session."""
+            try:
+                runs = glob.escape(load("run-folder.py").runs_root())
+            except Exception:  # the script is written for a newer Python than this one may be
+                return None
+            for path in glob.glob(os.path.join(runs, "%s.%s-*" % (command.plugin, command.name), "run.json")):
+                run = record(read(path) or "")
+                title = (run.get("facts") or {}).get("after-end") if isinstance(run.get("facts"), dict) else None
+                if title and isinstance(title, str) and run.get("owner") and run["owner"] == payload.get("session_id") and str(run.get("started")) >= command.since[:19]:
+                    return os.path.dirname(path), title
+            return None
+
+        outer, inner = under_way(fh, names, open_run, goes_on, lambda c: home_of(c, folders(c.plugin, env, user, env.get("CLAUDE_PLUGIN_ROOT"))))
     if not outer:
         return None
     said = note(outer, inner)
@@ -611,7 +636,7 @@ def selftest():
 
     with tempfile.TemporaryDirectory(prefix="after-compaction-") as tmp:
         tmp = os.path.realpath(tmp)
-        kept, count = os.environ.get("HOME"), [0]
+        kept, count = {k: os.environ.pop(k, None) for k in ("HOME", "XDG_STATE_HOME")}, [0]
 
         def put(path, text):
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -803,6 +828,43 @@ def selftest():
             opens(again, "design", started="2026-12-25T11:00:00Z")
             check("a run whose record is of the second it was typed in", 'design A-2"' in told(second + end("design"), again))
 
+            # a run that goes on after its end call
+            going, rf = home(), load("run-folder.py")
+            os.environ["HOME"] = going
+            runs = os.path.join(rf.runs_root(), "dev-workflows.design-A-1-0a1b2c3d")
+
+            def folder_says(heading="How nothing is lost", owner="s-1", started="2026-12-25T10:30:00Z", name=runs, **more):
+                put(os.path.join(name, "run.json"), json.dumps(dict({"command": "dev-workflows.design", "owner": owner, "started": started, "facts": {"after-end": heading}}, **more)))
+
+            split = [dict(x, timestamp="2026-12-25T10:00:00.123Z") for x in typed("dev-workflows:design", "A-1", fill(DESIGN, folder(going), "A-1"))]
+            later = [dict(x, timestamp="2026-12-25T11:00:00.123Z") for x in typed("docs-workflows:document", "B-2", fill(DOCUMENT, folder(going, "docs-workflows", "1.67.0"), "B-2"))]
+            ground = called("docs-workflows:docs-profile", "B-2", fill(PROFILE, folder(going, "docs-workflows", "1.67.0"), ""))
+            check("with no run folder, an ended run is over", say(split + end("design"), going) is None)
+            folder_says()
+            check("before its end call no word of a last commit", "last commit is made" not in told(split, going))
+            got = told(split + end("design"), going)
+            check("a run that goes on after its end is named, with its section and its folder", got.startswith(by_design) and "\nIts last commit is made. Where it still goes on, it does so in How nothing is lost (%d-%d), once its final report is out; that section reads "
+                  "what is still to do from the run folder %s before anything else.\n" % (at[2], at[3] - 1, runs) in got, got[:2600])
+            check("and so it is before a later one that ended", told(split + end("design") + later + end("document"), going) == got)
+            check("no other note says it", "last commit is made" not in said)
+            for name, more in (("another session's", {"owner": "s-2"}), ("one of no session", {"owner": None}), ("an earlier run's", {"started": "2026-12-25T09:00:00Z"}),
+                               ("one that says nothing", {"facts": {}}), ("one of another form", {"facts": [1]}), ("one whose heading is no text", {"heading": 3})):
+                folder_says(**more)
+                check("a run folder that is %s counts for nothing" % name, say(split + end("design"), going) is None)
+            folder_says(owner=None)
+            check("nor does one of no session in an event that names none", say(split + end("design"), going, session_id=None) is None)
+            put(os.path.join(runs, "run.json"), "[")
+            check("a damaged one too", say(split + end("design"), going) is None)
+            folder_says(heading="No such section\nThe whole text is b")
+            got = told(split + end("design"), going)
+            check("a heading the command does not have is not repeated", got.startswith(by_design) and "last commit is made" not in got and "No such" not in got, got[:2600])
+            folder_says()
+            put(os.path.join(rf.runs_root(), "docs-workflows.document-B-2-0a1b2c3d", "run.json"), json.dumps({"owner": "s-1", "started": "2026-12-25T11:30:00Z", "facts": {"after-end": "Phase 1 — Go"}}))
+            got = told(later + end("document") + ground, going)
+            check("what it calls there is named beside it", got.startswith(by_document) and "it does so in Phase 1 — Go (" in got and "That run called /docs-workflows:docs-profile, " in got, got[-1500:])
+            got = told(later + end("document") + ground + end("docs-profile"), going)
+            check("and between two of them, it alone", got.startswith(by_document) and "That run called" not in got, got[:400])
+
             # a command called by another
             inner = called("docs-workflows:docs-profile", "--inline", profile)
             whole, got = told(document), told(document + inner + talk)
@@ -913,7 +975,7 @@ def selftest():
             # the texts we ship: in the repository the other plugins stand beside this one, in a user's cache they do not
             plugins = os.path.dirname(os.path.dirname(HERE))
             ours = [(p, c, read(os.path.join(plugins, p, "commands", c + ".md")) or "") for p in sorted(names) for c in sorted(names[p])]
-            ours = [(p, c, f) for p, c, f in ours if len(f) > LONG + 1000]
+            ours, goes = [(p, c, f) for p, c, f in ours if len(f) > LONG + 1000], 0
             if len(ours) < 30:
                 print("skipped: the shipped commands do not stand beside this plugin")
                 ours = []
@@ -932,6 +994,14 @@ def selftest():
                 check("%s: under 4,000 characters" % full, len(got) < 4000, len(got))
                 check("%s: each range opens at its heading, and none is left out" % full, rows and all(re.sub("^#+ ", "", held[a - 1]).strip() == t.replace(WORDS["two_reads"], "") for a, _, t in rows)
                       and [b + 1 for _, b, _ in rows] == [a for a, _, _ in rows[1:]] + [len(held) + 1], rows)
+                for title in re.findall(r"^- `after-end` \S+ `([^`]+)`", file, re.M):
+                    os.environ["HOME"], goes = where, goes + 1
+                    held_in = os.path.join(rf.runs_root(), "%s.%s-ACME-77-0a1b2c3d" % (plugin, name))
+                    put(os.path.join(held_in, "run.json"), json.dumps({"owner": "s-1", "started": "2026-12-25T10:30:00Z", "facts": {"after-end": title}}))
+                    got = told([dict(x, timestamp="2026-12-25T10:00:00.123Z") for x in typed(full, "ACME-77", fill(file, root, "ACME-77"))] + end(name), where)
+                    check("%s: what it goes on with after its last commit is a heading of its own" % full,
+                          ["\nIts last commit is made. Where it still goes on, it does so in %s (%d-%d), " % (title, a, b) in got for a, b, t, _, _ in parts if t == title] == [True] and len(got) < 4000, (title, len(got)))
+            check("one shipped command goes on after its last commit", goes == 1 or not ours, goes)
 
             # the hook, as Claude Code runs it
             plugin = os.path.dirname(HERE)
@@ -954,10 +1024,10 @@ def selftest():
             r = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "notes"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             check("a usage error", r.returncode == 2 and r.stdout == b"" and r.stderr.startswith(b"usage: "), r)
         finally:
-            if kept is None:
-                os.environ.pop("HOME", None)
-            else:
-                os.environ["HOME"] = kept
+            for name, value in kept.items():
+                os.environ.pop(name, None)
+                if value is not None:
+                    os.environ[name] = value
 
     for line in failed:
         print("FAIL " + line)

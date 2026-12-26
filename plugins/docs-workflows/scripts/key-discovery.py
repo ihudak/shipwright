@@ -101,6 +101,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import unicodedata
 
 sys.dont_write_bytecode = True  # so loading git-read.py leaves no __pycache__ beside it
 
@@ -1457,6 +1458,28 @@ def case_docs_content_is_literal(tmp):
     assert {c["sha"] for c in out["commits"]} == {near, starred}, out["commits"]
 
 
+def case_docs_content_accents(tmp):
+    """A content path is one folder, however the profile and the tree each spell its accents, on a disk that finds it under either, as
+    a Mac's does; on another the two spellings are two folders."""
+    for held, asked in (("NFC", "NFD"), ("NFD", "NFC")):
+        r = _repo(tmp, held)
+        _commit(r, "base", "src/app.py")
+        page = _commit(r, "ACME-7 page", unicodedata.normalize(held, "\u00fcbersicht/p.md"))
+        code = _commit(r, "ACME-7 code", "src/app.py")
+        given = unicodedata.normalize(asked, "\u00fcbersicht")
+        real, apart = globals()["_one"], not os.path.exists(os.path.join(r, given))
+        globals()["_one"] = lambda a, b: unicodedata.normalize("NFC", a) == unicodedata.normalize("NFC", b)
+        try:
+            out = discover(["ACME-7"], [r], "head", github=False, docs_root=r, docs_content=[given])
+        finally:
+            globals()["_one"] = real
+        assert out["docs"]["content_paths"] == [given], out["docs"]
+        assert ([d["sha"] for d in out["docs"]["docs_only"]], [c["sha"] for c in out["commits"]]) == ([page], [code]), (held, out)
+        if apart:
+            out = discover(["ACME-7"], [r], "head", github=False, docs_root=r, docs_content=[given])
+            assert out["docs"]["docs_only"] == [] and len(out["commits"]) == 2, (held, out)
+
+
 def case_docs_content_whole_repository(tmp):
     r = _repo(tmp, "mono", "git@example.com:acme/mono.git")
     _commit(r, "[ACME-7] code", "src/a.py")
@@ -2574,6 +2597,25 @@ def _own_top(path):
     return os.path.realpath(top), remote_slug(top)
 
 
+def _one(a, b):
+    """Whether two paths are one file on this disk: a Mac's finds a name under either spelling of its accents, another holds two."""
+    with contextlib.suppress(OSError):
+        return os.path.samestat(os.lstat(a), os.lstat(b))
+    return False
+
+
+def _spellings(root, path):
+    """<path>, below <root>, as it stands, then in each other spelling of its accents under which this disk finds the very same
+    file: git on macOS writes a name composed into a tree, and the disk can hold it decomposed. Of a path that is not there, the
+    part that is."""
+    head, tail = path, ""
+    while head and not _one(os.path.join(root, head), os.path.join(root, head)):
+        head, _, last = head.rpartition("/")
+        tail = "/" + last + tail
+    forms = dict.fromkeys(unicodedata.normalize(form, head) for form in ("NFC", "NFD"))
+    return [path] + [f + tail for f in forms if f != head and _one(os.path.join(root, f), os.path.join(root, head))]
+
+
 def documentation_set(root, content=(), named=False):
     """(docs, pathspecs) for the documentation root `root` and the content paths `content`.
 
@@ -2622,7 +2664,8 @@ def documentation_set(root, content=(), named=False):
             "reason": reason, "content_paths": content_paths, "rejected": rejected, "clones": [], "docs_only": []}
     if rule != "paths":
         return docs, None
-    return docs, ([":(top)"] + [":(exclude,top,literal)" + path for path in content_paths]
+    spelled = dict.fromkeys(form for path in content_paths for form in _spellings(top, path))
+    return docs, ([":(top)"] + [":(exclude,top,literal)" + path for path in spelled]
                   + [":(exclude,top,%s)%s" % (magic, pattern) for magic, pattern in FAMILY_DOC_PATHS])
 
 

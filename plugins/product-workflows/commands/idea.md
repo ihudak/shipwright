@@ -199,12 +199,11 @@ Classify what is left of `$ARGUMENTS` once **the Phase 0 key token — or the `@
    markdown file — the reader tags it `community-post`; an existing `idea.md` passed back for
    re-refinement is detected here too). **The path is tested, and the file opened, as
    `${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §3 says, never by a command built from it**:
-   made absolute as text, a leading `~/` expanded, it is handed with its own directory to that
-   section's program, whose exit 0 is an existing file. **Its exit 3 is a symbolic link the operator
+   made absolute as text, a leading `~/` expanded, it is handed, alone in a list, to that
+   section's link test, whose answer `file` is an existing file. **Its answer `link` is a symbolic link the operator
    typed, and where the Read tool opens it, it is this run's source all the same**: the resolution
    line says that the path is a symbolic link, so this run reads the note and copies it nowhere, and
-   that giving the path of the file itself gets it copied too. **A path that holds a line break is
-   handed to no program and names nothing**, since a line of it could end a here-document.
+   that giving the path of the file itself gets it copied too. A path it answers `none` for names nothing.
 2. Otherwise → **prompt** (the argument text is the raw idea).
 
 **Words beside an `@<path>` that names a markdown file** do not make it another path: the file is the
@@ -510,7 +509,7 @@ holds both**; it takes no slot of Phase 3's ten.
 - **A file that names a folder of the machine.** A copy is committed as it stands, so the folder would go with it. Look for it in every
   file of the copy set (Phase 4.5 step 1) whose bytes the folder does not hold already, in the two places
   `/product-workflows:brd-intake` Phase 1 looks in. The first is a home folder's path, or a `file:` address a link holds: run
-  `bundle-scan.py home-paths`, as Phase 4.5 step 5 does, over the source, each page and each `.svg`, one absolute path to a line, and over
+  `bundle-scan.py home-paths`, as Phase 4.5 step 5 does, over the source, each page and each `.svg`, all in one list, and over
   one file more, holding what `figure-reader` read in the images, each `text` and `annotations` under a `## <the image's name>` heading,
   written with the Write tool into a directory of its own (`command mktemp -d -t idea-figures-XXXXXX`) and removed after,
   `command rm -rf -- "<the path mktemp printed>"`. The second is a link of the walk record whose target as written is an absolute path that
@@ -727,10 +726,9 @@ repairs where `idea.md` points.
    recorded by the rewritten link in `idea.md` that points at it and, for an image, by its index row.
    **Then look once more at what `idea.md` holds**, on every run, one with a prompt for its source too:
    ```
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" home-paths <<'PATHS_EOF'
-   <absolute path of idea.md>
-   PATHS_EOF
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bundle-scan.py" home-paths --list "<lists>/<n>.json"
    ```
+   Its list holds `idea.md`'s absolute path alone (`${CLAUDE_PLUGIN_ROOT}/references/linked-sources.md` §3).
    It prints `groups`, each a `token`, a home folder's path, and the `lines` it stands on. Look yourself
    for any other absolute path this run was given or resolved, which it does not know. Write each one
    found as *A link nothing copied* has it, save a path the idea itself is about. Where the scan exits

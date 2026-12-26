@@ -29,6 +29,23 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 - On a Mac, a handoff takes a folder for the one it is where your `SPECS_PATH` is typed in another case. It stopped with `--folder= lies outside SPECS_PATH`. Tried with a stand-in on Linux, not on a Mac.
 
+## [1.177.0] — 2026-12-26
+
+**The look for a newer version that waits on a branch serves the whole BRD route now**, and after a compaction a run that has made its last commit finds its way on too. Update `workflows-core`, `product-workflows` and `dev-workflows` together, then restart Claude Code. The scripts were run, no session was.
+
+### Changed
+
+- The look for a newer version that waits on a branch now serves the whole BRD route, and says of a branch it could not read that it could not, for a document your default branch does not hold yet as well.
+- Where a branch is named after another folder than the document's, the line about a newer version names the document's folder.
+- The rule on refreshing clones puts its question last: after the clones are looked for and the list of repositories is settled, and not at all where no clone is left. `/design`, `/create-ard`, `/update-spec` and `/epics` follow it.
+
+### Fixed
+
+- **After a compaction, Claude is also told how a run goes on that has made its last commit but not finished**, as `/product-workflows:brd-split` with *Ground now*.
+- **On a Mac, a sibling Epic is read, and a document under git-lfs is not refused as changed, where a name holds an accent.** This goes on from 1.175.1 and 1.175.2.
+- On a Mac, going on without a version that waits no longer brings the question about the switch a second time where the folder's name was given with its accent apart.
+- On Linux, two files whose names differ only in how an accent is saved are two files again: since 1.175.1 the look for a waiting version, and `/prompt`'s for an open branch, could take one for the other, and since 1.175.2 `/frames` could ask for one picture's description again and again.
+
 ## [1.176.0] — 2026-12-26
 
 **A command that a run gives you to copy now stands on a line of its own.** Until now it stood inside a sentence, with a comma, a bracket or more words behind it, and a comma copied along names another branch or file. Now the sentences come first and say what each command is for (*the command beneath*, *the first command beneath*), and the commands follow, one on each line, in that order. This holds for the lines about your specs repository that all commands share: the notices and the last line of a run, the stops before a run reads a document, the lines after a handoff, and what a run says where it does not find a folder. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, whole commands were not.

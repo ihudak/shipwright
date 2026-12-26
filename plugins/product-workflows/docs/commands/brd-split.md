@@ -331,6 +331,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   to the default branch, where it does not. Where the `brd/` branch this run's handoff would reuse
   is open and has changed something under that folder, it asks first whether to switch to that
   branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted.
+- **No newer version waiting on a branch.** Right after that check the run looks for a branch that holds a newer version of the coverage ledger, the inventory or, on a slice, the grounding, one that no merge has carried into the default branch — a slice's ledger, for instance, which a re-cut of its BRD changed while that run's pull request is open. Where there is one, it names the branch and, where the document numbers them, the items it changed, and asks: stop, merge it first and run this again (recommended; the stop is `BRD_SPLIT_NEWER_VERSION_WAITS`), or go on without it, which the final report and the pull request then say. On a root it also looks at each slice's ledger and first interview round: with an instruction it asks about one that waits, since a re-cut moves requirements by them, and with none it prints a line. Where going on switches your checkout to the default branch, the question says so, and you are not asked about that switch again. Nothing is asked about a branch whose change has merged, however it was merged and whether or not it was deleted, about one that did not change these documents, or only marks a decision or a finding as taken up by the PRD, the ARD or a specification, or about the run's own branch, on which it goes on. One whose conflict was settled by hand in a squash or a rebase still asks: delete that branch. One you have given up asks again on each run until you delete it. A branch no command here made gets one line and no question. One merged into the default branch of your clone and not pushed needs no merge: the run says so, and stops with the push that is left.
 - **On a slice: `/prd-ground`'s findings already merged to the specs repo's default branch.**
   `split_mode: allocate-only` only — a root is never ground, so this gate and the next two do not
   run there at all; a root's own inventory-only check is stated separately below. Phase 0 gates
@@ -435,7 +436,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   with `BRD_SPLIT_INVENTORY_LOST`, on a slice too: a new intake would number the requirements afresh,
   while the slices, their findings and their decisions cite the old numbers.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
-- **`python3`** — for three bundled scripts, standard library only. `scripts/git-read.py` reads the specs repository without running a program its git configuration names. `scripts/split-rows.py` makes
+- **`python3`** — for four bundled scripts, standard library only. `scripts/git-read.py` reads the specs repository without running a program its git configuration names. `scripts/split-rows.py` makes
   every table row and `claims:` entry the run writes and, after its opening checks, every read of a
   ledger or inventory row it shows you or works from — those checks' reads of dispositions, claims
   and ids are the run's own: a new slice's three files, each ledger `disposition` it sets — refusing a
@@ -443,7 +444,8 @@ reads was already independently verified by `/prd-ground`'s own agents.
   bulk offer's cut first lines and ranges, the list of what an emptied slice's folder holds, and an
   opening and a closing check of this BRD's ledger against its inventory and every child. It splits each row by the one rule `scripts/ledger-evidence.py` splits a ledger by, so an
   empty cell keeps its column, and writes each file whole through a temporary file, so a failed write
-  leaves the file as it was. `scripts/bounded.py` caps the specs-repo fetch *Ground now* makes. The
+  leaves the file as it was. `scripts/bounded.py` caps the specs-repo fetch *Ground now* makes, and `scripts/run-folder.py`
+  keeps its list of children; where it cannot run, *Ground now* goes on after a one-line note. The
   run holds each existing child's ledger, inventory and `claims:` list to the first while it
   enumerates the children, marking a
   child whose files it refuses unreconcilable, and proves the script can run before any proposal or
@@ -751,7 +753,7 @@ split then finishes — its cost entry, its session commit, its report — and w
 **you merge its pull request**, the plugin never does, and tell it so; it checks the merge, squash
 and rebase included, and asks again if it finds none. Then it runs
 [`/prd-ground`](prd-ground.md) once per chosen child, one after another, each a complete run with
-its own pull request in that child's folder and its own cost entry under that child's key. Each grounding run asks its own questions — the repository it cannot find, its handoff, its next step — and a *Stop here* or *Cancel* there, its handoff's *Cancel* included, ends the children not yet ground, while *Just write the files* at its handoff lets the next child run; the split tells you so before the first run. **Design screens are read only from a slice's own `design/` folder**, which does not exist before this run
+its own pull request in that child's folder and its own cost entry under that child's key. Each grounding run asks its own questions — the repository it cannot find, its handoff, its next step — and a *Stop here* or *Cancel* there, its handoff's *Cancel* included, ends the children not yet ground, while *Just write the files* at its handoff lets the next child run; the split tells you so before the first run. **The children still to come outlive a compaction.** Grounding takes hours, and Claude Code may compact the conversation meanwhile, so once you confirm, the run writes the children, their repositories and which of them are done to a **run folder**. That lies outside every repository; where it lives is on `workflows-core`'s own environment page. The run goes on from that list, and removes it when *Ground now* ends. A session you close before that leaves it behind: a new session does not go on from it, so run `/prd-ground` yourself for the children the split's final report names; the next *Ground now* of the same BRD replaces it, and otherwise it goes after 30 days. **Design screens are read only from a slice's own `design/` folder**, which does not exist before this run
 creates the slice: to have them checked in that first pass, choose *Ground each child later*, export
 them into each slice's `design/`, run `/workflows-core:frames` on the slice, and then ground it. *Ground
 each child later* names the command and runs nothing; on an outcome that
@@ -785,6 +787,7 @@ Phase 7's offer depends on the mode. An offer marked *after the merge* says what
 - [References](../reference/references.md) — the plugin's own formats this command applies: the coverage ledger format (the authority for the ledger row shape, the six dispositions, the allocation gate this command enforces, the PRD-eligibility rule a slice's `covered-here` rows satisfy, and the re-cut: what makes a row movable, which rows change and in what order, who may receive one, and what the mechanism does not relax) and the decision register format (the causes for reopening a decision, which is why a sibling holding decisions cannot receive a re-pointed row).
 - The `grounding-format` reference (shipped in `workflows-core`, listed on its References page) — the four verification outcomes,
   which this command's Phase 0 gate depends on.
+- The `run-folder` reference (shipped in `workflows-core`, listed on its References page) — the run folder *Ground now* keeps its list of children in.
 - [Agents](../reference/agents.md) — `impl-maintenance`'s full contract.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
   and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 8 bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one stopped at its start where `python3` cannot run the specs-repository script, nothing.

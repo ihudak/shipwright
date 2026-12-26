@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.68.3] — 2026-12-26
+
+### Security
+
+- `/docs-audit` asks before it reads a clone outside `$REPOS_PATH` that it cannot match by its `origin`.
+
+### Fixed
+
+- On a Mac, a documentation folder is told from code whichever way its accents are spelled.
+
 ## [1.68.2] — 2026-12-25
 
 **Small fixes; most people will see no difference.** The scripts were run, a session was not.
