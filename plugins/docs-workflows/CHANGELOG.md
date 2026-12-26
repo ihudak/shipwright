@@ -5,6 +5,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.71.0] — 2026-12-26
+
+**A run now asks before it commits what looks like a password or a token to your documentation repository.** Update `docs-workflows` alone, then restart Claude Code. The script was run, no session was.
+
+### Added
+
+- **Before a commit, a run looks through the lines it adds and the names of its files for secrets.** Where something looks like one, it names the file and the line, never the value, and asks once for the whole commit:
+  - **Stop — leave it uncommitted so I can remove it**, which is recommended: no commit is made, the files stay where the report says, and it says how to go on.
+  - **Not a secret — commit it**: the run looks once more right before it commits, and asks about what has changed since.
+  - Samples such as `<token>`, `YOUR_API_KEY` or `changeme` pass; one that could be real is asked about. Write it as `<password>`, or put `gitleaks:allow` in its line, and the question does not come.
+  - Where nobody can be asked, as in a run started with `claude -p`, the work stays uncommitted, and the report opens with that.
+  - What it does not see: what a commit hook of the repository writes into the commit; a file it cannot read, one that git-lfs keeps for instance, which is committed, and the report says so; and a secret of no form it knows. It goes by the shape alone.
+
+### Changed
+
+- `scripts/git-read.py`, the same as `workflows-core`'s.
+
+### Fixed
+
+- **A very long line no longer holds up the look through a commit message or a pull request**: 5 seconds instead of 95 for a megabyte of the worst kind we met, and no more than about 20 for any. Past that, the text goes out as it is, and a line says so.
+
 ## [1.70.0] — 2026-12-26
 
 **A run takes what looks like a password or a token out of a commit message and a pull request before it goes out. It finds about two of three.** So go on reading a pull request before you share it. The script was run, no session was.

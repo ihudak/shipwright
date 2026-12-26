@@ -269,6 +269,17 @@ What looks like a password or a token is taken out of the commit message, the pu
 - one in the name of a file or a folder, which goes out with the commit whatever the text says;
 - a draft that one of the other documentation commands only prints for you to paste. `/document` looks its draft through before it shows it.
 
+### A question about what a commit adds
+
+Before the run commits to the documentation repository, it looks through the lines the commit adds and the names of its files for what looks like a secret: a private key, a token of a known form, a password in an address, a password or a key given a value, an added `.env` or keystore file. Where it finds one, it names each place, never the value, and asks once for the whole commit:
+
+- **Stop — leave it uncommitted so I can remove it (Recommended).** The commit is not made, and what it would have held is not pushed. The files stay as they are; a page that `/docs-write` created lies under `.dev-workflows/unfinished/`, as after any commit that is not made, for you to look at: run the command again, and it writes the page anew. The pages of units it finished before stay committed. If you remove the find while `/document` is still running, its last commit takes the page. Otherwise the report names every file held back and how to go on.
+- **Not a secret — commit it.** The report names the place, and the run does not ask about it again as long as it stays as it is. It looks once more right before it commits, and asks about what has changed since.
+
+**A page can show a login on purpose.** Samples such as `<token>`, `YOUR_API_KEY`, `changeme` or `user:pass@localhost` pass. One that could be real is asked about: a password with digits in an address, a whole token or key. Write the sample as `<password>`, or put `gitleaks:allow` in its line, and the question does not come.
+
+Where nobody can be asked, as in a run started with `claude -p`, the work stays uncommitted, and the report opens with that. Where the look cannot run, or cannot read a file, one that git-lfs keeps for instance, the run commits and says so. What a commit hook of the repository writes into the commit is not looked at. It knows a secret by its shape alone, so it does not replace reading what you commit.
+
 ## Example
 
 Document a shipped PRD once every Epic under it is implemented (keyed mode):

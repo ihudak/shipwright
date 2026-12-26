@@ -62,7 +62,7 @@ flowchart TD
 
 It writes nothing in the specs repository but the session's own feedback.
 
-What looks like a password or a token is taken out of the commit message and the pull request before they go out, `[left out: looks like a password]` in its place; [what that does not see](promote-decisions.md#what-is-taken-out-of-a-text-before-it-goes-out).
+What looks like a password or a token is taken out of the commit message and the pull request before they go out, `[left out: looks like a password]` in its place; [what that does not see](promote-decisions.md#what-is-taken-out-of-a-text-before-it-goes-out). What looks like a secret in the lines a commit adds is [asked about first](promote-decisions.md#a-question-about-what-a-commit-adds).
 
 ## Gates
 

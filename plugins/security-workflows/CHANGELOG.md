@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.14] — 2026-12-26
+
+### Changed
+
+- `scripts/git-read.py`, the same as `workflows-core`'s.
+
 ## [0.15.13] — 2026-12-26
 
 A page and a self-test. No command does anything differently.
