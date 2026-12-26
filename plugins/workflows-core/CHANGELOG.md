@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.186.0] — 2026-12-26
+
+**What a run writes into your specs repository means the same on every machine that reads it.** Update `workflows-core` and `dev-workflows` together, then restart Claude Code. The texts were read and their program was run, no session was.
+
+### Changed
+
+- **A `/design` or `/specify` session resumed on another machine asks less.** The environment its session file records has the home folder written as `~`, so two machines whose folders lie alike below it compare equal.
+- **A follow-up task for a repository with no `origin` is named by the repository's folder**, so that a run on another machine finds it too.
+- **A path in a feedback entry** keeps its last part, and of a file in a repository the repository's folder and what lies below it: `~/…/shop-api/src/order.py`.
+
 ## [1.185.0] — 2026-12-26
 
 **The answers that `/workflows-core:answer-recommended` takes for you are now kept in your specs repository, in Git.** Until now the list of them stood on one machine alone, under `~/.claude`, and went after 30 days. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, no session was.

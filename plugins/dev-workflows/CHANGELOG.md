@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.89.2] — 2026-12-26
+
+### Changed
+
+- The page on follow-ups says that a repository with no `origin` is named by its folder's name (`workflows-core` 1.186.0). Nothing else changed.
+
 ## [4.89.1] — 2026-12-26
 
 **After you answer *Not a secret*, a run looks through the commit once more before it makes it.** Update `dev-workflows` alone, then restart Claude Code. The script was run, no session was.

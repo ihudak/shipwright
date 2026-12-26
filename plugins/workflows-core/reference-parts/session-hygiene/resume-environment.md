@@ -69,13 +69,22 @@ title, with:
 ```markdown
 ## Run environment
 
-- specs_path: <realpath -- "$SPECS_PATH", or unset where $SPECS_PATH is unset or empty>
+- specs_path: <realpath -- "$SPECS_PATH", its home folder written ~ (below), or unset where $SPECS_PATH is unset or empty>
 - specs_origin: <what git -C "$SPECS_PATH" remote get-url origin 2>/dev/null | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" redact-url || printf unknown prints — none where get-url prints nothing, unknown where the helper cannot run — or none where $SPECS_PATH is unset or empty, since git -C "" reads the current directory's repository>
-- repos_path: <$REPOS_PATH as the citing command resolved it, verbatim, or unresolved where it resolved none>
+- repos_path: <$REPOS_PATH as the citing command resolved it, the home folder written ~ (below) in each folder it names and nothing else changed, or unresolved where it resolved none>
 - reference_loader: <the base directory the harness named for the workflows-core:reference skill when it loaded in this run, or unobserved where it named none>
 ```
 
 **`specs_origin` is origin's URL redacted**, since a session file is committed with the run's deliverable: `redact-url` is `scripts/specs-git.py`'s one redaction rule — `${CLAUDE_PLUGIN_ROOT}` being `workflows-core`'s root, as in every call this file names — which strips everything after a `<scheme>://` URL's `://` through the last `@` it holds, and everything from its first `?` or `#`, so neither a token in origin's URL nor one a `url.<base>.insteadOf` setting injects into what `get-url` prints is ever written there; it keeps an `ssh://` URL's plain login name (letters, digits, `.`, `_` and `-`) where that is the URL's one `@`, and an scp-like `<user>@<host>:<path>`'s user where that is a plain login name too, each an SSH login name, and prints `none` where `get-url` printed nothing. Where the helper cannot run, the call prints `unknown`, never `none`: a value that could not be read is never taken for a repository with no `origin`.
+
+**The home folder is written `~`** in `specs_path` and `repos_path`, so that two machines that lay their folders out alike compare equal. This prints a value so, given `"$(realpath -- "$SPECS_PATH")"` for the first and the resolved `$REPOS_PATH`, double-quoted, for the second:
+
+```bash
+python3 -I -X utf8 -c 'import os, sys
+h = os.environ.get("HOME", "")
+H = [x for x in (h.rstrip("/"), os.path.realpath(h).rstrip("/")) if h.startswith("/") and x]
+print(":".join(next(("~" + e[len(x):] for x in H if (e + "/").startswith(x + "/")), e) for e in sys.argv[1].split(":")))' "$(realpath -- "$SPECS_PATH")"
+```
 
 **Redact the record before reading it.** A session file an earlier release wrote can hold origin's URL whole in its `specs_origin`, credential and all, and reading it would print it. So before a run first reads a session file it did not create in this run — the read-back of its resume-vs-fresh question, a picker's look into it, a stage resume — and again at each point under **Compare**, it makes one Bash call, `test ! -L '<the session file's absolute path, each ' it holds written '\''>' && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" redact-url --session-file '<the same path>'`, never typing the recorded value into any command. It writes every `specs_origin` the file records over in its redacted form wherever the two differ — whatever its section, its bullet, bold around its name or colon, the spacing, or the case of the name or of the heading above it, a value in backticks kept inside them — so the file carries no credential from here on, before any commit, whatever a comparison then answers, *Stop* included — every other byte of the file kept, and prints nothing where there was nothing to write over, or **the credential line** where there was, or where a line naming `specs_origin` still holds a user part the call does not rewrite, which the run prints as it stands:
 
@@ -96,7 +105,8 @@ handed, when it creates that file — a fresh run's first write into it, or the 
 answer leads to. Each is resolved as **Record**'s template resolves it — `specs_origin` through `workflows-core`'s `origin-url` skill, which makes **Record**'s call — so `specs_path` reads
 `unset` and `specs_origin` `none` where `$SPECS_PATH` is unset or empty, as on a direct run with no
 specs tree, and `repos_path` always reads `unresolved`, since `/implement` resolves no `$REPOS_PATH`
-— so that member is never compared. On a resume, wherever this section reads the
+— so that member is never compared. **Its `specs_path` is written and compared whole**, as `realpath` prints it, and the home
+folder's program runs on neither side: the file is never committed, so no other machine reads it. On a resume, wherever this section reads the
 `## Run environment` section, `/implement` reads that key, off the file as its Phase 0 `peek`
 printed it; a key that is `null` is a file with no section; and wherever this section writes or
 rewrites that section — the record a file without one gets at that resume, or *Go on in the current
@@ -126,7 +136,9 @@ exception to the citing command's load-by-part rule: that load is what has the h
 loader's base directory now, and `reference_loader` now is the directory it names. Resolve
 `specs_path`, `specs_origin` and `repos_path` again in one new Bash call, exactly as **Record**
 resolves them — never from this conversation — and read the section from the session file at the
-absolute path the run holds for it, once **Redact the record before reading it**'s call has run on that file. `reference_loader` is compared only where neither side reads
+absolute path the run holds for it, once **Redact the record before reading it**'s call has run on that file.
+A recorded path that an earlier release wrote whole goes through the home folder's program
+(**Record**) before it is compared. `reference_loader` is compared only where neither side reads
 `unobserved`, and `repos_path` only where neither side reads `unresolved`. Every value compared
 equal → go on, silently. At point 2 or 3, a session file that cannot be read at that path is a
 mismatch, `session file: unreadable at <path>`, and a readable one with no such section is one
@@ -149,13 +161,14 @@ way on is to pin it:
 
 `choices: ["Stop — write nothing more (Recommended)", "Go on pinned to the recorded environment"]`
 
-— offered only where the recorded `specs_path` is an existing directory whose `origin`, resolved as
-**Record** resolves it, reads the recorded `specs_origin` now, neither reading `unknown`, and each recorded `repos_path` entry, where one is recorded, is an
+— offered only where the recorded `specs_path`, a `~` it opens with read as the home folder, is an existing directory whose `origin`, resolved as
+**Record** resolves it, reads the recorded `specs_origin` now, neither reading `unknown`, and each recorded `repos_path` entry, where one is recorded, read the same way, is an
 existing directory. Where it is not, there is no way on to offer: print the mismatch and take
 *Stop*, asking nothing. *Go on pinned to the recorded environment* starts every later Bash call of
 the run — a later comparison's included, which then compares equal — with
 `export SPECS_PATH='<recorded specs_path>';`, followed by 
-`export REPOS_PATH='<recorded repos_path>';` only where the recorded `repos_path` is not `unresolved`. A `reference_loader`
+`export REPOS_PATH='<recorded repos_path>';` only where the recorded `repos_path` is not `unresolved`;
+in both, each `~` a folder opens with is written out as the home folder's absolute path, since a `~` between quotes stays a `~`. A `reference_loader`
 mismatch is not undone by pinning — every reference loaded from here comes from the current
 install — and the final report names it. A free-text answer is normalised into the array's
 options or the question is asked again; a typed cancel is *Stop*.
