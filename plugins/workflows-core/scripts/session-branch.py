@@ -520,39 +520,17 @@ def _ran(told, said, root):
 _LOG, _swept = "session-branch-log-", []  # how a log's folder's name starts; whether this process has looked for old ones
 
 
-_undo = []  # what at_signal runs, the last first
-
-
-@contextlib.contextmanager
-def at_signal(undo):
-    """<undo>() run where SIGTERM or SIGHUP ends Python inside the `with`, which else ends it with nothing removed."""
-    def end(signum, _frame):
-        while _undo:
-            with contextlib.suppress(OSError):
-                _undo.pop()()
-        signal.signal(signum, signal.SIG_DFL)
-        os.kill(os.getpid(), signum)
-    mine = []
-    _undo.append(undo)
-    try:
-        for s in (signal.SIGTERM, signal.SIGHUP):
-            with contextlib.suppress(ValueError):  # not the main thread
-                if signal.getsignal(s) is signal.SIG_DFL:
-                    signal.signal(s, end)
-                    mine.append(s)
-        yield
-    finally:
-        _undo.remove(undo)
-        for s in mine:
-            signal.signal(s, signal.SIG_DFL)
-
-
 @contextlib.contextmanager
 def _log_folder():
     """A new folder for git's log, which only this user can read; None where none can be made. It is gone when the block ends, by
     SIGTERM or SIGHUP too, which else end Python with nothing removed. A SIGKILL leaves it, until the first such call of a later
     process: that removes each folder of this user's with such a name whose process, its number in the name, is gone."""
-    folder = None
+    def end(signum, _frame):
+        shutil.rmtree(folder, ignore_errors=True)
+        signal.signal(signum, signal.SIG_DFL)
+        os.kill(os.getpid(), signum)
+
+    folder, mine = None, []
     with contextlib.suppress(OSError):
         for left in () if _swept else os.scandir(tempfile.gettempdir()):
             pid = re.fullmatch(_LOG + r"([1-9]\d{0,8})-\w+", left.name)
@@ -566,14 +544,17 @@ def _log_folder():
         _swept.append(True)
     with contextlib.suppress(OSError):
         folder = os.path.abspath(tempfile.mkdtemp(prefix="%s%d-" % (_LOG, os.getpid())))
-    if not folder:
-        yield None
-        return
-    with at_signal(lambda: shutil.rmtree(folder, ignore_errors=True)):
-        try:
-            yield folder
-        finally:
-            shutil.rmtree(folder, ignore_errors=True)
+    try:
+        for s in (signal.SIGTERM, signal.SIGHUP) if folder else ():
+            with contextlib.suppress(ValueError):  # not the main thread
+                if signal.getsignal(s) is signal.SIG_DFL:
+                    signal.signal(s, end)
+                    mine.append(s)
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True) if folder else None
+        for s in mine:
+            signal.signal(s, signal.SIG_DFL)
 
 
 def _watched(run, env, root):
@@ -829,13 +810,7 @@ def _reads_only(args):
 def _may_change(args, env):
     """Whether the call `git <args>`, run under <env>, may change what the configuration says: a plain one (_command)
     that is not of _reads_only's forms. A call on a scratch index writes that index alone."""
-    return args[0] in PLAIN and not _on_scratch(args, env) and not _reads_only(args)
-
-
-def _on_scratch(args, env):
-    """Whether the call `git <args>` works on a scratch index, which <env> names, and on nothing else, so that it is an inert read
-    whatever it does there. A commit made from one is the repository's own: its hooks run, and its signature is made."""
-    return bool(env) and "GIT_INDEX_FILE" in env and args[:1] != ("commit",)
+    return args[0] in PLAIN and not (env and "GIT_INDEX_FILE" in env) and not _reads_only(args)
 
 
 def _inert(root):
@@ -854,13 +829,13 @@ def _inert(root):
 
 def _command(root, args, env, settings):
     """(argv, env) for `git -C <root> <settings> <args>`, core.quotePath off: an inert read for a subcommand of READS,
-    and for any on a scratch index (_on_scratch); plain
-    for one of PLAIN; NotRun for any other, and for an option in the subcommand's place. <env> is added to the process's environment, or to the read's; None is the
+    and for any on a scratch index (<env> sets GIT_INDEX_FILE); plain for one of PLAIN; NotRun for any other, and for
+    an option in the subcommand's place. <env> is added to the process's environment, or to the read's; None is the
     process's own. Where the inert read cannot be made, NotRun whatever the caller's `check` says, since a caller that
     reads an exit code would take it for an answer. Where <root> is no directory the call is plain: git fails there
     before it reads any configuration."""
     sub = args[0] if args else ""
-    scratch = _on_scratch(args, env)
+    scratch = bool(env) and "GIT_INDEX_FILE" in env
     if sub.startswith("-") or not (scratch or sub in PLAIN or sub in READS and (sub != "reflog" or args[1:2] == ("show",))):
         raise NotRun("git %s: no call of this family, so it is not run" % " ".join(args[:2]))
     settings = ("-c", "core.quotePath=false", *settings)
@@ -881,7 +856,7 @@ def _called(root, args, env, full, run):
     without_commands reads: git's log where the call may run a program (_watched); () for a plain call that only reads
     (_reads_only), whose words are git's own; None for an inert read, which runs none of the programs the configuration named
     when it was built, though it can run one named since."""
-    inert = args[0] in READS or _on_scratch(args, env)
+    inert = args[0] in READS or env is not None and "GIT_INDEX_FILE" in env
     if not inert and (args[0] == "ls-remote" or not _reads_only(args)):
         return _watched(run, full, root)
     r = run(full)
@@ -2820,10 +2795,10 @@ _LEFT_OUT = re.compile(r"\[(SECRET-[0-9]+)\]")
 
 def _less_json(path, was, now):
     """Whether <now>, what a look has made of <was>, a file of JSON by its name <path>, reads as less JSON than that did: the whole
-    of a .json, and each line of a .jsonl, of which a run or a killed program can have left one that is broken already."""
+    of a .json or a .sarif, and each line of a .jsonl, of which a run or a killed program can have left one that is broken already."""
     def reads(text):
         out = []
-        for part in [text] if path.endswith(".json") else text.split("\n"):
+        for part in text.split("\n") if path.endswith(".jsonl") else [text]:
             try:
                 json.loads(part)
                 out.append(True)
@@ -2852,7 +2827,8 @@ def take_out_new(net, text, held, as_json=False):
     if text != given:
         held = {_LEFT_OUT.sub(r"<%s\1>" % own, x) for x in held}
     if as_json and not any(c in text for c in _JSON_BREAKS.values()):
-        text = re.sub(r"\\.", lambda m: _JSON_BREAKS.get(m[0], m[0]), text)
+        text, held = (re.sub(r"\\.", lambda m: _JSON_BREAKS.get(m[0], m[0]), x) for x in (text, "\n".join(held)))
+        held = set(held.split("\n"))
     else:
         as_json = False
     lines = text.split("\n")
@@ -2941,6 +2917,21 @@ def _take_out_of_json(net, text, held, found):
     return "\n".join(lines), mine or found
 
 
+_NO_TEXT = re.compile(rb"[\x00-\x07\x0e-\x1a\x1c-\x1f\x7f]")
+
+
+def _is_text(data):
+    """Whether <data> is text, whatever its encoding: no picture, archive or UTF-16 file, in whose bytes a rule finds what is none
+    and a mark would destroy the file."""
+    if b"\0" in data:
+        return False
+    try:
+        data.decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        return _NO_TEXT.search(data) is None
+
+
 class Look:
     """specs-repo-git §2.1 step 3's look over the session files one commit takes, <paths>, whichever way it is made. It asks
     nothing. A line stays that <commits>, the versions the commit builds on, or <had>, {path: a blob the file was made from}, hold
@@ -3001,7 +2992,9 @@ class Look:
             stage = None
 
             def make(data):
-                was, as_json = data.decode("utf-8", "surrogateescape"), p.endswith((".json", ".jsonl"))
+                if not _is_text(data):
+                    raise self.net.CouldNotLook("it is no text")
+                was, as_json = data.decode("utf-8", "surrogateescape"), p.endswith((".json", ".jsonl", ".sarif"))
                 new, got = take_out_new(self.net, was, stays, as_json)
                 found.clear()  # here alone, once this version is looked through; whatever fails from here on, its finds are known
                 found.update(got)
@@ -3047,14 +3040,19 @@ class Look:
                 continue
 
             def over(make):
-                data = rewrite_copy(self.root, p, make)
+                if p.endswith((".patch", ".diff")):  # one with a mark in it applies no more, and here can stand the only copy
+                    data = _bytes_of(self.root, p)
+                    if make(data) != data:
+                        raise self.net.CouldNotLook("a patch applies no more once something is taken out of it")
+                else:
+                    data = rewrite_copy(self.root, p, make)
                 self.passed[p] = data
             found, why = self._look(p, over)
             if self._note(p, {} if why else found, found, why):
                 kept.append(p)
         return kept
 
-    def _passes(self, p, sha):
+    def passes(self, p, sha):
         """Whether the blob <sha>, stored for <p>, is what a look has passed: the bytes through() left, or, where they are others --
         saved since, there only now, or made by git or a filter driver of what the working tree holds -- ones in which a look
         finds nothing, or that none can look through and in which nothing is held."""
@@ -3068,18 +3066,18 @@ class Look:
         found, why = self._look(p, over)
         if found:
             why = why or ("a filter driver applies to it" if p in self.filtered else "something else was writing it")
-        elif not why and p in self.filtered and _LFS_POINTER.match(read[0]):
-            why = "git-lfs keeps what it holds"
+        elif read and p in self.filtered and (_LFS_POINTER.match(read[0]) or not _is_text(read[0])):
+            why = "a filter driver applies to it" if why else "git-lfs keeps what it holds"
         return not self._note(p, {}, found, why)
 
     def stored(self, paths, store):
         """{path: the blob of it that goes into the commit, None for a file that is gone}, for each of <paths> of which <store>(some
-        paths), which gives such a map of the working copies it stores, came to a blob that _passes. Where one does not, the file
+        paths), which gives such a map of the working copies it stores, came to a blob that passes(). Where one does not, the file
         is looked through and stored again, TRIES times in all. A path that is not among them is held, and no part of the commit."""
         out, left = {}, list(paths)
         for more in range(TRIES - 1, -1, -1):
             got = store(left) if left else {}
-            out.update((p, sha) for p, sha in got.items() if sha is None or self._passes(p, sha))
+            out.update((p, sha) for p, sha in got.items() if sha is None or self.passes(p, sha))
             left = [p for p in got if p not in out and p not in self.filtered]
             if more:
                 back = self.through(left)

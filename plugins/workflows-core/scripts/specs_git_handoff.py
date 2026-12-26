@@ -3501,9 +3501,12 @@ def _finish_prepare(host, session, command, started, cls, label, remote, noted, 
     if rec is not None:
         _hd_undecline(rec, label or "")  # the choice asked again: the earlier answer's decline is void (§4.1)
         consent = dict(rec.get("handoff_consent") or {})
-        forget_answers_of(consent.get(label or ""))
+        was = consent.get(label or "")
+        forget_answers_of(was)
+        named = isinstance(was, dict) and (was.get("look") or {}).get("named")
         consent[label or ""] = {"class": cls, "remote": remote, "noted": noted, "forge": forge, "answer": None, "acted": False,
-                                "at": time.strftime(state.STAMP, time.gmtime())}
+                                "at": time.strftime(state.STAMP, time.gmtime()),
+                                **({"look": {"named": named}} if named else {})}  # §2.4's question stands until it is answered
         rec["handoff_consent"] = consent
         try:
             state.save(session, command, rec, at=path)
@@ -3821,12 +3824,13 @@ class _Scan:
         entry = stored.get(hit["path"])
         if hit["rule"] != "key-file" or not entry:
             return hit["key"]
+        sb = self.host.sb
         try:
             with open(os.path.join(root, hit["path"]), "rb") as fh:
                 held = fh.read()
-        except OSError:
+            same = sb.text(sb.git(root, "hash-object", "--stdin", "--path", hit["path"], data=held)) == entry[1]  # as git stores these bytes
+        except (OSError, self.host.not_run):
             return hit["key"]
-        same = self.host.sb.blob_id(held, len(entry[1])) == entry[1]
         return scan.digest(hit["path"], "key-file", b"file ", held).hexdigest() if same else hit["key"]
 
     def _made(self, scan):
@@ -3870,7 +3874,10 @@ def _ha_asked(ctx, **held):
     was not saved."""
     def put(rec):
         consent = dict(rec.get("handoff_consent") or {})
-        consent[ctx.label or ""] = dict(consent.get(ctx.label or "") or {}, look=dict(held, answers=ctx.scan.folder, named=ctx.scan.named),
+        was = consent.get(ctx.label or "") or {}
+        if ((was.get("look") or {}).get("answers") or ctx.scan.folder) != ctx.scan.folder:
+            forget_answers_of(was)
+        consent[ctx.label or ""] = dict(was, look=dict(held, answers=ctx.scan.folder, named=ctx.scan.named),
                                         **({"acted": False} if held else {}))
         rec["handoff_consent"] = consent
     return _ha_save(ctx, put)
@@ -4621,20 +4628,32 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
             entries = host.staged_entries(root, ctx.declared) if st["staged"] else {}
     except (host.not_run, OSError) as e:
         return gate("hand.stage.not-run", "<the first line of its stderr>", _ha_first(host.redact_text(str(e))) or type(e).__name__)
-    hits = ctx.scan.look(root, list(entries), host.index_of(root, entries), entries)
-    if ctx.scan.open:  # as before the move
-        return _ha_stopped(ctx, done, st["staged"], hits, staged=bool(st["staged"]))
-    if hits:
-        why = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)
-        if why is None:
-            return _ha_out(**dict(done, ask=_ha_ask(ctx, hits), print=list(ctx.notes), acted=False))
-        return _ha_stopped(ctx, dict(done, error=why), st["staged"], hits, staged=True)  # the answer would find nothing to go on from
+    found = []
+
+    def passes(some):  # whether nothing is to be asked, and nothing stands open, over what a commit of <some> holds
+        found[:] = ctx.scan.look(root, list(some), host.index_of(root, some), some)
+        return not found and not ctx.scan.open
+
+    def stop():  # §2.4's question, or the end that *Stop* gives, the paths staged on the branch
+        if ctx.scan.open:  # as before the move
+            return _ha_stopped(ctx, done, st["staged"], found, staged=bool(st["staged"]))
+        error = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)
+        if error is None:
+            return _ha_out(**dict(done, ask=_ha_ask(ctx, found), print=list(ctx.notes), acted=False))
+        return _ha_stopped(ctx, dict(done, error=error), st["staged"], found, staged=True)  # the answer would find nothing to go on from
+
+    if not passes(entries):
+        return stop()
     if st["staged"]:
         with _as_called(ctx):
             try:
-                commit = host.handoff_commit(root, ctx.declared, ctx.given.get("message_file") or "", entries)
+                commit = host.handoff_commit(root, ctx.declared, ctx.given.get("message_file") or "", entries, passes)
             except (host.not_run, OSError) as e:
                 commit = {"status": "failed", "error": _ha_first(host.redact_text(str(e))) or type(e).__name__}
+        if commit["status"] == "unlooked":
+            return stop()
+        if commit["status"] == "stands":  # past the acted mark: the call ends part-way (§2.2), and pushes nothing
+            raise host.not_run(commit["error"])
         if commit["status"] == "failed":
             return end("commit-failed", lines.fill("hand.commit.failed", {
                 "<the first line of git's error or the hook's output>": commit["error"], "<branch>": name}),
@@ -4682,7 +4701,7 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
     safe class, refused as a run carrying blocked is, naming no branch (the G0 block rendered now); §2.2's rules 1 to
     4 (resolve_branch, the record's keys, <recorded> -- the branch an earlier session settled, which the CLI takes only
     with <effect_started> -- tested first, the consent step's remote carried, so no ls-remote where it was not origin);
-    where the branch settled is HEAD's, no move and no question; otherwise, for a cut, where it is cut (_ha_cut_at),
+    where the branch settled is HEAD's, no move and no question about one; otherwise, for a cut, where it is cut (_ha_cut_at),
     then §2.4's first look for secrets (_ha_first_look), whose finds are returned as a question (kind secret, _ha_ask), nothing
     moved and acted left false, its answer this call again with <secret> and <answers> (_Scan); then others_open (kind moving, <the move> hand.switch.move, its answer call this call with cumulative --ended
     stamps, _ha_call) -- its question returned, nothing moved and acted left false, where it finds a run that no stamp
@@ -4768,6 +4787,8 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
             _ha_read(host.refuse_links, root, ctx.declared)
             held = entry.get("look") if isinstance(entry.get("look"), dict) else {}
             scan.named = held.get("named")
+            if held and scan.said is None and not (scan.folder or scan.digest):  # act called anew, as after a compaction: the question stands
+                scan.open, scan.folder = True, held.get("answers")
             if isinstance(held.get("done"), dict) and held["done"].get("branch") == head:  # the answer to the question before the commit
                 ctx.free, done = held.get("free", False), dict(held["done"], ask=None)
                 if scan.said == "stop":

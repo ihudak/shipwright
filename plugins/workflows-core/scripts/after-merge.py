@@ -2113,8 +2113,10 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
             sg.session_subject(None, "/after-merge"),
             lambda _: entry["notes"].append("session-branch: not run (%s)" % _reason(session.raised)),
             lambda base: entry["notes"].append("%s was created at %s for the session files" % (mode["branch"], base)))
-        moved, why = session.wrap(lambda: _move(sg, root, at, switch, unfetched, entry, before))
-        entry["notes"] += [said.rstrip(".") for said in sg.looked_lines()]  # of the commit a lift makes
+        try:
+            moved, why = session.wrap(lambda: _move(sg, root, at, switch, unfetched, entry, before))
+        finally:  # of the commit a lift makes, which stands also where the move raised
+            entry["notes"] += [said.rstrip(".") for said in sg.looked_lines()]
         if not moved:
             entry["stayed"], entry["way"] = why, GIT_SAYS
     else:
@@ -8741,16 +8743,19 @@ def group_settle_specs(tmp):
     check((on, s["pulled"], s["branches"][0]["deleted"], kept(repo), theirs in _read(repo, cost))
           == ("main", True, True, True, True), "session-branch mode lifts the overlay and puts it back")
     check(ours.strip() in _out(tmp, repo, "show", "session/me:" + cost), "the session branch stands and holds it")
-    repo, head = specs_repo("left-out")
-    session_mode(repo)
-    made = "Zx9" + "kQ7vRt2m" * 2  # looks like a password, put together here so that no line of a file holds one
-    with open(os.path.join(repo, cost), "a", encoding="utf-8") as fh:
-        fh.write("DB_PASS" + "WORD=" + made + "\n")
-    s, on, rec = run(repo, head)
-    held = _out(tmp, repo, "show", "session/me:" + cost)
-    check((on, made in held, made in _read(repo, cost), ours.strip() in held) == ("main", False, False, True)
-          and [n for n in s["notes"] if n.startswith("Left out of ") and cost in n] and made not in json.dumps(s),
-          "what looks like a password is taken out of a session file that the lift commits, and a note says so")
+    dies = "def dies(*a):\n    raise m._sg().NotRun('signal 9 ended it')\nm._move = dies"
+    for how, patch in (("moved", None), ("died", dies)):
+        repo, head = specs_repo("left-out-" + how)
+        session_mode(repo)
+        made = "Zx9" + "kQ7vRt2m" * 2  # looks like a password, put together here so that no line of a file holds one
+        with open(os.path.join(repo, cost), "a", encoding="utf-8") as fh:
+            fh.write("DB_PASS" + "WORD=" + made + "\n")
+        s, on, rec = run(repo, head, patch=patch)
+        held = _out(tmp, repo, "show", "session/me:" + cost)
+        check((on, made in held, made in _read(repo, cost), ours.strip() in held, "signal 9" in s["stayed"])
+              == (FEAT if patch else "main", False, False, True, bool(patch))
+              and len([n for n in s["notes"] if n.startswith("Left out of ") and cost in n]) == 1 and made not in json.dumps(s),
+              "what looks like a password is taken out of a session file that the lift commits, and a note says so: the switch " + how)
     for name, hook, settings in (
             ("a hook that refuses the session branch", "#!/bin/sh\ngrep -q session && exit 1\nexit 0\n", ()),
             ("a filter that does not run", None, (("filter.turn.clean", "nosuch"), ("filter.turn.required", "true")))):

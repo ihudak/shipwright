@@ -31908,6 +31908,17 @@ exit 3
             check(done["row"] == "stopped" and ", since what looked like a secret could not be looked for again (secret-scan could not be loaded" in done["print"][0],
                   "sd_stop_blind: a Stop never says that a find is gone where it could not look (%r)" % done["print"])
 
+        def called_anew():
+            """The call made once more as at first, as a run does whose conversation was made shorter, while the question stands."""
+            for name, make in (("first", made), ("late", late)):
+                r, env, act = make("anew-" + name, {SPEC: "# S\n" + (holds() if name == "first" else "")})
+                act()
+                got = act()
+                check(asked(got, (SPEC + ", line 2", 11)) and len(kept(env)) == 1, "sd_anew: it asks again, with the answers it has, %s look (%r, %r)" % (name, got, kept(env)))
+                done = shell(without_the_scan(shlex.join(["python3", me])) + " " + " ".join(shlex.quote(x) for x in ["--specs", r.path, "handoff", "act", "--command", "/specify", "--started",
+                             record(env, "/specify")["started"], "--prefix", "spec", "--folder=" + D, "--message-file=" + MSG, "--path=" + SPEC]), env)
+                check(done["row"] == "stopped" and on_branch(r, SPEC) is None and kept(env) == [], "sd_anew_blind: a question in the record stands open where the look cannot run, %s look (%r)" % (name, done))
+
         def late(name, files, **kw):
             """made, with a hook that puts a secret into the document once the branch is switched to, after the first look."""
             r, env, act = made(name, files, **kw)
@@ -31978,6 +31989,29 @@ exit 3
             failed = runs(r, env, done["print"][0])
             check(failed is None and on_branch(r, SPEC) == "# S\nclean\n", "sd_late_stop_way_on: its commands take the file as it is by then (%r, %r)" % (failed, on_branch(r, SPEC)))
 
+        def staged_while_it_stood():
+            """What a person stages while the question stands is as they staged it after a Stop, a declared path's entry too."""
+            for name, make in (("first", made), ("late", late)):
+                r, env, act = make("stood-" + name, {SPEC: "# S\n" + (holds() if name == "first" else "")})
+                got = act()
+                for rel, theirs, since in ((SPEC, "# S\ntheirs\n", "# S\nfurther on\n" + holds()), ("other.md", "one\n", "two\n"), (NOTES, "n\n", "m\n")):
+                    r.write(rel, theirs)
+                    r.git("add", "-f", "--", rel)
+                    r.write(rel, since)
+                was = r.git("ls-files", "-s")
+                done = shell(got["ask"]["on"]["1"]["run"], env)
+                check(done["row"] == "stopped" and r.git("ls-files", "-s") == was and r.git("show", ":" + SPEC) == "# S\ntheirs" and r.git("show", ":other.md") == "one"
+                      and stands_at(r, SPEC) == "# S\nfurther on\n" + holds() and SPEC + ", line 3" in done["print"][0],
+                      "sd_stood: %s look (%r, %r)" % (name, done["print"], r.git("status", "--porcelain")))
+            r, env, act = late("stood-on", {SPEC: "# S\n"})
+            got = act()
+            r.write("other.md", "one\n")
+            r.git("add", "other.md")
+            r.write("other.md", "two\n")
+            done = shell(got["ask"]["on"]["2"]["run"], env)
+            check(done["row"] == "pushed" and done["paths"] == [SPEC] and r.git("diff", "--cached", "--name-only") == "other.md" and r.git("show", ":other.md") == "one",
+                  "sd_stood_on: nor does the commit after the answer take it, or change it (%r)" % done)
+
         def late_and_undone():
             r, env, act = late("late-undone", {SPEC: "# S\n"})
             got = act()
@@ -32039,6 +32073,30 @@ exit 3
                   and done["print"] == ["Committed after your answer, though it looks like a secret: %s, line 2." % SPEC],
                   "sd_staged_apart: what a filter keeps elsewhere is read in the file, asked about once, and named (%r)" % done)
 
+        def read_by_git():
+            """A document that somebody saves as git reads it for the commit, by a git that does so ahead of its first commit."""
+            def saving(name):
+                r, env, act = made(name, {SPEC: "# S\n"})
+                bin_, once = os.path.join(tmp, "sd-bin-" + name), os.path.join(tmp, "sd-once-" + name)
+                os.makedirs(bin_)
+                hook(os.path.join(bin_, "git"), "for a; do\n  [ \"$a\" = commit ] && [ ! -e '%s' ] && { : > '%s'; cat >> '%s' <<'E'\n%sE\n}\ndone\nexec '%s' \"$@\"\n" % (
+                    once, once, os.path.join(r.path, SPEC), holds(), shutil.which("git")))
+                return r, dict(env, PATH=bin_ + os.pathsep + os.environ["PATH"]), once
+            r, env, once = saving("read")
+            line = ["--specs", r.path, "handoff", "act", "--command", "/specify", "--started", record(env, "/specify")["started"], "--prefix", "spec", "--folder=" + D, "--message-file=" + MSG, "--path=" + SPEC]
+            got = cli(*line, env=env)
+            check(os.path.exists(once) and asked(got, (SPEC + ", line 2", 11)) and got["moved"] is True and got["committed"] is not True and r.git("rev-parse", OWN) == r.git("rev-parse", "main")
+                  and r.git("diff", "--cached", "--name-only") == SPEC, "sd_read: a commit made of what somebody saved as git read it is taken back, and asked about (%r)" % got)
+            done = shell(got["ask"]["on"]["2"]["run"], env)
+            check(done["row"] == "pushed" and done["how"] == "create" and on_branch(r, SPEC) == "# S\n" + holds() and done["print"] == ["Committed after your answer, though it looks like a secret: %s, line 2." % SPEC],
+                  "sd_read_on: and the answer's call goes on from there (%r)" % done)
+            r, env, once = saving("read-stands")
+            hook(os.path.join(r.path, ".git", "hooks", "post-commit"), "rm -f \"$0\"\ngit commit -q --allow-empty -m theirs\n")
+            line[1], line[7] = r.path, record(env, "/specify")["started"]
+            p = subprocess.run([sys.executable, me, *line], env=dict(os.environ, **env), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            check(p.returncode == 2 and p.stdout == b"" and b"could not be taken back (another commit stands on it): nothing was pushed" in p.stderr and SECRET.encode() not in p.stderr
+                  and on_branch(r, SPEC) is None, "sd_read_stands: one that cannot be taken back ends the call before its push, and is named (%r, %r)" % (p.returncode, p.stderr))
+
         def file_of_secrets():
             """A file that is a secret as a whole is asked about once, at the first look by its copy and at the second by its blob."""
             r, env, act = made("key", {SPEC: "# S\n", D + "/id_rsa": "x\n"})
@@ -32046,6 +32104,9 @@ exit 3
             done = shell(got["ask"]["on"]["2"]["run"], env)
             check(D + "/id_rsa: what looks like a file of secrets" in got["ask"]["print"][0] and done["row"] == "pushed" and done["ask"] is None
                   and done["print"] == ["Committed after your answer, though it looks like a secret: %s/id_rsa." % D], "sd_key: (%r, %r)" % (got["ask"], done))
+            r, env, act = made("key-crlf", {SPEC: "# S\n", D + "/.env": "A=b\r\n"}, setup=lambda r: r.git("config", "core.autocrlf", "input"))
+            done = shell(act()["ask"]["on"]["2"]["run"], env)
+            check(done["row"] == "pushed" and done["ask"] is None, "sd_key_crlf: nor twice where git stores other line ends (%r)" % done)
             r, env, act = made("key-since", {SPEC: "# S\n", D + "/id_rsa": "x\n"}, setup=lambda r: (r.write(".gitattributes", "id_rsa filter=k\n"), r.git("config", "filter.k.clean", "cat; echo more")))
             got = shell(act()["ask"]["on"]["2"]["run"], env)
             check(got["ask"] is not None and got["moved"] is True, "sd_key_other: and once more where the commit's own version is another one (%r)" % got)
@@ -32089,6 +32150,12 @@ exit 3
             cli("--specs", r.path, "handoff", "prepare", "--command", "/specify", "--started", record(env, "/specify")["started"], "--class", "gated-stopping",
                 "--prefix", "spec", "--folder=" + D, "--path=" + SPEC, env=env)
             check(len(was) == 1 and kept(env) == [], "sd_choice_again: the consent choice asked anew takes the earlier answers' folder away (%r)" % kept(env))
+            with in_env(env):
+                at, rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/specify", record(env, "/specify")["started"])
+                rec["handoff_consent"][""]["answer"] = 1
+                state.save(env["CLAUDE_CODE_SESSION_ID"], "/specify", rec, at=at)
+            done = act(script=without_the_scan(me))
+            check(done["row"] == "stopped" and on_branch(r, SPEC) is None, "sd_choice_open: and a question that nobody has answered still stands (%r)" % done)
 
         def unread():
             blind = os.path.join(tmp, "sd-blind", "scripts")
@@ -32167,7 +32234,7 @@ exit 3
                          ("sd_stop_switch", way_onto_its_branch), ("sd_stop_title", titled), ("sd_late_copies", late_copies), ("sd_late_unsaved", late_unsaved),
                          ("sd_unkept_full", unkept_by_a_full_disk), ("sd_choice_again", choice_again),
                          ("sd_old_lines", kinds_of_change), ("sd_ignored", hidden_and_named), ("sd_late", before_the_commit), ("sd_open", open_question), ("sd_late_clauses", late_clauses),
-                         ("sd_late_stop", late_stop), ("sd_late_nothing_left", late_and_undone), ("sd_no_answer", no_answer), ("sd_staged", as_staged), ("sd_key", file_of_secrets), ("sd_unkept", unkept), ("sd_unread", unread),
+                         ("sd_anew", called_anew), ("sd_stood", staged_while_it_stood), ("sd_late_stop", late_stop), ("sd_late_nothing_left", late_and_undone), ("sd_no_answer", no_answer), ("sd_staged", as_staged), ("sd_read", read_by_git), ("sd_key", file_of_secrets), ("sd_unkept", unkept), ("sd_unread", unread),
                          ("sd_label", by_label), ("sd_session", session_mode), ("sd_moving", beside_a_run), ("sd_usage", misbuilt), ("sd_no_remote", no_remote)):
             case(name, fn)
 
@@ -32440,6 +32507,13 @@ exit 3
                 rows = [json.loads(x) for x in (stands_at(r, name).split("\n") if name.endswith("l") else [stands_at(r, name)]) if x.strip()]
                 check(back == [] and rows == [WANT] * len(rows) and len(rows) == (2 if name.endswith("l") else 1) and len(said) == 1,
                       "sf_json_whole: a key cut off, and a value between quotes, go from a file of JSON that reads as one afterwards (%r, %r)" % (stands_at(r, name), said))
+            old = json.dumps({"note": "it said\n%s\tand on\n" % holds()}) + "\n"
+            r.write(name, old)
+            r.commit_all("a line with a break in it")
+            r.write(name, old + json.dumps({"note": "x\n%s" % holds(SECRET_2)}) + "\n")
+            back, said = looked(r, [name])
+            check(back == [] and stands_at(r, name).startswith(old) and json.loads(stands_at(r, name).split("\n")[1]) == {"note": "x\n" + holds(MARK)} and said == [out(name)],
+                  "sf_json_old_line: a committed line stays, line breaks written in it or not (%r)" % stands_at(r, name))
             token, broken = "gh" + "p_" + "A1b2C3d4" * 5, '{"at": "cut\\noff\n'
             r.write(name, broken + json.dumps({"evidence": "it said\n%s\n" % token}) + "\n" + json.dumps(given) + "\n")
             back, said = looked(r, [name])
@@ -32463,6 +32537,19 @@ exit 3
                       "sf_json_held: where it would not, the file stays as it is, out of the commit (%r, %r)" % (back, said))
             finally:
                 sb._take_out_of_json = real
+
+        def a_patch():
+            """A scan's patch is held back, and not written over: with a mark in it, it would apply no more."""
+            r, env = begun("patch")
+            at, body = "security/code/scans/s1/patches/F1.patch", "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-%s+%s" % (holds(), holds("get()"))
+            r.write(at, body)
+            r.write(at.replace("F1", "F2"), body.replace(holds(), "a\n"))
+            sb.LOOKED.clear()
+            with in_env(env):
+                got = commit_session_files(r.path, "m")
+            check(got["paths"] == [at.replace("F1", "F2")] and stands_at(r, at) == body and looked_lines() == [
+                "Not committed, since what looks like a secret could not be taken out of %s: a password or a key (a patch applies no more once something is taken out of it). Take it out yourself, or "
+                "commit the file yourself where it is none." % at], "sf_patch: (%r, %r)" % (got, stands_at(r, at)))
 
         def left_out_by_the_run():
             r, env = begun("ours", {NOTES: OLD})
@@ -32607,72 +32694,166 @@ exit 3
                           "sf_stored_%s_said: and a line says what came of it, nothing left staged%s (%r, %r)" % (way, " each time" if ever else "", said, r.git("diff", "--cached", "--name-only")))
             sb.Look.through = look
 
-        def what_was_staged():
-            """The commit takes what was staged and looked at, whatever a file holds by then."""
+        def what_git_read():
+            """A commit by pathspec reads the files anew: one that git made of a file saved since the look is taken back, and nobody saw it."""
             real = sb.git
-            for how in ("handoff", "session"):
-                r, env = begun("exact-" + how, {NOTES: OLD, "b.md": "b\n"})
-                r.write(NOTES, OLD + ENTRY + "- a\n")
+            for how, times, text_, want in (("once", 1, holds(SECRET_2), holds(MARK)), ("clean", 1, "- fine\n", "- fine\n"), ("ever", 9, holds(SECRET_2), None), ("gone", 1, None, "")):
+                r, env = begun("read-" + how, {NOTES: OLD, "b.md": "b\n"})
+                r.write(NOTES, OLD + ENTRY)
+                r.write(OTHER, ENTRY + "- mine\n")
                 r.write("b.md", "theirs\n")
                 r.git("add", "b.md")
-                r.write("b.md", "theirs, further on\n")
-                if how == "handoff":
-                    r.git("add", NOTES)
-                seen = {}
+                at, made = r.git("rev-parse", "HEAD"), []
 
                 def git(root, *args, **kw):
                     if args[0] == "commit":
-                        seen["lock"] = os.path.exists(os.path.join(r.path, ".git", "index.lock"))
-                        r.write(NOTES, OLD + ENTRY + "- a\n- later %s" % holds(SECRET_2))
+                        made.append(1)
+                        if len(made) <= times and NOTES in " ".join(args):
+                            if text_ is None:
+                                os.remove(os.path.join(r.path, NOTES))
+                            else:
+                                r.write(NOTES, OLD + ENTRY + text_)
                     return real(root, *args, **kw)
-                hook(os.path.join(r.path, ".git", "hooks", "post-commit"), "echo p > p.md; git add p.md\n")
+                sb.git = git
+                sb.LOOKED.clear()
+                try:
+                    with in_env(env):
+                        got = commit_session_files(r.path, "m")
+                finally:
+                    sb.git = real
+                said = looked_lines()
+                check(got["status"] == "committed" and OTHER in got["paths"] and r.git("rev-parse", "HEAD~1") == at and r.git("diff", "--cached", "--name-only") == "b.md" and r.git("show", ":b.md") == "theirs"
+                      and held(r, NOTES) == (OLD if want is None else None if text_ is None else OLD + ENTRY + want) and len(made) == {"once": 2, "clean": 1, "ever": 4, "gone": 1}[how],
+                      "sf_read_%s: a file saved as git commits is looked at before the commit stands (%r, %r, %r)" % (how, got, held(r, NOTES), made))
+                check([x[:20] for x in said] == {"once": ["Left out of specific"], "ever": ["Not committed, since"]}.get(how, []) and SECRET_2 not in "".join(said),
+                      "sf_read_%s_said: (%r)" % (how, said))
+            r = new_repo(tmp, "sf-unborn")
+            r.git("update-ref", "-d", "HEAD")
+            r.git("rm", "-qrf", "--cached", ".")
+            r.write(NOTES, ENTRY)
+            r.write(OTHER, ENTRY + "- mine\n")
+
+            def each_time(root, *args, **kw):
+                if args[0] == "commit":
+                    r.write(NOTES, ENTRY + holds(SECRET_2))
+                return real(root, *args, **kw)
+            sb.git = each_time
+            try:
+                got = commit_session_files(r.path, "m")
+            finally:
+                sb.git = real
+                sb.LOOKED.clear()
+            check(got["paths"] == [OTHER] and r.git("ls-files") == OTHER, "sf_read_unborn: on a branch with no commit too (%r, %r)" % (got, r.git("ls-files")))
+            r, env = begun("read-hook", {NOTES: OLD})
+            hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), "echo '- a hook' >> '%s'; git add '%s'\n" % (NOTES, NOTES))
+            r.write(NOTES, OLD + ENTRY)
+            with in_env(env):
+                got = commit_session_files(r.path, "m")
+            check(got["status"] == "committed" and held(r, NOTES) == OLD + ENTRY + "- a hook\n" and "taken back" not in r.git("reflog"), "sf_read_hook: what a hook makes of a file is no save of somebody's (%r)" % got)
+
+        def what_git_read_of_a_document():
+            """The same in a handoff's commit, whose finds the caller asks about."""
+            real = sb.git
+            for how, born in (("asked", True), ("passed", True), ("root", False), ("hook", True)):
+                r, env = begun("doc-" + how, {"b.md": "b\n"} if born else None)
+                if not born:
+                    r.git("checkout", "-q", "--orphan", "new")
+                    r.git("rm", "-qrf", ".")
+                r.write("a.md", "a\n")
+                r.git("add", "a.md")
+                entries, seen, at = staged_entries(r.path, ["a.md"]), [], r.git("rev-parse", "HEAD") if born else None
+
+                if how == "hook":
+                    hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), "echo later >> a.md; git add a.md\n")
+
+                def git(root, *args, **kw):
+                    if args[0] == "commit" and how != "hook":
+                        r.write("a.md", "a\nlater\n")
+                    return real(root, *args, **kw)
+
+                def passes(some):
+                    seen.append((some, sb.rev(r.path, "HEAD")))
+                    return how != "asked"
                 sb.git = git
                 try:
                     with in_env(env):
-                        got = handoff_commit(r.path, [NOTES], message(r)) if how == "handoff" else commit_session_files(r.path, "m")
+                        got = handoff_commit(r.path, ["a.md"], message(r), entries, passes)
                 finally:
                     sb.git = real
-                check(got["status"] == "committed" and got["paths"] == [NOTES] and held(r, NOTES) == OLD + ENTRY + "- a\n" and SECRET_2 in stands_at(r, NOTES) and held(r, "b.md") == "b\n",
-                      "sf_exact_%s: what is saved as git commits is not in the commit, and stays in the file (%r, %r)" % (how, got, held(r, NOTES)))
-                check(seen == {"lock": True} and not os.path.exists(os.path.join(r.path, ".git", "index.lock")) and r.git("show", ":b.md") == "theirs"
-                      and r.git("diff", "--cached", "--name-only").split() == ["b.md", "p.md"],
-                      "sf_exact_%s_index: nobody else commits meanwhile, and what somebody had staged stands, what a post-commit hook stages too (%r, %r)" % (how, seen, r.git("status", "--porcelain")))
+                later = r.git("hash-object", "a.md")
+                check(seen == ([({"a.md": ("100644", later)}, at)] if how != "hook" else []) and got["status"] == ("unlooked" if how == "asked" else "committed") and sb.rev(r.path, "HEAD") == (at if how == "asked" else got["sha"])
+                      and r.git("show", ":a.md") == "a\nlater" and (how == "asked" or held(r, "a.md") == "a\nlater\n" and got["paths"] == ["a.md"]),
+                      "sf_read_doc_%s: the commit is off the branch as its content is looked at, and comes back only where that passes (%r, %r)" % (how, got, seen))
 
-            r, env = begun("exact-given", {NOTES: OLD})
-            r.write(NOTES, OLD + "- a\n")
-            r.git("add", NOTES)
-            entries = staged_entries(r.path, [NOTES])
-            r.write(NOTES, OLD + "- a\n" + holds(SECRET_2))
-            r.git("add", NOTES)
+        def what_stands():
+            """A commit of a file saved meanwhile that cannot be taken back is named, and neither call goes on to a push."""
+            real = sb.git
+            for how, name, body, why in (("on-top", "post-commit", "rm -f \"$0\"\ngit commit -q --allow-empty -m theirs\n", "another commit stands on it"),
+                                         ("ref", "reference-transaction", "[ \"$1\" = prepared ] || exit 0\nread old new ref\n[ \"$new\" = %s ] && { echo no way back >&2; exit 1; }\nexit 0\n", "aborted by")):
+                for way in ("handoff", "session"):
+                    r, env = begun("stands-%s-%s" % (how, way), {NOTES: OLD})
+                    r.write(NOTES, OLD + ENTRY)
+                    if way == "handoff":
+                        r.git("add", NOTES)
+                    entries, at = staged_entries(r.path, [NOTES]), r.git("rev-parse", "HEAD")
+                    hook(os.path.join(r.path, ".git", "hooks", name), body.replace("%s", at))
+
+                    def git(root, *args, **kw):
+                        if args[0] == "commit":
+                            r.write(NOTES, OLD + ENTRY + holds(SECRET_2))
+                        return real(root, *args, **kw)
+                    sb.git = git
+                    try:
+                        with in_env(env):
+                            got = handoff_commit(r.path, [NOTES], message(r), entries, lambda some: False) if way == "handoff" else commit_session_files(r.path, "m")
+                    except NotRun as e:
+                        got = {"status": "stands", "error": str(e)} if way == "session" else str(e)
+                    finally:
+                        sb.git = real
+                    ours = r.git("rev-list", "--first-parent", at + "..HEAD").split("\n")
+                    check(got["status"] == "stands" and got["error"].startswith("commit %s holds %s as saved while git committed" % (ours[-1][:7], NOTES)) and why in got["error"]
+                          and len(ours) == (2 if how == "on-top" else 1) and SECRET_2 not in got["error"], "sf_stands_%s: %s (%r, %r)" % (how, way, got, ours))
+                    sb.LOOKED.clear()
+
+            r, env = begun("stands-end", {NOTES: OLD})
+            r.write(NOTES, OLD + ENTRY)
+            bin_ = os.path.join(tmp, "sf-bin")
+            os.makedirs(bin_)
+            hook(os.path.join(bin_, "git"), "for a; do\n  [ \"$a\" = commit ] && cat >> '%s' <<'E'\n%sE\ndone\nexec '%s' \"$@\"\n" % (os.path.join(r.path, NOTES), holds(SECRET_2), shutil.which("git")))
+            hook(os.path.join(r.path, ".git", "hooks", "post-commit"), "rm -f \"$0\"\n'%s' commit -q --allow-empty -m theirs\n" % shutil.which("git"))
+            got = finish(r, dict(env, PATH=bin_ + os.pathsep + os.environ["PATH"]))
+            check("could not be taken back (another commit stands on it): nothing was pushed" in "".join(got["print"]) and held(r, NOTES, "refs/remotes/origin/main") == OLD and SECRET_2.encode() not in got["_raw"],
+                  "sf_stands_end: the run's end names it, and pushes nothing (%r)" % got)
+
+            r, env = begun("stands-late", {NOTES: OLD})
+            r.write(NOTES, OLD + ENTRY + holds())
+            r.git("config", "workflows.sessionBranch", "true")
+            r.git("branch", "session/ab")
+            p = subprocess.run([sys.executable, "-c", "import importlib.util, sys\ns = importlib.util.spec_from_file_location('sg', sys.argv[1])\nm = importlib.util.module_from_spec(s)\nsys.modules['sg'] = m\n"
+                                "s.loader.exec_module(m)\ndef dies(a):\n    m.commit_session_files(a.specs, 'm')\n    raise m.NotRun('git ended')\nm.dispatch = dies\nsys.argv = ['x', '--specs', sys.argv[2], 'snapshot']\nsys.exit(m.main())",
+                                me, r.path], env=dict(os.environ, **env), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            check(p.returncode == 2 and p.stderr.decode().split("\n") == ["specs-git: not run (git ended)", out(NOTES), ""], "sf_failed_later: what was taken out is said also where the call then fails (%r)" % p.stderr)
+
+        def no_text():
+            """A picture, an archive or a UTF-16 file goes as it is, and a line says so; a file in another encoding is looked through."""
+            r, env = begun("no-text")
+            files = {"shots/a.png": b"\x89PNG\r\n\x1a\n\0\0" + holds().encode() * 2, "shots/b.bin": bytes(range(1, 256)) + holds().encode(), "shots/c.md": holds().encode("utf-16")}
+            for rel, data in dict(files, **{"feedback/d.md": "Gr\u00fc\u00dfe\n".encode("latin-1") + holds().encode()}).items():
+                r.write(F + "/dev-workflows/" + rel, "")
+                with open(os.path.join(r.path, F, "dev-workflows", rel), "wb") as fh:
+                    fh.write(data)
+            sb.LOOKED.clear()
             with in_env(env):
-                handoff_commit(r.path, [NOTES], message(r), entries)
-            check(held(r, NOTES) == OLD + "- a\n" and r.git("show", ":" + NOTES) + "\n" == OLD + "- a\n" + holds(SECRET_2),
-                  "sf_exact_given: what somebody stages after the look is theirs to commit, and stays staged (%r)" % held(r, NOTES))
+                got = commit_session_files(r.path, "m")
+            check(all(bytes_at(r, F + "/dev-workflows/" + rel) == data for rel, data in files.items()) and len(got["paths"]) == 4
+                  and bytes_at(r, F + "/dev-workflows/feedback/d.md") == "Gr\u00fc\u00dfe\n".encode("latin-1") + holds(MARK).encode()
+                  and looked_lines()[1:] == ["Not looked through for passwords: %s." % "; ".join("%s/dev-workflows/%s (it is no text)" % (F, rel) for rel in sorted(files))], "sf_no_text: (%r)" % got)
 
         def message(r):
             at = os.path.join(tmp, "sf-message")
             with open(at, "w", encoding="utf-8") as fh:
                 fh.write("ACME-1 m\n")
             return at
-
-        def refused_commit():
-            r, env = begun("refused", {NOTES: OLD})
-            r.write(NOTES, OLD + "- a\n")
-            r.git("add", NOTES)
-            lock, mark = (os.path.join(r.path, ".git", x) for x in ("index.lock", "MERGE_HEAD"))
-            at = r.git("rev-parse", "HEAD")
-            for path, body, says in ((lock, "", "Unable to create"), (mark, at + "\n", "stands unfinished (.git/MERGE_HEAD)")):
-                with open(path, "w", encoding="utf-8") as fh:
-                    fh.write(body)
-                with in_env(env):
-                    got = handoff_commit(r.path, [NOTES], message(r))
-                check(got["status"] == "failed" and says in got["error"] and r.git("rev-parse", "HEAD") == at and os.path.exists(path),
-                      "sf_refused: no commit is made over a lock of somebody's or a merge that began meanwhile (%r)" % got)
-                os.remove(path)
-            hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), "kill -TERM $(ps -o ppid= -p $PPID)\nsleep 1\n")
-            p = subprocess.run([sys.executable, me, "--specs", r.path, "handoff-commit", "--path=" + NOTES, "--message-file=" + message(r)], env=env,
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            check(p.returncode == -signal.SIGTERM and not os.path.exists(lock), "sf_ended: a signal that ends the call leaves no lock of its own (%r, %r)" % (p.returncode, p.stderr))
 
         def as_a_filter_makes_it():
             """A file a filter driver covers is looked at as the commit holds it."""
@@ -32681,6 +32862,7 @@ exit 3
                     ("adds", "cat; echo '%s'" % holds().strip(), "- a\n", False, ["Not committed, since what looks like a secret could not be taken out of %s: a password or a key (a filter driver applies "
                      "to it). Take it out yourself, or commit the file yourself where it is none." % NOTES]),
                     ("crypt", "tr 'a-zA-Z' 'n-za-mN-ZA-M' | tr '=\"' '..'", holds(), True, []),
+                    ("bytes", "cat >/dev/null; printf 'x\\000y'", holds(), True, ["Not looked through for passwords: %s (a filter driver applies to it)." % NOTES]),
                     ("lfs", "cat >/dev/null; printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:%s\\nsize 12\\n'" % ("ab" * 32), holds(), True,
                      ["Not looked through for passwords: %s (git-lfs keeps what it holds)." % NOTES])):
                 for way in ("end", "land"):
@@ -32734,8 +32916,8 @@ exit 3
                 sb._NET[:] = real
 
         for name, fn in (("sf_end", at_the_end), ("sf_start", at_the_start), ("sf_answers", automatic_answers), ("sf_land", landed), ("sf_session", on_the_session_branch), ("sf_given", given_version), ("sf_by_hand", by_hand), ("sf_key", a_key), ("sf_key_entry", an_entry_ends_a_key), ("sf_twice", twice_in_a_call), ("sf_away", back_a_moment_later),
-                         ("sf_parts", parted_from_its_name), ("sf_bytes", line_ends_and_json), ("sf_json_whole", json_stays_json), ("sf_ours", left_out_by_the_run), ("sf_moved", renamed_folder), ("sf_meanwhile", saved_meanwhile),
-                         ("sf_held", held_back_alone), ("sf_stored", what_was_looked_at), ("sf_exact", what_was_staged), ("sf_refused", refused_commit),
+                         ("sf_parts", parted_from_its_name), ("sf_bytes", line_ends_and_json), ("sf_json_whole", json_stays_json), ("sf_patch", a_patch), ("sf_ours", left_out_by_the_run), ("sf_moved", renamed_folder), ("sf_meanwhile", saved_meanwhile),
+                         ("sf_held", held_back_alone), ("sf_stored", what_was_looked_at), ("sf_read", what_git_read), ("sf_read_doc", what_git_read_of_a_document), ("sf_stands", what_stands), ("sf_no_text", no_text),
                          ("sf_driver", as_a_filter_makes_it), ("sf_filter", filtered_linked_or_broken)):
             case(name, fn)
 
@@ -41750,8 +41932,7 @@ exit 3
                     call = (lambda: handoff_commit(r.path, [COST], message)) if how == "handoff" else (lambda: commit_session_files(r.path, "m"))
                     step, when, before, times = act or (None, None, False, 0)
                     try:
-                        on = (globals(), "_commit_of", lambda: step(r)) if when is AFTER and not before else (sb, "git", lambda: step(r), when, before, times)
-                        with between(*on) if act else contextlib.nullcontext():
+                        with between(sb, "git", lambda: step(r), when, before, times) if act else contextlib.nullcontext():
                             got, said = asked(call)
                     except AssertionError as e:  # not tried again
                         got, said = None, str(e)
