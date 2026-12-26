@@ -144,7 +144,7 @@ start that is not its run's first, or a start's replay of HEAD's branch, reaches
 Two looks for passwords and tokens go with a commit here. handoff act has secret-scan.py read what the documents' commit adds,
 before it moves anything and right before it commits, and returns a find as a question (ask, kind secret; phase-handoff §2.4),
 whose answer its calls carry as --secret and --answers. What a commit of session files adds is a run's own words: what looks
-like a password is taken out of it by published_text.py without a question, by session-branch.py's look_through, wherever such
+like a password is taken out of it by published_text.py without a question, by session-branch.py's Look, wherever such
 a commit is made, and the print of the call that made it ends with a line that says so (looked_lines; specs-repo-git §2.1 step
 3, §6); look-through is that look alone, for a run that commits by hand.
 
@@ -261,6 +261,7 @@ its record's save.
 
 import argparse
 import calendar
+import contextlib
 import datetime
 import importlib.util
 import json
@@ -587,7 +588,7 @@ def handoff_stage(root, declared, hidden=None, only_look=False):
     if not declared:
         raise NotRun("usage: handoff-stage needs at least one --path or --paths-from entry")
     refuse_links(root, declared)
-    held = next((shown for shown, full in sb.git_paths(root, *sb.IN_PROGRESS) if os.path.lexists(full)), None)
+    held = _unfinished(root)
     if held:  # the commit would take the user's merge in, or end their revert; an unmerged file alone is in no way of it
         raise NotRun("a merge, a revert, a cherry-pick or a rebase is not finished in the specs repository, as %s shows, so "
                      "nothing was staged there: finish it or abort it first" % _flow()[1].shown_path(held))
@@ -674,11 +675,98 @@ class _Look:
         return net.not_said(what, why) if why else net.said(what, found)
 
 
-def handoff_commit(root, declared, message_file):
-    """phase-handoff §2.4's commit, by pathspec, never the index: the paths §2.3 staged (step 3, and step 4's add -f)
-    that git still lists as staged -- each declared path equal, whole, to a path the index lists as staged, so a declared directory matches
-    nothing under it and a path outside the repository reaches no command, save one the working tree holds as a folder
-    (_folder), whose staged removal the files under it carry -- committed by :(literal) pathspec with the
+def _unfinished(root):
+    """The mark of a merge, a revert, a cherry-pick or a rebase that stands unfinished in the checkout (sb.IN_PROGRESS); None."""
+    return next((shown for shown, full in sb.git_paths(root, *sb.IN_PROGRESS) if os.path.lexists(full)), None)
+
+
+def staged_entries(root, paths):
+    """{path: (mode, object id), or None for one removed} as the index holds it, for each of <paths> whose entry is not HEAD's:
+    what a commit of them carries. A path is one whole, so a directory matches nothing under it, and one the working tree holds
+    as a folder (_folder) is none: its staged removal the files under it carry."""
+    before = sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW))
+    return {p: before[p][1] for p in paths if p in before and not _folder(root, p)}
+
+
+@contextlib.contextmanager
+def index_of(root, entries):
+    """The index of a commit, for a `with`: HEAD's tree with <entries> (staged_entries') in it and nothing else, in a file of its
+    own; made of a copy of the one here, which knows the files that have not changed. What is looked through there is what
+    _commit_of commits."""
+    index = sb.git_paths(root, "index")[0][1]
+    with tempfile.TemporaryDirectory(prefix="specs-git-") as td:
+        scratch = os.path.join(td, "index")
+        if os.path.exists(index):
+            shutil.copy2(index, scratch)
+        alone = {"env": {"GIT_INDEX_FILE": scratch}, "settings": sb._WHOLE_INDEX}
+        sb.git(root, "read-tree", *(["--reset", "-i", "HEAD"] if sb.rev(root, "HEAD") else ["--empty"]), **alone)
+        _put_entries(root, entries, **alone)
+        yield scratch
+
+
+def _put_entries(root, entries, **how):
+    """<entries>, {path: (mode, object id), or None for one that goes}, written into the index, those that go first."""
+    lines = ["%s %s\t%s" % (*(e or ("0", sb.ZERO)), p) for p, e in sorted(entries.items(), key=lambda x: x[1] is not None)]
+    sb.git(root, "update-index", "--add", "--replace", "-z", "--index-info", **how,
+           data="".join(x + "\0" for x in lines).encode("utf-8", "surrogateescape"))
+
+
+@contextlib.contextmanager
+def _index_held(root):
+    """The lock of the index here, held for a `with` as `git commit -- <paths>` holds it: meanwhile nobody commits, merges or
+    switches in this checkout, and a hook's git works in the commit's own index. OSError where it is not to be had. A signal
+    that ends Python takes it away too."""
+    lock = sb.git_paths(root, "index.lock")[0][1]
+    mine = []
+
+    def leave():
+        if mine:
+            os.unlink(mine.pop())
+    with sb.at_signal(leave):
+        os.close(os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666))
+        mine.append(lock)
+        try:
+            yield
+        finally:
+            leave()
+
+
+def _commit_of(root, entries, *words, data=None):
+    """`git commit <words>` of HEAD's tree with <entries> (staged_entries') in it, and of nothing else, neither what somebody else
+    has staged nor what a file holds by now: git's CompletedProcess, the refusal in its stderr where git or a hook refuses, a
+    merge, a revert, a cherry-pick or a rebase stands unfinished, or the index's lock is not to be had.
+    git's own commit by pathspec reads the files anew, so that what somebody saved after they were looked through would go into
+    it. This one is made in an index of its own (index_of), under the lock of the index here, as git makes that one, so the hooks
+    find what they find there; and what a post-commit hook stages, which that index gets, is staged here."""
+    def refused(why):
+        return subprocess.CompletedProcess(["git", "commit"], 128, b"", why.encode("utf-8", "surrogateescape"))
+    late = {}
+    try:
+        with _index_held(root):
+            unfinished = _unfinished(root)
+            if unfinished:
+                return refused("fatal: cannot commit these files alone while a merge, a revert, a cherry-pick or a rebase stands unfinished (%s)" % unfinished)
+            with index_of(root, entries) as index:
+                alone = {"env": {"GIT_INDEX_FILE": index}, "settings": sb._WHOLE_INDEX}
+                r = sb.git(root, "commit", "-q", *words, check=False, data=data, **alone)
+                if r.returncode == 0:
+                    late = {p: new for p, (_, new) in sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW, **alone)).items()}
+    except NotRun as e:
+        if _signal_of(e) is not None:
+            raise
+        return refused("fatal: %s" % e)
+    except OSError as e:
+        return refused("fatal: Unable to create '%s': %s." % (sb.git_paths(root, "index.lock")[0][1], e.strerror))
+    if late:
+        with contextlib.suppress(NotRun):
+            _put_entries(root, late)
+    return r
+
+
+def handoff_commit(root, declared, message_file, entries=None):
+    """phase-handoff §2.4's commit, of the declared paths alone, never of the index: those §2.3 staged (step 3, and step 4's
+    add -f) that git still lists as staged (staged_entries), as <entries> where the caller has had them looked through, committed
+    as they are staged, whatever has been saved since (_commit_of), with the
     message read from <message_file> (-F), what looks like a password taken out of it first (_Look), the file left as it is,
     then the index restore specs-repo-git §4 step 4 gives (_after_commit).
     status: committed, nothing, or failed with git's or the hook's first line; left_out, on a commit, the person's line for
@@ -688,9 +776,8 @@ def handoff_commit(root, declared, message_file):
     if not os.path.isfile(message_file):
         raise NotRun("usage: --message-file names no file: %s" % message_file)
     out = {"status": "nothing", "sha": None, "paths": [], "hook_paths": [], "error": None, "left_out": []}
-    before = sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW))
-    listed = [p for p in declared if p in before and not _folder(root, p)]
-    if not listed:
+    entries = staged_entries(root, declared) if entries is None else entries
+    if not entries:
         return out
     try:
         with open(message_file, "rb") as fh:
@@ -699,53 +786,45 @@ def handoff_commit(root, declared, message_file):
         raise NotRun("the commit message's file cannot be read: %s" % type(e).__name__)
     message, found, why = _Look.through(given)
     asis = message == given  # git reads the run's file then, as ever
-    r = sb.git(root, "commit", "-q", "-F", message_file if asis else "-", "--", *_literal(listed), check=False,
-               data=None if asis else message.encode("utf-8", "surrogateescape"))
+    before = _staged_before(root, entries)
+    r = _commit_of(root, entries, "-F", message_file if asis else "-", data=None if asis else message.encode("utf-8", "surrogateescape"))
     if r.returncode != 0:
         return dict(out, status="failed", error=_first_line(r))
     line = _Look.line("message", found, why)
-    return dict(out, status="committed", left_out=[line] if line else [], **_after_commit(root, listed, before))
+    return dict(out, status="committed", left_out=[line] if line else [], **_after_commit(root, list(entries), before))
+
+
+def _staged_before(root, entries):
+    """sb.both_sides of what is staged as a commit of <entries> is about to be made, its own paths as that one has them."""
+    before = sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW))
+    return {**before, **{p: (before.get(p, (None,))[0], e) for p, e in entries.items()}}
 
 
 def _after_commit(root, listed, before):
-    """What git has just committed of <listed>, its pathspecs: {sha, paths, those of them a hook put there}; and the index
-    brought into step with it (_into_step). <before> is sb.both_sides of what was staged ahead of it.
-    git makes such a commit in an index of its own, which is the one a hook changes, and holds the real index's lock until
-    it is done; the real one then has, of each of <listed>, what the working copy held as git began, and of every other path
-    what it had. So an entry that is not the new HEAD's is the commit's own leftover only where a hook, or a filter that never
-    makes the same version twice, made the commit carry something else than was handed to it, and where the entry is still
-    what was handed over. Any other is somebody's, staged since, by a post-commit hook say, and stays; so does what somebody
-    had staged before at a path that <listed> does not name. One of <listed> that the commit lacks is a leftover too where a
-    hook put a file in the place of its folder: the index cannot hold both.
-    Two cases are not told by that. A file written on after it was staged and before git took it, in a commit that a hook
-    changed there too, leaves an entry nobody has seen. It is taken for the leftover, unless the file holds that very
-    version now, as after a git add; so what somebody stages of that file in these few calls is undone where the file is
-    not as they staged it. And for a file as new as the index git runs its filter again, for the real index too: where that
-    one never makes the same version twice, the entry reads as somebody's and stays."""
+    """What _commit_of has just committed of <listed>, its paths: {sha, paths, those of them a hook put there}; and the index
+    brought into step with it (_into_step). <before> is _staged_before's.
+    Such a commit is made in an index of its own, which is the one a hook changes; the real one has what it had. So an entry that
+    is not the new HEAD's is the commit's own leftover only where a hook made the commit carry something else than was handed to
+    it, and where the entry is still what was handed over. Any other is somebody's, staged since, by a post-commit hook say, and
+    stays; so does what somebody had staged before at a path that <listed> does not name. One of <listed> that the commit lacks
+    is a leftover too where a hook put a file in the place of its folder: the index cannot hold both."""
     sha = sb.text(sb.git(root, "rev-parse", "HEAD"))
     made = sb.both_sides(sb.git(root, "diff-tree", "--no-commit-id", "-r", "--root", *sb.RAW, sha))
     now, named, left = sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW)), set(listed), {}
 
-    def added_since(p, held):
-        """Whether <p> stands as its entry has it, as after a git add; not where no folder leads to it any more."""
-        try:
-            return _copy_is(root, p, held and held[1])
-        except NotRun:  # a file or a link on the way
-            return False
-
-    def note(p, was, new):
+    def note(p, was):
         """<p>'s entry into <left>, where it is the commit's leftover."""
         handed, held = before[p][1] if p in before else was, now[p][1]
-        if held == handed or p in named and new != handed and not added_since(p, held):
+        if held == handed:
             left[p] = held
-    for p, (was, new) in made.items():
+    for p, (was, _new) in made.items():
         if p not in now or p in before and p not in named:
             continue
-        note(p, was, new)
+        note(p, was)
     added = [p for p in left if left[p] is None]
     for p in listed:
         if p in now and p not in made and any(p.startswith(a + "/") for a in added):
-            note(p, None, None)
+            note(p, None)
     _into_step(root, left)
     return {"sha": sha, "paths": list(made), "hook_paths": [p for p in made if p not in named]}
 
@@ -1923,8 +2002,8 @@ LOOKED_SHOWN = 8  # the files a line of looked_lines names; three where it says 
 
 
 def looked_lines():
-    """specs-repo-git §6's lines on what the looks through the session files of this call came to (session-branch.py's
-    look_through), one line for all files of a kind, and forgets it: looked.out for what was taken out of them, looked.held for
+    """specs-repo-git §6's lines on what the looks through the session files of this call came to (session-branch.py's Look),
+    one line for all files of a kind, and forgets it: looked.out for what was taken out of them, looked.held for
     a file it was found in and could not be taken out of, which is then in no commit, looked.not for those not looked through,
     a count of them past three. The words for what was found are published_text.py's. No line holds a value. A look that failed
     does not keep a call from its end, and neither does a line on one that cannot be made."""
@@ -2081,8 +2160,8 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
     """specs-repo-git §2.1 steps 1-3 and §4 step 4: stage the ARTIFACT paths status() lists, less <exclude> (the held
     files §3.4's flush and §4 step 2 leave out: _held_unchanged), with update-index --add --remove --replace, which
     takes a path whose removal is already staged as nothing to do, where add -A refused it, and stages a folder become
-    a file and a file become a folder, then commit, by pathspec,
-    those git still lists as staged, and bring the index back in step with the new HEAD where a pre-commit hook
+    a file and a file become a folder, then commit
+    those git still lists as staged, as they are staged, and nothing else (_commit_of), and bring the index back in step with the new HEAD where a pre-commit hook
     changed what the commit carries, leaving a change somebody else staged, before it or since, as they staged it
     (_after_commit). locked where
     index.lock exists, tested before staging; failed where git or a hook refuses (error: the first line of git's error
@@ -2090,8 +2169,8 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
     in-progress, naming the marker or unmerged path as error, where a rebase, merge, cherry-pick or revert, or an
     unresolved conflict, stands (_g1_in_progress), tested before staging, so nothing is staged or committed in it.
     NotRun, nothing staged, where one is git-lfs's pointer with an entry after it (sb.refuse_pointer).
-    Each of them has what looks like a password taken out of the lines the commit adds, just before (sb.look_through); one it
-    was found in and could not be taken out of is left out.
+    Each of them has what looks like a password taken out of the lines the commit adds, just before, and what is staged of it is
+    what a look has passed (sb.Look); one it was found in and could not be taken out of is left out, its entry HEAD's again.
     <on_write> is called just before that look, the call's first write; <on_staged>, just before `git commit`, with
     {path: the blob the index holds for it, or None for a staged removal} over the paths the commit is about to name."""
     out = {"status": "nothing", "sha": None, "paths": [], "hook_paths": [], "error": None}
@@ -2111,28 +2190,34 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
                 sb.refuse_pointer(p, fh.read())
     if on_write:
         on_write()
-    back = sb.look_through(root, paths, [sb.rev(root, "HEAD")])
-    paths = [p for p in paths if p not in back]
-    if not paths:
-        return out
-    r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *paths, check=False)  # literal paths
-    if r.returncode != 0:
+    look, held = sb.Look(root, paths, [sb.rev(root, "HEAD")]), {}
+    back = look.through()
+    refused = []
+
+    def store(some):
+        r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *some, check=False)  # literal paths
+        if r.returncode != 0:
+            refused.append(r)
+            return {}
+        now = _index_entries(root, some)
+        held.update(now)
+        return {p: e and e[1] for p, e in now.items()}
+    stored = look.stored([p for p in paths if p not in back], store)
+    if refused:
+        r = refused[0]
         return dict(out, status="locked") if os.path.lexists(lock) else dict(out, status="failed", error=_first_line(r, error=True))
-    listed = [p for p in sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames", "--",
-                                            *_literal(paths))) if not _folder(root, p)]
-    if not listed:
+    _into_step(root, {p: e for p, e in held.items() if p not in stored})
+    changed = staged_entries(root, list(stored))
+    entries = {p: held[p] for p in stored if p in changed}
+    if not entries:
         return out
-    before = sb.both_sides(sb.git(root, "diff", "--cached", *sb.RAW))
+    before = _staged_before(root, entries)
     if on_staged:
-        index = {}
-        for entry in sb.nul_list(sb.git(root, "ls-files", "-s", "-z", "--", *_literal(listed))):
-            meta, _, path = entry.partition("\t")
-            index[path] = meta.split()[1]
-        on_staged({p: index.get(p) for p in listed})
-    r = sb.git(root, "commit", "-q", "-m", message, "--", *_literal(listed), check=False)
+        on_staged({p: e and e[1] for p, e in entries.items()})
+    r = _commit_of(root, entries, "-m", message)
     if r.returncode != 0:
         return dict(out, status="failed", error=_first_line(r))
-    return dict(out, status="committed", **_after_commit(root, listed, before))
+    return dict(out, status="committed", **_after_commit(root, list(entries), before))
 
 
 def push_check(root, branch, default, session_branch=None, measure=None, default_ref=None):
@@ -6342,7 +6427,8 @@ def _own_commits(root, snap, message):
     started, it is the branch's (S1), left out of the change -- neither landed, lifted nor committed here -- and stays
     in the working tree for a later commit on the branch; an appended file's entries added since the start go with the
     change. Each path of the change has what looks like a password taken out of the lines it adds to HEAD's version and to
-    <snap>'s, just before it is stored (sb.look_through); one it could not be taken out of is left out, and looked_lines names it. A <snap> path at False, of any class, whose version at the start no read could tell, is in neither c1 nor
+    <snap>'s, just before, and what is stored of it is what a look has passed (sb.Look); one it could not be taken out of is
+    left out, and looked_lines names it. A <snap> path at False, of any class, whose version at the start no read could tell, is in neither c1 nor
     c2 and is kept while status lists it. A file that is not there, or changes as it is stored, is looked for again once all
     others are taken, AWAY seconds in all, since an editor's own save can have it gone for a moment, and landed as removed it
     would stay so: at the next run's start it counts as the branch's. Not so one that was gone at the start. NotRun where one
@@ -6360,15 +6446,16 @@ def _own_commits(root, snap, message):
     own, kept = [], []
 
     def now(p):
-        """<p>'s entry by its working copy, stored; None where the file is gone, or changed as it was stored."""
+        """<p>'s entry by its working copy, stored; None where the file is gone, or changed as it was stored; False where what was
+        found in it could not be taken out."""
         full = os.path.join(root, p)
         if not os.path.isfile(full) or os.path.islink(full):
             return "0 %s\t%s" % (sb.ZERO, p) if os.path.lexists(full) or snap.get(p, "") is None else None
         try:
-            mode, stored = "100755" if os.stat(full).st_mode & 0o100 else "100644", sb.store_blob(root, p)
+            mode, stored = "100755" if os.stat(full).st_mode & 0o100 else "100644", look.stored([p], lambda _: {p: sb.store_blob(root, p)})
         except (sb.KeptOn, FileNotFoundError):
             return None
-        return stored and "%s %s\t%s" % (mode, stored, p)
+        return p in stored and stored[p] and "%s %s\t%s" % (mode, stored[p], p)
     listed = status(root)["artifact"]
     sb.refuse_undefined(root, [p for p in listed if snap.get(p) is not False and os.path.isfile(os.path.join(root, p))])
     for p in listed:
@@ -6380,23 +6467,21 @@ def _own_commits(root, snap, message):
                 kept.append(p)
             continue
         own.append(p)
-    back = sb.look_through(root, own, [head], snap)
-    own = [p for p in own if p not in back]
-    entries, until = {p: now(p) for p in own}, None
+    look = sb.Look(root, own, [head], snap)
+    back = look.through()
+    entries, until = {p: now(p) for p in own if p not in back}, None
     while None in entries.values():
         until = until or time.monotonic() + AWAY
         late = time.monotonic() >= until
         for p in [p for p in entries if entries[p] is None]:
-            if p in sb.look_through(root, [p], [head], snap):  # it was not there as the others were looked through
-                del entries[p]
-                continue
             entries[p] = now(p)
             if late and entries[p] is None:
                 if os.path.lexists(os.path.join(root, p)):
                     raise NotRun("%s: something else writes it each time it is stored" % p)
                 entries[p] = "0 %s\t%s" % (sb.ZERO, p)
         time.sleep(.01)
-    t2 = sb.tree_with(root, t1, list(entries.values())) if entries else t1
+    lines = [e for e in entries.values() if e]
+    t2 = sb.tree_with(root, t1, lines) if lines else t1
     if t2 == t1:
         return c1, None, sorted(kept)
     return c1, sb.commit_tree(root, t2, [c1], message if message.endswith("\n") else message + "\n"), sorted(kept)
@@ -7371,7 +7456,7 @@ def _handoff_host():
                                  carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
                                  reserved=adr.reserved, in_class=_in_class, survivors=adr.survivors, lost=adr.lost,
                                  key_re=KEY_RE, carrier_fields=carrier_fields, record_opened=_record_opened, handoff_diff=handoff_diff,
-                                 handoff_stage=handoff_stage, handoff_commit=handoff_commit, refuse_links=refuse_links,
+                                 handoff_stage=handoff_stage, handoff_commit=handoff_commit, staged_entries=staged_entries, index_of=index_of, refuse_links=refuse_links,
                                  forge=lambda: _Forge(_load_module("forge")), look=_Look, scan=lambda: _load_module("secret-scan"),
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 
@@ -8084,7 +8169,8 @@ def dispatch(a):
     if a.cmd == "snapshot":
         return snapshot(a.specs)
     if a.cmd == "look-through":  # §2.1 step 3's look, for a run that commits by hand
-        return {"held": sb.look_through(a.specs, status(a.specs)["artifact"], [sb.rev(a.specs, "HEAD")]), "looked": looked_lines()}
+        look = sb.Look(a.specs, status(a.specs)["artifact"], [sb.rev(a.specs, "HEAD")])
+        return {"held": look.through(alone=True), "looked": looked_lines()}
     if a.cmd == "handoff-stage":
         return handoff_stage(a.specs, _declared(a.path, a.paths_from, root=a.specs))
     if a.cmd == "handoff-commit":

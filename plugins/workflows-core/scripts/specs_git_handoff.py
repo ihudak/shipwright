@@ -3741,17 +3741,20 @@ class _Scan:
             return ["--secret=look"] * self.open + ["--answers=" + self.folder]
         return ["--secret=look"] if self.open else ["--secret=commit", "--answers=" + self.digest] if self.digest and self.said == "commit" else []
 
-    def look(self, root, paths, index=None):
-        """The finds in what a commit of <paths> adds to HEAD, as the working tree holds them, that nobody has answered for, in the
-        order the handoff declares its paths, which is the same at both looks; <index> is the index git reads by, where it is
-        not the repository's own (index_ahead). [] where the scan did not run, which is no reason not to commit, save while
-        something stands open (above). A signal alone is raised."""
-        self.unread, self.why, seen = [], None, []
+    def look(self, root, paths, index=None, stored=None):
+        """The finds that nobody has answered for in what a commit of <paths> adds to HEAD, in the order the handoff declares its
+        paths, which is the same at both looks. The working tree is read, by the index that <index>, a context manager, gives, the
+        first look's index_ahead, or by the one here; right before the commit, with <stored>, staged_entries' map, what index_of
+        holds of it, which is the commit's own index, so that what is committed is what was looked at. [] where the scan did not run, which is no
+        reason not to commit, save while something stands open (above). A signal alone is raised."""
+        self.unread, self.why, seen, hits = [], None, [], None
         before = os.environ.get("GIT_INDEX_FILE")
         try:
-            _env("GIT_INDEX_FILE", index or before)
-            with contextlib.redirect_stderr(io.StringIO()):
-                hits = self._looked(self.host.scan(), root, paths, seen) if paths else []
+            with index or contextlib.nullcontext() as at:
+                _env("GIT_INDEX_FILE", at or before)
+                with contextlib.redirect_stderr(io.StringIO()):
+                    hits = self._looked(self.host.scan(), root, paths, seen, stored) if paths else []
+                _env("GIT_INDEX_FILE", before)
             blind = [d for d in self.unread if self.open and (self.named is None or d["path"] in self.named) and not _read_unfiltered(self.host, d)]
             if blind:  # what the question named cannot be said to be gone
                 self.why = _hr_printable(self.host.lines, self.host.redact_text("%s: %s" % (blind[0]["path"], blind[0]["reason"])))
@@ -3764,20 +3767,33 @@ class _Scan:
             # its own words are shown only where they are git's or the system's, never what a rule read
             said = _ha_first(self.host.redact_text(str(e))) if isinstance(e, (self.host.not_run, RuntimeError, OSError)) else ""
             self.why = _hr_printable(self.host.lines, said or type(e).__name__)
-            self.open = self.open or bool(seen)  # found by a look that then failed, so nobody can be asked about it
-            return []
+            self.open = self.open or bool(seen) and hits is None  # found by a look that then failed, so nobody can be asked about it
+            return hits or []
         finally:
             _env("GIT_INDEX_FILE", before)
 
-    def _looked(self, scan, root, paths, seen):
+    def _looked(self, scan, root, paths, seen, stored):
         """look()'s finds; <seen> takes each find as soon as there is one."""
+        def look(key):
+            found = scan.scan(root, paths if stored is None else [], key)
+            seen.extend(found["hits"])
+            if stored is None:
+                return found
+            for h in found["hits"]:
+                h["key"] = self._as_copied(scan, root, h, stored)
+            # What a filter driver keeps elsewhere, as git-lfs does, goes out beside the commit: the copy it was made from is read too.
+            apart = self.host.sb.filtered_paths(root, [p for p, e in stored.items() if e])
+            if apart:
+                more, known = scan.scan(root, apart, key), {h["key"] for h in found["hits"]}
+                found["hits"] += [h for h in more["hits"] if h["key"] not in known]
+                found["doubt"] += [d for d in more["doubt"] if not _read_unfiltered(self.host, d)]
+            return found
         key = scan.run_key(self.folder) if self.folder and scan.answers_folder(self.folder) else None
         self.folder = self.folder if key else None  # one that is gone: the question comes again
-        found = scan.scan(root, paths, key)
-        seen += found["hits"]
+        found = look(key)
         if found["hits"] and not key and not self.digest:
             key = self._made(scan)
-            found = scan.scan(root, paths, key) if key else found
+            found = look(key) if key else found
         place = {posixpath.normpath(p): i for i, p in enumerate(self.declared)}
         found["hits"].sort(key=lambda h: (place.get(h["path"], len(place)), h["line"] or 0, h["rule"]))
         self.answered, hits = [], found["hits"]
@@ -3798,6 +3814,20 @@ class _Scan:
             else:
                 self.digest, self.said = text, None
         return hits
+
+    def _as_copied(self, scan, root, hit, stored):
+        """<hit>'s key. A file of secrets, whose whole content an answer is bound to, has one key by its copy and another by its
+        blob: the copy's, by which the first look asked, where the blob is what the copy holds."""
+        entry = stored.get(hit["path"])
+        if hit["rule"] != "key-file" or not entry:
+            return hit["key"]
+        try:
+            with open(os.path.join(root, hit["path"]), "rb") as fh:
+                held = fh.read()
+        except OSError:
+            return hit["key"]
+        same = self.host.sb.blob_id(held, len(entry[1])) == entry[1]
+        return scan.digest(hit["path"], "key-file", b"file ", held).hexdigest() if same else hit["key"]
 
     def _made(self, scan):
         """The folder made, its key; None where answers cannot be kept in one."""
@@ -3871,9 +3901,8 @@ def _ha_first_look(ctx):
     takes, hits = [], []
     try:
         takes = ctx.host.handoff_stage(ctx.root, ctx.declared, _ha_hidden(ctx), only_look=True)["staged"]
-        with ctx.sb.index_ahead(ctx.root, takes) as index:
-            hits = ctx.scan.look(ctx.root, takes, index)
-    except (ctx.host.not_run, OSError) as e:  # before the look, or, with its finds at hand, as its index was taken away
+        hits = ctx.scan.look(ctx.root, takes, ctx.sb.index_ahead(ctx.root, takes))
+    except (ctx.host.not_run, OSError) as e:
         if ctx.host.signal_of(e) is not None:
             raise
         ctx.scan.why = _ha_error(ctx.host, ctx.lines, e)
@@ -4587,7 +4616,12 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
                    clauses_for("push-failed", name), paths, sha=sha, committed=committed)
 
     commit = None
-    hits = ctx.scan.look(root, st["staged"])
+    try:
+        with _as_called(ctx):
+            entries = host.staged_entries(root, ctx.declared) if st["staged"] else {}
+    except (host.not_run, OSError) as e:
+        return gate("hand.stage.not-run", "<the first line of its stderr>", _ha_first(host.redact_text(str(e))) or type(e).__name__)
+    hits = ctx.scan.look(root, list(entries), host.index_of(root, entries), entries)
     if ctx.scan.open:  # as before the move
         return _ha_stopped(ctx, done, st["staged"], hits, staged=bool(st["staged"]))
     if hits:
@@ -4598,7 +4632,7 @@ def _ha_finish(ctx, done, created, refused, hidden=()):
     if st["staged"]:
         with _as_called(ctx):
             try:
-                commit = host.handoff_commit(root, ctx.declared, ctx.given.get("message_file") or "")
+                commit = host.handoff_commit(root, ctx.declared, ctx.given.get("message_file") or "", entries)
             except (host.not_run, OSError) as e:
                 commit = {"status": "failed", "error": _ha_first(host.redact_text(str(e))) or type(e).__name__}
         if commit["status"] == "failed":

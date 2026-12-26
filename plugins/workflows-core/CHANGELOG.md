@@ -17,8 +17,13 @@ A section headed `— Unreleased` has not been published yet; where more than on
   - A line that a document already held is no find, also in a renamed document. Samples such as `<token>` or `changeme` pass.
   - The question reaches you also where `/workflows-core:answer-recommended` is on. Where nobody can answer, the documents stay uncommitted.
 - **What looks like a password or a token is taken out of the files a run writes about itself**, as they are committed: feedback, follow-ups, cost entries, the implementation record, the resume pointer, the lists of automatic answers and the security register. `[left out: looks like a password]` stands in its place in the file, and a line that starts `Left out of` names the file. Only the lines the commit adds are looked at. If it was no secret, write it back and commit the file yourself.
+  - What is committed is what was looked at, whatever is saved in between: a file saved meanwhile is looked through again, and one in which a find could not be taken out stays out of the commit, with a line that says so.
   - It holds for each way these files are committed: at a run's end and start, on the default branch, on your session branch, and in `/workflows-core:after-merge`.
-- **What neither finds**: a password made of plain words; in a document, also one that stands without quotes behind its name; and what a commit hook of the repository writes into the commit. A file that git-lfs or another filter covers is committed, and a line says that it was not looked through. [A question about what a commit adds](docs/reference/environment.md#a-question-about-what-a-commit-adds) has the whole of it.
+- **What neither finds**: a password made of plain words; in a document, also one that stands without quotes behind its name; and what a commit hook of the repository writes into the commit. A session file of which git-lfs commits a pointer alone is committed, and a line says that it was not looked through. [A question about what a commit adds](docs/reference/environment.md#a-question-about-what-a-commit-adds) has the whole of it.
+
+### Changed
+
+- **A commit of a run's documents or session files carries what was staged, and nothing that a file came to hold since.** It used to read the files once more as git made it. Hooks run as before. What you stage while a commit runs now stays staged in every case; one used to be undone, where a hook had changed that very file.
 
 ## [1.185.0] — 2026-12-26
 

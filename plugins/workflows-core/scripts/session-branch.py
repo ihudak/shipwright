@@ -520,17 +520,39 @@ def _ran(told, said, root):
 _LOG, _swept = "session-branch-log-", []  # how a log's folder's name starts; whether this process has looked for old ones
 
 
+_undo = []  # what at_signal runs, the last first
+
+
+@contextlib.contextmanager
+def at_signal(undo):
+    """<undo>() run where SIGTERM or SIGHUP ends Python inside the `with`, which else ends it with nothing removed."""
+    def end(signum, _frame):
+        while _undo:
+            with contextlib.suppress(OSError):
+                _undo.pop()()
+        signal.signal(signum, signal.SIG_DFL)
+        os.kill(os.getpid(), signum)
+    mine = []
+    _undo.append(undo)
+    try:
+        for s in (signal.SIGTERM, signal.SIGHUP):
+            with contextlib.suppress(ValueError):  # not the main thread
+                if signal.getsignal(s) is signal.SIG_DFL:
+                    signal.signal(s, end)
+                    mine.append(s)
+        yield
+    finally:
+        _undo.remove(undo)
+        for s in mine:
+            signal.signal(s, signal.SIG_DFL)
+
+
 @contextlib.contextmanager
 def _log_folder():
     """A new folder for git's log, which only this user can read; None where none can be made. It is gone when the block ends, by
     SIGTERM or SIGHUP too, which else end Python with nothing removed. A SIGKILL leaves it, until the first such call of a later
     process: that removes each folder of this user's with such a name whose process, its number in the name, is gone."""
-    def end(signum, _frame):
-        shutil.rmtree(folder, ignore_errors=True)
-        signal.signal(signum, signal.SIG_DFL)
-        os.kill(os.getpid(), signum)
-
-    folder, mine = None, []
+    folder = None
     with contextlib.suppress(OSError):
         for left in () if _swept else os.scandir(tempfile.gettempdir()):
             pid = re.fullmatch(_LOG + r"([1-9]\d{0,8})-\w+", left.name)
@@ -544,17 +566,14 @@ def _log_folder():
         _swept.append(True)
     with contextlib.suppress(OSError):
         folder = os.path.abspath(tempfile.mkdtemp(prefix="%s%d-" % (_LOG, os.getpid())))
-    try:
-        for s in (signal.SIGTERM, signal.SIGHUP) if folder else ():
-            with contextlib.suppress(ValueError):  # not the main thread
-                if signal.getsignal(s) is signal.SIG_DFL:
-                    signal.signal(s, end)
-                    mine.append(s)
-        yield folder
-    finally:
-        shutil.rmtree(folder, ignore_errors=True) if folder else None
-        for s in mine:
-            signal.signal(s, signal.SIG_DFL)
+    if not folder:
+        yield None
+        return
+    with at_signal(lambda: shutil.rmtree(folder, ignore_errors=True)):
+        try:
+            yield folder
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def _watched(run, env, root):
@@ -810,7 +829,13 @@ def _reads_only(args):
 def _may_change(args, env):
     """Whether the call `git <args>`, run under <env>, may change what the configuration says: a plain one (_command)
     that is not of _reads_only's forms. A call on a scratch index writes that index alone."""
-    return args[0] in PLAIN and not (env and "GIT_INDEX_FILE" in env) and not _reads_only(args)
+    return args[0] in PLAIN and not _on_scratch(args, env) and not _reads_only(args)
+
+
+def _on_scratch(args, env):
+    """Whether the call `git <args>` works on a scratch index, which <env> names, and on nothing else, so that it is an inert read
+    whatever it does there. A commit made from one is the repository's own: its hooks run, and its signature is made."""
+    return bool(env) and "GIT_INDEX_FILE" in env and args[:1] != ("commit",)
 
 
 def _inert(root):
@@ -829,13 +854,13 @@ def _inert(root):
 
 def _command(root, args, env, settings):
     """(argv, env) for `git -C <root> <settings> <args>`, core.quotePath off: an inert read for a subcommand of READS,
-    and for any on a scratch index (<env> sets GIT_INDEX_FILE); plain for one of PLAIN; NotRun for any other, and for
-    an option in the subcommand's place. <env> is added to the process's environment, or to the read's; None is the
+    and for any on a scratch index (_on_scratch); plain
+    for one of PLAIN; NotRun for any other, and for an option in the subcommand's place. <env> is added to the process's environment, or to the read's; None is the
     process's own. Where the inert read cannot be made, NotRun whatever the caller's `check` says, since a caller that
     reads an exit code would take it for an answer. Where <root> is no directory the call is plain: git fails there
     before it reads any configuration."""
     sub = args[0] if args else ""
-    scratch = bool(env) and "GIT_INDEX_FILE" in env
+    scratch = _on_scratch(args, env)
     if sub.startswith("-") or not (scratch or sub in PLAIN or sub in READS and (sub != "reflog" or args[1:2] == ("show",))):
         raise NotRun("git %s: no call of this family, so it is not run" % " ".join(args[:2]))
     settings = ("-c", "core.quotePath=false", *settings)
@@ -856,7 +881,7 @@ def _called(root, args, env, full, run):
     without_commands reads: git's log where the call may run a program (_watched); () for a plain call that only reads
     (_reads_only), whose words are git's own; None for an inert read, which runs none of the programs the configuration named
     when it was built, though it can run one named since."""
-    inert = args[0] in READS or env is not None and "GIT_INDEX_FILE" in env
+    inert = args[0] in READS or _on_scratch(args, env)
     if not inert and (args[0] == "ls-remote" or not _reads_only(args)):
         return _watched(run, full, root)
     r = run(full)
@@ -2762,8 +2787,8 @@ def rewrite_copy(root, path, make):
     return _rewritten(path, read, lambda had: None if had is None else make(had), write)
 
 
-LOOK_SECONDS = 60  # for all the files of one call to look_through; published_text.py gives one text 20 of its own at most
-LOOKED = {}  # what the looks of this call came to (look_through), path by path, for the lines that say it (specs-git.py's looked_lines)
+LOOK_SECONDS = 60  # for all the files of one Look; published_text.py gives one text 20 of its own at most
+LOOKED = {}  # what the looks of this call came to (Look), path by path, for the lines that say it (specs-git.py's looked_lines)
 _NET = []
 
 
@@ -2778,7 +2803,7 @@ def _published_text():
 
 
 def _as_held(line):
-    """A line as look_through compares one: neither its indent nor its line end nor a comma behind it makes it a new one."""
+    """A line as a Look compares one: neither its indent nor its line end nor a comma behind it makes it a new one."""
     return line.strip().rstrip(",")
 
 
@@ -2916,66 +2941,80 @@ def _take_out_of_json(net, text, held, found):
     return "\n".join(lines), mine or found
 
 
-def look_through(root, paths, commits, had=None):
-    """specs-repo-git §2.1 step 3's look, right before session files are stored for a commit, whichever way they are committed:
-    of <paths>, those the commit takes, each file has what looks like a password or a token taken out of the lines the commit
-    adds, in its place in the working tree, by rewrite_copy, so that what somebody saves meanwhile is not lost and the file's
-    mode stays. It asks nothing. A line stays that <commits>, the versions the commit builds on, or <had>, {path: a blob the
-    file was made from}, hold at that path, and in a file none of them has, one that a file held which the commit removes, as
-    where a folder was renamed (_as_held says what makes two lines one).
-    What it came to goes into LOOKED, for the lines that say it, by path: out, {kind: how many} of what was taken out; held, the
-    same of what is known to stand in the file and could not be taken out; and why it could not, or why the file was not looked
-    through, one that a filter driver applies to among them, whose own form of it no read here gives.
+class Look:
+    """specs-repo-git §2.1 step 3's look over the session files one commit takes, <paths>, whichever way it is made. It asks
+    nothing. A line stays that <commits>, the versions the commit builds on, or <had>, {path: a blob the file was made from}, hold
+    at that path, and in a file none of them has, one that a file held which the commit removes, as where a folder was renamed
+    (_as_held says what makes two lines one).
+    **What is committed is what was looked at**: through() takes what looks like a password or a token out of the working tree, in
+    its place, and stored() gives a caller the blob it commits only once a look has passed that very blob, whatever somebody has
+    saved between the two.
     **What was found stays found until a look through the whole file has been made**: in the version somebody has saved over
     since, in an earlier look of this call, and where a step behind the find fails. A file in which something is held is no part
-    of the commit: its path is returned, for the caller to leave out. One that could not be looked through, and in which nothing
-    was ever found, is committed as it stands, since a look that fails is no reason not to commit. It raises for a signal alone."""
-    files = [p for p in paths if os.path.isfile(os.path.join(root, p)) and not linked(root, p)]
-    if not files:
-        return []
-    try:
-        net = _published_text()
-        filtered, commits = set(filtered_paths(root, files)), [c for c in dict.fromkeys(commits) if c]
-        at = [blobs(root, c, paths) for c in commits]
-    except _Signalled:
-        raise
-    except Exception:  # its own words can quote what was read
-        LOOKED.update((p, dict(LOOKED.get(p, {}), why="the look did not run")) for p in files)
-        return [p for p in files if "held" in LOOKED[p]]
-    until, kept, moved = time.monotonic() + LOOK_SECONDS, [], []
+    of the commit. One that could not be looked through, and in which nothing was ever found, is committed as it stands, since a
+    look that fails is no reason not to commit.
+    What the looks came to goes into LOOKED, for the lines that say it, by path: out, {kind: how many} of what was taken out;
+    held, the same of what is known to stand in the file and could not be taken out; and why it could not, or why the file was
+    not looked through."""
 
-    def held(*ps):
-        """The lines the versions hold of <ps>, as _as_held gives them; a blob of <had> that git holds no more has none."""
-        shas = {by[p] for by in at for p in ps if by.get(p)}
-        shas = [(sha, True) for sha in shas] + [(sha, False) for sha in {(had or {}).get(p) for p in ps} - shas if sha]
-        return {_as_held(x) for sha, must in shas for x in
-                git(root, "cat-file", "blob", sha, check=must).stdout.decode("utf-8", "surrogateescape").split("\n")}
-
-    def look(p):
-        """(what was taken out of <p>, None), or (what is known to stand there, why it was not taken out)."""
-        found, stage = {}, "the version it was made from could not be read"
+    def __init__(self, root, paths, commits, had=None):
+        self.root, self.paths, self.had, self.net, self.at = root, list(paths), had or {}, None, []
+        self.passed, self.moved, self.until, self.filtered = {}, None, time.monotonic() + LOOK_SECONDS, set()
         try:
-            stays = held(p)
-            if not stays:
-                moved[:] = moved or [held(*set(paths).difference(files))]
-                stays = moved[0]
+            commits = [c for c in dict.fromkeys(commits) if c]
+            self.filtered = set(filtered_paths(root, self.paths))
+            self.at = [blobs(root, c, self.paths) for c in commits] if self.paths else []
+            self.net = _published_text()
+        except _Signalled:
+            raise
+        except Exception:  # its own words can quote what was read
+            pass
+
+    def _files(self, paths):
+        return [p for p in paths if os.path.isfile(os.path.join(self.root, p)) and not linked(self.root, p)]
+
+    def _held(self, *ps):
+        """The lines the versions hold of <ps>, as _as_held gives them; a blob of <had> that git holds no more has none."""
+        shas = {by[p] for by in self.at for p in ps if by.get(p)}
+        shas = [(sha, True) for sha in shas] + [(sha, False) for sha in {self.had.get(p) for p in ps} - shas if sha]
+        return {_as_held(x) for sha, must in shas for x in
+                git(self.root, "cat-file", "blob", sha, check=must).stdout.decode("utf-8", "surrogateescape").split("\n")}
+
+    def _stays(self, p):
+        stays = self._held(p)
+        if not stays:
+            if self.moved is None:
+                self.moved = self._held(*set(self.paths).difference(self._files(self.paths)))
+            stays = self.moved
+        return stays
+
+    def _look(self, p, over):
+        """(what <over>(make) found with it in <p>, None), or (what is known to stand there, why it could not be taken out or
+        looked for). make(bytes) gives them without what looks like a secret."""
+        found, stage = {}, "the version it was made from could not be read"
+        if self.net is None:
+            return found, "the look did not run"
+        if time.monotonic() > self.until:
+            return found, "the look took longer than %d s" % LOOK_SECONDS
+        try:
+            stays = self._stays(p)
             stage = None
 
             def make(data):
                 was, as_json = data.decode("utf-8", "surrogateescape"), p.endswith((".json", ".jsonl"))
-                new, got = take_out_new(net, was, stays, as_json)
+                new, got = take_out_new(self.net, was, stays, as_json)
                 found.clear()  # here alone, once this version is looked through; whatever fails from here on, its finds are known
                 found.update(got)
                 if got and as_json and _less_json(p, was, new):
-                    new, more = _take_out_of_json(net, was, stays, got)
-                    if _less_json(p, was, new) or take_out_new(net, new, stays, True)[1]:
-                        raise net.CouldNotLook("without it the file would be no JSON any more")
+                    new, more = _take_out_of_json(self.net, was, stays, got)
+                    if _less_json(p, was, new) or take_out_new(self.net, new, stays, True)[1]:
+                        raise self.net.CouldNotLook("without it the file would be no JSON any more")
                     found.clear()
                     found.update(more)
                 return new.encode("utf-8", "surrogateescape") if got else data
-            rewrite_copy(root, p, make)
+            over(make)
             return found, None
-        except net.CouldNotLook as e:  # whose words name no part of the text
+        except self.net.CouldNotLook as e:  # whose words name no part of the text
             return found, str(e)
         except KeptOn:
             return found, "something else was writing it"
@@ -2983,21 +3022,74 @@ def look_through(root, paths, commits, had=None):
             raise
         except Exception as e:
             return found, stage or "it could not be %s: %s" % ("written" if found else "read", getattr(e, "strerror", None) or type(e).__name__)
-    for p in files:
-        if p in filtered:
-            found, why = {}, "a filter driver applies to it"
-        elif time.monotonic() > until:
-            found, why = {}, "the look took longer than %d s" % LOOK_SECONDS
-        else:
-            found, why = look(p)
+
+    def _note(self, p, out, found, why):
+        """<p>'s entry in LOOKED: <out> taken out of it, and <found> standing in it, which is held where there is a <why>; whether
+        something is held in it, and then that alone is said of it, since somebody can have saved over the marks."""
         before = LOOKED.pop(p, {})
-        now = {"out": _added(before.get("out", {}), {} if why else found), "held": (found or before.get("held")) if why else None, "why": why}
+        held = (found or before.get("held")) if why else None
+        now = {"out": {} if held else _added(before.get("out", {}), out), "held": held, "why": why}
         now = {k: v for k, v in now.items() if v}
         if now:
             LOOKED[p] = now
-        if "held" in now:
-            kept.append(p)
-    return kept
+        return "held" in now
+
+    def through(self, paths=None, alone=False):
+        """Each file of <paths>, the commit's where none are given, looked through and written over without what was found, by
+        rewrite_copy, so that what somebody saves meanwhile is not lost and the file's mode stays; those of them in which
+        something is held, for the caller to leave out. One a filter driver applies to waits for stored(), since no read here
+        gives its own form of it; <alone>, no such call follows, and it was not looked through. It raises for a signal alone."""
+        kept = []
+        for p in self._files(self.paths if paths is None else paths):
+            if p in self.filtered:
+                if alone:
+                    self._note(p, {}, {}, "a filter driver applies to it")
+                continue
+
+            def over(make):
+                data = rewrite_copy(self.root, p, make)
+                self.passed[p] = data
+            found, why = self._look(p, over)
+            if self._note(p, {} if why else found, found, why):
+                kept.append(p)
+        return kept
+
+    def _passes(self, p, sha):
+        """Whether the blob <sha>, stored for <p>, is what a look has passed: the bytes through() left, or, where they are others --
+        saved since, there only now, or made by git or a filter driver of what the working tree holds -- ones in which a look
+        finds nothing, or that none can look through and in which nothing is held."""
+        if self.passed.get(p) is not None and blob_id(self.passed[p], len(sha)) == sha:
+            return True
+        read = []
+
+        def over(make):
+            read.append(git(self.root, "cat-file", "blob", sha).stdout)
+            make(read[0])
+        found, why = self._look(p, over)
+        if found:
+            why = why or ("a filter driver applies to it" if p in self.filtered else "something else was writing it")
+        elif not why and p in self.filtered and _LFS_POINTER.match(read[0]):
+            why = "git-lfs keeps what it holds"
+        return not self._note(p, {}, found, why)
+
+    def stored(self, paths, store):
+        """{path: the blob of it that goes into the commit, None for a file that is gone}, for each of <paths> of which <store>(some
+        paths), which gives such a map of the working copies it stores, came to a blob that _passes. Where one does not, the file
+        is looked through and stored again, TRIES times in all. A path that is not among them is held, and no part of the commit."""
+        out, left = {}, list(paths)
+        for more in range(TRIES - 1, -1, -1):
+            got = store(left) if left else {}
+            out.update((p, sha) for p, sha in got.items() if sha is None or self._passes(p, sha))
+            left = [p for p in got if p not in out and p not in self.filtered]
+            if more:
+                back = self.through(left)
+                left = [p for p in left if p not in back]
+        return out
+
+
+def blob_id(data, size):
+    """The object id git gives a blob of <data>, in the format whose ids have <size> digits."""
+    return (hashlib.sha1 if size == 40 else hashlib.sha256)(b"blob %d\0" % len(data) + data).hexdigest()
 
 
 def settle_copy(root, path, tip, theirs):
@@ -3468,7 +3560,8 @@ def commit(root, branch, default_ref, message, include_ahead=False):
         if (_ours_to_take(root, tip, p, w, t, h, was.get(p), placed) if p in extra else
                 w != t and not not_in_place(w, h, p, placed.get(p))):
             judged[p] = w
-    back = look_through(root, list(judged), [tip, rev(root, "HEAD"), rev(root, default_ref)], placed)
+    look = Look(root, list(judged), [tip, rev(root, "HEAD"), rev(root, default_ref)], placed)
+    back = look.through()
     judged = {p: w for p, w in judged.items() if p not in back}
     paths = list(judged)
     added, dropped, unsettled, through = {}, [], list(busy), []
@@ -3517,7 +3610,10 @@ def commit(root, branch, default_ref, message, include_ahead=False):
                                     raise FileNotFoundError(p)
                                 unsettled.append(p)
                                 continue
-                    sha = worktree_blob(root, p, write=True)
+                    stored = look.stored([p], lambda _: {p: worktree_blob(root, p, write=True)})
+                    if p not in stored:  # held, and LOOKED says it
+                        continue
+                    sha = stored[p]
                     mode_bits = "100755" if os.stat(full).st_mode & stat.S_IXUSR else "100644"
                     if sha is None:
                         raise FileNotFoundError(p)

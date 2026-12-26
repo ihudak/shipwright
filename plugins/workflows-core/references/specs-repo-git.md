@@ -272,11 +272,14 @@ fragile to express and to review. Steps 1 and 2 are one call, `python3 "${CLAUDE
    `git -C "$SPECS_PATH" update-index --add --remove --replace -- '<path>' ['<path>'…]`,
    each file's new lines looked through for passwords just before (next paragraph).
 
-**What looks like a password or a token is taken out of the lines a commit of session files adds.** These files are a run's own words, and a commit that is pushed cannot be taken back, so nobody is asked: `scripts/published_text.py`'s mark, `[left out: looks like a password]` or its like, stands in its place in the file itself, and §6 has the line that says so. It is the net under `feedback-emission.md` §1.2, never its replacement, and it holds wherever these files are committed: by step 3 at a run's end and in §3.4's flush, by §4 step 1's landing and its here form, and by §8.2's `commit`, a `lift`'s among them (`session-branch.py`'s `look_through`, the one place that makes it).
+**What looks like a password or a token is taken out of the lines a commit of session files adds.** These files are a run's own words, and a commit that is pushed cannot be taken back, so nobody is asked: `scripts/published_text.py`'s mark, `[left out: looks like a password]` or its like, stands in its place in the file itself, and §6 has the line that says so. It is the net under `feedback-emission.md` §1.2, never its replacement, and it holds wherever these files are committed: by step 3 at a run's end and in §3.4's flush, by §4 step 1's landing and its here form, and by §8.2's `commit`, a `lift`'s among them (`session-branch.py`'s `Look`, the one place that makes it).
+
+- **What is committed is what was looked at.** The file is looked through in the working tree, and what is then stored of it, for whichever of those commits, is held against what the look has passed: where it is another version, one that somebody saved in between, say, that version is looked through, and with a find in it the file is looked through and stored again, three times in all.
 
 - **Only what the commit adds.** A line that the version the commit builds on holds, whatever its indent, stays as it is, even where it looks like a secret: it is published, and it can be a person's. So does one that was uncommitted when a landing's run began, which is not in its change, and one that a folder's new name brought along. A private key whose body is new goes whole.
 - **In place**, the file's mode kept, and what somebody saves into it meanwhile too. In `.json` and `.jsonl` a line break written as `\n` counts as one.
-- **Where the look cannot be made**, or a filter driver applies to the file, the file is committed as it stands, and a line says so; no look keeps a run's end from committing. One case is held back: a file in which something was found that could not be taken out, one that cannot be written, say. That file alone stays out of the commit.
+- **Where the look cannot be made**, the file is committed as it stands, and a line says so; no look keeps a run's end from committing. One case is held back: a file in which something was found that could not be taken out, one that cannot be written or that somebody saves again each time, say. That file alone stays out of the commit, and nothing of it is left staged.
+- **A file a filter driver applies to** is looked at as the commit will hold it, which nothing but the storing shows, so what is found there cannot be taken out, and holds the file back. One of which git-lfs commits a pointer alone is committed, and a line says that it was not looked through.
 - **By hand**, before this step's `update-index`: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "$SPECS_PATH" look-through` over what step 2 lists; it prints `{"held", "looked"}`: leave each path of `held` out of the staging, and print each entry of `looked` beside §6's line. Where it exits other than 0, stage as ever.
 
 `update-index` is used deliberately. It records each path as the working tree
@@ -1017,18 +1020,26 @@ before a docs repository is resolved, and `/docs-workflows:document` for a direc
    nothing where none is left. Never over the commit's whole list: a path the
    commit deleted is in neither `HEAD` nor the index, and one pathspec that
    matches nothing fails the whole `restore`, which then restores nothing.
-   **Where `specs-git.py` makes it, what somebody stages meanwhile stays.** The
-   two lists are read after the commit, so a `git add` made since would be on
-   both. The script takes an entry for the commit's leftover only where the
-   commit carries that path otherwise than the index held it as the commit
-   began, or where a hook put a file in the place of the folder that a path the
+   **Where `specs-git.py` makes it, the commit carries what step 2 staged, and
+   nothing that a file came to hold since.** A commit by pathspec reads the
+   files anew, so that what somebody saves after §2.1 step 3's look would go
+   into it unseen. The script commits in an index of its own, `HEAD`'s tree
+   with the entries of the listed paths, handed to git in `GIT_INDEX_FILE`,
+   and holds this checkout's `index.lock` meanwhile, as git does through a
+   commit by pathspec: the hooks find what they find there, and what a
+   `post-commit` hook stages is staged here. Where another git has that lock,
+   or a rebase, merge, cherry-pick or revert began meanwhile, it commits
+   nothing, and the reason stands in the row as git's would.
+
+   **What somebody stages meanwhile stays.** The two lists are read after the
+   commit, so a `git add` made since would be on both. The script takes an
+   entry for the commit's leftover only where it is still the one the commit
+   was handed and the commit carries another, as after a hook that changed the
+   file, or where a hook put a file in the place of the folder that a path the
    commit was handed lies in. It brings those entries over, as step 1's here
    form does its own, with one `read-tree -m -i`, which changes an entry only
    while the index still holds what the script read; one that has changed is
-   left as it is. One case it cannot tell: where a hook changed that very file,
-   and somebody, within the few calls after the commit, stages it and saves it
-   again, stages a part of it, or takes it out of the index, that staging is
-   undone, and the file itself stays. Where another git holds the
+   left as it is. Where another git holds the
    `index.lock`, the script waits for it, 3 seconds at most, and then leaves
    the entries as they are and prints nothing of it, since the commit stands:
    the next run that stages a session file brings its entry into step, and a
