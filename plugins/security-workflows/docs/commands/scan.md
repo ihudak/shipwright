@@ -51,6 +51,7 @@ flowchart TD
     mode -->|"--triage"| p5
     p2 --> p3["Phase 3 — Scan: one confirmation, then claude-security"]
     p3 --> p4["Phase 4 — Record: redaction check, copy the products to SPECS, register.py plan"]
+    p4 -->|"the products may still hold a credential: Stop to clean the files, then --import"| stop["Run ends — nothing recorded"]
     p4 --> p5["Phase 5 — Triage: one batch preview"]
     p5 --> p6["Phase 6 — Patches: Suggest patches for the findings marked fix, in the session's repository"]
     p6 --> p7["Phase 7 — Close: refresh the reservations, register.py commit, unit note, worktree removal, report, then maintenance, feedback, follow-ups, maintenance proposals, cost, resume and commit-artifacts"]

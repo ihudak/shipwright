@@ -25,6 +25,7 @@ flowchart TD
     s0["Step 0 — Classify & Route"] --> s1["Step 1 — Prepare"]
     s1 --> s15["Step 1.5 — Settle the tree and the base"]
     s15 --> s2["Step 2 — Research (parallel)"]
+    s2 -->|"Cancel at the branch names — fix none"| s4
     s2 --> d1{"Finalized per-CVE class?"}
     d1 -->|"SIMPLE · MODERATE"| s3a["Step 3 — Fix: vuln-fixer"]
     d1 -->|"SIGNIFICANT · HIGH-RISK"| s3b["Step 3 — Fix: vuln-fixer, Opus code-review → triage → review-fixer, before tests"]
@@ -61,6 +62,8 @@ One feature branch and commit **per fixed CVE, in the code repo itself** — the
 Each commit's added lines are first scanned for secrets, and a hit is put to you before it lands; a CVE whose commit does not land — a hook rejects it, git fails, or you stop it at the scan — ends the CVE loop there, its changes left uncommitted and every later CVE reported `SKIP` in the Step 4 table, which still prints: the next CVE would otherwise carry them onto its own branch. Branch and commit conventions follow the repo's own documented convention wherever it documents one, and the family's default naming otherwise. A Step 4 result table (CVE, library, version change, classification, result, PR, and a `Notes` column naming any suite the run did not verify, on either path — so a CVE is never reported fixed with a stack silently unchecked) and a `### Review triage` section, one line per review pass, counting every finding reviewed and naming each one dismissed or left unverified, with its reason, for CVEs that went through Opus review. An `workflows-core:impl-maintenance` Lessons Learned report, always tagged `Command run: /vuln`.
 
 No cost entry is ever written (see [Who runs it](#who-runs-it) above), and no resume pointer is written for `/vuln` — its durable state is already the branch and PR on disk, not a PRD-scoped artifact. The terminal `commit-artifacts` step still runs, committing only `$SPECS_PATH`'s bounded session-artifact paths — never the code repo this run just fixed. A run that stops, a *Cancel* included, ends with that terminal commit of the specs repository and its `Specs repo:` line too, with no summary table, session maintenance or feedback. A stop at the run's start where `python3` cannot run the specs-repository script makes no commit.
+
+What looks like a password or a token is taken out of the commit message and the pull request before they go out, `[left out: looks like a password]` in its place; [what that does not see](implement.md#what-is-taken-out-of-a-text-before-it-goes-out).
 
 ## Gates
 

@@ -20,11 +20,13 @@ All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_CO
 
 ## How it runs
 
-`/design` has 13 `## Phase` headings. The diagram below highlights the tiered model gate, its explicit override paths, and the strict repo-mount gate. They are not the run's only stopping conditions: the `require-on-main` specification gate and an `unmerged` ARD both stop it too, and both are described under `## What it needs`.
+`/design` has 13 `## Phase` headings. The diagram below highlights the question about a newer version that waits on a branch, the tiered model gate, its explicit override paths, and the strict repo-mount gate. They are not the run's only stopping conditions: the `require-on-main` specification gate and an `unmerged` ARD both stop it too, and both are described under `## What it needs`.
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Resolve input"] --> p1["Phase 1 — Configure"]
+    p0["Phase 0 — Resolve input"] --> w0{"Phase 0, before its gates: does a newer version of a document it builds on wait on a branch?"}
+    w0 -->|"No, or Go on without it"| p1["Phase 1 — Configure"]
+    w0 -->|"Stop — merge it first"| stopw["Stop this run — DESIGN_NEWER_VERSION_WAITS"]
     p1 --> p15["Phase 1.5 — Classify + tiered model gate"]
     p15 --> d1{"SIGNIFICANT/HIGH-RISK, session not on Opus, Fable or Mythos, and no enforced model?"}
     d1 -->|Yes| choice{"Pause for the operator's model decision"}
@@ -32,10 +34,13 @@ flowchart TD
     choice -->|"Explicit override; or accept Sonnet floor when Opus unavailable"| override["Record override or degradation"]
     override --> p2
     d1 -->|No| p2["Phase 2 — Read the spec / Phase 2.5 — Resolve applicable ARD (optional)"]
+    p2 -->|"Hand it off — only the handoff was left"| p7
     p2 --> p3["Phase 3 — Derive repos + STRICT gate"]
     p3 --> d2{"Every confirmed repo mounted?"}
-    d2 -->|No| stop2["Hard stop — remount or descope the repo"]
     d2 -->|Yes| p4["Phase 4 — Code scan"]
+    d2 -->|No| gap{"Remount it, name another path, or remove it from the design's scope?"}
+    gap -->|"found now, or removed while another repo is left"| p4
+    gap -->|"Cancel, or still not mounted"| stop2["Stop this run — resumable"]
     p4 --> p5["Phase 5 — Grill: challenge + design"]
     p5 --> p55["Phase 5.5 — Structural pre-lint"]
     p55 --> p6["Phase 6 — Review gate"]

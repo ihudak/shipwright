@@ -2247,7 +2247,8 @@ def _other_cases(lab):
 
     def a_look_that_runs_out_of_time():
         """A tree a slow disk gives folder by folder: the look ends at its limit, names what it found, the nearest folders
-        having come first, and says why there may be more. The limit is the caller's to set."""
+        having come first in whatever order the disk gives them, and says why there may be more. The limit is the caller's to
+        set."""
         lab.git(lab.tmp, "init", "-q", "slow")
         for i in range(30):
             lab.put("slow/a%02d/b/c/f.txt" % i, b"one\n")
@@ -2261,27 +2262,35 @@ def _other_cases(lab):
         at, late = lab.path("slow"), (b"not all looked at, since the look ran out of time: links git does not track. Each one that this"
                                       b" repository or a submodule of it tracks was.\n")
         none, all_ = lab.cli("-C", at, "links-out", "--within=0"), lab.cli("-C", at, "links-out", "--within=600")
-        clock, ticks = time.monotonic, iter(range(10**6))
-        time.monotonic = lambda: next(ticks) / 5  # each look at the clock is a fifth of a second
-        try:
-            part, whole = links_out(at, 14), links_out(at, 10**5)
-            default, both = links_out(at), links_out(at, 14, index=True)
-            # Time is up once the links are read: none of the folders they lead on to is opened any more.
-            opened, listing = [], os.scandir
-            os.scandir = lambda folder: opened.append(folder) or listing(folder)
+        # The clock goes on an eighth of a second each time it is asked, before a folder is opened and at each entry: up to 125
+        # times for the top and the 31 folders in it, near's among them, and 185 before the first folder that far can stand in. So
+        # each limit between those, the 20 seconds a look has of itself too, gives one answer, whatever comes first.
+        clock, listing, answers = time.monotonic, os.scandir, []
+        for turned in (False, True):
+            opened, ticks = [], iter(range(10**6))
+
+            @contextlib.contextmanager
+            def in_order(folder):
+                opened.append(folder)
+                with listing(folder) as entries:
+                    yield iter(sorted(entries, key=lambda entry: entry.name, reverse=turned))
+
+            time.monotonic, os.scandir = lambda: next(ticks) / 8, in_order
             try:
-                on = links_out(lab.path("slow/links"), 6.5)
+                looks = [links_out(at, 17), links_out(at), links_out(at, 10**5), links_out(at, 17, index=True)]
+                # Time is up once the links are read: none of the folders they lead on to is opened any more.
+                opened.clear()
+                looks.append((links_out(lab.path("slow/links"), 4)[1:], len(opened)))
             finally:
-                os.scandir = listing
-        finally:
-            time.monotonic = clock
+                time.monotonic, os.scandir = clock, listing
+            answers.append(looks)
+        why, tracked = "the look ran out of time", ["a29/near", "links/on00", "links/on29", "a00/b/c/far"]
+        want = [(["a29/near"], why, False), (["a29/near"], why, False), (["a29/near", "a00/b/c/far"], "", False), (tracked, why, True), ((why, False), 1)]
         bad = [lab.cli("-C", at, "links-out", option) for option in ("--within", "--within=", "--within=x", "--within=-1", "--within=1e3", "--in=3")]
         return _problem((none.returncode, none.stdout.decode().replace("leads out: ", ""), none.stderr) == (0, named + late.decode(), b"")
                         and all_.stdout.decode().replace("leads out: ", "") == named
-                        and part == (["a29/near"], "the look ran out of time", False) and whole == (["a29/near", "a00/b/c/far"], "", False)
-                        and default == part and both == (["a29/near", "links/on00", "links/on29", "a00/b/c/far"], part[1], True)
-                        and on[1] and len(opened) < 3
-                        and all(g.returncode == 125 and not g.stdout for g in bad), none, all_, part, whole, default, both, on, opened, bad)
+                        and answers == [want, want]
+                        and all(g.returncode == 125 and not g.stdout for g in bad), none, all_, answers, bad)
 
     def a_look_that_goes_on_by_the_index():
         """A caller that gives a limit has the whole repository looked at, what lies beside its folder under ../. Where the limit

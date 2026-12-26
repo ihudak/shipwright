@@ -73,7 +73,11 @@ own material names is theirs, and is never removed.
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Resolve inputs and gate the decided BRD"] --> p1["Phase 1 — Classify + model routing"]
+    p0["Phase 0 — Resolve inputs and gate the decided BRD"] --> w0{"Phase 0, before its gates: does a newer version of a document it builds on wait on a branch?"}
+    w0 -->|"no, or Go on without it"| q0{"Phase 0: points a reconciliation left for the team, still unanswered?"}
+    w0 -->|"Stop — merge it first"| stopw(["Run ends — BRD_PACKAGE_NEWER_VERSION_WAITS"])
+    q0 -->|"no, or Ship anyway"| p1["Phase 1 — Classify + model routing"]
+    q0 -->|"Stop — answer them first"| stopq(["Run ends — BRD_PACKAGE_FLAGGED_DEFECTS"])
     p1 --> p2["Phase 2 — Resolve prerequisites and their packages"]
     p2 --> p3["Phase 3 — The adversarial self-review"]
     p3 --> p4["Phase 4 — The disposition gate"]
@@ -81,6 +85,7 @@ flowchart TD
     p5 --> p6["Phase 6 — Render the customer prompt"]
     p6 --> p7["Phase 7 — Render the delivery note"]
     p7 --> p8["Phase 8 — Assemble the bundle"]
+    p8 -->|"one of its checks fails"| stopb(["Run ends — before the handoff"])
     p8 --> p9["Phase 9 — Handoff"]
     p9 --> p10["Phase 10 — Next steps"]
     p10 --> p11["Phase 11 — Session maintenance, feedback & cost"]

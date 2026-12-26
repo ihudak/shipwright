@@ -34,7 +34,9 @@ All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_CO
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Resolve input"] --> p1["Phase 1 — Configure"]
+    p0["Phase 0 — Resolve input"] --> w0{"Phase 0, before its gates: does a newer version of a document it builds on wait on a branch?"}
+    w0 -->|"no, or Go on without it"| p1["Phase 1 — Configure"]
+    w0 -->|"Stop — merge it first"| stopw(["Run ends — SPECIFY_NEWER_VERSION_WAITS"])
     p1 --> p15["Phase 1.5 — Classify"]
     p15 --> p2["Phase 2 — Read the resolved folder"]
     p2 --> scope{"Resolved scope?"}
@@ -47,6 +49,7 @@ flowchart TD
     noepics -->|"Split first — authored PRD exists"| split["Stop; run /product-workflows:epics, then re-run /specify"]
     noepics -->|"BRD slice, no authored PRD — author it first"| prerequisite["Stop; run /product-workflows:create-prd, then /epics once its handoff is merged"]
     noepics -->|Cancel| cancel["Stop this run"]
+    p25 -->|"Hand it off — only the handoff was left"| p7
     p25 --> p3["Phase 3 — Derive repos + soft gate"]
     p3 --> p4["Phase 4 — Light code scan"]
     p4 --> p5["Phase 5 — Author via grill"]

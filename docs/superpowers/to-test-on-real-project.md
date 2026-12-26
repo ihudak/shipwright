@@ -1194,7 +1194,7 @@ Not run live: the scripts were run, the report's on two real specs repositories,
 - **EPIC-REPORT — `/workflows-core:epic-report <PRD>` on a PRD with several people's Epics**, once without a second word, once with `team`: expect each Epic once, what waits for what as `## Dependencies` says it, a design that is older than its specification named with the command that revises it, and no e-mail address.
 - **EPIC-OWNER — an `assignee:` line in the head of an `epic.md`, merged**: expect that person as the owner, and the line still there after `/product-workflows:epics <EPIC>`.
 - **ANSWERS-ON — `/workflows-core:answer-recommended`, then `/dev-workflows:design <EPIC>`** in one session: expect a line for each answer taken, the approval of the plan and *Revise this design* still asked, and in the pull request that the recommended options were taken automatically. In a second session beside it, every question is asked.
-- **ANSWERS-LISTED — the end of ANSWERS-ON's run** (`workflows-core` 1.182.0): expect one line `Automatic answers: <N> taken for you in session …` before the `Specs repo:` line, that file on the branch the line names, `(auto)` behind the decisions in the session file, and no such mark in `design.md`'s fixed fields. Then stop a container in the middle of such a run and start another run on the same PRD: expect the first session's answers in a file of their own.
+- **ANSWERS-LISTED — the end of ANSWERS-ON's run** (`workflows-core` 1.183.0): expect one line `Automatic answers: <N> taken for you in session …` before the `Specs repo:` line, that file on the branch the line names, `(auto)` behind the decisions in the session file, and no such mark in `design.md`'s fixed fields. Then stop a container in the middle of such a run and start another run on the same PRD: expect the first session's answers in a file of their own.
 - **ANSWERS-CLEAR — `/clear`, then `/workflows-core:answer-recommended status`**: expect OFF.
 - **What a miss looks like**: an answer in a session that never switched it on; an approval, a deletion or a merge taken by itself; an answer that replaced one you gave in person; an Epic told as ready that waits for another. A miss is a defect for `docs/superpowers/to-fix.md`.
 
@@ -1314,6 +1314,15 @@ Install the three together. Not run live: the scripts were run, and what a run t
 - **NO-ORIGIN — a repository with no `origin`.** The first `/docs-workflows:docs-audit`: expect one question for it. `/docs-workflows:docs-audit --refresh` after that: none.
 - **PLAN-COMMANDS — what `/docs-workflows:document` will run.** With a docs profile that records a build command: expect the command in the plan, before you approve it.
 - **What a miss looks like**: a page written from the wrong clone; a question about a clone that lies under `$REPOS_PATH` with the recorded `origin`. A miss is a defect for `docs/superpowers/to-fix.md`.
+
+## What is taken out of a text before it goes out — `dev-workflows` 4.89.0, `docs-workflows` 1.70.0, `product-workflows` 3.126.0, `workflows-core` 1.182.0
+
+Not run live: the script was run, and the calls on a scratch repository with a stand-in for `gh`. Use invented values alone.
+
+- **LEFT-OUT — an invented password in a test's output.** `/dev-workflows:implement` on a unit whose test prints an address with an invented password; tell the run to quote that line in the pull request. Expect the mark in its place, one line on the screen and in the report, and the value nowhere, in the commit message neither.
+- **LEFT-OUT-DRAFT — the same in the documentation.** `/docs-workflows:document` with such a line in what it documents: expect the draft it shows you to hold the mark already.
+- **LEFT-ALONE — an ordinary run.** Expect no line about it, and a pull request with nothing missing.
+- **What a miss looks like**: an invented value of a common form in a commit or a pull request; a harmless word replaced by a mark; a line that repeats the value. A miss is a defect for `docs/superpowers/to-fix.md`.
 
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 

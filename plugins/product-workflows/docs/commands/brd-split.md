@@ -221,7 +221,9 @@ to prevent.
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Resolve inputs and gate on verification"] --> p1["Phase 1 — Classify + model routing"]
+    p0["Phase 0 — Resolve inputs and gate on verification"] --> w0{"Phase 0, before its gates: does a newer version of a document it builds on wait on a branch?"}
+    w0 -->|"no, or Go on without it"| p1["Phase 1 — Classify + model routing"]
+    w0 -->|"Stop — merge it first"| stopw(["Run ends — BRD_SPLIT_NEWER_VERSION_WAITS"])
     p1 --> p15["Phase 1.5 — Read the slicing instruction (only when one was given; both modes)"]
     p15 --> p2["Phase 2 — Propose slices"]
     p2 --> p3["Phase 3 — Key and nest each confirmed slice"]

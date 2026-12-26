@@ -166,7 +166,9 @@ All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_CO
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Resolve inputs and gate on main"] --> p1["Phase 1 — Resolve repositories"]
+    p0["Phase 0 — Resolve inputs and gate on main"] --> w0{"Phase 0, before its gates: does a newer version of a document it builds on wait on a branch?"}
+    w0 -->|"no, or Go on without it"| p1["Phase 1 — Resolve repositories"]
+    w0 -->|"Stop — merge it first"| stopw(["Run ends — PRD_GROUND_NEWER_VERSION_WAITS"])
     p1 --> p2["Phase 2 — Classify + model routing"]
     p2 --> p3["Phase 3 — Baseline integrity gate"]
     p3 --> p4["Phase 4 — Prerequisites"]

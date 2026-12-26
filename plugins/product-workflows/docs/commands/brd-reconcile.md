@@ -139,7 +139,9 @@ record that a sentence of prose was read into it by an agent.
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Resolve inputs and gate the sent package"] --> p1["Phase 1 — Classify + model routing"]
+    p0["Phase 0 — Resolve inputs and gate the sent package"] --> w0{"Phase 0, before its gates: does a newer version of a document it builds on wait on a branch?"}
+    w0 -->|"no, or Go on without it"| p1["Phase 1 — Classify + model routing"]
+    w0 -->|"Stop — merge it first"| stopw(["Run ends — BRD_RECONCILE_NEWER_VERSION_WAITS"])
     p1 --> p2["Phase 2 — Canonicalise the returned review, and commit it before anything reads it"]
     p2 --> p3["Phase 3 — Ingest the review"]
     p3 --> p4["Phase 4 — Confirm every candidate"]
@@ -155,6 +157,7 @@ flowchart TD
     p13 --> p14["Phase 14 — Next steps"]
     p14 --> p15["Phase 15 — Session maintenance, feedback & cost"]
     p14 -.->|"nothing left to re-enter for + no unallocated row and one covered-here + no prd.md"| prd["/create-prd (PM)"]
+    p14 -.->|"nothing left to re-enter for + no unallocated row and one covered-here + prd.md landed"| updateprd["/update-prd (PM)"]
     p14 -.->|"nothing left to re-enter for + no unallocated row and one covered-here + any prd.md landed"| ard["/create-ard (PA, optional)"]
     p14 -.->|"nothing left to re-enter for + no unallocated row and one covered-here + any prd.md landed"| spec["/specify (PE)"]
     p14 -.->|"something to re-enter for — a customer's no still unsettled, a reopened decision, a held question, a disputed finding, an unswept dependent, a contract answer no package has carried, or a round left open on delivery-team work"| reentry["/brd-interview, /brd-package, /prd-ground --rebaseline, or /brd-reconcile on the same review, on this same &lt;BRD-KEY&gt; (PM)"]

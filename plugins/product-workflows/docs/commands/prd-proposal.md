@@ -34,6 +34,7 @@ Past these refusals, and before the PRD gate, the run checks the branch the spec
 ```mermaid
 flowchart TD
     p0["Phase 0 — Resolve the address, preflight, and gate the PRD"] --> p1["Phase 1 — Classify + model routing"]
+    p0 -.->|"Stop — the proposal is current"| p12
     p1 --> p2["Phase 2 — The proposal profile"]
     p2 --> p3["Phase 3 — Grade the readiness tier"]
     p3 --> p4["Phase 4 — Derive the work packages"]

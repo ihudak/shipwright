@@ -249,11 +249,25 @@ The run looks at the branches your clone holds, and on GitHub asks `gh` whether 
 
 Before the push, the question names each of these. **You mark the pull request ready yourself**, by *Ready for review* on GitHub or *Mark as ready* on GitLab, once each is settled: an accepted finding, once whoever reviews the pull request agrees; anything else, once it is mended. No run does it for you. A smaller finding, a `TODO` left on a page, or a check that could not run leaves an ordinary pull request, whose text names it.
 
-**The pull request's text says which build or check failed, its exit, and the file and line.** What the tool printed stays in the report on your screen, since it can hold an address with a password in it, or a path of your machine.
+**The pull request's text says which build or check failed, its exit, and the file and line.** What the tool printed stays in the report on your screen, since it can hold an address with a password in it, or a path of your machine. What still looks like a password or a token in the commit message or in this text is [taken out before it goes out](#what-is-taken-out-of-a-text-before-it-goes-out).
 
 On another host, or where the repository has no drafts, you open the pull request from the printed text, whose first line says the same.
 
 [`/docs-write`](docs-write.md), [`/docs-verify`](docs-verify.md), [`/docs-init`](docs-init.md) and [`/docs-brand`](docs-brand.md) do the same where you accept a blocking finding over the reviewer, `/docs-write` and `/docs-verify` also where one of the linter's is left, and `/docs-init` where one of its checks still fails. Where one of these runs continues on a branch whose pull request is open already, that one becomes a draft too, also where somebody had marked it ready, and on GitHub a comment in your name says why. The question says so first, and *Skip* leaves it as it is. On another host you do that by hand.
+
+### What is taken out of a text before it goes out
+
+What looks like a password or a token is taken out of the commit message, the pull request's title and text, and a comment the run posts right before they go out. `[left out: looks like a password]` stands in its place, and a line tells you what kind of thing went, and what to do if it was none. The run asks nothing.
+
+**It is a net with holes, not a check to rely on.** It knows a secret by its shape alone: of 494 invented passwords and tokens it took out 66 in 100, and in less common places fewer than half. Of 419 harmless lines it changed fewer than 3 in 100. Read a pull request before you share it. Where the look cannot run, the text goes out as it is, and a line says so. It does not see:
+
+- a password made of plain words, or of small letters alone;
+- a short one in the middle of a sentence;
+- one with nothing beside it that says what it is: a user and a password written `admin / <password>`, an argument such as `login('jane', '<password>')`, a value in a table under a heading, or what a mail server or a database prints of a login;
+- one whose name stands lines above it, or is in another language than English and German;
+- one handed to a program by a short option it does not know, such as `-w <password>`;
+- one in the name of a file or a folder, which goes out with the commit whatever the text says;
+- a draft that one of the other documentation commands only prints for you to paste. `/document` looks its draft through before it shows it.
 
 ## Example
 

@@ -36,7 +36,10 @@ All three run flags apply to this command:
 
 ```mermaid
 flowchart TD
-    p0["Phase 0 — Resolve inputs"] --> p1["Phase 1 — Configure"]
+    p0["Phase 0 — Resolve inputs"] --> w0{"Phase 0, before its gates: does a newer version of a document it builds on wait on a branch?"}
+    w0 -->|"no, or Go on without it"| p1["Phase 1 — Configure"]
+    w0 -->|"Stop — merge it first"| stopw(["Run ends — CREATE_PRD_NEWER_VERSION_WAITS"])
+    p1 -->|"a finished PRD is there: Stop, for /update-prd"| stopu(["Run ends — the PRD stays as it is"])
     p1 --> p15["Phase 1.5 — Classify + model routing"]
     p15 --> p2["Phase 2 — Read the seed"]
     p2 --> p25["Phase 2.5 — Grounding: documentation (optional)"]

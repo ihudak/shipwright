@@ -58,12 +58,14 @@ All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_CO
 ```mermaid
 flowchart TD
     p0["Phase 0 — Resolve inputs"] --> p1["Phase 1 — Confirm"]
+    p1 -->|"a linked file or a picture this run cannot read, or a path of the machine: Stop, and convert first"| stop(["Run ends — nothing written"])
     p1 --> p15["Phase 1.5 — Classify + model routing"]
     p15 --> p2["Phase 2 — Copy the source"]
     p2 --> p25["Phase 2.5 — Read the figures"]
     p25 --> p3["Phase 3 — Extract the inventory"]
     p3 --> p35["Phase 3.5 — Documentation grounding (optional)"]
     p35 --> p4["Phase 4 — Confirm defects"]
+    p4 -->|"Stop here and continue later"| later(["Run ends — typed again, it goes on at the next question"])
     p4 --> p5["Phase 5 — Write the coverage ledger"]
     p5 --> p6["Phase 6 — Migrate existing work (--sort-existing, optional)"]
     p6 --> p7["Phase 7 — Handoff"]
