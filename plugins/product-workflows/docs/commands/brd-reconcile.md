@@ -197,7 +197,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   for the one to reconcile — `/brd-reconcile <SLICE-KEY> --contract` on a `--contract` run — or, where it has none, `/brd-split <BRD-KEY> "<how to cut it>"` to carve one first; where the root already carries
   reconciliation artifacts, the stop names those files and leaves them in place, unread.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level
-  `resolve-address` bounds (three below `specifications/`) — stops with `BRD_RECONCILE_NOT_FOUND` — where the folder is elsewhere in this clone (in your checkout's last commit, on another branch, or on the default branch at origin), or the clone could not be read to tell, saying which and what to do, and otherwise naming both ways a folder comes to
+  `resolve-address` bounds (three below `specifications/`) — stops with `BRD_RECONCILE_NOT_FOUND` — where the folder is elsewhere in this clone (in your checkout's last commit, on another branch, or on the default branch at origin), or a folder of your checkout may be it and no key finds it (`workflows-core` 1.179.0 or newer), or the clone could not be read to tell, saying which and what to do, and otherwise naming both ways a folder comes to
   exist rather than asserting one.
 - **A specs checkout not behind for the BRD.** Once the slice resolves and the specs-repo preflight
   has run, the run checks the branch the specs checkout stands on, before the package gate below.

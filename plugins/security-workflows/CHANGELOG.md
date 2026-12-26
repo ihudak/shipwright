@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.15.12] — 2026-12-26
+
+### Changed
+
+- A command that a message asks you to run stands on a line of its own beneath the message.
+- `scripts/git-read.py`, the same as `workflows-core`'s.
+
 ## [0.15.11] — 2026-12-25
 
 ### Fixed

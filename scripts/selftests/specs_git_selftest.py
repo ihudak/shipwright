@@ -41170,15 +41170,17 @@ exit 3
                   "specs-git selftest: FAIL (nested)",
                   "  s_nested: a nested run was asked for every group, or for group selftest"],
               "s_nested_refused: a nested run of group selftest fails rather than recursing (%r)" % got)
+        # another self-test at work beside this one writes and renames bytecode there while the copy is made
+        no_bytecode = shutil.ignore_patterns("__pycache__")
         lone = os.path.join(tmp, "s-lone", "plugins", "workflows-core")
         os.makedirs(lone)
-        shutil.copytree(HERE, os.path.join(lone, "scripts"))
+        shutil.copytree(HERE, os.path.join(lone, "scripts"), ignore=no_bytecode)
         got = cli("--selftest", script=os.path.join(lone, "scripts", "specs-git.py"), env=nested)
         check(one_not_run_line(got)
               and got["_err"].startswith("specs-git: not run (the selftest is not shipped with the plugin"),
               "s_selftest_not_shipped: a tree without the selftest file says so in one line (%r)" % got)
         unread = os.path.join(tmp, "s-unread")
-        shutil.copytree(HERE, os.path.join(unread, "plugins", "workflows-core", "scripts"))
+        shutil.copytree(HERE, os.path.join(unread, "plugins", "workflows-core", "scripts"), ignore=no_bytecode)
         at = os.path.join(unread, "scripts", "selftests", "specs_git_selftest.py")
         os.makedirs(at)  # a directory where the file belongs, which no one can read as a file, root included
         try:
@@ -41193,7 +41195,7 @@ exit 3
               % (os.path.normpath(at), why),
               "s_selftest_unreadable: a selftest path that cannot be read says why in one line (%r, %r)" % (why, got))
         broken = os.path.join(tmp, "s-broken")
-        shutil.copytree(HERE, os.path.join(broken, "plugins", "workflows-core", "scripts"))
+        shutil.copytree(HERE, os.path.join(broken, "plugins", "workflows-core", "scripts"), ignore=no_bytecode)
         os.makedirs(os.path.join(broken, "scripts", "selftests"))
         with open(SELFTEST_FILE, encoding="utf-8") as fh, open(os.path.join(broken, "scripts", "selftests", "specs_git_selftest.py"), "w", encoding="utf-8") as out:
             out.write(fh.read().replace("    def scenarios_" "branch_key(tmp):\n", "    def scenarios_" "branch_key(tmp):\n        check(True, \"s_there: 1\")\n        try:\n            [][1]\n"
@@ -41204,7 +41206,7 @@ exit 3
                                             r"      specs_git_selftest\.py:\d+ in scenarios_branch_key: \{\}\[\"y\"\]\n\Z", got.get("_stdout", "")) is not None,
               "s_crash_says_where: a crash names its group, the check before it and the line it came from (%r)" % got)
         clash = os.path.join(tmp, "s-clash")
-        shutil.copytree(HERE, os.path.join(clash, "plugins", "workflows-core", "scripts"))
+        shutil.copytree(HERE, os.path.join(clash, "plugins", "workflows-core", "scripts"), ignore=no_bytecode)
         os.makedirs(os.path.join(clash, "scripts", "selftests"))
         with open(os.path.join(clash, "scripts", "selftests", "specs_git_selftest.py"), "w", encoding="utf-8") as fh:
             fh.write("HERE = 1\n\n\ndef selftest(groups=None):\n    print(\"specs-git selftest: PASS (0 checks)\")\n"

@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.125.1] — 2026-12-26
+
+### Changed
+
+- `/specify` does not ask how to refresh the clones where only the specifications', the documentation's and the architecture repository are cloned.
+- A command that a message asks you to run stands on a line of its own beneath the message.
+- An agent's search by file name lists no symbolic link.
+
+### Fixed
+
+- **A run that finds no folder for your key no longer says the folder is not in your checkout when one stands there that no key finds**, such as one you made or copied by hand. It names that folder and what it lacks, the key in its document or the right name, and `/idea`, `/create-prd` and `/brd-intake` make no second one beside it. `workflows-core` 1.179.0 does the looking; with an older one nothing changes but the wording.
+
 ## [3.125.0] — 2026-12-26
 
 **On the BRD route, four more commands ask when a newer version of a document waits on a branch nobody has merged.** If you merge each pull request before the next run, they ask nothing. **Update `workflows-core`, `product-workflows` and `dev-workflows` together, then restart Claude Code.** The scripts were run, no session was.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.7 — 2026-12-26
+
+### Changed
+
+- An agent's search by file name lists no symbolic link.
+
 ## 0.10.6 — 2026-12-25
 
 ### Fixed

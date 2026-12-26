@@ -153,11 +153,11 @@ In the order of a run. Most runs meet a handful of these: each is asked only in 
 | [`/docs-profile`](docs-profile.md)'s own questions | the documentation repository has no profile | Its page lists them. |
 | The docs profile is not on the default branch | your checkout holds a profile its default branch does not | Go on with the profile as read and merge its pull request yourself, or cancel and merge it first. |
 | A tool is missing | a linter, a build tool or the smoke check's own tools are not installed | Cancel (recommended), or go on, the report naming each check that did not run in full. |
-| How to refresh the code clones | every run | *fetch only* (recommended) moves no branch. The second answer **switches each code clone to its default branch** and leaves it there. *no refresh* reads what the clones hold. |
+| How to refresh the code clones | a repository the work names has a clone here; it comes in one dialog with the next question | *fetch only* (recommended) moves no branch. The second answer **switches each code clone to its default branch** and leaves it there. *no refresh* reads what the clones hold. |
 | New screenshots | every run | Whether you have some to add. The images already on the pages are reviewed either way. |
 | Another folder for the drafts | the PRD folder cannot be written | You type an absolute path. |
 | The model | the work spans many repositories and the session runs on a smaller model than Opus | Relaunch: the run ends, for you to start it again. Or go on with the model you have. |
-| The plan | every run | Approve it, change it, or cancel. |
+| The plan | every run | Approve it, change it, or cancel. It names, word for word, the build, lint and server commands your docs profile records, before any of them runs. |
 | Which clone | a repository has several clones | Use the preferred one (recommended), or name another. |
 | A repository has no clone | the work names a repository the run cannot find | Mount it and have the run look again (recommended), give its path, or go on without its changes. |
 | A code clone has uncommitted changes, other than a walkthrough or a capture's record | the clone was to be switched and pulled | *Stash* **puts them away, and only you bring them back**: the report gives the commands. Or read the clone as it stands, or skip it. |
@@ -263,7 +263,7 @@ Document a shipped PRD once every Epic under it is implemented (keyed mode):
 /docs-workflows:document ACME-77
 ```
 
-The run resolves the docs repo and profile, asks how to refresh the code clones and whether you have new screenshots, classifies (typically `SIGNIFICANT`), reads the PRD folder, resolves the repos the implementation record names, determines the applicable space(s), summarises the diffs in parallel, locates write targets, reviews images, plans the documentation, resolves any PRD/spec/code discrepancy, writes the pages via `doc-writer`, runs the style check and render verification, gates on `doc-reviewer`, and closes with the four maintenance agents plus the Final Report — recommending `/docs-workflows:release-notes <PRD>` next, once every Epic is documented.
+The run resolves the docs repo and profile, asks whether you have new screenshots and, where a repository the work names has a clone here, how to refresh the code clones, classifies (typically `SIGNIFICANT`), reads the PRD folder, resolves the repos the implementation record names, determines the applicable space(s), summarises the diffs in parallel, locates write targets, reviews images, plans the documentation, resolves any PRD/spec/code discrepancy, writes the pages via `doc-writer`, runs the style check and render verification, gates on `doc-reviewer`, and closes with the four maintenance agents plus the Final Report — recommending `/docs-workflows:release-notes <PRD>` next, once every Epic is documented.
 
 A same-session typo fix on an unrelated page runs direct mode instead — `/docs-workflows:document @note.md` or a free-text description — which skips address and repo resolution entirely, explores the target file and its neighbours, plans, edits, runs the mandatory style check, and ends with a report; no branch, no commit, and no reviewer gate.
 

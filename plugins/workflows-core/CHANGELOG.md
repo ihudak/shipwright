@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.181.0] — 2026-12-26
+
+Update `workflows-core`, `dev-workflows`, `docs-workflows` and `product-workflows` together, then restart Claude Code. The scripts were run, no session was.
+
+### Security
+
+- **A folder a run hands to an agent is looked through for symbolic links that lead out of the repository first, and the agent is told to open none of them.** This is an instruction to the run.
+- The code scanner and the documentation grounding put no file's name into a command where they check line numbers and read pages.
+
+### Changed
+
+- A run on which no newer version of a document waits reads less of the plugin's own instructions.
+- `scripts/git-read.py` has two new calls, `links-out` and `past-end`.
+
 ## [1.180.0] — 2026-12-26
 
 **On GitLab, `/workflows-core:after-merge` now asks GitLab itself what became of your merge requests**, through `glab`, GitLab's own client, as it asks GitHub through `gh`. Until now it went by git alone there, which shows what has reached the default branch and nothing else. What you need is `glab`, logged in to your host: `glab auth login --hostname <your GitLab>`. Without it nothing changes, save that the report says what would bring GitLab's word. On GitHub nothing changes. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The script was run against a public project on gitlab.com, without a login; the command itself was not run, nor the script on a self-managed GitLab.

@@ -4053,10 +4053,10 @@ def landed_selftest(check):
             git("tag", "-f", "ref")
             with open(os.path.join(repo, ".git", "info", "exclude"), "w", encoding="utf-8") as fh:
                 fh.write("/%s/\n" % here)
-            if not os.path.exists(os.path.join(repo, here)):  # what a Mac shows as one folder stands here as two
+            real, plain = globals()["_one"], lambda path: unicodedata.normalize("NFC", os.path.realpath(path))
+            if not os.path.exists(os.path.join(repo, here)):  # what a Mac shows as one folder stands here as two, so its disk is stood in for
                 put(os.path.join(repo, here, "bundle-20261005", unicodedata.normalize(other, doc)), b"one\n")
-            nfc, real = (lambda path: unicodedata.normalize("NFC", path)), globals()["_one"]
-            globals()["_one"] = lambda a, b: nfc(a) == nfc(b)  # as a Mac's disk, which finds a name under either
+                globals()["_one"] = lambda a, b: plain(a) == plain(b)  # realpath: a temporary folder can lie behind a link, as a Mac's does
             try:
                 got = landed(os.path.join(repo, here), "P-3", repo, "ref", env=env)
             finally:

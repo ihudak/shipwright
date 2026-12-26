@@ -47,6 +47,7 @@ is not named where one that is named holds its change, as a branch stacked on it
 this checkout stands on is, where a gate asks to leave it.
 
 look prints one JSON object:
+  read           null, or, where ask or stop is not, the skill's file that says what the run does then: read before anything else
   print          the lines to show, first
   ask            null, or {text, choices}: the one question
   stop           null, or {lines, needs}: what the stop says once the user stops. With ask null the run stops at once. An
@@ -111,6 +112,7 @@ if __name__ == "__main__" and sys.getfilesystemencoding() != "utf-8" and "utf8" 
         pass  # the script runs as it is
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ASKING = os.path.join(os.path.dirname(HERE), "skills", "waiting-versions", "ask-and-stop.md")
 PREFIXES = ("idea", "prd", "ard", "spec", "epics", "design", "ready", "brd", "frames", "kb", "conformance")  # specs-git.py's
 OWN = {"prd.md": "prd", "ard.md": "ard", "specification.md": "spec"}  # a first document's file name: the prefix its handoff uses
 WRITES = {"prd": "the PRD", "updated-prd": "the updated PRD", "ard": "the ARD", "specification": "the specification",
@@ -1799,6 +1801,7 @@ def main(argv):
                 out = pending(a.specs, a.default_ref, paths, a.prefix, _record(a.command, a.started))
             else:
                 out = look(a.specs, a.default_ref, a.given, a.own, a.writes, a.unmerged_ard, a.answered, _record(a.command, a.started))
+                out = {"read": ASKING if out["ask"] or out["stop"] else None, **out}
     except (NotRun, Unread) as e:
         print("waiting-versions: not run (%s)" % (str(e) or "git could not read a commit or a file it needs"), file=sys.stderr)
         return 2
@@ -2824,13 +2827,13 @@ def group_states(lab):
     os.makedirs(away, exist_ok=True)
     call = ("--default-ref", "main", "--command", "/design", "--own", "design", "--writes", "design")
     done = r.script("look", "--specs", away, *call, "--doc=" + SPEC)
-    same((done.returncode, json.loads(done.stdout or b"0"), done.stderr), (0, QUIET, b""), "state 16: no git repository")
+    same((done.returncode, json.loads(done.stdout or b"0"), done.stderr), (0, {"read": None, **QUIET}, b""), "state 16: no git repository")
     new = os.path.join(r.home, "new")
     r.run("init", "-q", "-b", "main", new)
     done = r.script("look", "--specs", new, *call, "--doc=" + SPEC)
-    same((done.returncode, json.loads(done.stdout or b"0"), done.stderr), (0, QUIET, b""), "state 16: a repository with no commit yet")
+    same((done.returncode, json.loads(done.stdout or b"0"), done.stderr), (0, {"read": None, **QUIET}, b""), "state 16: a repository with no commit yet")
     done = r.script("look", "--specs", r.top, *call, "--doc=" + away + "/prd.md", "--doc=../x/prd.md")
-    same((done.returncode, json.loads(done.stdout or b"0"), done.stderr), (0, QUIET, b""), "state 16: a folder outside it")
+    same((done.returncode, json.loads(done.stdout or b"0"), done.stderr), (0, {"read": None, **QUIET}, b""), "state 16: a folder outside it")
 
 
 def group_changes(lab):
@@ -3375,7 +3378,7 @@ def group_record(lab):
         same(run("--started", started)["print"], [], "asked, and gone")
         r.run("-C", r.origin, "branch", "-qD", name)
         same(asks(), {LOCAL + name, ORIGIN + name, ORIGIN + other}, "gone, and this clone's own branch holds no more")
-        same(run("--started", started), QUIET, "state 12: closed, and gone on origin")
+        same(run("--started", started), {"read": None, **QUIET}, "state 12: closed, and gone on origin")
         r("switch", "-q", name)
         r.put({SPEC: _spec(l5="theirs", l9="mine")})
         r("switch", "-q", "main")
@@ -3707,6 +3710,24 @@ def group_calls(lab):
     for noun, said in WRITES.items():
         out = json.loads(r.script(*base, "--writes", noun, "--doc=" + SPEC).stdout) if noun in ("package", "revised-specification") else r.look(doc=SPEC, writes=noun)
         check("it would not be in %s. Merge" % said in out["ask"]["text"], "--writes " + noun, out)
+    skill = os.path.join(os.path.dirname(HERE), "skills", "waiting-versions")
+    steps = os.path.join(skill, "ask-and-stop.md")
+    printed = lambda *args: json.loads(r.script(*args).stdout or b"{}")
+    quiet, told, asks = (printed(*base, *more) for more in (("--tell=" + EPIC,), ("--tell=" + SPEC,), doc))
+    same([list(out.items())[:1] for out in (quiet, told, asks)], [[("read", None)], [("read", None)], [("read", steps)]], "a run that asks is told first of all where its steps stand, another is not")
+    r("switch", "-q", "main")
+    r.land("spec/A-1-01-cart", push=False)
+    out = printed(*base, "--writes", "design", "--landed=" + SPEC)
+    same((out["ask"], bool(out["stop"]), out["read"]), (None, True, steps), "and one that stops with no question")
+    r("update-ref", "refs/heads/main", "refs/remotes/origin/main")
+    r("reset", "-q", "--hard")
+    texts = {name: open(os.path.join(skill, name), encoding="utf-8").read() for name in ("SKILL.md", "ask-and-stop.md", "first-and-pending.md")}
+    same([word for word in ("`ask`", "`ask.text`", "`ask.choices`", "`stop`", "`stop.lines`", "`stop.needs`", "`tips`", "`switch_agreed`", "`switched`") if word not in texts["ask-and-stop.md"]], [],
+         "the steps say what becomes of each field that a question or a stop fills")
+    same([word for word in ("**`read`**", "`print`", "**`not_read`**", "**`docs`**", "`--answered=<commit>`", "*Ending early*", "/first-and-pending.md`", "/ask-and-stop.md`") if word not in texts["SKILL.md"]], [],
+         "and the skill of what every run needs, and of the files beside it")
+    check("\n## `pending`" in texts["SKILL.md"], "its section `pending`, by which a command tells this skill from an older one", "")
+    same([" waiting-versions.py\" %s " % sub in texts["first-and-pending.md"].replace("/scripts/waiting", " waiting") for sub in ("first", "pending")], [True, True], "each call stands in one text")
     copies = ("first", "--specs", r.top, "--default-ref", "main", "--key", "A-1", "--path=specifications/x/ard.md")
     same(r.script(*copies).returncode, 0, "first")
 
