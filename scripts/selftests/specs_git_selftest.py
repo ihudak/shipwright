@@ -31595,7 +31595,8 @@ exit 3
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
         CHOICES = ["Stop — leave it uncommitted so I can remove it (Recommended)", "Not a secret — commit it"]
-        check("    choices: %s\n" % json.dumps(CHOICES, ensure_ascii=False) in ph, "sd_choices: §2.4 has the question's two options")
+        check("    choices: %s\n" % json.dumps(CHOICES, ensure_ascii=False) in ph and _load_module("answer-recommended").USERS_OWN.search(CHOICES[0]) is not None,
+              "sd_choices: §2.4 has the question's two options, and the first stays with the user where recommended options are taken")
         ROW = re.search(r"^\| Stopped at the scan \(§2\.4\) \| `(.+?⏎<the push>)` — ", ph, re.M)
         ROW = ROW.group(1).replace("\\|", "|") if ROW else "<no row>"
         AFTER = "Once it is pushed, everybody who can read the repository can read it, and git keeps it after you delete it."
@@ -31713,7 +31714,7 @@ exit 3
                   "sd_ask_moves_nothing: while the question stands the branch, the refs, the index and the files are as they were, and the "
                   "handoff is not marked acted (%r)" % (stands(r)[:3],))
             rec = json.dumps(record(env, "/specify"))
-            check(len(kept(env)) == 1 and entry(env)["look"] == {"answers": os.path.join(env["TMPDIR"], kept(env)[0])} and SECRET not in rec,
+            check(len(kept(env)) == 1 and entry(env)["look"] == {"answers": os.path.join(env["TMPDIR"], kept(env)[0]), "named": [D + "/more.md", SPEC]} and SECRET not in rec,
                   "sd_ask_folder: the answers' folder is the one thing left, and the record names it for the run's end (%r, %r)" % (kept(env), entry(env)))
             folder = "--answers=" + os.path.join(env["TMPDIR"], kept(env)[0])
             calls = [shlex.split(x["run"]) for x in (got["ask"]["on"]["1"], got["ask"]["on"]["2"], got["ask"]["again"])]
@@ -31860,6 +31861,22 @@ exit 3
                 check(done["row"] == "stopped" and done["committed"] is False and why.startswith("secret-scan could not be loaded") and kept(env) == [] and on_branch(r, SPEC) is None
                       and done["print"] == [stop_line(r, (), why=why, staged=name == "late", switch=None if name == "late" else CUT)],
                       "sd_open: a find that is said to be gone, and cannot be looked for again, is not committed, %s look (%r)" % (name, done))
+            real, scan = _load_module("secret-scan").scan, _load_module("secret-scan")
+            handoff = _load_module("specs_git_handoff")
+            r, env, act = made("blind", {SPEC: "# S\n"})
+            r.git("add", "-A")
+            for named, path, reason, stands_open in (([SPEC], SPEC, "not read (it went)", True), ([TERMS], SPEC, "not read (it went)", False), (None, D, scan.UNLISTED, True), (None, SPEC, scan.UNLISTED, False),
+                                                     ([SPEC], SPEC, scan.UNFILTERED, False)):
+                scan.scan = lambda *a: dict(real(*a), doubt=[{"path": path, "reason": reason}])
+                try:
+                    with in_env(env):
+                        one = handoff._Scan(_handoff_host(), "look", None, [SPEC])
+                        one.named = named
+                        one.look(r.path, [SPEC])
+                    check(one.open is stands_open and (one.why == "%s: %s" % (path, reason)) is stands_open,
+                          "sd_open_unread: the question stands open while a file it named could not be read, and no longer (%r, %r, %r)" % (named, reason, one.why))
+                finally:
+                    scan.scan = real
             r, env, act = made("stop-blind", {SPEC: holds()})
             done = shell(without_the_scan(act()["ask"]["on"]["1"]["run"]), env)
             check(done["row"] == "stopped" and ", since what looked like a secret could not be looked for again (secret-scan could not be loaded" in done["print"][0],
@@ -31942,6 +31959,13 @@ exit 3
             done = shell(got["ask"]["again"]["run"], env)
             check(done["row"] == "nothing" and r.git("branch", "--show-current") == "main" and not r.git("branch", "--list", OWN),
                   "sd_late_nothing_left: with the document taken away meanwhile the branch the handoff cut goes again (%r)" % done)
+
+            r, env, act = late("late-reverted", {SPEC: "# S\n", TERMS: "a word\n"}, setup=lambda r: r.write(SPEC, "# S before\n"))
+            got = act()
+            r.write(SPEC, "# S before\n")
+            done = shell(got["ask"]["again"]["run"], env)
+            check(done["row"] == "pushed" and done["print"] == [] and done["paths"] == [TERMS] and done["ask"] is None,
+                  "sd_late_reverted: a file put back to what HEAD has of it is no find and no file that went unread (%r)" % done)
 
         def no_answer():
             for name, make in (("first", made), ("late", late)):
@@ -32149,6 +32173,20 @@ exit 3
             check(got["print"][-1] == out(NOTES) and held(r, NOTES, "refs/remotes/origin/main") == ENTRY + holds(MARK),
                   "sf_start: what an earlier run left is looked through as the start commits it (%r)" % got["print"])
 
+        def automatic_answers():
+            """The list of the answers answer-recommended took, which the end writes and commits itself."""
+            r, env = begun("answers")
+            ar = _load_module("answer-recommended")
+            ar.switch("on", env["CLAUDE_CODE_SESSION_ID"], env["HOME"])
+            ar.answer({"session_id": env["CLAUDE_CODE_SESSION_ID"], "tool_name": "AskUserQuestion", "tool_input": {"questions": [
+                {"question": "The store answers to %s. Keep it?" % holds().strip(), "multiSelect": False, "options": [{"label": "Yes (Recommended)"}, {"label": "No"}]}]}}, env["HOME"])
+            got = finish(r, env)
+            area = F + "/dev-workflows/answers"
+            files = [p for p in r.git("ls-tree", "-r", "--name-only", "origin/main").split("\n") if p.startswith(area)]
+            text = held(r, files[0], "origin/main") if files else ""
+            check(len(files) == 1 and got["print"][-1] == out(files[0]) and "The store answers to %s. Keep it?" % holds(MARK).strip() in text and SECRET.encode() not in got["_raw"],
+                  "sf_answers: a value in a question whose answer was taken automatically goes from the list the end writes, before it is committed (%r, %r)" % (got["print"], text))
+
         def landed():
             for name, args, branch in (("land", (), "main"), ("here", ("--here",), "prd/B-2-y")):
                 r, env = begun(name, {NOTES: OLD})
@@ -32258,10 +32296,34 @@ exit 3
             check(json.loads(stands_at(r, rec)) == {"at": "x", "evidence": "the job said\n[left out: looks like a token]\n\tand \\n stopped", "id": "v3:" + "0f3c" * 16} and said == [out((rec, "a token"))],
                   "sf_json: a token at the start of a line inside a JSON text goes, and the file reads as before (%r)" % stands_at(r, rec))
 
+        def json_stays_json():
+            """A record of the security register is read by every later run: with a value gone from it, it still has to be JSON."""
+            rec, key = "security/code/runs/0001-20261226T000000Z-0a1b2c3d.json", "-----BEGIN " + "PRIVATE KEY-----\nQx7Ab3" + "Zk9" * 20
+            r, env = begun("json")
+            WANT = {"cut": "it said\n[left out: looks like a private key]", "quoted": 'the %s "%s" was \'refused\'' % (LOGIN, MARK), "api_" + "key": MARK, "id": "v3:" + "0f3c" * 16, "n": [1, None]}
+            given = dict(WANT, cut="it said\n" + key, quoted='the %s "%s" was \'refused\'' % (LOGIN, SECRET))
+            given["api_" + "key"] = SECRET + '"' + SECRET_2
+            for name, indent in ((rec, 1), (rec, None), (rec.replace("runs/0001-20261226T000000Z-0a1b2c3d.json", "scans/s1/x.jsonl"), None)):
+                body = json.dumps(given, indent=indent) + "\n"
+                r.write(name, body + (body if name.endswith("l") else ""))
+                back, said = looked(r, [name])
+                rows = [json.loads(x) for x in (stands_at(r, name).split("\n") if name.endswith("l") else [stands_at(r, name)]) if x.strip()]
+                check(back == [] and rows == [WANT] * len(rows) and len(rows) == (2 if name.endswith("l") else 1) and len(said) == 1,
+                      "sf_json_whole: a key cut off, and a value between quotes, go from a file of JSON that reads as one afterwards (%r, %r)" % (stands_at(r, name), said))
+            real = sb._take_out_of_json
+            sb._take_out_of_json = lambda net, text, held, found: (text.replace("{", "["), found)
+            try:
+                r.write(rec, json.dumps(given))
+                back, said = looked(r, [rec])
+                check(back == [rec] and stands_at(r, rec) == json.dumps(given) and "without it the file would be no JSON any more" in said[0],
+                      "sf_json_held: where it would not, the file stays as it is, out of the commit (%r, %r)" % (back, said))
+            finally:
+                sb._take_out_of_json = real
+
         def left_out_by_the_run():
             r, env = begun("ours", {NOTES: OLD})
             forms = ("DB_%s=[SECRET-1]" % LOGIN.upper(), "%s: [SECRET-12] on [HOST-1]" % LOGIN, "https://u:" + "[SECRET-2]@[HOST-3]:8443/x", "--%s [SECRET-3] for [EMAIL-1]" % LOGIN,
-                     "a <SECRET-1> of a page")
+                     "[SECRET-4] at https://[SECRET-5]@[HOST-2]/y", "a <SECRET-1> of a page")
             body = OLD + ENTRY + "".join("- %s\n" % x for x in forms)
             r.write(NOTES, body)
             back, said = looked(r, [NOTES])
@@ -32269,6 +32331,13 @@ exit 3
             r.write(NOTES, body + holds(SECRET_2))
             _, said = looked(r, [NOTES])
             check(stands_at(r, NOTES) == body + holds(MARK), "sf_ours: and those marks stand as they were where something else goes (%r)" % stands_at(r, NOTES))
+            token = "a1b2c3d4" * 4
+            for given in ("u:" + SECRET, ":" + SECRET, token, "u:Zx/9Qw@Er7Ty", "u:Zx9Qw@Er7Ty", "[SECRET-1]:" + SECRET):
+                r.write(NOTES, OLD + "- https://%s@[HOST-1]:8443/x.git, then [EMAIL-1]\n" % given)
+                _, said = looked(r, [NOTES])
+                left = stands_at(r, NOTES)[len(OLD):]
+                check(len(said) == 1 and not [x for x in (SECRET, token, "Zx/9Qw", "Zx9Qw", "Er7Ty") if x in left] and left.endswith("@[HOST-1]:8443/x.git, then [EMAIL-1]\n"),
+                      "sf_ours_host: a password or a token goes from an address whose host the run has left out, %d signs of it (%r)" % (len(given), left))
 
         def renamed_folder():
             r, env = begun("moved", {NOTES: OLD})
@@ -32377,8 +32446,8 @@ exit 3
                 sb.HERE = at
                 sb._NET[:] = real
 
-        for name, fn in (("sf_end", at_the_end), ("sf_start", at_the_start), ("sf_land", landed), ("sf_session", on_the_session_branch), ("sf_given", given_version), ("sf_by_hand", by_hand), ("sf_key", a_key),
-                         ("sf_parts", parted_from_its_name), ("sf_bytes", line_ends_and_json), ("sf_ours", left_out_by_the_run), ("sf_moved", renamed_folder), ("sf_meanwhile", saved_meanwhile),
+        for name, fn in (("sf_end", at_the_end), ("sf_start", at_the_start), ("sf_answers", automatic_answers), ("sf_land", landed), ("sf_session", on_the_session_branch), ("sf_given", given_version), ("sf_by_hand", by_hand), ("sf_key", a_key),
+                         ("sf_parts", parted_from_its_name), ("sf_bytes", line_ends_and_json), ("sf_json_whole", json_stays_json), ("sf_ours", left_out_by_the_run), ("sf_moved", renamed_folder), ("sf_meanwhile", saved_meanwhile),
                          ("sf_held", held_back_alone), ("sf_filter", filtered_linked_or_broken)):
             case(name, fn)
 

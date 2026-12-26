@@ -10163,16 +10163,16 @@
     "id": "docs_cut_forgotten",
     "group": "secret_docs",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        why = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
-    "new": "        why = _ha_asked(ctx, done=dict(done), created=False, refused=refused, hidden=hidden, free=ctx.free)",
+    "old": "        why = _ha_asked(ctx, hits, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
+    "new": "        why = _ha_asked(ctx, hits, done=dict(done), created=False, refused=refused, hidden=hidden, free=ctx.free)",
     "fails": "sd_late_nothing_left:"
   },
   {
     "id": "docs_refusal_forgotten",
     "group": "secret_docs",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        why = _ha_asked(ctx, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
-    "new": "        why = _ha_asked(ctx, done=dict(done), created=created, refused=False, hidden=hidden, free=ctx.free)",
+    "old": "        why = _ha_asked(ctx, hits, done=dict(done), created=created, refused=refused, hidden=hidden, free=ctx.free)",
+    "new": "        why = _ha_asked(ctx, hits, done=dict(done), created=created, refused=False, hidden=hidden, free=ctx.free)",
     "fails": "sd_late_copies:"
   },
   {
@@ -10478,6 +10478,54 @@
     "old": "    if ctx.scan.open:  # as before the move",
     "new": "    if False:",
     "fails": "sd_open: a find that is said to be gone, and cannot be looked for again, is not committed, late"
+  },
+  {
+    "id": "own_host_mark",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "_LEFT_OUT = re.compile(r\"\\[(SECRET-[0-9]+)\\]\")",
+    "new": "_LEFT_OUT = re.compile(r\"\\[((?:SECRET|HOST|EMAIL)-[0-9]+)\\]\")",
+    "fails": "sf_ours_host:"
+  },
+  {
+    "id": "docs_open_unread",
+    "group": "secret_docs",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            self.open = bool(blind)",
+    "new": "            self.open = False",
+    "fails": "sd_open_unread:"
+  },
+  {
+    "id": "docs_open_filtered",
+    "group": "secret_docs",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return doubt[\"reason\"] == host.scan().UNFILTERED or doubt[\"reason\"].startswith(\"whether a filter driver\")",
+    "new": "    return False",
+    "fails": "sd_open_unread:"
+  },
+  {
+    "id": "own_json_broken",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if got and as_json and not _reads_as_json(p, new):",
+    "new": "                if False:",
+    "fails": "sf_json_whole:"
+  },
+  {
+    "id": "own_json_written",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "                if got and as_json and (not _reads_as_json(p, new) or take_out_new(net, new, stays, True)[1]):",
+    "new": "                if False:",
+    "fails": "sf_json_held:"
+  },
+  {
+    "id": "own_json_pair",
+    "group": "secret_files",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "            lines[i] = _JSON_PAIR.sub(pair, _JSON_TEXTS.sub(one, line))",
+    "new": "            lines[i] = _JSON_TEXTS.sub(one, line)",
+    "fails": "sf_json_whole:"
   },
   {
     "id": "own_unsaid",

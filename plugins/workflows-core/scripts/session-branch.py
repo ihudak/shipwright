@@ -2787,9 +2787,20 @@ def _as_held(line):
 _JSON_BREAKS = {"\\n": "\x1e", "\\r": "\x1d", "\\t": "\x1f"}
 
 
-# What a run writes in the place of a value it left out itself (feedback-emission §1.1). The look would take one behind a secret's
-# name for the secret, so it sees a stand-in of a form it passes, `<SECRET-1>`, whose words bring the run's own back.
-_LEFT_OUT = re.compile(r"\[((?:SECRET|HOST|EMAIL)-[0-9]+)\]")
+# What a run writes in the place of a secret it left out itself (feedback-emission §1.1). The look would take one behind a name for
+# the secret, so it sees a stand-in of a form it passes, `<SECRET-1>`, which is turned back. Never the mark of a host or of a mail
+# address: a password in an address is known by the host behind it, and `[HOST-1]` reads as one where `<HOST-1>` does not.
+_LEFT_OUT = re.compile(r"\[(SECRET-[0-9]+)\]")
+
+
+def _reads_as_json(path, text):
+    """Whether <text>, of the file <path>, is what its name says: JSON, or a line of it for each line that is not blank."""
+    try:
+        for part in [text] if path.endswith(".json") else filter(str.strip, text.split("\n")):
+            json.loads(part)
+        return True
+    except ValueError:
+        return False
 
 
 def take_out_new(net, text, held, as_json=False):
@@ -2798,7 +2809,7 @@ def take_out_new(net, text, held, as_json=False):
     already. The look sees a line of ours in its place, so that nothing can be read out of it, save that its name for a secret
     still stands before a value on the next line. A private key goes whole where one line of its body is new, since the first
     line of every key reads the same. net.CouldNotLook where the look was not made."""
-    given, own = text, next(x for x in ("", "A-", "THE-", "ONE-" * 9) if not re.search("<%s(?:SECRET|HOST|EMAIL)-" % x, text))
+    given, own = text, next(x for x in ("", "A-", "THE-", "ONE-" * 9) if "<%sSECRET-" % x not in text)
     text = _LEFT_OUT.sub(r"<%s\1>" % own, text)
     if text != given:
         held = {_LEFT_OUT.sub(r"<%s\1>" % own, x) for x in held}
@@ -2846,7 +2857,41 @@ def take_out_new(net, text, held, as_json=False):
     if as_json:
         for pair, one in _JSON_BREAKS.items():
             new = new.replace(one, pair)
-    return re.sub("<%s((?:SECRET|HOST|EMAIL)-[0-9]+)>" % own, r"[\1]", new), found
+    return re.sub("<%s(SECRET-[0-9]+)>" % own, r"[\1]", new), found
+
+
+_JSON_TEXT = r'"(?:[^"\\]|\\.)*"'
+_JSON_TEXTS, _JSON_PAIR = re.compile(_JSON_TEXT), re.compile(r"(%s)(\s*:\s*)(%s)" % (_JSON_TEXT, _JSON_TEXT))
+
+
+def _take_out_of_json(net, text, held, found):
+    """take_out_new's answer for a file of JSON whose quotes or brackets its look over whole lines would take along, as with a key
+    that is cut off, which goes to the end of its line, or a value behind an escaped quote: each text of a new line is looked
+    through as what it says, and written as JSON again where something goes; then each behind its name. <found> is that look's
+    own, given back where this one finds nothing."""
+    mine, until = {}, time.monotonic() + net.SECONDS
+
+    def looked(said):
+        if time.monotonic() > until:
+            raise net.CouldNotLook("it took longer than %d s" % net.SECONDS)
+        new, got = net.take_out(said)
+        for kind, n in got.items():
+            mine[kind] = mine.get(kind, 0) + n
+        return new if got else None
+
+    def one(m):
+        new = looked(json.loads(m[0], strict=False))
+        return m[0] if new is None else json.dumps(new, ensure_ascii=m[0].isascii())
+
+    def pair(m):
+        name, value = (json.loads(m[i], strict=False).replace("\n", " ").replace('"', "'") for i in (1, 3))
+        new = looked('%s: "%s"' % (name, value))
+        return m[0] if new is None else m[1] + m[2] + json.dumps(new[len(name) + 3:-1], ensure_ascii=m[3].isascii())
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if _as_held(line) not in held:
+            lines[i] = _JSON_PAIR.sub(pair, _JSON_TEXTS.sub(one, line))
+    return "\n".join(lines), mine or found
 
 
 def look_through(root, paths, commits, had=None):
@@ -2892,9 +2937,15 @@ def look_through(root, paths, commits, had=None):
             stage = None
 
             def make(data):  # where this look fails, what the one before found in the file still counts
-                new, got = take_out_new(net, data.decode("utf-8", "surrogateescape"), stays, p.endswith((".json", ".jsonl")))
+                was = data.decode("utf-8", "surrogateescape")
+                as_json = p.endswith((".json", ".jsonl")) and _reads_as_json(p, was)
+                new, got = take_out_new(net, was, stays, as_json)
+                if got and as_json and not _reads_as_json(p, new):
+                    new, got = _take_out_of_json(net, was, stays, got)
                 found.clear()
                 found.update(got)
+                if got and as_json and (not _reads_as_json(p, new) or take_out_new(net, new, stays, True)[1]):
+                    raise net.CouldNotLook("without it the file would be no JSON any more")
                 return new.encode("utf-8", "surrogateescape") if got else data
             rewrite_copy(root, p, make)
             return found, None
