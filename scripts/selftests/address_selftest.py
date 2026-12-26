@@ -639,6 +639,7 @@ def case_one_place(m, tmp):
     same(re.search(r"`(\^\[A-Z\][^`]*\$)`", skill).group(1), "^%s$" % m.KEY.pattern, "one place: the skill's grammar is the script's")
 
 
+ACCENT = "a path's accent"  # caught only where the file system keeps the two ways to write an accent apart
 MUTANTS = (  # a name; the case that must catch it; the text, found once; what stands in its place
     ("a longer key taken", "absent", 'elif c and c[1] == key and (not kind or c[0] == kind):', 'elif c and (not kind or c[0] == kind):'),
     ("the kind left out", "found", 'elif c and c[1] == key and (not kind or c[0] == kind):', 'elif c and c[1] == key:'),
@@ -682,7 +683,7 @@ MUTANTS = (  # a name; the case that must catch it; the text, found once; what s
     ("a name said to fit", "lost", 'c and c[1], finds(key) and in_class(name)))', 'c and c[1], True))'),
     ("a link for the tree", "lost", ' if not os.path.islink(os.path.join(specs, TREE)) else []:', ':'),
     ("one accent alone", "accent", 'or [rel for rel, name, _ in walk if composed(name) == composed(token)]', 'or []'),
-    ("a path's accent", "accent", 'or [n for n in names if composed(n) == composed(name)]', 'or []'),
+    (ACCENT, "accent", 'or [n for n in names if composed(n) == composed(name)]', 'or []'),
     ("a slice by its parent: field", "level", '    if not parent and any(there(', '    if any(there('),
     ("a refused folder named", "children", '            if not in_class(name):', '            if False:'),
     ("a mark first in a name", "names", '(n[0] == "_" or n[0].isalnum())', '(n[0] != "-")'),
@@ -690,6 +691,14 @@ MUTANTS = (  # a name; the case that must catch it; the text, found once; what s
     ("the highest by its text", "key_summary", 'numbers > best[token][0]', 'c[1] > best[token][1]'),
     ("a token printed raw", "tokens", '    return lines().shown_path(value) if isinstance(value, str) and not printable(value) else value', '    return value'),
 )
+
+
+def folds():
+    """Whether this file system finds a name by the other way to write its accent, as macOS does: the script's own look for it
+    is then never needed."""
+    with tempfile.TemporaryDirectory() as tmp:
+        os.mkdir(os.path.join(tmp, "\u00fc"))
+        return os.path.exists(os.path.join(tmp, "u\u0308"))
 
 
 def main(argv):
@@ -717,6 +726,9 @@ def main(argv):
     killed, lived = 0, []
     for what, name, old, new in () if "--no-mutants" in argv else MUTANTS:
         if name not in cases:
+            continue
+        if what == ACCENT and folds():
+            print("skipped, the mutant %s: this file system finds a name by either way to write an accent" % what)
             continue
         if text.count(old) != 1:
             lived.append("%s: its text stands %d times in the script" % (what, text.count(old)))
