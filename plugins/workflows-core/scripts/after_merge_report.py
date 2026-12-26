@@ -107,8 +107,8 @@ UNANSWERED = {"no-answer": "The hosting service did not answer, so git alone was
               "malformed": "The hosting service's answer could not be read, so git alone was asked.",
               "cut": "There are 100 or more pull requests from branches of that name, forks' among them, and the newest 100 do "
                      "not settle it, so git alone was asked.",
-              "gitlab": "GitLab did not answer, so git alone was asked: it shows what has reached the default branch, not whether a "
-                        "merge request is open or closed. GitLab answers through glab, its own client, logged in there: glab auth "
+              "gitlab": "GitLab gave no answer that settles it, so git alone was asked: it shows what has reached the default "
+                        "branch, not whether a merge request is open or closed. GitLab answers through glab, its own client, logged in there: glab auth "
                         "status"}
 # What a terminal obeys rather than shows: control characters, the marks that turn or join text, and lone surrogates.
 _UNPRINTABLE = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ud800-\udfff]+")

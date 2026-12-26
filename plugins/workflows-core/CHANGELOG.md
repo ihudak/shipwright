@@ -19,7 +19,8 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Changed
 
-- Where `glab` gives no answer, the report's note says so, and how to look into it: `glab auth status`. It is called for that repository no more once it is not installed or does not answer in time.
+- Where `glab` gives no answer, the report's note says so, and how to look into it: `glab auth status`. It is then called for that repository no more in that run.
+- **A token in `GITLAB_TOKEN` goes to one server**: the one `GITLAB_HOST` names, or gitlab.com. Older versions of `glab`, 1.138.0 for one, send it to any GitLab they are asked about, and newer ones no longer do. This is so for every command that asks through `glab`. Where your token is for a GitLab of your own, set `GITLAB_HOST` beside it, or log in with `glab auth login --hostname <your GitLab>`.
 
 ## [1.175.3] — 2026-12-25
 

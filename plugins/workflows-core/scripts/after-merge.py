@@ -74,8 +74,7 @@ its own push alone, and settle keeps the branch for the commits that are on no d
                 each of its changes there would change nothing, no git attribute read, since one can name a driver
                 that keeps a side. merged-elsewhere otherwise
   merge_commit  the commit the merge made on the default branch, as the hosting service names it: the squash, the merge
-                commit, or the last commit of a rebase; on a GitLab that names none, the request's own last commit, which a
-                fast-forward leaves there. Null where it does not say, where the pull request merged into
+                commit, or the last commit of a rebase. Null where it does not say, as a GitLab after a fast-forward, where the pull request merged into
                 another branch, and in any state but merged
   loose         true where git alone answered on a GitLab and neither the exact content of those commits nor that of the branch as it stands
                 shows it merged, and patch ids do: the default branch's history has the change, and its lines are other
@@ -100,8 +99,9 @@ its own push alone, and settle keeps the branch for the commits that are on no d
                 that does has a name no command may hold, or is an Epic's under no other folder, or git failed there
 On a GitLab the service is asked through glab, GitLab's own client, with the login it has for that host, by forge.py's asked,
 and what it says of a merge request counts as what gh says of a pull request, by the same rules. A recorded number whose
-request glab gives to another branch, or to a fork, is not the branch's, and its name is asked then: a handoff can have found
-that number by its commit alone. Once glab is not there, or a call of it hung, no more is asked of that repository. Where a ref
+request glab gives to another branch, or to a fork, or not at all, is not the branch's, and its name is asked then: a handoff can
+have found that number by its commit alone. Once glab is not there, a call of it hung, or it cannot read the project, no more is
+asked of that repository. Where a ref
 alone says that a host is a GitLab, over https, gh is asked first, and glab where that gives no answer.
 Where glab gives none, git alone answers, by the exact tests of a branch with no pull request, and one thing more: a server
 keeps a merge request's last commit at refs/merge-requests/<n>/head once its branch is gone, until 14 days after the merge (read
@@ -205,7 +205,7 @@ judged, the branch stays. The branch's own tip is read last, so that only a comm
 Where git alone answered, one goes only where the default branch holds its lines as they stand on it, and by git branch -d
 unless origin's default branch holds each of its commits: a patch id, by which git can call it merged, skips blanks. On a
 GitLab that says the request merged, a branch with commits that neither place holds by name goes by that same rule: there the
-Rebase button gives the request new commits, and a branch must not stay for GitLab's word that would go without it. A closed
+Rebase button gives the request new commits, and GitLab's word that it merged must not keep a branch that would go without it. A closed
 item with a null pr, or with host_answer gitlab, keeps its record where the branch stands here again.
 A merged branch's record goes once the branch is deleted, is not here (save where elsewhere is true), or is kept for commits
 neither of the two holds, save where the user is to read its commits first and it is checked out: that takes a later run. Where the line lets them
@@ -494,12 +494,14 @@ def _service(sg, root, origin):
 
 def _ask(sg, service, question):
     """<question>(<service>)'s answer, (host_answer, what it found): glab is asked on a GitLab, and gh anywhere else, first
-    also where a ref alone says that it is a GitLab, since gh answers for no such host. A call that hangs is made once,
-    whatever becomes of what it was made for. On a GitLab whose word is missing, whatever the reason, it is gitlab."""
+    also where a ref alone says that it is a GitLab: where gh answers it is none. A call that hangs is made once, whatever
+    becomes of what it was made for. On a GitLab whose word is missing, whatever the reason, it is gitlab."""
     said, got = ("capped", None) if service["capped"] else question(service)
     if service["sign"] and not service["gitlab"] and said in ("no-answer", "capped"):
         service["gitlab"] = service["sign"]
         said, got = question(service)
+    if said == "answered" and not service["gitlab"]:
+        service["sign"] = None
     service["capped"] = said == "capped"
     return "gitlab" if service["gitlab"] and said not in ("answered", "unsafe-base") else said, got
 
@@ -520,22 +522,21 @@ def _by_gh(sg, service, branch, number):
 
 def _by_glab(sg, service, branch, number):
     """_by_gh on a GitLab, by glab. A record can hold the number of another branch's request: where the push itself named none,
-    it was found by its commit, which two branches can share. So such a one, or a fork's, is not this branch's, and the
-    branch's name is asked; the number is None then."""
+    it was found by its commit, which two branches can share. So such a one, or a fork's, is not this branch's, nor is one
+    that is gone, and the branch's name is asked; the number is None then. Where that fails too, glab cannot read the
+    project, so that it counts as a call that hung: no more is asked."""
     at, ask = service["gitlab"], _fo().asked
     if number:
         said, got = ask(at, "merge_requests/%d" % number)
-        if said != "answered":
-            return said, None, None
         pr = _as_pull_request(at, got)
-        if not pr or pr["number"] != number:
-            return "malformed", None, None
-        if got.get("source_branch") == branch and not pr["isCrossRepository"]:
+        if said in ("capped", "malformed") or said == "answered" and (not pr or pr["number"] != number):
+            return "capped" if said == "capped" else "malformed", None, None
+        if pr and got.get("source_branch") == branch and not pr["isCrossRepository"]:
             return said, [pr], number
     said, got = ask(at, "merge_requests?" + urllib.parse.urlencode([
         ("source_branch", branch), ("state", "all"), ("scope", "all"), ("per_page", PR_READ)]))
     if said != "answered":
-        return said, None, None
+        return "capped" if said == "no-answer" else said, None, None
     found = [_as_pull_request(at, x) for x in got] if isinstance(got, list) else [None]
     if None in found or any(x.get("source_branch") != branch for x in got):
         return "malformed", None, None
@@ -558,8 +559,9 @@ def _in_utc(stamp):
 def _as_pull_request(at, x):
     """<x>, a merge request of the GitLab <at> as glab printed it, in the fields that gh gives of a pull request (_valid_pr),
     with gitlab true; of a fork's only its number and that it is one. None where it is none. Its address is <at>'s page for
-    the number, never the one it was printed with. The merge commit is the one GitLab names, or else its squash; it names
-    neither after a fast-forward, which leaves the request's own last commit on the branch (gitlab.com, 2026-12-26)."""
+    the number, never the one it was printed with. The merge commit is the one GitLab names, or else its squash. It names
+    neither after a fast-forward (gitlab.com, 2026-12-26), and none is made up: what stands before the request's own last
+    commit then is not what the default branch was before the merge."""
     if not (isinstance(x, dict) and type(x.get("iid")) is int and x["iid"] > 0):
         return None
     fork, state = not _fo()._inside(x), x.get("state")
@@ -568,7 +570,7 @@ def _as_pull_request(at, x):
     state = _fo().STATES.get(state) if isinstance(state, str) else None
     merged, head = state == "merged", x.get("sha")
     ended = None if state == "open" else _in_utc(x.get("merged_at" if merged else "closed_at"))
-    made = (x.get("merge_commit_sha") or x.get("squash_commit_sha") or head) if merged else None
+    made = (x.get("merge_commit_sha") or x.get("squash_commit_sha")) if merged else None
     if state is None or not (ended or state == "open") or not isinstance(x.get("target_branch"), str) \
             or not all(isinstance(commit, str) and _OID.match(commit) for commit in (head, made or head)):
         return None
@@ -1290,11 +1292,9 @@ def _holds(sg, root, item):
     """Whether <item>'s merged head can be read here, fetched where it is not: the remote may have deleted the branch
     before its last commit was ever fetched. The fetch writes no ref, and what it brought counts only where it holds
     that very commit. A GitLab drops the request's ref 14 days after the merge and keeps its commits (read off gitlab.com on
-    2026-12-26, ten weeks after one), so there the commit is asked for by its own name, which a server can refuse."""
-    head = item["merged_head"]
-    if not item.get("gitlab"):
-        return _here(sg, root, head, "refs/pull/%d/head" % item["pr"])
-    return _here(sg, root, head, head) or _here(sg, root, head, "refs/merge-requests/%d/head" % item["pr"])
+    2026-12-26, ten weeks after one), so there the commit is asked for by its own name, which a server can refuse once no ref
+    has it."""
+    return _here(sg, root, item["merged_head"], item["merged_head"] if item.get("gitlab") else "refs/pull/%d/head" % item["pr"])
 
 
 def _here(sg, root, commit, ref):
@@ -1366,13 +1366,13 @@ def _judge(sg, root, item, specs=False):
             default, onto = item["default"], _full(item["default_ref"])
             # As where git alone answers, by which such a branch would go: a GitLab that merges by fast-forward alone has its
             # users rebase a request there, which leaves the branch here with none of the commits that merged.
-            exact = item.get("gitlab") and item.get("offline") is False and _holds_work(sg, root, onto, tip)
+            exact = item.get("gitlab") and _holds_work(sg, root, onto, tip)
             if _holds(sg, root, item):
                 n, words = _beyond(sg, root, item, tip)
                 over = n > 0 and item.get("offline") is False
                 replaced = over and pushed() and _replaced(sg, root, item["head"], item["merged_head"])
                 if exact:
-                    pass  # nothing keeps it
+                    over = False  # nothing keeps it, and where the delete fails a later run needs the record
                 elif replaced:
                     ahead, look = _unlike(sg, root, onto, tip), _to_read(sg, root, item["branch"], tip, onto)
                 elif over and _new_work(sg, root, onto, tip):
@@ -3399,7 +3399,7 @@ with open(os.path.join(home, "gh.json")) as fh:
     say = json.load(fh)
 if say.get("hang") == a[a.index("-R") + 1]:
     time.sleep(60)
-if say.get("fail"):
+if say.get("fail") in (True, a[1]):
     sys.exit("not logged in")
 if "raw" in say:
     print(say["raw"])
@@ -5218,7 +5218,7 @@ def group_gitlab_says(tmp):
     check("  !3  OPEN \u2014 " + home % ("api", 3) in _ar().report(_check(tmp)), "and an open one is called open, by GitLab's sign")
     for name, made, want in (("a squash and a merge commit", {"squash_commit_sha": "c" * 40}, "b" * 40),
                              ("a squash alone", {"merge_commit_sha": None, "squash_commit_sha": "c" * 40}, "c" * 40),
-                             ("a fast-forward", {"merge_commit_sha": None}, OID)):
+                             ("a fast-forward, after which none is named", {"merge_commit_sha": None}, None)):
         _glab_says(tmp, _mr(3, FEAT, **made))
         _same(_check(tmp)["items"][0]["merge_commit"], want, "the commit the merge made: " + name)
     for stamp, want in (("2026-12-22T12:00:00Z", "2026-12-22T12:00:00Z"), ("2026-12-23T01:30:00.000+02:00", "2026-12-22T23:30:00Z"),
@@ -5258,7 +5258,8 @@ def group_gitlab_says(tmp):
             ("one that was closed can have been replaced", [_mr(7, FEAT, "closed"), _mr(9, FEAT, "opened")],
              ("open", "host", "answered", 9), 2),
             ("or not", [_mr(7, FEAT, "closed")], ("closed", "host", "answered", 7), 2),
-            ("a number that is not there", [_mr(9, FEAT)], ("none", "git", "gitlab", 7), 1)):
+            ("one that is gone", [_mr(9, FEAT, "opened")], ("open", "host", "answered", 9), 2),
+            ("and has no other", [], ("none", "host", "answered", None), 2)):
         _glab_says(tmp, *mrs)
         got, lines = asked_of(said)
         _same((got, lines), (want, [by_number % 7, of_name][:calls]), "a recorded number: " + name)
@@ -5285,8 +5286,8 @@ def group_gitlab_says(tmp):
     _branch(tmp, repo, "feat/two")
     op.write(dict(rec, branch="feat/two", head=_out(tmp, repo, "rev-parse", "feat/two")))
     absent, slow = ("m._fo().shutil = type('none', (), {'which': staticmethod(lambda name: None)})\n",
-                    "m._fo()._run.__defaults__ = (1,)\n")
-    for name, say, patch, calls in (("not installed", {}, absent, 0), ("no login there", {"fail": True}, None, 2),
+                    "m._fo()._run.__defaults__ = (1, ())\n")
+    for name, say, patch, calls in (("not installed", {}, absent, 0), ("no login there", {"fail": True}, None, 1),
                                     ("a hanging one", {"hang": True}, slow, 1)):
         _glab_says(tmp, _mr(3, FEAT), **say)
         plan, lines = asked_of(lambda: _check(tmp, patch=patch))
@@ -5302,6 +5303,15 @@ def group_gitlab_says(tmp):
     _same((sorted(i[f] for i in plan["items"] for f in fields[:3]), len(_lines(tmp, "gh.log")), len(lines)),
           (["answered", "answered", "host", "host", "merged", "none"], 1, 2),
           "where only a ref says that it is a GitLab, glab is asked once gh gave no answer, and gh no more")
+    _no_records()
+    op.write(dict(rec, pr=3))
+    _gh_says(tmp, dict(_pr(3, FEAT, "CLOSED", headRefOid=head), url="https://git.example.com/acme/api/pull/3"), fail="list")
+    plan, lines = asked_of(lambda: _check(tmp, patch=unsure))
+    check(lines == [] and any(line.startswith("  #3  closed without merging, and whether another") for line in _ar().report(plan)),
+          "and where gh has answered once it is none, whatever becomes of the next call: %r" % lines)
+    _no_records()
+    for one in (rec, dict(rec, branch="feat/two", head=None)):
+        op.write(one)
     _gh_says(tmp, dict(_pr(3, FEAT, "OPEN", headRefOid=head), url="https://git.example.com/acme/api/pull/3"))
     plan, lines = asked_of(lambda: _check(tmp, patch=unsure))
     _same((sorted((i["state"], i["gitlab"]) for i in plan["items"]), lines), ([("none", False), ("open", False)], []),
@@ -5310,9 +5320,9 @@ def group_gitlab_says(tmp):
 
 def group_gitlab_merges(tmp):
     """after-merge.py on a GitLab origin where glab answers: each way to merge, from the check to the clean-up. With GitLab's
-    word nothing is left that git alone would clean up."""
+    word that it merged nothing is left that git alone would clean up."""
     _tools(tmp)
-    fields = ("state", "evidence", "host_answer", "pr")
+    op, fields = _op(), ("state", "evidence", "host_answer", "pr")
 
     def world(name, how, then=None, **kw):
         """(the item by git alone, the one once GitLab says how the request merged, the checkout), those of _requested, the
@@ -5337,7 +5347,7 @@ def group_gitlab_merges(tmp):
                   (["merged", "host", "answered", 1], "main", was), "merged by %s, as GitLab says" % name)
             # Where the branch was rebased on the server and still stands there, git refuses.
             left = how == "server" and not gone
-            check((b["deleted"], b["record"]) == (not left, "removed") and any(line.startswith(
+            check((b["deleted"], b["record"]) == (not left, "kept" if left else "removed") and any(line.startswith(
                 "  !1  merged \u2014 " + ("kept %s: its pull request got other commits before it merged, and 1 commit here is not on "
                                       "main by name." if left else "deleted %s") % FEAT) for line in lines),
                   "its branch is gone, or the user is told: %s\n%s" % (name, "\n".join(lines)))
@@ -5357,6 +5367,29 @@ def group_gitlab_merges(tmp):
         check(any(line.startswith("  !1  merged \u2014 " + (
             "kept %s: its pull request got other commits before it merged, and 1 commit here is not on main as you pushed it"
             if kept else "deleted %s") % FEAT) for line in lines), "and it is said: %s\n%s" % (review, "\n".join(lines)))
+        # The request merged before the record was written, by a clock that is off: its commit, not here, holds the pushed one.
+        _git(tmp, repo, "prune", "--expire=now")
+        with open(os.path.join(tmp, "glab.json"), encoding="utf-8") as fh:
+            _glab_says(tmp, *(dict(x, merged_at="2026-12-01T00:00:00Z") for x in json.load(fh)["mrs"]))
+        _no_records()
+        op.write(dict({f: item[f] for f in op.FIELDS}, pr=None, url=None))
+        _same(_check(tmp)["items"][0]["state"], "none" if kept else "merged", "which request is this push's: " + review)
+    # The delete cannot be made: the record has to be there for the run that makes it.
+    for name, held in (("inuse", "it is checked out at"), ("away", "could not be fetched again before the delete")):
+        before, item, repo = world(name, "server")
+        _git(tmp, repo, "checkout", "-q", "main")
+        if name == "inuse":
+            _git(tmp, repo, "worktree", "add", "-q", os.path.join(tmp, "linked"), FEAT)
+        else:
+            _write(os.path.join(tmp, "ssh-down"), "")
+        b = _settle(tmp, item)["repos"][0]["branches"][0]
+        check((b["deleted"], b["record"]) == (False, "kept") and held in b["kept"], "%s: %r" % (name, b))
+        if name == "inuse":
+            _git(tmp, repo, "worktree", "remove", os.path.join(tmp, "linked"))
+        else:
+            os.unlink(os.path.join(tmp, "ssh-down"))
+        b = _settle(tmp, _check(tmp)["items"][0])["repos"][0]["branches"][0]
+        _same((b["deleted"], b["record"]), (True, "removed"), "and the next run finishes it: " + name)
     # A server that gives a commit by its ref alone, as git's first protocol has it, and then has dropped the ref.
     for old, kept in ((False, "its pull request got other commits before it merged"),
                       (True, "the merged commit %s cannot be read here, so nothing shows what was merged")):
@@ -5367,10 +5400,10 @@ def group_gitlab_merges(tmp):
         kept = kept % item["merged_head"][:7] if old else kept
         check(b["deleted"] is False and any("merged \u2014 kept %s: %s" % (FEAT, kept) in line for line in lines),
               "a commit that cannot be had by its name, its ref dropped: %d\n%s" % (old, "\n".join(lines)))
-    before, item, repo = world("unread", "server", old=True)
+    before, item, repo = world("unread", "--squash", old=True, review="beside")
     _git(tmp, repo, "config", "protocol.version", "0")
-    _same((_settle(tmp, item)["repos"][0]["branches"][0]["deleted"], _out(tmp, repo, "cat-file", "-t", OID)), (True, ""),
-          "one whose work main holds goes all the same, by git's own rule")
+    _same((_settle(tmp, item)["repos"][0]["branches"][0]["deleted"], _out(tmp, repo, "cat-file", "-t", item["merged_head"])),
+          (True, ""), "one whose work main holds goes all the same, by git's own rule")
     before, item, repo = world("reworded", "server")
     _git(tmp, repo, "commit", "-q", "--amend", "-m", "other words")
     lines = []
@@ -5405,6 +5438,13 @@ def group_gitlab_specs(tmp):
     _same(_check(tmp, "--specs", specs)["session_pr"], home % ("specs", 4), "the session branch's open request is named")
     _glab_says(tmp, _mr(4, "session/me", "closed"))
     _same(_check(tmp, "--specs", specs)["session_pr"], None, "and a closed one is not")
+    _op().write(_rec(repo_path=specs, host="git.example.com", slug="acme/specs", kind="specs", branch="design/A-1", pr=None, url=None,
+                     specs="git.example.com/acme/specs"))
+    _glab_says(tmp, hang=True)
+    got, calls = _check(tmp, "--specs", specs, patch="m._fo()._run.__defaults__ = (1, ())"), _lines(tmp, "glab.log")[-2:]
+    _same(([i["host_answer"] for i in got["items"]], got["session_pr"], ["design" in line for line in calls]),
+          (["gitlab"], None, [False, True]), "nor is it asked for where a call for that repository hung")
+    _no_records()
     _git(tmp, specs, "config", "--unset", "workflows.sessionBranch")
     names = ["%02d.md" % n for n in range(21)]
     for n, name in enumerate(names):
@@ -9903,7 +9943,7 @@ def group_report_rest(tmp):
         "from branches of that name, forks' among them, and the newest 100 do not settle it, so git alone was asked.", "and "
         "why, where a list was too long")
     lab = dict(evidence="git", host_answer="gitlab")
-    has(_worded_plan(i(**lab), i("none", **lab), **done), "GitLab did not answer, so git alone was asked: it shows what has "
+    has(_worded_plan(i(**lab), i("none", **lab), **done), "GitLab gave no answer that settles it, so git alone was asked: it shows what has "
         "reached the default branch, not whether a merge request is open or closed. GitLab answers through glab, its own client, "
         "logged in there: glab auth status", "what a GitLab's lines rest on, once")
     _same(blocks(_worded_plan(i("none", **lab), **ran))[-1], "Next: merge !97; or, where it merged with all your commits, or was closed "
