@@ -20,7 +20,7 @@ The canonical structure each BRD-route artifact is authored and reviewed against
 
 The rules the BRD route and the idea ladder both execute.
 
-- `linked-sources.md` — how a markdown document's links are found, resolved and walked, once for `/brd-intake` and `/idea`: the four link forms (the `[[wikilink]]` among them), the vault-aware resolution that reports an ambiguous wikilink rather than guessing between two files, the read-only breadth-first walk and the record it produces, and the rule that a file is taken only where a chain of taken markdown reaches it.
+- `linked-sources.md` — how a markdown document's links are found, resolved and walked, once for `/brd-intake` and `/idea`: the four link forms (the `[[wikilink]]` among them), the vault-aware resolution that reports an ambiguous wikilink rather than guessing between two files, the list a program takes a document's links from, all of one depth at once, the read-only breadth-first walk and the record it produces, and the rule that a file is taken only where a chain of taken markdown reaches it.
 - `branch-copies.md` — what `/create-prd`, `/create-ard` and `/specify` do where they would write a folder's first document and another branch holds one: the look, the stop, and its way on for a finished copy, an unfinished one, and one on a branch cut before the folder was renamed. The first call of `workflows-core`'s `waiting-versions` skill finds the copies and says which are finished.
 
 ## PRD-ladder formats

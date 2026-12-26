@@ -626,11 +626,12 @@ Use `choices` arrays; 2–4 options, and never author an "Other" option — the 
    and what neither holds is named as not on record; beside the verdict it says that the specification
    has waited for its handoff since, and that an edit made to it meanwhile was not reviewed. Where Phase 2.5 names an input that changed since
    the settled stages were built on it, the run goes on through Phases 3 to 7 as any resume does, step
-   3 asked then.
+   3 asked then, where it was not asked yet.
 
 3. **Repo refresh policy** (governs Phase 4's `code-scanner` dispatches) — asked **after** step 4 below
-   has settled `$REPOS_PATH`, and only where step 4 did not take *Proceed without code scan*, since then
-   no repository is scanned and nothing is refreshed: execute `refresh-question` (`Skill(skill: "workflows-core:reference", args: "scan-refresh refresh-question")`) with `session_repo` as that reference's §1 finds it, `asks: true` and `scan_list: unknown` — Phase 3 derives the repositories after this question, and its gate can add one. Where the session's own repository stands on a branch other than its default, it asks the four-option question, which recommends reading that repository at its default branch by ref, its checkout left where it stands, wherever the run can tell its default branch.
+   has settled `$REPOS_PATH`, as the last of this phase's questions, so that it does not come alone, minutes
+   later, to a person who has left. Execute `refresh-question` (`Skill(skill: "workflows-core:reference", args: "scan-refresh refresh-question")`) with `session_repo` as that reference's §1 finds it, `asks: true` and `scan_list: unknown` — Phase 3 derives the repositories after this question, and its gate can add one. Where the session's own repository stands on a branch other than its default, it asks the four-option question, which recommends reading that repository at its default branch by ref, its checkout left where it stands, wherever the run can tell its default branch.
+   **It is not asked** where step 4 took *Proceed without code scan*, nor where there is no clone to refresh: `session_repo` is `none`, and no directory directly under an entry of `$REPOS_PATH` passes the `.git` test Phase 3 step 2 makes. **Phase 3 asks no second one**, whatever it finds. Where none was asked and Phase 3 is given a clone after all, the policy is *fetch only*, which moves no checkout, and the run says so beside that clone.
 
 4. **Repos search base (`$REPOS_PATH`) — resolved, never asked.** Resolve `${REPOS_PATH:-/workspace}`
    (a single directory or a colon-separated list) and carry it as `$REPOS_PATH`; it is shown on the
@@ -1155,7 +1156,7 @@ derived, resolved or gated, and Phase 4 dispatches no `code-scanner`.
    `$REPOS_PATH` where `test -e '<dir>/.git'` succeeds — tested before any git call names the directory, and `<dir>` single-quoted in both commands, each `'` it holds written `'\''` (`workflows-core:read-only-repos` §0) — run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 5 git -c safe.bareRepository=explicit -C '<dir>' remote get-url origin 2>/dev/null | sed -E -n '$!q; \,^[^/]*[Tt][Pp][Ss]?://,{\,[?#].*@,q; s,[?#].*,,;}; s#/+$##; s#\.git$##; s#.*[/:@]##; p'` (`workflows-core:bounded-run`), one command, so origin's URL never reaches the run's output: it prints that clone's slug, `workflows-core:components` §1's — the URL's last path segment, what follows its last `/`, `:` or `@` once a query, a trailing `/` and then `.git` are stripped. Skip directories with no `.git`
    or where it prints nothing — no `origin`, a call that fails or times out, or a URL holding a line break, or an `@` after a `?` or `#`. Where `arch_grounding: ON`, mark the clone that is `arch_toplevel` `architecture repository — scanned without refresh`: Phase 4 scans it, where a theme resolves to it, with refresh off.
 
-3. **Resolve each candidate against the map.** One match → use it. Two or more → the repository is
+3. **Resolve each candidate against the map.** Say first, one line each, which clone each candidate has, or that it has none under `$REPOS_PATH`. One match → use it. Two or more → the repository is
    cloned more than once: ask which clone to scan, each option one clone's absolute path, two to four
    of them, and past four the first three and *Another clone (you'll be prompted for its path)*, as
    `workflows-core:epic-picker` *The cap* says: `choices: ["<clone 1>", "<clone 2>"]`. No match →
@@ -1169,7 +1170,7 @@ derived, resolved or gated, and Phase 4 dispatches no `code-scanner`.
    continue without this repo's scan* left out, record
    a feasibility `- [ ]` open question in `_session.md` (e.g. "Cannot ground <theme> — `<repo-slug>` is
    not mounted; feasibility unverified"), which Phase 5 carries into the stage it bears on, report the gap to the user now, and **PROCEED** to Phase 4
-   with the repositories step 3 resolved. Describe the missing capability and why it matters — the
+   with the repositories step 3 resolved — with none, it scans nothing, and the specification is written without code, on these open questions. Describe the missing capability and why it matters — the
    specification cannot name or link an unmounted repo's code, so any claim resting on it stays an
    open question until the repo is mounted and `/specify` is re-invoked (Phase 5 keeps `_session.md`
    current, so the run is resumable).
@@ -1178,7 +1179,7 @@ derived, resolved or gated, and Phase 4 dispatches no `code-scanner`.
 
 ## Phase 4 — Light code scan
 
-Where Phase 1 step 4 took *Proceed without code scan*, dispatch no `code-scanner`; the documentation
+Where Phase 1 step 4 or Phase 3 step 1 took *Proceed without code scan*, or Phase 3 step 3 resolved no repository, dispatch no `code-scanner`; the documentation
 and architecture grounding below still run.
 
 Spawn `code-scanner` instances in **batches of up to 4 concurrent agents** per Agent message, on the
@@ -1202,12 +1203,12 @@ For each repo in the batch:
   >   paths:    [the target's `paths` where Phase 3 narrowed to an Epic's target, else directory globs inferred from themes, or []]
   >   keywords: [grep keywords extracted from themes]
   > refresh:
-  >   [per `workflows-core:scan-refresh`'s mapping for this repository (its §5) — `switch_to_default_branch`, `pull`, and `read_default_by_ref` where true — the policy being Phase 1's answer]
+  >   [per `workflows-core:scan-refresh`'s mapping for this repository (its §5) — `switch_to_default_branch`, `pull`, and `read_default_by_ref` where true — the policy being Phase 1 step 3's]
   > dependency_coupling: true"
 
 **Every dispatch asks for the dependency-coupling list**, which Stage 5 reads: a fault-isolation test case — one dependency failing while another succeeds — is valid only where the scan shows the other does not itself call the failing one on that path.
 
-A repository Phase 3 marked `architecture repository — scanned without refresh` is dispatched with `refresh: { switch_to_default_branch: false, pull: false }` whatever Phase 1 chose: it is the repository the architecture snapshot describes, and it is never switched, pulled or stashed.
+A repository Phase 3 marked `architecture repository — scanned without refresh` is dispatched with `refresh: { switch_to_default_branch: false, pull: false }` whatever that policy is: it is the repository the architecture snapshot describes, and it is never switched, pulled or stashed.
 
 **Documentation grounding (optional).** Phase 1 resolved it and showed its line — before this phase's `code-scanner` dispatches — and nothing here resolves it again. Where it resolved `docs_grounding: ON`, `dispatch-docs-grounder` (`workflows-core:docs-grounding`) with `feature_summary` = the scoped Epic/PRD goal, `key` = the focus key, `themes` = the Phase 2 capability themes. Carry the digest into the Phase 5 grill with **grill-rank** consumption. Where it resolved OFF, dispatch nothing.
 

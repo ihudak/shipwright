@@ -53,7 +53,7 @@ Where the installed script exists it also writes the identity record, `~/.claude
 
 Runs on `SessionStart` where the matcher is `compact`: after `/compact` and after a compaction Claude Code makes by itself, never at another session start. It runs `scripts/after-compaction.py`.
 
-When a conversation grows too long, Claude Code replaces it with a summary and keeps at most the start of a typed command's text, sometimes nothing. Many commands of this family are far longer, so the run that goes on would miss its later phases: the gates, the questions, the handoff. A skill's text comes back when the run calls the skill again; nothing calls a typed command again. So the hook finds the command in the session's transcript and gives Claude a note of 1,500 to 3,700 characters (400 to 900 tokens): what you typed, the command's file, its parts by line, which of them hold for the whole run or for one mode of it, and that shared references have to be read again. Claude then reads the part it stands in, and each later part when it gets there. On your screen stands one line:
+When a conversation grows too long, Claude Code replaces it with a summary and keeps at most the start of a typed command's text, sometimes nothing. Many commands of this family are far longer, so the run that goes on would miss its later phases: the gates, the questions, the handoff. A skill's text comes back when the run calls the skill again; nothing calls a typed command again. So the hook finds the command in the session's transcript and gives Claude a note of 1,500 to 3,700 characters (400 to 900 tokens): what you typed, the command's file, its parts by line, which of them hold for the whole run or for one mode of it, and that shared references have to be read again. Claude then reads the part it stands in, and each later part when it gets there. A run that goes on after its last commit, as `/product-workflows:brd-split` does with *Ground now*, keeps what is still to do in a run folder: there the note names that section and the folder too, and while one of the children is grounded, `/product-workflows:prd-ground` beside it. On your screen stands one line:
 
 ```
 workflows-core: this conversation was compacted. Claude was told where the full text of /dev-workflows:design stands, in case its run goes on.
@@ -66,7 +66,6 @@ It says that Claude was told, not that Claude did as told. A part read again cos
 **When it says nothing:**
 
 - no command of this family longer than 20,000 characters ran in the session, or the newest one has ended, or you called it finished or abandoned when a later command asked, and none before it is recorded as still open;
-- `/product-workflows:brd-split` goes on with *Ground now* and the conversation is compacted between two children: the command has made its last commit by then, and the children still to come stand in the summary alone. Compacted while a child is grounded, the note names `/product-workflows:prd-ground` and says nothing of the others;
 - a subagent was compacted, not your conversation;
 - the session runs on a Claude Code older than 2.1.347, the oldest version on which the hook was seen to tell a subagent from your conversation;
 - the command's file stands in no folder that Claude Code's plugin registry or plugin cache holds, as with `claude --plugin-dir`;

@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.87.0] — 2026-12-26
+
+**`/design` and `/implement` say when a newer PRD waits, and `/design` looks for your code clones before it asks about them.** Update `workflows-core`, `product-workflows` and `dev-workflows` together, then restart Claude Code. No session was run.
+
+### Security
+
+- `/implement` hands its state over in a file.
+
+### Added
+
+- **`/design` and `/implement` name a newer PRD that waits** on a branch that is not merged, in a line.
+
+### Changed
+
+- **`/design` looks for the clones before it asks which repositories the design spans**, names those that have none, and asks how to refresh them only once the set is settled. It no longer goes on with no repository: the only one cannot be taken out, and skipping it ends the run.
+- `/conformance` stops with `CONFORMANCE_BRANCHES_NOT_READ` where it cannot tell whether a `conformance/` branch other than its own holds a record, as beside an older `workflows-core`; the message says what to do.
+
+### Fixed
+
+- `/conformance` no longer takes a branch that was merged by a squash beside another change for one that still holds a record.
+- On a Mac, a test report that git tracks in a folder whose name holds an accent is never moved.
+
 ## [4.86.1] — 2026-12-25
 
 **Small fixes; most people will see no difference.** The scripts were run, a session was not.

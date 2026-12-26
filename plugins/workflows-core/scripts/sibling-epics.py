@@ -40,6 +40,7 @@ Exit 0: it ran, one JSON object on stdout. Exit 2: it could not run, and stderr 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
 import json
 import os
@@ -50,6 +51,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 
 # Python before 3.15 reads its arguments by the locale's codec. Under one that is not UTF-8, start again in UTF-8 mode with
 # the bytes they came in (every script holds this block as it stands: scripts/check-inline-python.py).
@@ -130,6 +132,25 @@ def _git(root, *args, **kw):
         raise Stop("git could not be run in --specs")
 
 
+def _one(a, b):
+    """Whether two paths are one file on this disk: a Mac's finds a name under either spelling of its accents, another holds two."""
+    with contextlib.suppress(OSError):
+        return os.path.samestat(os.lstat(a), os.lstat(b))
+    return False
+
+
+def _spellings(root, path):
+    """<path>, below <root>, as it stands, then in each other spelling of its accents under which this disk finds the very same
+    file: git on macOS writes a name composed into a tree, and the disk can hold it decomposed. Of a path that is not there, the
+    part that is."""
+    head, tail = path, ""
+    while head and not _one(os.path.join(root, head), os.path.join(root, head)):
+        head, _, last = head.rpartition("/")
+        tail = "/" + last + tail
+    forms = dict.fromkeys(unicodedata.normalize(form, head) for form in ("NFC", "NFD"))
+    return [path] + [f + tail for f in forms if f != head and _one(os.path.join(root, f), os.path.join(root, head))]
+
+
 def git(root, *args, raw=False):
     r = _git(root, *args)
     if r.returncode:
@@ -166,18 +187,18 @@ def carrier(texts):
     return None
 
 
-def entries(root, ref, parent, own):
-    """{(key, name): (blob, path)} of the design, the specification and the epic.md of each EPIC- folder right under <parent>, as <ref> holds
+def entries(root, ref, parents, own):
+    """{(key, name): (blob, path)} of the design, the specification and the epic.md of each EPIC- folder right under <parents>, one folder in each spelling, as <ref> holds
     them, or None where git could not list it. A folder's key is the one its carrier says; only where none does is it read
     off the folder's name, taking as many numbers as <own>, this Epic's key, has -- or all there are, where that reads as <own>."""
-    listed = git(root, "ls-tree", "-r", "-z", "--full-tree", ref, "--", parent + "/")
+    listed = git(root, "ls-tree", "-r", "-z", "--full-tree", ref, "--", *(parent + "/" for parent in parents))
     if listed is None:
         return None
     folders = {}
     for row in listed.split("\0"):
         head, _, path = row.partition("\t")
         folder, _, name = path.rpartition("/")
-        if name.endswith(".md") and folder.rpartition("/")[0] == parent and FOLDER_RE.match(folder) and head.split()[0] in ("100644", "100755"):
+        if name.endswith(".md") and folder.rpartition("/")[0] in parents and FOLDER_RE.match(folder) and head.split()[0] in ("100644", "100755"):
             folders.setdefault(folder, {})[name] = head.split()[2]
     texts = blobs(root, [b for f in folders.values() if set(f) & set(DOCUMENTS) for b in f.values()])
     out = {}
@@ -194,16 +215,16 @@ def entries(root, ref, parent, own):
     return out
 
 
-def documents(root, sha, parent, own, folder, heads=None):
+def documents(root, sha, parents, own, folders, heads=None):
     """(each document of a sibling: (key, name, state, branch, blob, local), merged ones first; the refs git could not list).
     local: only this clone holds the branch in that state. heads: the branches origin has, None where it did not say; a ref of
     origin's whose branch it has no more is passed over."""
     unlisted = []
-    held = entries(root, sha, parent, own)
+    held = entries(root, sha, parents, own)
     if held is None:
         raise Stop("git could not list --specs at --ref")
     def ours(k, path):  # whatever that folder's name reads as
-        return k == own or path.rpartition("/")[0] == folder
+        return k == own or path.rpartition("/")[0] in folders
 
     def past(docs, k, n):  # an epic.md whose Epic has been specified or designed there
         return n == "epic.md" and any((k, x) in docs for x in DOCUMENTS[:2])
@@ -218,16 +239,16 @@ def documents(root, sha, parent, own, folder, heads=None):
             continue
         if mine and there and git(root, "merge-base", "--is-ancestor", ref, theirs) is not None:
             continue  # origin's branch of that name holds all of it
-        now = entries(root, ref, parent, own)
+        now = entries(root, ref, parents, own)
         if now is None:
             unlisted.append(ref[len("refs/heads/"):] if mine else ref[len("refs/remotes/"):])
             continue
         base = (git(root, "merge-base", sha, ref) or "").split()
-        before = (entries(root, base[0], parent, own) if base else {}) or {}
+        before = (entries(root, base[0], parents, own) if base else {}) or {}
         for (k, n), (blob, path) in now.items():
             if ours(k, path) or past(now, k, n) or past(held, k, n) or before.get((k, n), (None,))[0] == blob or held.get((k, n), (None,))[0] == blob:
                 continue
-            if (git(root, "log", "-1", "--format=%H", "--find-object=" + blob, sha, "--", ":(top,literal)" + parent) or "").strip():
+            if (git(root, "log", "-1", "--format=%H", "--find-object=" + blob, sha, "--", *(":(top,literal)" + parent for parent in parents)) or "").strip():
                 continue  # it landed, and has been revised or moved since
             found.append((k, n, "branch", short if mine else "origin/" + short, blob, mine))
     order = lambda d: (natural(d[0]), DOCUMENTS.index(d[1]), d[2] != "merged", d[5], d[3] or "")
@@ -402,7 +423,8 @@ def collect(specs, ref, key, folder, out, draft, since):
     if not os.path.isdir(specs):
         raise Stop("--specs is not a directory")
     inside = git(specs, "rev-parse", "--show-prefix")  # the specs tree can be a folder of a larger repository
-    if inside is None or git(specs, "rev-parse", "--show-toplevel") is None:
+    top = git(specs, "rev-parse", "--show-toplevel")
+    if inside is None or top is None:
         raise Stop("--specs is not in a git work tree")
     if not re.match(r"^[A-Za-z0-9][\w./+-]*$", ref):
         raise Stop("--ref is not a plain ref name")
@@ -418,8 +440,8 @@ def collect(specs, ref, key, folder, out, draft, since):
     if not os.path.isdir(out):
         raise Stop("--out is not a directory")
     folder = inside.rstrip("\n") + folder  # from the repository's top level, as every path below is
-    parent = folder.rpartition("/")[0]
-    if inside.strip() and git(specs, "rev-parse", "--verify", "--quiet", sha + ":" + parent) is None:
+    folders, parents = (_spellings(top.rstrip("\n"), at) for at in (folder, folder.rpartition("/")[0]))
+    if inside.strip() and all(git(specs, "rev-parse", "--verify", "--quiet", sha + ":" + parent) is None for parent in parents):
         raise Stop("--ref holds no such PRD folder in --specs")
     known = set()
     if since:
@@ -436,13 +458,14 @@ def collect(specs, ref, key, folder, out, draft, since):
                 mine = files_named(passages(fh.read()))
         except OSError:
             raise Stop("--draft cannot be read")
-    whole = re.compile(r"(?:(?<![A-Za-z0-9_-])|(?<=EPIC-))%s(?![A-Za-z0-9_]|-\d)|(?<![A-Za-z0-9_-])%s(?![\w-])" % (re.escape(key), re.escape(folder.rpartition("/")[2])))
+    whole = re.compile(r"(?:(?<![A-Za-z0-9_-])|(?<=EPIC-))%s(?![A-Za-z0-9_]|-\d)|(?<![A-Za-z0-9_-])(?:%s)(?![\w-])" % (
+        re.escape(key), "|".join(re.escape(at.rpartition("/")[2]) for at in folders)))
     out = os.path.realpath(out)
     res = {"names": [], "shared": [], "threats": []}
     now, heads = fetched(specs)
     index = {"epic": key, "ref": sha, "fetched": now, "known": sorted(known), "documents": [], "found": {}, "files": {}, "left_out": {}, "unread": []}
     shared, merged = {}, {}
-    listed, unlisted = documents(specs, sha, parent, key, folder, heads)
+    listed, unlisted = documents(specs, sha, parents, key, folders, heads)
     index["unread"] = [{"key": None, "name": None, "state": "branch", "branch": b} for b in unlisted]
     for k, name, state, branch, blob, local in listed:
         if (k, name, blob) in known:
@@ -834,6 +857,28 @@ def selftest():
         o = below.run(specs=os.path.join(below.root, "docs/specs"))
         got = [(d["key"], d["state"]) for d in o["documents"]] if isinstance(o, dict) else o
         check(got == [("ACME-1-01", "merged"), ("ACME-1-03", "branch"), ("ACME-1-04", "merged")], "a specs tree below the top level: %r" % (got,))
+        # a disk and a tree that spell the accents of the folders in two ways, as on macOS, whose disk finds a name under either
+        global _one
+        nfc, real = (lambda path: unicodedata.normalize("NFC", path)), _one
+        for held in ("\u00f6", "o\u0308"):
+            mine, theirs = ("specifications/PRD-ACME-1-l%ssung/EPIC-ACME-1-0%d-gr%ssse" % (held, n, held) for n in (2, 1))
+            w = World(tmp, "form-%d" % len(held), {mine + "/epic.md": ME[folder("02") + "/epic.md"], theirs + "/design.md": design("## Data flow\n\n- %s waits." % mine.rpartition("/")[2])})
+            w.git("switch", "-q", "-c", "spec/ACME-1-01-x")
+            w.commit({theirs + "/specification.md": "## Scope\n\nACME-1-02 does the rest.\n", mine + "/specification.md": "ACME-1-02\n"})
+            w.git("switch", "-q", "main")
+            for asked in ("NFC", "NFD"):
+                out = os.path.join(w.tmp, asked)
+                os.makedirs(out)
+                _one = lambda a, b: nfc(a) == nfc(b)
+                try:
+                    o = collect(w.root, "main", "ACME-1-02", unicodedata.normalize(asked, mine), out, None, None)
+                finally:
+                    _one = real
+                check([(d["key"], d["state"]) for d in o["documents"]] == [("ACME-1-01", "merged"), ("ACME-1-01", "branch")] and o["found"]["names"] == 2,
+                      "%a, asked for as %s: %r" % (held, asked, o))
+            other = unicodedata.normalize("NFD" if held == "\u00f6" else "NFC", mine)
+            if not os.path.exists(os.path.join(w.root, other)):  # on another disk the two are two folders, and that one is not there
+                check(w.run(epic=other)["documents"] == [], "%a: a folder of the other spelling is another" % held)
         w = World(tmp, "alone", {folder("02") + "/epic.md": "x\n"})
         o = w.run()
         check((o["documents"], o["names"], o["shared"], o["threats"]) == ([], [], [], []), "an Epic alone: %r" % o)
