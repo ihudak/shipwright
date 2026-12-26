@@ -468,10 +468,21 @@ def _asked(top, paths, untracked, ignore, shown, timeout):
     env = _of_its_own(top, timeout)
     for path in paths:
         sub, setting = os.path.join(top.repo, path), ignore.get(path, ignore.get(None))
+        if setting not in ("dirty", "all") and _too_long(os.path.join(sub, ".git")):
+            raise NotRun(_line("a submodule's path is longer than this system takes: %s" % path))
         # Through a symbolic link it is no submodule, and could be this repository again.
         if setting not in ("dirty", "all") and os.path.exists(os.path.join(sub, ".git")) \
                 and os.path.realpath(sub) == os.path.join(os.path.realpath(top.repo), path):
             yield path, sub, env, not (setting == "untracked" or without and path not in ignore)
+
+
+def _too_long(path):
+    """Whether the system refuses the path for its length: whether something is there it does not say, and os.path says no."""
+    try:
+        os.lstat(path)
+    except OSError as e:
+        return e.errno == errno.ENAMETOOLONG
+    return False
 
 
 @contextlib.contextmanager
@@ -627,7 +638,7 @@ def _leading_out(here, top, known, links_below):
 
 def _tracked(repos, lost, until):
     """Each symbolic link the index of one of the repositories holds, or that of a submodule checked out in one, a real path but
-    for its last name. `lost` gets each repository whose index could not be read before the clock reached `until`."""
+    for its last name. `lost` gets each repository whose index could not be read, or not before the clock reached `until`."""
     out, left, seen = [], list(repos), set()
     while left:
         repo = left.pop()
@@ -644,6 +655,8 @@ def _tracked(repos, lost, until):
         for mode, path in ((entry[:7], os.path.join(repo, entry.partition("\t")[2])) for entry in entries if entry):
             if mode == "120000 ":
                 out.append(path)
+            elif mode == "160000 " and _too_long(os.path.join(path, ".git")):
+                lost.append(path)
             # Reached through a link it is no submodule, and one that is not checked out holds nothing.
             elif mode == "160000 " and os.path.lexists(os.path.join(path, ".git")) and os.path.realpath(path) == path:
                 left.append(path)
@@ -1184,6 +1197,18 @@ class _Lab:
         mark = "echo %s >> '%s'\n" % (tag, self.marker) if tag else ""
         self.put(name, os.fsencode("#!/bin/sh\n%s%s\n" % (mark, then)))
         os.chmod(self.path(name), 0o755)
+
+    def long_link(self, step, end, name):
+        """A symbolic link of as many steps as the system lets its text hold, and how many: Linux takes 4,095 bytes of text and
+        macOS 1,023, and neither says so in advance."""
+        for n in range(4095 // len(step), 0, -1):
+            try:
+                os.symlink(step * n + end, self.path(name))
+                return n
+            except OSError as e:
+                if e.errno != errno.ENAMETOOLONG:
+                    raise
+        raise RuntimeError("no link can be made here")
 
     def start(self, command, env=None, input=None, **kw):
         """One process of the test, under the lab's environment and with an empty stdin unless given others."""
@@ -2174,8 +2199,9 @@ def _other_cases(lab):
         want = sorted("%s/%s" % (name, link) for name in (*names, "sub", "lib/node_modules/sub") for link in ("its-own", "out", "own"))
         read, why, _ = links_out(lab.path("outer"))
         lab.put("inner/in-folder/f.txt", b"one\n")
-        deep = "in-folder/../" * 300 + "f.txt"  # as many steps as a link's text holds
-        for name, to in {"deep": deep, "deep-out": "../" * 1000 + "etc/hosts", "a": "b/x", "b": "a/x", "none": "gone/../../away/f.txt"}.items():
+        lab.long_link("in-folder/../", "f.txt", "inner/deep")
+        lab.long_link("../", "etc/hosts", "inner/deep-out")
+        for name, to in {"a": "b/x", "b": "a/x", "none": "gone/../../away/f.txt"}.items():
             os.symlink(to, lab.path("inner", name))
         steps = links_out(lab.path("inner"))[0]
         got = lab.cli("-C", lab.path("outer"), "links-out")
@@ -2241,9 +2267,14 @@ def _other_cases(lab):
             os.close(at)
         got = lab.cli("-C", lab.path("long"), "links-out")
         whole = lab.cli("-C", lab.path("long/z"), "links-out")
+        # Held as a submodule, it is not passed over as one that is not checked out.
+        lab.git("long", "update-index", "--add", "--cacheinfo", "160000,%s,%s" % ("1" * 40, "/".join([name] * 25)))
+        listed, all_ = lab.cli("-C", lab.path("long"), "changes"), lab.cli("-C", lab.path("long"), "links-out", "--within=600")
         return _problem((got.returncode, got.stdout, got.stderr) == (0, b'leads out: "found"\nleads out: "z/found-too"\nleads out: perhaps more, since'
                                                                     b' the look is not complete, so follow no symbolic link at all below this folder\n', b"")
-                        and whole.stdout == b'leads out: "found-too"\n', got, whole)
+                        and whole.stdout == b'leads out: "found-too"\n' and all_.stdout.endswith(got.stdout.splitlines(True)[-1])
+                        and listed.returncode == 125 and b"a submodule's path is longer than this system takes: " in listed.stderr,
+                        got, whole, all_, listed)
 
     def a_look_that_runs_out_of_time():
         """A tree a slow disk gives folder by folder: the look ends at its limit, names what it found, the nearest folders
@@ -2411,12 +2442,14 @@ def _other_cases(lab):
         lab.git(lab.tmp, "init", "-q", "knots")
         lab.put("knots/d/f.txt", b"one\n")
         links = {"itself": "itself", "a": "b/x", "b": "a/x", "name": "d/" + "n" * 300, "name-2": "n" * 300 + "/../d", "gone": "d/none/f.txt",
-                 "file": "d/f.txt/x", "many": "d/../" * 700 + "d/f.txt", "c0": "d", **{"c%d" % i: "c%d" % (i - 1) for i in range(1, 45)}}
+                 "file": "d/f.txt/x", "c0": "d", **{"c%d" % i: "c%d" % (i - 1) for i in range(1, 45)}}
         for name, to in links.items():
             os.symlink(to, lab.path("knots", name))
+        steps = lab.long_link("d/../", "d/f.txt", "knots/many")
         got = {json.loads(line[11:]) for line in lab.cli("-C", lab.path("knots"), "links-out").stdout.decode().splitlines() if '"' in line}
         ends = {name for name in links if name[0] == "c" and int(name[1:]) < 35}
-        return _problem({"itself", "a", "b", "name", "name-2"} <= got and not got & (ends | {"gone", "file", "many"}) and any(name[0] == "c" for name in got), got)
+        return _problem({"itself", "a", "b", "name", "name-2"} <= got and not got & (ends | {"gone", "file", "many"}) and any(name[0] == "c" for name in got)
+                        and steps > _FOLLOWED, got, steps)  # "many" is one where it holds more folders than links are followed
 
     def a_name_a_file_system_takes_for_another():
         """Text alone settles that a path stays inside only where each part of it below the top is plain ASCII without a ~: a

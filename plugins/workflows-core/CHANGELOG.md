@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.184.0] — 2026-12-26
+
+**`/promote-decisions`, `/apply-decisions` and `/init-architecture` now ask before they commit what looks like a password or a token to your architecture repository.** Update it together with `product-workflows` 3.127.0, which holds the three commands, then restart Claude Code. The scripts were run, no session was.
+
+### Added
+
+- **The step that looks through a commit to the architecture repository first**, in `architecture-promotion.md` §11.1. It names the file and the line, never the value, and asks once for the whole commit; the changelog of `product-workflows` says what the two answers do. Beside an older `product-workflows`, which has no `scripts/secret-scan.py`, the commit is made, and the report says that the scan did not run.
+- The files a run commits to the specifications repository are not looked through yet.
+
+### Fixed
+
+- **A very long line no longer holds up the look through a commit message or a pull request**: 5 seconds instead of 95 for a megabyte of the worst kind we met, and no more than about 20 for any. Past that, the text goes out as it is, and a line says so.
+- **`scripts/git-read.py` says so where a submodule's path is longer than the system takes.** Until now it passed such a submodule over as one that is not checked out. Its self-test also holds on a Mac, where a link's text may be shorter than on Linux.
+
 ## [1.183.0] — 2026-12-26
 
 **What looks like a password or a token is now taken out of the commit messages and the pull requests a run sends for your specs repository too. It finds about two of three.** So go on reading a pull request before you share it. Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, no session was.

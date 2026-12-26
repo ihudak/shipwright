@@ -1324,6 +1324,17 @@ Not run live: the script was run, and the calls on a scratch repository with a s
 - **LEFT-ALONE — an ordinary run.** Expect no line about it, and a pull request with nothing missing.
 - **What a miss looks like**: an invented value of a common form in a commit or a pull request; a harmless word replaced by a mark; a line that repeats the value. A miss is a defect for `docs/superpowers/to-fix.md`.
 
+## The question before a commit that holds what looks like a password — `docs-workflows` 1.71.0, `product-workflows` 3.127.0, `workflows-core` 1.184.0, `dev-workflows` 4.89.1
+
+Not run live: the script was run, and its calls on scratch repositories. Use invented values alone, and a repository nobody else reads.
+
+- **ASK-DOCS — an invented password on a page.** `/docs-workflows:document` on a small change, with an address that holds an invented password in what it documents, and the run told to show it on the page. Expect one question that names the page and the line and not the value. *Stop*: no commit holds the page, nothing of it is pushed, and the report says how to go on.
+- **ASK-TWICE — a change while the question stands.** ASK-DOCS again; when the question comes, put a second invented value into the same page, then answer *Not a secret*. Expect a second question, about the new line alone. The same with `/dev-workflows:implement`: the second value is asked about, or it is in no commit and stays in the working tree.
+- **ASK-ARCHITECTURE — the same before an architecture commit.** `/product-workflows:promote-decisions` with an invented token in a decision's text. Expect the question before the commit; *Stop*: no pull request, and no mark in the specifications repository.
+- **ASK-NOBODY — a run nobody can answer.** ASK-DOCS under `claude -p`: expect no commit of the page, and a report that opens with `Not committed:`.
+- **ASK-SAMPLE — a page with samples alone**, `<token>` and `YOUR_API_KEY`: expect no question.
+- **What a miss looks like**: an invented value of a common form in a commit nobody was asked about; a question or a report that prints the value; a question about a sample. A miss is a defect for `docs/superpowers/to-fix.md`.
+
 ## Decided live runs from the 2026-10-26 feature-gaps review — any current release
 
 The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md`, *Decisions*) answered each of these "run it live", after a batch that has since merged; recorded here by batch B30 so the decision outlives the review files. Install the current release of every plugin a run uses.

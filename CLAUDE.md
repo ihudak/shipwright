@@ -89,7 +89,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `workflows-core.md` | `workflows-core/**`, `*/commands/*.md`, `*/agents/*.md` | plugin facts, authorities, map |
 | `workflows-core-address.md` | `workflows-core/`: `scripts/address.py`, `skills/address/**`, `references/addressing.md`; its self-test | how an address is resolved: one script, one skill |
 | `workflows-core-model-routing.md` | as `workflows-core.md` | the model-routing authority and its callers |
-| `workflows-core-bounded-run.md` | `*/scripts/`: `bounded.py` and the four other copied scripts; `*/commands/*.md`, `*/agents/*.md`, `*/references/**`; `.github/workflows/validate-catalog.yml` (repo root) | the bounded-run authority and the copied-scripts rule |
+| `workflows-core-bounded-run.md` | `*/scripts/`: `bounded.py` and the five other copied scripts; `*/commands/*.md`, `*/agents/*.md`, `*/references/**`; `.github/workflows/validate-catalog.yml` (repo root) | the bounded-run authority and the copied-scripts rule |
 | `workflows-core-run-folder.md` | `*/scripts/run-folder.py`, `*/commands/*.md`, `*/agents/*.md`, `*/references/**` | the run-folder authority and its invariants |
 | `workflows-core-after-compaction.md` | `workflows-core/hooks/**`, three scripts | the note after a compaction |
 | `workflows-core-triage.md` | as `workflows-core.md` | the finding-triage authority |

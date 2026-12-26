@@ -165,7 +165,7 @@ Report:
 - the radar, or why there is none: how many technologies, those not in `adopt`, those the architect named, those doing the same job, the package files not read, and the file of those left out;
 - the standards: each with its status and sources; **each one left out, by title, with the sections whose rules are therefore in no standard**; the rules left out over a conflict, those that contradict what stands in the repository with both sides quoted; every document or section `not-read`, by name, with why; how many sections were `not-a-rule`, and the file that lists them;
 - **the suggestions:** each pattern and principle with its evidence. None was written; the architect writes one from `templates/`, or leaves it;
-- the test line, the review's verdict and every finding left open, and that no secret scan ran;
+- the test line, the review's verdict and every finding left open, and the scan line of each part's commit (§11.1 step 4), once where they are alike;
 - the pull request's URL, or `committed locally on <branch>` with the commands §11.1 gives, and that the clone is back on `<default>`;
 - the model routing (and any gate override, or `Model routing: bypassed — enforced <id> (flag|env)`);
 - the `Run flags:` line when Phase 0 printed one;

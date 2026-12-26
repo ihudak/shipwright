@@ -72,6 +72,15 @@ What looks like a password or a token is taken out of the commit message and the
 - one handed to a program by a short option it does not know, such as `-w <password>`;
 - one in the name of a file or a folder, which goes out with the commit whatever the text says.
 
+### A question about what a commit adds
+
+Before the run commits to the architecture repository, it looks through the lines the commit adds and the names of its files for what looks like a secret: a private key, a token of a known form, a password in an address, a password or a key given a value, an added `.env` or keystore file. Where it finds one, it names each place, never the value, and asks once for the whole commit:
+
+- **Stop — leave it uncommitted so I can remove it (Recommended).** The commit is not made, and nothing is pushed. The files stay on the run's branch, no mark is written in the specs repository, and the stop names the two ways on.
+- **Not a secret — commit it.** The report names the place, and the run does not ask about it again as long as it stays as it is. It looks once more right before it commits, and asks about what has changed since.
+
+A line that carries `gitleaks:allow` is not asked about. Where nobody can be asked, as in a run started with `claude -p`, the work stays uncommitted, and the report opens with that. Where the look cannot run, or cannot read a file, one that git-lfs keeps for instance, the run commits and says so. What a commit hook of the repository writes into the commit is not looked at. It knows a secret by its shape alone, so it does not replace reading what you commit.
+
 ## Gates
 
 Each of these stops the run before anything is written:
@@ -83,7 +92,7 @@ Each of these stops the run before anything is written:
 
 **A decision test of the repository that fails already**, on the default branch, is named before anything is compared or proposed, and the run asks whether to go on. Stopping is recommended (`ARCHITECTURE_TESTS_FAILING`): such a test cannot check what the run drafts. Where you go on, the report and the pull request name it, and the tests that did not run. Tests that leave files in the clone stop the run too (`ARCHITECTURE_TESTS_WRITE`).
 
-A test that fails only once the drafts are in, or a mark the script refuses, stops it before the commit, on the run's branch: the stop names it and how to go on. No secret scanner ships with product-workflows, and the final report says so.
+A test that fails only once the drafts are in, or a mark the script refuses, stops it before the commit, on the run's branch: the stop names it and how to go on. So does a *Stop* at [what looks like a secret](#a-question-about-what-a-commit-adds).
 
 Every stop still ends with the run's terminal commit of the specs repository, which commits what an earlier run left there and prints the `Specs repo:` line, save a stop at the run's start where `python3` cannot run the specs-repository script, which makes no commit. A stopped run runs no session maintenance and writes no feedback.
 
