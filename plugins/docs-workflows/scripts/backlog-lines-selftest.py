@@ -414,25 +414,65 @@ def case_clone_by_origin_or_name(tmp):
     _true(len(told) == 2 and told[1].find("\n   - **Where the profile records the key**") > 0, "step 5 reads the commit first")
     for word in ("lacks the commit the backlog records", "and no commit either, which would tell whether the clone of its name"):
         _true(word in told[1], "the question says " + word)
-    for form in ("`{ repo, path, origin, ref, scanned_at }`", "path: <specs path>, specs: true, ref:",
-                 "one `{name, path, origin}` entry per repository", "one `{name, path, origin}` entry, each value quoted, for"):
+    for form in ("`{ repo, origin, ref, scanned_at }`", "{ repo: <the last path segment of <specs path>>, specs: true, ref:",
+                 "one `{name, origin}` entry per repository", "one `{name, origin}` entry, each value quoted, for"):
         _true(form in audit, "/docs-audit writes " + form)
+    # No run writes where a clone lies on the machine it runs on, and one that writes the file takes out what an older wrote.
+    with open(os.path.join(HERE, os.pardir, "commands", "docs-init.md"), encoding="utf-8") as fh:
+        init = [ln for ln in fh.read().split("\n") if ln.startswith("- **`source_repos[]`**")]
+    with open(os.path.join(HERE, os.pardir, "commands", "docs-profile.md"), encoding="utf-8") as fh:
+        profile = fh.read()
+    _eq(len(init), 1, "/docs-init's paragraph on the key, once")
+    _true("no `path`" in init[0] and "`path` (its absolute path)" not in init[0], "/docs-init writes no path")
+    _true("**A `source_repos[].path` goes.**" in profile, "/docs-profile's refresh takes it out")
+    for form in ("{name, path", "{ repo, path", "path: <specs path>"):
+        _true(form not in audit + init[0] + rule[0], "no text writes " + form)
+    for name, text, start in (("format", fmt, "schema_version: 1\n"), ("schema", schema, "schema_version: 1\n")):
+        example = text.split(start, 1)[1].split("```", 1)[0]
+        entries = re.findall(r"(?m)^  - \{ (?:repo|name): [^}]*(?:origin|ref):[^}]*\}", example)
+        _true(len(entries) >= 2 and not any("path:" in e for e in entries), "the %s's example gives no path" % name)
+    kept = [ln for ln in fmt.split("\n") if "**An entry so kept is written back as it stands, less a `path`**" in ln]
+    _eq(len(kept), 1, "a kept entry is written back without its path, said once")
+    # Without its path nothing else would tell an older release's entry of the specs repository from one of a clone.
+    _true("one no surface of another kind names gets `specs: true`" in kept[0], "and the specs repository's gets its mark")
+    # One with no origin takes the clone's while its path still leads to it here; the specs repository's never has one.
+    _true("or, where that gives none, of the clone at the `path`, where one stands here" in kept[0]
+          and "gets `specs: true` and no `origin`" in kept[0], "what an older entry's path still tells is kept")
+    _true("an `origin` that is not in its form in that form" in kept[0], "and an origin that is not in its form takes it")
+    # Two clones of one name are told apart by the owner in their origin, never by a folder they lie in.
+    name = [ln for ln in schema.split("\n") if ln.startswith("- `source_repos[]` is optional")][0]
+    _true("`<owner>-<name>`, `<owner>` the first part of the slug of its `origin` as it is written" in name and "<that folder's own name>" not in name,
+          "the owner tells two clones of one name apart")
+    _true("A name on file stays as it is" in name, "a name given before stays")
     _true("**`specs: true`** marks the specs repository's own entry, and stands on no other. It gives no `origin`" in fmt, "the mark")
 
     short = [ln for ln in schema.split("\n") if ln.startswith("- `source_repos[].origin` is optional")][0]
     _true("**It can read `file:///<owner>/<repo>`**" in short, "the schema says what an origin that is a folder reads")
-    # What is written of an origin holds no login, and is compared as the whole value is.
-    form = re.search(r"\*\*And no login\*\*.*?`(python3 -I -X utf8 -c '[^']+' '<value>')` prints a value so", short).group(1)
+    # What is written of an origin holds no login and no folder of a machine, and is compared as the whole value is, save of
+    # a folder that lies right in a home folder: its slug would give the login, so nothing answers to it and the run asks.
+    form = re.search(r"(?s)\*\*No login, and no folder of a machine\*\*.*?```bash\n *(python3 -I -X utf8 -c '[^']+' '<value>')\n",
+                     schema).group(1)
     slug = re.search(r"remote get-url origin 2>/dev/null \| (sed -E -n '[^']+')`", rule[0]).group(1)
 
-    def asked(command, text=""):
-        return subprocess.run(["bash", "-c", command], input=text + "\n", capture_output=True, encoding="utf-8").stdout.strip()
+    def asked(command, text="", home="/data/jane"):
+        return subprocess.run(["bash", "-c", command], input=text + "\n", capture_output=True, encoding="utf-8",
+                              env=dict(os.environ, HOME=home)).stdout.strip()
     for value, want in (("ssh://jane.doe@gerrit.corp:29418/bank/api", "ssh://gerrit.corp:29418/bank/api"),
                         ("jane@git.corp:bank/api.git", "git.corp:bank/api.git"), ("git@github.com:bank/api.git",) * 2,
                         ("ssh://git@host:22/bank/api.git",) * 2, ("https://github.com/bank/api",) * 2, ("server:api.git",) * 2,
-                        ("git.corp:me@x/api",) * 2, ("/srv/me@x/bank/api",) * 2, ("github@h:a/b", "h:a/b")):
+                        ("git.corp:me@x/api",) * 2, ("github@h:a/b", "h:a/b"),
+                        ("https://jane:%s@h/a/b" % "x1", "https://h/a/b"),
+                        ("/home/jane/clients/git/bank/api.git", "file:///bank/api"), ("../git/bank/api", "file:///bank/api"),
+                        ("file:///home/jane/git/bank/api.git/", "file:///bank/api"), ("FILE://nas/home/jane/bank/api", "file:///bank/api"),
+                        ("/home/jane/a:b/api", "file:///a:b/api"), ("/srv/c#/api.git", "file:///c#/api"), ("api.git", "file:///"),
+                        ("/api.git", "file:///api"), ("../api.git", "file:///api"), ("/srv/me@x/bank/api", "file:///bank/api"),
+                        ("file:///bank/api",) * 2, ("file:///api",) * 2, ("file:///",) * 2, ("/data/jane/git/api", "file:///git/api")):
         _eq(asked(form.replace("<value>", value)), want, "what is written of " + value)
         _eq(asked(slug, want), asked(slug, value), "and it has the slug of " + value)
+    for value in ("/home/jane/api.git", "file:///Users/jane/api", "/data/jane/api", "file://nas/home/jane/api/"):
+        _eq(asked(form.replace("<value>", value)), "file:///api", "what is written of %s, right in a home folder" % value)
+    for who, text in (("/docs-audit", audit), ("/docs-init", init[0]), ("/docs-profile", profile), ("the format", fmt)):
+        _true("form `docs-profile-schema.md` gives at `source_repos[].origin`" in text, who + " writes it so")
 
 
 # case_right_clone_or_a_question's repositories: the name in the files, Jane's clone and its origin, Ben's and its, and
