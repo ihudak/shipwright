@@ -703,6 +703,13 @@ PH_T = {
     # that puts what it holds into a git object, which the handoff's push would publish. One text for every place.
     "rom.hidden": "<path> stands here, hidden by an ignore rule (<rule>), where git stops at it in a switch or a fast-forward and writes over it without a word in any other merge: commit it nowhere, since it can hold a secret, and move it out of the repository first with the command beneath\nd=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\"",
     "rom.hidden.move": "d=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\"",
+    # §3.3's *What it returns*, above what the repair's call prints.
+    "rom.repair.as-fetched": "Phase handoff: the pull of <default> from origin failed (<why>), so <default> was brought up to origin's as this clone last fetched it; a later commit there is not here.",
+    # §4.4's *A repository of its own in the way*: on row C′, and after a call's lines, each command a line prints looked at
+    # (specs-git.py's own_named). The words for what it holds are session-branch.py's HOLDS.
+    "rom.own": "Before any switch, merge or pull here, move <path> out of the repository with the command beneath, which leaves an empty folder in its place: a file or a link comes where it stands, <a submodule | a repository of its own>, and git removes its folder without a word, with <work no commit holds | the repository in it, its commits too | files of yours | what it holds, which could not be read>\nd=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && mkdir -- \"<SPECS_PATH>\"/'<path>' && printf 'kept in %s\\n' \"$d\"",
+    "rom.own.in": "Before any switch, merge or pull here, move <path> out of <folder>, <a submodule | a repository of its own>, with the command beneath: a file comes in its place there, and git can write over it or remove it without a word\nd=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && printf 'kept in %s\\n' \"$d\"",
+    "rom.own.move": "d=$(mktemp -d ~/kept-XXXXXX) && mv -n -- \"<SPECS_PATH>\"/'<path>' \"$d\"/ && mkdir -- \"<SPECS_PATH>\"/'<path>' && printf 'kept in %s\\n' \"$d\"",
     "rom.ignored.add": "git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>'",
     "rom.ignored.commit": "git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>'",
     # §4.4's Not done and If ignored, by row: pieces of the frame, put in its <not done> and <if ignored>.

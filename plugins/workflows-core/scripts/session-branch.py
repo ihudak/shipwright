@@ -906,26 +906,197 @@ def _about_to_move(root, args, env=None):
         MOVED[root] = None
 
 
+# What a switch or a merge starts from (_move_from), for _move_ended: the checkout's top level; HEAD's commit, and the ref it
+# names or None; the commit the move goes to, None where git cannot say; _sides' of the two, None where they cannot be read
+# before the move, as in a clone that lacks the folders of one, whose move fetches them; the paths to leave alone, whatever
+# becomes of them; and {path: _stands'} of each submodule and each path the index hides from git status.
+_Before = collections.namedtuple("_Before", "root head ref to sides leave unseen")
+
+
+def _goes_to(root, args):
+    """The commit `git <args>`, a switch, a merge or a read-tree, takes the checkout to; None where git cannot say."""
+    if args[0] == "switch" and args[-2:-1] == ("-c",):  # a new branch, where HEAD stands
+        return rev(root, "HEAD")
+    return args[0] == "switch" and rev(root, "refs/heads/" + args[-1]) or rev(root, args[-1])
+
+
 def _move_from(root, args):
-    """What `git <args>` starts from, where it is a switch, a merge or a pull: (HEAD's commit, the ref HEAD names or None, the
-    paths to leave alone, whatever becomes of them: those changed, missing or untracked before it, an ignored file and one
-    in an ignored folder too, each by itself, those the index hides from git status, assume-unchanged or skip-worktree,
-    and submodules, how each of these hidden ones and submodules stands on disk, _stands'); None for any other call, on a HEAD with no commit, and where one of these cannot be read, so that
-    _move_ended then puts nothing back."""
-    if args[0] not in ("switch", "merge", "pull") or not os.path.isdir(root):
+    """What `git <args>` at <root> starts from, where it is a switch or a merge: a _Before, whose `leave` holds, of the paths
+    the two commits hold otherwise and the folders above them, each that was changed, missing or untracked before it, an
+    ignored file and a repository of its own too, and besides each path the index hides from git status, assume-unchanged or
+    skip-worktree, and each submodule: git writes at no other path, so no other is looked for. None for any other call, on
+    a HEAD with no commit, and where one of these cannot be read, so that _move_ended then puts nothing back. WouldTake
+    where the move, a read-tree's too, would take what a repository of its own holds (own_lost)."""
+    if args[0] not in ("switch", "merge") and (args[0] != "read-tree" or "-u" not in args) or not os.path.isdir(root):
         return None
     try:
-        head = rev(root, "HEAD")
-        leave = {p for r in status_records(root) for p in (r.path, r.original) if p}
-        leave.update(nul_list(git(root, "ls-files", "--others", "-z", "--", ":/")))
-        unseen = {}
-        for entry in nul_list(git(root, "ls-files", "-s", "-v", "-z", "--", ":/")):  # <tag> <mode> <id> <stage>\t<path>
-            tag, mode, p = entry[:1], entry[2:8], entry.partition("\t")[2]
-            if tag != "H" or mode == "160000":
-                unseen[p] = _stands(root, p)
-        return head and (head, _head_ref(root), leave | set(unseen), unseen)
+        root = text(git(root, "rev-parse", "--show-toplevel"))
+        head, to = rev(root, args[-2] if args[0] == "read-tree" else "HEAD"), _goes_to(root, args)
+        if not head:
+            return None
+        index = _index(root)
     except NotRun:
         return None
+    try:
+        sides = _sides(root, head, to or head)
+    except NotRun as e:
+        sides = None
+        _refuse_unread(root, args, index, e)
+    else:
+        _refuse_own(root, args, [p for p, at in sides[1].items() if at and at[0] != "160000"], index)
+    if args[0] == "read-tree":
+        return None
+    try:
+        unseen = {p: _stands(root, p) for p, (tag, mode) in index.items() if tag != "H" or mode == "160000"}
+        leave = {p for r in status_records(root, untracked="no") for p in (r.path, r.original) if p}
+        leave.update(nul_list(git(root, "ls-files", "--others", "-z", "--", ":/")) if sides is None else _untracked(root, sides[0], index))
+        return _Before(root, head, _head_ref(root), to, sides, leave | set(unseen), unseen)
+    except NotRun:
+        return None
+
+
+def _index(root):
+    """{path: (its tag in ls-files -v, "H" but where the index hides it from git status, its mode)} of the index."""
+    out = {}
+    for entry in nul_list(git(root, "ls-files", "-s", "-v", "-z")):  # <tag> <mode> <id> <stage>\t<path>
+        meta, _tab, p = entry.partition("\t")
+        out[p] = (meta[:1], meta[2:8])
+    return out
+
+
+def _untracked(root, paths, index):
+    """What git does not track, ignored or not, at <paths> and at the folders above them, a repository of its own with a slash
+    after it: as ls-files --others lists it, asked only of what stands there on disk under a name <index>, _index's, has
+    not. So a folder of many ignored files costs nothing where no path of <paths> lies in it."""
+    kinds, ask, out = {}, set(), set()
+    for p in paths:
+        names = p.split("/")
+        for n in range(1, len(names) + 1):
+            at = "/".join(names[:n])
+            if at not in kinds:
+                kinds[at] = _stands(root, at)
+            if kinds[at] is None:
+                break
+            repository = n < len(names) and os.path.lexists(os.path.join(root, at, ".git"))
+            if repository or not isinstance(kinds[at], int):  # an int: a folder's kind alone
+                if at not in index:
+                    ask.add(at)
+                break
+    ask = sorted(ask)
+    for i in range(0, len(ask), 500):
+        out.update(nul_list(git(root, "ls-files", "--others", "-z", "--", *_literals(ask[i:i + 500]))))
+    return out
+
+
+class WouldTake(NotRun):
+    """A move that is not made, since git would take away without a word what a repository of its own holds (own_lost)."""
+
+
+# What goes with the folder of a repository of its own, by _only_here; and what own_lost says of a path: the repository it is
+# or stands in, whether that is a submodule, and a place in HOLDS, None for a path in one.
+HOLDS = ("work no commit holds", "the repository in it, its commits too", "files of yours", "what it holds, which could not be read")
+Own = collections.namedtuple("Own", "within module holds")
+
+
+def _only_here(root, path, part=None):
+    """What would be lost with the folder of the repository of its own at <path>, a submodule's too, as a place in HOLDS, or, given
+    <part>, a path in it, with what stands there; None where nothing would: git keeps a submodule's commits under the outer
+    .git, and what stands beside them nowhere. What cannot be read counts, and so does a file git status is told to pass over."""
+    at = os.path.join(root, path)
+    dot = os.path.join(at, ".git")
+
+    def meant(p):
+        p = p.rstrip("/")  # a repository of its own has a slash behind it
+        return part is None or (p + "/").startswith(part + "/") or (part + "/").startswith(p + "/")
+    try:
+        if not os.path.lexists(dot):
+            return 2 if os.listdir(at) else None
+        if part is None and os.path.isdir(dot) and not os.path.islink(dot):
+            return 1  # its commits too, and those nobody has
+        if any(meant(p) for r in status_records(at) for p in (r.path, r.original) if p):
+            return 0
+        if any(map(meant, nul_list(git(at, "ls-files", "--others", "--ignored", "--exclude-standard", "-z")))):
+            return 0
+        for p, (tag, mode) in _index(at).items():
+            if meant(p) and os.path.lexists(os.path.join(at, p)) and (_only_here(at, p) is not None if mode == "160000" else tag != "H"):
+                return 0
+    except (NotRun, OSError):
+        return 3  # not told is no none
+    return None
+
+
+def own_lost(root, paths, ends=None, index=None):
+    """What git takes away without a word where a move of the checkout puts a file or a link at <paths>, relative to <root> --
+    given <ends>, commits, at those of them where one of these has one --: {path: Own}. git looks into no repository of its
+    own that stands in the checkout, a submodule or not: for a file at its path, or at a folder above it, it removes its
+    folder with all in it, and for a file inside it, writes there. So a path is one of these: a repository of its own that
+    holds something nothing else does (_only_here), or, inside one, what stands at a path or in its way that neither that
+    repository has committed nor the index here, <index> (_index's, read where None), holds. The disk is asked, so a name counts as it takes one, and git only
+    of what stands so."""
+    index, folders, met = _index(root) if index is None else index, {}, []
+
+    def folder(at):
+        if at not in folders:
+            folders[at] = isinstance(_stands(root, at), int)
+        return folders[at]
+
+    def own(at):
+        return folder(at) and (index.get(at, " ")[1:] == ("160000",) or os.path.lexists(os.path.join(root, at, ".git")))
+
+    for p in paths:
+        names = p.split("/")
+        above = ["/".join(names[:n]) for n in range(1, len(names))]
+        bar = next((n for n, at in enumerate(above) if not folder(at) or own(at)), None)
+        if bar is not None and own(above[bar]):
+            stood = next((at for at in above[bar + 1:] if not folder(at)), p)
+            if stood not in index and p not in index and _stands(root, stood) is not None:
+                met.append((p, stood, above[bar]))
+        elif bar is None and folder(p):
+            for at, inner, _files in os.walk(os.path.join(root, p)):
+                at = os.path.relpath(at, root)
+                if own(at):
+                    inner.clear()
+                    met.append((p, at, at))
+    if met and ends is not None:
+        put = set()
+        for end in ends:
+            for i in range(0, len(met), 500):
+                listed = nul_list(git(root, "ls-tree", "-z", end, "--", *[":(literal)./" + p for p, _, _ in met[i:i + 500]]))
+                put.update(x.partition("\t")[2] for x in listed if x[:6] in ("100644", "100755", "120000"))
+        met = [x for x in met if x[0] in put]
+    out = {}
+    for _, stood, within in met:
+        inside = stood != within
+        holds = _only_here(root, within, stood[len(within) + 1:] if inside else None)
+        if holds is not None:
+            out[stood] = Own(within, index.get(within, " ")[1:] == ("160000",), None if inside else holds)
+    return out
+
+
+def _refuse_own(root, args, paths, index):
+    """WouldTake where `git <args>` would take what own_lost finds at <paths>, the paths it puts a file or a link at."""
+    lost = own_lost(root, paths, index=index)
+    for path, (within, module, holds) in sorted(lost.items())[:1]:
+        what = "%s, %s," % (within, "a submodule" if module else "a repository of its own")
+        raise WouldTake(("%s has a file or a link where %s stands, and git would remove that folder with %s" % (
+            _shown_end(args), what, HOLDS[holds]) if holds is not None else "%s has a file that takes the place of %s in the folder of %s and git "
+            "would write there" % (_shown_end(args), path, what)) + ("; and %d more" % (len(lost) - 1) if len(lost) > 1 else ""))
+
+
+def _refuse_unread(root, args, index, e):
+    """WouldTake where <e> kept the paths `git <args>` writes from being read, as in a clone that lacks the folders of the
+    commit it goes to, and a submodule here holds something that a file in its place would take: nothing says there is none."""
+    for path in sorted(p for p, (_, mode) in index.items() if mode == "160000" and os.path.isdir(os.path.join(root, p))):
+        holds = _only_here(root, path)
+        if holds is not None:
+            raise WouldTake("whether %s has a file where %s, a submodule, stands, with %s, cannot be read: %s" % (
+                _shown_end(args), path, HOLDS[holds], " ".join(str(e).split())))
+
+
+def _shown_end(args):
+    """How a message names what `git <args>` goes to: a branch by its name, a commit by seven characters."""
+    return "what origin gave" if args[-1] == "FETCH_HEAD" else args[-1][:7] if re.fullmatch("[0-9a-f]{40,64}", args[-1]) else re.sub(
+        "^refs/(?:heads|remotes)/", "", args[-1])
 
 
 def _stands(root, path):
@@ -953,7 +1124,7 @@ def _as_ended(r, code, ours=()):
 
 
 def _move_ended(root, args, before, r):
-    """A switch, a merge or a pull that ended other than 0, or by a signal (<r> None): its CompletedProcess. A switch
+    """A switch or a merge that ended other than 0, or by a signal (<r> None): its CompletedProcess. A switch
     whose hook failed after HEAD had moved went through, so it is 0, and so is a fast-forward merge ended after that. Else HEAD stands where it was, and git can have stopped part-way:
     in a partial clone it removes the files the commit it goes to lacks and only then fetches those that commit adds; and
     a required filter that fails, or a folder it cannot write, stops it after it wrote others (measured on git 2.56.1). A
@@ -967,24 +1138,20 @@ def _move_ended(root, args, before, r):
     call's own result, with its `ran` and without this script's line ahead of git's."""
     if before is None or r is not None and r.returncode == 0:
         return r
-    head, ref, leave, unseen = before
+    root, head, ref, unseen = before.root, before.head, before.ref, before.unseen
     until = time.monotonic() + WRITE_BACK
-    name = args[-1] if args[0] != "switch" or args[-2:-1] != ("-c",) else None
-    if args[0] == "pull":
-        to = rev(root, "refs/remotes/origin/" + re.sub("^refs/heads/", "", name))  # the scripts' own names it in full
-    elif args[0] == "merge":
-        to = rev(root, name)
+    to = _goes_to(root, args)
+    if args[0] == "merge":
         if to and head != to == rev(root, "HEAD"):
             return r and _as_ended(r, 0)
-    else:
-        onto = "refs/heads/" + (args[args.index("-c") + 1] if "-c" in args else name)
-        if ref != onto == _head_ref(root):
-            return r and _as_ended(r, 0)
-        to = name and (rev(root, "refs/heads/" + name) or rev(root, name))
+    elif ref != "refs/heads/" + (args[args.index("-c") + 1] if "-c" in args else args[-1]) == _head_ref(root):
+        return r and _as_ended(r, 0)
     left, hidden = [], []
     try:
         if (rev(root, "HEAD"), _head_ref(root)) == (head, ref):
-            left = _took_back(root, head, to or head, leave, until)
+            if to != before.to:  # what stood where it writes was looked at for another commit
+                raise NotRun("%s was moved meanwhile, so what git wrote on the way to it is not known" % _shown_end(args))
+            left = _took_back(root, head, to or head, before.leave, until, before.sides)
             hidden = [p for p in sorted(unseen) if _stands(root, p) != unseen[p]]
             left += [(p, "%s, a submodule or hidden from git status, is not as it was" % p) for p in hidden]
     except (NotRun, OSError) as e:
@@ -1124,7 +1291,7 @@ def _index_moved(root, had, goes):
     return {p: index[p] for p in had if p in index}, moved
 
 
-def _took_back(root, head, to, leave, until):
+def _took_back(root, head, to, leave, until, sides=None):
     """_move_ended's putting back, HEAD still at <head> after a move to <to>: why for each path left. Of the paths the two
     commits hold otherwise, a missing one comes back from the index; one whose content is <to>'s, by its blob where no
     filter covers it or by the index git itself wrote, and whose mode is, is written as <head> has it, or removed where
@@ -1133,14 +1300,14 @@ def _took_back(root, head, to, leave, until):
     after that and before git comes to the file is lost, within 0.1 to 0.2 s where 300 small ones are written and up to
     1.0 s where 500 are (measured); git takes away what stands there then, before a filter runs, and writes no file over
     one made after that. And what is staged between the index's reading and its writing is unstaged, the file as it is:
-    0.02 s with 300 files, 0.23 s with 3,000."""
+    0.02 s with 300 files, 0.23 s with 3,000. <sides>: _sides' of the two commits, read where None."""
     had, goes = ({p: at for p, at in side.items() if p not in leave and not _under(p, leave)}  # what stands in a submodule too
-                 for side in _sides(root, head, to))
+                 for side in sides or _sides(root, head, to))
     look, left = _Look(root), []  # left: (path, the words that name it and say why)
 
     def changed():
-        now = {p for x in status_records(root) for p in (x.path, x.original) if p}
-        now.update(nul_list(git(root, "ls-files", "--others", "-z", "--", ":/")))  # git status leaves an ignored one out
+        now = {p for x in status_records(root, untracked="no") for p in (x.path, x.original) if p}
+        now.update(_untracked(root, had, set(nul_list(git(root, "ls-files", "-z")))))  # an ignored one too
         now = sorted(now & set(had))
         look.note(now)
         return now
@@ -1252,9 +1419,15 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
     CompletedProcess. NotRun where <check> and it does not exit 0, carrying the CompletedProcess (_refused). On macOS git
     composes a path ls-tree and cat-file are given: a tree can hold it decomposed, and a disk one the tree holds composed. So
     such a path is asked for as spelled, and where that finds nothing as the clone's own setting has it. What a
-    switch that failed left is put back (_move_ended)."""
+    switch that failed left is put back (_move_ended), and one that would take what a repository of its own holds is not made,
+    and reads as one git refused (WouldTake)."""
     _about_to_move(root, args, env)
-    before = _move_from(root, args)
+    try:
+        before = None if env and "GIT_INDEX_FILE" in env else _move_from(root, args)
+    except WouldTake as e:
+        if check:
+            raise
+        return _not_made(args, e)
     twice = args[:1] in (("ls-tree",), ("cat-file",)) and not all(a.isascii() for a in args)
     try:
         for spelled in (("-c", "core.precomposeunicode=false"), ()) if twice else ((),):
@@ -1269,6 +1442,13 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
     r = _move_ended(root, args, before, r)
     if check and r.returncode != 0:
         raise _refused(r, "git %s: " % " ".join(args[:2]), fetch_note(root, args, r))
+    return r
+
+
+def _not_made(args, why):
+    """What git would have answered had it refused `git <args>` itself for <why>: exit 1, and that on its first line of stderr."""
+    r = subprocess.CompletedProcess(["git", *args], 1, b"", ("error: %s\n" % why).encode("utf-8", "surrogateescape"))
+    r.ran = ()
     return r
 
 
@@ -4525,14 +4705,16 @@ def git_bounded(root, seconds, *args, bring=False, settings=()):
     for tip in _pushed(root, args) if args[0] == "push" else ():  # every push of the family comes by here
         why = unlooked(root, tip)
         if why:
-            r = subprocess.CompletedProcess(["git", *args], 1, b"", ("error: %s\n" % why).encode("utf-8", "surrogateescape"))
-            r.ran = ()
-            return r
+            return _not_made(args, why)
     _about_to_move(root, args)
-    before = _move_from(root, args)
+    if args[0] == "pull":
+        return _pulled(root, seconds, args[-1])
     try:
-        r = (_pulled(root, seconds, args[-1]) if args[0] == "pull"
-             else _git_bounded(root, seconds, *args, bring=bring, settings=settings))
+        before = _move_from(root, args)
+    except WouldTake as e:
+        return _not_made(args, e)
+    try:
+        r = _git_bounded(root, seconds, *args, bring=bring, settings=settings)
     except NotRun:
         _move_ended(root, args, before, None)
         raise
@@ -4547,14 +4729,15 @@ def _pulled(root, seconds, name):
     refuse that as well. A <name> in full is fetched into the ref it is then merged from, so no other fetch of this clone can
     come between the two; a plain one is merged as FETCH_HEAD has it. No tag comes along, as none comes with `git pull origin
     <name>`: one named like the branch would stand here from then on. No submodule comes along either (submodules_named).
+    What stands in the checkout is looked at between the two (git_bounded), once the commit is known, and not in the <seconds>.
     The CompletedProcess of the half that ended it."""
     ref = re.sub("^refs/heads/", "refs/remotes/origin/", name)
     until = time.monotonic() + seconds
     try:
         r = _git_bounded(root, seconds, "fetch", "--no-tags", "origin", name if ref == name else "+%s:%s" % (name, ref))
         if r.returncode == 0:
-            r = _git_bounded(root, max(0.0, until - time.monotonic()), "merge", "--ff-only", "--no-overwrite-ignore",
-                             "FETCH_HEAD" if ref == name else ref, settings=("-c", "merge.autoStash=false"))
+            r = git_bounded(root, max(0.0, until - time.monotonic()), "merge", "--ff-only", "--no-overwrite-ignore",
+                            "FETCH_HEAD" if ref == name else ref, settings=("-c", "merge.autoStash=false"))
     except NotRun as e:
         raise NotRun(re.sub("^git (?:fetch|merge) ", "git pull ", str(e))) from None
     return r
@@ -4775,7 +4958,9 @@ def _would_overwrite(root, old, tip):
     path the tip changes, each that stands where the tip needs a directory, and each inside a directory
     where the tip changes a file of that name. Sorted. read-tree -m -u refuses a modified or untracked
     path, but writes over an ignored file at a path the tip adds (git 2.43, measured): this check
-    refuses ignored files too, on purpose, before anything moves, and is the only guard there. It is
+    refuses ignored files too, on purpose, before anything moves, and is the only guard there. Added are what no status
+    lists and read-tree takes all the same: what a repository of its own holds (own_lost), and a file whose name the disk takes
+    for the tip's, though git spells it otherwise (_come_between). It is
     stricter than read-tree in one place, conservatively: a path whose staged or unstaged change
     already equals the tip's is refused too. One record is not counted: a change in the working tree alone to a file a
     filter driver applies to whose stat is what the index recorded (_stat_equal) -- a racily clean file, which the
@@ -4796,7 +4981,9 @@ def _would_overwrite(root, old, tip):
     def above(path):
         return {path.rsplit("/", n)[0] for n in range(1, path.count("/") + 1)}
     needed = set().union(*(above(c) for c in changed))
-    return sorted(d for d in dirty if d in changed or d in needed or above(d) & changed)
+    named = {d for d in dirty if d in changed or d in needed or above(d) & changed}
+    more = [*own_lost(root, sorted(changed), [tip]), *_come_between(root, *_sides(root, old, tip))]
+    return sorted(named | {p for p in more if not (above(p) | {p}) & named})
 
 
 def _come_between(root, has, goes):

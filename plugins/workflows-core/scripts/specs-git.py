@@ -2033,13 +2033,44 @@ def looked_lines():
     return said
 
 
+def own_named(specs, printed):
+    """phase-handoff §4.4's lines on a repository of its own in the way of a move that a command among <printed>, the lines a call
+    prints, has a person make: _own_line's for each that session-branch.py's own_lost finds, by every commit a word of the
+    command names here: a switch goes to the branch here, or, where there is none, origin's, and a pull to origin's. The scripts' own moves are refused instead (WouldTake). None
+    where git cannot read them: the call has done its work by then."""
+    lines, found = _load_module("specs_git_lines"), {}
+    rows = [row.strip() for row in "\n".join(printed).split("\n")]
+    for call in (part for row in rows if lines.COMMAND.match(row) for part in re.split(r" && | \|\| |; ", row)):
+        try:
+            words = shlex.split(call)
+            if words[:2] != ["git", "-C"] or not {"switch", "merge", "pull", "reset"} & set(words[3:6]):
+                continue
+            tree, ends = words[2], set()
+            named, pull = [w for w in words[4:] if not w.startswith("-")], "pull" in words[3:6]
+            for word in named[1:] if pull else named:  # a pull names the remote first
+                there = "refs/remotes/origin/" + re.sub("^refs/heads/", "", word)
+                refs = [there] if pull else ["refs/heads/" + word, there, word] if "switch" in words[3:6] else [word]
+                ends |= {next(filter(None, (sb.rev(tree, ref) for ref in refs)), None)} - {None}
+            for end in ends:
+                paths = sb.nul_list(sb.git(tree, "diff", "--name-only", "-z", "--no-renames", "--relative", "HEAD", end))
+                found.update(((tree, p), own) for p, own in sb.own_lost(tree, paths, [end]).items())
+        except (NotRun, OSError, ValueError):
+            continue
+    handoff = _load_module("specs_git_handoff") if found else None
+    out = []
+    for (tree, p), own in sorted(found.items()):
+        ctx = types.SimpleNamespace(lines=lines, values={}, read_only=False, root=tree)
+        out.append(handoff._own_line(ctx, p, own, None if sb.same_folder(tree, specs) else tree).text)
+    return out
+
+
 def submodules_named_after(specs, call):
     """<call>'s JSON, that of a subcommand that can move the checkout at <specs>, or commit session files there, its print ended
     with looked_lines, then with submodules_line over
     what every switch, pull, merge and replay it made left behind, and with pre.submodules.gone over those that still stand
     where the new commit holds none, read off HEAD's commit before the first of them (session-branch.py's _about_to_move) and
     after the call; as it is where nothing moved, with no git call for it, where submodule.recurse is not set, where none is
-    left behind, and where git cannot read which, since the call has done its work by then."""
+    left behind, and where git cannot read which, since the call has done its work by then. Last of all come own_named's lines."""
     def read(make):
         try:
             return make()
@@ -2056,6 +2087,9 @@ def submodules_named_after(specs, call):
     for line in (submodules_line(specs, left), lines.fill("pre.submodules.gone", {"<path list>": lines.shown_list(gone)}) if gone else None):
         if line and line not in (out.get("print") or []):
             out["print"] = (out.get("print") or []) + [line]
+    named = own_named(specs, out.get("print") or [])
+    if named:
+        out["print"] = out["print"] + named
     return out
 
 
@@ -8130,7 +8164,7 @@ def main():
         if a.cmd == "locate":  # the --specs exception, as branch-check's: SPECS_PATH as set
             if a.specs is None:
                 raise NotRun("usage: locate needs --specs, empty where SPECS_PATH is unset")
-            print(json.dumps(asked_once(a, lambda: locate_cli(a)), indent=2, ensure_ascii=False))
+            print(json.dumps(asked_once(a, lambda: submodules_named_after(a.specs, lambda: locate_cli(a))), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "handoff":  # the --specs exception, as branch-check's: SPECS_PATH as set
             if a.specs is None:

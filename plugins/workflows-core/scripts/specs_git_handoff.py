@@ -36,6 +36,7 @@ import posixpath
 import re
 import shlex
 import shutil
+import stat
 import tempfile
 import time
 import types
@@ -203,10 +204,48 @@ def _keeps(host, root, path, ends):
     return True
 
 
-def _whole(host, root, hidden, moves):
+def _fold(host, root):
+    """What two names of one file come to the same by, on the disk under <root>: as they are, or in no case, as git's own note has it."""
+    return str.casefold if host.sb.config(root, "core.ignorecase", as_bool=True) == "true" else str
+
+
+def _met(host, root, moves, *how):
+    """Of the files, links and repositories of their own that ls-files --others <how> lists here, those a move that changes the
+    paths <moves> meets: ([those at one of them, in their order], {those where it needs a folder, or in one where it needs a
+    file}). The disk is asked first, so git lists nothing where nothing stands there, however many files an ignore rule hides,
+    and a name counts as the disk takes it: where core.ignorecase is set, git is asked for it in any case, and each is named as
+    it stands."""
+    folders, at, rest = {}, [], []
+
+    def stands(p):
+        if p not in folders:
+            try:
+                folders[p] = stat.S_ISDIR(os.lstat(os.path.join(root, p)).st_mode)
+            except OSError:
+                folders[p] = None
+        return folders[p]
+    for m in moves:
+        names = m.split("/")
+        bar = next((p for p in ("/".join(names[:n]) for n in range(1, len(names))) if not stands(p)), m)
+        if stands(bar) is not None:
+            (at if bar == m and not stands(m) else rest).append(bar)
+    if not at and not rest:
+        return [], set()
+    fold, listed = _fold(host, root), []
+    magic = ":(literal)./" if fold is str else ":(icase,literal)./"
+    for batch in _batches(list(dict.fromkeys(at + rest))):
+        listed += host.sb.nul_list(host.sb.git(root, "ls-files", "--others", *how, "-z", "--", *[magic + p for p in batch]))
+    named = {}
+    for p in listed:
+        named.setdefault(fold(p), []).append(p)
+    first = [p for m in dict.fromkeys(map(fold, at)) for p in named.pop(m, [])]
+    return first, set().union(*named.values())
+
+
+def _whole(host, root, hidden, moves, fold=str):
     """<hidden>, {path: rule}, with one entry, the folder's, for the files in a folder that stands where a move of the paths
     <moves> needs a file, where it holds more than one and no file that is not hidden: it is moved away whole."""
-    for top in sorted({m for p in hidden for m in (p.rsplit("/", n)[0] for n in range(1, p.count("/") + 1)) if m in moves}):
+    for top in sorted({m for p in hidden for m in (p.rsplit("/", n)[0] for n in range(1, p.count("/") + 1)) if fold(m) in moves}):
         inside = [p for p in hidden if p.startswith(top + "/")]
         if len(inside) > 1 and not any(p.startswith(top + "/") for how in ((), ("--others", "--exclude-standard")) for p in host.sb.nul_list(
                 host.sb.git(root, "ls-files", *how, "-z", "--", _spec(top)))):
@@ -217,20 +256,15 @@ def _whole(host, root, hidden, moves):
 def in_the_way(host, root, paths, ends):
     """ignored's answer for each file an ignore rule hides here that a move writing <paths> would write over or take away:
     one at such a path, one where the move needs a folder, and one in a folder where it needs a file, that folder itself
-    where all it holds is hidden (_whole) -- not a repository of its own the move leaves, <ends> the commits it ends at
+    where all it holds is hidden (_whole), each by its name on disk (_met) -- not a repository of its own the move leaves, <ends> the commits it ends at
     (_keeps). Those at a path come first, in <paths>' order. Read as ignored reads."""
-    want, moves = list(dict.fromkeys(p for p in paths if p)), set(paths)
-    if not want:
-        return {}
     with _no_lazy_fetch():
-        hidden = host.sb.nul_list(host.sb.git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "-z"))
-
-    def above(p):
-        return {p.rsplit("/", n)[0] for n in range(1, p.count("/") + 1)}
-    needed = set().union(*(above(p) for p in moves)) if hidden else set()
-    met = {p for p in hidden if p in moves or p in needed or above(p) & moves}
-    met -= {p for p in met if p.endswith("/") and _keeps(host, root, p[:-1], ends)}
-    return _whole(host, root, ignored(host, root, [p for p in want if p in met] + sorted(met - moves)), moves)
+        first, rest = _met(host, root, [p for p in paths if p], "--ignored", "--exclude-standard")
+    rest -= {p for p in rest if p.endswith("/") and _keeps(host, root, p[:-1], ends)}
+    if not first and not rest:
+        return {}
+    fold = _fold(host, root)
+    return _whole(host, root, ignored(host, root, first + sorted(rest)), {fold(p) for p in paths}, fold)
 
 
 ARGV_BATCH = 65536  # bytes: the most pathspec bytes one call's argument list carries (ignored's ls-files read)
@@ -338,11 +372,21 @@ def _names(host, root, *args):
     return set(host.sb.nul_list(host.sb.git(root, *args)))
 
 
+def _moves_to(host, root, default, ref, remote):
+    """(the paths, from <root>, that the switch to <default> or the pull --ff-only after it changes, the commits the two end at)."""
+    target = "refs/heads/" + default if host.sb.rev(root, "refs/heads/" + default) else ref
+    moves = _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", "HEAD", target)
+    if remote == "origin" and target != ref:
+        moves |= _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", target, ref)
+    return moves, [target] + ([ref] if remote == "origin" and target != ref else [])
+
+
 def _blocking(host, root, default, ref, remote, mode, path):
     """§3.3 row C′'s dirt: the paths dirty here that the switch to <default> or the pull --ff-only after it changes, those git
     refuses to carry, or to overwrite -- a change to a tracked one against HEAD, staged or not; an untracked one; and one an
     ignore rule hides, save the gated <path>, which the rows read for themselves -- and an untracked or hidden one that
-    stands where the move needs a folder, or in one where it needs a file. In session-branch mode not the session files,
+    stands where the move needs a folder, or in one where it needs a file; and what a repository of its own holds that one of
+    them would take away (session-branch.py's own_lost). In session-branch mode not the session files,
     which the repair lifts, save the hidden ones. A path a filter driver applies to that no read could tell was changed is not counted, unless what is staged
     there differs from HEAD: git, which runs the filter, refuses a changed one. Read from SPECS_PATH (--relative), sorted."""
     changed, unread = _changed(host, root, "HEAD", [], relative=True)
@@ -350,24 +394,20 @@ def _blocking(host, root, default, ref, remote, mode, path):
     # an unread path may be unchanged: left out, since git's switch or pull, which runs the filter, refuses a changed
     # one and that refusal is reported
     dirty = set(changed) - (set(unread) - staged)
-    others = _names(host, root, "ls-files", "--others", "--exclude-standard", "-z")
+    moves, ends = _moves_to(host, root, default, ref, remote)
+    at, rest = _met(host, root, sorted(moves), "--exclude-standard")
+    way = rest.union(at)
     if mode == "on":
-        dirty, others = ({p for p in x if not host.sb.classify(p) or host.sb.linked(root, p)} for x in (dirty, others))
-    others |= _names(host, root, "ls-files", "--others", "--ignored", "--exclude-standard", "-z") - {path}  # no lift takes one
-    target = "refs/heads/" + default if host.sb.rev(root, "refs/heads/" + default) else ref
-    moves = _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", "HEAD", target)
-    if remote == "origin" and target != ref:
-        moves |= _names(host, root, "diff", "--name-only", "-z", "--relative", "--no-renames", target, ref)
-    above = {p: {p.rsplit("/", n)[0] for n in range(1, p.count("/") + 1)} for p in others | moves}
-    needed = set().union(*(above[p] for p in moves))  # a file where a move needs a folder, or in one where it needs a file
-    way = {p for p in others if p in moves or p in needed or above[p] & moves}
-    ends = [target] + ([ref] if remote == "origin" and target != ref else [])
+        dirty, way = ({p for p in x if not host.sb.classify(p) or host.sb.linked(root, p)} for x in (dirty, way))
+    at, rest = _met(host, root, sorted(moves), "--ignored", "--exclude-standard")  # no lift takes one
+    way |= rest.union(at) - {path}
     aside = {p for p in way if p.endswith("/") and _keeps(host, root, p[:-1], ends)}
     if dirty & moves:  # a submodule that only stands at another commit stops no switch and no pull, which leave it as it is
         links = {e.partition("\t")[2] for e in host.sb.nul_list(host.sb.git(root, "ls-files", "-s", "-z")) if e.startswith("160000 ")}
         links -= _names(host, root, "diff", "--cached", "--name-only", "-z", "--relative", "--no-renames", "HEAD") if links else set()
         aside |= {p for p in dirty & moves & links if _keeps(host, root, p, ends)}
-    return sorted((dirty & moves | way) - aside)
+    own = {p for p in host.sb.own_lost(root, sorted(moves), ends) if p + "/" not in way}
+    return sorted((dirty & moves | way) - aside | own)
 
 
 def _misrooted(host, root, rec, notice):
@@ -1324,6 +1364,18 @@ def _keep_out(ctx, path, rule, tree=None):
                 ("rom.hidden.move",), tree)
 
 
+def _own_line(ctx, path, own, tree=None):
+    """The line for <path>, which session-branch.py's own_lost says a move takes away without a word, as <own> has it, in the
+    checkout at <tree> -- SPECS_PATH's where None --: rom.own for a repository of its own, whose folder git removes, rom.own.in
+    for a path inside one. It keeps all of it: the command moves it out, and leaves a folder where a submodule stood, so
+    that git status shows nothing of it."""
+    tid = "rom.own.in" if own.holds is None else "rom.own"
+    values = {"<path>": path, "<folder>": own.within, ctx.lines.placeholder(tid, "<a submodule"): 0 if own.module else 1}
+    if own.holds is not None:
+        values[ctx.lines.placeholder(tid, "<work no")] = own.holds
+    return _say(ctx, tid, values, ("rom.hidden.move" if own.holds is None else "rom.own.move",), tree)
+
+
 def _merge_meets(ctx, fix, tree):
     """The lines that open a stop's <fix> for what its merge would write over at any path but the gated one, whose own
     read is _hidden's: _keep_out's for each file an ignore rule hides, in the checkout at <tree> -- SPECS_PATH's where
@@ -1625,8 +1677,12 @@ def _form_cprime(ctx, files):
     then the three ways, all printed -- commit, set aside, discard (restore over the tracked ones, an rm for each
     untracked one) -- over <files> less those an ignore rule hides, the gated path aside, and less a tracked file in whose
     place a folder with one of those stands: the first two ways put what they hold into a git object, and the third can
-    delete it, so each hidden one takes _keep_out's line alone, after them."""
+    delete it, so each hidden one takes _keep_out's line alone, after them. Less, too, what a repository of its own holds,
+    none of which the three ways reach: _own_line's for each, last."""
     host, root, ref = ctx.host, ctx.root, ctx.ref
+    moves, ends = _moves_to(host, root, ctx.default, ref, ctx.remote)
+    own = {p: x for p, x in ctx.sb.own_lost(root, sorted(moves), ends).items() if p in files}
+    files = [f for f in files if f not in own]
     untracked = set(ctx.sb.nul_list(ctx.sb.git(root, "ls-files", "--others", "-z", "--",
                                                *[_spec(f) for f in files])))
     fix, same = [], []
@@ -1635,7 +1691,7 @@ def _form_cprime(ctx, files):
             same.append(f)
             fix.append(_say(ctx, "rom.stop.default-copy", {"<path>": f}, ("rom.stop.rm-copy",)))
     hidden = _whole(host, root, ignored(host, root, [f for f in files if f in untracked and f != ctx.path]), set(files))
-    apart = [_keep_out(ctx, f, rule) for f, rule in hidden.items() if f not in same]
+    apart = [_keep_out(ctx, f, rule) for f, rule in hidden.items() if f not in same] + [_own_line(ctx, p, x) for p, x in own.items()]
     files = [f for f in files if not any(h == f or h.startswith(f + "/") or f.startswith(h + "/") for h in hidden)]
     if not files:
         return fix + apart

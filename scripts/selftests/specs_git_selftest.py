@@ -21492,6 +21492,33 @@ exec '%s' "$@"
 
         case("rr_blocking_shapes", blocking_shapes)
 
+        # rr_own: a submodule with work in it where main has a file: row C′ names it before it offers a repair, with the move out
+        # as its only way; that made, the repair is offered and goes through
+        def own_in_way():
+            r, env, s = c_world("own-in-way")
+            new_repo(os.path.dirname(r.path), "rr-own-lib")
+            r.git("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", os.path.join(os.path.dirname(r.path), "rr-own-lib"), "lib")
+            r.commit_all("B-2 a submodule")
+            o = clone(r, "rr-own-o2")
+            o.write("lib", "a teammate's\n")
+            o.commit_all("NOISSUE a file")
+            o.git("push", "-q", "origin", "main")
+            r.git("fetch", "-q", "origin")
+            r.write("lib/README.md", "mine\n")
+            got = gate(env, "--started", s)
+            way = lines.fill("rom.own", {"<path>": ["lib", lines.AsIs("lib"), lines.AsIs("lib")], "<SPECS_PATH>": r.path,
+                                         lines.placeholder("rom.own", "<a submodule"): 0, lines.placeholder("rom.own", "<work no"): 0})
+            say("rr_own: row C′ names the submodule with work in it, and the move out alone", (got.get("row") == "C′" and got.get("files") == ["lib"]
+                and got.get("ask") is None and got.get("remedy") == commands(way) and way.split("\n")[0] in "\n".join(got["print"])
+                and stands_at(r, "lib/README.md") == "mine\n", repr(got)))
+            done = subprocess.run(["bash", "-c", (got.get("remedy") or ["false"])[0]], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            q = gate(env, "--started", s)
+            made = shell(on(q, "1"), env)
+            say("rr_own_after: that made, the repair is offered and goes through", (done.returncode == 0 and question(q) and made.get("repair") == "made"
+                and stands_at(r, "lib") == "a teammate's\n", repr((done.stderr, q.get("row"), q.get("finding"), made))))
+
+        case("rr_own", own_in_way)
+
         # rr_passes_behind: the gated file is origin's here already, and the repair's pull is refused all the same: the
         # re-test passes, and the return says that main stays behind
         def passes_behind():
@@ -29082,6 +29109,32 @@ exec '%s' "$@"
                 (got.get("row") == "pushed" and got.get("clauses") == [clause], repr(got)))
 
         case("hact_own", own_commits)
+
+        # hact_own_*: a submodule with work in it, where the branch the handoff goes on, or the default branch it would cut from,
+        # has a file: the switch is not made; the cut is made at HEAD, and says why; the submodule stands as it was
+        def own_repository():
+            for name, there in (("reuse", OWN), ("cut", "main")):
+                def setup(r):
+                    lib = new_repo(os.path.dirname(r.path), os.path.basename(r.path) + "-lib")
+                    if there == OWN:
+                        at_branch(r, OWN, {"lib": "a teammate's\n"})
+                    else:
+                        r.write("lib", "a teammate's\n")
+                        r.commit_all("NOISSUE a file")
+                        r.git("push", "-q", "origin", "main")
+                        r.git("switch", "-q", "-c", OTHER, "HEAD~1")
+                    r.git("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", lib.path, "lib")
+                    r.commit_all("NOISSUE a submodule")
+                    r.write("lib/README.md", "mine\n")
+                r, env, s = ha_world("own-" + name, setup=setup)
+                r.write(DECL, prd("this run's\n"))
+                got = act(env, s)
+                text = (got.get("print") or [""])[0]
+                say("hact_own_%s: the submodule's work stands, and the line says why" % name, (
+                    stands_at(r, "lib/README.md") == "mine\n" and "has a file or a link where lib, a submodule, stands" in text
+                    and got.get("row") == ("switch-refused" if name == "reuse" else "pushed"), repr(got)))
+
+        case("hact_own_repository", own_repository)
 
         # hact_switch_refused, hact_switch_refused_default_copy: §4.1's Switch refused row, nothing moved
         def switch_refused():
@@ -40964,10 +41017,15 @@ exit 3
                   "undo_way_back_%s: where nobody wrote, git's own file is not taken for somebody's (%r, %r)" % (how, left(r), said))
         r = world({"s/x.txt": "one\n"}, {"s/x.txt": None}, "rm -rf s; printf \"somebody's\\n\" > s")
         broken_off(r)
-        got = sb._move_ended(r.path, WAYS["merge"], (r.git("rev-parse", "HEAD"), "refs/heads/main", set(), {}),
+        got = sb._move_ended(r.path, WAYS["merge"], sb._move_from(r.path, WAYS["merge"])._replace(leave=set()),
                              subprocess.CompletedProcess([], 1, b"", b"error: stopped\n")).stderr.decode()
         check("s/x.txt: something stands where its folder was" in got,
               "undo_way_named: what is not put back for it is not named (%r)" % got)
+
+        # a branch that moves on while git is on its way to it: what stood where it writes was looked at for the other commit
+        r = world({"a.txt": "one\n"}, {"a.txt": "two\n"}, "git update-ref refs/heads/next refs/heads/main")
+        said = broken_off(r, "switch")
+        check("next was moved meanwhile, so what git wrote on the way to it is not known" in said, "undo_moved: (%r)" % said)
 
         # L2: git takes a line of --stdin-paths that opens with a quote for a quoted name, and drops a carriage return
         for name, other in (('"f"', "f"), ("Icon\r", "Icon")):
@@ -41242,6 +41300,437 @@ exit 3
                 check(r.git("show", ":" + rel, check=False) == "staged" and holds(r, rel) == MINE and holds(r, "b.md") == "one\n"
                       and "index and files moved" not in said and (rel in (got or {}).get("paths", []) or next(iter(one), "?") in said),
                       "undo_replay_index: %s, staged meanwhile, is taken for read-tree's index (%r, %r, %r)" % (rel, got, said, r.git("status", "--porcelain")))
+
+    def scenarios_own(tmp):
+        # A repository of its own in the way of a move (phase-handoff §4.4's paragraph of that name): git removes a submodule's
+        # folder for a file or a link at its path, or at a folder above it, whatever stands in it, and writes over what stands in
+        # it for a file there in a merge that makes a commit and in a read-tree. Each world stands on main, with a submodule at
+        # d/sub and a branch next that has <puts>, {path: its kind}, in its place; the moves are sb's own.
+        lines = _load_module("specs_git_lines")
+        base = os.path.join(tmp, "own")
+        os.makedirs(base)
+        inner = new_repo(base, "lib")
+        inner.write("x", "theirs\n")
+        inner.write(".gitignore", "*.log\n")
+        inner.commit_all("lib")
+        made = [0]
+        MINE = {"d/sub/x": "theirs\nmine\n", "d/sub/new": "mine\n", "d/sub/i.log": "mine\n"}
+
+        def world(puts, how="absorbed", name=None):
+            made[0] += 1
+            r = new_repo(base, name or "w%d" % made[0])
+            if how == "absorbed":
+                r.git("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", inner.path, "d/sub")
+            else:
+                r.git("clone", "-q", inner.path, "d/sub")
+                r.git("add", "d/sub")
+            r.git("commit", "-qm", "main")
+            index, text = {"GIT_INDEX_FILE": os.path.join(r.path, ".git", "next")}, r.git("hash-object", "-w", "README.md")
+            r.git("read-tree", "HEAD", env=index)
+            r.git("rm", "-q", "--cached", "d/sub", env=index)
+            for p, kind in puts.items():
+                r.git("update-index", "--add", "--cacheinfo", "%s,%s,%s" % (dict(file="100644", link="120000", module="160000")[kind],
+                                                                           "1" * 40 if kind == "module" else text, p), env=index)
+            r.git("update-ref", "refs/heads/next", r.git("commit-tree", r.git("write-tree", env=index), "-p", "HEAD", "-m", "next"))
+            subprocess.run(["git", "clone", "-q", "--bare", r.path, r.path + ".git"], check=True, stderr=subprocess.DEVNULL)
+            subprocess.run(["git", "--git-dir", r.path + ".git", "update-ref", "refs/heads/main", "refs/heads/next"], check=True)
+            r.git("remote", "add", "origin", r.path + ".git")
+            r.bare = r.path + ".git"
+            return r
+
+        def works(r, only=tuple(MINE)):
+            for p in only:
+                r.write(p, MINE[p])
+
+        def kept(r, only=tuple(MINE)):
+            return [p for p in only if stands_at(r, p) != MINE[p]] == []
+
+        MOVES = {"switch": lambda r: sb.git(r.path, "switch", "--no-guess", "next", check=False),
+                 "cut": lambda r: sb.git(r.path, "switch", "--no-track", "-c", "new", "next", check=False),
+                 "merge": lambda r: sb.git_bounded(r.path, 60, "merge", "--ff-only", "--no-overwrite-ignore", "next"),
+                 "pull": lambda r: sb.git_bounded(r.path, 60, "pull", "--ff-only", "--no-rebase", "origin", "refs/heads/main"),
+                 "read-tree": lambda r: sb.git(r.path, "read-tree", "-m", "-u", "main", "next", check=False)}
+
+        def said(got):
+            return got.stderr.decode("utf-8", "replace").split("\n")[0]
+
+        # own_kept: what stands in the folder stays, whichever move and whatever comes in its place, and the refusal names it
+        for how in MOVES:
+            for puts in ({"d/sub": "file"}, {"d/sub": "link"}, {"d": "file"}):
+                r = world(puts)
+                works(r)
+                was, got = head(r), MOVES[how](r)
+                check(kept(r) and got.returncode == 1 and head(r) == was and " where d/sub, a submodule, stands, and git would remove that "
+                      "folder with work no commit holds" in said(got), "own_kept: %s to %r (%d, %r)" % (how, puts, got.returncode, said(got)))
+        # own_each: one kind of work alone is enough, one git status there is told to pass over too
+        for only in MINE:
+            r = world({"d/sub": "file"})
+            works(r, [only])
+            got = MOVES["switch"](r)
+            check(kept(r, [only]) and got.returncode == 1, "own_each: %s alone is lost (%d)" % (only, got.returncode))
+        r = world({"d/sub": "file"})
+        r.git("-C", "d/sub", "update-index", "--assume-unchanged", "x")
+        works(r, ["d/sub/x"])
+        got = MOVES["switch"](r)
+        check(kept(r, ["d/sub/x"]) and got.returncode == 1, "own_hidden: a file the submodule's index hides is lost (%d)" % got.returncode)
+        # own_deep: a submodule of the submodule
+        r = world({"d/sub": "file"})
+        r.git("-C", "d/sub", "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", inner.path, "deep")
+        r.git("-C", "d/sub", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "deep")
+        r.write("d/sub/deep/i.log", "mine\n")
+        got = MOVES["switch"](r)
+        check(stands_at(r, "d/sub/deep/i.log") == "mine\n" and got.returncode == 1, "own_deep: a file ignored in a submodule's own is lost (%d)" % got.returncode)
+        # own_repository: a .git of its own goes with the folder; own_strays: a folder nobody checked the submodule out in
+        r = world({"d/sub": "file"}, "inner")
+        got = MOVES["switch"](r)
+        check(os.path.isdir(os.path.join(r.path, "d/sub/.git")) and "with the repository in it, its commits too" in said(got),
+              "own_repository: a submodule's own .git is lost (%r)" % said(got))
+        r = world({"d/sub": "file"})
+        shutil.rmtree(os.path.join(r.path, "d/sub"))
+        r.write("d/sub/x", "mine\n")
+        got = MOVES["switch"](r)
+        check(stands_at(r, "d/sub/x") == "mine\n" and "with files of yours" in said(got), "own_strays: files in it are lost (%r)" % said(got))
+        # own_unread: what cannot be read counts
+        r = world({"d/sub": "file"})
+        r.write("d/sub/.git", "gitdir: ../../nowhere\n")
+        got = MOVES["switch"](r)
+        check(os.path.isdir(os.path.join(r.path, "d/sub")) and "with what it holds, which could not be read" in said(got),
+              "own_unread: a submodule git cannot read is lost (%r)" % said(got))
+        # own_clean: one that holds nothing is in nothing's way, nor is one no file comes in the place of
+        for how in MOVES:
+            r = world({"d/sub": "file"})
+            got = MOVES[how](r)
+            check(got.returncode == 0 and os.path.isfile(os.path.join(r.path, "d/sub")), "own_clean: %s stops at a submodule that holds nothing (%r)" % (how, said(got)))
+            for puts in ({}, {"d/sub": "module"}, {"d/sub/other": "file"}, {"d": "module"}):
+                r = world(puts)
+                works(r)
+                got = MOVES[how](r)
+                check(got.returncode == 0 and kept(r), "own_beside: %s to %r stops, or loses work (%r)" % (how, puts, said(got)))
+        # own_within: a file there, at its path, where a folder is needed, and a folder where a file is, all in the submodule
+        for puts, only in (({"d/sub/i.log": "file"}, "d/sub/i.log"), ({"d/sub/i.log/y": "file"}, "d/sub/i.log"), ({"d/sub/x": "file"}, "d/sub/x")):
+            r = world(puts)
+            works(r, [p for p in MINE if p != only])  # nothing of the user's stands there, so git alone decides
+            got = MOVES["switch"](r)
+            check("a submodule" not in said(got), "own_within_clean: %r (%r)" % (puts, said(got)))
+            r = world(puts)
+            works(r, [only])
+            got = MOVES["read-tree"](r)
+            check(kept(r, [only]) and got.returncode == 1 and "takes the place of %s in the folder of d/sub, a submodule" % only in said(got),
+                  "own_within: %r (%r)" % (puts, said(got)))
+        # own_land: the move a replay and a landing make, by what stands in it, and by a repository in an ignored folder
+        r = world({"d/sub": "file"})
+        works(r)
+        got = sb.move_branch(r.path, "main", head(r), r.git("rev-parse", "next"), True)
+        check(kept(r) and got == {"reason": "would-overwrite", "path": "d/sub", "paths": ["d/sub"]}, "own_land: %r" % got)
+        r = world({"hid/x": "file"})
+        r.write(".git/info/exclude", "/hid\n")
+        new_repo(r.path, "hid")
+        r.write("hid/x", "mine\n")
+        got = sb.move_branch(r.path, "main", head(r), r.git("rev-parse", "next"), True)
+        check(stands_at(r, "hid/x") == "mine\n" and got == {"reason": "would-overwrite", "path": "hid", "paths": ["hid"]}, "own_land_ignored: %r" % got)
+
+        # own_named: the line a printed command gets, whose own command keeps all of it, and after which that move goes through
+        def fix(tid, r, path, *picks, **more):
+            values = {"<path>": [path, lines.AsIs(path), lines.AsIs(path)][:lines.PH_T[tid].count("<path>")], "<SPECS_PATH>": r.path}
+            values.update(((lines.placeholder(tid, x), k) for x, k in zip(("<a submodule", "<work no"), picks)), **more)
+            return lines.fill(tid, values)
+
+        def printed_by(r, command):
+            return submodules_named_after(r.path, lambda: {"print": ["Switch, with the command beneath\n" + command]})["print"][1:]
+
+        say = {"switch": 'git -C "%s" switch --no-overwrite-ignore next', "chain": 'git -C "%s" fetch -q origin main && git -C "%s" merge --ff-only next',
+               "origin": 'git -C "%s" switch --no-overwrite-ignore upstream', "reset": 'git -C "%s" reset --keep refs/remotes/origin/upstream'}
+        for how, command in say.items():
+            r = world({"d/sub": "file"}, name="own %s" % how)
+            r.git("push", "-q", "origin", "next:upstream")
+            r.git("fetch", "-q", "origin")
+            works(r)
+            command = command.replace("%s", r.path)
+            got = printed_by(r, command)
+            want = fix("rom.own", r, "d/sub", 0, 0)
+            say_ok = got == [want]
+            if say_ok:
+                done = subprocess.run(["bash", "-c", commands(got[0])[0]], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                where = done.stdout.decode().strip().replace("kept in ", "")
+                again = printed_by(r, command)
+                moved = subprocess.run(["bash", "-c", command], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                say_ok = (again == [] and moved.returncode == 0 and os.path.isfile(os.path.join(r.path, "d/sub"))
+                          and all(open(os.path.join(where, p[2:]), encoding="utf-8").read() == MINE[p] for p in MINE))
+                got = [got, again, done.stderr, moved.stderr]
+            check(say_ok, "own_named: %s (%r)" % (how, got))
+        r = world({"hid/x": "file"}, name="own within")
+        r.write(".git/info/exclude", "/hid\n")
+        new_repo(r.path, "hid")
+        r.write("hid/x", "mine\n")
+        got = printed_by(r, 'git -C "%s" merge next' % r.path)
+        check(got == [fix("rom.own.in", r, "hid/x", 1, **{"<folder>": "hid"})], "own_named: a path in a repository in an ignored folder (%r)" % got)
+        r = world({"d/sub": "file"})
+        got = [printed_by(r, 'git -C "%s" switch next' % r.path)]
+        r.git("push", "-q", "origin", "main:mine")
+        r.git("fetch", "-q", "origin")
+        r.git("remote", "set-head", "origin", "main")  # where the file is: the pull beneath is of another branch
+        works(r)
+        got.append(printed_by(r, 'git -C "%s" pull --no-rebase origin refs/heads/mine' % r.path))
+        got += [printed_by(r, x % r.path) for x in ('git -C "%s" switch main', 'git -C "%s" push origin next', 'git -C "%s/nowhere" switch next')]
+        check(got == [[]] * 5, "own_named_not: a line where nothing is lost (%r)" % got)
+        check([x.strip() for x in lines.placeholder("rom.own", "<work no")[1:-1].split("|")] == list(sb.HOLDS), "own_holds: the words of the two scripts differ")
+
+        # own_below: a move asked for from a folder of the checkout, as SPECS_PATH can be one
+        r = world({"d/sub": "file"})
+        r.write("below/x", "x\n")
+        r.commit_all("below")
+        works(r)
+        got = sb.git(os.path.join(r.path, "below"), "switch", "--no-guess", "next", check=False)
+        check(kept(r) and got.returncode == 1 and "where d/sub, a submodule" in said(got), "own_below: (%r)" % said(got))
+        # own_treeless: a clone that lacks the folders of the commit it goes to says so where a submodule holds something, and goes on where none does
+        for work in (True, False):
+            r = world({"d/sub": "file"})
+            there = os.path.join(base, "treeless-%s" % work)
+            subprocess.run(["git", "--git-dir", r.bare, "config", "uploadpack.allowFilter", "true"], check=True)
+            subprocess.run(["git", "--git-dir", r.bare, "update-ref", "refs/heads/old", "refs/heads/main~1"], check=True)
+            subprocess.run(["git", "clone", "-q", "--filter=tree:0", "-b", "old", "file://" + r.bare, there], check=True, stderr=subprocess.DEVNULL)
+            o = Repo(there)
+            o.git("-c", "protocol.file.allow=always", "submodule", "--quiet", "update", "--init")
+            if work:
+                works(o)
+            was, got = head(o), sb.git(there, "switch", "--no-track", "-c", "main", "refs/remotes/origin/main", check=False)
+            check(kept(o) and got.returncode == 1 and head(o) == was and "whether origin/main has a file where d/sub, a submodule, stands, with work no commit holds, cannot be read: "
+                  in said(got) if work else got.returncode == 0 and os.path.isfile(os.path.join(there, "d/sub")), "own_treeless: %r (%r)" % (work, said(got)))
+
+        # case_*: on a disk that takes two cases of a letter for one, what stands in a move's way counts under the name the disk
+        # finds it by, and is named as it stands; a file git tracks under that name is in no way
+        gate, host = _load_module("specs_git_handoff"), _handoff_host()
+        r = new_repo(base, "case")
+        folds = os.path.lexists(os.path.join(r.path, "readme.MD"))
+        r.git("config", "core.ignorecase", "true")
+        r.write("Kept.md", "kept\n")
+        r.commit_all("one")
+        r.git("switch", "-q", "-c", "next")
+        r.git("mv", "Kept.md", "kept.md")
+        for p in ("notes.log", "need/x/y.md", "Out", "same.log"):
+            r.write(p, "theirs\n")
+        r.git("add", "-f", "-A")
+        r.git("commit", "-qm", "two")
+        r.git("switch", "-q", "main")
+        r.write(".git/info/exclude", "*.log\n/Need\n/out\n")
+        for p in ("Notes.log", "Need", "out/i.txt", "out/j.txt", "same.log", "free.log"):
+            r.write(p, "mine\n")
+        paths = r.git("diff", "--name-only", "main", "next").split("\n")
+        got, stops = gate.in_the_way(host, r.path, paths, ["next"]), gate._blocking(host, r.path, "next", "refs/heads/next", None, "off", "none.md")
+        want = ["Need", "Notes.log", "out", "same.log"] if folds else ["same.log"]
+        check(sorted(got) == want and stops == sorted(set(want) - {"out"} | ({"out/i.txt", "out/j.txt"} if folds else set())), "case_named: (%r, %r)" % (got, stops))
+        landed = sb.move_branch(r.path, "main", head(r), r.git("rev-parse", "next"), True)
+        check((landed or {}).get("reason") == "would-overwrite" and stands_at(r, "Notes.log") == "mine\n", "case_land: (%r)" % landed)
+        os.unlink(os.path.join(r.path, "same.log"))
+        landed = sb.move_branch(r.path, "main", head(r), r.git("rev-parse", "next"), True)
+        if folds:
+            check((landed or {}).get("reason") == "would-overwrite" and stands_at(r, "Notes.log") == "mine\n" == stands_at(r, "Need"), "case_land_alone: (%r)" % landed)
+        else:
+            print("specs-git selftest: skipped (this disk tells two cases of a letter apart): case_named's names in another case, case_land_alone")
+
+    def scenarios_said(tmp):
+        # phase-handoff §4.3's *Where the user has already said how the handoff ends*: handoff prepare's --said and --words, what they
+        # settle and what is asked all the same, and the handoff that ends with its commit.
+        state, lines = _flow()
+        base = os.path.join(tmp, "said")
+        os.makedirs(base)
+        D, DECL, OWN = "specifications/PRD-ACME-1-x", "specifications/PRD-ACME-1-x/notes/update.md", "prd/ACME-1-x"
+        WORDS = "commit, push and \"open\" the MR's page at the end"
+        MSG = os.path.join(base, "message")
+        with open(MSG, "w", encoding="utf-8") as fh:
+            fh.write("ACME-1 Update the PRD\n")
+        ANSWERS = {"push": (1, "Branch + commit + push + open PR to main"), "commit": (1, "branch and commit, with no push and no pull request"),
+                   "files": (2, "Just write the files, and you handle git"), "cancel": (3, "Cancel")}
+
+        def made(name, setup=None, **fields):
+            r, env = world(base, name)
+            if setup:
+                setup(r)
+            r.write(DECL, "this run's\n")
+            seed(env, "/create-prd", keys=["ACME-1"], **fields)
+            return r, dict(env, GIT_TERMINAL_PROMPT="0")
+
+        def call(env, what, *more, label=None, **kw):
+            return cli("--specs", env["SPECS_PATH"], "handoff", what, "--command", "/create-prd", "--started", record(env, "/create-prd")["started"],
+                       *(["--label=" + label] if label else []), *more, env=env, **kw)
+
+        def prepare(env, said=None, words=WORDS, label=None, **kw):
+            return call(env, "prepare", "--class", "gated-stopping", "--prefix", "prd", "--folder=" + D, "--path=" + DECL,
+                        *(["--said", said, "--words=" + words] if said else []), label=label, **kw)
+
+        def go(env, got, label=None, path=DECL):
+            """The run's calls after a prepare whose JSON is <got>: the answer, and on the first option act."""
+            done = call(env, "answer", "--option", str(got["settled"]["option"]), "--path=" + path, label=label)
+            return call(env, "act", "--prefix", "prd", "--folder=" + D, "--path=" + path, "--message-file=" + MSG, label=label) if got["settled"]["option"] == 1 else done
+
+        def line(said, label=None, words=WORDS):
+            return "Not asked: how this run's files are handed off%s — \"%s\": %s" % (" (%s)" % label if label else "", words, ANSWERS[said][1])
+
+        def asked(got):
+            return got["ask"] is not None and got["ask"]["choices"] == lines.consent_choices("gated-stopping") and got["settled"] is None and got["print"] == []
+        # sa_settled: each of the four, where the probe found nothing: no question, the user's words and the answer in one line
+        for said, (option, _) in ANSWERS.items():
+            r, env = made("settled-" + said)
+            got = prepare(env, said)
+            entry = record(env, "/create-prd")["handoff_consent"][""]
+            check(got["ask"] is None and got["settled"] == {"option": option, "said": said} and got["print"] == [line(said)] and entry["answer"] is None
+                  and got["remote"] == entry["remote"] == ("kept" if said == "commit" else "origin"), "sa_settled: %s (%r, %r)" % (said, got, entry))
+            done = go(env, got)
+            if said == "push":
+                check(done["row"] == "pushed" and on_origin(r, OWN) == head(r) and done["next"]["run"], "sa_push: (%r)" % done)
+            elif option > 1:
+                check(done["print"][0].startswith("Phase handoff: ") and on_origin(r, OWN) is None and r.git("rev-parse", "main") == head(r), "sa_no: %s (%r)" % (said, done))
+        # sa_commit: the branch and the commit, no push, no request, and a line whose command makes the push later
+        def commit_only(name, words="commit only", remote=None, **fields):
+            r, env = made(name, {None: None, "none": lambda r: r.git("remote", "remove", "origin"),
+                                 "away": lambda r: r.git("remote", "set-url", "origin", os.path.join(base, "nowhere.git"))}[remote], **fields)
+            got = prepare(env, "commit", words)
+            return r, env, got, go(env, got) if got["settled"] else None
+        KEPT = lines.PH_T["hand.remote.kept"]
+        for name, remote, fields in (("commit-only", None, {}), ("commit-away", "away", {"offline": True})):
+            r, env, got, done = commit_only(name, remote=remote, **fields)
+            want = KEPT.replace("<sha7>", head(r)[:7]).replace("<branch>", OWN).replace("<default>", "main").replace("<SPECS_PATH>", r.path)
+            check(got["print"] == [line("commit", words="commit only")] and done["row"] == "commit-only" and done["remote"] == "kept" and done["committed"] is True and done["pushed"] is False
+                  and done["next"] is None and "\n".join(done["print"]).startswith(want.split("\n")[0]) and "  " + DECL in done["print"] and want.split("\n")[1] in "\n".join(done["print"])
+                  and r.git("show", "HEAD:" + DECL) == "this run's", "sa_commit: %s (%r)" % (name, done))
+            if not remote:
+                before = on_origin(r, OWN)
+                shell(want.split("\n")[1], env)
+                check(before is None and on_origin(r, OWN) == head(r), "sa_commit: the push it names brings the branch (%r)" % before)
+        r, env, got, done = commit_only("commit-local", remote="none", default_ref="refs/heads/main")
+        check(got["settled"] is not None and done["row"] == "no-remote" and done["committed"] is True, "sa_commit: with no origin the row says that there is none (%r)" % done)
+        # sa_commit_reused: a second such handoff goes on with the branch, and names what it holds
+        r, env, got, done = commit_only("commit-again")
+        r.write(DECL, "and more\n")
+        got = prepare(env, "commit", "commit only")
+        done = go(env, got)
+        check(done["row"] == "commit-only" and done["how"] == "reuse" and r.git("rev-list", "--count", "main..HEAD") == "2" and on_origin(r, OWN) is None,
+              "sa_commit_reused: (%r)" % done)
+        # sa_two: a push named for the first of two handoffs is none for the second, whose choice is put; and the later of two answers counts
+        r, env = made("two")
+        got = prepare(env, "push", label="ACME-1-1")
+        done = go(env, got, "ACME-1-1")
+        second = prepare(env, label="ACME-1-2")
+        entries = record(env, "/create-prd")["handoff_consent"]
+        check(got["print"] == [line("push", "ACME-1-1")] and done["row"] == "pushed" and asked(second) and entries["ACME-1-1"]["answer"] == 1 and entries["ACME-1-2"]["answer"] is None,
+              "sa_two: (%r, %r)" % (second, entries))
+        r, env = made("changed")
+        prepare(env, "commit", "commit only")
+        done = go(env, prepare(env, "push"))
+        check(done["row"] == "pushed" and done["remote"] == "origin", "sa_later: a push said after it takes the place of commit only (%r)" % done)
+        # sa_asked: what the user could not know, and what changes the answer: the question as ever, under the line that says it; a no stands
+        def own(r):
+            r.write("notes/mine.md", "my own\n")
+            r.commit_all("a note of my own")
+        for name, setup, fields, still in (
+                ("blocked", None, {"specs_git": "blocked"}, {"push", "commit"}),
+                ("misrooted", None, {"specs_git": "misrooted", "misrooted_notice": ["moved"]}, {"push", "commit"}),
+                ("no-remote", lambda r: r.git("remote", "remove", "origin"), {"remote": "none", "default_ref": "refs/heads/main"}, {"push"}),
+                ("away", lambda r: r.git("remote", "set-url", "origin", os.path.join(base, "nowhere.git")), {"offline": True}, {"push"}),
+                ("own", own, {}, {"push"})):
+            for said in ANSWERS:
+                r, env = made("asked-%s-%s" % (name, said), setup, **fields)
+                got = prepare(env, said)
+                check((asked(got) and got["ask"]["print"] != [] and record(env, "/create-prd")["handoff_consent"][""]["remote"] == got["remote"] != "kept") if said in still
+                      else got["ask"] is None and got["settled"]["said"] == said, "sa_asked: %s, %s (%r)" % (name, said, got))
+        # sa_secret, sa_moves: the two questions of act are put whatever was said
+        r, env = made("secret")
+        r.write(DECL, "%s: %s\n" % ("token", "ghp" + "_" + "Ab1" * 12))
+        got = go(env, prepare(env, "push"))
+        check((got["ask"] or {}).get("kind") == "secret" and head(r) == r.git("rev-parse", "main") and on_origin(r, OWN) is None, "sa_secret: (%r)" % got)
+        # sa_usage, sa_unsaved
+        r, env = made("usage")
+        bad = [call(env, "prepare", "--class", "unread", "--prefix", "prd", "--folder=" + D, *more) for more in (
+            ("--said", "push"), ("--words=x",), ("--said", "push", "--words=a\nb"), ("--said", "push", "--words=x", "--not-offered=y"), ("--said", "all", "--words=x"))]
+        check(all(one_not_run_line(g) or g["_rc"] == 2 for g in bad) and not record(env, "/create-prd").get("handoff_consent"), "sa_usage: (%r)" % [g["_err"] for g in bad])
+        with in_env(env):
+            keep = state.save
+            state.save = lambda *a, **k: (_ for _ in ()).throw(OSError(28, "No space left on device"))
+            try:
+                got = _load_module("specs_git_handoff").handoff_prepare(_handoff_host(), r.path, "/create-prd", record(env, "/create-prd")["started"], "gated-stopping",
+                                                                       "prd", os.path.join(r.path, D), said="commit", words="commit only")
+            finally:
+                state.save = keep
+        check(asked(got) and got["error"] and got["remote"] == "origin", "sa_unsaved: an answer the record cannot hold is asked for (%r)" % got)
+
+    def scenarios_notice(tmp):
+        # G1 (specs-repo-git §5) over many paths, and in a checkout that is behind origin's copy of its branch.
+        lines = _load_module("specs_git_lines")
+        base = os.path.join(tmp, "notice")
+        os.makedirs(base)
+        S = "specifications/PRD-ACME-1-x/"
+
+        def parts(block):
+            """{label: its text and the commands beneath} of a block."""
+            out, rows = {}, block.split("\n")
+            for row in rows[2:]:
+                m = re.match(r"(Found|Not done|Fix|If ignored):\s*(.*)", row)
+                if m:
+                    out[m.group(1)] = at = [m.group(2)] if m.group(2) else []
+                else:
+                    at.append(row.strip())
+            return {k: "\n".join(v) if k == "Fix" else " ".join(v) for k, v in out.items()}
+
+        def found(r, n, listed, tail=""):
+            return "%s has %d uncommitted change(s) outside the plugin's artifact area: %s%s" % (r.path, n, listed, tail)
+        # n_few, n_many: eight are named one by one; of nine, the folders
+        r = new_repo(base, "many")
+        for k in range(8):
+            r.write(S + "design/set/%d.png" % k, "p\n")
+        few = parts(_g1_block(lines, r.path, status(r.path)["other"]))
+        r.write(S + "design/set/8.png", "p\n")
+        for p in ("a b, c.txt", S + "dev-workflows/feedback/mine.md"):  # the second is the plugin's own, and in no list
+            r.write(p, "x\n")
+        many = parts(_g1_block(lines, r.path, status(r.path)["other"]))
+        check(few["Found"] == found(r, 8, ", ".join(S + "design/set/%d.png" % k for k in range(8))) and few["Fix"].count(":(literal)" + S) == 8,
+              "n_few: (%r)" % few)
+        LIST = 'git -C "%s" status --short --untracked-files=all' % r.path
+        check(many["Found"] == found(r, 10, "the top folder (1 file), %sdesign/set/ (9 files)" % S) and many["Fix"] == LIST, "n_many: (%r)" % many)
+        listed = subprocess.run(["bash", "-c", many["Fix"]], stdout=subprocess.PIPE).stdout.decode()
+        check(listed.count(".png") == 9, "n_many: the command lists each file (%r)" % listed)
+        check("They are not this run's to commit, and" in few["Not done"] and "yours" not in " ".join(few.values()), "n_whose: (%r)" % few)
+        # n_folders: more than eight folders come to eight, the deepest first, no path lost
+        for k in range(11):
+            r.write("notes/%d/deep/er/n.md" % k, "x\n")
+        got = parts(_g1_block(lines, r.path, status(r.path)["other"]))["Found"]
+        named = re.findall(r"([^,]*?)/? \((\d+) files?\)", got.split("area: ")[1])
+        check(len(named) == 8 and sum(int(n) for _, n in named) == 21 and "changes" not in got, "n_folders: (%r)" % got)
+        # n_apart: what a person has to act on by itself is named beside the folders
+        r.git("add", S + "design/set/0.png")
+        r.commit_all("all")
+        r.git("switch", "-q", "-c", "side")
+        r.write(S + "design/set/0.png", "side\n")
+        r.commit_all("side")
+        r.git("switch", "-q", "main")
+        r.write(S + "design/set/0.png", "main\n")
+        r.commit_all("main")
+        r.git("merge", "-q", "side", check=False)
+        new_repo(r.path, "own")
+        for k in range(12):
+            r.write(S + "design/more/%d.png" % k, "p\n")
+        os.symlink("x", os.path.join(r.path, S + "dev-workflows/feedback/l.md"))
+        got = parts(_g1_block(lines, r.path, status(r.path)["other"], _g1_in_progress(r.path)))
+        lone = parts(_g1_block(lines, r.path, status(r.path)["other"], ".git/MERGE_HEAD", [S + "design/more/3.png"]))["Found"]
+        check(S + "design/more/3.png, " in lone and S + "design/more/ (11 files)" in lone, "n_apart: a file a filter driver covers (%r)" % lone)
+        check(all(p in got["Found"] for p in (S + "design/set/0.png", "own/", S + "dev-workflows/feedback/l.md", S + "design/more/ (12 files)"))
+              and got["Fix"] == LIST, "n_apart: (%r)" % got)
+        # n_behind: one figure, in each form, and none where the branch is level, or has no copy at origin
+        r = new_repo(base, "behind")
+        r.write("notes.md", "x\n")
+        r.commit_all("two")
+        r.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        r.write("notes.md", "changed\n")
+        level = parts(_g1_block(lines, r.path, ["notes.md"]))["Found"]
+        r.git("update-ref", "refs/remotes/origin/main", r.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "three"))
+        r.git("reset", "-q", "--soft", "HEAD~1")
+        TAIL = "; and main here is behind origin's by 2 commit(s), as last fetched"
+        plain = parts(_g1_block(lines, r.path, ["notes.md"]))["Found"]
+        new_repo(r.path, "own")
+        form = parts(_g1_block(lines, r.path, ["notes.md", "own/"]))["Found"]
+        check(level == found(r, 1, "notes.md") and plain == found(r, 1, "notes.md", TAIL) and "own/" in form and form.endswith(TAIL),
+              "n_behind: (%r, %r, %r)" % (level, plain, form))
+        r.git("switch", "-q", "-c", "prd/ACME-1-x")
+        check(parts(_g1_block(lines, r.path, ["notes.md"]))["Found"] == level, "n_behind_none: a branch origin has no copy of")
 
     def scenarios_meanwhile(tmp):
         # What somebody saves between a script's look at a file and its write or removal of it. A file taken from a commit
@@ -43061,7 +43550,7 @@ exit 3
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("answers", scenarios_answers), ("skill", scenarios_skill),
-              ("inert", scenarios_inert), ("undo", scenarios_undo), ("meanwhile", scenarios_meanwhile),
+              ("inert", scenarios_inert), ("undo", scenarios_undo), ("own", scenarios_own), ("meanwhile", scenarios_meanwhile),
               ("leak", scenarios_leak),
               ("leak_table", lambda tmp: scenarios_leak(tmp, True)), ("selftest", scenarios_selftest))
     names = [name for name, _ in GROUPS]
