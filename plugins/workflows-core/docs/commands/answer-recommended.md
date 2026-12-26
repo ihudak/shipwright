@@ -31,11 +31,15 @@ It answers only where each question of the dialog has **exactly one** recommende
 - where the recommendation is to stop, or to cancel — as where a newer version of a document waits on a branch that is not merged, or where [a document holds what looks like a secret](../reference/environment.md#a-question-about-what-a-commit-adds);
 - before something is deleted, replaced, archived, stashed, reverted or merged, and before a finding is overridden;
 - where the answer says that you did or found something, or records that you accepted something;
+- to confirm what your customer answered, before `/brd-reconcile` records it as their decision;
+- for each decision of your team in `/brd-interview`, its table and its closing list among them, since the register goes to your customer; and where `/brd-intake` takes two of their requirements for one;
+- before a review that ended in BLOCK is passed after all;
+- for the profile a proposal is priced against and for the hours of its packages, and before `/brd-reconcile` turns down or puts off a change your customer asked for;
 - where the answer needs a text from you;
 - before a download of more than a gigabyte;
 - when the same question comes back for the third time, so that no run goes round in circles.
 
-**Know what that includes.** Commands recommend *Branch + commit + push + open PR* at their end, so with this switched on a run pushes its branch and opens the pull request without asking. It never merges one. What a run decided is in that pull request, for you to read before you merge.
+**Know what that includes.** Commands recommend *Branch + commit + push + open PR* at their end, so with this switched on a run pushes its branch and opens the pull request without asking. It never merges one. What a run decided is in that pull request, for you to read before you merge. And `/implement` recommends Fable for the code of a high-risk change, at a multiple of the price: set `WORKFLOWS_FABLE_ESCALATION` to `never` before the session, and it neither asks nor does it.
 
 It works on every question Claude asks in that session, also outside the commands of this plugin family.
 

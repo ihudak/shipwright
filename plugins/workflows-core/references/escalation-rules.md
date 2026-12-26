@@ -190,7 +190,20 @@ on the rest. That is substitution, exactly as `<BRD-KEY>` and `<merge-clause>` a
 the same strings (`references/next-phase-offer.md`'s *Resolving this placeholder is not a rewording*), and it is the mechanism this section's first
 bullet asks for: the **command** evaluates the condition and prints a bare, reasoned marker, rather
 than printing the condition for the user to evaluate. What stays forbidden is the orchestrator
-deciding a marker belongs somewhere the command did not put a placeholder.
+adding a marker to a written list where the command put no placeholder.
+
+**A question the run words itself is marked too** — one with no `choices:` list in the command or in a
+reference: a grill's, a decision met on the way. Where the run recommends an answer, the option that
+gives it stands first and its label ends in `(Recommended)` or `(Recommended — <why>)`, and no other
+label does; an option that needs a text keeps `(you'll be prompted)`, before the mark (§0, *A selection
+carries no text*). `/workflows-core:answer-recommended` goes by the label alone, so a recommendation
+that only the question's text names is one it cannot take. **Some of these questions carry no mark, whatever the
+run would answer**, since a marked option can be taken with nobody asked: one on what a customer decided
+or wants, or one that answers a customer; one that throws away work or a requirement; one that accepts a
+risk or lets a finding stand; one that sends something to other people for the first time; and one on a
+fact only the user holds, what they did, saw or were told. A choice the documents or the code speak for
+is none of these, though the user decides it: it is marked. Where no option is marked, the question's
+text may say what the run would answer, and says that the answer is the user's.
 
 When no option is safe to recommend across the runs that reach a prompt, omit the marker and say so
 beside the list, in the question's own text, where the dialog shows it — never only in prose printed

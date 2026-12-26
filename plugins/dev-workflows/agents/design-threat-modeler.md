@@ -41,7 +41,7 @@ Cap: 15
 - **`Context threats`** — the applicable threats the architecture has already disposed of, mitigated by a decision or accepted as a risk, each with its Disposition. They are context, never yours to answer.
 - **`Code scan`** — per repository, the as-is lines the run's code scan stored. Where data enters and crosses, as the code stands today.
 - **`Weakness classes`** — one line per class the security registers show for the design's repositories: its repository, its CWE and the CWE's page, counts and flags, and one value of the run's own — `answered_in_grill`, `true` where the grill already recorded a `Known weakness:` line for that CWE in that repository. No finding's text arrives, and none is needed.
-- **`Held entries`** — on a revision, the live `[DT#N]` entries the folder's design already holds, each with its title, Answers, Where and Disposition.
+- **`Held entries`** — on a revision, the live `[DT#N]` entries the folder's design already holds, each with its title, Answers, Where and Disposition, and, opening with the word `dropped`, each threat the Dev dropped as none, which you propose no more than one a held entry records.
 - **`Rule bar`** — the design format's rules for `## Interfaces / contracts` and `## Test strategy`, verbatim: what an interface's label and a boundary interface are, the behaviour an interface states beyond its types, and the producer-side test that checks it. Every Rule you propose meets it, and every test you propose is one it describes. You hold no other copy of it, and need none.
 - **`Cap`** — the most candidates you return. Never return more than 15, whatever it says.
 

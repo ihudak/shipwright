@@ -10,7 +10,8 @@ recurring across the security registers, which workflows-core's weakness-classes
 
 --signals: for every record under <specs>/architecture/decisions/ at <ref>, its own counts, the feature
 folders outside its own that link to it, the deviations recorded against it there, the records of
-other groups it superseded, its promotion keys, and whether it is a candidate; and, for each
+other groups it superseded, its promotion keys, and whether it is a candidate, which one marked declined,
+rejected or covered is with --reconsider alone; and, for each
 organisation artifact the team side names in a deviation, every place that names it: an open entry of an
 ARD's Open questions, never a ticked one, or a design's deviation line. With --arch, only what the
 architecture repository holds at <arch-ref> is one, under the id it goes by there and with its path, and a
@@ -317,7 +318,7 @@ def signals(root, ref, layout="vi", reconsider=False, arch=None, arch_ref=None):
     for rid in sorted(recs, key=H.natural):
         r = recs[rid]
         candidate = r["status"] == "accepted" and (
-            r["promotion"] is None or (reconsider and r["promotion"] in ("declined", "rejected")))
+            r["promotion"] is None or (reconsider and r["promotion"] in ("declined", "rejected", "covered")))
         records.append({
             "id": rid, "title": r["title"], "status": r["status"], "scope": r["scope"], "group": r["group"],
             "source": r["source"], "components": r["components"], "applied_in": r["applied_in"],
@@ -773,6 +774,22 @@ def selftest():
             check(dr["ACME-7-AD2"]["candidate"] is True, "--reconsider proposes a declined record again")
         except Exception as e:
             check(False, "--signals after --mark: %s" % e)
+        # A mark `covered` is the comparison of its day: --reconsider has it compared again, and a clear takes it back whole.
+        plain = text(path2)
+        run_mark(tmp, {"ACME-7-AD2": {"promotion": "covered", "promoted_to": "STD-API-040", "promotion_note": "chosen by the architect: x"}})
+        snapshot(tmp, "covered")
+        try:
+            marked = [next((x["candidate"], x["promoted_to"], x["promotion_note"]) for x in signals(tmp, "HEAD", reconsider=anew)["records"]
+                           if x["id"] == "ACME-7-AD2") for anew in (False, True)]
+            check(marked == [(c, "STD-API-040", "chosen by the architect: x") for c in (False, True)],
+                  "a covered record is a candidate under --reconsider alone, its note printed: %s" % marked)
+        except Exception as e:
+            check(False, "--signals on a covered record: %s" % e)
+        run_mark(tmp, {"ACME-7-AD2": None})
+        check(text(path2) == before2, "clearing a covered mark leaves the record as the harvest wrote it")
+        with open(path2, "w", encoding="utf-8", newline="") as fh:
+            fh.write(plain)
+        snapshot(tmp, "declined again")
 
         for bad, why in (({"ACME-7-AD3": {"promotion": "maybe"}}, "an unknown promotion value"),
                          ({"ACME-7-AD3": {"promotion": "proposed"}}, "proposed without promoted_to"),
@@ -1269,7 +1286,7 @@ def main():
     ap.add_argument("--ref", help="the specs ref to read: its default branch, or a commit")
     ap.add_argument("--layout", choices=sorted(H.GROUP), default="vi", help="vi (<KEY>_ARD.md) or prd (ard.md)")
     ap.add_argument("--signals", action="store_true", help="print every record's signals")
-    ap.add_argument("--reconsider", action="store_true", help="count declined and rejected records as candidates")
+    ap.add_argument("--reconsider", action="store_true", help="count declined, rejected and covered records as candidates")
     ap.add_argument("--reconcile", action="store_true", help="print the key changes the architecture repository implies")
     ap.add_argument("--next-number", action="store_true", help="print the number the next ADR takes, and what takes those before it")
     ap.add_argument("--arch", help="with --reconcile, --next-number or --signals: the architecture repository's top level")

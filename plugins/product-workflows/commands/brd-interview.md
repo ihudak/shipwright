@@ -2765,6 +2765,9 @@ phase carries more than one. The prompt carries, in this order:
    naming each `[CD#n]` and what it answered. Where no option is safe to recommend, no option
    carries the marker and the question's own text says so
    (`workflows-core:escalation-rules`' *The `(Recommended)` marker is unconditional*).
+   **The question's own text closes on one fixed sentence, word for word**: `Your answer is recorded as the team's decision.`
+   `/workflows-core:answer-recommended` knows by it that a person answers, whatever option is marked, since the register speaks for the
+   team before the customer.
 
 **Every prompt that follows an answer is a call of its own too, never batched with another**: the
 "why" prompt, where a choice carries no reason, then the code-defect question where the sitting's
@@ -3424,7 +3427,7 @@ list — and differs only where the paragraphs below say:
   The recommended option comes first and the rest follow in the entry's order, the third slot
   dropped where the entry holds two options; where `recommended`
   is `""`, the entry's order alone, no option carries the marker, and the question's own text says
-  no option is safe to recommend. `<its marker>` resolves per showing as the detailed picker's
+  no option is safe to recommend. The question's own text closes on the detailed picker's sentence, `Your answer is recorded as the team's decision.` `<its marker>` resolves per showing as the detailed picker's
   does, `<why>` being the entry's `reason`. **Where the entry holds four options**, the overflow
   rule applies (`Skill(skill: "workflows-core:reference", args: "next-phase-offer overflow")`, the
   *overflow rule*): the array carries the first three, so the defer entry keeps its slot and the

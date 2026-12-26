@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.186.0] — 2026-12-26
+## [1.189.0] — 2026-12-26
 
 **Before a run commits your documents to the specs repository, it now asks about what looks like a password or a token in them; and it takes the like out of the files it writes about itself.** Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The scripts were run, no session was.
 
@@ -21,6 +21,67 @@ A section headed `— Unreleased` has not been published yet; where more than on
   - Where somebody saves a file in the moment in which git commits it, the run looks at what the commit holds before it pushes. With a find in it, the commit is taken back; where that cannot be done, no run pushes it, and the line names it.
   - It holds for each way these files are committed: at a run's end and start, on the default branch, on your session branch, and in `/workflows-core:after-merge`.
 - **What neither finds**: a password made of plain words; in a document, also one that stands without quotes behind its name; a token in the name of a file; and what a commit hook of the repository writes into the commit. A session file of which git-lfs commits a pointer alone is committed, and a line says that it was not looked through. [A question about what a commit adds](docs/reference/environment.md#a-question-about-what-a-commit-adds) has the whole of it.
+
+## [1.188.0] — 2026-12-26
+
+**With `/workflows-core:answer-recommended` on, each decision of your team in `/brd-interview` comes to you, and so does the question in `/brd-intake` whether two requirements of your customer are one.** Versions 1.164.0 to 1.187.0 took the recommended answer to them. If you had it switched on, look at what was decided so:
+
+```bash
+grep -rnsE '^  - \*\*(Accept all as recommended|All correct|Same requirement as)|^- Listed by: .*brd-interview' ~/.claude/dev-workflows/answer-recommended "$SPECS_PATH"
+```
+
+It finds the table, the closing list and the joined requirements by their words. A single decision has other words each time: read the answers of each list that a line `Listed by:` names.
+
+Update `workflows-core` 1.188.0, `product-workflows` 3.128.0 and `dev-workflows` 4.90.0 together, then restart Claude Code. No session was run with it.
+
+### Changed
+
+- **`/promote-decisions` names the rows `--max` leaves out**, and the answer `more` numbers them in the same run.
+- `/promote-decisions` reads one section of the handoff reference for the repository's name, not all of it.
+
+### Fixed
+
+- **`/promote-decisions` called a team decision *covered* where an ADR or a standard said only a part of it.** *Covered* now needs one that says all of it or more. Where the decision allows what an ADR or a standard forbids, it is a conflict. Otherwise the row names what is left out. The changelog of `product-workflows` says what to do about older marks.
+- **`/promote-decisions`: a failed `gh` call no longer counts as "no pull request found"**, which under `--reconsider` could free a decision whose pull request is still open. The list of conflicts names the ADR or standard on the other side.
+- `/apply-decisions`, above 60 decisions: a conflict is not asked twice, and one text is not edited in two plans. Decisions that break one rule in the same way share a question; where they come from several PRDs, you can answer them one by one.
+- Architecture grounding raises no challenge that the ARD has recorded as an open review already, or that the decision a standard cites excludes.
+- A question about another Epic's document gives the run's own view, with no option marked (`/design`, `/specify`).
+- A departure from a line of the architecture document that has no number is recorded by its section and opening words.
+- A requirement of a PRD that takes its outcome over from another one, or that a changed scope line narrows, gets a new number when that one changes (`/update-prd`).
+
+## [1.187.0] — 2026-12-26
+
+**With `/workflows-core:answer-recommended` on, a run no longer goes on by itself past a review that said `BLOCK`, and no longer confirms your customer's answers.** Both come to you now, and so do the other questions listed below. Versions 1.164.0 to 1.186.0 took the recommended answer to each of them, with nobody asked. **If you had it switched on, look at what was decided so.** This finds the answers:
+
+```bash
+grep -rnsE -B1 '^  - \*\*(Proceed (as if|— no BLOCKER)|Confirm the answer and|Take the (list as|correction)|Use (it as shown|these hours)|Replace it)' ~/.claude/dev-workflows/answer-recommended "$SPECS_PATH"
+```
+
+It prints each such answer with its question above it, and nothing where there is none. The first folder holds what was taken on this machine in the last 30 days, the specifications repository, as you have it checked out, what any machine took since 1.185.0.
+
+Update `workflows-core` alone, then restart Claude Code; nothing breaks beside an older plugin. The hook was run by its self-test, no session was.
+
+### Fixed
+
+- **These questions reach you whatever the switch says.** What the older versions did:
+  - **A review ended in `BLOCK`**, and the run had found that none of its blocking findings holds. It went on as if the review had passed.
+  - **`/brd-reconcile`, an answer of your customer with every answer applied from it.** It confirmed the whole group, which was recorded as the customer's decisions. A single answer always came to you.
+  - **`/brd-reconcile`, the list of changes your customer asked for.** It took the list as the run had proposed it, with each change that is turned down or put off.
+  - **`/prd-proposal` and `/brd-proposal`, the profile a proposal is priced against**, with the team, the engagement model and the productivity; **`/prd-proposal`, the hours of each package.** It used them as shown.
+  - **A correction to an architecture chapter** that would change what the architect had approved. It took the correction.
+  - **`/release-notes`, an earlier note under the same version.** It marked the earlier one superseded; the text of it is kept.
+- **A question that a command words itself marks its recommended answer**, as in the interviews of `/specify` and `/design`, so that the switch can take it. Until now such a question often had none, and came to you. A question stays unmarked where it is about what your customer decided, throws work away, accepts a risk, sends something out for the first time, or asks what only you know. This is an instruction to the run.
+- **It still takes each decision of your team in `/brd-interview`** that the run marks, and those go to your customer in `decisions.md`. Switch it off before that command if you want to decide them yourself: `/workflows-core:answer-recommended off`.
+
+## [1.186.0] — 2026-12-26
+
+**What a run writes into your specs repository means the same on every machine that reads it.** Update `workflows-core` and `dev-workflows` together, then restart Claude Code. The texts were read and their program was run, no session was.
+
+### Changed
+
+- **A `/design` or `/specify` session resumed on another machine asks less.** The environment its session file records has the home folder written as `~`, so two machines whose folders lie alike below it compare equal.
+- **A follow-up task for a repository with no `origin` is named by the repository's folder**, so that a run on another machine finds it too.
+- **A path in a feedback entry** keeps its last part, and of a file in a repository the repository's folder and what lies below it: `~/…/shop-api/src/order.py`.
 
 ## [1.185.0] — 2026-12-26
 

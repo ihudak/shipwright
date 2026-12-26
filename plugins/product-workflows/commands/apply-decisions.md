@@ -66,7 +66,7 @@ If it is false, there is nothing to relaunch onto, so §9.3 drops the relaunch o
 
 ## Phase 3 — Conflicts and reviews
 
-§5, one question per item, in the order of `n`. Skip it where no item has a conflict and none is a review.
+§5, one question per item, or one for all that break the same rule in the same way, in the order of `n`. Skip it where no item has a conflict and none is a review.
 
 ## Phase 4 — Approve
 
